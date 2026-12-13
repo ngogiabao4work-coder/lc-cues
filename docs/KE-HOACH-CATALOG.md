@@ -12,12 +12,12 @@ Khách bấm **1 link** là xem toàn bộ hàng của LC Cues. Web tự cập n
 | 2 | Thiết kế UX | XONG |
 | 3 | Kiến trúc | XONG |
 | 4 | GitHub | XONG: https://github.com/ngogiabao4work-coder/lc-cues (public) |
-| 5 | Code | Chưa làm |
-| 6 | Test và CI | Chưa làm |
-| 7 | Đóng gói | Chưa làm |
-| 8 | Phát hành | Chưa làm |
-| 9 | Deploy | Chưa làm |
-| 10 | Bảo trì | Chưa làm |
+| 5 | Code | KẾ HOẠCH SẴN – làm theo PR1→PR6 |
+| 6 | Test và CI | KẾ HOẠCH SẴN |
+| 7 | Đóng gói | KẾ HOẠCH SẴN |
+| 8 | Phát hành | KẾ HOẠCH SẴN |
+| 9 | Deploy | KẾ HOẠCH SẴN |
+| 10 | Bảo trì | KẾ HOẠCH SẴN |
 
 ## Bước 1 – Yêu cầu (đã chốt)
 ### Nguồn dữ liệu
@@ -106,6 +106,91 @@ Drive ảnh ─┘
 - `radar/`: code LC Radar v4.3.34. `docs/`: kế hoạch này (bản chuẩn, sửa ở đây). `AGENTS.md`: luật cho AI lập trình.
 - Không có dữ liệu thật trong repo. Code trên máy Long nằm ở `E:\Long\05_Code\T O O L S\lc-radar` (chưa nối git trực tiếp – CHƯA CHỐT cách đồng bộ máy ↔ repo, làm ở bước 7).
 - Làm việc: mỗi phần việc một nhánh `feat/...`, mở Pull Request vào `main`, test qua mới gộp.
+
+## Bước 5 – Code (kế hoạch chi tiết cho AI)
+Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/catalog-<tên>`, nhỏ, có test, `npm test` qua hết mới mở PR. Không gộp nhiều PR vào một.
+
+### Bối cảnh code hiện có (đọc trước)
+- `radar/server.js`: khởi tạo mọi module; `InventorySync` có hook `afterNotion` và `afterDrive` (dòng ~64) → gắn bộ lên lịch catalog vào đây.
+- `radar/src/db.js`: `DEFAULT_SETTINGS` (thêm cài đặt mới ở đây), `getSettings/saveSettings`. Đã có `notionToken`, `notionDb` (Kho).
+- Bảng SQLite: `items(id, name, status 'Còn hàng'|'Đã bán', cost, price, url, stt, …)` – **`cost` là giá thu, cấm dùng**; `itemdir(itemId, dir)`; `drivedirs(dir, name, cat, place 'kho'|'ban', photos JSON mảng tên file)`; `pjob(id, itemId, active, archivedAt, …)` = món đăng bài.
+- `radar/src/match.js`: hàm gọi Notion API sẵn có (tái dùng cách xác thực, phân trang, xử lý lỗi 429).
+- `radar/src/drive.js`: gốc thư mục ảnh và cách liệt kê ảnh (PHOTO = jpg/png/webp; bỏ HEIC).
+- Pipeline ảnh cũ để tham khảo: `E:\Long\05_Code\T O O L S\Catalog\lc-catalog-firebase-v2\lc-catalog-firebase\manager\publish.cjs` (Long gửi kèm nếu AI không đọc được máy).
+
+### Cài đặt mới (`DEFAULT_SETTINGS`)
+`catalogOn: false`, `catalogDb: ''` (ID database Catalog), `catalogSite: 'lccues'` (Firebase site), `catalogMarkup: 0.10`, `catalogRound: 100000`, `catalogDelayMin: 10`, `catalogLastDeploy: 0`, `catalogLastError: ''`.
+
+### PR1 – `src/catalog/model.js` (không gọi mạng)
+- `buildCatalog({ items, catalogRows, itemdir, drivedirs, settings })` → `{ products: [...], sold: [...] }`.
+- Mỗi product chỉ có các trường: `code` (STT 3 số, ví dụ "087"; món ký gửi "K03"), `name`, `type`, `brand`, `condition`, `joint`, `tipMm`, `material`, `tip`, `description`, `webPrice` (số hoặc null), `photos` (đường dẫn file gốc, thứ tự theo tên), `status` ('ban'|'daban'), `updatedAt`.
+- **Danh sách trắng**: dựng object mới từ các trường trên, không spread object nguồn.
+- `webPrice = ceil(giáBán × (1+markup) / round) × round`; Đã bán → `webPrice = null`.
+- Bỏ món: không có dòng Catalog, `Hiện trên web` tắt, không có ảnh, thiếu trường bắt buộc (ghi lý do vào `skipped[]` để Radar cảnh báo).
+- Test `test/test-catalog-model.js`: tính giá (10.500.000 → 11.600.000), Đã bán ẩn giá, món thiếu ảnh bị bỏ, **object ra không chứa `cost`, tên khách, ghi chú** (quét JSON.stringify kết quả với dữ liệu mồi có giá thu 123456789 → không được xuất hiện).
+
+### PR2 – `src/catalog/notion-catalog.js`
+- `fetchCatalogRows(token, dbId)` → mảng dòng chuẩn hoá theo bảng cột ở Bước 1 (tên cột tiếng Việt đúng như bảng). Relation "Món kho" → id trang Kho (so với `items.id`, bỏ gạch ngang khi so).
+- `ensureCatalogRow(token, dbId, item)` → tạo dòng mới (Tên, Loại đoán từ tên/thư mục, Hãng nếu đoán được, Giá bán = `items.price`, Món kho = relation, Hiện trên web = true) **chỉ khi chưa có dòng nào trỏ tới món đó**. Không bao giờ sửa/xoá dòng có sẵn.
+- Gọi `ensureCatalogRow` cho mọi `pjob` đang bật (active=1, archivedAt=0) có `itemId` mà món đang 'Còn hàng'.
+- Test với Notion giả (mock fetch), giống `test/notion-sale-fixture.js`.
+
+### PR3 – `src/catalog/images.js` + `src/catalog/build.js`
+- `images.js`: dùng `sharp` (thêm vào dependencies) tạo WebP 600 px và 1600 px chiều dài cạnh lớn, chất lượng 82; cache theo SHA-256 nội dung file gốc trong `data/catalog-cache/`; ảnh không đổi thì không làm lại. Lỗi một ảnh thì bỏ ảnh đó, không dừng cả lượt.
+- `build.js`: sinh `data/catalog-site/` gồm `index.html`, `p/<code>/index.html` (thẻ `og:title`, `og:image` = ảnh bìa 1600, `og:description`), `catalog.json`, `img/<hash>-600.webp`, `img/<hash>-1600.webp`, `404.html`. Xoá file thừa của lần build trước.
+- Giao diện: HTML/CSS/JS thuần trong `src/catalog/site/` (template), theo **Bước 2** (đen trắng, ảnh là trung tâm, mobile trước, lọc Loại/Hãng/Ren/khoảng giá/tìm tên, sắp xếp, mục Đã bán thu gọn, nút Messenger/Zalo dính đáy trên điện thoại). Không tải thư viện ngoài, font hệ thống hoặc 1 Google Font.
+- Kiểm tra cuối build: quét toàn bộ `data/catalog-site/` – nếu thấy chuỗi giá thu của bất kỳ món nào, hoặc chuỗi `cost`, `notionToken`, `ntn_`, `secret_` → **huỷ build** và báo lỗi.
+- Test: build từ dữ liệu mồi ra đủ file, link `/p/087/` tồn tại, mục Đã bán không có giá, quét an toàn bắt được dữ liệu cấm.
+
+### PR4 – `src/catalog/deploy.js` + `src/catalog/scheduler.js` + nối vào `server.js`
+- `firebase.json` (trong `radar/`) với target hosting `catalog` → `public: data/catalog-site`, header `Cache-Control: no-cache` cho `*.html` và `catalog.json`, `max-age=31536000, immutable` cho `img/**`.
+- `deploy.js`: chạy `firebase deploy --only hosting:catalog --non-interactive` (child_process, timeout 10 phút), chỉ khi mã băm cả thư mục khác lần deploy trước. Lưu `catalogLastDeploy`, `catalogLastError`.
+- `scheduler.js`: `poke(reason)` từ hook `afterNotion`, `afterDrive`, khi pjob thay đổi và mỗi 30 phút (đọc lại Catalog Notion vì Radar chưa nghe thay đổi của database này). Chờ `catalogDelayMin` phút yên rồi chạy `ensure → fetch → model → build → deploy`; tối đa 1 lượt chạy cùng lúc; lỗi thì thử lại sau 30 phút. Chỉ chạy khi `catalogOn`.
+- Cảnh báo trong Radar (dùng chỗ cảnh báo sẵn có, **không thêm thẻ mới**): món bị bỏ và lý do, lỗi deploy, giờ deploy gần nhất.
+- API: `GET /api/catalog/status`, `POST /api/catalog/run` (chạy ngay, cho nút trong Cài đặt).
+- Cài đặt → mục Catalog: bật/tắt, ID database Catalog, site, nút "Cập nhật web ngay", link mở web.
+
+### PR5 – Hoàn thiện web và thử thật
+- Chạy trên dữ liệu thật của Long (máy Long), chỉnh giao diện theo ảnh chụp điện thoại thật; kiểm tra xem trước link trong Messenger (og:image).
+
+### Tiêu chí nghiệm thu bước 5
+1. Món có lịch đăng trong Radar tự có dòng Catalog trên Notion và tự lên web trong ≤ 20 phút.
+2. Đổi Kho sang Đã bán → món chuyển xuống mục Đã bán, không còn giá, trong ≤ 20 phút.
+3. Sửa thông số trên Catalog Notion → web đổi trong ≤ 40 phút.
+4. Giá web = giá bán + 10%, làm tròn lên 100.000đ.
+5. Không file nào trong `data/catalog-site/` chứa giá thu hay dữ liệu nội bộ (có test tự động).
+6. Radar vẫn đăng bài và quét bình thường khi catalog lỗi (catalog lỗi không làm sập app).
+
+## Bước 6 – Test và CI (kế hoạch)
+- Test mới đặt tên `radar/test/test-catalog-*.js`, thêm vào script `test` trong `package.json`.
+- GitHub Actions `.github/workflows/test.yml`: chạy `npm ci` + `npm test` trong `radar/` trên `windows-latest` và `ubuntu-latest`, Node 22, khi push và PR. Bỏ qua test cần trình duyệt thật (`*-browser.js`) trên CI.
+- Bước quét bí mật trong CI: fail nếu repo có chuỗi dạng token Notion/Gemini/Groq/OpenRouter, số điện thoại khách, hoặc file trong `radar/data/`.
+- Quy tắc: không gộp PR khi CI đỏ.
+
+## Bước 7 – Đóng gói (kế hoạch)
+- Máy Long chuyển sang chạy từ git: clone repo về `E:\Long\05_Code\lc-cues`, **chép thư mục `data/` cũ** từ `E:\...\lc-radar\data` sang `E:\Long\05_Code\lc-cues\radar\data` (data không lên git). Giữ thư mục cũ 2 tuần để phòng.
+- Thêm `radar/Cap-nhat.bat`: `git pull` → `npm ci --omit=dev` nếu `package-lock.json` đổi → tạo `data/khoi-dong-lai.flag` (Radar tự khởi động lại khi rảnh, có sẵn từ v4.3.34).
+- Cài Firebase CLI một lần (`npm i -g firebase-tools`, `firebase login` bằng Gmail ngogiabaohandsome) – kiểm tra trong `Cai-dat.bat`.
+- Bỏ `Tao-LC-Radar-exe.bat`/file .exe (chạy bằng Node trực tiếp, cập nhật bằng git).
+
+## Bước 8 – Phát hành (kế hoạch)
+- Phiên bản theo `MAJOR.MINOR.PATCH` trong `radar/package.json`; catalog lần đầu là **v5.0.0**.
+- Mỗi lần gộp vào `main` có đổi phiên bản: tạo tag `vX.Y.Z` và GitHub Release, nội dung lấy từ mục đầu `HUONG-DAN.md`.
+- Bỏ thói quen tạo thư mục `_backup-vX` (git đã giữ lịch sử); muốn quay lại bản cũ: `git checkout vX.Y.Z`.
+
+## Bước 9 – Deploy (kế hoạch)
+1. `firebase hosting:sites:create lccues --project lc-cues`. Nếu tên bị lấy: dùng site mặc định `lc-cues` (→ `lc-cues.web.app`), ghi vào `catalogSite`.
+2. `firebase target:apply hosting catalog <site> --project lc-cues` trong `radar/`.
+3. Lần deploy đầu bấm tay "Cập nhật web ngay" trong Radar, Long kiểm tra trên điện thoại, rồi bật `catalogOn`.
+4. Site `lc-cues` (web lịch đăng cũ, không xoá được vì là site mặc định): deploy một trang chuyển hướng sang web catalog mới. Xoá site `lc-cues-catalog` bằng `firebase hosting:sites:delete lc-cues-catalog`.
+5. Tên miền riêng (CHƯA CHỐT, ví dụ `lccues.com`): mua xong thì thêm trong Firebase Console → Hosting → Add custom domain, trỏ DNS theo hướng dẫn, cập nhật `og:url`.
+
+## Bước 10 – Bảo trì (kế hoạch)
+- Chân trang web ghi "Cập nhật lúc …" để Long nhìn là biết đồng bộ còn chạy.
+- Radar cảnh báo nếu quá 24 giờ chưa deploy thành công trong khi có thay đổi.
+- Theo dõi hạn mức Firebase Hosting gói miễn phí (10 GB lưu trữ, 10 GB tải/tháng); ảnh WebP nhỏ nên dư nhiều. Xoá bản release cũ trên Firebase mỗi 3 tháng nếu gần chạm hạn mức.
+- Hằng tháng: `npm outdated`, cập nhật `sharp`, `playwright-core`, `firebase-tools` qua PR riêng, CI phải xanh.
+- Notion đổi tên cột → Radar báo "không đọc được cột X" thay vì im lặng bỏ món.
 
 ## Ràng buộc chung
 - Không bao giờ đưa giá thu, tên khách hay ghi chú nội bộ lên web. Web chỉ đọc database Catalog và trạng thái Còn hàng/Đã bán.
