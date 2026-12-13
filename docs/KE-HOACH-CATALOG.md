@@ -118,8 +118,14 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 - `radar/src/drive.js`: gốc thư mục ảnh và cách liệt kê ảnh (PHOTO = jpg/png/webp; bỏ HEIC).
 - Pipeline ảnh cũ để tham khảo: `E:\Long\05_Code\T O O L S\Catalog\lc-catalog-firebase-v2\lc-catalog-firebase\manager\publish.cjs` (Long gửi kèm nếu AI không đọc được máy).
 
+### Database Catalog trên Notion (ĐÃ TẠO 13/12/2026)
+- Tên: "🛍️ Catalog LC Cues (web khách xem)". Database ID `4356cfbac6be81a2b235f868ab81d8d3`, data source `collection://4356cfba-c6be-810f-8576-000b1d4d29cd`.
+- Cột đúng như bảng Bước 1 (cột giá tên **"Giá bán"**, kiểu số). "Món kho" là relation một chiều tới Kho (data source `collection://35d87e87-109a-4ce9-9f62-7afd801c0e49`), không đổi schema Kho.
+- "Hãng" và "Ren" là select: gặp giá trị mới thì code được thêm lựa chọn mới khi tạo dòng.
+- Long phải chia sẻ database này cho tích hợp Notion mà Radar đang dùng (••• → Connections).
+
 ### Cài đặt mới (`DEFAULT_SETTINGS`)
-`catalogOn: false`, `catalogDb: ''` (ID database Catalog), `catalogSite: 'lccues'` (Firebase site), `catalogMarkup: 0.10`, `catalogRound: 100000`, `catalogDelayMin: 10`, `catalogLastDeploy: 0`, `catalogLastError: ''`.
+`catalogOn: false`, `catalogDb: '4356cfbac6be81a2b235f868ab81d8d3'` (ID database Catalog), `catalogSite: 'lccues'` (Firebase site), `catalogMarkup: 0.10`, `catalogRound: 100000`, `catalogDelayMin: 10`, `catalogLastDeploy: 0`, `catalogLastError: ''`.
 
 ### PR1 – `src/catalog/model.js` (không gọi mạng)
 - `buildCatalog({ items, catalogRows, itemdir, drivedirs, settings })` → `{ products: [...], sold: [...] }`.
