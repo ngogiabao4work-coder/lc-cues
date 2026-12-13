@@ -179,8 +179,8 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 
 ### Chuyển bản trên máy Long
 
-1. Clone nhánh `main` vào `E:\Long\05_Code\lc-cues`. Bản dùng hằng ngày chỉ kéo mã nguồn từ GitHub. Chạy `radar\Cai-dat.bat` trong bản clone sau khi PR đóng gói đã vào `main`.
-2. Khi Radar cũ rảnh, tắt app và các cửa sổ trình duyệt do Radar mở. Chép toàn bộ `E:\Long\05_Code\T O O L S\lc-radar\data` vào `E:\Long\05_Code\lc-cues\radar\data` khi đích còn trống. Giữ dữ liệu trên máy và để Git bỏ qua thư mục này.
+1. Clone nhánh `main` vào `C:\Users\ngogi\lc-cues` theo đường dẫn đã chốt cho máy Long. Bản dùng hằng ngày chỉ kéo mã nguồn từ GitHub. Chạy `radar\Cai-dat.bat` sau khi PR đóng gói đã vào `main`.
+2. Khi Radar cũ rảnh, tắt app và các cửa sổ trình duyệt do Radar mở. Chép dữ liệu từ `E:\Long\05_Code\T O O L S\lc-radar\data` vào `C:\Users\ngogi\lc-cues\radar\data` khi đích còn trống. Có thể bỏ qua bộ nhớ đệm trình duyệt tự tạo lại. Giữ SQLite, ảnh, cấu hình và các tệp hồ sơ đăng nhập trong bản sao. Git bỏ qua thư mục dữ liệu.
 3. Chạy `radar\Chay-LC-Radar.bat` trong bản clone. Kiểm tra Kho, Chờ lên bài và phiên đăng nhập trước khi tiếp tục vận hành. Chỉ mở một bản Radar tại một thời điểm. Giữ nguyên thư mục cũ ít nhất hai tuần kể từ ngày chuyển bản. Nếu quay lại sau khi đã làm việc trên bản mới, sao lưu dữ liệu mới phát sinh trước.
 
 ### Cài đặt và cập nhật

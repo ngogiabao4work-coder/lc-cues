@@ -5,6 +5,7 @@
 - Trong bản clone, bấm **Cai-dat.bat** để cài đúng thư viện theo lockfile và kiểm tra Firebase CLI. Mở app bằng **Chay-LC-Radar.bat**.
 - Bấm **Cap-nhat.bat** để kéo bản mới từ `main`. Radar đang chạy sẽ tự khởi động lại khi rảnh sau khi cập nhật thành công.
 - Lần chuyển từ bản cũ, tắt Radar rồi chép `data` vào bản clone. Giữ thư mục cũ ít nhất hai tuần. Xem các bước trong [kế hoạch đóng gói](../docs/KE-HOACH-CATALOG.md#bước-7--đóng-gói).
+- **Khách hàng** có bộ lọc lịch hẹn quá hạn, còn trong hôm nay và từ ngày mai. Biểu mẫu **Ghi bán** báo lỗi ngay dưới ô cần sửa, gồm giá dưới mức đã cọc và link Facebook khác hồ sơ khách.
 
 ## v5.0.5 – Test tự động và kiểm tra dữ liệu trong Git
 

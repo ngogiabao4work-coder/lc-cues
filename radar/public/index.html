@@ -624,8 +624,6 @@ tr.rsep:hover td{background:var(--warnbg)}
       <div id="sl_pages" class="sales-pages"></div>
     </div>
     <div class="card sales-detail" id="sl_detail" aria-label="Chi tiết khách hàng" tabindex="-1">
-      <h2>Chọn một khách để xem</h2>
-      <p class="mut">Nguồn mới gom bài hỏi mua và bình luận từ Radar, Bình luận và Đăng bài.</p>
     </div>
   </div>
 </section>
@@ -3096,14 +3094,18 @@ document.addEventListener('keydown', e => {
 <dialog class="card pc-sheet" id="sale_record" aria-labelledby="sr_title">
   <h3 id="sr_title" tabindex="-1">Ghi bán</h3>
   <p id="sr_item"></p>
-  <form id="sr_form" hidden>
+  <form id="sr_form" hidden novalidate>
     <div class="sales-fields">
-      <label class="sales-field sales-wide">Tên khách<input name="buyer" required maxlength="160" autocomplete="off"></label>
-      <label class="sales-field">Giá bán (VND)<input name="price" required maxlength="18" inputmode="decimal" aria-describedby="sr_price_hint">
-        <small class="mut" id="sr_price_hint">Ví dụ 1m8 hoặc 950k</small></label>
-      <label class="sales-field">Ngày bán<input name="date" type="date" required></label>
-      <label class="sales-field sales-wide">Link Facebook của khách<input name="facebookLink" required maxlength="2048" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" aria-describedby="sr_facebook_hint">
-        <small class="mut" id="sr_facebook_hint">Dùng để nối đúng khách trên Notion.</small></label>
+      <label class="sales-field sales-wide">Tên khách<input name="buyer" required maxlength="160" autocomplete="off" aria-describedby="sr_buyer_error">
+        <small id="sr_buyer_error" role="alert" hidden></small></label>
+      <label class="sales-field">Giá bán (VND)<input name="price" required maxlength="18" autocomplete="off" placeholder="1m8 hoặc 950k" aria-describedby="sr_price_hint sr_price_error">
+        <small class="mut" id="sr_price_hint">Ví dụ 1m8 hoặc 950k</small>
+        <small id="sr_price_error" role="alert" hidden></small></label>
+      <label class="sales-field">Ngày bán<input name="date" type="date" required aria-describedby="sr_date_error">
+        <small id="sr_date_error" role="alert" hidden></small></label>
+      <label class="sales-field sales-wide">Link Facebook của khách<input name="facebookLink" required maxlength="2048" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" aria-describedby="sr_facebook_hint sr_facebookLink_error">
+        <small class="mut" id="sr_facebook_hint">Dùng để nối đúng khách trên Notion.</small>
+        <small id="sr_facebookLink_error" role="alert" hidden></small></label>
     </div>
     <details class="sr_note"><summary>Thêm ghi chú</summary><label class="sales-field">Ghi chú đơn hàng<input name="note" maxlength="200"></label></details>
     <p class="sales-meta" id="sr_form_hint">App sẽ ngừng đăng món, ghi giao dịch lên Notion và chuyển ảnh sang Đã Bán.</p>
@@ -3111,7 +3113,7 @@ document.addEventListener('keydown', e => {
   <dl class="sr_steps" id="sr_steps" aria-label="Kết quả ghi bán" aria-live="polite" hidden></dl>
   <p class="sales-msg" id="sr_msg" role="status" hidden></p>
   <div class="sales-actions">
-    <button class="btn pri" id="sr_save" type="submit" form="sr_form" hidden>Ghi bán</button>
+    <button class="btn pri" id="sr_save" type="submit" form="sr_form" hidden><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg>Lưu đơn</button>
     <button class="btn pri" id="sr_retry" type="button" hidden>Thử lại bước đang vướng</button>
     <button class="btn" id="sr_photos" type="button" hidden>Chọn thư mục ảnh</button>
     <button class="btn" id="sr_lead" type="button" hidden>Mở hồ sơ khách</button>

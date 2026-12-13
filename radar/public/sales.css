@@ -4,9 +4,11 @@
 .sales-sync #sl_notionCustomers{display:inline-flex;align-items:center;min-height:34px;padding:var(--s-6px) var(--s-10px);border:1px solid var(--line2);border-radius:var(--r2);font-weight:600}
 .sales-shell{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:var(--s-14px);align-items:start}
 .sales-list,.sales-detail{min-width:0}
+.sales-list .sl-search select{padding-inline-start:var(--s2)}
 .sales-list-items{max-height:65vh;overflow:auto;scrollbar-width:thin}
 .sales-tabs{margin-bottom:var(--s3)}
 .sales-tabs button{flex:1;white-space:nowrap}
+#sales .sales-tabs button{justify-content:center}
 .sales-filter{display:grid;gap:var(--s-6px);margin-bottom:var(--s-10px)}
 .sales-filter input,.sales-filter select{width:100%;min-width:0}
 .sales-row{width:100%;display:grid;gap:var(--s1);text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;padding:var(--s-10px) var(--s2);background:var(--card);color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
@@ -81,4 +83,119 @@ body:has(#sales.on) #densBtn{display:none}
   .sales-sync #sl_notionCustomers,.sales-linked [data-record-lead],#sale_record .sales-actions .btn{min-height:44px}
   .sales-detail{scroll-margin-top:157px}
   .sr_steps>div{grid-template-columns:66px minmax(0,1fr)}
+}
+
+/* The list uses all available space until a profile opens beside it. */
+#sales:not(.sl-open) .sales-shell{grid-template-columns:minmax(0,1fr)}
+#sales:not(.sl-open) .sales-detail{display:none}
+.sales-list{container:customers / inline-size}
+.sales-list-items{max-height:min(67vh,calc(100dvh - 260px));min-height:150px;overscroll-behavior:contain}
+.sales-pages:empty{display:none}
+.sales-pages{align-items:center;color:var(--mut);font-size:var(--fs-sm)}
+.sales-tabs{display:flex;width:fit-content}
+.sales-filter,.sl-search label{display:grid;gap:var(--s1);font-size:var(--fs-sm);font-weight:600;min-width:0}
+.sales-filter{max-width:320px}
+.sl-search{max-width:none;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--s2)}
+.sl-agenda,.sl-presets,.sl-follow,.sl-title,.sl-deal{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2)}
+.sl-agenda{margin-bottom:var(--s3);gap:var(--s1)}
+.sl-agenda button{gap:var(--s1);font-variant-numeric:tabular-nums}
+.sl-agenda button span{font-weight:700;min-width:1.2em;border-radius:var(--r2);padding:0 var(--s1);background:var(--card2)}
+.sl-agenda button span:empty{display:none}
+#sales .sl-agenda button[aria-pressed=true]{background:var(--accbg);color:var(--accHi);border-color:var(--acc)}
+.sl-head,.sales-row{display:grid;align-items:center;gap:var(--s3);padding:var(--s3);line-height:var(--lh-body)}
+.sl-head{position:sticky;top:0;z-index:1;background:var(--card2);color:var(--mut);font-size:var(--fs-sm);font-weight:600;border-radius:var(--r2) var(--r2) 0 0}
+.sl-customer{grid-template-columns:minmax(0,1.1fr) minmax(0,1.55fr) minmax(104px,1fr) minmax(170px,1.3fr) minmax(100px,.9fr)}
+.sl-source{grid-template-columns:minmax(0,1fr) minmax(0,2.5fr) minmax(0,1.35fr) minmax(0,1.3fr)}
+.sales-row>*{min-width:0;white-space:normal}
+.sales-row[aria-current=true]{box-shadow:inset 3px 0 var(--acc)}
+.sales-row .sales-product{font-size:var(--fs-sm);font-weight:550}
+.sales-row .sales-product small{white-space:nowrap}
+.sales-row .sales-question{font-weight:500}
+.sales-stage{justify-self:start;margin:0;white-space:normal;font-size:var(--fs-sm);line-height:var(--lh-body);padding:var(--s-2px) var(--s2);background:var(--khacbg);color:var(--khac)}
+.sales-stage[data-stage=new]{background:var(--muabg);color:var(--mua)}
+.sl-last>span:first-child{display:none}
+.sl-next,.sl-last,.sl-follow,.sl-quoted{font-variant-numeric:tabular-nums}
+.sl-next [data-due]{display:inline-flex;gap:var(--s1);align-items:center;vertical-align:middle;color:var(--ink);font-weight:550}
+.sl-next [data-due=late]{color:var(--ink);font-weight:700}
+.sl-next [data-due=late] .ico{background:var(--logo-gold-light);color:var(--side);border-radius:50%}
+.sl-next [data-due=today]{color:var(--accHi);font-weight:650}
+.sl-next .ico{width:14px;height:14px}
+@container customers (min-width:760px){
+  .sl-search{grid-template-columns:minmax(160px,230px) minmax(220px,1fr);margin-bottom:var(--s3)}
+  .sales-row{min-height:62px}
+}
+@container customers (max-width:759px){
+  .sl-head{display:none}
+  .sales-row{gap:var(--s1) var(--s2);padding:var(--s3) var(--s2)}
+  .sl-customer{grid-template-columns:minmax(0,1fr) auto}
+  .sl-customer .sales-stage{grid-column:2;grid-row:1;justify-self:end}
+  .sl-customer .sales-product,.sl-customer .sl-last,.sl-customer .sl-next{grid-column:1/-1}
+  .sl-last>span:first-child{display:inline}
+  .sl-customer .sl-next{grid-row:3}
+  .sl-source{grid-template-columns:minmax(0,1fr)}
+  .sl-source .sales-question{font-weight:550}
+  .sl-source .sales-product{color:var(--mut)}
+  .sl-agenda{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.sl-title h2{margin:0;font-size:var(--fs-lg);color:var(--ink)}
+.sl-title [data-sl-back]{margin-right:var(--s1)}
+.sl-follow{font-size:var(--fs-sm);color:var(--mut);gap:var(--s1) var(--s3);margin:var(--s2) 0 var(--s1)}
+#sl_draft{color:var(--accHi);font-size:var(--fs-sm);font-weight:600}
+.sales-linked{background:var(--card2);border:1px solid var(--line);padding:var(--s3);border-radius:var(--r2);margin:var(--s3) 0 var(--s2)}
+.sl-deal{justify-content:space-between}
+.sl-deal>div{min-width:0;max-width:100%}
+.sl-deal h3,.sl-deal p,.sl-deal .sales-actions{margin:0}
+.sl-deal h3{font-size:var(--fs-sm);color:var(--mut);margin-bottom:var(--s1)}
+.sl-quoted{display:block;color:var(--mua);font-weight:650;font-size:var(--fs-sm);margin-top:var(--s1)}
+.sales-field{font-weight:600}
+.sales-field :is(input,textarea){scroll-margin-block:140px 64px}
+.sales-row{scroll-margin-block:145px 12px}
+#sl_edit .sales-actions{margin-top:var(--s2)}
+#sl_edit textarea{min-height:56px}
+#sl_edit{margin-top:var(--s3);padding-top:var(--s3)}
+.sales-filter :is(input,select),.sales-field :is(input,select,textarea,small){font-weight:400;font-family:inherit}
+#sl_reminder{grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:var(--s2)}
+.sl-presets{min-height:36px}
+.sales-origin-meta a{min-height:36px}
+#sl_edit .sales-msg:empty{display:none}
+#sale_record #sr_item{font-weight:650;color:var(--ink);background:var(--card2);border-radius:var(--r2);padding:var(--s-10px) var(--s3)}
+#sale_record .sales-field small{font-size:var(--fs-sm);line-height:var(--lh-body)}
+#sale_record .sales-field [role=alert]{color:var(--ban);font-weight:550}
+#sale_record #sr_price_hint{font-weight:650;color:var(--mua)}
+#sale_record .sales-actions{justify-content:flex-end}
+#sale_record #sr_save{order:1}
+#sale_record #sr_form_hint{border-top:1px solid var(--line);padding-top:var(--s3)}
+#sale_record .sr_note summary{cursor:pointer;color:var(--accHi);font-weight:600}
+#sale_record input{font-variant-numeric:tabular-nums}
+@media(min-width:1051px){
+  .sales-shell{grid-template-columns:minmax(335px,38%) minmax(0,1fr)}
+  .sales-list{position:sticky;top:72px}
+  .sl-open .sales-list-items{max-height:calc(100dvh - 430px)}
+  .sales-detail{scroll-margin-top:78px}
+}
+@media(max-width:1240px){
+  #sl_reminder{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:1050px){
+  #sales.sl-open :is(.sales-list,.sales-sync){display:none}
+  .sales-list-items{max-height:none;overflow:visible;min-height:0}
+  .sales-list{overflow:visible}
+  .sales-detail{scroll-margin-top:125px}
+}
+@media(max-width:520px){
+  #sales .card{padding:var(--s3)}
+  .sales-tabs{width:100%}
+  .sales-sync,.sales-sync-status{gap:var(--s2)}
+  .sales-filter :is(input,select),.sales-field :is(input,select),.sl-presets button,.sl-title button,.sl-follow button,.sl-agenda button{min-height:42px}
+  .sl-presets{gap:var(--s1)}
+  .sl-presets button{flex:1;padding-inline:var(--s1)}
+  .sl-follow{gap:var(--s1) var(--s2)}
+  .sl-follow .sl-next{flex-basis:100%}
+  .sl-deal .sales-actions{width:100%}
+  .sl-deal .sales-actions button{flex:1}
+  #sale_record .sr_note summary{display:flex;align-items:center;min-height:40px}
+  #sale_record .sr_note summary::before{content:'+';margin-right:var(--s2)}
+  #sale_record .sr_note[open] summary::before{content:'−'}
+  #sale_record #sr_save{flex:1}
+  #sale_record #sr_form_hint{margin-top:var(--s1);padding-top:var(--s2)}
 }

@@ -7,6 +7,7 @@
   const { formatPrice } = saleInput;
   const formatDate = date => date ? date.split('-').reverse().join('/') : '';
   const orderPath = '/api/sales/order-sync?id=';
+  const required = ['buyer', 'price', 'date', 'facebookLink'];
   let active;
 
   function message(text = '', error = false) {
@@ -24,6 +25,7 @@
     form.hidden = at('steps').hidden = at('lead').hidden = at('photos').hidden = save.hidden = retry.hidden = true;
     save.disabled = retry.disabled = close.disabled = false;
     at('title').textContent = 'Ghi bán';
+    dialog.scrollTop = 0;
     at('item').textContent = '';
     close.textContent = 'Đóng';
     dialog.showModal();
@@ -34,15 +36,20 @@
 
   function startForm(state, preview) {
     state.preview = preview;
-    for (const key of ['buyer', 'price', 'date', 'facebookLink']) fields[key].value = preview[key] || '';
+    for (const key of required) {
+      fields[key].value = preview[key] || '';
+      showFieldError(key, fields[key].value ? fieldError(key) : '');
+    }
+    if (!fields.price.value) at('price_hint').textContent = 'Ví dụ 1m8 hoặc 950k';
     at('item').textContent = preview.itemName + (preview.deposit ? ' · Đã cọc ' + formatPrice(preview.deposit) : '');
     at('form_hint').textContent = 'App sẽ ngừng đăng món, ghi giao dịch lên Notion và chuyển ảnh sang Đã Bán.' +
       (!preview.notionReady || !preview.photoReady ? ' Em có thể xem lại các bước đồng bộ trong đơn.' : '');
     form.hidden = save.hidden = false;
     close.textContent = 'Hủy';
     message();
-    priceHint();
-    (fields.buyer.value ? fields.price : fields.buyer).focus();
+    const missing = required.find(key => !fields[key].value || fields[key].getAttribute('aria-invalid') === 'true');
+    fields[missing || 'price'].focus({ preventScroll:true });
+    dialog.scrollTop = 0;
   }
 
   const stepNames = { stock: 'Tồn kho', notion: 'Notion', drive: 'Drive' };
@@ -140,26 +147,57 @@
     } catch (error) { if (active === state) message(error.message, true); }
   }
 
-  function priceHint() {
-    const amount = saleInput.priceVnd(fields.price.value);
-    const invalid = !!fields.price.value.trim() && amount === null;
-    fields.price.setAttribute('aria-invalid', String(invalid));
-    at('price_hint').textContent = invalid ? 'Nhập giá lớn hơn 0, tối đa 1 tỷ.' :
-      amount ? formatPrice(amount) : 'Ví dụ 1m8 hoặc 950k';
-    return amount;
+  function fieldError(name) {
+    const value = fields[name].value.trim(), preview = active.preview;
+    if (name === 'buyer') return value ? '' : 'Nhập tên khách.';
+    if (name === 'date') return saleInput.validSaleDate(value) ? '' : 'Nhập ngày bán hợp lệ.';
+    if (name === 'price') {
+      const amount = saleInput.priceVnd(value);
+      at('price_hint').textContent = amount ? formatPrice(amount) : 'Ví dụ 1m8 hoặc 950k';
+      if (!amount) return 'Nhập giá lớn hơn 0, tối đa 1 tỷ. Ví dụ 1m8.';
+      if (amount < preview.deposit) return 'Giá bán phải từ ' + formatPrice(preview.deposit) + ' vì khách đã cọc.';
+    }
+    if (name === 'facebookLink') {
+      const profile = saleInput.facebookProfile(value);
+      if (!profile) return 'Nhập link trang cá nhân hoặc link Messenger có mã số.';
+      if (preview.leadId && preview.facebookLink && profile.url !== preview.facebookLink) {
+        return 'Link khác tài khoản trong hồ sơ. Dùng lại link của khách hoặc mở đúng hồ sơ.';
+      }
+    }
+    return '';
   }
-  fields.price.addEventListener('input', priceHint);
-  form.addEventListener('input', () => { if (at('msg').dataset.error === '1') message(); });
+  function showFieldError(name, error) {
+    const hint = name === 'price' ? at('price_hint') : name === 'facebookLink' ? at('facebook_hint') : null;
+    const el = at(name + '_error');
+    fields[name].setAttribute('aria-invalid', String(!!error));
+    if (hint) hint.hidden = !!error;
+    el.textContent = error;
+    el.hidden = !error;
+  }
+  function checkField(event) {
+    const key = event.target.name;
+    if (!active?.preview || active.order || active.busy || !required.includes(key)) return;
+    showFieldError(key, fieldError(key));
+  }
+  form.addEventListener('input', event => {
+    if (at('msg').dataset.error === '1') message();
+    checkField(event);
+  });
+  form.addEventListener('change', checkField);
+  form.addEventListener('focusout', checkField);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const state = active;
     if (!state?.preview || state.busy || state.order) return;
     const { buyer, date, facebookLink, note } = Object.fromEntries(new FormData(form));
-    const amount = priceHint(), customer = saleInput.facebookProfile(facebookLink);
-    if (!buyer.trim()) { message('Nhập tên khách.', true); fields.buyer.focus(); return; }
-    if (!amount) { message('Kiểm tra lại giá bán.', true); fields.price.focus(); return; }
-    if (!saleInput.validSaleDate(date)) { message('Kiểm tra lại ngày bán.', true); fields.date.focus(); return; }
-    if (!customer) { message('Nhập link trang cá nhân hoặc link Messenger có mã số.', true); fields.facebookLink.focus(); return; }
+    let first;
+    for (const key of required) {
+      const error = fieldError(key);
+      showFieldError(key, error);
+      if (error && !first) first = fields[key];
+    }
+    if (first) { first.focus(); return; }
+    const amount = saleInput.priceVnd(fields.price.value), customer = saleInput.facebookProfile(facebookLink);
     const { itemId, leadId, revision } = state.preview;
     state.busy = save.disabled = close.disabled = true; ButtonUI.busy(save, true);
     form.querySelectorAll('input').forEach(input => { input.readOnly = true; });
@@ -171,7 +209,13 @@
       if (active !== state) return;
       showOrder(state, order);
       Promise.resolve().then(() => state.saved?.(order)).catch(() => {});
-    } catch (error) { if (active === state) { message(error.message, true); save.focus(); } }
+    } catch (error) {
+      if (active === state) {
+        const field = /link Facebook/i.test(error.message) ? 'facebookLink' : /giá (chốt|bán)/i.test(error.message) ? 'price' : null;
+        if (field) { message(); showFieldError(field, error.message); fields[field].focus(); }
+        else message(error.message, true);
+      }
+    }
     finally {
       state.busy = save.disabled = close.disabled = false; ButtonUI.busy(save, false);
       form.querySelectorAll('input').forEach(input => { input.readOnly = false; });
@@ -216,7 +260,7 @@
     active = null;
     clearTimeout(state?.timer);
     if (state?.trigger?.isConnected) state.trigger.focus();
-    else if (state) document.querySelector('#nav button.on')?.focus();
+    else if (state) (document.querySelector('#sales.on.sl-open #sl_detail') || document.querySelector('#nav button.on'))?.focus({preventScroll:true});
   });
   window.saleRecord = {
     open(itemId, { leadId, trigger, saved } = {}) {
