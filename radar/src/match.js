@@ -111,15 +111,16 @@ const pv = (p, k) => { const x = p.properties?.[k]; if (!x) return null;
 function notionSetDate(token, pageId, prop, day) {
   return notionRequest(token, `/v1/pages/${encodeURIComponent(pageId)}`, 'PATCH', { properties: { [prop]: { date: { start: day } } } });
 }
-let nextInventoryRead = 0;
-async function notionInventoryRead(token, path, method, body) {
-  const now = performance.now(), at = Math.max(now, nextInventoryRead);
-  nextInventoryRead = at + 350;
+// Kho, CSKH và Catalog dùng chung hạn mức của tích hợp Notion.
+let nextNotionRequest = 0;
+async function notionRequestPaced(token, path, method, body) {
+  const now = performance.now(), at = Math.max(now, nextNotionRequest);
+  nextNotionRequest = at + 350;
   if (at > now) await new Promise(resolve => setTimeout(resolve, at - now));
   return notionRequest(token, path, method, body);
 }
 
-async function fetchNotionInventory(token, dbId, selectedSource = '', request = notionInventoryRead, { relationCache } = {}) {
+async function fetchNotionInventory(token, dbId, selectedSource = '', request = notionRequestPaced, { relationCache } = {}) {
   const database = await request(token, `/v1/databases/${notionId(dbId)}`);
   const sources = Array.isArray(database.data_sources) ? database.data_sources : [];
   const selected = selectedSource ? sources.find(s => notionId(s.id) === notionId(selectedSource)) : sources.length === 1 ? sources[0] : null;
@@ -255,7 +256,7 @@ function pageInNotionSource(page, sourceId) {
   try { return notionId(page.parent?.data_source_id) === sourceId; } catch { return false; }
 }
 
-async function fetchNotionCustomer(token, value, expectedSource, request = notionInventoryRead) {
+async function fetchNotionCustomer(token, value, expectedSource, request = notionRequestPaced) {
   const id = notionId(value), page = await request(token, '/v1/pages/' + id);
   if (!pageInNotionSource(page, notionId(expectedSource)) || page.properties?.[CUSTOMER_NAME]?.type !== 'title' ||
       page.properties?.[CUSTOMER_URL]?.type !== 'url') {
@@ -427,4 +428,4 @@ async function notionTrashItem(token, itemId, expectedSource, request = notionRe
   if (!updated.in_trash && !updated.archived) throw new Error('Notion chưa xác nhận đã xoá');
   return {};
 }
-module.exports = { fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionRestoreStock, notionId, notionSetDate };
+module.exports = { fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };

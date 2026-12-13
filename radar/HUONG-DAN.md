@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.1 – Đọc và bổ sung Catalog trên Notion
+
+- Khi đồng bộ Catalog, mỗi món còn hàng có lịch đăng đang bật chỉ được tạo một dòng nếu chưa có. Radar điền tên, giá bán đề xuất, loại và hãng nếu nhận diện được.
+- Radar giữ nguyên các dòng đã có, kể cả dòng em đã tắt “Hiện trên web”. Bản này chưa bật lịch đồng bộ tự động.
+
 ## v5.0.0 – Chuẩn bị dữ liệu Catalog
 
 - Radar ghép thông tin công khai của Catalog với trạng thái Kho và ảnh Drive. Giá web mặc định cộng 10% rồi làm tròn lên 100.000đ. Món đã bán được ẩn giá.
