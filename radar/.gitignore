@@ -1,0 +1,29 @@
+# LC Radar – những thứ KHÔNG được đưa lên git
+# Dữ liệu cá nhân: cookie đăng nhập Facebook (profile*), DB, ảnh, bản chụp trang thật
+data/
+
+# Thư viện cài bằng npm (cài lại được bằng Cai-dat.bat)
+node_modules/
+build/tools/node_modules/
+
+# File build ra
+dist/
+*.blob
+*.exe
+
+# Bản sao lưu thủ công cũ (git thay thế cho cái này)
+_backup-*/
+
+# Linh tinh
+*.log
+.env
+
+# v4.3.34: repo public – không đưa dữ liệu kinh doanh / cá nhân lên
+src/kho-notion-*.json
+src/groups-long-*.json
+reports/
+research_notes/
+LinkGR.xlsx
+_tmp-snap/
+docs/ui-audit-assets/
+server.js.bak*

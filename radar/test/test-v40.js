@@ -1,0 +1,46 @@
+'use strict';
+/* Test v4.0: khe acc 4 · làn nhóm nóng · 2 acc không vào trùng nhóm · Radar 🔥 + vạch Cũ. Chạy: node test/test-v40.js */
+const fs = require('fs'), os = require('os'), path = require('path');
+const { DB } = require('../src/db');
+const { cleanAccounts } = require('../src/pool');
+const { Scanner, VISIT } = require('../src/scanner');
+const db = new DB(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lcr40-')), 't.db'));
+const S = db.getSettings();
+const checks = []; const ok = (n, v) => checks.push([n, !!v]);
+const accs = cleanAccounts([{ id: 'a1', name: 'Bá Long', enabled: true, mode: 'home' }, { id: 'a2', enabled: true, mode: 'groups' }]);
+ok('có 4 khe tài khoản, khe 4 có thư mục đăng nhập riêng và mặc định tắt', accs.length === 4 && accs[3].id === 'a4' && accs[3].profile === 'profile-a4' && !accs[3].enabled);
+ok('giữ nguyên cài đặt các acc cũ', accs[0].name === 'Bá Long' && accs[0].mode === 'home' && accs[1].mode === 'groups');
+db.importGroups([{ id: '111', name: 'Chợ cơ bida HCM' }, { id: '222', name: 'Nhóm cơ miền Bắc' }, { id: '333', name: 'Nhóm vắng' }]);
+db.db.prepare("UPDATE groups SET url = 'https://www.facebook.com/groups/' || id WHERE COALESCE(url, '') = ''").run();
+const MUA = ['Cần tìm ngọn revo 12.4 tầm 5tr kv hcm', 'Tìm chuôi predator sp2 tc 3m hcm', 'Cần mua cây cuetec cynergy dưới 6tr hcm', 'Tìm gậy peri lướt tầm 4m hcm'];
+let n = 0; const now = Date.now();
+const save = (gid, gname, text) => db.savePost({ id: gid + '_' + (++n), groupId: gid, groupName: gname, author: 'Người ' + n, authorId: String(5000 + n), text: text + ' lần ' + n, images: 0, capturedAt: now - n * 60e3, postedApprox: now - n * 60e3 }, S);
+for (let i = 0; i < 12; i++) save('111', 'Chợ cơ bida HCM', MUA[i % 4]);
+for (let i = 0; i < 3; i++) save('222', 'Nhóm cơ miền Bắc', MUA[i % 4]);
+const hot = db.hotGroups(14, 20);
+if (!hot.length) console.log('  (gỡ lỗi) bài mẫu:', JSON.stringify(db.db.prepare('SELECT groupId, intent, region, dupOf FROM posts LIMIT 5').all()));
+ok('nhóm nhiều bài CẦN MUA ở HCM đứng đầu làn nhóm nóng', hot.length >= 1 && hot[0].id === '111');
+ok('nhóm không có bài MUA không vào làn nóng', !hot.some(g => g.id === '333'));
+const s = { ...S, mode: 'groups', quietFrom: 0, quietTo: 0, peakFrom: 0, peakTo: 0 };
+const A = new Scanner(db, { id: 'a2', name: 'Acc 2', profile: 'profile-a2' }), B = new Scanner(db, { id: 'a3', name: 'Acc 3', profile: 'profile-a3' });
+const p1 = A.pickHot(s);
+ok('nhóm nóng chưa vào lần nào → vào ngay', p1 && p1.groupId === '111' && p1.hot && /sorting_setting=CHRONOLOGICAL/.test(p1.url));
+VISIT.set('111', { acc: 'a2', t: Date.now() });
+const p2 = B.pickHot(s);
+ok('acc khác không vào trùng nhóm vừa có acc vào', !p2 || p2.groupId !== '111');
+VISIT.clear(); db.touchGroup('111', 1); db.touchGroup('222', 0);
+const p3 = A.pickHot(s);
+ok('nhóm nóng vừa quét xong chưa đến hạn', !p3 || p3.groupId !== '111');
+db.db.prepare('UPDATE groups SET lastScanned = ? WHERE id = ?').run(Date.now() - 5 * 3600e3, '111');
+const p4 = A.pickHot(s);
+ok('quá hạn thì vào lại', p4 && p4.groupId === '111');
+ok('tắt làn nhóm nóng → không chọn', A.pickHot({ ...s, hotOn: false }) === null);
+ok('acc lướt Trang chủ không dùng làn nhóm nóng', A.pickHot({ ...s, mode: 'home' }) === null);
+let q = null; try { q = db.query({ status: 'new', sort: 'prio', intents: ['MUA', 'BAN', 'HOI_DAP', 'KHAC'], limit: 50 }); } catch (e) { console.log('  lỗi', e.message); }
+ok('Radar xếp "Ưu tiên" vẫn chạy', q && Array.isArray(q.rows));
+const H = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+ok('Radar có nhãn 🔥 cho bài dưới 30 phút', H.includes('${hotTag(r)}') && H.includes('const hotTag'));
+ok('Radar có vạch "Cũ hơn 24 giờ"', H.includes('function rSep()') && H.includes('rSep();'));
+ok('tự cập nhật không xoá vạch Cũ', H.includes("$$('#r_body tr.empty').forEach(x => x.remove())") && !H.includes("tr:not([data-id])').forEach(x => x.remove())"));
+let pass = 0; for (const [nm, v] of checks) { if (v) pass++; else console.log('  ✗', nm); }
+console.log(`${pass}/${checks.length} kiểm tra đạt`); process.exit(pass === checks.length ? 0 : 1);

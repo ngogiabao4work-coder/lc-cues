@@ -1,0 +1,219 @@
+# LC Radar – Hướng dẫn
+
+## v4.3.34 – Cập nhật không cần tắt app
+
+- Mở app bằng `Chay-LC-Radar.bat` như cũ. Trình duyệt tự mở khi app đã sẵn sàng, không còn cảnh mở sớm ra trang trắng.
+- Khi có bản sửa mới, app **tự khởi động lại** lúc máy đăng đang rảnh (đang đăng dở phiên thì chờ xong phiên, tối đa 45 phút). Trang đang mở **tự tải lại**. Nếu em đang gõ dở thì app hiện nút "bấm để tải lại" để không mất chữ.
+- Lỡ mở app khi bản cũ chưa tắt hẳn: app mới tự nhờ bản cũ tắt rồi chạy, không còn lỗi "address already in use".
+- Đóng cửa sổ đen vẫn là tắt app.
+
+## v4.3.33 – Mục tiêu gửi riêng từng tài khoản
+
+- Trong **Đăng bài → Lịch đăng**, bấm tab một tài khoản (Bá Long, Gia Bảo, Eric Ngô) mới thấy ô **Mục tiêu gửi mỗi ngày**. Tab **Tất cả** không còn ô này.
+- Mỗi tài khoản có mục tiêu riêng, không còn chia chung. Đặt Bá Long 150 thì máy xếp cho Bá Long đủ 150, không ảnh hưởng acc khác.
+- Có mục tiêu thì máy bỏ phần lệch ngẫu nhiên, Chủ nhật và ngày nhẹ, nhưng không vượt **mức an toàn tuần** (tự tăng 30% sau mỗi tuần không bị Facebook cảnh báo, tối đa theo Cài đặt). Nhập 0 để quay lại cách cũ.
+- **Chi tiết hôm nay** gọn hơn: mỗi phiên 1 dòng (giờ · món · số nhóm · trạng thái), các phiên đã xong gom vào 1 dòng bấm để mở. Ký hiệu: ✓ đã lên, ⏳ chờ duyệt, ✕ lỗi hoặc cần đối soát, ▶ đang đăng.
+
+## v4.1.3 – Mục tiêu gửi mỗi ngày
+
+- Trong **Đăng bài → Lịch đăng**, nhập **Mục tiêu gửi mỗi ngày** rồi bấm **Lưu và xếp lại**. Mục tiêu áp dụng chung cho lượt gửi bằng mọi tài khoản, kể cả lượt đăng ngay. Nhập 0 để dùng riêng giới hạn từng tài khoản.
+- Lịch hiển thị lượt đã gửi và số còn được xếp. Kho, nhóm đủ điều kiện, giờ chạy và giới hạn từng tài khoản quyết định số lượt thực tế. Báo cáo theo dõi riêng số bài đã lên Facebook.
+
+## v4.1.2 – Lịch đăng và kết quả duyệt bài
+
+- Bấm một mục trong **Lịch đăng → Xóa khỏi lịch** để bỏ lần hẹn đó hoặc ẩn phiên đã xử lý. Lịch lặp vào ngày khác vẫn chạy. Lượt đang chạy cần dừng trước khi xóa.
+- Muốn bỏ cấu hình nhập nhầm, dùng **Đăng bài → Món → Xóa**. App dừng lên lịch cho cấu hình đã xóa và giữ lịch sử gửi để đối chiếu. Link bài đã đăng nằm ở Báo cáo để mở trên Facebook.
+- **Báo cáo đăng bài** hiển thị từng lượt gửi, link đã xác nhận, thời điểm xác nhận và lý do Facebook cung cấp. Tỷ lệ dùng số bài từng xác nhận lên chia cho số lượt gửi trong kỳ. Lượt chờ duyệt còn có thể đổi trạng thái.
+- App tự kiểm tra lượt gửi trong 7 ngày gần nhất khi đang mở, trong khung giờ chạy và khi tài khoản đăng rảnh. Dùng **Kiểm tra Facebook** để đưa một lượt vào hàng chờ đối soát. Nếu Facebook chỉ cho thấy thời gian tương đối, Báo cáo hiển thị giờ app xác nhận.
+- **Nhật ký bình luận hẹn giờ** ghi giờ hẹn, giờ thao tác gửi, câu thực tế và link của những lượt mới.
+
+## v4.1.1 – Bình luận dưới bài đăng
+
+- Vào **Đăng bài → Cài đặt → Bình luận đầu** để chỉnh khoảng chờ. App bốc một mốc riêng cho mỗi bài đăng mới. Nếu tài khoản đang bận hoặc ngoài khung giờ chạy, app chờ và bỏ lượt bình luận đầu khi bài đã quá 3 giờ.
+- Mẫu bình luận đầu, câu up và câu trả lời đều dùng được `{a|b}` và `{giá}`. App ưu tiên câu chưa dùng gần đây. Khi còn câu khác, một bài có thể có bình luận đầu và lượt up theo lịch riêng nếu chưa có người khác bình luận.
+- Trong **Khách hỏi dưới bài của em**, bấm **Xóa** để bỏ mục nhận nhầm và hủy lượt trả lời đang chờ. Dữ liệu thu từ bản cũ có thể xem trong **Mục cũ chưa xác minh**. App đưa các mục đó về danh sách chính khi đọc lại được đúng bình luận.
+
+## v4.1.0 – Khách hàng và đồng bộ kho
+
+- **Khách hàng → Nguồn mới** gom bài hỏi mua và bình luận từ Radar, Bình luận, Đăng bài trong 14 ngày. Nút **Theo dõi khách** ở từng nguồn cũng mở được hồ sơ cho bài cũ. Khi trùng mã tài khoản, em có thể gắn nguồn vào một hồ sơ đang mở hoặc theo dõi một nhu cầu mới.
+- Trong hồ sơ, gắn đúng món, ghi giá báo, tiền cọc và thời điểm cần liên hệ lại. Cọc giữ món khỏi các lượt đăng bán của app. Chốt đơn ghi lại tên món và giá chốt, giữ lịch sử và khóa món cho đơn khác.
+- **Cài đặt → Kho hàng Notion** dùng kho và khóa tích hợp hiện có. App đọc kho khoảng 90 giây một lần khi đang mở. Nếu database có nhiều data source, dùng **Manage data sources → Copy data source ID** để chọn đúng kho. Khi chốt đơn, tích **Ghi Đã bán lên Notion khi đồng bộ** nếu muốn ghi trạng thái từ app. Lượt ghi lỗi tạm thời sẽ vào hàng chờ thử lại.
+- Drive dùng thư mục ảnh đồng bộ qua Google Drive for desktop. App theo dõi thay đổi sau khi ảnh hoặc thư mục đã xuất hiện trên máy, có thêm lượt kiểm tra mỗi phút. Trong hồ sơ, bấm ảnh để mở bản lớn hoặc **Mở món trên Notion** để kiểm tra chi tiết.
+- **Đồng bộ kho** ở màn Khách hàng chạy ngay một lượt và hiện lỗi nếu có. Khi mất mạng hoặc lỗi đọc thư mục, app giữ lần đồng bộ thành công gần nhất.
+
+## v4.0.2 – Tồn kho và đối soát bài đăng
+
+- Lịch tự chạy cần gắn món trong kho với trạng thái **Còn hàng**. Món chưa gắn kho vẫn có thể **Đăng ngay** sau khi em kiểm tra còn hàng và giá. Nếu kho báo đã bán hoặc món bị tắt, app dừng gửi các nhóm tiếp theo.
+- **Đăng bài → Báo cáo → Đối soát lượt gửi** là chỗ xử lý bài đang chờ duyệt hoặc chưa xác minh. Mở nhóm bằng đúng tài khoản ghi trên lượt. Nếu bài đã lên, dán link bài và xác nhận. Nếu đã kiểm tra và xác nhận bài không lên, bấm **Xác nhận bài không lên**. Khi đang chờ admin, giữ lượt trong danh sách.
+- Báo cáo đếm riêng lượt gửi, bài có link đã xác nhận và bài chờ duyệt. Bình luận hỏi mua được đếm theo bình luận. Khi em đánh dấu đã xem khách, app bỏ lượt tự trả lời đang chờ của bình luận đó.
+- Nút **Dừng** trong mục Đăng bài hủy các lượt đã vào hàng đợi của tài khoản đó. Lịch tương lai vẫn nằm trên lịch. Muốn tạm dừng lịch tự chạy, tắt **Bật tự chạy**.
+- Giá bình luận lấy từ giá bán trong kho. Nếu giá bán trống, các mẫu có {giá} được bỏ qua và mục **Món** nhắc bổ sung giá.
+
+App chạy trên máy em:
+- Tự mở Chrome riêng của tài khoản phụ (Eric Ngô).
+- Tự cuộn bảng tin nhóm, tự bấm "Xem thêm", tự lấy link bài.
+- Tự phân loại CẦN MUA / ĐANG BÁN / HỎI ĐÁP / KHÁC, tự gộp bài trùng.
+- Kết quả xem ở trang web **http://localhost:5177** (chỉ máy em vào được).
+
+## Mới ở bản v3.9 (05/12) – gọn mắt hơn
+- **Menu gọn hơn**: Người đăng, Tools, Kho gốc gom vào mục **Thêm ▸** ở cuối menu, bấm để mở / đóng (app nhớ lần sau). Đang ở một trong ba trang đó thì mục Thêm tự mở. Vẫn nhảy nhanh tới bằng **Ctrl + K**.
+- **Mỗi dòng ít nhãn hơn**: cột người đăng chỉ hiện 1 nhãn phụ (ưu tiên Dealer / Black list), các nhãn còn lại gom thành **+1, +2…**. Rê chuột vào dòng hoặc chọn dòng (thanh vàng) là hiện hết.
+- **Bảng gọn / thoáng**: nút **Bảng** ở góc trên (hoặc Ctrl + K → gõ "gọn"). Gọn = nhiều dòng hơn trên màn hình, hợp khi để app 1/3 màn hình. App nhớ lựa chọn.
+- **Trang trống có hướng dẫn**: Radar duyệt hết thì báo rõ và gợi ý tắt bộ lọc nào để xem thêm. Chấm điểm nhóm và Thị trường cũng có lời nhắc.
+- Nhãn DEALER / BLACK viết thành Dealer / Black list cho dễ đọc.
+- Bản trước được sao lưu ở `_backup-v3.8.0`.
+
+## Mới ở bản v3.8 (05/12) – nhanh tay hơn
+- **Hoàn tác**: bấm 🗑 Bỏ hoặc ✓ Đã nhắn (ở Radar và Bình luận, kể cả 🗑 Bỏ cả bài và xử lý nhiều bài một lần) là làm ngay. Dưới đáy hiện thanh **↩ Hoàn tác** trong 6 giây, bấm vào hoặc nhấn phím **Z** để trả lại như cũ.
+- **Ô lệnh Ctrl + K** (hoặc nút **Lệnh** góc trên): gõ tên trang để nhảy tới, gõ "quét" / "dừng" để bắt đầu hoặc dừng quét, gõ từ bất kỳ (vd "revo") để tìm ở Radar hoặc Bình luận. Mũi tên lên xuống để chọn, Enter để chạy, Esc để đóng. Phím **K** ở Radar (né từ khoá) vẫn như cũ.
+- **Bi vàng trên menu Radar**: số bài CẦN MUA ở HCM chưa duyệt trong 3 ngày (không tính Dealer). Hết bài thì bi tự ẩn.
+- Radar đang tự cập nhật thì không còn "hiện lại" bài em vừa bỏ.
+- Bản cũ được sao lưu ở thư mục `_backup-v3.7.2`.
+
+## Cài lần đầu (khoảng 3 phút)
+1. Chép cả thư mục `lc-radar` vào `E:\Long\05_Code\T O O L S\lc-radar\`.
+2. Bấm đúp **`Cai-dat.bat`** rồi chờ chữ "Xong!".
+   App dùng luôn Chrome có sẵn trên máy, không tải thêm trình duyệt.
+
+## Mỗi lần dùng
+1. Bấm đúp **`Chay-LC-Radar.bat`**. Một cửa sổ đen hiện ra (đừng tắt nó, tắt là tắt app), rồi trình duyệt tự mở trang LC Radar.
+2. **Lần đầu tiên**:
+   - Bấm **🌐 Mở trình duyệt (đăng nhập)**. Một cửa sổ Chrome mới hiện ra, có dòng *"Chrome đang bị phần mềm kiểm thử tự động điều khiển"*. Dòng này là bình thường.
+   - Đăng nhập **Eric Ngô** trong cửa sổ đó.
+   - Từ lần sau app tự nhớ đăng nhập, không cần làm lại bước này.
+3. Chọn **Nguồn quét**:
+   - **Bảng tin nhóm**: 1 trang gom bài của mọi nhóm. Nhanh, nên dùng trước.
+   - **Từng nhóm trong danh sách**: 100 nhóm từ file Excel, nhóm nào lâu chưa quét thì quét trước.
+4. Để **tốc độ 2 (chậm)** trong tuần đầu.
+5. Bấm **▶ Bắt đầu quét**. Trong lúc app chạy:
+   - Cứ dùng máy bình thường, app không đụng tới chuột của em.
+   - Cửa sổ Chrome của app thu nhỏ được, nhưng **đừng đóng** và **đừng dùng nó để lướt Facebook cá nhân**.
+6. Xem kết quả ở các tab **🎯 Radar cơ hội** và **📊 Thị trường**.
+
+## An toàn cho tài khoản
+- Gặp checkpoint, captcha, chữ "tạm thời bị chặn" hay bị đăng xuất là app **dừng hẳn** và hiện khung đỏ. Em mở cửa sổ Chrome của app xem Facebook báo gì, xử lý xong mới quét lại.
+- Tuần đầu nên chạy 1–2 vòng mỗi ngày, mỗi vòng tối đa 150 bài / 8 phút. Không thấy cảnh báo gì thì mới tăng dần.
+- App **không** né hay vượt cơ chế chống bot của Facebook. Bị Facebook để ý thì mình dừng.
+- App chỉ chạy được khi máy bật. Muốn chạy suốt thì để **Lặp lại mỗi** khoảng 120 phút.
+
+## Mới ở bản v1.5 (09/11) – AI chính xác hơn
+
+Lần đầu mở bản này, app tự nâng cấp dữ liệu (khoảng nửa phút, cửa sổ đen đứng yên là bình thường).
+
+- **Lời dặn AI mới:** có ví dụ thật cho các lỗi hay gặp: đổi chéo / trade, hỏi giá, shop thu mua, phụ kiện, dịch vụ làm ren, bài rác.
+- **Chốt chặn sau AI:** AI trả lời xong, app kiểm thêm một lớp:
+  - chỉ muốn đổi chéo → Khác
+  - hỏi "bán được bao nhiêu" → Hỏi đáp
+  - "ai có gậy cần bán mình thu hết" → shop (bỏ qua)
+  - tam giác, vòng cao su, máy lau bi, bàn… → không liên quan
+  - "có ai làm ren ở…" → dịch vụ
+  - bài không nhắc gì tới gậy, không có giá → Khác
+  - AI tự nói chưa chắc (< 60%) → giữ nhãn của luật
+- **Nhãn AI cũ** cũng được kiểm lại bằng chốt chặn. Rê chuột lên nhãn có ✦ để xem bên AI nào gán và chốt chặn đã sửa gì.
+- **Hết lượt AI trong ngày** (ví dụ Groq báo giới hạn theo ngày): app nghỉ bên đó tới 7h sáng hôm sau, báo đúng lý do.
+- **Dealer** = 15 bài / tuần (trước là 8). Số người bị coi là Dealer giảm từ 156 xuống 61.
+- **Cây sản phẩm:** thêm Little Monster CP01 (phá nhảy), DVLM Phantom 1 (PT1), Peri VK01.
+- Sửa lỗi cũ: chữ "cơ" trước đây không bao giờ được nhận ra.
+
+## Mới ở bản v1.4 (07/11)
+
+- **Giao diện mới:**
+  - Menu dọc bên trái. Góc dưới menu có nút ▶ Quét / ■ Dừng nhanh và đèn trạng thái.
+  - Thanh lọc giữ cố định trên đầu khi cuộn.
+  - Phần giải thích gom vào nút ⓘ.
+  - Tự đổi giao diện sáng / tối theo máy.
+- **👤 Nguồn quét "Trang cá nhân":** ở Điều khiển → Nguồn quét → chọn **Trang cá nhân (lướt rồi F5)**.
+  - App mở trang chủ Facebook của tài khoản đang đăng nhập (Eric Ngô), lướt đủ số phút (mặc định 2) rồi F5, lặp đến khi em bấm Dừng.
+  - Bài lấy được nằm ở Radar → nguồn **👤 Trang cá nhân**. Bài trên trang cá nhân, không thuộc nhóm nào, vẫn có link. Bài quảng cáo tự bỏ.
+  - Tải lại liên tục dễ bị Facebook để ý hơn quét nhóm, nên chỉ bật khi đang rảnh. Gặp checkpoint thì app dừng hẳn.
+- **📊 Thị trường:**
+  - Ẩn các dòng có **dưới 10 bài đang bán**. Đổi số ở ô "Ẩn dòng dưới"; đặt 0 là hiện hết. Dòng bị ẩn gom thành "+ N mục…", rê chuột lên để xem tên.
+  - Nút **↺ Đặt lại về 0**: Thị trường chỉ đếm bài lấy về từ lúc bấm. Dữ liệu cũ không bị xoá; bấm "Bỏ đặt lại" là xem lại được.
+- **📈 Xu hướng** làm lại cho dễ xem:
+  - **Thẻ số** so với kỳ trước (▲▼%).
+  - **Bảng xếp hạng model** được tìm mua, kèm đường nhỏ theo ngày.
+  - **Bản đồ nhiệt Hãng × Loại**: ô càng đậm càng nhiều; chọn xem Cần mua / Đang bán / % cần mua.
+- **AI:** nút **🧪 Thử key & tự chọn model miễn phí** ở Cài đặt.
+  - App thử từng bên. Model nào không dùng được thì app tự tìm model khác còn miễn phí rồi lưu lại.
+  - Mỗi bên có đèn trạng thái và lý do lỗi bằng tiếng Việt.
+  - Mất mạng thì AI chỉ tạm nghỉ, không bỏ qua bài.
+
+## Mới ở bản v1.3 (06/11)
+
+**Lần đầu mở bản mới** app tự chạy lại luật cho toàn kho (khoảng nửa phút, cửa sổ đen đứng yên là bình thường). Em không cần bấm gì thêm.
+
+- **Lấy link tốt hơn, kể cả bài ẩn danh và bài chỉ có chữ.** Trước đây link chỉ lấy được qua ảnh, nên bài chỉ có chữ (phần lớn bài MUA) không có link. Giờ app đọc lại gói dữ liệu mà Facebook đã gửi về trình duyệt (GraphQL). Trong đó có mã bài, người đăng và giờ đăng chính xác. App chỉ đọc, không gửi thêm yêu cầu nào.
+  - Ở Điều khiển → Phiên này có dòng "Link lấy từ: ảnh · gói dữ liệu · React · rê chuột".
+  - Nếu dòng đó báo "chưa đọc được gói dữ liệu nào": vào 1 nhóm, bấm 🧪 Chụp mẫu trang rồi gửi chị các file `mau-facebook-…` trong thư mục `data`.
+  - Bài vẫn thiếu link sẽ có nút **🔍 Tìm trong nhóm**: mở ô tìm kiếm của nhóm với vài chữ đầu bài.
+- **Cây nhu cầu: Hãng → Loại → Model.**
+  - Loại gồm: Nguyên cây, Ngọn (mộc / carbon), Chuôi, Phá, Nhảy, Phá nhảy, Bao, Phụ kiện.
+  - Mỗi model có **loại mặc định**, ví dụ SVB → Nguyên cây, P20S → Ngọn mộc. Bài ghi rõ loại thì app theo bài: "ngọn svb" vẫn là ngọn.
+  - Tab **📊 Thị trường** hiện dạng cây, bấm ▸ để mở. Số mỗi dòng = cộng dồn các dòng con.
+  - Sửa cây ở **⚙️ Cài đặt → Cây sản phẩm**: đổi tên, chọn loại, thêm tên gọi khác, chuyển model sang hãng khác, thêm hoặc xoá. Tích "chỉ hiện model chưa rõ loại" để điền dần.
+  - Cây lưu ở `data/taxonomy.json`. Mỗi lần lưu, bản cũ được giữ trong `data/taxonomy-cu/`.
+- **📍 Khu vực:** chia 2 cột **TP.HCM** (gồm Bình Dương, Dĩ An, Thủ Đức…) và **Khu vực khác**. Khu vực lấy từ chữ trong bài hoặc tên nhóm. Radar cũng có ô lọc khu vực.
+- **📈 Xu hướng (dashboard):**
+  - Biểu đồ số bài cần mua / đang bán mỗi ngày.
+  - Cần mua theo khu vực.
+  - Hãng được tìm nhiều tuần này so với tuần trước.
+  - Model được tìm mua nhiều nhất, và số bài theo loại hàng.
+  - Cần quét đều 1–2 tuần thì biểu đồ mới rõ.
+- **⚠ Cần xem lại:** bài MUA/BÁN mà luật chưa chắc (độ chắc dưới 60%) không còn trộn ở Radar và chưa được tính vào Thị trường. Bấm nhãn để sửa hoặc xác nhận thì bài mới được tính.
+- **Luật mới:**
+  - Bài bán viết kiểu "lên đường tìm chủ mới", "nhượng lại", "giá: 7củ5", "giá ib", "tình trạng 95%" → BÁN.
+  - Bàn bi-a, sang quán, đồ câu, dịch vụ (đổi ren, thay tay da, spa), quảng cáo tìm đối tác → không liên quan.
+  - Người gom sỉ ("50–100 cái", "số lượng lớn") → shop, bỏ qua.
+- **Người đăng:**
+  - Tự sửa tên bị lấy nhầm (dòng đầu bài, tên nhóm).
+  - Đánh dấu **ẩn danh**. Các bài "Người tham gia ẩn danh" không còn bị gộp thành một Dealer.
+- **Gộp trùng:** bài giống ≥ 85% trong 3 ngày được gộp, kể cả khi tên người đăng đọc sai.
+- **Thị trường tính cả bài trong thùng rác:** thùng rác nghĩa là "không hợp với em", nhưng đó vẫn là nhu cầu thật. Bài bị phân loại sai thì sửa nhãn, đừng chỉ bỏ vào thùng rác.
+- **AI dự phòng nhiều tầng:** Gemini → Groq → OpenRouter, đều miễn phí. Bên nào hết lượt thì app tự chuyển bên khác. Điền key ở Cài đặt; bên nào để trống key thì bỏ qua.
+
+## Mới ở bản v1.2 (05/11)
+- **Nâng cấp từ bản cũ**: tắt cửa sổ đen, mở lại `Chay-LC-Radar.bat`, vào **⚙️ Cài đặt → "Chạy lại luật cho toàn bộ kho"** một lần.
+- **🎯 Radar**:
+  - Mỗi bài có 2 nút: **✓** = hợp → đưa vào **⭐ Kho tiềm năng** · **🗑** = không hợp → thùng rác.
+  - Muốn xử lý nhiều bài một lần thì tích ô ở đầu dòng rồi bấm nút trên thanh đen.
+  - Radar chỉ hiện bài **chưa duyệt**.
+- **⭐ Kho tiềm năng**:
+  - Có ô **ghi chú** cho từng bài.
+  - Nút ✅ = đã liên hệ xong. Có tab **Thùng rác** để khôi phục bài lỡ xoá.
+- **Tự ẩn, không đếm**:
+  - **Dealer** = người đăng từ 8 bài khác nhau trong 7 ngày. Chỉnh ở tab 👥 Người đăng.
+  - **Black list**: ai đăng **giải đấu** tự vào đây.
+  - **Bài không liên quan**: giải đấu, bàn, nỉ, phụ kiện lẻ, cơ CLB giá rẻ, spam.
+- **👥 Người đăng**:
+  - Xem ai đăng nhiều nhất.
+  - Bấm ⛔ để đưa vào black list, ✅ để đưa vào white list (người quen, không bị coi là Dealer), ↩ để bỏ khỏi danh sách.
+- **📊 Thị trường**:
+  - Xem **theo hãng** và **theo sản phẩm (hãng + model)**: số bài cần mua / đang bán và **% cần mua**.
+  - Đã bỏ giá và bỏ các dòng chỉ ghi chung chung "Ngọn / Chuôi / chưa rõ".
+  - Lọc theo loại (Phá, Nhảy…) bằng các nút ở trên.
+
+## Làm cho phân loại chính xác hơn
+1. Vào **🗃 Kho gốc**, bấm vào nhãn ý định của từng bài để sửa nếu sai. Nếu nhãn đúng thì chọn lại đúng nhãn đó để "xác nhận".
+2. Làm khoảng **100 bài**, rồi vào **⚙️ Cài đặt → Độ chính xác** xem luật đúng bao nhiêu % và đang sai ở những bài nào. Gửi chị chỗ sai, chị chỉnh luật.
+3. (Không bắt buộc) Dán **Gemini API key** miễn phí vào Cài đặt. Bài nào luật không chắc thì AI đọc lại.
+
+## Khi app ra ít bài hoặc thiếu link
+Facebook hay đổi giao diện. Cách gửi chị xem:
+1. Bấm **🌐 Mở trình duyệt**, vào 1 nhóm, cuộn xuống một chút.
+2. Bấm **🧪 Chụp mẫu trang**. App lưu file `data\mau-facebook-....html`.
+3. Gửi file đó cho chị, chị sửa bộ đọc.
+
+## Dữ liệu
+- Toàn bộ nằm trong thư mục `data\`:
+  - `radar.db`: kho bài.
+  - `profile\`: phiên đăng nhập Chrome. **Không gửi thư mục này cho ai.**
+  - `brands.json`: từ điển hãng/model.
+- Nên bấm **⬇ Sao lưu JSON** trong Kho gốc định kỳ.
+
+## v4.0 – Làn nhóm nóng, khe acc 4, Radar 🔥
+
+- **Làn nhóm nóng:** app tự chọn khoảng 20 nhóm có nhiều bài CẦN MUA ở HCM nhất trong 14 ngày. Lúc cao điểm (14h–24h) các nhóm này được vào lại khoảng 20 phút một lần, giờ thường khoảng 30 phút, giờ vắng (3h–7h) khoảng 80 phút. Sau tối đa 2 nhóm nóng, app xen 1 nhóm thường nên không nhóm nào bị bỏ.
+- **Không vào trùng:** khi một acc vừa vào một nhóm, các acc quét nhóm khác bỏ qua nhóm đó trong 30 phút.
+- **Giờ vắng (3h–7h):** acc quét nhóm nghỉ giữa 2 nhóm lâu gấp 3 để đỡ bị Facebook để ý.
+- **Khe acc 4:** bảng tài khoản có thêm dòng "Acc 4" (mặc định tắt). Bấm 🌐 Đăng nhập, đăng nhập Facebook, chọn nguồn quét Từng nhóm rồi tích Bật.
+- **Radar:** bài đăng chưa tới 30 phút có nhãn 🔥 mới. Khi xếp "Mới nhất", bài cũ hơn 24 giờ nằm dưới vạch "⏳ Cũ hơn 24 giờ". Khi xếp "Ưu tiên", bài dưới 30 phút được đẩy lên trên cùng.

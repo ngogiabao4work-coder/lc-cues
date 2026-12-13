@@ -1,0 +1,1550 @@
+{
+ "_version": 4,
+ "_ghi_chu": "Cây sản phẩm LC Radar v1.3: Hãng → Loại → Model. Loại hợp lệ: Nguyên cây, Ngọn mộc, Ngọn carbon, Ngọn, Chuôi, Phá, Nhảy, Phá nhảy, Bao, Phụ kiện. type = loại MẶC ĐỊNH của model khi bài không ghi rõ loại; để trống = chưa rõ. Sửa trong app: Cài đặt → Cây sản phẩm.",
+ "types": [
+  {
+   "name": "Phá nhảy",
+   "words": [
+    "phá nhảy",
+    "pha nhay",
+    "jump break",
+    "jump/break",
+    "phá & nhảy"
+   ]
+  },
+  {
+   "name": "Nhảy",
+   "words": [
+    "gậy nhảy",
+    "gay nhay",
+    "nhảy",
+    "jump cue",
+    "jump"
+   ]
+  },
+  {
+   "name": "Phá",
+   "words": [
+    "gậy phá",
+    "gay pha",
+    "phá",
+    "break cue",
+    "break"
+   ]
+  },
+  {
+   "name": "Ngọn",
+   "words": [
+    "ngọn",
+    "ngon",
+    "shaft"
+   ]
+  },
+  {
+   "name": "Chuôi",
+   "words": [
+    "chuôi",
+    "chuoi",
+    "butt"
+   ]
+  },
+  {
+   "name": "Bao",
+   "words": [
+    "bao gậy",
+    "bao gay",
+    "bao cơ",
+    "bao",
+    "case",
+    "hộp đựng"
+   ]
+  },
+  {
+   "name": "Nguyên cây",
+   "words": [
+    "nguyên cây",
+    "nguyen cay",
+    "full cây",
+    "full cay",
+    "cả cây",
+    "ca cay",
+    "nguyên bộ",
+    "nguyên combo"
+   ]
+  },
+  {
+   "name": "Phụ kiện",
+   "words": [
+    "găng tay",
+    "găng",
+    "lơ",
+    "bịt ren",
+    "kẹp lơ",
+    "hộp lơ",
+    "bóng"
+   ]
+  }
+ ],
+ "materials": {
+  "Ngọn carbon": [
+   "carbon",
+   "cacbon",
+   "các bon",
+   "cb",
+   "cf",
+   "cacbon fiber",
+   "carbon fiber"
+  ],
+  "Ngọn mộc": [
+   "mộc",
+   "gỗ",
+   "go",
+   "wood",
+   "maple"
+  ]
+ },
+ "brands": [
+  {
+   "name": "Predator",
+   "aliases": [
+    "predator",
+    "pred"
+   ],
+   "models": [
+    {
+     "name": "Revo 12.4",
+     "type": "Ngọn carbon",
+     "aliases": [
+      "revo 12.4",
+      "revo 12,4",
+      "revo12.4"
+     ]
+    },
+    {
+     "name": "Revo 12.9",
+     "type": "Ngọn carbon",
+     "aliases": [
+      "revo 12.9",
+      "revo 12,9",
+      "revo12.9"
+     ]
+    },
+    {
+     "name": "Revo 11.8",
+     "type": "Ngọn carbon",
+     "aliases": [
+      "revo 11.8",
+      "revo 11,8"
+     ]
+    },
+    {
+     "name": "Revo",
+     "type": "Ngọn carbon",
+     "aliases": [
+      "revo"
+     ]
+    },
+    {
+     "name": "314³",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "314-3",
+      "314 3",
+      "3143",
+      "314/3",
+      "314^3",
+      "314³",
+      "314"
+     ]
+    },
+    {
+     "name": "Z3",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "z3"
+     ]
+    },
+    {
+     "name": "Z2",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "z2"
+     ]
+    },
+    {
+     "name": "Vantage",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "vantage"
+     ]
+    },
+    {
+     "name": "BK Rush",
+     "type": "Phá",
+     "aliases": [
+      "bk rush",
+      "bkrush"
+     ]
+    },
+    {
+     "name": "BK4",
+     "type": "Phá",
+     "aliases": [
+      "bk4",
+      "bk 4"
+     ]
+    },
+    {
+     "name": "BK3",
+     "type": "Phá",
+     "aliases": [
+      "bk3",
+      "bk 3"
+     ]
+    },
+    {
+     "name": "BK2",
+     "type": "Phá",
+     "aliases": [
+      "bk2",
+      "bk 2"
+     ]
+    },
+    {
+     "name": "BK",
+     "type": "Phá",
+     "aliases": [
+      "bk"
+     ]
+    },
+    {
+     "name": "Air Rush",
+     "type": "Nhảy",
+     "aliases": [
+      "air rush",
+      "airrush"
+     ]
+    },
+    {
+     "name": "Air II",
+     "type": "Nhảy",
+     "aliases": [
+      "air 2",
+      "air ii",
+      "air new"
+     ]
+    },
+    {
+     "name": "Air",
+     "type": "Nhảy",
+     "aliases": [
+      "air"
+     ]
+    },
+    {
+     "name": "Aspire",
+     "type": "Nguyên cây",
+     "aliases": [
+      "aspire",
+      "asprire"
+     ]
+    },
+    {
+     "name": "Apprentice",
+     "type": "Nguyên cây",
+     "aliases": [
+      "apprentice"
+     ]
+    },
+    {
+     "name": "Sport 2",
+     "type": "Nguyên cây",
+     "aliases": [
+      "sport 2",
+      "sport2",
+      "sp2",
+      "sport"
+     ]
+    },
+    {
+     "name": "Urban",
+     "type": "Bao",
+     "aliases": [
+      "urban"
+     ]
+    },
+    {
+     "name": "Roadline",
+     "type": "Bao",
+     "aliases": [
+      "roadline",
+      "road line"
+     ]
+    },
+    {
+     "name": "P3",
+     "type": "",
+     "aliases": [
+      "p3"
+     ]
+    },
+    {
+     "name": "P2",
+     "type": "",
+     "aliases": [
+      "p2"
+     ]
+    },
+    {
+     "name": "Ikon",
+     "type": "",
+     "aliases": [
+      "ikon"
+     ]
+    },
+    {
+     "name": "Blak",
+     "type": "",
+     "aliases": [
+      "blak"
+     ]
+    },
+    {
+     "name": "Throne",
+     "type": "",
+     "aliases": [
+      "throne",
+      "throne 3",
+      "throne3"
+     ]
+    },
+    {
+     "name": "K Pro",
+     "type": "",
+     "aliases": [
+      "kpro",
+      "k pro"
+     ]
+    },
+    {
+     "name": "K Classic",
+     "type": "",
+     "aliases": [
+      "k classic"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Peri",
+   "aliases": [
+    "peri",
+    "perri"
+   ],
+   "models": [
+    {
+     "name": "P20S",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "p20s",
+      "p20 s",
+      "p20-s"
+     ]
+    },
+    {
+     "name": "P20R",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "p20r",
+      "p20 r"
+     ]
+    },
+    {
+     "name": "P20K",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "p20k"
+     ]
+    },
+    {
+     "name": "P20",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "p20"
+     ]
+    },
+    {
+     "name": "P10 Gold",
+     "type": "",
+     "aliases": [
+      "p10 gold"
+     ]
+    },
+    {
+     "name": "P10",
+     "type": "",
+     "aliases": [
+      "p10"
+     ]
+    },
+    {
+     "name": "P8 Gold",
+     "type": "",
+     "aliases": [
+      "p8 gold"
+     ]
+    },
+    {
+     "name": "P8S",
+     "type": "",
+     "aliases": [
+      "p8s"
+     ]
+    },
+    {
+     "name": "P8R",
+     "type": "",
+     "aliases": [
+      "p8r"
+     ]
+    },
+    {
+     "name": "P8",
+     "type": "",
+     "aliases": [
+      "p8"
+     ]
+    },
+    {
+     "name": "Pilot",
+     "type": "",
+     "aliases": [
+      "pilot"
+     ]
+    },
+    {
+     "name": "PD-01",
+     "type": "Chuôi",
+     "aliases": [
+      "pd01",
+      "pd-01",
+      "pd 01"
+     ]
+    },
+    {
+     "name": "PD-05",
+     "type": "Chuôi",
+     "aliases": [
+      "pd05",
+      "pd-05",
+      "pd 05"
+     ]
+    },
+    {
+     "name": "PD-09",
+     "type": "Chuôi",
+     "aliases": [
+      "pd09",
+      "pd-09"
+     ]
+    },
+    {
+     "name": "Exa",
+     "type": "Chuôi",
+     "aliases": [
+      "exa"
+     ]
+    },
+    {
+     "name": "ST01",
+     "type": "",
+     "aliases": [
+      "st01",
+      "st-01",
+      "st 01"
+     ]
+    },
+    {
+     "name": "ST02",
+     "type": "",
+     "aliases": [
+      "st02",
+      "st-02",
+      "st 02"
+     ]
+    },
+    {
+     "name": "PTE04",
+     "type": "",
+     "aliases": [
+      "pte04",
+      "pte-04",
+      "pte 04"
+     ]
+    },
+    {
+     "name": "PTE07",
+     "type": "",
+     "aliases": [
+      "pte07",
+      "pte-07"
+     ]
+    },
+    {
+     "name": "PS",
+     "type": "",
+     "aliases": [
+      "ps2-02",
+      "ps05",
+      "ps04",
+      "ps-04",
+      "ps01"
+     ]
+    },
+    {
+     "name": "PB-01",
+     "type": "",
+     "aliases": [
+      "pb-01",
+      "pb01"
+     ]
+    },
+    {
+     "name": "VK",
+     "type": "",
+     "aliases": [
+      "vk02",
+      "vk-01",
+      "vk03"
+     ]
+    },
+    {
+     "name": "STV04",
+     "type": "",
+     "aliases": [
+      "stv04",
+      "stv"
+     ]
+    },
+    {
+     "name": "V30",
+     "type": "",
+     "aliases": [
+      "v30"
+     ]
+    },
+    {
+     "name": "Ultimate",
+     "type": "",
+     "aliases": [
+      "ultimate"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mezz",
+   "aliases": [
+    "mezz",
+    "mez"
+   ],
+   "models": [
+    {
+     "name": "WX700",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "wx700",
+      "wx 700"
+     ]
+    },
+    {
+     "name": "WX900",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "wx900",
+      "wx 900"
+     ]
+    },
+    {
+     "name": "Deep Impact",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "deep impact"
+     ]
+    },
+    {
+     "name": "Hybrid Pro",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "hybrid pro",
+      "hybrid pro 2",
+      "hybrid pro ii"
+     ]
+    },
+    {
+     "name": "Ignite",
+     "type": "Ngọn carbon",
+     "aliases": [
+      "ignite",
+      "ignite 12.2",
+      "ignite 12,2"
+     ]
+    },
+    {
+     "name": "Power Break",
+     "type": "Phá",
+     "aliases": [
+      "power break",
+      "powerbreak",
+      "pb kai"
+     ]
+    },
+    {
+     "name": "AD3",
+     "type": "Nhảy",
+     "aliases": [
+      "ad3",
+      "ad 3",
+      "air drive"
+     ]
+    },
+    {
+     "name": "AXI",
+     "type": "Chuôi",
+     "aliases": [
+      "axi",
+      "axi r",
+      "axi-r"
+     ]
+    },
+    {
+     "name": "EC9",
+     "type": "",
+     "aliases": [
+      "ec9",
+      "ec9p",
+      "ec-9"
+     ]
+    },
+    {
+     "name": "EC7",
+     "type": "",
+     "aliases": [
+      "ec7",
+      "ec-7"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Exceed",
+   "aliases": [
+    "exceed"
+   ],
+   "models": [
+    {
+     "name": "EX Pro",
+     "type": "",
+     "aliases": [
+      "ex pro",
+      "expro",
+      "ex-pro"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cuetec",
+   "aliases": [
+    "cuetec",
+    "cue tec"
+   ],
+   "models": [
+    {
+     "name": "Cynergy",
+     "type": "Ngọn carbon",
+     "aliases": [
+      "cynergy",
+      "cyn",
+      "cyn taro",
+      "cyn gen 2",
+      "cyn gen2",
+      "cyn v1",
+      "cyn radial",
+      "cyn uniloc"
+     ]
+    },
+    {
+     "name": "AVID",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "avid"
+     ]
+    },
+    {
+     "name": "SVB",
+     "type": "Nguyên cây",
+     "aliases": [
+      "svb",
+      "svb red",
+      "shane van boening",
+      "shane"
+     ]
+    },
+    {
+     "name": "Propel",
+     "type": "Phá nhảy",
+     "aliases": [
+      "propel",
+      "pel",
+      "propel v2",
+      "propel v3",
+      "propel v4"
+     ]
+    },
+    {
+     "name": "Breach",
+     "type": "Phá",
+     "aliases": [
+      "breach",
+      "brech",
+      "breach ghost",
+      "breach v2"
+     ]
+    },
+    {
+     "name": "Ghost",
+     "type": "",
+     "aliases": [
+      "ghost"
+     ]
+    },
+    {
+     "name": "Prestige",
+     "type": "Nguyên cây",
+     "aliases": [
+      "prestige"
+     ]
+    },
+    {
+     "name": "Bravo",
+     "type": "Nguyên cây",
+     "aliases": [
+      "bravo"
+     ]
+    },
+    {
+     "name": "Chroma",
+     "type": "Nguyên cây",
+     "aliases": [
+      "chroma"
+     ]
+    },
+    {
+     "name": "Leopard",
+     "type": "Nguyên cây",
+     "aliases": [
+      "leopard"
+     ]
+    },
+    {
+     "name": "Ebony",
+     "type": "",
+     "aliases": [
+      "ebony"
+     ]
+    },
+    {
+     "name": "Truewood",
+     "type": "",
+     "aliases": [
+      "truewood",
+      "true wood"
+     ]
+    },
+    {
+     "name": "Sycamore",
+     "type": "Nguyên cây",
+     "aliases": [
+      "sycamore",
+      "sycamo"
+     ]
+    },
+    {
+     "name": "Zeus",
+     "type": "Nguyên cây",
+     "aliases": [
+      "zeus"
+     ]
+    },
+    {
+     "name": "Apollo",
+     "type": "Nguyên cây",
+     "aliases": [
+      "apollo",
+      "apolo"
+     ]
+    },
+    {
+     "name": "Hades",
+     "type": "Nguyên cây",
+     "aliases": [
+      "hades"
+     ]
+    },
+    {
+     "name": "Walnut",
+     "type": "",
+     "aliases": [
+      "walnut",
+      "wanlt",
+      "walnut gen 2",
+      "walnut gen 1"
+     ]
+    },
+    {
+     "name": "Mappe Burl",
+     "type": "",
+     "aliases": [
+      "mappe burl"
+     ]
+    },
+    {
+     "name": "Bumper",
+     "type": "Phụ kiện",
+     "aliases": [
+      "bumper",
+      "bumber"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Jflowers",
+   "aliases": [
+    "jflowers",
+    "jflower",
+    "j flower",
+    "jf"
+   ],
+   "models": [
+    {
+     "name": "JFS24",
+     "type": "Ngọn",
+     "aliases": [
+      "jfs24"
+     ]
+    },
+    {
+     "name": "JF24",
+     "type": "Ngọn",
+     "aliases": [
+      "jf24",
+      "jf 24"
+     ]
+    },
+    {
+     "name": "JF23",
+     "type": "Ngọn",
+     "aliases": [
+      "jf23",
+      "jf 23"
+     ]
+    },
+    {
+     "name": "JF2",
+     "type": "Ngọn",
+     "aliases": [
+      "jf2"
+     ]
+    },
+    {
+     "name": "JF10-22F",
+     "type": "",
+     "aliases": [
+      "jf10-22f",
+      "10-22f",
+      "10-22"
+     ]
+    },
+    {
+     "name": "JF20-EBF",
+     "type": "",
+     "aliases": [
+      "jf20-ebf",
+      "jf20",
+      "jf 20"
+     ]
+    },
+    {
+     "name": "JFCU",
+     "type": "",
+     "aliases": [
+      "jfcu"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Fury",
+   "aliases": [
+    "fury"
+   ],
+   "models": [
+    {
+     "name": "CW4",
+     "type": "",
+     "aliases": [
+      "cw4"
+     ]
+    },
+    {
+     "name": "CW3",
+     "type": "",
+     "aliases": [
+      "cw3"
+     ]
+    },
+    {
+     "name": "CA1",
+     "type": "",
+     "aliases": [
+      "ca1",
+      "ca 1"
+     ]
+    },
+    {
+     "name": "CA0",
+     "type": "",
+     "aliases": [
+      "ca0"
+     ]
+    },
+    {
+     "name": "TW4",
+     "type": "",
+     "aliases": [
+      "tw4"
+     ]
+    },
+    {
+     "name": "TW",
+     "type": "",
+     "aliases": [
+      "tw"
+     ]
+    },
+    {
+     "name": "AM22",
+     "type": "",
+     "aliases": [
+      "am22"
+     ]
+    },
+    {
+     "name": "AK",
+     "type": "",
+     "aliases": [
+      "ak"
+     ]
+    },
+    {
+     "name": "TYML",
+     "type": "",
+     "aliases": [
+      "tyml"
+     ]
+    },
+    {
+     "name": "Plus",
+     "type": "",
+     "aliases": [
+      "fury plus"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "How",
+   "aliases": [
+    "how"
+   ],
+   "models": [
+    {
+     "name": "M6",
+     "type": "",
+     "aliases": [
+      "m6"
+     ]
+    },
+    {
+     "name": "ZR",
+     "type": "",
+     "aliases": [
+      "zr"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Mit",
+   "aliases": [
+    "mit"
+   ],
+   "models": [
+    {
+     "name": "MP7",
+     "type": "",
+     "aliases": [
+      "mp7"
+     ]
+    },
+    {
+     "name": "MZ22",
+     "type": "",
+     "aliases": [
+      "mz22"
+     ]
+    },
+    {
+     "name": "MA22",
+     "type": "",
+     "aliases": [
+      "ma22"
+     ]
+    },
+    {
+     "name": "MC2",
+     "type": "",
+     "aliases": [
+      "mc2-007",
+      "mc2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Đình Khoa",
+   "aliases": [
+    "đình khoa",
+    "dinh khoa"
+   ],
+   "models": [
+    {
+     "name": "Pro 3",
+     "type": "",
+     "aliases": [
+      "pro3",
+      "pro 3"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "OB",
+   "aliases": [
+    "ob cues"
+   ],
+   "models": [
+    {
+     "name": "OB-1",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "ob1",
+      "ob-1",
+      "ob 1"
+     ]
+    },
+    {
+     "name": "OB-2",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "ob2",
+      "ob-2",
+      "ob 2"
+     ]
+    },
+    {
+     "name": "OB Classic",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "ob classic"
+     ]
+    },
+    {
+     "name": "OB Pro",
+     "type": "Ngọn mộc",
+     "aliases": [
+      "ob pro"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Taom",
+   "aliases": [
+    "taom"
+   ],
+   "defaultType": "Phụ kiện",
+   "models": [
+    {
+     "name": "V10",
+     "type": "Phụ kiện",
+     "aliases": [
+      "v10"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Kamui",
+   "aliases": [
+    "kamui"
+   ],
+   "defaultType": "Phụ kiện",
+   "models": []
+  },
+  {
+   "name": "Dragon",
+   "aliases": [
+    "dragon"
+   ],
+   "models": [
+    {
+     "name": "Lux",
+     "type": "",
+     "aliases": [
+      "lux"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "DVLM",
+   "aliases": [
+    "dvlm"
+   ],
+   "models": [
+    {
+     "name": "Sky",
+     "type": "",
+     "aliases": [
+      "sky"
+     ]
+    },
+    {
+     "name": "CLS",
+     "type": "",
+     "aliases": [
+      "cls"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "SMO",
+   "aliases": [
+    "smo"
+   ],
+   "models": [
+    {
+     "name": "United",
+     "type": "",
+     "aliases": [
+      "united",
+      "smo united"
+     ]
+    },
+    {
+     "name": "Seri 4",
+     "type": "",
+     "aliases": [
+      "seri 4"
+     ]
+    },
+    {
+     "name": "Seri 2",
+     "type": "",
+     "aliases": [
+      "seri 2"
+     ]
+    },
+    {
+     "name": "SR15",
+     "type": "",
+     "aliases": [
+      "sr15"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "David Loman",
+   "aliases": [
+    "david loman",
+    "loman",
+    "david"
+   ],
+   "models": [
+    {
+     "name": "Loki",
+     "type": "",
+     "aliases": [
+      "loki",
+      "dv loki"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Way",
+   "aliases": [
+    "way"
+   ],
+   "models": [
+    {
+     "name": "LC02",
+     "type": "",
+     "aliases": [
+      "lc02",
+      "lc 02"
+     ]
+    },
+    {
+     "name": "LA",
+     "type": "",
+     "aliases": [
+      "way la"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Wolf",
+   "aliases": [
+    "wolf"
+   ],
+   "models": [
+    {
+     "name": "GD",
+     "type": "",
+     "aliases": [
+      "wolf gd"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Allin",
+   "aliases": [
+    "allin",
+    "all in"
+   ],
+   "models": [
+    {
+     "name": "A2",
+     "type": "",
+     "aliases": [
+      "allin a2",
+      "a2"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "HT2H",
+   "aliases": [
+    "ht2h"
+   ],
+   "models": []
+  },
+  {
+   "name": "Kielwood",
+   "aliases": [
+    "kielwood",
+    "kw"
+   ],
+   "models": []
+  },
+  {
+   "name": "Cueroc",
+   "aliases": [
+    "cueroc"
+   ],
+   "models": [
+    {
+     "name": "CRB",
+     "type": "",
+     "aliases": [
+      "crb"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Rhino",
+   "aliases": [
+    "rhino"
+   ],
+   "models": []
+  },
+  {
+   "name": "Poison",
+   "aliases": [
+    "poison"
+   ],
+   "models": [
+    {
+     "name": "Venom",
+     "type": "",
+     "aliases": [
+      "venom"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Hornet",
+   "aliases": [
+    "hornet"
+   ],
+   "models": []
+  },
+  {
+   "name": "Thunder",
+   "aliases": [
+    "thunder"
+   ],
+   "models": []
+  },
+  {
+   "name": "The Crack",
+   "aliases": [
+    "the crack",
+    "crack"
+   ],
+   "models": []
+  },
+  {
+   "name": "Universal",
+   "aliases": [
+    "universal"
+   ],
+   "models": [
+    {
+     "name": "LF04",
+     "type": "",
+     "aliases": [
+      "lf04"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Jacoby",
+   "aliases": [
+    "jacoby"
+   ],
+   "models": []
+  },
+  {
+   "name": "McDermott",
+   "aliases": [
+    "mcdermott"
+   ],
+   "models": []
+  },
+  {
+   "name": "Lucasi",
+   "aliases": [
+    "lucasi"
+   ],
+   "models": []
+  },
+  {
+   "name": "Viking",
+   "aliases": [
+    "viking"
+   ],
+   "models": []
+  },
+  {
+   "name": "Meucci",
+   "aliases": [
+    "meucci"
+   ],
+   "models": []
+  },
+  {
+   "name": "Adam",
+   "aliases": [
+    "adam"
+   ],
+   "models": []
+  },
+  {
+   "name": "Konller",
+   "aliases": [
+    "konller"
+   ],
+   "models": []
+  },
+  {
+   "name": "KBeta",
+   "aliases": [
+    "kbeta",
+    "k beta"
+   ],
+   "models": []
+  },
+  {
+   "name": "Molinari",
+   "aliases": [
+    "molinari"
+   ],
+   "models": []
+  },
+  {
+   "name": "Longoni",
+   "aliases": [
+    "longoni"
+   ],
+   "models": []
+  },
+  {
+   "name": "Schon",
+   "aliases": [
+    "schon"
+   ],
+   "models": []
+  },
+  {
+   "name": "Pechauer",
+   "aliases": [
+    "pechauer"
+   ],
+   "models": []
+  },
+  {
+   "name": "Infinity",
+   "aliases": [
+    "infinity"
+   ],
+   "models": []
+  },
+  {
+   "name": "Crical",
+   "aliases": [
+    "crical"
+   ],
+   "models": []
+  },
+  {
+   "name": "Kangaroo",
+   "aliases": [
+    "kangaroo"
+   ],
+   "models": []
+  },
+  {
+   "name": "3 Seconds",
+   "aliases": [
+    "3 seconds",
+    "3 giây"
+   ],
+   "models": []
+  },
+  {
+   "name": "Mercy",
+   "aliases": [
+    "mercy"
+   ],
+   "models": []
+  },
+  {
+   "name": "Dufferin",
+   "aliases": [
+    "dufferin"
+   ],
+   "models": []
+  },
+  {
+   "name": "Tiger",
+   "aliases": [
+    "tiger"
+   ],
+   "models": []
+  },
+  {
+   "name": "Instroke",
+   "aliases": [
+    "instroke"
+   ],
+   "models": []
+  },
+  {
+   "name": "Zeni",
+   "aliases": [
+    "zeni"
+   ],
+   "models": []
+  },
+  {
+   "name": "Kollen",
+   "aliases": [
+    "kollen"
+   ],
+   "models": []
+  },
+  {
+   "name": "Shengdao",
+   "aliases": [
+    "shengdao"
+   ],
+   "models": []
+  },
+  {
+   "name": "Yfen",
+   "aliases": [
+    "yfen"
+   ],
+   "models": []
+  },
+  {
+   "name": "Samsara",
+   "aliases": [
+    "samsara"
+   ],
+   "models": []
+  },
+  {
+   "name": "Tarik",
+   "aliases": [
+    "tarik"
+   ],
+   "models": [
+    {
+     "name": "Light Shadow",
+     "type": "",
+     "aliases": [
+      "light shadow"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "HTE",
+   "aliases": [
+    "hte"
+   ],
+   "models": []
+  },
+  {
+   "name": "Kai",
+   "aliases": [
+    "kai"
+   ],
+   "models": []
+  }
+ ]
+}

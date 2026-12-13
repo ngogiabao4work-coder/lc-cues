@@ -1,0 +1,69 @@
+/* Phần 5 — giữ màu bàn bi-a, thêm vạch vàng để nhận ra trang hiện tại. */
+#nav button {
+  position: relative;
+  flex: none;
+  white-space: nowrap;
+}
+#nav button.on, #nav:not(.more-open):has(.navmore .on) #navMoreBtn {
+  background: var(--sideInk);
+  color: var(--badge-ink);
+  font-weight: 700;
+  box-shadow: inset 4px 0 var(--ball1);
+}
+#nav button:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 1px;
+}
+#nav .cnt, #po_sub .cnt, #pw_kgN {
+  flex: none;
+  min-width: 22px;
+  height: 20px;
+  padding-inline: var(--s-5px);
+  border-radius: var(--r-pill);
+  display: inline-grid;
+  place-items: center;
+  font-size: var(--fs-xs);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--badge-ink);
+  background: var(--white);
+}
+#nav .cnt { margin-left: auto; font-stretch: 88%; box-shadow: 0 0 0 2px var(--ball, var(--ball1)); }
+#nav #cmCnt { --ball: var(--ball2); }
+#nav #poCnt { --ball: var(--ball3); }
+#nav .cnt[hidden], #po_sub .cnt[hidden], #pw_kgN:is([hidden], :empty) { display: none; }
+#poCnt:not([hidden]) + #po_saleCnt { margin-left: 0; }
+#nav button.pc-live::after { position: absolute; top: var(--s-6px); left: var(--s-28px); }
+#po_sub button.on { border-bottom-color: var(--ink); font-weight: 700; }
+#po_sub .cnt, #pw_kgN { background: var(--ball1); }
+#po_sub button { flex: none; }
+
+@media (max-width: 900px) {
+  :root { --nav-height: 52px; scroll-padding-top: var(--nav-height); }
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  aside {
+    align-self: start;
+    width: 100%;
+    min-width: 0;
+    height: var(--nav-height);
+    padding-block: var(--s1);
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  aside::-webkit-scrollbar, #po_sub::-webkit-scrollbar { display: none; }
+  aside .logo, #nav, #navMore { flex: none; }
+  #nav button { min-height: 44px; gap: var(--s2); }
+  #nav button.on, #nav:not(.more-open):has(.navmore .on) #navMoreBtn {
+    box-shadow: inset 0 -4px var(--ball1);
+  }
+  .top { top: var(--nav-height); }
+  #po_sub button { min-height: 44px; }
+}
+@media (max-width: 700px) {
+  /* Chỉ ghim menu, để tiêu đề và các bộ lọc nhiều dòng cuộn theo nội dung. */
+  .top, .card.flt { position: static; }
+  .bulk { top: var(--nav-height); }
+  .card th { top: 0; }
+}

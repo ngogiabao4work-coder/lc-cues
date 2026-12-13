@@ -1,0 +1,192 @@
+/* LC Radar · nút dùng chung. Giữ bố cục riêng cho tab, thẻ dữ liệu và phiên trên lịch. */
+:root {
+  --btn-sm: 30px;
+  --btn-md: 36px;
+  --btn-lg: 42px;
+  --btn-primary-ink: var(--white);
+  --btn-danger-line: color-mix(in srgb, var(--warn) 32%, var(--card));
+}
+:root[data-theme="dark"] { --btn-primary-ink: var(--primary-ink-dark); }
+@media (max-width: 620px), (pointer: coarse) {
+  :root { --btn-sm: 40px; --btn-md: 44px; --btn-lg: 48px; }
+}
+
+:where(button, .btn, [role="button"]) {
+  --btn-variant: secondary;
+  --btn-size: md;
+  --btn-height: var(--btn-md);
+  --btn-pad: var(--s3);
+  --btn-font: var(--fs-md);
+  --btn-icon: 16px;
+  --btn-bg: var(--card);
+  --btn-ink: var(--ink);
+  --btn-line: var(--line2);
+  --btn-hover: var(--card2);
+  --btn-edge: color-mix(in srgb, var(--ink) 30%, var(--line2));
+  touch-action: manipulation;
+}
+:is(.ic, .btn-sm, .hbtn, .pw-sm, .sales-link, .undo button, .pw-act .btn, .pc-tl [role=button], .chips button, .bulk button, .menu button) {
+  --btn-size: sm;
+  --btn-height: var(--btn-sm);
+  --btn-pad: var(--s-9px);
+  --btn-font: var(--fs-sm);
+  --btn-icon: 15px;
+}
+:is(.btn-lg, #bStart, #bStop, #sr_save, #pe_changeActive, #pe_save) {
+  --btn-size: lg;
+  --btn-height: var(--btn-lg);
+  --btn-pad: var(--s4);
+  --btn-icon: 18px;
+}
+:where(nav button, .pc-tl [role=button], .ghost, .pw-gh, .quit, .ux, .posub button, [role="tab"], .chips button, .menu button,
+  .cmdk-it, .sales-link, .sales-row, .pw-dir, .pw-link-item, .pw-sale-task) {
+  --btn-variant: ghost;
+  --btn-bg: transparent;
+  --btn-line: transparent;
+  --btn-ink: var(--mut);
+  --btn-edge: var(--line);
+}
+:is(.pri, .btn-primary, .qa .go, .ub, .rnew) {
+  --btn-variant: primary;
+  --btn-bg: var(--acc);
+  --btn-line: var(--acc);
+  --btn-ink: var(--btn-primary-ink);
+  --btn-hover: var(--accHi);
+  --btn-edge: var(--accHi);
+}
+:is(.qa .go, .undo .ub) {
+  --btn-bg: var(--white);
+  --btn-ink: var(--side);
+  --btn-line: transparent;
+  --btn-hover: var(--scan-start-hover);
+  --btn-edge: transparent;
+}
+:is(button, .btn):is(.danger, .del, .stop, .st, [data-kgon][data-v="0"]) {
+  --btn-variant: danger;
+  --btn-bg: var(--warnbg);
+  --btn-line: var(--btn-danger-line);
+  --btn-ink: var(--warn);
+  --btn-hover: color-mix(in srgb, var(--warn) 10%, var(--warnbg));
+  --btn-edge: var(--warn);
+}
+
+/* Các nút có cùng hình dáng, kể cả liên kết và nhãn nhập tệp. */
+:is(button.btn, button.ic, label.btn, a.btn, .bulk button, .qa button, .top .hbtn, .undo .ub, .chips button.danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-6px);
+  min-height: var(--btn-height);
+  max-width: 100%;
+  padding: var(--s1) var(--btn-pad);
+  border: 1px solid var(--btn-line);
+  border-radius: var(--r-sm);
+  background: var(--btn-bg);
+  color: var(--btn-ink);
+  font: 550 var(--btn-font)/var(--lh-heading) var(--f);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color .12s, border-color .12s, color .12s;
+}
+:is(button.btn, button.ic, label.btn, a.btn, .bulk button, .qa button, .top .hbtn, .undo .ub, .chips button.danger):hover:where(:not(:disabled, [aria-disabled=true], [aria-busy=true])) {
+  background: var(--btn-hover);
+  border-color: var(--btn-edge);
+}
+:is(button.btn, button.ic, label.btn, a.btn, .bulk button, .qa button, .top .hbtn, .undo .ub, .chips button.danger):active:where(:not(:disabled, [aria-busy=true])) {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 18%, transparent);
+}
+button.ic { min-width: var(--btn-height); padding-inline: var(--s-6px); white-space: nowrap; }
+button.ic.on:not(.danger), .top .hbtn[aria-expanded="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
+button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua); color: var(--mua); }
+.top .hbtn[aria-pressed="true"] { background: var(--accbg); color: var(--accHi); border-color: transparent; }
+.top .hbtn { white-space: nowrap; }
+:is(button, .btn, [role=button])[hidden] { display: none !important; }
+:where(nav button, .quit, .menu button, .posub button, .chips button, .cmdk-it, .pw-dir, .pw-link-item, .pw-sale-task, .sales-link, .undo .ux, [role=tab]) { min-height: var(--btn-height); }
+:where(.sales-link, .pw-sale-task, .pw-link-item, .cmdk-it):hover { text-decoration: underline; }
+.undo .ux:hover { color: var(--white); }
+.quit.danger:hover { background: var(--btn-bg); color: var(--btn-ink); }
+.cmdk-it.danger { color: var(--btn-ink); }
+.cmdk-it.danger:is(.on, :hover) { background: var(--btn-bg); }
+.ico { pointer-events: none; }
+:is(.btn, .ic, .bulk button, .qa button, .chips button, .hbtn) .ico { width: var(--btn-icon); height: var(--btn-icon); }
+.pc-ev .ico { width: 1em; height: 1em; vertical-align: -.12em; }
+:is(button, .btn, [role=button]):focus-visible {
+  outline: 2px solid var(--accHi);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--card);
+}
+:is(aside, .bulk, .undo) button:focus-visible { outline-color: var(--white); box-shadow: 0 0 0 2px var(--side); }
+:is(.posub, .chips, .pc-grid, .menu, .cmdk, [role=tablist]) button:focus-visible { outline-offset: -3px; }
+:is(button, .btn, [role=button]):is(:disabled, [aria-disabled=true]) { opacity: .52; cursor: not-allowed; }
+:is(button, .btn, [role=button])[aria-busy=true] { opacity: .85; cursor: progress; }
+:is(button, .btn, [role=button])[aria-busy=true] > .ico { display: none; }
+:is(button, .btn, [role=button])[aria-busy=true]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  vertical-align: -.1em;
+  box-sizing: border-box;
+  width: var(--btn-icon);
+  height: var(--btn-icon);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--r-circle);
+  animation: btn-spin .75s linear infinite;
+}
+@keyframes btn-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  :is(button, .btn, [role=button])[aria-busy=true]::before { animation: none; }
+}
+.qa button { white-space: nowrap; }
+.qa button:disabled:not([aria-busy=true]) {
+  opacity: 1;
+  background: var(--sideHi);
+  border-color: transparent;
+  color: var(--sideMut);
+}
+.pc-tabs button[aria-selected=false]:hover { background: var(--card2); border-color: var(--line2); }
+.pc-ev .ico + .ico, .pc-ev b > .ico { margin-right: var(--s1); }
+.rnew { min-height: var(--btn-height); }
+.rnew:hover { background: var(--sideHi); }
+#pe_imgs button.ic:focus-visible { outline-offset: -3px; }
+@media (max-width: 620px), (pointer: coarse) {
+  #pe_imgs > div > img { min-width: 90px; min-height: 90px; }
+}
+@media (max-width: 900px) {
+  /* Thanh điều hướng nằm trên tiêu đề cố định cách mép trên 52px. */
+  aside { padding-block: var(--s1); }
+  aside .sidefoot { flex: none; white-space: nowrap; }
+  nav button { min-height: 44px; }
+  .top { padding-block: var(--s2); }
+}
+@media (max-width: 620px) {
+  .top .hbtn { padding-inline: var(--s-7px); }
+  .bulk .btn, .bulk button { flex: 1 0 auto; }
+  .bulk #r_selN { width: 100%; }
+  .source-review button.ic { min-width: 44px; min-height: 44px; }
+}
+
+.pc-tl [role="button"] { min-height: var(--btn-height); }
+.pc-tl .st .ico { width: 1em; height: 1em; vertical-align: -.1em; }
+
+/* Khi còn nội dung đang nhập, thông báo tải lại là một nút có thể bấm bằng phím. */
+.app-update, button.btn.app-update {
+  position: fixed;
+  z-index: 9999;
+  bottom: var(--s4);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - var(--s7));
+  box-shadow: var(--sh2);
+}
+.app-update[role=status] {
+  padding: var(--s2) var(--s-14px);
+  border-radius: var(--r-panel);
+  background: var(--ink);
+  color: var(--card);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}

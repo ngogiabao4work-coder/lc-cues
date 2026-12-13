@@ -1,0 +1,126 @@
+/* Bảng lệnh giữ màu và kích thước chữ của app, chỉ danh sách cuộn. */
+body:has(#cmdk[open]) { overflow: hidden; }
+#cmdk {
+  width: min(600px, calc(100% - var(--s7)));
+  max-width: none;
+  max-height: min(75dvh, 640px);
+  margin: min(12dvh, 100px) auto auto;
+  border: 1px solid var(--line2);
+  padding: 0;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  color: var(--ink);
+  overflow: hidden;
+  box-shadow: 0 18px 48px rgba(var(--black-rgb), .3);
+}
+#cmdk::backdrop { background: var(--command-backdrop); }
+#cmdk[open] { display: flex; flex-direction: column; }
+#cmdk [hidden] { display: none; }
+.cmdk-search, .ck-row, .cmdk-ft, .cmdk-ft span {
+  display: flex;
+  align-items: center;
+}
+.cmdk-search {
+  border-bottom: 1px solid var(--line);
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+}
+.cmdk-search button, .ck-glass {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  background: none;
+  border: 0;
+  color: var(--mut);
+  border-radius: var(--r-sm);
+}
+.ck-glass { width: 24px; }
+.cmdk-search .ico { width: 19px; height: 19px; }
+.cmdk-search button:hover { background: var(--card2); color: var(--ink); }
+#ck_in {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: var(--fs-lg);
+  padding: 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+#ck_in::placeholder { color: var(--mut); opacity: 1; }
+#ck_in::-webkit-search-cancel-button { display: none; }
+#ck_list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--s2) var(--s2);
+  scrollbar-width: thin;
+}
+#ck_list:empty { padding: 0; }
+.ck-group {
+  display: block;
+  padding: var(--s3) var(--s-10px) var(--s-5px);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--mut);
+}
+.cmdk-it {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.ck-row {
+  min-height: 43px;
+  padding: var(--s2) var(--s3);
+  gap: var(--s3);
+  border-radius: var(--r-sm);
+}
+.ck-row > .ico { width: 17px; height: 17px; flex: none; color: var(--mut); }
+.ck-copy { min-width: 0; font-weight: 540; overflow-wrap: anywhere; }
+.ck-copy small { display: block; margin-top: var(--s-2px); font-weight: 430; }
+.cmdk-it .h, .ck-copy small, #ck_status, .cmdk-ft { color: var(--mut); font-size: var(--fs-sm); }
+.cmdk-it .h { margin-left: auto; white-space: nowrap; flex: none; }
+.cmdk-it.on .ck-row {
+  background: var(--sideInk);
+  color: var(--badge-ink);
+  box-shadow: inset 3px 0 var(--ball1);
+}
+.cmdk-it.on :is(.h, .ico, small) { color: var(--side); }
+.cmdk-it.on .ck-copy { font-weight: 680; }
+#ck_status { padding: var(--s3) var(--s4); overflow-wrap: anywhere; }
+.cmdk-ft {
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+  border-top: 1px solid var(--line);
+  background: var(--card2);
+  padding: var(--s-10px) var(--s4);
+}
+.cmdk-ft span { gap: var(--s1); }
+#cmdk kbd { text-align: center; background: var(--card); color: var(--ink); }
+@media (max-width: 620px), (pointer: coarse) {
+  #cmdk {
+    width: calc(100% - var(--s4));
+    margin-top: var(--s2);
+    max-height: calc(min(80dvh, var(--ck-viewport, 100dvh)) - var(--s4));
+  }
+  .cmdk-search { gap: var(--s1); padding: var(--s1) var(--s2); }
+  .cmdk-search button { width: 44px; height: 44px; }
+  #ck_in { font-size: 16px; }
+  .ck-row { min-height: 48px; padding-inline: var(--s2); gap: var(--s2); }
+  .cmdk-ft { gap: var(--s2); padding-inline: var(--s3); }
+  .cmdk-ft span { font-size: var(--fs-xs); }
+}
+@media (max-width: 360px), (max-height: 500px) {
+  .cmdk-ft { display: none; }
+}
+

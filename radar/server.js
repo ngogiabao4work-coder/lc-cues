@@ -1,0 +1,745 @@
+'use strict';
+/* LC Radar – máy chủ nhỏ chạy trên máy em. Mở http://localhost:5177 để dùng. Chỉ máy em truy cập được (127.0.0.1). */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { DB, DATA_DIR } = require('./src/db');
+const { ScannerPool, cleanAccounts } = require('./src/pool');
+const { Viewer } = require('./src/viewer');
+const { startAIWorker, testProviders } = require('./src/ai');
+
+const PORT = Number(process.env.PORT || 5177);
+const db = new DB(process.env.LCR_DB || undefined);
+const scanner = new ScannerPool(db);
+const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
+const { publicationReport, notionPostingDates, itemStats } = require('./src/post-report');
+const poster = new PostEngine(db, { recover: false });
+const { DriveLink, photoPath, drivePhotoFile, postFolderPhotos } = require('./src/drive');
+const { readCaptionNote } = require('./src/caption-note');
+const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
+const drive = new DriveLink(db);      // v3.7: thư mục ảnh gậy trên Drive ↔ Notion
+/* v4.3.21: dọn 1 lần caption có câu mô tả ngoại hình kiểu AI → soạn lại bản gọn theo kho, giữ dòng tình trạng em đã điền.
+   Bản cũ lưu trong cài đặt captionCleanBackup để lấy lại nếu cần. */
+try {
+  const cur = db.getSettings();
+  if (!cur.captionCleanV1) {
+    const { FLUFF } = require('./src/caption-draft');
+    const backup = {}, rows = db.db.prepare('SELECT id, title, itemId, kind, price, captions FROM pjob').all();
+    for (const j of rows) {
+      let caps = {}; try { caps = JSON.parse(j.captions || '{}'); } catch { continue; }
+      if (!Object.values(caps).some(t => FLUFF.test(String(t || '')))) continue;
+      const it = j.itemId ? db.db.prepare('SELECT id, name, price, status FROM items WHERE id = ?').get(j.itemId) : null;
+      const draft = makeCaptionDraft({ id: it?.id || 'x', status: 'Còn hàng', name: it?.name || j.title, price: Number(it?.price || j.price) || 0 });
+      const next = {};
+      for (const [acc, old] of Object.entries(caps)) {
+        let txt = draft.captions[acc] || ''; if (!String(old || '').trim()) { next[acc] = old; continue; }
+        const cond = String(old).split('\n').find(l => /^\s*(cond|tình trạng|tt)\s*[:：]/i.test(l) && l.replace(/^[^:：]*[:：]/, '').trim());
+        if (cond && /^(Cond:|Tình trạng:)$/m.test(txt)) txt = txt.replace(/^(Cond:|Tình trạng:)$/m, cond.trim());
+        else if (cond) txt = txt.split('\n').map((l, i) => i === 0 ? l + '\n' + cond.trim() : l).join('\n');
+        next[acc] = txt;
+      }
+      backup[j.id] = caps;
+      db.db.prepare('UPDATE pjob SET captions = ? WHERE id = ?').run(JSON.stringify(next), j.id);
+    }
+    db.saveSettings({ captionCleanV1: Date.now(), captionCleanBackup: backup });
+    if (Object.keys(backup).length) db.log('info', `✂️ Dọn caption mô tả thừa cho ${Object.keys(backup).length} món (giữ dòng tình trạng em điền)`);
+  }
+} catch (e) { console.error('[LC Radar] dọn caption', e.message); }
+const { SalesStore, STAGES } = require('./src/sales');
+const { InventorySync } = require('./src/inventory-sync');
+const { SaleCheck } = require('./src/sale-check');
+const { notionId } = require('./src/match');
+const sales = new SalesStore(db, drive);
+const { ViewRevisions, serverTiming } = require('./src/perf');
+const revisions = new ViewRevisions(db.db);
+const timing = serverTiming((level, msg) => db.log(level, msg));
+const liveView = () => JSON.stringify(Object.entries(poster.runners).map(([id, r]) =>
+  [id, !!r.ctx, !!r.winShown, r.busy, r.phase, r.cur, r.queue.filter(q => q.kind !== 'maint').length]));
+poster.store.dirSold = id => drive.dirSold(id);
+poster.store.salesStockIssue = id => sales.activeOrder(id) ? 'Món đã chốt trên LC Radar' : sales.hold(id) ? 'Món đang được giữ cọc' : '';
+db.itemUnavailable = id => !!poster.store.salesStockIssue(id) || drive.dirSold(id);
+const inventory = new InventorySync(db, drive, { sales, afterUndo(order) {
+  if (order.recordKey) inventory.refreshDrive(false);
+  poster.markReplan();
+}, afterNotion: () => queueSaleCheck(), afterDrive() {
+  revisions.observeDrive();
+  db.invalidateItemCache();
+  for (const j of poster.store.jobs()) {
+    if (!j.itemId || j.status === 'daban' || !drive.dirSold(j.itemId) || sales.activeOrder(j.itemId)?.recordKey) continue;
+    poster.store.setSold(j.id, true);
+    db.log('info', `Đăng bài: "${j.title}" – thư mục ảnh đã chuyển sang Đã Bán → ngừng đăng`);
+  }
+  queueSaleCheck();
+} });
+const saleCheck = new SaleCheck({ db, inventory });
+let checkingSales = false, recheckSales = false;
+function queueSaleCheck(force = false) {
+  if (shuttingDown) return;
+  if (checkingSales) { recheckSales ||= force; return; }
+  checkingSales = true;
+  setImmediate(async () => {
+    try {
+      if (shuttingDown) return;
+      if (force) {
+        inventory.refreshDrive(false);
+        await inventory.refreshNotion({ manual: false });
+      }
+      if (!shuttingDown) await saleCheck.refresh({ force });
+    } catch { if (!shuttingDown) db.log('warn', 'Kiểm tra Đã bán chưa hoàn tất. Bấm Kiểm lại để thử lại.'); }
+    finally {
+      checkingSales = false;
+      if (recheckSales) { recheckSales = false; queueSaleCheck(true); }
+    }
+  });
+}
+/* v3.7: ghi "Ngày đăng" lên Notion cho món vừa có bài lên trong ngày (mỗi món 1 lần / ngày) */
+try { db.db.exec(`ALTER TABLE items ADD COLUMN notionPosted TEXT DEFAULT ''`); } catch { }
+let notionWriteErr = '', notionDateBusy = false;
+async function notionPostedSync() {
+  const st = db.getSettings(), scope = inventory.writableScope(st);
+  if (!scope || inventory.pull || notionDateBusy) return 0;
+  notionDateBusy = true;
+  try {
+    const { dayKey } = require('./src/poster');
+    const targets = notionPostingDates(db.db, Date.now() - 36 * 3600e3);
+    const last = db.db.prepare('SELECT notionPosted FROM items WHERE id = ?');
+    const record = db.db.prepare('UPDATE items SET notionPosted = ? WHERE id = ?');
+    let written = 0;
+    for (const { id, at } of targets) {
+      const day = dayKey(at), current = db.getSettings();
+      if (current.notionToken !== st.notionToken || inventory.writableScope(current) !== scope) break;
+      if (last.get(id)?.notionPosted === day) continue;
+      try {
+        await require('./src/match').notionSetDate(st.notionToken, id, 'Ngày đăng', day);
+        record.run(day, id);
+        written++;
+        notionWriteErr = '';
+      } catch (e) {
+        if (notionWriteErr !== e.message) db.log('warn', 'Ghi "Ngày đăng" lên Notion lỗi: ' + e.message);
+        notionWriteErr = e.message;
+        if (e.status === 429) break;
+      }
+    }
+    return written;
+  } finally { notionDateBusy = false; }
+}
+setInterval(() => notionPostedSync().catch(() => { }), 15 * 60e3).unref();
+// v1.7.2: số liệu tổng (đếm cả kho) tính lại tối đa 10 giây/lần thay vì mỗi 2,5 giây → giao diện đỡ lag khi đang quét
+let _cnt = null, _cntT = 0;
+const { ItemRemover } = require('./src/item-remove');   // v4.3: xoá món ở Chờ lên bài (đã bán → Notion + Drive)
+const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck });
+inventory.saleWorkflow = remover;
+function runSaleSync() {
+  setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Khách hàng.')); });
+}
+const countsCached = () => { if (!_cnt || Date.now() - _cntT > 30000) { _cnt = db.counts(); try { _cnt.cmNew = db.commentQuery({ kind: 'MUA', days: 3, status: 'new', limit: 1 }).total; } catch { _cnt.cmNew = 0; } try { _cnt.rdNew = db.query(filterFrom(new URL('http://lc/api/posts?days=3&intents=MUA&pick=&region=HCM&link=1&status=new&dealer=0&sort='))).total; } catch { _cnt.rdNew = 0; } _cntT = Date.now(); } return _cnt; };   // v1.7: nhiều tài khoản quét cùng lúc (status gộp + status.accounts)
+const viewer = new Viewer(db);
+const ai = startAIWorker(db);
+const { backup, lastBackup } = require('./src/backup');
+/* v3.8: tắt app êm – dừng quét, đóng mọi Chrome (quét + đăng + xem), ghi hết WAL rồi đóng DB */
+let shuttingDown = false;
+async function shutdown(why, code = 0) {   // v4.3.34: code 75 = khởi động lại (file .bat tự chạy lại)
+  if (shuttingDown) return; shuttingDown = true;
+  inventory.stop();
+  timing.close();
+  try { db.log('info', 'Tắt app (' + why + ')'); } catch { }
+  setTimeout(() => process.exit(code), 15000).unref();
+  try { scanner.stop(); } catch { }
+  for (const sc of scanner.all()) { try { await sc.closeBrowser(); } catch { } }
+  try { poster.stop(); } catch { }
+  for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
+  try { await viewer.close(); } catch { }
+  try { server.close(); } catch { }
+  try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
+  process.exit(code);
+}
+/* v4.3.34: cập nhật không cần tắt app tay. Có file data/khoi-dong-lai.flag (hoặc bấm nút) → chờ máy đăng rảnh rồi tự khởi động lại;
+   trang đang mở tự tải lại khi thấy app đã lên bản mới. */
+const BOOT = Date.now(), APP_VERSION = require('./package.json').version;
+let restartWanted = 0;
+const postingBusy = () => Object.values(poster.runners || {}).some(r => r && r.busy);
+function wantRestart(why) { if (!restartWanted) { restartWanted = Date.now(); try { db.log('info', 'Có bản mới – tự khởi động lại khi máy đăng rảnh (' + why + ')'); } catch { } } }
+setInterval(() => {
+  try { const f = path.join(DATA_DIR, 'khoi-dong-lai.flag'); if (fs.existsSync(f)) { fs.unlinkSync(f); wantRestart('có bản cập nhật'); } } catch { }
+  if (restartWanted && !shuttingDown && (!postingBusy() || Date.now() - restartWanted > 45 * 60e3)) shutdown('khởi động lại để cập nhật', 75);
+}, 3000).unref();
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => shutdown(sig));
+process.on('unhandledRejection', e => { try { fs.appendFileSync(path.join(DATA_DIR, 'loi-khoi-dong.txt'), '[' + new Date().toISOString() + '] unhandledRejection ' + ((e && e.stack) || e) + '\n'); } catch { } });
+
+const MASK = '••••••••';
+const KEYS = ['geminiKey', 'groqKey', 'openrouterKey', 'notionToken'];
+const publicSettings = () => { const s = db.getSettings(); const o = { ...s, accounts: cleanAccounts(s.accounts) }; KEYS.forEach(k => { o[k] = s[k] ? MASK : ''; }); return o; };
+const VERSION = require('./package.json').version; // giao diện so với số này để báo khi em quên mở lại app
+const C = require('./src/core');
+
+function send(res, code, body, type = 'application/json; charset=utf-8', extra = {}) {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+function readBody(req) {
+  return new Promise((ok, bad) => {
+    // v3.7.1: gom Buffer rồi mới đổi sang chữ (cộng chuỗi từng khúc làm vỡ chữ tiếng Việt nằm giữa 2 khúc); quá 50MB thì báo lỗi thay vì treo
+    const parts = []; let n = 0, done = false;
+    const fail = e => { if (!done) { done = true; bad(e); } };
+    req.on('data', c => { if (done) return; n += c.length; if (n > 50e6) { fail(Object.assign(new Error('Dữ liệu gửi lên quá lớn (hơn 50MB)'), { http: 413 })); req.resume(); return; } parts.push(c); });
+    req.on('end', () => { if (done) return; done = true; const d = Buffer.concat(parts).toString('utf8'); try { ok(d ? JSON.parse(d) : {}); } catch { bad(Object.assign(new Error('Dữ liệu gửi lên không phải JSON hợp lệ'), { http: 400 })); } });
+    req.on('error', fail); req.on('aborted', () => fail(new Error('Kết nối bị ngắt giữa chừng')));
+  });
+}
+const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+/* v3.7.1: xuất CSV từng khúc 2000 dòng, nhường event loop giữa các khúc → đang quét mà bấm Export không làm đứng app */
+const CSV_COLS = ['capturedAt', 'intent', 'confidence', 'product', 'brand', 'ptype', 'model', 'region', 'author', 'anon', 'groupName', 'status', 'note', 'link', 'linkHow', 'text'];
+const VN_TIME = new Intl.DateTimeFormat('vi-VN', { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });   // giống toLocaleString('vi-VN') nhưng tạo 1 lần, nhanh hơn nhiều
+const vnTime = t => { const d = new Date(t); return isNaN(d) ? '' : VN_TIME.format(d); };
+async function streamCsv(res, rows) {
+  res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Disposition': `attachment; filename="lc-radar-${new Date().toISOString().slice(0, 10)}.csv"` });
+  res.write('﻿' + CSV_COLS.join(',') + '\n');
+  for (let i = 0; i < rows.length && !res.destroyed; i += 2000) {
+    const part = rows.slice(i, i + 2000).map(r => CSV_COLS.map(c => csvCell(c === 'capturedAt' ? vnTime(r[c]) : r[c])).join(',')).join('\n');
+    if (!res.write((i ? '\n' : '') + part)) await new Promise(ok => { const f = () => { res.off('drain', f); res.off('close', f); ok(); }; res.on('drain', f); res.on('close', f); });
+    await new Promise(ok => setImmediate(ok));
+  }
+  res.end();
+}
+function filterFrom(u) {
+  const g = k => u.searchParams.get(k);
+  return {
+    keywords: g('keywords') || '', q: g('q') || '', days: Number(g('days') ?? (g('status') === 'new' ? 3 : 0)),
+    intents: (g('intents') || '').split(',').filter(Boolean),
+    includeOwn: g('own') === '1', includeDup: g('dup') === '1', includeSkip: g('skip') === '1', includeDealer: g('dealer') === '1',
+    status: g('status') || 'all', brand: g('brand') || '', ptype: g('ptype') || '', region: g('region') || '', noHN: g('nohn') === '1', needLink: g('link') === '1', review: g('review') || '', origin: g('origin') || '', sort: g('sort') || '', pick: (g('pick') || '').split(',').filter(Boolean),
+    limit: Math.min(Number(g('limit') || 200), 5000), offset: Number(g('offset') || 0)
+  };
+}
+
+function fromOffset(u) {
+  return Math.max(0, Math.min(100000, Math.floor(Number(u.searchParams.get('offset')) || 0)));
+}
+function positiveId(value, label = 'Mã hồ sơ') {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n <= 0) throw Object.assign(new Error(label + ' không hợp lệ'), { http: 400 });
+  return n;
+}
+
+function postPhotoDir(itemId, job) {
+  return job?.kind === 'kygui' ? job.srcDir || '' : drive.linkedDir(itemId);
+}
+
+function jobCover(job) {
+  return job.images?.[0] ? `/media/${job.id}/${encodeURIComponent(job.images[0])}` : '';
+}
+
+const routes = {
+  'GET /api/app/version': () => ({ version: APP_VERSION, boot: BOOT, restarting: restartWanted ? (postingBusy() ? 'cho' : 'ngay') : '' }),
+  'POST /api/app/restart': () => { wantRestart('em bấm nút'); return { ok: true, busy: postingBusy() }; },
+  'POST /api/app/quit': () => { setTimeout(() => shutdown('mở app mới'), 100); return { ok: true }; },
+  'GET /api/inventory/sync': () => inventory.status(),
+  'GET /api/sales/check': (_, u) => ({ ...saleCheck.list(), checking:checkingSales,
+    ...(u.searchParams.get('connect') === '1' ? { choices:saleCheck.availableItems() } : {}) }),
+  'POST /api/sales/check/refresh': () => { queueSaleCheck(true); return { ok:true }; },
+  'POST /api/sales/check/skip': b => saleCheck.skip(b),
+  'GET /api/sales/inbox': (_, u) => sales.inbox(u.searchParams.get('source'), fromOffset(u)),
+  'GET /api/sales/options': (_, u) => sales.captureOptions(u.searchParams.get('source'), u.searchParams.get('sourceId')),
+  'POST /api/sales/capture': b => sales.capture(b.source, b.sourceId, b.targetId ? positiveId(b.targetId) : 0),
+  'GET /api/sales/leads': (_, u) => {
+    const stage = u.searchParams.get('stage') || 'open';
+    if (![...STAGES, 'open', 'all'].includes(stage)) throw new Error('Bộ lọc giai đoạn không hợp lệ');
+    return sales.list(stage, u.searchParams.get('q'), fromOffset(u));
+  },
+  'GET /api/sales/lead': (_, u) => {
+    const detail = sales.detail(positiveId(u.searchParams.get('id')));
+    if (detail.order) detail.order.notionReady = !!inventory.writableScope();
+    return detail;
+  },
+  'POST /api/sales/lead': b => {
+    const result = sales.save(positiveId(b.id), positiveId(b.revision), b);
+    poster.markReplan();
+    return result;
+  },
+  'POST /api/sales/close': b => {
+    const scope = b.writeNotion === true ? inventory.writableScope() : '';
+    if (b.writeNotion === true && !scope) throw Object.assign(new Error('Đồng bộ kho Notion thành công trước khi yêu cầu ghi Đã bán'), { http: 409 });
+    const order = sales.close(positiveId(b.id), positiveId(b.revision), b.amount, scope);
+    poster.markReplan();
+    return order;
+  },
+  'POST /api/sales/cancel': b => {
+    const order = sales.cancelOrder(positiveId(b.id), positiveId(b.revision), b.reason, entry => {
+      remover.restorePhotos(entry);
+      setImmediate(() => { if (!shuttingDown) inventory.refreshDrive(false); });
+    });
+    poster.markReplan();
+    return order;
+  },
+  'POST /api/sales/undo-notion': b => {
+    if (b.confirm !== true) throw Object.assign(new Error('Xác nhận hoàn tác đơn trên Notion'), { http: 400 });
+    return sales.requestNotionUndo(positiveId(b.id), positiveId(b.revision), b.reason, inventory.writableScope());
+  },
+  'POST /api/sales/notion-retry': b => { inventory.retryOrder(positiveId(b.id, 'Mã đơn')); return { ok: true }; },
+  'GET /api/sales/record': (_, u) => remover.recordPreview(
+    u.searchParams.get('itemId') || '', u.searchParams.has('leadId') ? positiveId(u.searchParams.get('leadId')) : 0
+  ),
+  'POST /api/sales/record': b => {
+    const leadId = b?.leadId ? positiveId(b.leadId) : 0;
+    const order = remover.record({ ...b, itemId: String(b?.itemId || '').trim(), leadId, revision: leadId ? positiveId(b.revision) : 0 });
+    runSaleSync();
+    return order;
+  },
+  'POST /api/sales/record/retry': b => {
+    const order = remover.retryRecord(positiveId(b?.id, 'Mã đơn'));
+    runSaleSync();
+    return order;
+  },
+  'GET /api/sales/order-sync': (_, u) => ({
+    ...sales.orderSync(positiveId(u.searchParams.get('id'), 'Mã đơn')), notionReady: !!inventory.writableScope()
+  }),
+  /* ---------- v3.7 📁 Thư mục ảnh ↔ Notion ---------- */
+  'GET /api/drive': () => drive.state(),
+  'POST /api/drive/scan': () => { inventory.refreshDrive(); return drive.state(); },
+  /* Chờ lên bài và Đã lên dùng cùng một mốc xác nhận của từng món. */
+  'GET /api/post/waiting': async () => {
+    const s = db.getSettings(), d = drive.state(), now = Date.now(), hide = new Set(s.postWaitHide || []);
+    const jobs = poster.store.jobs().filter(j => j.itemId);
+    const captionAccounts = poster.store.settings().accs.filter(a => DRAFT_ACCOUNTS.includes(a.id));
+    const target = captionAccounts.length;
+    const waitDays = s.postWaitDays, day = 86400e3;
+    const itemKey = "COALESCE(NULLIF(p.itemId, ''), j.itemId)";
+    const livePosts = new Map(db.db.prepare(`SELECT ${itemKey} itemId,
+      MAX(COALESCE(NULLIF(p.publishedAt, 0), NULLIF(p.confirmedAt, 0), p.postedAt)) t,
+      COUNT(DISTINCT p.gid) g, COALESCE(SUM(p.buyers), 0) b
+      FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId
+      WHERE p.status = 'ok' AND p.link != '' AND ${itemKey} != ''
+      GROUP BY ${itemKey}`).all().map(p => [p.itemId, p]));
+    const out = [];
+    for (const r of d.rows) {
+      if (r.status === 'Đã bán' || r.status === 'Đã xoá' || r.sold || sales.activeOrder(r.id) || sales.hold(r.id)) continue;
+      const js = jobs.filter(j => j.itemId === r.id && j.status !== 'daban');
+      const act = js.filter(j => j.active);
+      const p = livePosts.get(r.id), liveAt = p?.t || 0;
+      const days = liveAt ? Math.max(0, Math.floor((now - liveAt) / day)) : null;
+      const live = act.length > 0 && liveAt > 0 && days < waitDays;
+      let reason = 'ok', why = 'Có bài đã lên';
+      if (!act.length) { reason = 'moi'; why = js.length ? 'Bài đang tắt' : 'Chưa có bài'; }
+      else if (!live) { reason = 'lau'; why = liveAt ? `${days} ngày chưa đăng` : 'Có bài nhưng chưa đăng lần nào'; }
+      const itemJobs = js.map(j => ({ id: j.id, title: j.title, active: !!j.active, cover: jobCover(j),
+        caps: captionAccounts.filter(a => String(j.captions?.[a.id] || '').trim()).length, imgs: (j.images || []).length }));
+      const savedCaps = Math.max(0, ...itemJobs.map(j => j.caps));
+      out.push({ ...r, photos: r.photos.slice(0, 12), nPhotos: r.photos.length, reason, why, live, liveAt, hidden: hide.has(r.id), lastAt: liveAt, groups: p?.g || 0, buyers: p?.b || 0,
+        jobs: itemJobs, savedCaps, captionMissing: target - savedCaps });
+    }
+    const drafts = out.filter(r => !r.hidden && (r.captionMissing || r.jobs.some(j => j.caps < target)));
+    await Promise.all(drafts.map(async r => { r.draft = await draftForWaitingItem(d.root, r); }));
+    const unlinked = d.orphans.map(f => {
+      const draft = makeCaptionDraft(f);
+      const captions = captionAccounts.map(a => ({ name: a.name, syntax: draft.captions[a.id], plain: spin(draft.captions[a.id], () => 0) }));
+      return { name: f.name, dir: f.dir, photos: f.photos.slice(0, 4), nPhotos: f.photos.length, captions };
+    });
+    const ord = { moi: 0, lau: 1, ok: 2 };
+    out.sort((a, b) => (a.hidden - b.hidden) || (ord[a.reason] - ord[b.reason]) || ((b.price || 0) - (a.price || 0)));
+    const filters = { can: [], live: [], caption: [], moi: [], lau: [], an: [] };
+    for (const row of out) {
+      if (row.hidden) { filters.an.push(row.id); continue; }
+      filters[row.live ? 'live' : 'can'].push(row.id);
+      if (row.captionMissing > 0) filters.caption.push(row.id);
+      if (row.reason === 'moi' || row.reason === 'lau') filters[row.reason].push(row.id);
+    }
+    return { rows: out, filters, unlinked, captionTarget: target, warns: d.warns, dirs: d.dirs, root: d.root, scannedAt: d.scannedAt, err: d.err, waitDays: s.postWaitDays, deadGroups: s.postDeadGroups };
+  },
+  'GET /api/post/waiting/remove': (_, u) => remover.preview(String(u.searchParams.get('itemId') || ''), { complete:u.searchParams.get('complete') === '1' }),
+  'POST /api/post/waiting/remove': b => remover.remove(b),
+  'POST /api/post/waiting/hide': b => { const s = db.getSettings(); const h = new Set(s.postWaitHide || []); b.hide ? h.add(String(b.itemId)) : h.delete(String(b.itemId)); db.saveSettings({ postWaitHide: [...h] }); return { ok: true }; },
+  /* v4.3.15: hàng ký gửi (thư mục SGC) – không gắn Notion */
+  'GET /api/consign': () => { const st = poster.store, s = st.settings(), root = drive.root();
+    let folders = []; let err = ''; try { folders = require('./src/drive').scanConsign(root); } catch (e) { err = e.message; }
+    const jobs = st.jobs().filter(j => j.kind === 'kygui');
+    const stat = db.db.prepare(`SELECT COUNT(*) n, SUM(status = 'ok' AND link != '') live, MAX(postedAt) last, SUM(postedAt >= ?) today FROM ppost WHERE jobId = ? AND status NOT IN ('loi', 'bo', 'chua_vao', 'dung', 'thu')`);
+    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const rows = folders.map(f => { const j = jobs.find(x => x.srcDir === f.dir); const t = j ? stat.get(d0.getTime(), j.id) : null;
+      return { ...f, photos: f.photos.slice(0, 4), nPhotos: f.photos.length, job: j ? { id: j.id, title: j.title, active: !!j.active, sold: j.status === 'daban', acc: j.acc, price: j.price || 0, cover: jobCover(j), caps: Object.keys(j.captions || {}).filter(k => String(j.captions[k] || '').trim()).length } : null,
+        sent: t?.n || 0, live: t?.live || 0, last: t?.last || 0, today: t?.today || 0 }; }).filter(r => !r.job?.sold);
+    const lost = jobs.filter(j => j.status !== 'daban' && !folders.some(f => f.dir === j.srcDir)).map(j => ({ id: j.id, title: j.title, srcDir: j.srcDir }));
+    return { rows, lost, err, perDay: s.kyguiPerDay, today: st.kyguiSent(require('./src/poster').dayKey(Date.now())), sold: jobs.filter(j => j.status === 'daban').length }; },
+  'POST /api/consign/create': b => { const st = poster.store, s = st.settings();
+    const f = require('./src/drive').scanConsign(drive.root()).find(x => x.dir === String(b?.dir || ''));
+    if (!f) throw new Error('Không thấy thư mục ký gửi này – bấm Quét lại');
+    const had = st.jobs().find(j => j.kind === 'kygui' && j.srcDir === f.dir && j.status !== 'daban'); if (had) return { ok: true, id: had.id };
+    const id = st.saveJob({ title: f.name, itemId: '', acc: s.accs[0]?.id || 'ba', captions: {}, lists: [], times: [], days: [0, 1, 2, 3, 4, 5, 6], active: false, groupMode: 'auto', timeMode: 'auto', kind: 'kygui', srcDir: f.dir, price: 0 });
+    const dst = path.join(MEDIA_DIR, String(id)); fs.mkdirSync(dst, { recursive: true }); const imgs = [];
+    for (const name of f.photos.slice(0, 30)) { try { fs.copyFileSync(photoPath(drive.root(), f.dir, name), path.join(dst, name)); imgs.push(name); } catch { } }
+    st.x.prepare('UPDATE pjob SET images = ? WHERE id = ?').run(JSON.stringify(imgs), id);
+    db.log('info', `🤝 Tạo bài ký gửi "${f.name}" (${imgs.length} ảnh từ ${f.dir})`);
+    return { ok: true, id }; },
+  /* v4.3.17: sắp xếp lại thư mục Drive (xem trước → làm → hoàn tác) */
+  'GET /api/drive/reorg': () => { const p = drive.reorgPlan(); const noStt = !db.db.prepare('SELECT 1 FROM items WHERE stt > 0 LIMIT 1').get();
+    return { ops: p.ops, notes: p.notes, noStt, logs: drive.reorgLogs(DATA_DIR).slice(0, 5) }; },
+  'POST /api/drive/reorg': () => { if (!db.db.prepare('SELECT 1 FROM items WHERE stt > 0 LIMIT 1').get()) throw Object.assign(new Error('Chưa đọc được cột STT trên Notion – bấm Đồng bộ Notion rồi thử lại'), { http: 409 });
+    const r = drive.reorgApply(DATA_DIR); inventory.refreshDrive(false); return r; },
+  'POST /api/drive/reorg/undo': b => { const r = drive.reorgUndo(DATA_DIR, b && b.log); inventory.refreshDrive(false); return r; },
+  'POST /api/drive/create': b => { if (!b || !b.itemId) throw new Error('Thiếu món'); const r = drive.createFor(String(b.itemId), String(b.cat || '')); if (r.ok) inventory.refreshDrive(false); return { ...r, state: r.ok ? drive.state() : undefined }; },
+  'POST /api/drive/link': b => {
+    if (!b || !b.itemId) throw new Error('Thiếu món');
+    const dir = b.dir === null || b.dir === undefined ? null : String(b.dir);
+    if (b.orderId) {
+      remover.linkRecordPhotos(positiveId(b.orderId, 'Mã đơn'), String(b.itemId), dir);
+      return { ok:true };
+    }
+    drive.setLink(String(b.itemId), dir);
+    inventory.refreshDrive(false);
+    return drive.state();
+  },
+  /* ---------- v3.1 📤 Đăng bài ---------- */
+  'GET /api/post/state': () => poster.store.withPlanContext(() => { const st = poster.store, s = st.settings();
+    const items = db.db.prepare(`SELECT id, name, status, price FROM items WHERE status != 'Đã bán'
+      AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=items.id AND o.cancelledAt=0)
+      ORDER BY name`).all();
+    const saleOrders = new Map(db.db.prepare("SELECT itemId,id FROM sales_order WHERE cancelledAt=0 AND recordKey!=''").all().map(row => [row.itemId, row.id]));
+    const jobs = st.jobs().map(j => { const gs = st.groupsOf(j, s); const acc = st.accFor(j, s);
+      const lastAt = db.db.prepare(`SELECT MAX(postedAt) t, COUNT(*) n, SUM(buyers) b FROM ppost WHERE jobId = ? AND status = 'ok' AND link != ''`).get(j.id);
+      const manualIssue = st.stockIssue(j, true);
+      return { ...j, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
+        manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
+        caps: Object.fromEntries(s.accs.map(a => [a.id, { spins: spinCount(j.captions[a.id] || ''), issues: capIssues(j.captions[a.id] || '', s.banned) }])),
+        item: items.find(i => i.id === j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
+    const buyerRows = db.db.prepare(`SELECT c.*, p.link, p.groupName, p.acc, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
+      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer = 1 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY c.seenAt DESC, c.id DESC LIMIT 60`);
+    const cust = buyerRows.all(1);
+    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), conflicts: st.conflicts(s), items, runs: st.runs(40), customers: cust,
+      unverifiedCustomers: buyerRows.all(0),
+      newBuyers: db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND handled = 0 AND dismissedAt = 0 AND verified = 1`).get().n,
+      reviewCount: st.reviewPublications(1)[0]?.total || 0, upInfo: st.upSummary(), hourWeights: st.hourWeights() }; }),
+  /* v4.3.12: bình luận em đã gửi dưới bài của em (bình luận đầu / up / trả lời khách) */
+  'GET /api/post/mycomments': (_, u) => {
+    const days = Math.max(1, Math.min(30, Number(u.searchParams.get('days')) || 7));
+    const kind = ['first', 'up', 'reply', 'mine'].includes(u.searchParams.get('kind')) ? u.searchParams.get('kind') : '';   // mine = bình luận đầu + up
+    const rows = db.db.prepare(`SELECT a.rowid AS id, a.kind, a.t, a.text, a.acc, a.facebookCommentId, p.link, p.groupName, p.gid, j.title
+      FROM pact a JOIN ppost p ON p.id = a.postId LEFT JOIN pjob j ON j.id = p.jobId
+      WHERE a.kind IN ('first', 'up', 'reply') AND a.t > ? AND (? = '' OR a.kind = ? OR (? = 'mine' AND a.kind IN ('first', 'up'))) ORDER BY a.t DESC LIMIT 200`).all(Date.now() - days * 864e5, kind, kind, kind);
+    const total = db.db.prepare(`SELECT kind, COUNT(*) n, SUM(facebookCommentId != '') ok FROM pact WHERE kind IN ('first', 'up', 'reply') AND t > ? GROUP BY kind`).all(Date.now() - days * 864e5);
+    return { days, rows: rows.map(r => ({ ...r, url: /^https:\/\/(?:www\.)?facebook\.com\/groups\//.test(r.link || '') ? (r.facebookCommentId ? r.link.replace(/[?#].*$/, '') + '?comment_id=' + encodeURIComponent(r.facebookCommentId) : r.link) : '' })), total };
+  },
+  'POST /api/post/settings': b => { const k = ['postAuto', 'postSpeed', 'postRampStart', 'postRampMax', 'postGroupGapHours', 'postRepostMin', 'postRepostMax', 'postAutoGroupsMax', 'postWindow', 'postSkipDead', 'postBanned', 'postAccounts',
+      'postUpOn', 'postUpTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
+      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postKyguiPerDay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
+    const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
+    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150); clamp('postKyguiPerDay', 0, 15);
+    if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
+    if (o.postPace !== undefined && !['nhanh', 'vua', 'cham', 'tuy'].includes(o.postPace)) delete o.postPace;
+    for (const key of ['postUpTexts', 'postReplyTexts', 'postBanned', 'postFirstTexts']) if (o[key] !== undefined) o[key] = (Array.isArray(o[key]) ? o[key] : String(o[key]).split(key === 'postBanned' ? /\n|,/ : /\r?\n/)).map(x => String(x).trim()).filter(Boolean).slice(0, 60);
+    if (o.postFirstDelay !== undefined && !firstDelay(o.postFirstDelay, null)) {
+      throw Object.assign(new Error('Chọn khoảng chờ từ 5 đến 120 phút. Mốc đầu phải nhỏ hơn mốc cuối.'), { http: 400 });
+    }
+    const rng = (k, lo, hi, what) => { const v = o[k]; if (v === undefined) return; if (!Array.isArray(v) || v.length !== 2 || v.some(n => !Number.isInteger(n) || n < lo || n > hi) || v[0] > v[1]) throw Object.assign(new Error(`${what}: nhập số nguyên từ ${lo} đến ${hi}, mốc đầu không lớn hơn mốc cuối.`), { http: 400 }); };
+    rng('postUpDelay', 1, 48, 'Up lần đầu sau (giờ)'); rng('postUpCount', 0, 5, 'Số lần up mỗi bài'); rng('postUpGap', 2, 72, 'Các lần up cách nhau (giờ)');
+    if (o.postWindow && !(Array.isArray(o.postWindow) && o.postWindow.every(t => /^\d{1,2}:\d{2}$/.test(t)))) delete o.postWindow;
+    db.saveSettings(o); if ('driveRoot' in o) inventory.refreshDrive(false);
+    if ('postAuto' in o) db.log('info', 'Đăng bài: ' + (o.postAuto ? 'BẬT tự chạy' : 'TẮT tự chạy')); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/job': b => { const id = poster.store.saveJob(b); poster.replan(); return { ok: true, id }; },
+  'POST /api/post/job/del': b => { poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/job/active': b => { poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/job/sold': b => { poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
+  'POST /api/post/job/copy': b => { const st = poster.store, j = st.job(b.id); const id = st.saveJob({ ...j, id: 0, title: j.title + ' (bản sao)', active: false });
+    const src = path.join(MEDIA_DIR, String(j.id)), dst = path.join(MEDIA_DIR, String(id));
+    if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ? WHERE id = ?').run(JSON.stringify(j.images), id); }
+    return { ok: true, id }; },
+  'GET /api/post/drive-photos': (_, u) => {
+    const itemId = u.searchParams.get('itemId') || '';
+    const jobId = u.searchParams.get('jobId');
+    const job = jobId ? poster.store.job(positiveId(jobId, 'Mã bài')) : null;
+    return postFolderPhotos(drive.root(), postPhotoDir(itemId, job));
+  },
+  'POST /api/post/images': b => {
+    if (b.driveDir) {
+      const job = poster.store.job(b.id);
+      if (!job || postPhotoDir(job.itemId, job) !== b.driveDir) {
+        throw Object.assign(new Error('Thư mục của món vừa thay đổi. Mở lại Chọn ảnh để kiểm tra.'), { http: 409 });
+      }
+    }
+    return { ok: true, images: poster.store.addImages(b.id, b.files) };
+  },
+  'POST /api/post/images/set': b => ({ ok: true, images: poster.store.setImages(b.id, b.list) }),
+  'GET /api/post/caption-note': (_, u) => {
+    const item = db.db.prepare('SELECT id, status, price FROM items WHERE id = ?').get(u.searchParams.get('itemId') || '');
+    if (!item) throw Object.assign(new Error('Chọn một món trong kho trước khi nạp caption.'), { http: 404 });
+    return readCaptionNote(drive.root(), item);
+  },
+  'POST /api/post/preview': b => { const s = poster.store.settings(); const c = String(b.caption || '');
+    return { spins: spinCount(c), issues: capIssues(c, s.banned), samples: [spin(c, () => 0), spin(c), spin(c)] }; },
+  'POST /api/post/groups': b => { const st = poster.store, s = st.settings(); const j = { id: b.id || 0, title: b.title || '', captions: b.captions || {}, groupMode: b.groupMode, lists: b.lists || [], maxGroups: b.maxGroups };
+    const acc = b.acc || 'ba'; const prof = st.itemProfile(j);
+    return { brands: prof.brands, bao: prof.bao, groups: st.groupsOf(j, s).map(g => ({ gid: g.gid, name: g.name, url: g.url, sale: g.sale, ban: g.ban, mua: g.mua, cm: g.cm, same: g.same, list: g.list, blocked: (st.gstate(acc, g.gid) || {}).note || '' })) }; },
+  'POST /api/post/list': b => ({ ok: true, id: poster.store.saveList(b) }),
+  'POST /api/post/list/del': b => { poster.store.delList(b.id); return { ok: true }; },
+  'POST /api/post/list/parse': b => { let groups;
+    if (b.xlsx) groups = PostStore.parseGroups(readXlsx(Buffer.from(String(b.xlsx).replace(/^data:[^,]+,/, ''), 'base64')).map(r => r.filter(Boolean).join(',')).join('\n'));
+    else groups = PostStore.parseGroups(b.text); const sc = poster.store.scores(), ss = poster.store.saleStats(); const { gidOf } = require('./src/poster');
+    const known = new Map(db.db.prepare('SELECT id, name FROM groups').all().map(g => [g.id, g.name]));
+    return { groups: groups.map(g => { const gid = gidOf(g.url); return { ...g, name: g.name || known.get(gid) || '', gid, sale: (ss.get(gid) || {}).sale ?? null, ...(sc.get(gid) || { score: null, dead: false }) }; }) }; },
+  'POST /api/post/now': b => ({ ok: true, runId: poster.postNow(b.id, !!b.dry) }),
+  'POST /api/post/stop': b => { poster.stop(b.acc); return { ok: true }; },
+  'POST /api/post/login': async b => { await poster.runner(b.acc).openForLogin(); return { ok: true }; },
+  'POST /api/post/window': async b => { const r = poster.runner(b.acc); if (b.show) { await r.launch(true); r.lastUse = Date.now() + 30 * 60e3; } else await r.placeWindow(poster.store.settings().winMode); return { ok: true }; },
+  'POST /api/post/close': async b => { const r = poster.runners[b.acc]; if (r && !r.busy) await r.close(); return { ok: true }; },
+  'POST /api/post/unpause': b => { const pu = { ...poster.store.settings().pausedUntil }; delete pu[b.acc]; db.saveSettings({ postPausedUntil: pu }); poster.markReplan(b.acc); return { ok: true }; },
+  /* v3.4: lịch tuần */
+  'GET /api/post/calendar': (_, u) => { const f = Number(u.searchParams.get('from')) || (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); })();
+    return poster.store.withPlanContext(() => poster.calendar(f, Math.min(14, Number(u.searchParams.get('days')) || 7))); },
+  'POST /api/post/plan/edit': b => ({ ok: true, plan: poster.planEdit(b) }),
+  'POST /api/post/calendar/remove': b => { poster.removeCalendar(b); return { ok: true }; },
+  'POST /api/post/calendar/target': b => {
+    if (!Number.isSafeInteger(b.target) || b.target < 0 || b.target > 1000) {
+      throw Object.assign(new Error('Nhập số nguyên từ 0 đến 1.000 lượt mỗi ngày.'), { http: 400 });
+    }
+    // v4.3.33: mục tiêu riêng từng acc (b.acc); bỏ mục tiêu chung cũ để không cắt bớt acc khác
+    const accIds = poster.store.settings().accs.map(a => a.id);
+    if (!accIds.includes(b.acc)) throw Object.assign(new Error('Chọn một tài khoản để đặt mục tiêu.'), { http: 400 });
+    const cur = db.getSettings().postAccTargets;
+    db.saveSettings({ postAccTargets: { ...(cur && typeof cur === 'object' ? cur : {}), [b.acc]: b.target }, postDailyTarget: 0 });
+    const report = poster.replan(undefined, { fresh: true });
+    return { ok: true, daily: poster.store.withPlanContext(() => poster.dailyPlan()), report };
+  },
+  'POST /api/post/job/move': b => ({ ok: true, job: poster.jobMove(b) }),
+  'POST /api/post/replan': b => { const report = poster.replan(b && b.acc, { fresh: true }); return { ok: true, report: report || poster.planReport() }; },
+  'POST /api/post/cmt/handled': b => {
+    db.db.prepare('UPDATE pcmt SET handled = 1, replyAt = 0 WHERE buyer = 1 AND verified = 1 AND dismissedAt = 0 AND (id = ? OR ? = 1)').run(b.id || 0, b.all ? 1 : 0);
+    return { ok: true };
+  },
+  'POST /api/post/cmt/dismiss': b => {
+    const unverified = b.unverified === true;
+    if (!unverified && (!Number.isSafeInteger(b.id) || b.id < 1)) throw Object.assign(new Error('Chọn mục cần xóa.'), { http: 400 });
+    return { ok: true, removed: poster.store.dismissCustomers(unverified ? 0 : b.id, unverified) };
+  },
+  'GET /api/post/log': (_, u) => ({ rows: poster.store.runLog(Number(u.searchParams.get('run'))) }),
+  'GET /api/post/review': (_, u) => {
+    const focus = u.searchParams.get('focus');
+    const st = poster.store, s = st.settings(), rows = st.reviewPublications(100, focus ? positiveId(focus, 'Mã lượt gửi') : 0);
+    return { rows: rows.map(row => ({ ...row, accName: st.accName(row.acc, s), checking: poster.checkingPublication(row.id) })), total: rows[0]?.total || 0, bulk: poster.bulkStatus() };
+  },
+  'POST /api/post/review': b => { const result = poster.store.resolvePublication(b.id, b.status, b.link); poster.markReplan(); return result; },
+  'POST /api/post/review/check': b => { poster.checkPublication(b.id); return { ok: true }; },
+  'POST /api/post/review/all': () => ({ ok: true, bulk: poster.reviewAll() }),
+  'POST /api/post/review/skip': b => { if (!b || b.confirm !== true) throw Object.assign(new Error('Thiếu xác nhận'), { http: 400 }); const n = poster.store.skipReviews(); poster.markReplan(); db.log('info', `Đăng bài: em bỏ qua đối soát ${n} lượt`); return { ok: true, n }; },
+  'GET /api/post/report': (_, u) => publicationReport(poster.store, u.searchParams),
+  'GET /api/post/itemstats': (_, u) => itemStats(poster.store, u.searchParams.get('acc')),
+  'POST /api/post/import-lccues': b => { const st = poster.store; const o = typeof b.json === 'string' ? JSON.parse(b.json) : b.json; const posts = (o && o.posts) || [];
+    const lists = st.lists(); const ln = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+    const map = n => { let k = ln(n); if (k === 'dahang') k = 'dahang1'; return (lists.find(l => ln(l.name) === k) || {}).id; };
+    const by = new Map(); for (const p of posts) { if (!p || !p.name) continue; const key = p.name.trim().toLowerCase(); if (!by.has(key)) by.set(key, []); by.get(key).push(p); }
+    let made = 0; const missLists = new Set();
+    for (const [, ps] of by) {
+      const caps = {}; for (const p of ps) if (p.caption && !caps[p.acct]) caps[p.acct] = p.caption;
+      const accCount = {}; ps.forEach(p => accCount[p.acct] = (accCount[p.acct] || 0) + 1);
+      const acc = Object.entries(accCount).sort((a, c) => c[1] - a[1])[0][0];
+      const lids = [...new Set(ps.flatMap(p => (p.lists || []).map(n => { const id = map(n); if (!id) missLists.add(n); return id; }).filter(Boolean)))];
+      const times = [...new Set(ps.map(p => p.start).filter(Boolean))], days = [...new Set(ps.flatMap(p => p.days || []))];
+      st.saveJob({ title: ps[0].name, acc, captions: caps, lists: lids, times, days, groupMode: lids.length ? 'list' : 'auto', timeMode: 'manual', active: false, note: 'Nhập từ lc-cues – kiểm tra rồi bật' });
+      made++;
+    }
+    poster.markReplan(); return { ok: true, made, missLists: [...missLists] }; },
+  'GET /api/status': (_, u) => {
+    const status = { version: VERSION, scanner: scanner.status, counts: countsCached(), ai, settings: publicSettings(), logs: db.logs(40), lag: timing.status(), saleCheckCount: saleCheck.count(), saleCheckRunning: checkingSales, saleCheckWarn: saleCheck.warn };
+    if (u.searchParams.get('view') === 'control') {
+      status.posting = poster.activity();
+      status.inventory = inventory.status();
+    }
+    return status;
+  },
+  'POST /api/browser/open': async b => { await scanner.openLogin(b && b.acc); return { ok: true }; },
+  'POST /api/browser/close': async b => { await scanner.closeBrowser(b && b.acc); return { ok: true }; },
+  'POST /api/scan/start': async body => { if (body && body.settings) saveSettings(body.settings); scanner.start(body && body.acc); return { ok: true }; },
+  'POST /api/scan/stop': b => { scanner.stop(b && b.acc); return { ok: true }; },
+  'POST /api/accounts': body => { db.saveSettings({ accounts: cleanAccounts(body && body.accounts) }); scanner.sync(); return { ok: true, accounts: cleanAccounts(db.getSettings().accounts) }; },
+  'POST /api/debug/snapshot': b => scanner.snapshot(b && b.acc),
+  'POST /api/alert/clear': b => { scanner.clearAlert(b && b.acc); return { ok: true }; },
+  'GET /api/posts': (_, u) => db.query(filterFrom(u)),
+  'POST /api/posts/label': body => { db.setLabel(body.id, body.intent, body.product); return { ok: true }; },
+  'POST /api/posts/status': body => { db.setStatus(body.ids || body.id, body.status, body.note); _cntT = 0; return { ok: true }; },
+  'GET /api/stats': (_, u) => {
+    const args = [Number(u.searchParams.get('days') || 7), u.searchParams.get('ptype') || '', u.searchParams.get('region') || '', u.searchParams.get('minBan')];
+    return revisions.market(JSON.stringify(args), () => db.stats(...args));
+  },
+  'POST /api/ai/test': () => testProviders(db, ai),
+  'POST /api/market/reset': body => ({ ok: true, resetAt: db.resetMarket(!!(body && body.undo)) }),
+  'GET /api/trend': (_, u) => db.trend(Math.min(45, Number(u.searchParams.get('days') || 7)), u.searchParams.get('region') || '', u.searchParams.get('ptype') || ''),
+  'GET /api/taxonomy/meta': () => {
+    // số bài MUA/BÁN của từng model (30 ngày) để em biết model nào đáng điền loại trước
+    const rows = db.db.prepare(`SELECT brand, model, COUNT(*) n FROM posts WHERE dupOf IS NULL AND intent IN ('MUA','BAN') AND brand != '' AND model != '' AND capturedAt > ? GROUP BY brand, model`).all(Date.now() - 30 * 86400e3);
+    return { cats: C.CATS, counts: Object.fromEntries(rows.map(r => [r.brand + '|' + r.model, r.n])) };
+  },
+  'GET /api/authors': () => db.authorsOverview(),
+  'POST /api/authors': body => { db.setAuthor(body.akey, body.list || '', body.name || '', body.reason || ''); return { ok: true }; },
+  'GET /api/settings': () => publicSettings(),
+  'POST /api/settings': body => { saveSettings(body); return publicSettings(); },
+  'GET /api/dict': () => db.getDict(),
+  'POST /api/dict': body => {
+    if (!body || !Array.isArray(body.brands) || !Array.isArray(body.types)) throw new Error('Thiếu "brands" hoặc "types"');
+    for (const b of body.brands) {
+      if (!b.name) throw new Error('Có hãng chưa đặt tên');
+      for (const m of b.models || []) { if (!m.name) throw new Error('Hãng ' + b.name + ' có model chưa đặt tên'); if (m.type && !C.CATS.includes(m.type)) throw new Error('Loại không hợp lệ: ' + m.type); }
+    }
+    db.saveDict(body); return { ok: true, updated: db.reclassifyAll() };
+  },
+  'GET /api/groups': () => db.listGroups(),
+  'GET /api/accscores': (_, u) => scanner.scores(Number(u.searchParams.get('days')) || 3),
+  'GET /api/clean': () => db.cleanInfo(),
+  'POST /api/clean': () => ({ n: db.cleanup(true), ...db.cleanInfo() }),
+  'POST /api/open': async b => viewer.open(String(b && b.url || ''), String(b && b.id || '')),
+  // v2.4: tab Tools – Hàng không bán
+  'GET /api/skip': () => { const s = db.getSettings(); const h = db.skipHidden(7); const day = Date.now() - 86400e3;
+    return { list: s.skipModels || [], cats: s.skipCats || [], words: s.skipWords || [], budgetOn: !!s.skipBudgetOn, budgetMax: s.skipBudgetMax, candidates: db.skipCandidates(30), stats: db.skipCatStats(30), hidden: h, today: h.filter(r => r.capturedAt > day).length }; },
+  'POST /api/skip': b => { const o = {}; if (Array.isArray(b.list)) o.skipModels = b.list.filter(x => x && x.brand).map(x => ({ brand: String(x.brand), model: String(x.model || ''), label: String(x.label || x.brand), words: (Array.isArray(x.words) ? x.words : String(x.words || '').split(',')).map(w => String(w).trim()).filter(Boolean).slice(0, 20) }));
+    if ('budgetOn' in b) o.skipBudgetOn = !!b.budgetOn; if ('budgetMax' in b) o.skipBudgetMax = Number(b.budgetMax) || 1500000;
+    if (Array.isArray(b.cats)) o.skipCats = b.cats.map(String);
+    if (Array.isArray(b.words)) o.skipWords = b.words.map(w => ({ kw: String(w && w.kw || w || '').trim().slice(0, 60), t: (w && w.t) || Date.now() })).filter(w => w.kw.length >= 2);
+    if (b.dry) return { ok: true, ...db.applySkip(14, { dry: true, over: o }) };   // v2.5: xem trước – chưa lưu
+    db.saveSettings(o); const r = db.applySkip(14); _cntT = 0; return { ok: true, ...r }; },
+  'POST /api/skip/add-post': b => { const p = db.db.prepare('SELECT brand, model FROM posts WHERE id = ?').get(String(b.id || ''));
+    if (!p || !p.brand) return { ok: false, error: 'Bài này app chưa nhận ra hãng / mẫu' };
+    const list = db.getSettings().skipModels || []; const model = b.brandOnly ? '' : (p.model || '');
+    if (!list.some(x => x.brand === p.brand && (x.model || '') === model)) list.push({ brand: p.brand, model, label: model ? p.brand + ' ' + model : p.brand + ' (cả hãng)' });
+    db.saveSettings({ skipModels: list }); const r = db.applySkip(14); _cntT = 0; return { ok: true, label: model ? p.brand + ' ' + model : p.brand, ...r }; },
+  // v2.6: Radar → K → gõ từ khoá né (vd "aramid") → thêm vào Tools và dọn bài 14 ngày
+  'POST /api/skip/add-word': b => { const kw = String(b.kw || '').trim().slice(0, 60); if (kw.length < 2) return { ok: false, error: 'Từ khoá quá ngắn' };
+    const words = db.getSettings().skipWords || []; if (!words.some(w => C.strip(w.kw) === C.strip(kw))) words.push({ kw, t: Date.now() });
+    db.saveSettings({ skipWords: words }); const r = db.applySkip(14); _cntT = 0; return { ok: true, kw, ...r }; },
+  'POST /api/skip/restore': b => { const id = String(b.id || ''); db.db.prepare(`UPDATE posts SET note = 'Em lấy lại' WHERE id = ?`).run(id); db.postDone(id, ''); _cntT = 0; return { ok: true }; },
+  'POST /api/items/sync': async () => inventory.refreshNotion(),
+  'GET /api/comments': (_, u) => db.commentQuery({ kind: u.searchParams.get('kind') || '', days: Number(u.searchParams.get('days') || 3), region: u.searchParams.get('region') || '', status: u.searchParams.get('status') || 'new', q: u.searchParams.get('q') || '', limit: 300 }),
+  'GET /api/comments/stats': () => db.commentStats(),
+  'POST /api/comments/status': b => { db.setCommentStatus(b.ids || b.id, b.status, b.note); _cntT = 0; return { ok: true }; },
+  'POST /api/comments/post-status': b => { _cntT = 0; const pid = String(b.postId || ''); const undo = db.undoInfo(pid); return { ok: true, undo, n: db.postDone(pid, b.status === undefined ? 'xoa' : b.status) }; },
+  'POST /api/comments/post-undo': b => { _cntT = 0; return { ok: true, n: db.undoPost(b.undo || {}) }; },   // v3.8: hoàn tác "Bỏ cả bài"
+  'POST /api/comments/tho': b => ({ ok: true, n: db.setCommentTho(b.akey, b.name || '') }),
+  'POST /api/viewer': async () => viewer.prepare(),
+  'POST /api/quit': () => { setTimeout(() => shutdown('nút Tắt app'), 300); return { ok: true }; },
+  'POST /api/backup': () => backup(db),
+  'GET /api/health': () => ({ ok: true, version: VERSION, uptime: Math.round(process.uptime()), memMB: Math.round(process.memoryUsage().rss / 1048576), lastBackup: lastBackup() }),
+  'GET /api/groups/suggest': () => db.suggestGroups(7),
+  'POST /api/groups/import': body => {
+    const lines = String(body.text || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const list = []; let name = '';
+    for (const l of lines) {
+      const m = l.match(/facebook\.com\/groups\/([^/?#\s,"]+)/);
+      // v2.0: nhận cả dạng CSV "tên nhóm,link" trên cùng 1 dòng (file Excel / Google Sheets xuất ra)
+      const inline = m ? l.slice(0, l.indexOf(m[0])).replace(/(https?:\/\/)?(www\.|m\.)?$/i, '').replace(/[,;\t]\s*$/, '').trim().replace(/^"|"$/g, '').replace(/""/g, '"') : '';
+      if (m) { if (/^ten_nhom/i.test(l)) continue; list.push({ id: m[1], name: inline || name || m[1], url: 'https://www.facebook.com/groups/' + m[1] }); name = ''; } else if (!/^ten_nhom|^name,/i.test(l)) name = l;
+    }
+    return { ok: true, n: db.importGroups(list) };
+  },
+  'POST /api/groups/active': body => { db.setGroupActive(body.id, body.on); return { ok: true }; },
+  'GET /api/groups/scores': () => { const st = db.getSettings(); const prev = db.prevScores(); return { groups: db.groupScores().map(g => ({ ...g, prev: prev.get(g.id) ?? null })), lastScoreAt: st.lastScoreAt || 0, scanMin: st.scoreScanMin || 0, every: st.scoreEveryMinutes || 360, rounds: st.scoreRounds || 0 }; },
+  'GET /api/groups/history': (_, u) => db.scoreHistory(u.searchParams.get('id') || ''),
+  'POST /api/groups/score-now': () => db.scoreSnapshot('em bấm chấm ngay'),
+  'POST /api/groups/remove': b => { db.removeGroups(b.ids || [], b.reason || 'Em loại'); return { ok: true }; },
+  'POST /api/groups/remove-below': b => { const min = Number(b.min) || 0; const ids = db.groupScores().filter(g => g.enough && !g.removed && g.score < min).map(g => g.id); if (ids.length) db.removeGroups(ids, `Điểm dưới ${min}`); return { ok: true, n: ids.length }; },
+  'POST /api/groups/restore': b => { db.restoreGroup(b.id); return { ok: true }; },
+  'GET /api/accuracy': () => db.accuracy(),
+  'POST /api/reclassify': () => ({ ok: true, updated: db.reclassifyAll() }),
+  'POST /api/import': body => ({ ok: true, n: db.importRows(Array.isArray(body) ? body : body.rows || []) })
+};
+function saveSettings(b) {
+  const s = { ...b };
+  KEYS.forEach(k => { if (s[k] === MASK) delete s[k]; });
+  const old = db.getSettings();
+  if ('notionDb' in s) s.notionDb = String(s.notionDb || '').trim() ? notionId(s.notionDb) : '';
+  if ('notionSource' in s) s.notionSource = String(s.notionSource || '').trim() ? notionId(s.notionSource) : '';
+  for (const k of ['notionSyncedKey', 'notionSyncedSource', 'notionSyncAt', 'notionIncomplete', 'notionCustomerSource', 'notionCustomerDb', 'saleCheckBaselineAt']) delete s[k];
+  for (const k of ['speed', 'maxPostsPerSource', 'maxMinutesPerSource', 'groupsPerRound', 'restMinMinutes', 'restMaxMinutes', 'repeatEveryMinutes', 'daysBack', 'dupThreshold', 'aiMinConfidence', 'aiDelaySeconds', 'dealerMin', 'dealerDays', 'reviewBelow', 'homeMinutes', 'mktMinBan', 'commentPerHour', 'commentDays', 'commentBatch', 'cleanDays', 'junkDays', 'matchDays'])
+    if (k in s) s[k] = Math.max(0, Number(s[k]) || 0);
+  if ('speed' in s) s.speed = Math.min(5, Math.max(1, Math.round(s.speed)));
+  if ('dupThreshold' in s) s.dupThreshold = Math.min(1, Math.max(0.1, s.dupThreshold));
+  if (typeof s.ownAuthors === 'string') s.ownAuthors = s.ownAuthors.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+  db.saveSettings(s);
+  if (['notionDb', 'notionSource', 'notionToken'].some(k => Object.hasOwn(s, k) && s[k] !== old[k])) {
+    saleCheck.disconnect();
+    inventory.configChanged();
+  }
+}
+
+const ALLOWED_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+const hostOk = req => ALLOWED_HOSTS.has(String(req.headers.host || '').toLowerCase());
+/* v3.7.1: chống CSRF – trang web lạ chỉ gửi được text/plain / form mà không cần preflight → API bắt buộc JSON + Origin đúng */
+function originOk(req) {
+  const o = req.headers.origin;
+  if (o && !ALLOWED_HOSTS.has(String(o).replace(/^https?:\/\//i, '').toLowerCase())) return false;
+  return /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
+}
+const server = http.createServer(async (req, res) => {
+  const u = new URL(req.url, 'http://localhost');
+  // v3.7.1: chặn DNS rebinding (Host lạ) và CSRF (POST không đến từ giao diện app)
+  if (!hostOk(req)) return send(res, 403, 'Host không hợp lệ', 'text/plain; charset=utf-8');
+  if (req.method !== 'GET' && req.method !== 'HEAD' && u.pathname.startsWith('/api/') && !originOk(req)) return send(res, 403, { error: 'Request không đến từ giao diện LC Radar' });
+  try {
+    if (u.pathname === '/api/export.json') {
+      return send(res, 200, JSON.stringify(db.exportAll(), null, 1), 'application/json; charset=utf-8',
+        { 'Content-Disposition': `attachment; filename="lc-radar-${new Date().toISOString().slice(0, 10)}.json"` });
+    }
+    if (u.pathname === '/api/export.csv') {
+      const { rows } = db.query({ ...filterFrom(u), limit: 100000 });
+      return await streamCsv(res, rows);   // v3.7.1: xuất từng khúc, không làm đứng app
+    }
+    if (u.pathname.startsWith('/media/') || u.pathname.startsWith('/post-shots/')) {   // ảnh của bài đăng / ảnh chụp lỗi
+      const root = u.pathname.startsWith('/media/') ? MEDIA_DIR : SHOT_DIR;
+      const f = path.join(root, decodeURIComponent(u.pathname.replace(/^\/(media|post-shots)\//, '')));
+      const rel = path.relative(root, f);   // v3.7.1: so bằng relative, tránh lọt sang thư mục anh em kiểu media-old
+      if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !fs.existsSync(f)) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
+      return send(res, 200, await fs.promises.readFile(f), { '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' }[path.extname(f).toLowerCase()] || 'image/jpeg');
+    }
+    if (u.pathname === '/drive-photo') {   // v3.7: ảnh trong thư mục Drive (chỉ đọc, chỉ trong thư mục gốc)
+      const f = await drivePhotoFile(drive.root(), u.searchParams.get('dir') || '', u.searchParams.get('f') || '');
+      if (!f) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
+      return send(res, 200, await fs.promises.readFile(f), { '.png': 'image/png', '.webp': 'image/webp' }[path.extname(f).toLowerCase()] || 'image/jpeg', { 'Cache-Control': 'private, max-age=3600' });
+    }
+    const key = req.method + ' ' + u.pathname, fn = routes[key];
+    if (fn) {
+      const start = performance.now();
+      try {
+        const stamp = req.method === 'GET' ? revisions.stamp(u, liveView) : null;
+        const same = stamp && revisions.current(stamp, u.searchParams.get('v'));
+        if (same) return send(res, 200, same);
+        const body = req.method === 'POST' ? await readBody(req) : null;
+        const value = fn(body, u);
+        // Đọc SQLite đồng bộ có thể thêm nhãn Dealer trong lúc tạo kết quả Radar.
+        // Với luồng chờ I/O, giữ phiên bản cũ để lần kế tiếp phát hiện thay đổi xen vào.
+        const rev = stamp && (typeof value?.then === 'function' ? stamp.rev : revisions[stamp.scope]);
+        const result = await value;
+        return send(res, 200, stamp ? revisions.result(stamp, result, rev) : result);
+      } finally { timing.route(u.pathname, start); }
+    }
+    // file tĩnh
+    let f = path.join(__dirname, 'public', u.pathname === '/' ? 'index.html' : u.pathname);
+    const relPub = path.relative(path.join(__dirname, 'public'), f);
+    if (relPub.startsWith('..') || path.isAbsolute(relPub) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
+    const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(f)] || 'application/octet-stream';
+    send(res, 200, await fs.promises.readFile(f), type);
+  } catch (e) {
+    // v3.7.1: lỗi do dữ liệu gửi lên có mã riêng (413/400); lỗi khác vẫn trả 400 như cũ để giao diện hiện chữ, nhưng ghi chi tiết ra cửa sổ đen để dễ tìm bug
+    if (!e || !e.http) console.error('[LC Radar lỗi]', req.method, u.pathname, (e && e.stack) || e);
+    if (!res.headersSent) send(res, (e && e.http) || 400, { error: (e && e.message) || String(e) }); else res.end();
+  }
+});
+// v4.3.34: app cũ còn giữ cổng (vừa đóng cửa sổ, đang tắt dở) → nhờ nó tắt rồi thử lại, không báo lỗi EADDRINUSE nữa
+let listenTries = 0;
+server.on('error', e => {
+  if (e.code !== 'EADDRINUSE' || listenTries >= 30) throw e;
+  if (listenTries++ === 0) {
+    console.log(`  Cổng ${PORT} còn app cũ đang chạy – đang nhờ app cũ tắt…`);
+    fetch(`http://127.0.0.1:${PORT}/api/app/quit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => { });
+  }
+  setTimeout(() => server.listen(PORT, '127.0.0.1'), 1000);
+});
+server.listen(PORT, '127.0.0.1');
+server.once('listening', () => {
+  if (!process.env.LCR_NO_OPEN && process.platform === 'win32') require('child_process').exec(`start "" http://localhost:${PORT}`);
+  poster.recoverInterrupted();
+  inventory.start();
+  saleCheck.scan();
+  console.log(`\n  LC Radar đang chạy → mở http://localhost:${PORT}\n  (Đóng cửa sổ này là tắt app)\n`);
+  db.log('info', 'Mở app');
+  // v1.8: dọn kho lúc mở app và 6 giờ/lần (bài trùng, bài ẩn cũ hơn cleanDays ngày)
+  setTimeout(() => { try { db.cleanup(); } catch (e) { db.log('warn', 'Dọn kho lỗi: ' + e.message); } }, 15000);
+  setInterval(() => { try { db.cleanup(); } catch { } }, 6 * 3600e3).unref();
+  // v3.8: sao lưu DB 1 phút sau khi mở và mỗi 24 giờ
+  const bk = () => { try { const r = backup(db); db.log('info', 'Sao lưu DB: ' + r.file); } catch (e) { db.log('warn', 'Sao lưu lỗi: ' + e.message); } };
+  setTimeout(bk, 60e3).unref(); setInterval(bk, 24 * 3600e3).unref();
+});
+module.exports = { server, db, scanner };

@@ -1,0 +1,274 @@
+'use strict';
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), net = require('node:net');
+const { spawn } = require('node:child_process');
+const { setTimeout: wait } = require('node:timers/promises');
+const { test, before, after } = require('node:test');
+const { DatabaseSync } = require('node:sqlite');
+const { chromium } = require('playwright-core');
+
+const temp = fs.realpathSync(os.tmpdir()), data = fs.mkdtempSync(path.join(temp, 'lcr-drive-photos-'));
+process.env.LCR_DATA_DIR = data;
+const { DB } = require('../src/db');
+const { DriveLink } = require('../src/drive');
+const { PostStore } = require('../src/poster');
+const root = path.join(data, 'drive');
+const exact = 'Kho/4. Nhảy/057 Món tên trên Drive';
+const decoy = 'Kho/4. Nhảy/Nhảy Peri để bán';
+const empty = 'Kho/4. Nhảy/058 Kho chưa có ảnh';
+const mobileFolder = 'Kho/4. Nhảy/059 Ảnh chuẩn bị';
+const consign = 'SGC/Ngọn/K03 Ngọn ký gửi';
+const items = [
+  { id: 'curated', name: 'Nhảy Peri để bán', status: 'Còn hàng', price: 2700000 },
+  { id: 'empty', name: 'Nhảy chưa có ảnh', status: 'Còn hàng', price: 2300000 },
+  { id: 'unlinked', name: 'Ngọn chưa nối', status: 'Còn hàng', price: 1800000 },
+  { id: 'mobile', name: 'Nhảy thử trên màn nhỏ', status: 'Còn hàng', price: 2500000 },
+  { id: 'saved', name: 'Bao ảnh lưu trong app', status: 'Còn hàng', price: 850000 },
+  { id: 'no-price', name: 'Bao nâu chưa nhập giá', status: 'Còn hàng', price: 0 }
+];
+const first = 'Ảnh 2 & vân gỗ #.png', second = 'Ảnh 10.png', newPhoto = 'Ảnh 20.png';
+const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPYmeUCAANHAWg/dUUlAAAAAElFTkSuQmCC';
+const png2 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMwrssCAAIDARw2VokvAAAAAElFTkSuQmCC';
+const absolute = (dir, ...parts) => path.join(root, ...dir.split('/'), ...parts);
+const write = (dir, name, pixels = png) => fs.writeFileSync(absolute(dir, name), Buffer.from(pixels, 'base64'));
+let child, base, browser, consignId;
+
+before(async () => {
+  for (const dir of [exact, decoy, empty, mobileFolder, consign]) fs.mkdirSync(absolute(dir), { recursive: true });
+  write(exact, first);
+  write(exact, second, png2);
+  write(decoy, 'Ảnh nhầm món.png');
+  write(mobileFolder, 'Bìa món.png');
+  write(consign, 'Ký gửi.png');
+  const db = new DB(), drive = new DriveLink(db), store = new PostStore(db);
+  db.saveSettings({ driveRoot: root, notionToken: '', aiKey: '', postAuto: false, commentBg: false, autoStart: false });
+  db.upsertItems(items, { replace: true });
+  drive.sync();
+  drive.setLink('curated', exact);
+  drive.setLink('empty', empty);
+  drive.setLink('mobile', mobileFolder);
+  const saved = store.saveJob({ title: 'Bao ảnh lưu trong app', itemId: 'saved', acc: 'ba', active: false });
+  store.addImages(saved, [{ name: 'Ảnh bìa.png', data: 'data:image/png;base64,' + png }]);
+  consignId = store.saveJob({ title: 'Ngọn ký gửi', acc: 'ba', kind: 'kygui', srcDir: consign, active: false });
+  db.db.close();
+
+  const socket = net.createServer();
+  socket.listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  base = 'http://127.0.0.1:' + port;
+  child = spawn(process.execPath, ['-e', "require('./server').server.on('listening', () => process.send('ready'))"], {
+    cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(port), LCR_DB: '', LCR_TEST: '1', LCR_HEADLESS: '1' },
+    stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true
+  });
+  assert.equal((await once(child, 'message', { signal: AbortSignal.timeout(15000) }))[0], 'ready');
+  browser = await chromium.launch({ headless: true, executablePath: process.env.LCR_CHROME || undefined });
+});
+
+after(async () => {
+  await browser?.close();
+  if (child?.exitCode === null) {
+    const exited = once(child, 'exit');
+    await fetch(base + '/api/quit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(1600) }).catch(() => {});
+    await Promise.race([exited, wait(2000)]);
+    if (child.exitCode === null) { child.kill(); await exited; }
+  }
+  if (path.dirname(fs.realpathSync(data)) === temp) fs.rmSync(data, { recursive: true, force: true });
+});
+
+async function open(t, width = 1280) {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'vi-VN', timezoneId: 'Asia/Bangkok',
+    colorScheme: width < 500 ? 'dark' : 'light' });
+  page.setDefaultTimeout(9000);
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
+  await page.route('**/*', r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
+  await page.addInitScript(() => localStorage.setItem('lcr_posub', 'wait'));
+  await page.goto(base + '/#post');
+  await page.locator('#po_sub [data-p="wait"]').click();
+  return page;
+}
+
+async function jobs() { return (await (await fetch(base + '/api/post/state')).json()).jobs; }
+
+test('Tạo bài mở đúng thư mục đã nối, thấy ảnh mới, và chỉ lưu ảnh được chọn', async t => {
+  const page = await open(t);
+  await page.locator('[data-new="curated"]').click();
+  const choose = page.getByRole('button', { name: 'Chọn ảnh', exact: true });
+  write(exact, newPhoto);
+  await choose.click();
+  await page.getByText(exact, { exact: true }).waitFor();
+  assert.deepEqual(await page.locator('#pe_photo_list span').allTextContents(), [first, second, newPhoto]);
+  assert.equal((await jobs()).some(job => job.itemId === 'curated'), false);
+  await page.locator('#pe_photo_list img').first().evaluate(img => img.decode());
+  await page.getByRole('checkbox', { name: first, exact: true }).check();
+  await page.getByRole('checkbox', { name: second, exact: true }).check();
+  await page.getByRole('button', { name: 'Thêm 2 ảnh' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('#pe_imgs img').length === 2);
+  assert.equal(await choose.evaluate(button => button === document.activeElement), true);
+  const job = (await jobs()).find(job => job.itemId === 'curated');
+  assert.equal(job.active, 0);
+  assert.deepEqual(job.images.map(name => fs.readFileSync(path.join(data, 'media', String(job.id), name), 'base64')), [png, png2]);
+  assert.deepEqual(fs.readdirSync(absolute(exact)).sort(), [first, second, newPhoto].sort());
+
+  await choose.click();
+  await page.getByRole('checkbox', { name: newPhoto, exact: true }).check();
+  const db = new DatabaseSync(path.join(data, 'radar.db'));
+  const relink = db.prepare('UPDATE itemdir SET dir = ? WHERE itemId = ?');
+  try {
+    await page.route('**/api/post/images', async route => {
+      relink.run(decoy, 'curated');
+      await route.continue();
+    }, { times: 1 });
+    await page.getByRole('button', { name: 'Thêm 1 ảnh' }).click();
+    await page.locator('#pe_photo_status').getByText(/Thư mục của món vừa thay đổi/).waitFor();
+    assert.deepEqual((await jobs()).find(j => j.id === job.id).images, job.images);
+  } finally {
+    relink.run(exact, 'curated');
+    db.close();
+  }
+});
+
+test('Trên màn hình hẹp, đổi món bỏ kết quả cũ, hiện thư mục trống và vẫn chọn được ảnh từ máy', async t => {
+  const page = await open(t, 390);
+  await page.locator('[data-new="empty"]').click();
+  const choose = page.getByRole('button', { name: 'Chọn ảnh', exact: true });
+  const item = page.locator('#pe_item');
+  await choose.click();
+  await page.getByText(empty, { exact: true }).waitFor();
+  assert.match(await page.locator('#pe_photo_status').innerText(), /chưa có ảnh/);
+  assert.equal(await page.locator('#pe_photo_add').isVisible(), false);
+  await page.getByRole('button', { name: 'Đóng thư mục' }).press('Escape');
+  assert.equal(await choose.evaluate(b => document.activeElement === b), true);
+
+  const observed = Promise.withResolvers(), release = Promise.withResolvers(), served = Promise.withResolvers();
+  await page.route('**/api/post/drive-photos?itemId=curated', async route => {
+    observed.resolve();
+    await release.promise;
+    await route.continue();
+    served.resolve();
+  });
+  await item.selectOption('curated');
+  await choose.click();
+  await observed.promise;
+  await item.selectOption('unlinked');
+  await choose.click();
+  await page.getByText(/Món này chưa nối thư mục ảnh/).waitFor();
+  release.resolve();
+  await served.promise;
+  assert.equal(await page.getByText(exact, { exact: true }).isVisible(), false);
+  assert.equal(await page.locator('#pe_photo_list input').count(), 0);
+  const fileChooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Chọn từ máy' }).click();
+  await (await fileChooser).setFiles({ name: 'Ảnh máy.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await page.waitForFunction(() => document.querySelectorAll('#pe_imgs img').length === 1);
+  assert.equal(await page.getByRole('button', { name: 'Bật đăng', exact: true }).isEnabled(), true);
+  assert.equal((await jobs()).find(j => j.itemId === 'unlinked').active, 0);
+  assert.equal(await page.locator('#pe_imgs').getByText('Bìa', { exact: true }).isVisible(), true);
+});
+
+test('Một bài ký gửi mở đúng thư mục SGC đã lưu', async t => {
+  const page = await open(t, 390);
+  await page.locator('#pw_side [data-s="kg"]').click();
+  const card = page.locator('#pw_kg .pw-card').filter({ has: page.locator('[data-kged="' + consignId + '"]') });
+  assert.match(await card.innerText(), /Thiếu giá/);
+  assert.match(await card.innerText(), /Chưa có caption/);
+  await card.getByRole('button', { name: 'Sửa bài' }).click();
+  // Ký gửi chờ tải lại danh sách món trước khi mở trình soạn bài.
+  await page.locator('#po_ed').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#pe_priceRow').isVisible(), true);
+  assert.equal(await page.locator('#pe_itemRow').isVisible(), false);
+  await page.getByRole('button', { name: 'Chọn ảnh', exact: true }).click();
+  await page.getByText(consign, { exact: true }).waitFor();
+  assert.deepEqual(await page.locator('#pe_photo_list span').allTextContents(), ['Ký gửi.png']);
+  assert.equal(await page.locator('#pe_photo_picker').evaluate(el => el.getBoundingClientRect().right <= innerWidth), true);
+  if (process.env.LCR_PHOTO_SCREENSHOT) {
+    await page.locator('#pe_drop').screenshot({ path: process.env.LCR_PHOTO_SCREENSHOT, animations: 'disabled' });
+  }
+});
+
+for (const width of [1280, 390]) {
+  test(`thẻ món, Caption và Ảnh, lưu nháp và bật đăng tách biệt ở ${width}px`, async t => {
+    const page = await open(t, width), itemId = width === 390 ? 'mobile' : 'empty';
+    const card = id => page.locator('#pw_list .pw-card').filter({ has: page.locator('[data-new="' + id + '"], [data-item="' + id + '"]') });
+    const visible = card(itemId);
+    await visible.waitFor();
+    assert.match(await visible.innerText(), width === 390 ? /2m5/ : /2m3/);
+    assert.match(await visible.getByRole('list', { name: 'Việc còn thiếu' }).innerText(), /Thiếu \d+ caption/);
+    if (width === 390) {
+      const photo = visible.locator('.pw-ph img');
+      await photo.scrollIntoViewIfNeeded();
+      await photo.evaluate(img => img.decode());
+    } else assert.match(await visible.innerText(), /Thư mục chưa có ảnh/);
+    const noPrice = await card('no-price').innerText();
+    assert.match(noPrice, /Thiếu giá/);
+    assert.match(noPrice, /Chưa nối thư mục ảnh/);
+    const savedLocally = card('saved').locator('.pw-ph img');
+    assert.match(await savedLocally.getAttribute('src'), /^\/media\//);
+    await savedLocally.scrollIntoViewIfNeeded();
+    await savedLocally.evaluate(img => img.decode());
+
+    const shots = process.env.LCR_UI2_SCREENSHOTS;
+    if (shots) {
+      fs.mkdirSync(shots, { recursive: true });
+      await visible.screenshot({ path: path.join(shots, 'waiting-' + width + '.png'), animations: 'disabled' });
+    }
+    await visible.locator('[data-new]').click();
+    const editor = page.locator('#po_ed'), cap = editor.locator('#pe_cap'), message = editor.locator('#pe_msg');
+    await cap.fill('');
+    assert.equal(await editor.locator('#pe_priceRow').isVisible(), false);
+    assert.equal(await editor.locator('#pe_itemRow').isVisible(), true);
+    const gap = await cap.evaluate(el => document.querySelector('#pe_drop').getBoundingClientRect().top - el.getBoundingClientRect().bottom);
+    assert.ok(gap >= 0 && gap < 165, 'Khoảng cách từ Caption tới Ảnh là ' + gap);
+    assert.equal(await editor.locator('#pe_cmt').evaluate(el => el.open), false);
+    await editor.locator('#pe_choose').scrollIntoViewIfNeeded();
+    if (shots) await page.screenshot({ path: path.join(shots, 'editor-' + width + '.png'), animations: 'disabled' });
+    assert.equal(await editor.locator('#pe_save').evaluate(button => {
+      const b = button.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= innerHeight && b.right <= innerWidth;
+    }), true);
+
+    const prompt = page.waitForEvent('dialog');
+    const enable = editor.getByRole('button', { name: 'Bật đăng', exact: true }).click();
+    const warning = await prompt;
+    assert.match(warning.message(), /chưa có caption/);
+    await warning.dismiss();
+    await enable;
+    assert.equal((await jobs()).some(j => j.itemId === itemId), false);
+    await editor.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
+    await message.getByText('Đã lưu nháp', { exact: true }).waitFor();
+    let saved = (await jobs()).find(j => j.itemId === itemId);
+    assert.equal(saved.active, 0);
+    const id = saved.id;
+
+    await cap.fill('Caption thử bật đăng');
+    await editor.getByRole('button', { name: 'Bật đăng', exact: true }).click();
+    await message.getByText('Đã lưu và bật đăng', { exact: true }).waitFor();
+    assert.equal((await jobs()).find(j => j.id === id).active, 1);
+    await cap.fill('Caption thử lưu chỉnh sửa');
+    await editor.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+    await message.getByText('Đã lưu thay đổi', { exact: true }).waitFor();
+    saved = (await jobs()).find(j => j.id === id);
+    assert.equal(saved.active, 1);
+    assert.match(saved.captions.ba, /Caption thử lưu chỉnh sửa/);
+    const stop = editor.getByRole('button', { name: 'Lưu nháp và tắt đăng', exact: true });
+    const cancel = page.waitForEvent('dialog');
+    const cancelled = stop.click();
+    const confirmation = await cancel;
+    assert.match(confirmation.message(), /tắt đăng món này/);
+    await confirmation.dismiss();
+    await cancelled;
+    assert.equal((await jobs()).find(j => j.id === id).active, 1, 'Huỷ thì món vẫn đang bật đăng');
+    page.once('dialog', dialog => dialog.accept());
+    await stop.click();
+    await message.getByText('Đã lưu nháp và tắt đăng', { exact: true }).waitFor();
+    assert.deepEqual((await jobs()).filter(j => j.itemId === itemId).map(j => [j.id,j.active]), [[id,0]]);
+    if (width === 390) {
+      await page.locator('#po_sub [data-p=wait]').click();
+      await card(itemId).getByText('Chưa gắn ảnh vào bài', { exact: true }).waitFor();
+    }
+  });
+}

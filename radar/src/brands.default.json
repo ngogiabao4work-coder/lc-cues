@@ -1,0 +1,691 @@
+{
+  "_ghi_chu": "Danh sách hãng và model. Long sửa thoải mái: thêm alias (cách người ta hay viết tắt) hoặc model. Chữ thường, có dấu hay không dấu đều được.",
+  "types": [
+    {
+      "name": "Phá nhảy",
+      "words": [
+        "phá nhảy",
+        "pha nhay",
+        "jump break",
+        "jump/break"
+      ]
+    },
+    {
+      "name": "Nhảy",
+      "words": [
+        "gậy nhảy",
+        "gay nhay",
+        "nhảy",
+        "jump cue",
+        "jump"
+      ]
+    },
+    {
+      "name": "Phá",
+      "words": [
+        "gậy phá",
+        "gay pha",
+        "phá",
+        "break cue",
+        "break"
+      ]
+    },
+    {
+      "name": "Ngọn",
+      "words": [
+        "ngọn",
+        "ngon",
+        "shaft"
+      ]
+    },
+    {
+      "name": "Chuôi",
+      "words": [
+        "chuôi",
+        "chuoi",
+        "butt"
+      ]
+    },
+    {
+      "name": "Bao",
+      "words": [
+        "bao gậy",
+        "bao gay",
+        "bao cơ",
+        "bao",
+        "case",
+        "hộp đựng"
+      ]
+    },
+    {
+      "name": "Nguyên cây",
+      "words": [
+        "nguyên cây",
+        "nguyen cay",
+        "full cây",
+        "full cay",
+        "cả cây",
+        "nguyên bộ"
+      ]
+    }
+  ],
+  "brands": [
+    {
+      "name": "Predator",
+      "aliases": [
+        "predator",
+        "pred",
+        "pre"
+      ],
+      "models": [
+        "revo",
+        "314-3",
+        "314",
+        "z3",
+        "z2",
+        "vantage",
+        "p3",
+        "p2",
+        "bk rush",
+        "bk4",
+        "bk3",
+        "bk2",
+        "bk",
+        "air rush",
+        "air",
+        "ikon",
+        "sport",
+        "blak",
+        "throne",
+        "roadline",
+        "urban",
+        "aspire",
+        "apprentice",
+        "sp2",
+        "k classic",
+        "kpro",
+        "air new",
+        "airrush",
+        "k pro"
+      ]
+    },
+    {
+      "name": "Peri",
+      "aliases": [
+        "peri"
+      ],
+      "models": [
+        "p20s",
+        "p20r",
+        "p20k",
+        "p20",
+        "p10 gold",
+        "p10",
+        "p8r",
+        "pilot",
+        "ps2-02",
+        "ps05",
+        "ps04",
+        "ps-04",
+        "ps01",
+        "pd01",
+        "pd05",
+        "pd09",
+        "pb-01",
+        "pb01",
+        "st01",
+        "st02",
+        "sa-02",
+        "vk02",
+        "vk-01",
+        "stv04",
+        "stv",
+        "pbh",
+        "v30",
+        "ultimate",
+        "pte04",
+        "pte-07",
+        "pte",
+        "pla-02",
+        "vk03",
+        "rd07",
+        "sy-01",
+        "sa",
+        "pt-04",
+        "pd-01",
+        "pd-05",
+        "exa"
+      ]
+    },
+    {
+      "name": "Mezz",
+      "aliases": [
+        "mezz"
+      ],
+      "models": [
+        "wx700",
+        "wx900",
+        "ec9p",
+        "ec9",
+        "ec7",
+        "ignite",
+        "power break",
+        "axi",
+        "deep impact",
+        "hybrid pro",
+        "ad3"
+      ]
+    },
+    {
+      "name": "Cuetec",
+      "aliases": [
+        "cuetec",
+        "cyn",
+        "svb"
+      ],
+      "models": [
+        "cynergy",
+        "cyn",
+        "avid",
+        "svb",
+        "ghost",
+        "gen 1",
+        "prestige",
+        "bravo",
+        "chroma",
+        "mappe burl",
+        "breach",
+        "leopard",
+        "gen 2",
+        "gen2",
+        "x spa",
+        "sycamore",
+        "hades",
+        "apollo",
+        "walnut",
+        "bumper"
+      ]
+    },
+    {
+      "name": "Jflowers",
+      "aliases": [
+        "jflowers",
+        "jflower",
+        "j flower",
+        "jf"
+      ],
+      "models": [
+        "jfs24",
+        "jf24",
+        "jf23",
+        "jf2",
+        "jf10-22f",
+        "jf20-ebf",
+        "jfcu",
+        "10-22"
+      ]
+    },
+    {
+      "name": "Fury",
+      "aliases": [
+        "fury"
+      ],
+      "models": [
+        "cw4",
+        "cw3",
+        "ca0",
+        "ca",
+        "tw4",
+        "tw",
+        "am22",
+        "am",
+        "tyml",
+        "cht",
+        "a3"
+      ]
+    },
+    {
+      "name": "How",
+      "aliases": [
+        "how"
+      ],
+      "models": [
+        "zr",
+        "m6"
+      ]
+    },
+    {
+      "name": "Mit",
+      "aliases": [
+        "mit"
+      ],
+      "models": [
+        "mz22",
+        "ma22",
+        "mc2-007",
+        "mc2"
+      ]
+    },
+    {
+      "name": "Dragon",
+      "aliases": [
+        "dragon"
+      ],
+      "models": [
+        "lux"
+      ]
+    },
+    {
+      "name": "Exceed",
+      "aliases": [
+        "exceed"
+      ],
+      "models": []
+    },
+    {
+      "name": "Jacoby",
+      "aliases": [
+        "jacoby"
+      ],
+      "models": []
+    },
+    {
+      "name": "McDermott",
+      "aliases": [
+        "mcdermott"
+      ],
+      "models": []
+    },
+    {
+      "name": "Lucasi",
+      "aliases": [
+        "lucasi"
+      ],
+      "models": []
+    },
+    {
+      "name": "Viking",
+      "aliases": [
+        "viking"
+      ],
+      "models": []
+    },
+    {
+      "name": "Meucci",
+      "aliases": [
+        "meucci"
+      ],
+      "models": []
+    },
+    {
+      "name": "Adam",
+      "aliases": [
+        "adam"
+      ],
+      "models": []
+    },
+    {
+      "name": "Konller",
+      "aliases": [
+        "konller"
+      ],
+      "models": []
+    },
+    {
+      "name": "KBeta",
+      "aliases": [
+        "kbeta",
+        "k beta"
+      ],
+      "models": []
+    },
+    {
+      "name": "Rhino",
+      "aliases": [
+        "rhino"
+      ],
+      "models": []
+    },
+    {
+      "name": "Molinari",
+      "aliases": [
+        "molinari"
+      ],
+      "models": []
+    },
+    {
+      "name": "Longoni",
+      "aliases": [
+        "longoni"
+      ],
+      "models": []
+    },
+    {
+      "name": "Poison",
+      "aliases": [
+        "poison"
+      ],
+      "models": [
+        "venom"
+      ]
+    },
+    {
+      "name": "OB",
+      "aliases": [
+        "ob"
+      ],
+      "models": [
+        "ob1",
+        "ob2",
+        "ob classic",
+        "ob pro"
+      ]
+    },
+    {
+      "name": "Schon",
+      "aliases": [
+        "schon"
+      ],
+      "models": []
+    },
+    {
+      "name": "Pechauer",
+      "aliases": [
+        "pechauer"
+      ],
+      "models": []
+    },
+    {
+      "name": "Hornet",
+      "aliases": [
+        "hornet"
+      ],
+      "models": [
+        "v2",
+        "sport"
+      ]
+    },
+    {
+      "name": "Thunder",
+      "aliases": [
+        "thunder"
+      ],
+      "models": [
+        "v2"
+      ]
+    },
+    {
+      "name": "Infinity",
+      "aliases": [
+        "infinity"
+      ],
+      "models": []
+    },
+    {
+      "name": "The Crack",
+      "aliases": [
+        "the crack",
+        "crack"
+      ],
+      "models": [
+        "2025"
+      ]
+    },
+    {
+      "name": "DVLM",
+      "aliases": [
+        "dvlm"
+      ],
+      "models": [
+        "sky",
+        "cls"
+      ]
+    },
+    {
+      "name": "SMO",
+      "aliases": [
+        "smo"
+      ],
+      "models": [
+        "seri 4",
+        "seri 2",
+        "sr15",
+        "12.5"
+      ]
+    },
+    {
+      "name": "Propel",
+      "aliases": [
+        "propel"
+      ],
+      "models": []
+    },
+    {
+      "name": "Crical",
+      "aliases": [
+        "crical"
+      ],
+      "models": []
+    },
+    {
+      "name": "Kangaroo",
+      "aliases": [
+        "kangaroo"
+      ],
+      "models": []
+    },
+    {
+      "name": "Taom",
+      "aliases": [
+        "taom"
+      ],
+      "models": []
+    },
+    {
+      "name": "3 Seconds",
+      "aliases": [
+        "3 seconds",
+        "3s",
+        "3 giây"
+      ],
+      "models": [
+        "ko"
+      ]
+    },
+    {
+      "name": "BF",
+      "aliases": [
+        "bf"
+      ],
+      "models": []
+    },
+    {
+      "name": "Mercy",
+      "aliases": [
+        "mercy"
+      ],
+      "models": []
+    },
+    {
+      "name": "Dufferin",
+      "aliases": [
+        "dufferin"
+      ],
+      "models": []
+    },
+    {
+      "name": "Cueroc",
+      "aliases": [
+        "cueroc"
+      ],
+      "models": [
+        "crb"
+      ]
+    },
+    {
+      "name": "Omin",
+      "aliases": [
+        "omin"
+      ],
+      "models": [
+        "new"
+      ]
+    },
+    {
+      "name": "Universal",
+      "aliases": [
+        "universal"
+      ],
+      "models": [
+        "lf04"
+      ]
+    },
+    {
+      "name": "Allin",
+      "aliases": [
+        "allin",
+        "all in"
+      ],
+      "models": []
+    },
+    {
+      "name": "Tiger",
+      "aliases": [
+        "tiger"
+      ],
+      "models": []
+    },
+    {
+      "name": "Instroke",
+      "aliases": [
+        "instroke"
+      ],
+      "models": []
+    },
+    {
+      "name": "Carom",
+      "aliases": [
+        "carom"
+      ],
+      "models": []
+    },
+    {
+      "name": "Way",
+      "aliases": [
+        "way"
+      ],
+      "models": [
+        "lc02",
+        "la",
+        "lc"
+      ]
+    },
+    {
+      "name": "David Loman",
+      "aliases": [
+        "david loman",
+        "loman",
+        "david"
+      ],
+      "models": [
+        "loki"
+      ]
+    },
+    {
+      "name": "Zeni",
+      "aliases": [
+        "zeni"
+      ],
+      "models": []
+    },
+    {
+      "name": "HT2H",
+      "aliases": [
+        "ht2h"
+      ],
+      "models": []
+    },
+    {
+      "name": "Wolf",
+      "aliases": [
+        "wolf"
+      ],
+      "models": [
+        "gd",
+        "intro",
+        "we"
+      ]
+    },
+    {
+      "name": "Kollen",
+      "aliases": [
+        "kollen"
+      ],
+      "models": []
+    },
+    {
+      "name": "Shengdao",
+      "aliases": [
+        "shengdao"
+      ],
+      "models": []
+    },
+    {
+      "name": "Yfen",
+      "aliases": [
+        "yfen"
+      ],
+      "models": []
+    },
+    {
+      "name": "Samsara",
+      "aliases": [
+        "samsara"
+      ],
+      "models": []
+    },
+    {
+      "name": "Kielwood",
+      "aliases": [
+        "kielwood",
+        "kw"
+      ],
+      "models": []
+    },
+    {
+      "name": "Tarik",
+      "aliases": [
+        "tarik"
+      ],
+      "models": [
+        "light shadow"
+      ]
+    }
+  ],
+  "_version": 3,
+  "shaftModels": [
+    "revo",
+    "cynergy",
+    "cyn",
+    "314",
+    "314-3",
+    "z3",
+    "z2",
+    "vantage",
+    "p20",
+    "p20s",
+    "p20r",
+    "p20k",
+    "wx700",
+    "wx900",
+    "jf2",
+    "jf23",
+    "jf24",
+    "jfs24",
+    "avid",
+    "ignite",
+    "whyte",
+    "hte",
+    "svb"
+  ]
+}

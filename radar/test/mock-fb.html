@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Facebook (giả lập)</title>
+<style>body{font-family:sans-serif}[aria-posinset]{border:1px solid #ccc;margin:10px;padding:10px;min-height:260px}img{width:300px;height:200px;background:#ddd;display:block}</style></head>
+<body><div role="main"><div role="feed" id="feed"></div></div>
+<script>
+// Bài mẫu: [tác giả, nội dung, số ảnh, có mốc giờ?, dài cần "Xem thêm"?, kiểu: '' | 'nogql' (không có trong gói dữ liệu, chỉ có React) | 'anon' (ẩn danh)]
+const P = [
+ ['Tuấn Bida', 'Pass ngọn Revo 12.9 uniloc ít nhám\n• Hãng: Predator\n• Ren: Uniloc\n💰 Giá: 9tr2', 4, true, false],
+ ['Hùng Cơ', 'Cần tìm ngọn Peri P20 radial tầm 2tr đổ lại, ưu tiên HCM', 0, true, false],
+ ['Bá Long', 'Cần pass chuôi Peri PS2-02\n💰 Giá: 7.XXX.XXX đ\n📩 Anh em quan tâm inbox Long', 5, true, false],
+ ['Shop Cơ Sài Gòn', 'Chuyên thu mua gậy cũ giá cao tận nơi HCM, liên hệ 09xx', 1, true, false],
+ ['Minh Mezz', 'Ai bán ngọn Mezz WX700 không ạ, inbox em', 0, true, false],
+ ['Lan Cue', 'Thanh lý chuôi Jacoby 3tr5 tại HCM, giao lưu anh em', 3, true, true],
+ ['Khoa', 'Nên mua ngọn carbon hay ngọn gỗ vậy mọi người?', 0, true, false],
+ ['Tuấn Bida', 'Pass ngọn Revo 12.9 uniloc ít nhám, Hãng Predator, Ren Uniloc, Giá 9tr2 fix nhẹ', 4, true, false],
+ ['Phong', 'Ra đi phá BK3 tay sport 5tr', 0, true, false, 'nogql'],
+ ['An', 'Dư dùng để lại bao Predator Urban 2x4 mềm 1tr5', 0, false, false],
+ ['DynamicLion1827', 'Cần tìm ngọn cus carbon kv hcm', 0, false, false, 'anon'],
+ ['Thảo Nguyên', 'Pass ngọn Cyn 12.5 radial lướt 7tr trên trang cá nhân', 0, true, false, 'profile'],
+ ['Shop Quảng Cáo', 'Mua gậy giá rẻ nhất thị trường giảm 50% hôm nay', 0, true, false, 'ad'],
+ ['May Billiards', 'GIẢI 9BI XẾP CAO – HẠNG HI / 85K / SLOT / 15H30 CHIỀU THỨ 5 / Cơ cấu giải thưởng: Vô địch 2.300K', 1, true, false],
+];
+let n = 0;
+function bodyOf(i) { const [, text] = P[i % P.length]; const round = Math.floor(i / P.length); return round ? text.replace(/(\d)tr/, (m, d) => (+d + round) + 'tr') + ' (đợt ' + round + ')' : text; }
+function fullOf(i) { const b = bodyOf(i); return P[i % P.length][4] ? b + '\nTình trạng đẹp 95%, phíp zin, tẩy Kamui mới thay tuần trước. Bao ship toàn quốc, kiểm tra hàng thoải mái.' : b; }
+const pidOf = i => String(9000000000000 + i), gidOf = i => ['1212433595826744', '547106681258312'][i % 2];
+// giống Facebook: trước khi hiện bài, trình duyệt tải 1 gói dữ liệu (GraphQL) chứa post_id, nội dung, người đăng
+function storyJson(i) {
+  const [author, , , , , kind] = P[i % P.length];
+  return { node: { __typename: 'Story', post_id: pidOf(i), url: kind === 'anon' ? undefined : kind === 'profile' ? `https://www.facebook.com/thaonguyen.cue/posts/pfbid0Mock${i}` : `https://www.facebook.com/groups/${gidOf(i)}/posts/${pidOf(i)}/`,
+    to: kind === 'profile' ? { __typename: 'User', id: '555' } : { __typename: 'Group', id: gidOf(i) }, sponsored_data: kind === 'ad' ? { ad_id: '1' } : null,
+    comet_sections: { content: { story: { message: { text: fullOf(i) } } }, context_layout: { story: { comet_sections: { metadata: [{ story: { creation_time: Math.floor(Date.now() / 1000) - 3600 * ((i % 5) + 1) } }] } } } },
+    actors: [kind === 'anon' ? { __typename: 'GroupAnonAuthorProfile', id: 'anon' + i, name: author } : { __typename: 'User', id: String(100 + (i % P.length)), name: author }] } };
+}
+function postHtml(i) {
+  const [author, text, imgs, hasTime, long, kind] = P[i % P.length];
+  const round = Math.floor(i / P.length);
+  const pid = String(9000000000000 + i);
+  const gid = ['1212433595826744', '547106681258312'][i % 2];
+  const body = bodyOf(i), full = fullOf(i);
+  const shown = long ? body.slice(0, 30) + '…' : full;
+  const photos = Array.from({ length: imgs }, (_, k) => `<a href="/photo/?fbid=${k}&set=gm.${pid}"><img src="https://scontent.xx.fbcdn.net/v/${pid}_${k}.jpg"></a>`).join('');
+  // giống Facebook thật: mốc giờ là <a> KHÔNG có href, chỉ gắn href khi rê chuột / focus
+  const time = hasTime ? `<a role="link" tabindex="0" class="t" data-real="/groups/${gid}/posts/${pid}/?__cft__[0]=abc"><span>${(i % 5) + 1} giờ</span></a>` : '';
+  return `<div aria-posinset="${i + 1}">
+    ${kind === 'profile' ? '' : `<h3><a href="/groups/${gid}/">Nhóm ${gid.slice(0, 4)}</a></h3>`}<div>${kind === 'anon' ? `<strong>${author}</strong>` : `<a href="/groups/${gid}/user/${100 + (i % P.length)}/" aria-label="${author}, xem tin"><svg width="10" height="10"></svg><span>Chỉ báo trạng thái online</span></a>
+      <a href="/groups/${gid}/user/${100 + (i % P.length)}/">${author}</a>`} · <a role="link" aria-label="Có thể là hình ảnh về bida"><img src="data:," width="1" height="1"></a> ${time}</div>
+    <div data-ad-rendering-role="story_message"><div dir="auto" class="m" data-full="${encodeURIComponent(full)}">${shown.replace(/\n/g, '<br>')}</div>${long ? '<div role="button" class="more">Xem thêm</div>' : ''}</div>
+    ${photos}
+    <div role="article"><span>Bình luận: ib giá sao b?</span><a href="/groups/${gid}/posts/${pid}/?comment_id=1">1 giờ</a></div>
+  </div>`;
+}
+async function load(k) {
+  const ids = []; for (let j = 0; j < k && n + j < 48; j++) ids.push(n + j);
+  if (!ids.length) return;
+  n += ids.length;
+  const lines = ids.filter(i => P[i % P.length][5] !== 'nogql').map(i => JSON.stringify({ data: { node: { group_feed: { edges: [storyJson(i)] } } } }));
+  await fetch('/api/graphql/', { method: 'POST', body: 'for (;;);' + lines.join('\r\n') }).catch(() => { });
+  await new Promise(r => setTimeout(r, 80));
+  const f = document.getElementById('feed');
+  for (const i of ids) {
+    f.insertAdjacentHTML('beforeend', postHtml(i));
+    if (P[i % P.length][5] === 'nogql') { // dữ liệu React gắn trên phần tử nội dung
+      const m = f.lastElementChild.querySelector('[data-ad-rendering-role="story_message"]');
+      m['__reactFiber$mock'] = { memoizedProps: { children: 1 }, return: { memoizedProps: { story: { post_id: pidOf(i), url: '', actors: [{ name: P[i % P.length][0], id: String(100 + (i % P.length)) }] } }, return: null } };
+    }
+  }
+}
+load(5);
+addEventListener('scroll', () => { if (innerHeight + scrollY > document.body.scrollHeight - 400) setTimeout(() => load(5), 300); });
+const arm = e => { const a = e.target.closest && e.target.closest('a.t'); if (a && !a.getAttribute('href')) a.setAttribute('href', a.dataset.real); };
+document.addEventListener('mouseover', arm); document.addEventListener('focusin', arm);
+document.addEventListener('click', e => { const b = e.target.closest('.more'); if (!b) return; const m = b.parentElement.querySelector('.m'); m.innerHTML = decodeURIComponent(m.dataset.full).replace(/\n/g, '<br>'); b.remove(); });
+</script></body></html>
