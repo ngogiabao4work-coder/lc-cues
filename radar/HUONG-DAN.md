@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.6 – Cài và cập nhật từ GitHub
+
+- Trong bản clone, bấm **Cai-dat.bat** để cài đúng thư viện theo lockfile và kiểm tra Firebase CLI. Mở app bằng **Chay-LC-Radar.bat**.
+- Bấm **Cap-nhat.bat** để kéo bản mới từ `main`. Radar đang chạy sẽ tự khởi động lại khi rảnh sau khi cập nhật thành công.
+- Lần chuyển từ bản cũ, tắt Radar rồi chép `data` vào bản clone. Giữ thư mục cũ ít nhất hai tuần. Xem các bước trong [kế hoạch đóng gói](../docs/KE-HOACH-CATALOG.md#bước-7--đóng-gói).
+
 ## v5.0.5 – Test tự động và kiểm tra dữ liệu trong Git
 
 - GitHub chạy `npm test` trên Windows và Ubuntu khi push hoặc mở PR. Các bài cần trình duyệt thật vẫn chạy riêng.
