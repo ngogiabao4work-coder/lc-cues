@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.3 – Cập nhật web Catalog từ Radar
+
+- Vào **Cài đặt → Kho hàng Notion → Catalog** để lưu ID database và tên site. Tự động mặc định tắt. Nút **Cập nhật web ngay** vẫn chạy một lượt khi tắt tự động. Trước lần đầu cần chia sẻ Catalog cho tích hợp Notion và gắn target Hosting `catalog` đúng site trong dự án `lc-cues`.
+- Khi bật, Radar chờ 10 phút sau thay đổi, kiểm tra lại Catalog mỗi 30 phút và chỉ đăng khi nội dung web đổi. Nếu lỗi, Radar thử lại sau 30 phút.
+- Xem giờ đăng web, các món bị bỏ và lý do tại **Đăng bài → Lịch đăng → Cảnh báo** hoặc trong Cài đặt.
+
 ## v5.0.2 – Tạo web Catalog trên máy
 
 - Mỗi món có trang riêng để chia sẻ. Khách có thể lọc theo loại, hãng, ren và khoảng giá, vuốt xem ảnh rồi liên hệ qua Messenger hoặc Zalo. Món đã bán được ẩn giá.

@@ -688,7 +688,9 @@ tr.rsep:hover td{background:var(--warnbg)}
       </div>
       <div class="pc-side">
         <div class="card pc-box"><h3>Chi tiết hôm nay <small id="pc_tdLbl"></small></h3><button id="pc_saleTask" class="pw-sale-task" type="button" hidden></button><div id="pc_today"></div></div>
-        <div class="card pc-box"><h3>Cảnh báo <small id="pc_wN"></small></h3><ul class="pc-warns" id="pc_warns"></ul></div>
+        <div class="card pc-box"><h3>Cảnh báo <small id="pc_wN"></small></h3><ul class="pc-warns" id="pc_warns"></ul>
+          <div id="pc_catalog" class="mut" style="margin-top:var(--s2);overflow-wrap:anywhere" hidden></div>
+        </div>
         <div class="card pc-box"><h3>Thống kê món <small id="pc_isLbl"></small></h3><div id="pc_items"></div></div>
       </div>
     </div>
@@ -1148,6 +1150,20 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button class="btn" onclick="ButtonUI.run(this, () => saveSet().then(mhSync))">Lưu + đồng bộ</button>
     </div>
     <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ database kho với integration Notion. App tải kho mỗi 90 giây khi chạy và lưu lần đồng bộ thành công gần nhất. Ghi Đã bán cần quyền cập nhật và xác nhận lúc chốt từng đơn.</p>
+    <h2 style="margin-top:var(--s-18px);padding-top:var(--s-14px);border-top:1px solid var(--line)">Catalog</h2>
+    <div class="row">
+      <label class="f">Tự động cập nhật web<select id="s_catalogOn"><option value="false">Tắt</option><option value="true">Bật</option></select></label>
+      <label class="f" style="flex:2 1 260px">ID hoặc link database Catalog<input id="s_catalogDb" style="width:100%" spellcheck="false"></label>
+      <label class="f" style="flex:1 1 140px">Tên site Firebase<input id="s_catalogSite" style="width:100%" spellcheck="false"></label>
+    </div>
+    <div class="row" style="margin-block:var(--s2)">
+      <button type="button" class="btn" id="catalogSave">Lưu Catalog</button>
+      <button type="button" class="btn pri" id="catalogRun">Cập nhật web ngay</button>
+      <a id="catalogOpen" target="_blank" rel="noopener noreferrer">Mở web</a>
+      <a id="catalogNotion" target="_blank" rel="noopener noreferrer">Mở Catalog trên Notion</a>
+    </div>
+    <p class="mut">Cập nhật ngay sẽ lưu cài đặt Catalog, tạo dòng còn thiếu trên Notion và đăng web nếu nội dung thay đổi, kể cả khi tắt tự động.</p>
+    <div id="catalogStatus" class="mut" role="status" style="margin-top:var(--s2)"></div>
   </div>
   <div class="card">
     <h2>Gộp bài trùng (nội dung giống nhau)</h2>
@@ -1237,8 +1253,9 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/sale-input.js"></script>
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
+<script src="/catalog.js"></script>
 <script>
-const UI_VERSION = '4.3.37';
+const UI_VERSION = '5.0.3';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1417,6 +1434,7 @@ async function tick() {
   const sc = s.scanner;
   $('#verAlert').classList.toggle('on', s.version !== UI_VERSION);
   window.pwSaleStatus?.(s);
+  if (tab === 'post' || tab === 'set') CatalogUI.refresh(s.catalogVersion);
   $('#ctl_lag').textContent = s.lag?.p99 ? 'Độ trễ server: p99 ' + s.lag.p99 + ' ms' : 'Độ trễ server · đang đo';
   if (!accDrawn && s.settings.accounts) drawAccRows(s.settings.accounts);
   if (tab === 'ctl') loadScores();
@@ -2125,6 +2143,7 @@ $('#aiTest').onclick = ButtonUI.action(async () => {
 const SET = ['ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'commentBg', 'commentAcc', 'commentPerHour', 'commentDays', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
 async function loadSet() {
   const s = await api('/api/settings');
+  CatalogUI.load(s);
   SET.forEach(k => $('#s_' + k).value = Array.isArray(s[k]) ? s[k].join(', ') : String(s[k]));
   $('#dupv').textContent = Math.round(Number(s.dupThreshold || 0.6) * 100) + '%';
   TX = await api('/api/dict'); TXM = await api('/api/taxonomy/meta'); $('#dict').value = JSON.stringify(TX, null, 1); drawTx();
