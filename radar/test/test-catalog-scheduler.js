@@ -39,6 +39,8 @@ test('Firebase chỉ đăng target catalog, timeout 10 phút và bỏ qua nội 
   assert.equal(config.target, 'catalog');
   assert.equal(config.public, 'data/catalog-site');
   assert.deepEqual(config.headers.map(rule => [rule.source, rule.headers[0].key, rule.headers[0].value]), [
+    ['/', 'Cache-Control', 'no-cache'], ['/p/**', 'Cache-Control', 'no-cache'],
+    ['/@(style.css|browser.js)', 'Cache-Control', 'no-cache'],
     ['**/*.html', 'Cache-Control', 'no-cache'], ['/catalog.json', 'Cache-Control', 'no-cache'],
     ['/img/**', 'Cache-Control', 'public, max-age=31536000, immutable'],
   ]);
@@ -228,6 +230,8 @@ test('Ghép Kho, tạo WebP, đăng thử rồi quét lại Kho không làm đ�
     deploy: args => deployCatalog({ ...args, cwd: host.cwd, execute: host.execute }),
   }, false);
   settings.driveRoot = drive;
+  // Giá web tính từ Catalog trùng giá thu của một món khác trong Kho.
+  x.exec("INSERT INTO items VALUES('b','Mẫu B','Còn hàng',88,NULL,11600000,1)");
   await scheduler.run();
   assert.equal(scheduler.status().result, 'deployed', settings.catalogLastError);
   const read = async () => JSON.parse(await fs.readFile(path.join(host.siteDir, 'catalog.json'), 'utf8'));

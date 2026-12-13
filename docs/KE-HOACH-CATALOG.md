@@ -145,7 +145,7 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 - `images.js`: dùng `sharp` (thêm vào dependencies) tạo WebP 600 px và 1600 px chiều dài cạnh lớn, chất lượng 82; cache theo SHA-256 nội dung file gốc trong `data/catalog-cache/`; ảnh không đổi thì không làm lại. Lỗi một ảnh thì bỏ ảnh đó, không dừng cả lượt.
 - `build.js`: sinh `data/catalog-site/` gồm `index.html`, `p/<code>/index.html` (thẻ `og:title`, `og:image` = ảnh bìa 1600, `og:description`), `catalog.json`, `img/<hash>-600.webp`, `img/<hash>-1600.webp`, `404.html`. Xoá file thừa của lần build trước.
 - Giao diện: HTML/CSS/JS thuần trong `src/catalog/site/` (template), theo **Bước 2** (đen trắng, ảnh là trung tâm, mobile trước, lọc Loại/Hãng/Ren/khoảng giá/tìm tên, sắp xếp, mục Đã bán thu gọn, nút Messenger/Zalo dính đáy trên điện thoại). Không tải thư viện ngoài, font hệ thống hoặc 1 Google Font.
-- Kiểm tra cuối build: quét toàn bộ `data/catalog-site/` – nếu thấy chuỗi giá thu của bất kỳ món nào, hoặc chuỗi `cost`, `notionToken`, `ntn_`, `secret_` → **huỷ build** và báo lỗi.
+- Kiểm tra cuối build: quét toàn bộ `data/catalog-site/` để chặn giá thu và các chuỗi `cost`, `notionToken`, `ntn_`, `secret_`. PR5 bổ sung quy tắc riêng cho ô giá web.
 - Test: build từ dữ liệu mồi ra đủ file, link `/p/087/` tồn tại, mục Đã bán không có giá, quét an toàn bắt được dữ liệu cấm.
 
 ### PR4 – `src/catalog/deploy.js` + `src/catalog/scheduler.js` + nối vào `server.js`
@@ -158,13 +158,14 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 
 ### PR5 – Hoàn thiện web và thử thật
 - Chạy trên dữ liệu thật của Long (máy Long), chỉnh giao diện theo ảnh chụp điện thoại thật; kiểm tra xem trước link trong Messenger (og:image).
+- Ở ô giá web của món đang bán, cho phép số trùng với giá thu nếu khớp giá tính lại từ cột **Giá bán** của đúng món. Bộ quét vẫn chặn số trùng ở mọi vị trí khác.
 
 ### Tiêu chí nghiệm thu bước 5
 1. Món có lịch đăng trong Radar tự có dòng Catalog trên Notion và tự lên web trong ≤ 20 phút.
 2. Đổi Kho sang Đã bán → món chuyển xuống mục Đã bán, không còn giá, trong ≤ 20 phút.
 3. Sửa thông số trên Catalog Notion → web đổi trong ≤ 40 phút.
 4. Giá web = giá bán + 10%, làm tròn lên 100.000đ.
-5. Không file nào trong `data/catalog-site/` chứa giá thu hay dữ liệu nội bộ (có test tự động).
+5. File trong `data/catalog-site/` chỉ chứa dữ liệu công khai. Có test chặn dữ liệu nội bộ và chỉ miễn trùng số ở ô giá web đã kiểm tra theo PR5.
 6. Radar vẫn đăng bài và quét bình thường khi catalog lỗi (catalog lỗi không làm sập app).
 
 ## Bước 6 – Test và CI (kế hoạch)

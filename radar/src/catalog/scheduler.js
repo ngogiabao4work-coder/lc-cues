@@ -176,10 +176,11 @@ class CatalogScheduler {
       message = 'Không tạo được web Catalog. Kiểm tra ảnh Drive, mã món và dữ liệu công khai.';
       const rows = sql => this.db.db.prepare(sql).all();
       const items = rows(STOCK);
-      const model = this.model({ items, catalogRows, itemdir: rows(LINKS), drivedirs: rows(FOLDERS), settings });
+      const source = { items, catalogRows, itemdir: rows(LINKS), drivedirs: rows(FOLDERS), settings };
+      const model = this.model(source);
       const names = new Map(items.map(i => [i.id, i.name]));
       this.skipped = model.skipped.map(w => ({ name: names.get(w.itemId) || 'Dòng Catalog', reason: w.reason }));
-      const built = await this.build({ ...model, items, settings, dataDir: this.dataDir });
+      const built = await this.build({ ...model, ...source, dataDir: this.dataDir });
       signal.throwIfAborted();
       for (const w of built.skipped) this.skipped.push({ name: w.code, reason: w.reason });
 

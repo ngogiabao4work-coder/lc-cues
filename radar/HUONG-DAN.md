@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.4 – Hoàn thiện Catalog trên điện thoại
+
+- Ảnh dọc hiện trọn ảnh. Khách thấy danh sách sớm hơn và có thể tiếp tục lọc sau khi đóng khoảng giá nhập sai.
+- Link trang chủ và từng món kèm kích thước ảnh xem trước. Firebase kiểm tra bản mới khi khách mở lại trang.
+- Radar tính lại giá web từ cột **Giá bán**. Số trùng giá thu chỉ được phép ở đúng ô giá web đã kiểm tra.
+
 ## v5.0.3 – Cập nhật web Catalog từ Radar
 
 - Vào **Cài đặt → Kho hàng Notion → Catalog** để lưu ID database và tên site. Tự động mặc định tắt. Nút **Cập nhật web ngay** vẫn chạy một lượt khi tắt tự động. Trước lần đầu cần chia sẻ Catalog cho tích hợp Notion và gắn target Hosting `catalog` đúng site trong dự án `lc-cues`.

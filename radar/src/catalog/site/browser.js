@@ -7,6 +7,7 @@ function setupFilters(form) {
   const products = [...byId('products').children], past = [...byId('past').children];
   const toggle = byId('toggle'), price = byId('price'), sort = byId('sort');
   const min = byId('min'), max = byId('max');
+  let lastRange = ['', ''];
   const facets = ['type', 'brand', 'joint'];
   const digits = field => field.value.replace(/\D/g, '');
   const currency = number => number.toLocaleString('vi-VN');
@@ -22,6 +23,7 @@ function setupFilters(form) {
       currency(low) + (high < Infinity ? ' – ' + currency(high) : ' trở lên');
     byId('clear').hidden = !(term || hasRange || facets.some(key => byId(key).value));
     if (invalid) return;
+    lastRange = [min.value, max.value];
 
     function matches(card) {
       return fold(card.querySelector('h3').textContent).includes(term) &&
@@ -76,6 +78,13 @@ function setupFilters(form) {
     queueMicrotask(apply);
   });
   byId('apply').addEventListener('click', closePrice);
+  // Đóng bằng tiêu đề hoặc Escape không được để khoảng sai làm kẹt tìm kiếm.
+  price.addEventListener('toggle', () => {
+    if (!price.open && !byId('error').hidden) {
+      [min.value, max.value] = lastRange;
+      apply();
+    }
+  });
   document.addEventListener('click', event => {
     if (price.open && !price.contains(event.target)) closePrice();
   });
