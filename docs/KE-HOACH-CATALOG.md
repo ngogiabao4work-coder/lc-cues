@@ -104,7 +104,7 @@ Drive ảnh ─┘
 ## Bước 4 – GitHub (xong)
 - Repo: `https://github.com/ngogiabao4work-coder/lc-cues` (public). Nhánh chính `main`.
 - `radar/`: code LC Radar v4.3.34. `docs/`: kế hoạch này (bản chuẩn, sửa ở đây). `AGENTS.md`: luật cho AI lập trình.
-- Không có dữ liệu thật trong repo. Code trên máy Long nằm ở `E:\Long\05_Code\T O O L S\lc-radar` (chưa nối git trực tiếp – CHƯA CHỐT cách đồng bộ máy ↔ repo, làm ở bước 7).
+- Không có dữ liệu thật trong repo. Bản cũ trên máy Long nằm ở `E:\Long\05_Code\T O O L S\lc-radar`. Cách chuyển sang bản clone riêng đã chốt ở Bước 7.
 - Làm việc: mỗi phần việc một nhánh `feat/...`, mở Pull Request vào `main`, test qua mới gộp.
 
 ## Bước 5 – Code (kế hoạch chi tiết cho AI)
@@ -175,11 +175,19 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 - Chạy `node radar/scripts/check-tracked-data.js` từ gốc repo sau khi `git add` để tự kiểm tra. Script đọc tệp trong Git index và chỉ báo loại lỗi, tệp và dòng. Số điện thoại được dò theo các định dạng Việt Nam thường gặp. Ngoại lệ duy nhất cho số công khai là URL Zalo đã chốt trong kế hoạch và mẫu trang Catalog.
 - Quy tắc: không gộp PR khi CI đỏ.
 
-## Bước 7 – Đóng gói (kế hoạch)
-- Máy Long chuyển sang chạy từ git: clone repo về `E:\Long\05_Code\lc-cues`, **chép thư mục `data/` cũ** từ `E:\...\lc-radar\data` sang `E:\Long\05_Code\lc-cues\radar\data` (data không lên git). Giữ thư mục cũ 2 tuần để phòng.
-- Thêm `radar/Cap-nhat.bat`: `git pull` → `npm ci --omit=dev` nếu `package-lock.json` đổi → tạo `data/khoi-dong-lai.flag` (Radar tự khởi động lại khi rảnh, có sẵn từ v4.3.34).
-- Cài Firebase CLI một lần (`npm i -g firebase-tools`, `firebase login` bằng Gmail ngogiabaohandsome) – kiểm tra trong `Cai-dat.bat`.
-- Bỏ `Tao-LC-Radar-exe.bat`/file .exe (chạy bằng Node trực tiếp, cập nhật bằng git).
+## Bước 7 – Đóng gói
+
+### Chuyển bản trên máy Long
+
+1. Clone nhánh `main` vào `E:\Long\05_Code\lc-cues`. Bản dùng hằng ngày chỉ kéo mã nguồn từ GitHub. Chạy `radar\Cai-dat.bat` trong bản clone sau khi PR đóng gói đã vào `main`.
+2. Khi Radar cũ rảnh, tắt app và các cửa sổ trình duyệt do Radar mở. Chép toàn bộ `E:\Long\05_Code\T O O L S\lc-radar\data` vào `E:\Long\05_Code\lc-cues\radar\data` khi đích còn trống. Giữ dữ liệu trên máy và để Git bỏ qua thư mục này.
+3. Chạy `radar\Chay-LC-Radar.bat` trong bản clone. Kiểm tra Kho, Chờ lên bài và phiên đăng nhập trước khi tiếp tục vận hành. Chỉ mở một bản Radar tại một thời điểm. Giữ nguyên thư mục cũ ít nhất hai tuần kể từ ngày chuyển bản. Nếu quay lại sau khi đã làm việc trên bản mới, sao lưu dữ liệu mới phát sinh trước.
+
+### Cài đặt và cập nhật
+
+- `radar\Cap-nhat.bat` chỉ cập nhật nhánh `main` bằng fast-forward. Chạy `npm ci --omit=dev` khi lockfile đổi hoặc thư viện còn thiếu. Sau khi mọi bước thành công, script tạo `data/khoi-dong-lai.flag` để Radar tự khởi động lại khi rảnh.
+- `Cai-dat.bat` kiểm tra Firebase CLI. Nếu máy thiếu CLI, cài một lần bằng `npm install -g firebase-tools` và dùng `firebase login` với tài khoản có quyền trên dự án LC Cues. Cấu hình và đăng Hosting thực hiện ở Bước 9.
+- Mở Radar bằng `Chay-LC-Radar.bat` để chạy trực tiếp bằng Node. Bản clone bỏ bộ tạo file `.exe`.
 
 ## Bước 8 – Phát hành (kế hoạch)
 - Phiên bản theo `MAJOR.MINOR.PATCH` trong `radar/package.json`; catalog lần đầu là **v5.0.0**.
