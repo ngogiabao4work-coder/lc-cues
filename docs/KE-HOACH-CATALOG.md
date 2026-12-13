@@ -11,7 +11,7 @@ Khách bấm **1 link** là xem toàn bộ hàng của LC Cues. Web tự cập n
 | 1 | Yêu cầu | XONG |
 | 2 | Thiết kế UX | XONG |
 | 3 | Kiến trúc | XONG |
-| 4 | GitHub | Chưa làm |
+| 4 | GitHub | XONG: https://github.com/ngogiabao4work-coder/lc-cues (public) |
 | 5 | Code | Chưa làm |
 | 6 | Test và CI | Chưa làm |
 | 7 | Đóng gói | Chưa làm |
@@ -100,6 +100,12 @@ Drive ảnh ─┘
 ### An toàn
 - Web chỉ nhận trường từ danh sách trắng trong `model.js`. Có test đảm bảo giá thu, tên khách, ghi chú nội bộ không bao giờ xuất hiện trong `catalog-site/`.
 - Không ghi gì vào Drive. Chỉ ghi vào Notion Catalog khi tạo dòng mới.
+
+## Bước 4 – GitHub (xong)
+- Repo: `https://github.com/ngogiabao4work-coder/lc-cues` (public). Nhánh chính `main`.
+- `radar/`: code LC Radar v4.3.34. `docs/`: kế hoạch này (bản chuẩn, sửa ở đây). `AGENTS.md`: luật cho AI lập trình.
+- Không có dữ liệu thật trong repo. Code trên máy Long nằm ở `E:\Long\05_Code\T O O L S\lc-radar` (chưa nối git trực tiếp – CHƯA CHỐT cách đồng bộ máy ↔ repo, làm ở bước 7).
+- Làm việc: mỗi phần việc một nhánh `feat/...`, mở Pull Request vào `main`, test qua mới gộp.
 
 ## Ràng buộc chung
 - Không bao giờ đưa giá thu, tên khách hay ghi chú nội bộ lên web. Web chỉ đọc database Catalog và trạng thái Còn hàng/Đã bán.
