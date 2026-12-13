@@ -750,7 +750,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f" id="pe_priceRow" hidden>🤝 Giá ký gửi (VND)<input id="pe_price" type="number" min="0" step="50000" oninput="poCmtPrev()"><span class="mut" id="pe_srcDir" style="font-size:var(--fs-sm)"></span></label>
       <label class="f">Acc chính<select id="pe_acc" onchange="poCapTab(this.value)"></select></label>
     </div>
-    <h3>Caption – mỗi acc một giọng <span class="mut" style="font-weight:400">(spintax <code>{a|b|c}</code>; acc chính bị chặn thì app dùng caption của acc khác)</span></h3>
+    <h3>Caption – mỗi acc một giọng <span class="mut" style="font-weight:400">(spintax <code>{a|b|c}</code>; <code>{giá}</code> = giá Kho Notion kiểu 2m5, <code>{giá mx}</code> = kiểu 2mx, tự điền lúc đăng; acc chính bị chặn thì app dùng caption của acc khác)</span></h3>
     <p class="mut" id="pe_draft_hint" role="status" hidden></p>
     <div class="row" style="flex-wrap:wrap;gap:var(--s2)">
       <div class="chips" id="pe_capTabs"></div>
@@ -2631,7 +2631,7 @@ let _pvT = 0;
 function poCapInput() { poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
   const b = $$('#pe_capTabs button').find(x => x.classList.contains('on')); if (b) b.textContent = b.textContent.replace(/^[●○]/, $('#pe_cap').value.trim() ? '●' : '○'); }
 async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
-  const r = await api('/api/post/preview', 'POST', { caption: CaptionCondition.forPost(acc, c) });
+  const r = await api('/api/post/preview', 'POST', { caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: +($('#pe_price') || {}).value || 0 } : {}) });
   if (editor !== poEd || acc !== poCapAcc || c !== $('#pe_cap').value) return;
   $('#pe_cnt').textContent = `${r.spins.toLocaleString('vi')} phiên bản`;
   $('#pe_ban').innerHTML = r.issues.length ? `<div class="alert on" style="margin:0">⚠ ${r.issues.map(esc).join(' · ')}</div>` : '';
