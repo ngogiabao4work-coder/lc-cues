@@ -29,7 +29,7 @@ async function fixture(t) {
   ];
   const row = { type: 'Ngọn', brand: 'Hãng A', condition: 95, joint: 'Radial', visible: true, tipMm: 12.4 };
   const settings = { driveRoot, catalogSite: 'lc-cues' };
-  const model = buildCatalog({
+  const source = {
     items, settings,
     catalogRows: [
       { ...row, itemId: 'a', name: 'Ngọn A & B', description: 'Mô tả "mẫu"', price: 10500000 },
@@ -37,9 +37,10 @@ async function fixture(t) {
     ],
     itemdir: [{ itemId: 'a', dir }, { itemId: 'b', dir }],
     drivedirs: [{ dir, photos: ['10.png', '2.jpg'] }],
-  });
+  };
+  const model = buildCatalog(source);
   const site = path.join(dataDir, 'catalog-site');
-  return { file, dataDir, site, read: name => fs.readFile(path.join(site, name), 'utf8'),
+  return { file, dataDir, site, source, read: name => fs.readFile(path.join(site, name), 'utf8'),
     args: { ...model, items, settings, dataDir } };
 }
 
@@ -91,7 +92,13 @@ test('Build đủ trang, giá web và ảnh chia sẻ, không xuất đường d
   assert.match(cover.src, /^\/img\/[a-f0-9]{64}-1600\.webp$/);
   assert.ok(home.includes(cover.thumb));
   const detail = await read('p/087/index.html');
-  assert.ok(detail.includes('property="og:image" content="https://lc-cues.web.app' + cover.src + '"'));
+  for (const html of [home, detail]) {
+    assert.ok(html.includes('property="og:image" content="https://lc-cues.web.app' + cover.src + '"'));
+    assert.match(html, /property="og:image:type" content="image\/webp"/);
+    assert.match(html, /property="og:image:width" content="1600"/);
+    assert.match(html, /property="og:image:height" content="800"/);
+  }
+  assert.match(detail, /property="og:image:alt" content="Ngọn A &amp; B/);
   assert.match(detail, /property="og:title" content="Ngọn A &amp; B/);
   assert.match(detail, /property="og:description" content="Mô tả &quot;mẫu&quot;"/);
   assert.match(detail, /https:\/\/lc-cues\.web\.app\/p\/087\//);
@@ -115,6 +122,8 @@ test('Lỗi một ảnh dùng ảnh hợp lệ tiếp theo, hết ảnh bỏ ri�
   const catalog = JSON.parse(await read('catalog.json'));
   assert.equal(catalog.products[0].photos.length, 1);
   assert.ok((await read('p/087/index.html')).includes(catalog.products[0].photos[0].src));
+  assert.match(await read('p/087/index.html'), /property="og:image:width" content="800"/);
+  assert.match(await read('p/087/index.html'), /property="og:image:height" content="1600"/);
   assert.equal((await fs.readdir(path.join(site, 'img'))).length, 2);
   await assert.rejects(read('p/K03/index.html'), { code: 'ENOENT' });
   await buildSite({ ...args, products: [], sold: [] });
@@ -138,11 +147,42 @@ test('Trang tĩnh thoát ký tự HTML, giữ giá để trống, sắp món m�
   assert.equal(await read('p/090/index.html'), detail);
 });
 
+test('Chỉ miễn quét đúng ô giá bán đã tính lại, kể cả khi trùng giá thu của món khác', async t => {
+  const { args, source, read } = await fixture(t);
+  args.items[2].cost = 11600000;
+  const row = source.catalogRows[0];
+  row['Giá bán'] = row.price;
+  delete row.price;
+  await assert.rejects(buildSite(args), /dữ liệu cấm/);
+  const input = { ...args, ...source };
+  await buildSite(input);
+  const old = await read('catalog.json');
+  assert.equal(JSON.parse(old).products[0].webPrice, 11600000);
+  assert.match(await read('index.html'), /data-price="11600000"/);
+  assert.match(await read('index.html'), /11\.600\.000đ/);
+  assert.match(await read('p/087/index.html'), /11\.600\.000đ/);
+  for (const change of [{ 'Giá bán': 9000000 }, { 'Giá bán': null }, { visible: false }, { itemId: 'b' }]) {
+    await assert.rejects(buildSite({ ...input, catalogRows: [{ ...row, ...change }] }), /giá web không khớp/);
+  }
+  for (const change of [{ code: '099' }, { webPrice: 9876543 }]) {
+    const products = [{ ...args.products[0], ...change }];
+    await assert.rejects(buildSite({ ...input, products }), /giá web không khớp/);
+  }
+  for (const [group, field, value] of [
+    ['products', 'name', 'Mẫu 11600000'], ['products', 'description', '11.600.000đ'],
+    ['products', 'tipMm', 11600000], ['sold', 'description', '11600000'], ['products', 'joint', 'secret_'],
+  ]) {
+    const changed = [{ ...input[group][0], [field]: value }];
+    await assert.rejects(buildSite({ ...input, [group]: changed }), /dữ liệu cấm/);
+  }
+  assert.equal(await read('catalog.json'), old);
+});
+
 test('Quét cả thư mục con và file nhị phân, chặn giá thu của món không lên web cùng mọi chuỗi cấm', async t => {
   const { args, dataDir } = await fixture(t);
   const folder = path.join(dataDir, 'scan');
   await fs.mkdir(path.join(folder, 'img'), { recursive: true });
-  for (const value of ['cost', 'notionToken', 'ntn_', 'secret_', '987654321']) {
+  for (const value of ['cost', 'notionToken', 'ntn_', 'secret_', '987654321', '987.654.321']) {
     await fs.writeFile(path.join(folder, 'img', 'sample.webp'), Buffer.from('\0' + value + '\0'));
     await assert.rejects(assertSafeSite(folder, args.items), /dữ liệu cấm/);
   }

@@ -22,7 +22,7 @@ const contacts = `<nav class="contacts" aria-label="Liên hệ LC Cues">
   <a href="https://zalo.me/0919448763" target="_blank" rel="noopener noreferrer">${icon('chat')}Zalo</a>
 </nav>`;
 
-function layout({ title, url, description, image, body, detail = false, updatedAt }) {
+function layout({ title, url, description, cover, base, body, detail = false, updatedAt }) {
   const date = updatedAt > 0 ? new Date(updatedAt).toLocaleString('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
   }) : '';
@@ -34,7 +34,13 @@ function layout({ title, url, description, image, body, detail = false, updatedA
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 ${url ? `<link rel="canonical" href="${esc(url)}"><meta property="og:url" content="${esc(url)}">` : ''}
-${image ? `<meta property="og:image" content="${esc(image)}">` : ''}
+${cover ? `<meta property="og:image" content="${esc(base + cover.src)}">
+<meta property="og:image:type" content="image/webp">
+<meta property="og:image:width" content="${cover.width}">
+<meta property="og:image:height" content="${cover.height}">
+<meta property="og:image:alt" content="${esc(title)}">` : ''}
+<meta property="og:site_name" content="LC Cues">
+<meta property="og:locale" content="vi_VN">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="/style.css"><script src="/browser.js" defer></script>
 </head><body${detail ? ' class="detail"' : ''}>
@@ -75,7 +81,7 @@ function filters(all) {
 function card(p) {
   const sold = p.status === 'daban';
   return `<a class="product" href="${route(p)}" data-type="${esc(p.type)}" data-brand="${esc(p.brand)}" data-joint="${esc(p.joint)}"${sold ? '' : ` data-price="${p.webPrice ?? ''}"`}>
-    <div class="cover"><img src="${p.photos[0].thumb}" alt="" loading="lazy"></div>
+    <div class="cover"><img src="${p.photos[0].thumb}" width="${p.photos[0].width}" height="${p.photos[0].height}" alt="" loading="lazy"></div>
     <h3>${esc(p.name)}</h3>
     <p>${p.condition}% · Ren ${esc(p.joint)}</p>
     <strong>${sold ? 'Đã bán' : money(p.webPrice)}</strong>
@@ -97,7 +103,7 @@ ${filters(all)}
   <p class="empty" id="no-sold"${sold.length ? ' hidden' : ''}>Chưa có món đã bán phù hợp.</p>
 </details>`;
   return layout({ title: 'LC Cues · ' + slogan, url: base + '/', description: slogan, body,
-    image: all.length ? base + all[0].photos[0].src : '', updatedAt: Math.max(products[0]?.updatedAt || 0, sold[0]?.updatedAt || 0) });
+    base, cover: all[0]?.photos[0], updatedAt: Math.max(products[0]?.updatedAt || 0, sold[0]?.updatedAt || 0) });
 }
 
 function gallery(p) {
@@ -105,7 +111,7 @@ function gallery(p) {
   const images = p.photos.map((photo, i) => `<img src="${photo.src}" alt="${esc(p.name)}, ảnh ${i + 1}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>`);
   const thumbs = many ? p.photos.map((photo, i) => `<button aria-label="Xem ảnh ${i + 1}" aria-current="${i === 0}"><img src="${photo.thumb}" alt=""></button>`) : [];
   return `<section aria-label="Ảnh sản phẩm" class="gallery">
-    <div id="slides" tabindex="0">${images.join('')}</div>
+    <div id="slides" tabindex="0" style="aspect-ratio: ${p.photos[0].width} / ${p.photos[0].height}">${images.join('')}</div>
     ${many ? `<div class="controls"><button id="prev" aria-label="Ảnh trước">${icon('left')}</button>
       <div id="thumbs">${thumbs.join('')}</div><button id="next" aria-label="Ảnh sau">${icon('right')}</button></div>` : ''}
   </section>`;
@@ -126,7 +132,7 @@ function productPage(p, base) {
     ${contacts}
   </div></article>`;
   const summary = [sold ? 'Đã bán' : '', p.description || [p.brand, p.condition + '%', p.joint].join(' · ')].filter(Boolean).join(' · ');
-  return layout({ title: p.name + ' · LC Cues', url: base + route(p), image: base + p.photos[0].src,
+  return layout({ title: p.name + ' · LC Cues', url: base + route(p), base, cover: p.photos[0],
     description: summary, detail: true, body, updatedAt: p.updatedAt });
 }
 
