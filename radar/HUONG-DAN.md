@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.0 – Chuẩn bị dữ liệu Catalog
+
+- Radar ghép thông tin công khai của Catalog với trạng thái Kho và ảnh Drive. Giá web mặc định cộng 10% rồi làm tròn lên 100.000đ. Món đã bán được ẩn giá.
+- Món thiếu thông tin, thiếu ảnh hoặc tắt hiển thị được ghi lại kèm lý do. Bản này chưa đăng dữ liệu lên web.
+
 ## v4.3.34 – Cập nhật không cần tắt app
 
 - Mở app bằng `Chay-LC-Radar.bat` như cũ. Trình duyệt tự mở khi app đã sẵn sàng, không còn cảnh mở sớm ra trang trắng.
