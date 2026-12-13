@@ -69,7 +69,7 @@ class InventorySync {
         const top = String(filename || '').split(/[\\/]/)[0];
         if (top && !['kho', 'đã bán'].includes(top.toLowerCase())) return;
         clearTimeout(this.watchTimer);
-        this.watchTimer = setTimeout(() => this.refreshDrive(false), WATCH_DEBOUNCE);
+        this.watchTimer = setTimeout(() => this.refreshDrive(false, true), WATCH_DEBOUNCE);
         this.watchTimer.unref?.();
       });
       this.watcher = watcher;
@@ -78,10 +78,10 @@ class InventorySync {
     } catch { }
   }
 
-  refreshDrive(manual = true) {
+  refreshDrive(manual = true, fromWatcher = false) {
     try {
       const count = this.drive.sync();
-      this.afterDrive?.();
+      this.afterDrive?.(fromWatcher);
       return count;
     } catch (e) {
       if (manual) throw e;

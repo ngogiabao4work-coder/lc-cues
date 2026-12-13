@@ -7,6 +7,8 @@ node_modules/
 build/tools/node_modules/
 
 # File build ra
+.firebase/
+.firebaserc
 dist/
 *.blob
 *.exe
