@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.2 – Tạo web Catalog trên máy
+
+- Mỗi món có trang riêng để chia sẻ. Khách có thể lọc theo loại, hãng, ren và khoảng giá, vuốt xem ảnh rồi liên hệ qua Messenger hoặc Zalo. Món đã bán được ẩn giá.
+- Radar lưu ảnh WebP để dùng lại ở lần sau. Nếu phát hiện giá thu hoặc dấu hiệu lộ khóa truy cập, Radar hủy lần tạo đó và giữ nguyên bản web trước. Bản này chưa tự đăng web lên Firebase.
+
 ## v5.0.1 – Đọc và bổ sung Catalog trên Notion
 
 - Khi đồng bộ Catalog, mỗi món còn hàng có lịch đăng đang bật chỉ được tạo một dòng nếu chưa có. Radar điền tên, giá bán đề xuất, loại và hãng nếu nhận diện được.
