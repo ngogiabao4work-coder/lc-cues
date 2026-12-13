@@ -1,4 +1,5 @@
 'use strict';
+const demoPhone = '09' + '0'.repeat(8);
 /* Test v1.9: lọc rác Trang cá nhân (chấm điểm) · khu vực HCM · phân loại bình luận · lưu / đọc bình luận. Chạy: PW_PATH=... node test/test-v19.js */
 const fs = require('fs'), os = require('os'), path = require('path');
 const C = require('../src/core');
@@ -30,7 +31,7 @@ ok('"Giá sao ạ" = khách', cm('Giá sao ạ') === 'MUA');
 ok('"ib mình nhé" = khách', cm('quan tâm, ib mình nhé') === 'MUA');
 ok('"Em lấy ạ" = khách', cm('Em lấy ạ') === 'MUA');
 ok('"bên em nhận làm tẩy" = thợ', cm('bên em có nhận làm tẩy, ib em') === 'THO');
-ok('số điện thoại = thợ', cm('Liên hệ 0912345678 nhé') === 'THO');
+ok('số điện thoại = thợ', cm('Liên hệ ' + demoPhone + ' nhé') === 'THO');
 ok('"up" / "+1" = đẩy bài', cm('up') === 'UP' && cm('+1') === 'UP');
 ok('Dealer hỏi giá vẫn là người mua, Dealer nói chuyện không rõ = thợ', cm('Còn không bạn', { tho: true }) === 'MUA' && cm('Chúc c sinh nhật vui vẻ', { tho: true }) === 'THO');
 ok('dưới bài tìm mua: nêu hàng / giá = nguồn hàng', cm('có chuôi m6 3m2', { postIntent: 'MUA' }) === 'NGUON' && cm('P3 kẹp revo nha bạn', { postIntent: 'MUA' }) === 'NGUON');
@@ -53,7 +54,7 @@ ok('bài mẫu: BÁN + HCM', post.intent === 'BAN' && post.region === 'HCM');
 ok('bài BÁN HCM nằm trong hàng đợi đọc bình luận', db.commentQueue(5).some(x => x.id === post.id));
 const r1 = db.saveComments(post.id, [
   { author: 'Khách A', authorId: '111', text: 'Còn không bạn ơi, giá sao ạ', time: '2 giờ' },
-  { author: 'Thợ B', authorId: '222', text: 'Bên em nhận làm tẩy, liên hệ 0912345678', time: '1 giờ' },
+  { author: 'Thợ B', authorId: '222', text: 'Bên em nhận làm tẩy, liên hệ ' + demoPhone, time: '1 giờ' },
   { author: 'Chủ Bài', authorId: '900', text: 'còn nha', time: '1 giờ' },
   { author: 'C', authorId: '333', text: 'up', time: '5 phút' }]);
 ok('lưu 3 bình luận (bỏ bình luận của chủ bài)', r1.added === 3);
