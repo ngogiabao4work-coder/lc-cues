@@ -172,6 +172,7 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 - Test mới đặt tên `radar/test/test-catalog-*.js`, thêm vào script `test` trong `package.json`.
 - GitHub Actions `.github/workflows/test.yml`: chạy `npm ci` + `npm test` trong `radar/` trên `windows-latest` và `ubuntu-latest`, Node 22, khi push và PR. Bỏ qua test cần trình duyệt thật (`*-browser.js`) trên CI.
 - Bước quét bí mật trong CI: fail nếu repo có chuỗi dạng token Notion/Gemini/Groq/OpenRouter, số điện thoại khách, hoặc file trong `radar/data/`.
+- Chạy `node radar/scripts/check-tracked-data.js` từ gốc repo sau khi `git add` để tự kiểm tra. Script đọc tệp trong Git index và chỉ báo loại lỗi, tệp và dòng. Số điện thoại được dò theo các định dạng Việt Nam thường gặp. Ngoại lệ duy nhất cho số công khai là URL Zalo đã chốt trong kế hoạch và mẫu trang Catalog.
 - Quy tắc: không gộp PR khi CI đỏ.
 
 ## Bước 7 – Đóng gói (kế hoạch)

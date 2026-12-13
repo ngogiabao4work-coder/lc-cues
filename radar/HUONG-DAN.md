@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.5 – Test tự động và kiểm tra dữ liệu trong Git
+
+- GitHub chạy `npm test` trên Windows và Ubuntu khi push hoặc mở PR. Các bài cần trình duyệt thật vẫn chạy riêng.
+- Bộ kiểm tra báo tệp và dòng chứa dấu hiệu có token, số điện thoại khách hoặc tệp trong `radar/data/`. Xem kết quả ở thẻ **Checks** của PR trước khi gộp.
+
 ## v5.0.4 – Hoàn thiện Catalog trên điện thoại
 
 - Ảnh dọc hiện trọn ảnh. Khách thấy danh sách sớm hơn và có thể tiếp tục lọc sau khi đóng khoảng giá nhập sai.

@@ -1,4 +1,5 @@
 'use strict';
+const demoPhone = '09' + '0'.repeat(8);
 // Chạy: node test/test-core.js
 const C = require('../src/core');
 const dict = C.compileTaxonomy(require('../src/taxonomy.default.json'));
@@ -41,7 +42,7 @@ const S = [
   ['Đã bán – cảm ơn ae. Pass ngọn P20s', 3, 'BAN'],
   // ---- mẫu lấy từ dữ liệu thật 05/11 ----
   ['Revo 12.4 uniloc lướt\nTình trạng : kh cấn xước tẩy Vic rất là đẹp và bao zin hết cho anh em\nGiá : inbox em ạ\nGdtt tphcm hoặc ship toàn quốc', 2, 'BAN'],
-  ['Bao BF 3x5 lướt\nTình trạng : đẹp keng ko rách 99% !\nGiá : 1mx ( x tiểu học)\nLh em : 0934128489', 2, 'BAN'],
+  ['Bao BF 3x5 lướt\nTình trạng : đẹp keng ko rách 99% !\nGiá : 1mx ( x tiểu học)\nLh em : ' + demoPhone, 2, 'BAN'],
   ['Cần bay pre V radial', 1, 'BAN'],
   ['Em cần bay kpro có sổ\n4m2 tại hà nội ạ', 0, 'BAN'],
   ['Vỡ mâm cần bay\nAspire 1-9 + ngọn jf24 tẩy vic\n5mx\nib thương lượng\ngdtt hcm', 1, 'BAN'],
@@ -60,9 +61,9 @@ const S = [
   ['Có shop nào Hà Nội sẵn New Cuetec gen 1 không ạ?', 0, 'HOI_DAP'],
   ['Hà Nội cần địa chỉ thay tẩy Zan uy tín - có bàn test', 0, 'OFF'],
   // ---- v1.2: mẫu lấy từ data thật 05/11 chiều ----
-  ['Anh em nào còn tìm propel in bóc em liền / 0987805854', 1, 'BAN'],
+  ['Anh em nào còn tìm propel in bóc em liền / ' + demoPhone, 1, 'BAN'],
   ['qua thấy ae nào tìm vk01 nhỉ / Peri vk01 tay da hươu 5mx gdtt hn ạ', 1, 'BAN'],
-  ['bộ nắn cơ bida / ae ai có nhu cầu liên hệ hoặc ib / 0904917222', 3, 'OFF'],
+  ['bộ nắn cơ bida / ae ai có nhu cầu liên hệ hoặc ib / ' + demoPhone, 3, 'OFF'],
   ['GIẢI 9BI XẾP CAO – HẠNG HI / 85K / SLOT / 15H30 CHIỀU THỨ 5', 1, 'OFF'],
   ['𝐆𝐢𝐚̉𝐢 𝟗𝐁𝐢 𝐇𝐚̣𝐧𝐠 𝐇-𝐈 còn slot cho anh em', 1, 'OFF'],
   ['THANH LÝ BÀN POOL MẪU TẠI SHOWROOM', 5, 'OFF'],
