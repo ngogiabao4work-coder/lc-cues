@@ -3,7 +3,7 @@
 window.CatalogUI = (() => {
   const el = id => document.getElementById(id);
   const time = value => new Date(value).toLocaleString('vi-VN');
-  let version = -1, requestId = 0;
+  let version = -1, requestId = 0, warningAt = 0;
 
   function load(settings) {
     for (const key of ['catalogOn', 'catalogDb', 'catalogSite']) el('s_' + key).value = settings[key];
@@ -17,8 +17,16 @@ window.CatalogUI = (() => {
     const last = state.lastDeploy ? 'Đã đăng lên ' + state.lastSite + '.web.app lúc ' + time(state.lastDeploy) : 'Chưa đăng web';
     const activity = state.running ? 'Đang cập nhật…' : state.result === 'unchanged' ? 'Nội dung không đổi' : '';
     const next = state.nextAt ? (state.lastError ? 'Thử lại lúc ' : 'Lượt tiếp theo lúc ') + time(state.nextAt) : '';
-    line.textContent = ['Catalog', last, activity, next].filter(Boolean).join(' · ');
+    const checked = state.lastCheck ? 'Kiểm tra thành công lúc ' + time(state.lastCheck) : '';
+    line.textContent = ['Catalog', last, checked, activity, next].filter(Boolean).join(' · ');
     box.replaceChildren(line);
+    if (state.overdue) {
+      const warning = document.createElement('div');
+      warning.className = 'warnline';
+      warning.setAttribute('role', 'alert');
+      warning.textContent = 'Catalog có thay đổi chờ đăng từ 24 giờ trở lên. Kiểm tra lỗi hoặc bấm Cập nhật web ngay.';
+      box.append(warning);
+    }
     if (state.lastError && !state.running) {
       const warning = document.createElement('div');
       warning.className = 'warnline';
@@ -43,15 +51,17 @@ window.CatalogUI = (() => {
 
   function show(state) {
     version = state.version;
+    warningAt = state.overdue ? 0 : state.warningAt;
     const box = el('pc_catalog');
-    box.hidden = !state.enabled && !state.running && !state.lastDeploy && !state.lastError && !state.lastRun;
+    box.hidden = !state.enabled && !state.running && !state.lastDeploy && !state.lastError && !state.lastRun &&
+      !state.lastCheck && !state.overdue;
     if (!box.hidden) render(box, state);
     render(el('catalogStatus'), state);
     el('catalogRun').disabled = state.running;
   }
 
   async function refresh(current) {
-    if (version === current) return;
+    if (version === current && (!warningAt || Date.now() < warningAt)) return;
     const id = ++requestId;
     const state = await api('/api/catalog/status', 'GET', null, true).catch(() => null);
     if (state && requestId === id) show(state);

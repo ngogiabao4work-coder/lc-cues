@@ -138,6 +138,7 @@ test('Dừng khi sai cột, sai nguồn Kho hoặc phân trang hỏng, không t�
   const mock = mockCatalog();
   delete mock.schema['Giá bán'];
   await assert.rejects(ensureCatalogRow(token, DB, item, mock.request), /Giá bán/);
+  await assert.rejects(fetchCatalogRows(token, DB, mock.request), /Catalog thiếu cột Giá bán/);
   mock.schema['Giá bán'] = { type: 'number' };
   mock.schema['Món kho'].relation.data_source_id = DB;
   await assert.rejects(fetchCatalogRows(token, DB, mock.request), /Món kho/);
@@ -146,6 +147,16 @@ test('Dừng khi sai cột, sai nguồn Kho hoặc phân trang hỏng, không t�
     ? { results: [], has_more: true, next_cursor: 'loop' } : mock.request(...args);
   await assert.rejects(ensureCatalogRow(token, DB, item, broken), /không đầy đủ/);
   assert.deepEqual(mock.writes, []);
+});
+
+test('Dừng nếu Notion đổi tên hoặc kiểu cột giữa lúc đọc cấu trúc và đọc món', async () => {
+  const renamed = pageFor(ITEM);
+  renamed.properties['Kiểu ren'] = renamed.properties.Ren;
+  delete renamed.properties.Ren;
+  const wrongType = pageFor(ITEM);
+  wrongType.properties['Giá bán'] = { type: 'rich_text', rich_text: [] };
+  await assert.rejects(fetchCatalogRows(token, DB, mockCatalog(pageFor(ITEM), renamed).request), /Catalog thiếu cột Ren/);
+  await assert.rejects(fetchCatalogRows(token, DB, mockCatalog(wrongType).request), /Catalog thiếu cột Giá bán/);
 });
 
 test('Thử lại 429 có giới hạn, không gửi lại lệnh tạo khi mất kết nối lúc ghi', async () => {

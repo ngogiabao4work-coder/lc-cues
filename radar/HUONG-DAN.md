@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.1.1 – Theo dõi cập nhật Catalog
+
+- Radar hiện lần kiểm tra thành công gần nhất. Dòng **Cập nhật lúc** dưới chân web ghi thời điểm tạo bản đã đăng và chỉ đổi khi có bản mới lên Firebase.
+- Trong **Đăng bài** và **Cài đặt → Catalog**, Radar báo khi đã phát hiện bản web mới mà chờ đăng từ 24 giờ trở lên. Xem lỗi gần nhất hoặc dùng **Cập nhật web ngay** để thử lại.
+- Nếu Radar báo thiếu cột Catalog, kiểm tra tên và kiểu cột trên Notion rồi chạy lại. Bản đang phục vụ vẫn mở được trong lúc sửa.
+
 ## v5.1.0 – Sửa giá trên Notion, bài đăng tự theo
 
 - Giá dùng khi đăng lấy từ cột **Giá bán đề xuất** trong Kho Notion. Em sửa ở đó, lần đồng bộ Kho kế tiếp Radar nhận giá mới.

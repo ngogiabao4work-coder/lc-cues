@@ -22,10 +22,11 @@ const contacts = `<nav class="contacts" aria-label="Liên hệ LC Cues">
   <a href="https://zalo.me/0919448763" target="_blank" rel="noopener noreferrer">${icon('chat')}Zalo</a>
 </nav>`;
 
-function layout({ title, url, description, cover, base, body, detail = false, updatedAt }) {
-  const date = updatedAt > 0 ? new Date(updatedAt).toLocaleString('vi-VN', {
+function layout({ title, url, description, cover, base, body, detail = false, publishedAt }) {
+  const date = publishedAt ? new Date(publishedAt) : null;
+  const label = date?.toLocaleString('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
-  }) : '';
+  });
   return `<!doctype html>
 <html lang="vi"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -47,7 +48,7 @@ ${cover ? `<meta property="og:image" content="${esc(base + cover.src)}">
 <header class="wrap top"><a class="brand" href="/">LC Cues</a>
 ${detail ? `<a class="back" href="/">${icon('back')}Tất cả sản phẩm</a>` : contacts}</header>
 <main class="wrap">${body}</main>
-<footer class="wrap"><a class="brand" href="/">LC Cues</a>${date ? `<span>Cập nhật lúc ${esc(date)}</span>` : ''}</footer>
+<footer class="wrap"><a class="brand" href="/">LC Cues</a>${date ? `<time id="catalog-release" datetime="${date.toISOString()}">Cập nhật lúc ${esc(label)}</time>` : ''}</footer>
 </body></html>`;
 }
 
@@ -88,7 +89,7 @@ function card(p) {
   </a>`;
 }
 
-function homePage({ products, sold }, base) {
+function homePage({ products, sold }, base, publishedAt) {
   const all = products.concat(sold);
   const body = `<h1 class="slogan">Một cây gậy. <em>Một chất riêng.</em></h1>
 ${filters(all)}
@@ -103,7 +104,7 @@ ${filters(all)}
   <p class="empty" id="no-sold"${sold.length ? ' hidden' : ''}>Chưa có món đã bán phù hợp.</p>
 </details>`;
   return layout({ title: 'LC Cues · ' + slogan, url: base + '/', description: slogan, body,
-    base, cover: all[0]?.photos[0], updatedAt: Math.max(products[0]?.updatedAt || 0, sold[0]?.updatedAt || 0) });
+    base, cover: all[0]?.photos[0], publishedAt });
 }
 
 function gallery(p) {
@@ -117,7 +118,7 @@ function gallery(p) {
   </section>`;
 }
 
-function productPage(p, base) {
+function productPage(p, base, publishedAt) {
   const sold = p.status === 'daban';
   const specs = [
     ['Loại', p.type], ['Hãng', p.brand], ['Tình trạng', p.condition + '%'], ['Ren', p.joint],
@@ -133,7 +134,7 @@ function productPage(p, base) {
   </div></article>`;
   const summary = [sold ? 'Đã bán' : '', p.description || [p.brand, p.condition + '%', p.joint].join(' · ')].filter(Boolean).join(' · ');
   return layout({ title: p.name + ' · LC Cues', url: base + route(p), base, cover: p.photos[0],
-    description: summary, detail: true, body, updatedAt: p.updatedAt });
+    description: summary, detail: true, body, publishedAt });
 }
 
 function notFoundPage() {

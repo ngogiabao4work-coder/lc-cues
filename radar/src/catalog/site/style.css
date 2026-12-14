@@ -128,7 +128,7 @@ h3 { margin-top: 13px; font-size: 18px; font-weight: 600; line-height: 1.35; }
 #sold summary { padding: 24px 0; justify-content: start; gap: 8px; }
 #sold svg { margin-left: auto; }
 footer { border-top: 1px solid var(--line); margin-top: 48px; padding: 26px 0 36px; flex-wrap: wrap; gap: 12px; }
-footer span { font-size: 13px; color: var(--muted); }
+footer time { font-size: 13px; color: var(--muted); }
 footer .brand { font-size: 21px; }
 .detail { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 .back { min-height: 44px; font-size: 14px; }

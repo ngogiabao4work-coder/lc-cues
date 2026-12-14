@@ -20,7 +20,12 @@ async function hashDirectory(dir) {
       if (entry.isDirectory()) await visit(name);
       else {
         if (!entry.isFile()) throw new Error('Catalog có liên kết hoặc file không hợp lệ');
-        const bytes = await fs.readFile(path.join(dir, name));
+        const html = name === 'index.html' || /^p\/(?:\d{3,}|K\d{2,})\/index\.html$/.test(name);
+        let bytes = await fs.readFile(path.join(dir, name));
+        // Giờ tạo bản chỉ xuất hiện trên web sau khi đăng. Bỏ mốc này khi so nội dung.
+        if (html) bytes = bytes.toString('utf8').replace(
+          /<time id="catalog-release" datetime="[0-9TZ:.-]+">Cập nhật lúc [^<]+<\/time>/,
+          '<time id="catalog-release"></time>');
         hash.update(name).update('\0').update(createHash('sha256').update(bytes).digest());
       }
     }
@@ -32,10 +37,12 @@ async function hashDirectory(dir) {
 // Không đưa thông báo gốc của CLI, đường dẫn máy hoặc khóa truy cập vào API và log.
 class DeployError extends Error {}
 
-async function deployCatalog({ siteDir, settings, signal, cwd = RADAR, execute = promisify(execFile) }) {
+async function deployCatalog({ siteDir, settings, signal, onChange, cwd = RADAR, execute = promisify(execFile) }) {
   const hash = await hashDirectory(siteDir);
   const site = settings.catalogSite;
   if (hash === settings.catalogLastHash && site === settings.catalogLastSite) return { hash, deployed: false };
+  signal?.throwIfAborted();
+  onChange?.();
 
   // Bước 9 gắn target bằng firebase target:apply. Không tự đổi site hay deploy sang site mặc định.
   const config = JSON.parse(await fs.readFile(path.join(cwd, 'firebase.json'), 'utf8'));
