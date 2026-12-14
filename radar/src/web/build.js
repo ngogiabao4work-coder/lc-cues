@@ -29,6 +29,22 @@ function productPage(p) {
     '<meta property="og:image" content="'+base+'/assets/og/'+p.code+'.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n'+
     "<script>location.replace('/#p-"+p.code+"')</script></head><body><a href=\"/#p-"+p.code+'">'+title+'</a></body></html>';
 }
+function homePage(html,site) {
+  // Trình thu thập liên kết đọc HTML trước khi chạy mã trình duyệt.
+  const title = escape(site.seo.title), description = escape(site.seo.description);
+  return html.replace(/<title>[^<]*<\/title>/,()=>'<title>'+title+'</title>')
+    .replace(/(<meta (?:name="description"|property="og:description") content=")[^"]*"/g,(_,start)=>start+description+'"')
+    .replace(/(<meta property="og:title" content=")[^"]*"/,(_,start)=>start+title+'"')
+    .replace(/(<meta name="theme-color" content=")[^"]*"/,(_,start)=>start+site.colors.bg+'"')
+    .replace('--bg:#F8F3E8;',()=> '--bg:'+site.colors.bg+';')
+    .replace(/<h1 id="hero-h">.*?<\/h1>/,()=>'<h1 id="hero-h">'+escape(site.hero.title).replaceAll('\n','<br>')+'</h1>')
+    .replace(/<p id="hero-sub">.*?<\/p>/,()=>'<p id="hero-sub">'+escape(site.hero.sub)+'</p>');
+}
+function sitemap(products) {
+  const urls = [base+'/',...products.map(p=>base+'/p/'+p.code+'/')];
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+
+    urls.map(url=>'<url><loc>'+url+'</loc></url>').join('\n')+'\n</urlset>\n';
+}
 async function hashTree(dir) {
   const hash = createHash('sha256');
   const names = (await fs.readdir(dir, {recursive:true})).sort();
@@ -44,6 +60,8 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = [], pu
   const root = await fs.realpath(config.driveRoot);
   const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
   const site = siteConfig(config.site), catalog = {products:[],sold:[]}, codes = new Set();
+  if (!site.policy.show) site.policy = {show:false};
+  if (config.analyticsOn && /^G-[A-Z0-9]{4,24}$/.test(config.analyticsId)) site.analyticsId = config.analyticsId;
   await fs.mkdir(dataDir, {recursive:true});
   const blocked = new Set(privateNumbers.filter(x => x > 0).flatMap(n => [String(n), Number(n).toLocaleString('vi-VN')]));
   function guard(value) {
@@ -90,6 +108,9 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = [], pu
   try {
     await fs.cp(template,stage,{recursive:true});
     await fs.copyFile(path.join(__dirname,'hostinger.htaccess'),dest('.htaccess'));
+    await fs.writeFile(dest('index.html'),homePage(await fs.readFile(dest('index.html'),'utf8'),site));
+    await fs.writeFile(dest('sitemap.xml'),sitemap(catalog.products));
+    await fs.writeFile(dest('robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+base+'/sitemap.xml\n');
     await fs.mkdir(dest('img'));
     await fs.mkdir(dest('assets','og'));
     for (const name of files) await fs.copyFile(path.join(cache,name), dest('img',name));

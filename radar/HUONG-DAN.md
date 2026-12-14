@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.5.0 – Quản trị website ngay trong Radar
+
+- Mở Quản trị web để xem Tổng quan, chỉnh sản phẩm, ảnh, video, giao diện, trang chủ, chính sách, liên hệ, SEO, hóa đơn và xuất bản. Bản trên máy có thể khác lần đăng gần nhất.
+- Radar và website dùng nền kem nhạt. Mục SEO và thống kê có ô nhập mã Google Analytics 4 và công tắc riêng, mặc định tắt. Xem báo cáo truy cập bằng liên kết Google Analytics.
+- Xem trước không gửi lượt xem. Nếu đang bật tự đăng, bản đã lưu sẽ lên website theo lịch 10 phút.
+
 ## v5.4.3 – Giảm khựng khi Radar chạy nền
 
 - Radar đọc thư mục Drive ở luồng riêng. Các lượt tự đăng Web bỏ qua bước dựng lại khi dữ liệu và ảnh không đổi.

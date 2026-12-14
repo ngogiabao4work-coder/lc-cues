@@ -69,3 +69,45 @@
   #web .wstock td:last-child .wa .btn{padding-inline:9px}
   #web .wstock tr[data-id]{grid-template-columns:minmax(0,1fr) minmax(152px,1fr)}
 }
+
+/* Màu kem dùng cho cả Radar. Chế độ tối giữ nguyên bảng màu riêng. */
+:root:not([data-theme="dark"]){
+  --bg:#F8F3E8;--card:#FFFCF5;--card2:#F3EDDF;--line:#E6DFD0;--line2:#D6CCB9
+}
+#web .wtabs{flex-wrap:wrap;gap:0 14px;overflow:visible;padding:0 2px}
+#web .wtabs button{font-size:14px;padding:10px 2px;min-height:40px}
+#web .wtabs button:hover{color:var(--ink);background:var(--card2)}
+#web .wsummary{padding:24px}
+#web .wsummary h2{font-size:24px;letter-spacing:-.03em}
+#web [data-primary]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#web .wmetrics{display:grid;grid-template-columns:repeat(4,1fr);margin-top:24px;border-top:1px solid var(--line);padding-top:21px}
+#web .wmetrics>div{padding:0 22px;border-left:1px solid var(--line)}
+#web .wmetrics>div:first-child{padding-left:0;border:none}
+#web .wmetrics span{font-weight:600}
+#web .wmetrics strong{display:block;font-size:clamp(28px,3.2vw,44px);line-height:1.2;font-weight:600;letter-spacing:-.04em;margin-top:6px;font-variant-numeric:tabular-nums}
+#web .wpanes{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start}
+#web .wdir:last-child{border-bottom:none;padding-bottom:0}
+#web .wstat{display:grid;grid-template-columns:100px 1fr 35px;gap:10px;margin:12px 0;align-items:center}
+#web .wstat progress{width:100%;accent-color:var(--acc)}
+#web .wstat b{text-align:right;font-variant-numeric:tabular-nums}
+#web .wmedia{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px}
+#web .wmediaitem{display:flex;gap:12px;align-items:center;font:inherit;text-align:left;padding:10px;border:1px solid var(--line);background:var(--card);border-radius:10px;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+#web .wmediaitem:hover{background:var(--card2);border-color:var(--line2)}
+#web .wmediaitem .wthumb{width:64px;height:76px}
+#web .wseoTitle,#web .wseoText{overflow-wrap:anywhere}
+#web .wseoTitle{font-size:19px;color:var(--acc)}
+#web .wdetail{scroll-margin-top:95px}
+#web details summary{font-weight:600;cursor:pointer}
+#web .card p{line-height:1.55}
+#web .wpreview a,#web .wsplit a:not(.btn){font-weight:600;color:var(--acc);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1050px){
+  #web .wpanes{display:block}
+  #web .wmetrics>div{padding-inline:12px}
+}
+@media(max-width:800px){
+  #web .wmetrics{grid-template-columns:1fr 1fr;gap:18px 8px;padding-top:14px;margin-top:14px}
+  #web .wmetrics>div:nth-child(odd){padding:0;border:none}
+  #web .wsummary{padding:16px}
+  #web .wtabs{gap:2px 12px}
+  #web .wtabs button{font-size:13px}
+}

@@ -30,6 +30,13 @@ function siteConfig(input = {}) {
   if (bounded(input.sold?.max, 1, 100)) site.sold.max = input.sold.max;
   site.showcase.show = input.showcase?.show !== false;
   site.showcase.codes = list(input.showcase?.codes).filter(c => /^K?\d{1,9}$/.test(c)).slice(0, 3);
+  site.layout.buy = input.layout?.buy !== false;
+  if (bounded(input.layout?.columns, 2, 4)) site.layout.columns = input.layout.columns;
+  site.policy.title = text(input.policy?.title, 90) || site.policy.title;
+  site.policy.text = text(input.policy?.text, 1500);
+  site.policy.show = input.policy?.show === true && !!site.policy.text;
+  site.seo.title = text(input.seo?.title, 80) || site.seo.title;
+  site.seo.description = text(input.seo?.description, 200) || site.seo.description;
   return site;
 }
 function preferences(p = {}) {
@@ -56,6 +63,7 @@ class Settings {
     const saved = this.get('config', {});
     const driveRoot = saved.driveRoot || (fs.existsSync(root) ? root : this.db.getSettings().driveRoot || root);
     return { driveRoot, auto: saved.auto === true, site: siteConfig(saved.site),
+      analyticsId: saved.analyticsId || '', analyticsOn: saved.analyticsOn === true,
       returns: saved.returns || '', qr: saved.qr || '' };
   }
   save(patch) {
@@ -64,7 +72,10 @@ class Settings {
     if (!path.isAbsolute(driveRoot) || path.parse(driveRoot).root === driveRoot || /^[/\\]{2}/.test(driveRoot)) throw Error('Chọn đường dẫn tuyệt đối đến thư mục gậy trên máy');
     const qr = patch.qr ?? prev.qr;
     if (qr && (typeof qr !== 'string' || qr.length > 4e6 || !/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(qr))) throw Error('Dùng QR PNG, JPG hoặc WebP dưới 3 MB');
-    this.set('config', { driveRoot, auto: (patch.auto ?? prev.auto) === true, site: siteConfig(patch.site ?? prev.site),
+    const analyticsId = String(patch.analyticsId ?? prev.analyticsId).trim().toUpperCase();
+    const analyticsOn = (patch.analyticsOn ?? prev.analyticsOn) === true;
+    if ((analyticsId || analyticsOn) && !/^G-[A-Z0-9]{4,24}$/.test(analyticsId)) throw Error('Nhập mã đo lường GA4 dạng G-XXXXXXXXXX, không dán đoạn script');
+    this.set('config', { driveRoot, analyticsId, analyticsOn, auto: (patch.auto ?? prev.auto) === true, site: siteConfig(patch.site ?? prev.site),
       returns: text(patch.returns ?? prev.returns, 380), qr });
     return this.config();
   }

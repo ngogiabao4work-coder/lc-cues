@@ -2,30 +2,39 @@
 window.webPanel = (() => {
   const root = document.getElementById('web');
   const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
-  const tabs = ['Hàng trên web','Từ Drive','Giao diện','Hóa đơn','Đăng web'];
+  const tabs = [[5,'Tổng quan'],[0,'Sản phẩm'],[1,'Ảnh và video'],[2,'Giao diện'],[6,'Trang chủ'],
+    [7,'Chính sách và liên hệ'],[8,'SEO và thống kê'],[3,'Hóa đơn'],[4,'Xuất bản']];
   const post = (name, data = {}) => api('/api/web/' + name, 'POST', data, true);
   const money = v => v ? v.toLocaleString('vi-VN') + ' đ' : '—';
   const stamp = at => at ? new Date(at).toLocaleString('vi-VN') : 'Chưa đăng';
   const safe = v => esc(String(v ?? ''));
   const check = (name,label,on) => `<label class="wc"><input type="checkbox" name="${name}" ${on?'checked':''}>${label}</label>`;
   const field = (name,label,v,type='text',extra='') => `<label>${label}<input type="${type}" name="${name}" value="${safe(v)}" ${extra}></label>`;
-  const area = (name,label,v) => `<label>${label}<textarea rows="3" name="${name}">${safe(v)}</textarea></label>`;
+  const area = (name,label,v) => `<label>${label}<textarea rows="3" name="${name}" maxlength="${({policyText:1500,description:200,returns:380,videos:3000})[name]||500}">${safe(v)}</textarea></label>`;
   const select = (name,label,opts,value) => `<label>${label}<select name="${name}">${opts.map(([k,v])=>`<option value="${safe(k)}" ${k===value?'selected':''}>${safe(v)}</option>`).join('')}</select></label>`;
   const btn = (action,label,extra='') => `<button type="button" class="btn" data-web="${action}" ${extra}>${label}</button>`;
   const save = label => `<button class="btn pri" type="submit">${label}</button>`;
-  const photo = (r,n) => '/api/web/photo?' + new URLSearchParams({dir:r.dir,f:n});
+  const photo = (r,n) => '/api/web/photo?' + new URLSearchParams({dir:r.dir,f:n,thumb:'1'});
   const thumb = (r,n) => n ? `<img loading="lazy" class="wthumb" src="${safe(photo(r,n))}" alt="">` : '<span class="wthumb">—</span>';
   const list = () => state.rows.filter(r=>!r.sold);
   const control = name => q('[name="'+name+'"]');
   const render = () => {
-    root.innerHTML = `<div class="wtabs" role="group" aria-label="Quản lý web">${tabs.map((t,i)=>btn('tab',t,`data-index="${i}" aria-pressed="${i===page}"`)).join('')}</div>
+    root.innerHTML = `<div class="wtabs" role="group" aria-label="Quản lý web">${tabs.map(([i,t])=>btn('tab',t,`data-index="${i}" aria-pressed="${i===page}"`)).join('')}</div>
       ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${btn('drive','Mở Từ Drive')}</div>`:''}
-      <div id="wcontent">${[stock,drive,style,bill,publish][page]()}</div>`;
+      <div id="wcontent">${[stock,drive,style,bill,publish,overview,home,policy,seo][page]()}</div>`;
     if (page===0) table();
   };
-  let state, page=0, search='', onlyMissing=false, editing='', draft, receipt, busy=false;
-  async function load() {
-    state = await api('/api/web/status');
+  let state={rows:[],orphan:[]}, page=5, rowsAt=0, dirty=false, search='', onlyMissing=false, editing='', draft, receipt, busy=false;
+  async function load(reuse=false) {
+    const needsRows=[0,1,3].includes(page);
+    if(!reuse || (needsRows && (Date.now()-rowsAt>25000 || (page===3 && !('qr' in state.config))))) {
+      if (needsRows) {
+        const data=await api('/api/web/status'+(page===3?'':'?compact=1'));
+        state={...state,...data,error:data.error};
+        rowsAt=Date.now();
+      } else state={...state,...await api('/api/web/overview'),error:''};
+    }
+    dirty=false;
     render();
   }
   function stock() {
@@ -92,29 +101,146 @@ window.webPanel = (() => {
       ${field('driveRoot','Đường dẫn Google Drive',state.config.driveRoot,'text','required') }${save('Lưu và quét')}</form>
       <p class="mut">Chọn thư mục gốc chứa các loại gậy, hoặc thư mục có Kho và Đã Bán.</p>
       <div class="wa">${btn('prepare','Tạo cột Web còn thiếu') }<span class="mut">Bổ sung thông số Kho và cột giá cho CSKH khi cần.</span></div></div>
+      <div class="card"><div class="wbar"><h2>Thư viện sản phẩm</h2><span class="mut">${list().length} cây</span></div>
+      <p class="mut">Chọn cây để đổi ảnh bìa, sắp xếp, ẩn ảnh hoặc dán link video Drive.</p>
+      <div class="wmedia">${list().map(r=>`<button type="button" class="wmediaitem" data-web="media" data-id="${safe(r.id)}">
+      ${thumb(r,r.photos[0])}<span><b>${safe(r.code)} · ${safe(r.name)}</b><small>${r.photos.length} ảnh · ${r.prefs.videos.length} video đã gắn</small></span></button>`).join('')}</div></div>
       <div class="card"><div class="wbar"><h2>Có ở Drive, chưa có ở Notion · ${state.orphan.length}</h2>${btn('reload','Quét lại')}</div>
       ${state.orphan.map((f,i)=>`<div class="wbar wdir"><div class="wname">${thumb(f,f.photos[0])}<div><b>${safe(f.name)}</b><small>${f.consigned?'Ký gửi · ':''}${safe(f.type)} · ${f.photos.length} ảnh · ${f.videos.length} video</small></div></div>
       ${btn('create','Tạo dòng Kho',`data-index="${i}"`)}</div>`).join('') || '<p class="mut">Không có thư mục ảnh nào đang chờ nối.</p>'}</div>`;
   }
 
+  const publishedRows = () => state.snapshot?.products || [];
+  const link = (page,label,extra='')=>btn('jump',label,`data-index="${page}" ${extra}`);
+  const online = 'https://lccues.com/';
+  const logs = items => items.map(l=>`<div class="wbar wdir"><div><b class="${l.error?'down':''}">${safe(l.message)}</b>
+    <small>${stamp(l.at)} · ${l.auto?'Tự động':'Thủ công'}</small></div>
+    <span>${l.count!=null?l.count+' cây · '+l.sold+' đã bán':''}${l.skipped?.length?' · Lỗi ảnh '+safe(l.skipped.join(', ')):''}</span></div>`).join('') || '<p class="mut">Chưa có lượt đăng hay xem trước.</p>';
+  function overview() {
+    const p=state.published, snap=state.snapshot, items=publishedRows();
+    const incomplete=items.filter(i=>i.missing), photos=items.reduce((n,x)=>n+x.photos,0);
+    const stat=(name,value,sub)=>`<div><span>${name}</span><strong>${value??'—'}</strong><small>${sub}</small></div>`;
+    return `<div class="card wsummary">
+      <div class="wbar"><div><h2>lccues.com</h2><small>${p?'Đăng lần cuối · '+stamp(p.at):'Chưa có lần đăng từ Radar'}</small></div>
+      <div class="wa"><a class="btn" href="${online}" target="_blank" rel="noopener">Mở website ↗</a>${link(4,'Xuất bản','data-primary')}</div></div>
+      <div class="wmetrics">${stat('Đang bán',p?.count,'Lần đăng gần nhất')}${stat('Đã bán',p?.sold,'Không hiển thị giá')}
+      ${stat('Ảnh sản phẩm',snap?photos:null,'Bản trên máy')}${stat('Thiếu thông tin',snap?incomplete.length:null,'Cây trong bản trên máy')}</div></div>
+      <div class="wpanes"><div class="card"><div class="wbar"><h2>Việc cần xem</h2>${btn('reload','Làm mới')}</div>
+      <div class="wdir wbar"><div><b>Thông tin sản phẩm</b><small>${!snap?'Chưa dựng bản xem trước':incomplete.length?'Còn thiếu ở '+incomplete.slice(0,4).map(i=>'#'+safe(i.code)).join(', ')+(incomplete.length>4?' và '+(incomplete.length-4)+' cây khác':''):'Đã đủ thông số trong bản trên máy'}</small></div>${link(0,'Xem sản phẩm',incomplete.length?'data-missing="1"':'')}</div>
+      <div class="wdir wbar"><div><b>Kho Notion</b><small>${state.connected?'Đã kết nối':'Chưa đồng bộ Kho'}</small></div>${link(1,'Ảnh và video')}</div>
+      <div class="wdir wbar"><div><b>Tự đăng</b><small>${state.config.auto?'Đang bật · 10 phút khi Radar chạy':'Đang tắt'}${state.busy?' · Đang xử lý':''}</small></div>${link(4,'Cài đặt')}</div>
+      <div class="wdir wbar"><div><b>Google Analytics</b><small>${state.config.analyticsOn?'Đã bật trong cấu hình':'Đang tắt'}</small></div>${link(8,'SEO và thống kê')}</div>
+      </div><div class="card"><div class="wbar"><h2>Hoạt động gần đây</h2>${link(4,'Xem tất cả')}</div>${logs(state.log.slice(0,4))}</div></div>`;
+  }
+  function preview() {
+    return `<div class="card wpreview"><div class="wbar"><h2>Xem trước</h2>${state.snapshot?'<a href="/web-preview/" target="_blank" rel="noopener">Mở toàn trang ↗</a>':''}</div>
+      ${state.snapshot?'<small>'+stamp(state.snapshot.at)+'</small><iframe title="Xem trước lccues.com" src="/web-preview/"></iframe>':'<p class="mut">Lưu và xem trước để dựng web trên máy.</p>'}</div>`;
+  }
+  function siteForm(title,body,side=preview()) {
+    return `<div class="wsplit"><form class="card" data-form="site"><h2>${title}</h2>${body}
+      <p class="mut">${state.config.auto?'Tự đăng đang bật. Thay đổi đã lưu sẽ lên web ở lượt tiếp theo.':'Bản lưu chỉ ở trên máy đến khi anh bấm đăng.'}</p>
+      <div class="wa wend">${save('Lưu và xem trước')}${btn('saveOnly','Lưu nhanh')}</div></form>${side}</div>`;
+  }
   function style() {
-    const c=state.config, s=c.site;
-    return `<div class="wsplit"><form class="card" data-form="site"><h2>Giao diện lccues.com</h2>
-      <div class="wfields">
+    const s=state.config.site;
+    return siteForm('Giao diện và bố cục',`<div class="wfields">
       ${select('font','Phông chữ',[['archivo','Archivo'],['barlow','Barlow'],['montserrat','Montserrat'],['plus-jakarta-sans','Plus Jakarta Sans'],['be-vietnam-pro','Be Vietnam Pro']],s.font)}
       ${field('logoSize','Cỡ logo (px)',s.logoSize,'number','min="60" max="600" required')}
-      ${Object.entries({bg:'Nền',ink:'Chữ',case:'Nền ảnh',paper:'Nền giấy'}).map(([k,v])=>field(k,v,s.colors[k],'color')).join('')}
-      ${area('heroTitle','Tiêu đề',s.hero.title)}${area('heroSub','Lời giới thiệu',s.hero.sub)}
+      ${select('columns','Số cột trên máy tính',['2','3','4'].map(n=>[n,n+' cột']),String(s.layout.columns))}
+      ${field('max','Số cây đã bán',s.sold.max,'number','min="1" max="100" required')}</div>
+      <div class="wa">${check('show','Hiện cây đã bán',s.sold.show)}${check('buyShow','Hiện mục thu gậy',s.layout.buy)}</div>
+      <div class="wbar"><h3>Bảng màu</h3>${btn('cream','Dùng màu kem')}</div>
+      <div class="wfields">${Object.entries({bg:'Nền trang',ink:'Chữ và nút',case:'Nền ảnh',paper:'Nền bộ lọc'}).map(([k,v])=>field(k,v,s.colors[k],'color')).join('')}</div>`);
+  }
+  function home() {
+    const s=state.config.site, items=publishedRows(), codes=s.showcase.codes;
+    const choices=[['','Chưa chọn'],...items.map(p=>[p.code,'#'+p.code+' · '+p.name])];
+    for(const c of codes) if(!items.some(p=>p.code===c)) choices.push([c,'#'+c+' · Chưa có trong bản trên máy']);
+    return siteForm('Nội dung trang chủ',`${area('heroTitle','Tiêu đề chính',s.hero.title)}${area('heroSub','Lời giới thiệu',s.hero.sub)}
       ${field('buyTitle','Tiêu đề thu gậy',s.buy.title)}${area('buyText','Nội dung thu gậy',s.buy.text)}
-      ${field('area','Khu vực',s.contact.area)}${field('messenger','Link Messenger',s.contact.messenger,'url','required')}
-      ${field('zalo','Số Zalo',s.contact.zalo,'tel','required') }${field('max','Số cây đã bán',s.sold.max,'number','min="1" max="100" required')}
-      ${check('show','Hiện cây đã bán',s.sold.show)}</div>
-      <h3>Riêng trên hóa đơn</h3>${area('returns','Câu đổi trả đã duyệt',c.returns)}
-      <label>QR nhận tiền · tối đa 3 MB<input type="file" name="qr" accept="image/png,image/jpeg,image/webp"></label>
-      ${c.qr?`<div class="wa"><img class="wqr" alt="QR hiện tại" src="${safe(c.qr)}">${check('clearQr','Bỏ QR hiện tại',false)}</div>`:''}
-      <div class="wa wend">${save('Lưu và xem trước')}</div></form>
-      <div class="card wpreview"><div class="wbar"><h2>Xem trước</h2>${btn('preview','Lưu và xem trước')}</div>
-      ${state.log.some(x=>!x.error)?'<iframe title="Xem trước lccues.com" src="/web-preview/"></iframe><a href="/web-preview/" target="_blank" rel="noopener">Mở toàn trang</a>':'<p class="mut">Bấm Lưu và xem trước để dựng web với thông tin đang nhập.</p>'}</div></div>`;
+      <h3>Cây nổi bật</h3>${check('featured','Hiện trước danh sách sản phẩm',s.showcase.show)}
+      <small>Chọn tối đa 3 cây từ bản trên máy. Cây đã bán hoặc bị ẩn sẽ không hiện.</small>
+      ${[0,1,2].map(i=>select('pick'+i,'Vị trí '+(i+1),choices,codes[i]||'')).join('')}`);
+  }
+  function policy() {
+    const s=state.config.site;
+    return siteForm('Chính sách và liên hệ',`${field('area','Khu vực',s.contact.area,'text','required')}
+      ${field('messenger','Link Messenger',s.contact.messenger,'url','required')}
+      ${field('zalo','Số Zalo',s.contact.zalo,'tel','required pattern="[0-9]{9,11}"')}
+      <h3>Chính sách công khai</h3>${check('policyShow','Hiện ở cuối trang chủ',s.policy.show)}
+      ${field('policyTitle','Tiêu đề chính sách',s.policy.title,'text','maxlength="90"')}
+      ${area('policyText','Nội dung đã duyệt',s.policy.text)}
+      <small>Phần đổi trả trên ảnh hóa đơn chỉnh riêng ở mục Hóa đơn.</small>`);
+  }
+  function stats() {
+    const counts=new Map(), rows=publishedRows();
+    for (const row of rows) counts.set(row.type||'Chưa rõ',(counts.get(row.type||'Chưa rõ')||0)+1);
+    const videos=rows.reduce((n,r)=>n+r.videos,0);
+    return `<div><div class="card"><h2>Bản trên máy</h2><small>${state.snapshot?stamp(state.snapshot.at):'Chưa có bản dựng'}</small>
+      ${[...counts].sort((a,b)=>b[1]-a[1]).map(([name,n])=>`<div class="wstat"><span>${safe(name)}</span><progress max="${rows.length}" value="${n}"></progress><b>${n}</b></div>`).join('')}
+      <p>${rows.length} cây đang bán · ${videos} video · ${state.snapshot?.sold||0} đã bán</p>
+      <small>${state.log.length} lượt xử lý gần nhất · ${state.log.filter(l=>l.error).length} lỗi</small></div>
+      <div class="card"><h2>Kết quả tìm kiếm mẫu</h2><small>https://lccues.com/</small>
+      <h3 class="wseoTitle">${safe(state.config.site.seo.title)}</h3><p class="wseoText">${safe(state.config.site.seo.description)}</p>
+      <a href="/web-preview/" target="_blank" rel="noopener">Mở bản trên máy ↗</a> · <a href="https://lccues.com/sitemap.xml" target="_blank" rel="noopener">Sơ đồ website ↗</a></div></div>`;
+  }
+  function seo() {
+    const c=state.config,s=c.site;
+    return siteForm('SEO và thống kê',`${field('seoTitle','Tiêu đề trang chủ',s.seo.title,'text','required maxlength="80"')}
+      ${area('description','Mô tả tìm kiếm và chia sẻ',s.seo.description)}
+      <small>Tối đa 200 ký tự. Mỗi cây có link và ảnh chia sẻ riêng.</small>
+      <h3>Google Analytics 4</h3>${field('analyticsId','Mã đo lường',c.analyticsId,'text','maxlength="26" placeholder="G-XXXXXXXXXX" autocomplete="off"')}
+      ${check('analyticsOn','Bật đo lượt xem trên website thật',c.analyticsOn)}
+      <p class="mut">Chỉ nhập mã G-… của luồng web. Bản xem trước trên máy không gửi dữ liệu.</p>
+      <a href="https://analytics.google.com/" target="_blank" rel="noopener">Mở báo cáo Google Analytics ↗</a>`,stats());
+  }
+  function stylePatch(form) {
+    const f=new FormData(form),get=k=>String(f.get(k)||'').trim(),s=structuredClone(state.config.site);
+    const patch={site:s,compact:true};
+    if(page===2) {
+      s.font=get('font');s.logoSize=Number(get('logoSize'));
+      s.colors=Object.fromEntries(Object.keys(s.colors).map(k=>[k,get(k).toUpperCase()]));
+      s.sold={max:Number(get('max')),show:f.has('show')};
+      s.layout={columns:Number(get('columns')),buy:f.has('buyShow')};
+    } else if(page===6){
+      s.hero={title:get('heroTitle'),sub:get('heroSub')}; s.buy={title:get('buyTitle'),text:get('buyText')};
+      const codes=[0,1,2].map(i=>get('pick'+i)).filter(Boolean);
+      if(new Set(codes).size!==codes.length) throw Error('Mỗi vị trí cần một cây khác nhau.');
+      s.showcase={show:f.has('featured'),codes};
+    } else if(page===7){
+      s.contact={area:get('area'),zalo:get('zalo'),messenger:get('messenger')};
+      s.policy={show:f.has('policyShow'),title:get('policyTitle'),text:get('policyText')};
+      if(s.policy.show&&!s.policy.text) throw Error('Nhập chính sách đã duyệt trước khi cho hiện.');
+    } else if(page===8){
+      s.seo={title:get('seoTitle'),description:get('description')};
+      patch.analyticsId=get('analyticsId');patch.analyticsOn=f.has('analyticsOn');
+    }
+    return patch;
+  }
+  let previewTimer;
+  function previewDraft() {
+    clearTimeout(previewTimer);
+    const form=q('[data-form=site]'), frame=q('.wpreview iframe');
+    if (!form || !frame) return;
+    previewTimer=setTimeout(()=>{
+      if (!form.isConnected || !frame.contentWindow) return;
+      let patch;
+      try { patch=stylePatch(form); } catch { return; }
+      frame.contentWindow.postMessage({type:'lc-preview',site:patch.site},location.origin);
+    },140);
+  }
+  window.addEventListener('message',e=>{
+    if(e.origin===location.origin && e.source===q('.wpreview iframe')?.contentWindow && e.data?.type==='lc-ready') previewDraft();
+  });
+  async function saveStyle(form,build=true) {
+    if (!form.reportValidity()) return;
+    const patch=stylePatch(form);
+    state.config=await post('config',patch); dirty=false;
+    if (build) {
+      try { await post('build'); }
+      catch(e) { throw Error('Đã lưu, chưa dựng được bản xem trước. '+e.message); }
+    }
+    await load(); flash(build?'Đã lưu và tạo bản xem trước':'Đã lưu cài đặt');
   }
   const readImage = f => new Promise((resolve,reject)=>{
     const reader = new FileReader();
@@ -122,21 +248,27 @@ window.webPanel = (() => {
     reader.onerror=()=>reject(Error('Không đọc được ảnh QR'));
     reader.readAsDataURL(f);
   });
-  async function saveStyle(form) {
-    const f = new FormData(form), get = k => f.get(k), qr = get('qr');
-    if (qr.size>3000000) throw Error('Chọn ảnh QR dưới 3 MB');
-    const config = {site:{font:get('font'),logoSize:Number(get('logoSize')),
-      colors:{bg:get('bg'),ink:get('ink'),case:get('case'),paper:get('paper')},
-      hero:{title:get('heroTitle'),sub:get('heroSub')},buy:{title:get('buyTitle'),text:get('buyText')},
-      contact:{area:get('area'),messenger:get('messenger'),zalo:get('zalo')},
-      sold:{max:Number(get('max')),show:f.has('show')},showcase:state.config.site.showcase},returns:get('returns')};
-    if (qr.size) config.qr = await readImage(qr);
-    else if (f.has('clearQr')) config.qr='';
+  async function saveReceipt(form) {
+    const f=new FormData(form), qr=f.get('qr'), config={returns:f.get('returns')};
+    if(qr.size>3000000) throw Error('Chọn ảnh QR dưới 3 MB');
+    if(qr.size) config.qr=await readImage(qr);
+    else if(f.has('clearQr')) config.qr='';
     state.config=await post('config',config);
-    await post('build'); await load(); flash('Đã lưu và tạo bản xem trước');
+    dirty=false;
+    flash('Đã lưu thông tin hóa đơn');
+    render();
+  }
+  function receiptForm() {
+    const c=state.config;
+    return `<details class="card"><summary>QR và câu đổi trả trên hóa đơn</summary>
+      <form data-form="receipt">${area('returns','Câu đổi trả đã duyệt',c.returns)}
+      <label>QR nhận tiền · tối đa 3 MB<input type="file" name="qr" accept="image/png,image/jpeg,image/webp"></label>
+      ${c.qr?`<div class="wa"><img class="wqr" alt="QR hiện tại" src="${safe(c.qr)}">${check('clearQr','Bỏ QR hiện tại',false)}</div>`:''}
+      <div class="wa wend">${save('Lưu thông tin hóa đơn')}</div></form></details>`;
   }
   function bill() {
     const items = list().filter(r=>r.code);
+    if (!items.length) return '<div class="card">Chưa có cây còn hàng có mã.</div>'+receiptForm();
     return `<div class="wsplit"><form class="card" data-form="invoice"><h2>Tạo hóa đơn</h2>
       ${select('id','Chọn cây',items.map(r=>[r.id,'#'+r.code+' · '+r.name]),items[0]?.id)}
       <div class="wfields">${field('buyer','Tên khách','','text','required maxlength="80"') }${field('price','Giá chốt (đ)',items[0]?.price,'number','min="1" max="1000000000" required')}
@@ -145,12 +277,13 @@ window.webPanel = (() => {
       <p class="mut">Nếu để trống liên hệ, ảnh sẽ dùng link Facebook. ${state.config.qr?'Đã có QR.':'Chưa chọn QR.'} ${state.config.returns?'Đã có câu đổi trả.':'Chưa nhập câu đổi trả.'}</p>
       <div class="wa">${check('record','Ghi khách và giá vào CSKH',false)}${check('sold','Chuyển cây sang Đã bán',false)}</div>
       <div class="wa wend">${save('Xuất ảnh PNG')}</div></form>
-      <div class="card" id="wresult"><h2>Ảnh gửi khách</h2><p class="mut">Xuất ảnh để kiểm tra trước khi chép vào tin nhắn.</p></div></div>`;
+      <div class="card" id="wresult"><h2>Ảnh gửi khách</h2><p class="mut">Xuất ảnh để kiểm tra trước khi chép vào tin nhắn.</p></div></div>${receiptForm()}`;
   }
   async function exportBill(form) {
     const f = new FormData(form), record=f.has('record'),sold=f.has('sold');
     if (record && !confirm(sold?'Ghi CSKH và chốt bán cây này? Radar sẽ đồng bộ đơn với Notion và Drive.':'Ghi khách và giá chốt vào CSKH?')) return;
     receipt = await post('invoice',{...Object.fromEntries(f),record,sold,confirm:record});
+    dirty=false;
     q('#wresult').innerHTML=`<h2>Ảnh gửi khách</h2><img class="winvoice" alt="Hóa đơn LC Cues" src="${receipt.image}">
       <div class="wa">${btn('copyImage','Chép ảnh') }${btn('copyText','Chép tin nhắn')}
       <a download="LC-Cues.png" href="${receipt.image}">Tải PNG</a></div>
@@ -169,8 +302,7 @@ window.webPanel = (() => {
       <p class="mut">Đăng nhập một lần trên máy bằng <code>hostinger auth login</code>. Kiểm tra bản xem trước trước khi đăng lần đầu.</p>
       <a href="/web-preview/" target="_blank" rel="noopener">Mở bản xem gần nhất</a></div>
       <div class="card"><div class="wbar"><h2>Nhật ký</h2>${btn('reload','Làm mới')}</div>
-      ${state.log.map(l=>`<div class="wbar wdir"><div><b class="${l.error?'down':''}">${safe(l.message)}</b><small>${stamp(l.at)} · ${l.auto?'Tự động':'Thủ công'}</small></div>
-        <span>${l.count!=null?l.count+' cây · '+l.sold+' đã bán':''}${l.skipped?.length?' · Lỗi ảnh '+safe(l.skipped.join(', ')):''}</span></div>`).join('') || '<p class="mut">Chưa có lượt đăng hay xem trước.</p>'}</div>`;
+      ${logs(state.log)}</div>`;
   }
   async function perform(button, task) {
     if (busy) return;
@@ -182,16 +314,37 @@ window.webPanel = (() => {
   }
   function move(from,to) {
     if (from<0 || to<0 || to>=draft.names.length) return;
+    dirty=true;
     draft.names.splice(to,0,draft.names.splice(from,1)[0]);
     q('#wpics').innerHTML=pictures();
   }
   async function action(b) {
     const key=b.dataset.web, index=Number(b.dataset.index);
     const r=state.rows.find(x=>x.id===b.closest('tr')?.dataset.id);
-    if (key==='tab' || key==='drive') {
-      page=key==='drive'?1:index; editing=''; receipt=null; render(); return;
+    if (key==='tab' || key==='drive' || key==='jump' || key==='media') {
+      if (dirty && !confirm('Bỏ các thay đổi chưa lưu để chuyển mục?')) return;
+      const previous=page;
+      page=key==='drive'?1:key==='media'?0:index;
+      editing=''; receipt=null;
+      if (page===0) { onlyMissing=!!b.dataset.missing; search=''; }
+      try {
+        await load([0,1].includes(previous) && [0,1].includes(page));
+      } catch(e) { page=previous; throw e; }
+      if(key==='media'){
+        const row=list().find(x=>x.id===b.dataset.id);
+        if(!row) throw Error('Cây vừa thay đổi. Vui lòng quét lại.');
+        editing=row.id; draft=structuredClone(row);table();
+        q('.wdetail').scrollIntoView({block:'start'});
+      }
+      return;
+    }
+    if(key==='saveOnly') return saveStyle(q('[data-form=site]'),false);
+    if(key==='cream'){
+      control('bg').value='#F8F3E8';control('paper').value='#FFFCF5';dirty=true;previewDraft();return;
     }
     if (key==='edit' || key==='cancel') {
+      if (dirty && key==='edit' && !confirm('Bỏ thay đổi chưa lưu?')) return;
+      dirty=false;
       editing=key==='cancel' || editing===r.id?'':r.id;
       draft=editing?structuredClone(r):null; table(); return;
     }
@@ -239,6 +392,10 @@ window.webPanel = (() => {
     if (b) perform(b,()=>action(b));
   });
   root.addEventListener('input',e=>{
+    if (e.target.closest('form')) dirty=true;
+    if (e.target.closest('[data-form=site]')) previewDraft();
+    if (e.target.name==='seoTitle') q('.wseoTitle').textContent=e.target.value;
+    if (e.target.name==='description') q('.wseoText').textContent=e.target.value;
     if (e.target.name==='search') { search=e.target.value.trim(); table(); }
   });
   root.addEventListener('change',e=>{
@@ -275,8 +432,14 @@ window.webPanel = (() => {
       if (f.dataset.form==='item') await saveItem(f);
       if (f.dataset.form==='drive') { await post('config',{driveRoot:control('driveRoot').value}); await load(); }
       if (f.dataset.form==='site') await saveStyle(f);
+      if (f.dataset.form==='receipt') await saveReceipt(f);
       if (f.dataset.form==='invoice') await exportBill(f);
     });
   });
-  return {open() { editing=''; return perform(null,load); }};
+  return {open() {
+    if (dirty || busy) return;
+    editing='';
+    if(!state.config) root.innerHTML='<div class="card" role="status">Đang mở quản trị website…</div>';
+    return perform(null,()=>load());
+  }};
 })();
