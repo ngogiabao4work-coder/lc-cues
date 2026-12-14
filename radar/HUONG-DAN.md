@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.4.2 – Giữ cấu hình Hostinger khi tự đăng
+
+- Mỗi lần tạo bản web, Radar kèm cấu hình `.htaccess` đang dùng trên lccues.com. Trình duyệt kiểm tra lại giá và thông số khi tải trang. Không cần chép file này bằng tay.
+
 ## v5.4.1 – Ngừng đăng Firebase
 
 - Từ bản này, chỉ dùng **Web → Đăng web** cho lccues.com. Máy còn lưu cài đặt Catalog cũ cũng không đăng Firebase. Radar không đụng vào hai site cũ trên máy chủ.

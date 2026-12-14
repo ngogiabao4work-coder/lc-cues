@@ -1,1 +1,2 @@
 /radar/*.bat text eol=crlf
+/radar/src/web/hostinger.htaccess text eol=lf
