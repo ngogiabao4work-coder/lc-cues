@@ -8,6 +8,21 @@
 const fs = require('fs');
 const path = require('path');
 const M = require('./match');
+const { Worker } = require('node:worker_threads');
+
+function readFolders(root) {
+  return new Promise((resolve, reject) => {
+    const reader = new Worker(path.join(__dirname, 'drive-reader.js'), { workerData: root });
+    let result, failure;
+    reader.once('message', folders => { result = folders; });
+    reader.once('error', error => { failure = error; });
+    reader.once('exit', code => {
+      if (failure) reject(failure);
+      else if (code || !Array.isArray(result)) reject(new Error('Lượt đọc Drive kết thúc trước khi có kết quả'));
+      else resolve(result);
+    });
+  });
+}
 
 const ROOTS = { kho: 'Kho', ban: 'Đã Bán' };
 const PHOTO = /\.(jpe?g|png|webp)$/i, HEIC = /\.hei[cf]$/i;
@@ -212,7 +227,7 @@ class DriveLink {
     x.exec(`CREATE TABLE IF NOT EXISTS drivedirs (dir TEXT PRIMARY KEY, name TEXT, cat TEXT, catName TEXT, place TEXT, photos TEXT DEFAULT '[]', heic INTEGER DEFAULT 0, videos INTEGER DEFAULT 0, mtime INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS itemdir (itemId TEXT PRIMARY KEY, dir TEXT DEFAULT '', manual INTEGER DEFAULT 0, score REAL DEFAULT 0, shared INTEGER DEFAULT 0, t INTEGER DEFAULT 0);
       CREATE INDEX IF NOT EXISTS itemdir_dir ON itemdir(dir);`);
-    this.err = ''; this.busy = false;
+    this.err = ''; this.busy = false; this.scanRevision = 0;
   }
   root() { const root = this.db.getSettings().driveRoot; return typeof root === 'string' ? root.trim() : ''; }
   folders() { return this.x.prepare('SELECT * FROM drivedirs').all().map(r => ({ ...r, where: r.place, photos: JSON.parse(r.photos || '[]') })); }
@@ -244,10 +259,12 @@ class DriveLink {
     return manual;
   }
   /* quét lại thư mục + nối lại (giữ nối tay). Lỗi (Drive chưa chạy…) thì giữ kết quả cũ */
-  sync() {
-    if (this.busy) return null; this.busy = true;
+  sync(snapshot) {
+    if (this.busy) return null;
+    this.busy = true;
+    this.scanRevision++;
     try {
-      const fl = scan(this.root()); const x = this.x;
+      const fl = snapshot ?? scan(this.root()), x = this.x;
       x.exec('BEGIN');
       try {
         const manual = this.followMovedFolders(fl, this.manual());
@@ -479,4 +496,4 @@ class DriveLink {
   photosOf(itemId) { const r = this.x.prepare('SELECT d.dir, d.photos FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId); return r ? { dir: r.dir, photos: JSON.parse(r.photos || '[]') } : { dir: '', photos: [] }; }
 }
 
-module.exports = { DriveLink, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, ROOTS };
+module.exports = { DriveLink, readFolders, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, ROOTS };

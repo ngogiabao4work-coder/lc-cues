@@ -151,6 +151,10 @@ const version=(url,v)=>url+(url.includes('?')?'&':'?')+'v='+v;
 test('bốn route trả same đúng bộ lọc và tải lại sau thay đổi SQLite',async t=>{
   const {request,modify}=await startApp(t);
   const a=await Promise.all(versioned.map(u=>request(u)));
+  const state=a[2];
+  assert.deepEqual(await request('/api/post/badges'),{
+    newBuyers:state.newBuyers, busy:state.accs.some(account=>account.busy)
+  });
   for(let i=0;i<versioned.length;i++){
     assert.ok(Number.isSafeInteger(a[i].v),versioned[i]);
     assert.deepEqual(await request(version(versioned[i],a[i].v)),{same:true,v:a[i].v});
@@ -184,4 +188,25 @@ test('hai lượt bấm Xếp lại liên tiếp đều tạo phiên ngay',async
   await request('/api/post/replan',{});
   const second=ids();
   assert.ok(second.length>0&&!second.some(id=>first.includes(id)));
+});
+
+test('Số trên menu khớp danh sách bình luận, bỏ bài đã xử lý và giữ trần 5.000',()=>{
+  const db=new DB(':memory:');
+  try {
+    const now=Date.now();
+    db.db.prepare('INSERT INTO posts(id,text,capturedAt,status) VALUES(?,?,?,?)').run('p','Mẫu',now,'');
+    const add=db.db.prepare('INSERT INTO comments(id,postId,kind,capturedAt,status) VALUES(?,?,?,?,?)');
+    add.run('1','p','MUA',now,'');
+    add.run('2','p','MUA',now,'xong');
+    add.run('3','p','MUA',now-4*86400e3,'');
+    add.run('4','p','KHAC',now,'');
+    const count=()=>db.commentQuery({totalOnly:true}).total;
+    assert.equal(count(),db.commentQuery().total);
+    assert.equal(count(),1);
+    db.db.exec("UPDATE posts SET status='xong'");
+    assert.equal(count(),0);
+    db.db.exec("UPDATE posts SET status=''");
+    for(let i=5;i<=5010;i++) add.run(String(i),'p','MUA',now,'');
+    assert.equal(count(),5000);
+  } finally {db.db.close();}
 });

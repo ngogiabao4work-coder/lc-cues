@@ -902,12 +902,17 @@ class DB {
     return { added };
   }
   // days: theo lúc app lấy bình luận · kind: MUA / THO / KHAC / '' (MUA+THO+KHAC, không có UP) · status: new / tiemnang / xoa
-  commentQuery({ kind = 'MUA', days = 3, region = '', status = 'new', q = '', limit = 300 } = {}) {
+  commentQuery({ kind = 'MUA', days = 3, region = '', status = 'new', q = '', limit = 300, totalOnly = false } = {}) {
     const w = [`c.kind != 'UP'`], a = [];
     if (kind) { w.push('c.kind = ?'); a.push(kind); }
     if (days > 0) { w.push('c.capturedAt > ?'); a.push(Date.now() - days * 86400e3); }
     if (region) { w.push('p.region = ?'); a.push(region); }
     if (status === 'new') w.push(`COALESCE(c.status, '') = '' AND COALESCE(p.status, '') NOT IN ('xoa', 'xong')`); else if (status) { w.push('c.status = ?'); a.push(status); }
+    // Huy hiệu chỉ cần số lượng. Giữ trần 5.000 và cùng điều kiện lọc với danh sách.
+    if (totalOnly && !q) {
+      return this.db.prepare('SELECT COUNT(*) total FROM (SELECT 1 FROM comments c JOIN posts p ON p.id=c.postId WHERE ' +
+        w.join(' AND ') + ' LIMIT 5000)').get(...a);
+    }
     const rows = this.db.prepare(`SELECT c.*, p.link, p.product, p.text pText, p.groupName, p.region, p.author pAuthor, p.intent pIntent, p.price, p.postedApprox, p.capturedAt pAt
       FROM comments c JOIN posts p ON p.id = c.postId WHERE ${w.join(' AND ')} ORDER BY c.capturedAt DESC LIMIT 5000`).all(...a);
     const qq = C.strip(q || '');
