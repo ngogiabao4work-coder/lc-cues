@@ -48,7 +48,6 @@ try {
 } catch (e) { console.error('[LC Radar] dọn caption', e.message); }
 const { SalesStore, STAGES } = require('./src/sales');
 const { InventorySync } = require('./src/inventory-sync');
-const { CatalogScheduler } = require('./src/catalog/scheduler');
 const { SaleCheck } = require('./src/sale-check');
 const { notionId } = require('./src/match');
 const sales = new SalesStore(db, drive);
@@ -64,10 +63,8 @@ const inventory = new InventorySync(db, drive, { sales, afterUndo(order) {
   if (order.recordKey) inventory.refreshDrive(false);
   poster.markReplan();
 }, afterNotion() {
-  catalog.poke('notion');
   queueSaleCheck();
 }, afterDrive(fromWatcher) {
-  catalog.poke(fromWatcher ? 'photo' : 'drive');
   revisions.observeDrive();
   db.invalidateItemCache();
   for (const j of poster.store.jobs()) {
@@ -77,8 +74,6 @@ const inventory = new InventorySync(db, drive, { sales, afterUndo(order) {
   }
   queueSaleCheck();
 } });
-const catalog = new CatalogScheduler({ db, dataDir: DATA_DIR,
-  ready: s => !!inventory.writableScope(s) && !inventory.notions.error && !!drive.root() && !drive.err });
 const saleCheck = new SaleCheck({ db, inventory });
 let checkingSales = false, recheckSales = false;
 function queueSaleCheck(force = false) {
@@ -150,7 +145,6 @@ let shuttingDown = false;
 async function shutdown(why, code = 0) {   // v4.3.34: code 75 = khởi động lại (file .bat tự chạy lại)
   if (shuttingDown) return; shuttingDown = true;
   web.stop();
-  catalog.stop();
   inventory.stop();
   timing.close();
   try { db.log('info', 'Tắt app (' + why + ')'); } catch { }
@@ -555,7 +549,6 @@ const routes = {
     poster.markReplan(); return { ok: true, made, missLists: [...missLists] }; },
   'GET /api/status': (_, u) => {
     const status = { version: VERSION, scanner: scanner.status, counts: countsCached(), ai, settings: publicSettings(), logs: db.logs(40), lag: timing.status(), saleCheckCount: saleCheck.count(), saleCheckRunning: checkingSales, saleCheckWarn: saleCheck.warn };
-    status.catalogVersion = catalog.version;
     if (u.searchParams.get('view') === 'control') {
       status.posting = poster.activity();
       status.inventory = inventory.status();
@@ -587,11 +580,8 @@ const routes = {
   'GET /api/authors': () => db.authorsOverview(),
   'POST /api/authors': body => { db.setAuthor(body.akey, body.list || '', body.name || '', body.reason || ''); return { ok: true }; },
   'GET /api/settings': () => publicSettings(),
-  'GET /api/catalog/status': () => catalog.status(),
-  'POST /api/catalog/run': () => {
-    catalog.run(true);
-    return catalog.status();
-  },
+  'GET /api/catalog/status': () => ({enabled:false, running:false, retired:true, nextAt:0}),
+  'POST /api/catalog/run': () => { throw Object.assign(Error('Đã ngừng Catalog. Mở tab Web.'), {http:410}); },
   'POST /api/settings': body => { saveSettings(body); return publicSettings(); },
   'GET /api/dict': () => db.getDict(),
   'POST /api/dict': body => {
@@ -666,16 +656,6 @@ function saveSettings(b) {
   const old = db.getSettings();
   if ('notionDb' in s) s.notionDb = String(s.notionDb || '').trim() ? notionId(s.notionDb) : '';
   if ('notionSource' in s) s.notionSource = String(s.notionSource || '').trim() ? notionId(s.notionSource) : '';
-  for (const k of ['catalogLastError', 'catalogLastDeploy', 'catalogLastHash', 'catalogLastSite', 'catalogPending', 'catalogLastCheck']) delete s[k];
-  if ('catalogOn' in s && typeof s.catalogOn !== 'boolean') throw new Error('Trạng thái Catalog không hợp lệ');
-  if ('catalogDb' in s) s.catalogDb = notionId(s.catalogDb);
-  if ('catalogSite' in s) {
-    s.catalogSite = typeof s.catalogSite === 'string' ? s.catalogSite.trim().toLowerCase() : '';
-    if (!/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/.test(s.catalogSite)) throw new Error('Chỉ nhập tên site Firebase, ví dụ lccues');
-  }
-  for (const k of ['catalogDelayMin', 'catalogMarkup', 'catalogRound']) {
-    if (k in s && (!Number.isFinite(s[k]) || s[k] < 0 || (k !== 'catalogMarkup' && !s[k]))) throw new Error('Cài đặt Catalog không hợp lệ');
-  }
   for (const k of ['notionSyncedKey', 'notionSyncedSource', 'notionSyncAt', 'notionIncomplete', 'notionCustomerSource', 'notionCustomerDb', 'saleCheckBaselineAt']) delete s[k];
   for (const k of ['speed', 'maxPostsPerSource', 'maxMinutesPerSource', 'groupsPerRound', 'restMinMinutes', 'restMaxMinutes', 'repeatEveryMinutes', 'daysBack', 'dupThreshold', 'aiMinConfidence', 'aiDelaySeconds', 'dealerMin', 'dealerDays', 'reviewBelow', 'homeMinutes', 'mktMinBan', 'commentPerHour', 'commentDays', 'commentBatch', 'cleanDays', 'junkDays', 'matchDays'])
     if (k in s) s[k] = Math.max(0, Number(s[k]) || 0);
@@ -683,7 +663,6 @@ function saveSettings(b) {
   if ('dupThreshold' in s) s.dupThreshold = Math.min(1, Math.max(0.1, s.dupThreshold));
   if (typeof s.ownAuthors === 'string') s.ownAuthors = s.ownAuthors.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
   db.saveSettings(s);
-  catalog.configure(old);
   if (['notionDb', 'notionSource', 'notionToken'].some(k => Object.hasOwn(s, k) && s[k] !== old[k])) {
     saleCheck.disconnect();
     inventory.configChanged();
@@ -768,7 +747,6 @@ server.once('listening', () => {
   if (!process.env.LCR_NO_OPEN && process.platform === 'win32') require('child_process').exec(`start "" http://localhost:${PORT}`);
   poster.recoverInterrupted();
   web.start();
-  catalog.start();
   inventory.start();
   saleCheck.scan();
   console.log(`\n  LC Radar đang chạy → mở http://localhost:${PORT}\n  (Đóng cửa sổ này là tắt app)\n`);

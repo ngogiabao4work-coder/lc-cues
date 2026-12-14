@@ -86,12 +86,13 @@ test('Đọc đủ trang, đúng tên cột tiếng Việt, bỏ dữ liệu ri�
   assert.equal(rows[1]['Giá bán'], null);
   assert.equal(rows[1]['Hãng'], '');
   assert.doesNotMatch(JSON.stringify(rows), /123456789/);
+  rows[0]['Giá bán'] = 1200000; // Giá Catalog cũ không được thay đổi giá lấy từ Kho.
   const { products } = buildCatalog({
     items: [{ ...item, stt: 87 }], catalogRows: rows, itemdir: [{ itemId: ITEM, dir: 'Kho' }],
     drivedirs: [{ dir: 'Kho', photos: ['a.jpg'] }],
   });
   assert.equal(products[0].name, 'Ngọn Revo');
-  assert.equal(products[0].webPrice, 11600000);
+  assert.equal(products[0].webPrice, 10900000);
   assert.deepEqual(mock.writes, []);
 });
 

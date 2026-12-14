@@ -7,12 +7,11 @@ where /q node || goto loi
 node -e "require('node:sqlite')" >nul 2>nul || goto loi
 echo Dang cai LC Radar (lan dau mat 1-2 phut)...
 node scripts\package-radar.js install || goto loi
-where /q firebase.cmd
+where /q hostinger.exe
 if errorlevel 1 (
-  echo De dang Catalog, cai Firebase CLI bang npm install -g firebase-tools@15.39.0 va chay firebase login.
+  echo De dang lccues.com, cai Hostinger CLI va chay hostinger auth login.
 ) else (
-  call firebase.cmd --version
-  if errorlevel 1 echo Firebase CLI can duoc kiem tra truoc khi dang Catalog.
+  hostinger.exe version
 )
 echo.
 echo Xong! Bam dup Chay-LC-Radar.bat de mo app.

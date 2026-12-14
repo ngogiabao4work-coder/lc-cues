@@ -1,3 +1,5 @@
+> **Lịch sử phiên bản 5.0.** Từ 5.4.1, đường đăng Firebase đã ngừng. Xem [hướng dẫn Web](../radar/HUONG-DAN.md). Giá web lấy từ Kho, mã hiện hành ở `radar/src/web/`. Không chạy lại các bước triển khai cũ bên dưới.
+
 # LC Cues Catalog thống nhất – Kế hoạch (cập nhật 13/12/2026)
 
 > Tài liệu giao việc cho AI lập trình (ChatGPT). Đọc hết trước khi code. Mục nào ghi "CHƯA CHỐT" thì hỏi Long, không tự quyết.

@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.4.1 – Ngừng đăng Firebase
+
+- Từ bản này, chỉ dùng **Web → Đăng web** cho lccues.com. Máy còn lưu cài đặt Catalog cũ cũng không đăng Firebase. Radar không đụng vào hai site cũ trên máy chủ.
+- Khi đã kiểm tra link trên lccues.com, anh tự chạy từng lệnh nếu muốn ngừng phục vụ hai site cũ.
+
+```powershell
+firebase hosting:disable --site lccues --project lc-cues
+firebase hosting:disable --site lc-cues-catalog --project lc-cues
+```
+
 ## v5.4.0 – Tab Web trong Radar
 
 - Mở **Web → Từ Drive**, kiểm tra thư mục ảnh và đồng bộ Kho. Nếu thiếu cột, bấm **Tạo cột Web còn thiếu** và xác nhận. Thư mục chưa nối có nút tạo dòng Kho.

@@ -78,10 +78,6 @@ const DEFAULT_SETTINGS = {
   postPausedUntil: {},     // acc → thời điểm hết tạm dừng (do FB cảnh báo)
   notionDb: '55b60619a61d4b0d881bc6dc157c05a2',   // v2.2: database "Kho gậy billiards của Long"
   notionSource: '', notionSyncedKey: '', notionSyncedSource: '', notionIncomplete: 0,
-  catalogOn: false, catalogDb: '4356cfbac6be81a2b235f868ab81d8d3', catalogSite: 'lccues',
-  catalogMarkup: 0.10, catalogRound: 100000, catalogDelayMin: 10,
-  catalogLastDeploy: 0, catalogLastError: '', catalogLastHash: '', catalogLastSite: '',
-  catalogPending: null, catalogLastCheck: null,
   notionCustomerSource: '', notionCustomerDb: '', saleCheckBaselineAt: 0, driveAutoCreate: true, driveAutoInit: 0, postKyguiPerDay: 10, postPeakFocus: true, captionCleanV1: 0, captionCleanBackup: {},
   matchDays: 7,
   skipModels: [],          // v2.4: Hàng không bán – [{ brand, model, label }] (model '' = cả hãng)
@@ -582,7 +578,7 @@ class DB {
   // ---- settings ----
   getSettings() {
     const s = { ...DEFAULT_SETTINGS };
-    for (const r of this.db.prepare('SELECT k, v FROM settings').all()) { try { s[r.k] = JSON.parse(r.v); } catch { } }
+    for (const r of this.db.prepare('SELECT k, v FROM settings').all()) { if (r.k.startsWith('catalog')) continue; try { s[r.k] = JSON.parse(r.v); } catch { } }
     return s;
   }
   saveSettings(obj) {
