@@ -9,7 +9,7 @@ echo Dang cai LC Radar (lan dau mat 1-2 phut)...
 node scripts\package-radar.js install || goto loi
 where /q firebase.cmd
 if errorlevel 1 (
-  echo De dang Catalog, cai Firebase CLI bang npm install -g firebase-tools va chay firebase login.
+  echo De dang Catalog, cai Firebase CLI bang npm install -g firebase-tools@15.39.0 va chay firebase login.
 ) else (
   call firebase.cmd --version
   if errorlevel 1 echo Firebase CLI can duoc kiem tra truoc khi dang Catalog.

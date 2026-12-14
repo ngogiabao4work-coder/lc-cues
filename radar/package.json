@@ -1,6 +1,6 @@
 {
   "name": "lc-radar",
-  "version": "5.0.7",
+  "version": "5.0.8",
   "private": true,
   "description": "LC Radar – gom bài nhóm Facebook, phân loại mua/bán cho LC Cues",
   "main": "server.js",
@@ -10,8 +10,8 @@
     "test:dangbai": "node test/test-v31-dangbai.js && node test/test-v43-doisoat.js"
   },
   "dependencies": {
-    "playwright-core": "1.64.1",
-    "sharp": "0.34.5"
+    "playwright-core": "1.66.0",
+    "sharp": "0.35.6"
   },
   "engines": { "node": "^22.13.0 || >=23.4.0" }
 }
