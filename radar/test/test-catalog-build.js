@@ -133,6 +133,7 @@ test('Lỗi một ảnh dùng ảnh hợp lệ tiếp theo, hết ảnh bỏ ri�
 
 test('Trang tĩnh thoát ký tự HTML, giữ giá để trống, sắp món mới trước và build lặp lại ổn định', async t => {
   const { args, read } = await fixture(t);
+  args.publishedAt = Date.parse('2026-12-14T02:36:00.000Z');
   args.products.push({ ...args.products[0], code: '090', updatedAt: 2000, webPrice: null,
     name: 'Mẫu <script>1</script>', joint: 'A" onclick="test', description: '<img src=x onerror="foo">' });
   await buildSite(args);
@@ -142,6 +143,8 @@ test('Trang tĩnh thoát ký tự HTML, giữ giá để trống, sắp món m�
   assert.doesNotMatch(home + detail, /<script>1| onclick="test|<img src=x/);
   assert.match(detail, /&lt;img/);
   assert.match(detail, /Liên hệ/);
+  const stamp = /<time id="catalog-release" datetime="2026-12-14T02:36:00\.000Z">Cập nhật lúc 09:36[^<]*<\/time>/;
+  for (const html of [home, detail, await read('p/K03/index.html')]) assert.match(html, stamp);
   await buildSite(args);
   assert.equal(await read('index.html'), home);
   assert.equal(await read('p/090/index.html'), detail);

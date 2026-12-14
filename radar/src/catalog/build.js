@@ -79,7 +79,8 @@ async function publishLocal(staging, target) {
 }
 
 // Truyền cả items của Kho (kể cả món bị bỏ) bên cạnh products và sold từ buildCatalog.
-async function buildSite({ products, sold, items, catalogRows, itemdir, drivedirs, settings = {}, dataDir = require('../db').DATA_DIR }) {
+async function buildSite({ products, sold, items, catalogRows, itemdir, drivedirs, settings = {},
+  dataDir = require('../db').DATA_DIR, publishedAt = Date.now() }) {
   if (!Array.isArray(items)) throw new Error('Cần danh sách Kho để kiểm tra an toàn Catalog');
   const prices = verifiedPrices({ items, catalogRows, itemdir, drivedirs, settings });
   const site = settings.catalogSite || 'lccues';
@@ -134,7 +135,7 @@ async function buildSite({ products, sold, items, catalogRows, itemdir, drivedir
     const product = publicProduct(item, photos, isSold || item.status === 'daban');
     (product.status === 'daban' ? catalog.sold : catalog.products).push(product);
     await fs.mkdir(path.join(staging, 'p', code), { recursive: true });
-    await write('p/' + code + '/index.html', productPage(product, base), productPage(forScan(product), base));
+    await write('p/' + code + '/index.html', productPage(product, base, publishedAt), productPage(forScan(product), base, publishedAt));
   }
 
   try {
@@ -149,7 +150,7 @@ async function buildSite({ products, sold, items, catalogRows, itemdir, drivedir
     }
     const checked = { products: catalog.products.map(forScan), sold: catalog.sold };
     await write('catalog.json', JSON.stringify(catalog), JSON.stringify(checked));
-    await write('index.html', homePage(catalog, base), homePage(checked, base));
+    await write('index.html', homePage(catalog, base, publishedAt), homePage(checked, base, publishedAt));
     await write('404.html', notFoundPage());
     await scanSite(staging, items, verifiedFiles);
     await publishLocal(staging, siteDir);

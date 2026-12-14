@@ -12,6 +12,7 @@ const buildSite = input => require('./build').buildSite(input);
 const MINUTE = 60_000;
 const POLL = 30 * MINUTE;
 const COOLDOWN = 10 * MINUTE;
+const WARNING_DELAY = 24 * 60 * MINUTE;
 const CONFIG = ['catalogOn', 'catalogDb', 'catalogSite', 'catalogMarkup', 'catalogRound',
   'catalogDelayMin', 'notionToken', 'notionDb', 'notionSource', 'driveRoot'];
 
@@ -116,8 +117,11 @@ class CatalogScheduler {
 
   status() {
     const s = this.db.getSettings();
+    const warningAt = s.catalogPending?.site === s.catalogSite ? s.catalogPending.since + WARNING_DELAY : 0;
     return {
       enabled: s.catalogOn, running: !!this.running, nextAt: this.nextAt, lastRun: this.lastRun,
+      lastCheck: s.catalogLastCheck?.site === s.catalogSite ? s.catalogLastCheck.at : 0,
+      warningAt, overdue: warningAt > 0 && Date.now() >= warningAt,
       lastDeploy: s.catalogLastDeploy, lastError: s.catalogLastError, result: this.result,
       site: s.catalogSite, lastSite: s.catalogLastSite, skipped: this.skipped, version: this.version,
     };
@@ -185,10 +189,16 @@ class CatalogScheduler {
       for (const w of built.skipped) this.skipped.push({ name: w.code, reason: w.reason });
 
       message = 'Không đăng được Catalog. Kiểm tra cấu hình Firebase Hosting.';
-      const { deployed, hash } = await this.deploy({ siteDir: built.siteDir, settings, signal });
+      const { deployed, hash } = await this.deploy({ siteDir: built.siteDir, settings, signal, onChange: () => {
+        // Giữ mốc phát hiện đầu tiên qua các lần thử lại và khởi động lại.
+        if (settings.catalogPending?.site !== catalogSite) {
+          this.db.saveSettings({ catalogPending: { site: catalogSite, since: Date.now() } });
+        }
+      } });
       signal.throwIfAborted();
-      const update = { catalogLastError: '' };
-      if (deployed) Object.assign(update, { catalogLastHash: hash, catalogLastDeploy: Date.now(), catalogLastSite: catalogSite });
+      const now = Date.now();
+      const update = { catalogLastError: '', catalogPending: null, catalogLastCheck: { site: catalogSite, at: now } };
+      if (deployed) Object.assign(update, { catalogLastHash: hash, catalogLastDeploy: now, catalogLastSite: catalogSite });
       this.db.saveSettings(update);
       this.result = deployed ? 'deployed' : 'unchanged';
     } catch (error) {

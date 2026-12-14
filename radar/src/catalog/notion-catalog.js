@@ -52,7 +52,11 @@ async function* pages({ sourceId, call }, filter) {
       throw new Error('Notion trả về danh sách Catalog không đầy đủ');
     }
     for (const page of result.results) {
-      if (!page.archived && !page.in_trash) yield page;
+      if (!page.archived && !page.in_trash) {
+        // Cột có thể bị đổi sau khi Radar đã đọc cấu trúc của database.
+        requireNotionColumns(page.properties, COLUMNS, 'Catalog');
+        yield page;
+      }
     }
     if (!result.has_more) return;
     cursors.add(result.next_cursor);

@@ -201,12 +201,12 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 4. Site `lc-cues` (web lịch đăng cũ, không xoá được vì là site mặc định): deploy một trang chuyển hướng sang web catalog mới. Xoá site `lc-cues-catalog` bằng `firebase hosting:sites:delete lc-cues-catalog`.
 5. Tên miền riêng (CHƯA CHỐT, ví dụ `lccues.com`): mua xong thì thêm trong Firebase Console → Hosting → Add custom domain, trỏ DNS theo hướng dẫn, cập nhật `og:url`.
 
-## Bước 10 – Bảo trì (kế hoạch)
-- Chân trang web ghi "Cập nhật lúc …" để Long nhìn là biết đồng bộ còn chạy.
-- Radar cảnh báo nếu quá 24 giờ chưa deploy thành công trong khi có thay đổi.
-- Theo dõi hạn mức Firebase Hosting gói miễn phí (10 GB lưu trữ, 10 GB tải/tháng); ảnh WebP nhỏ nên dư nhiều. Xoá bản release cũ trên Firebase mỗi 3 tháng nếu gần chạm hạn mức.
-- Hằng tháng: `npm outdated`, cập nhật `sharp`, `playwright-core`, `firebase-tools` qua PR riêng, CI phải xanh.
-- Notion đổi tên cột → Radar báo "không đọc được cột X" thay vì im lặng bỏ món.
+## Bước 10 – Bảo trì
+- Chân trang web ghi giờ tạo bản đã đăng theo giờ Việt Nam. Radar ghi riêng giờ kiểm tra thành công, kể cả khi web không đổi.
+- Radar cảnh báo sau 24 giờ kể từ khi phát hiện nội dung web mới mà chưa đăng được. Cảnh báo biến mất khi đăng thành công hoặc kiểm tra thấy web đã khớp.
+- Trong Firebase Console, mở **Hosting → Usage** để xem dung lượng và lưu lượng truyền của cả dự án. Gói miễn phí có 10 GB lưu trữ và 10 GB truyền dữ liệu mỗi tháng. Mỗi quý, kiểm tra các bản cũ. Nếu gần hạn mức lưu trữ, giữ bản đang chạy và bản dự phòng để quay lại trước khi dọn bản cũ. Xem [hạn mức Firebase Hosting](https://firebase.google.com/docs/hosting/usage-quotas-pricing) và [cách quản lý bản đã đăng](https://firebase.google.com/docs/hosting/manage-hosting-resources).
+- Hằng tháng, trong `radar/` chạy `npm outdated` để rà `sharp` và `playwright-core`. So `firebase --version` với `npm view firebase-tools version` vì CLI được cài toàn cục. Đưa cập nhật thư viện qua PR riêng và đợi CI xanh. Kiểm tra CLI với bản xem thử trước khi dùng cho site chính.
+- Khi Notion đổi tên hoặc kiểu cột, Radar báo tên cột cần sửa và giữ bản web đang phục vụ.
 
 ## Ràng buộc chung
 - Không bao giờ đưa giá thu, tên khách hay ghi chú nội bộ lên web. Web chỉ đọc database Catalog và trạng thái Còn hàng/Đã bán.

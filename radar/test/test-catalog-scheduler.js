@@ -176,11 +176,55 @@ test('Mỗi 30 phút đọc lại Catalog sau khoảng chờ, giữ mốc deploy
   assert.equal(calls.filter(c => c === 'fetch').length, 2);
   assert.equal(scheduler.status().result, 'unchanged');
   assert.equal(settings.catalogLastDeploy, last);
+  assert.equal(scheduler.status().lastCheck, Date.now());
+  assert.equal(scheduler.status().warningAt, 0);
+});
+
+test('Cảnh báo khi thay đổi chờ đăng đủ 24 giờ, giữ mốc qua lỗi và gỡ khi nội dung trở về bản đang đăng', async t => {
+  const host = await hosting(t);
+  let failed = false;
+  const { scheduler, tick, settings } = fixture(t, {
+    build: async () => ({ siteDir: host.siteDir, skipped: [] }),
+    deploy: args => deployCatalog({ ...args, cwd: host.cwd, execute: async () => {
+      if (failed) throw new Error('Firebase giả lập');
+    } }),
+  }, false);
+  await scheduler.run();
+  const last = settings.catalogLastDeploy;
+  tick(10 * minute);
+  const file = path.join(host.siteDir, 'index.html');
+  const original = await fs.readFile(file);
+  await fs.writeFile(file, 'Mẫu đã đổi');
+  failed = true;
+  await scheduler.run();
+  const since = Date.now();
+  const deadline = since + 24 * 60 * minute;
+  assert.deepEqual(settings.catalogPending, { site, since });
+  assert.equal(scheduler.status().warningAt, deadline);
+  assert.equal(scheduler.status().lastCheck, last);
+  tick(deadline - since - 1);
+  await scheduler.run();
+  assert.equal(scheduler.status().overdue, false);
+  assert.equal(scheduler.status().warningAt, deadline);
+  tick(1);
+  assert.equal(scheduler.status().overdue, true);
+  const restarted = new CatalogScheduler({ db: scheduler.db });
+  assert.equal(restarted.status().overdue, true);
+  settings.catalogSite = 'khac';
+  assert.equal(restarted.status().overdue, false);
+  settings.catalogSite = site;
+  await fs.writeFile(file, original);
+  await scheduler.run();
+  assert.equal(scheduler.status().result, 'unchanged');
+  assert.equal(scheduler.status().overdue, false);
+  assert.equal(settings.catalogPending, null);
+  assert.equal(settings.catalogLastDeploy, last);
 });
 
 test('Lỗi không làm mất lần đăng thành công, không lộ khóa, đúng 30 phút mới thử lại', async t => {
   let attempts = 0;
-  const { scheduler, tick, settings } = fixture(t, { deploy: async () => {
+  const { scheduler, tick, settings } = fixture(t, { deploy: async ({ onChange }) => {
+    onChange();
     if (++attempts === 1) throw new Error('khóa giả');
     return { deployed: true, hash: 'mới' };
   } });
@@ -198,6 +242,20 @@ test('Lỗi không làm mất lần đăng thành công, không lộ khóa, đú
   assert.equal(attempts, 2);
   assert.equal(settings.catalogLastError, '');
   assert.equal(settings.catalogLastHash, 'mới');
+  assert.equal(settings.catalogPending, null);
+});
+
+test('Radar hiện tên cột Catalog bị đổi và giữ bản đã đăng', async t => {
+  const { scheduler, calls, settings } = fixture(t, { fetchRows: async () => {
+    require('../src/match').requireNotionColumns({ 'Ren mới': { type: 'select' } }, { Ren: 'select' }, 'Catalog');
+  } }, false);
+  settings.catalogLastDeploy = Date.now() - 10 * minute;
+  settings.catalogLastHash = 'đang chạy';
+  await scheduler.run();
+  assert.match(scheduler.status().lastError, /Catalog thiếu cột Ren/);
+  assert.deepEqual(calls, ['ensure']);
+  assert.equal(settings.catalogLastHash, 'đang chạy');
+  assert.equal(scheduler.status().warningAt, 0);
 });
 
 test('Tắt tự động trong khi chờ Notion ngăn bước ghi tiếp, không có lượt chạy ngầm mới', async t => {
@@ -234,16 +292,19 @@ test('Ghép Kho, tạo WebP, đăng thử rồi quét lại Kho không làm đ�
   x.exec("INSERT INTO items VALUES('b','Mẫu B','Còn hàng',88,NULL,11600000,1)");
   await scheduler.run();
   assert.equal(scheduler.status().result, 'deployed', settings.catalogLastError);
+  const originalHash = settings.catalogLastHash;
   const read = async () => JSON.parse(await fs.readFile(path.join(host.siteDir, 'catalog.json'), 'utf8'));
   assert.equal((await read()).products[0].webPrice, 11600000);
   tick(10 * minute);
   x.exec('UPDATE items SET updatedAt = 1800000600000');
   await scheduler.run();
   assert.equal(scheduler.status().result, 'unchanged');
+  assert.equal(settings.catalogLastHash, originalHash);
   assert.equal(host.calls.length, 1);
   x.exec("UPDATE items SET status = 'Đã bán'");
   await scheduler.run();
   assert.equal(host.calls.length, 2);
+  assert.notEqual(settings.catalogLastHash, originalHash);
   assert.equal(Object.hasOwn((await read()).sold[0], 'webPrice'), false);
   tick(10 * minute);
   row.description = '123456789';
@@ -289,9 +350,12 @@ test('API Catalog dùng cấu hình riêng và không làm dừng Radar khi chư
   const initial = await api('catalog/status');
   assert.equal(initial.enabled, false);
   assert.equal(initial.site, 'lccues');
-  const saved = await api('settings', { catalogSite: site, catalogOn: true, catalogLastDeploy: 99, catalogLastHash: 'sai' });
+  const saved = await api('settings', { catalogSite: site, catalogOn: true, catalogLastDeploy: 99, catalogLastHash: 'sai',
+    catalogPending: { site, since: 99 }, catalogLastCheck: { site, at: 99 } });
   assert.equal(saved.catalogLastDeploy, 0);
   assert.equal(saved.catalogLastHash, '');
+  assert.equal(saved.catalogPending, null);
+  assert.equal(saved.catalogLastCheck, null);
   assert.equal(saved.catalogDelayMin, 10);
   const pending = await api('catalog/status');
   assert.ok(pending.nextAt > Date.now());

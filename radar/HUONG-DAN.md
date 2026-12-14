@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.7 – Theo dõi cập nhật Catalog
+
+- Radar hiện lần kiểm tra thành công gần nhất. Dòng **Cập nhật lúc** dưới chân web ghi thời điểm tạo bản đã đăng và chỉ đổi khi có bản mới lên Firebase.
+- Trong **Đăng bài** và **Cài đặt → Catalog**, Radar báo khi đã phát hiện bản web mới mà chờ đăng từ 24 giờ trở lên. Xem lỗi gần nhất hoặc dùng **Cập nhật web ngay** để thử lại.
+- Nếu Radar báo thiếu cột Catalog, kiểm tra tên và kiểu cột trên Notion rồi chạy lại. Bản đang phục vụ vẫn mở được trong lúc sửa.
+
 ## v5.0.6 – Cài và cập nhật từ GitHub
 
 - Trong bản clone, bấm **Cai-dat.bat** để cài đúng thư viện theo lockfile và kiểm tra Firebase CLI. Mở app bằng **Chay-LC-Radar.bat**.

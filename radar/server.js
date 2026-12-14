@@ -656,7 +656,7 @@ function saveSettings(b) {
   const old = db.getSettings();
   if ('notionDb' in s) s.notionDb = String(s.notionDb || '').trim() ? notionId(s.notionDb) : '';
   if ('notionSource' in s) s.notionSource = String(s.notionSource || '').trim() ? notionId(s.notionSource) : '';
-  for (const k of ['catalogLastError', 'catalogLastDeploy', 'catalogLastHash', 'catalogLastSite']) delete s[k];
+  for (const k of ['catalogLastError', 'catalogLastDeploy', 'catalogLastHash', 'catalogLastSite', 'catalogPending', 'catalogLastCheck']) delete s[k];
   if ('catalogOn' in s && typeof s.catalogOn !== 'boolean') throw new Error('Trạng thái Catalog không hợp lệ');
   if ('catalogDb' in s) s.catalogDb = notionId(s.catalogDb);
   if ('catalogSite' in s) {
