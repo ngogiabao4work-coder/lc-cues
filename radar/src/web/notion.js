@@ -1,0 +1,129 @@
+'use strict';
+const M = require('../match');
+const { labels, specs } = require('./validate');
+const { facebookProfile } = require('../../public/sale-input');
+
+const aliases = {
+  type:['Loại gậy'], brand:['Thương hiệu'], joint:['Loại ren'], condition:['Tình trạng (%)'],
+  tipMm:['Size ngọn (mm)','Đường kính tẩy'], spa:['Spa','Đã qua spa'], size:['Kích cỡ bao'],
+  price:['Giá bán đề xuất'], name:['Tên']
+};
+const fields = { ...labels, price:'Giá bán đề xuất', name:'Tên' };
+function column(properties, key) {
+  const names = [fields[key], ...(aliases[key] || [])];
+  return Object.keys(properties).find(k => names.includes(k.trim()));
+}
+function readSpecs(page) {
+  const p = page.properties || {}, out = {};
+  for (const k of Object.keys(labels)) {
+    const x = p[column(p,k)];
+    if (!x) continue;
+    let v = x[x.type];
+    if (x.type === 'rich_text') v = v.map(t => t.plain_text).join('');
+    if (x.type === 'select' || x.type === 'status') v = v?.name;
+    if (k === 'spa' && typeof v === 'string') v = /^(đã qua spa|đã spa)$/i.test(v) ? true : /^(chưa qua spa|chưa spa)$/i.test(v) ? false : null;
+    if (['condition','tipMm'].includes(k) && typeof v === 'string') v = Number(v.replace('%','').replace(',','.'));
+    if (k === 'condition' && v > 0 && v < 1) v = Math.round(v * 100);
+    out[k] = v;
+  }
+  return { ...specs(out), updatedAt: Date.parse(page.last_edited_time) || 0 };
+}
+const rich = content => content ? [{type:'text',text:{content}}] : [];
+function property(col, value) {
+  switch (col.type) {
+    case 'title': return { title: rich(value) };
+    case 'rich_text': return { rich_text: rich(String(value ?? '')) };
+    case 'number': return { number: value == null ? null : col.number?.format === 'percent' ? value / 100 : value };
+    case 'checkbox': return { checkbox: !!value };
+    case 'select': case 'status': return { [col.type]:value ? {name:value} : null };
+    default: throw Error('Kiểu cột Notion chưa hỗ trợ');
+  }
+}
+function patchFor(schema, patch) {
+  const result = {}, values = specs(patch);
+  for (const key of Object.keys(patch)) {
+    if (!Object.hasOwn(fields,key)) throw Error('Ô không được phép sửa');
+    const name = column(schema,key);
+    if (!name) throw Error('Kho thiếu cột ' + fields[key] + '. Tạo cột Web rồi thử lại.');
+    const col = schema[name];
+    let v = values[key];
+    if (key === 'price') {
+      v = patch.price;
+      if (!Number.isSafeInteger(v) || v <= 0 || v > 1e9 || col.type !== 'number') throw Error('Kiểm tra giá bán đề xuất');
+    }
+    if (key === 'name' && !(v = String(patch.name || '').trim().slice(0,160))) throw Error('Nhập tên cây');
+    if (v == null && patch[key] != null && patch[key] !== '') throw Error('Giá trị không hợp lệ cho ' + fields[key]);
+    if (key === 'full' && col.type !== 'checkbox') throw Error('Cột Full cây cần kiểu checkbox');
+    if (key === 'spa' && col.type !== 'checkbox' && v != null) v = v ? 'Đã qua spa' : 'Chưa qua spa';
+    result[name] = property(col, v);
+  }
+  return result;
+}
+
+function connection(db, inventory, request = M.notionRequestPaced) {
+  const cfg = db.getSettings(), scope = inventory.writableScope(cfg);
+  if (!scope || inventory.notions?.error) throw Error('Đồng bộ Kho Notion thành công trước khi ghi');
+  const source = M.notionId(cfg.notionSyncedSource), api = '/v1/data_sources/' + source;
+  const call = (path, method = 'GET', body) => {
+    if (inventory.writableScope() !== scope || db.getSettings().notionToken !== cfg.notionToken) throw Error('Nguồn Kho vừa đổi');
+    return request(cfg.notionToken, path, method, body);
+  };
+  const customerApi = () => '/v1/data_sources/' + M.notionId(cfg.notionCustomerSource);
+  const priceKey = cols => Object.keys(cols).find(k => ['Giá chốt LC','Giá bán','Giá Bán'].includes(k.trim()) && cols[k].type === 'number');
+  const parent = data_source_id => ({ type:'data_source_id', data_source_id });
+  return {
+    async prepare() {
+      const cols = (await call(api)).properties, add = {};
+      for (const [key,name] of Object.entries(labels)) {
+        if (column(cols,key)) continue;
+        const type = ['condition','tipMm'].includes(key) ? 'number' : key === 'full' ? 'checkbox' : 'rich_text';
+        add[name] = { [type]:{} };
+      }
+      if (Object.keys(add).length) await call(api,'PATCH',{properties:add});
+      const customers = (await call(customerApi())).properties;
+      if (!priceKey(customers)) {
+        if (customers['Giá chốt LC']) throw Error('Cột Giá chốt LC trong CSKH cần kiểu số');
+        await call(customerApi(),'PATCH',{properties:{'Giá chốt LC':{number:{}}}});
+        add['Giá chốt LC'] = true;
+      }
+      return Object.keys(add);
+    },
+    async save(id, patch, expected) {
+      const url = '/v1/pages/' + M.notionId(id);
+      const current = await call(url);
+      if (current.archived || current.in_trash || M.notionId(current.parent?.data_source_id) !== source) throw Error('Món không còn thuộc Kho');
+      if (expected && Date.parse(current.last_edited_time) !== expected) throw Error('Món vừa đổi trên Notion, tải lại trước khi lưu');
+      const properties = patchFor((await call(api)).properties, patch);
+      await call(url,'PATCH',{properties});
+      inventory.notionWrites++;
+    },
+    async create(folder) {
+      const cols = (await call(api)).properties, name = require('../drive').stripNum(folder.name).trim();
+      const dup = await call(api+'/query','POST',{filter:{property:'Tên',title:{equals:name}},page_size:1});
+      if (dup.results.length) throw Error('Kho đã có tên này, kiểm tra nối ảnh');
+      const properties = patchFor(cols, folder.type ? {name, type:folder.type} : {name});
+      properties['Trạng Thái'] = property(cols['Trạng Thái'], 'Còn hàng');
+      const page = await call('/v1/pages','POST',{parent:parent(source), properties});
+      inventory.notionWrites++;
+      return M.notionId(page.id);
+    },
+    async customer(sale) {
+      const url = customerApi(), cols = (await call(url)).properties, key = priceKey(cols);
+      if (!key) throw Error('CSKH thiếu cột giá kiểu số. Bấm Tạo cột Web trước.');
+      const link = facebookProfile(sale.facebookLink)?.url;
+      if (!link) throw Error('Nhập link Facebook khách để ghi CSKH');
+      const query = await call(url+'/query','POST',{filter:{property:'Facebook',url:{equals:link}},page_size:2});
+      if (query.results.length > 1 || query.has_more) throw Error('Trùng link Facebook trong CSKH, kiểm tra lại khách');
+      const page = query.results[0], properties = { [key]:{number:sale.price} };
+      if (page && (page.archived || page.in_trash || M.notionId(page.parent?.data_source_id) !== M.notionId(cfg.notionCustomerSource) ||
+          page.properties.Facebook.url !== link)) throw Error('Kiểm tra lại nguồn CSKH');
+      if (!page?.properties['Khách Hàng']?.title?.length) properties['Khách Hàng'] = {title:rich(sale.buyer)};
+      if (!page) {
+        properties.Facebook = {url:link};
+        if (cols['Ngày Chốt đơn ']) properties['Ngày Chốt đơn '] = {date:{start:sale.date}};
+        await call('/v1/pages','POST',{parent:parent(M.notionId(cfg.notionCustomerSource)), properties});
+      } else await call('/v1/pages/'+M.notionId(page.id),'PATCH',{properties});
+    }
+  };
+}
+module.exports = { readSpecs, patchFor, connection };

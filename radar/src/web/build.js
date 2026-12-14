@@ -1,0 +1,102 @@
+'use strict';
+const fs = require('node:fs/promises'), path = require('node:path');
+const { createHash } = require('node:crypto');
+const sharp = require('sharp');
+const { prepareImage } = require('../catalog/images');
+const { specs, clean, videoId } = require('./validate');
+const { siteConfig, preferences } = require('./settings');
+const { webPrice } = require('./price');
+const template = path.join(__dirname,'template');
+const base = 'https://lccues.com';
+const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function publicItem(row, photos) {
+  const {code, sold} = row, p = specs(row.specs), prefs = preferences(row.prefs);
+  const common = {code, name:clean(row.name), type:p.type, brand:p.brand, condition:p.condition, photos};
+  if (sold) return common;
+  return { ...common, status:'ban', joint:p.joint, conditionNote:p.conditionNote, tipMm:p.tipMm, tip:p.tip,
+    material:p.material, size:p.size, spa:p.spa, full:!!p.full, displayPrice:prefs.override ?? webPrice(row.price),
+    updatedAt:Number.isSafeInteger(row.updatedAt) ? row.updatedAt : 0, videos:prefs.videos.map(driveId => ({driveId:videoId(driveId)})) };
+}
+function productPage(p) {
+  const url = base + '/p/' + p.code + '/', title = escape(p.name) + ' · LC Cues';
+  const desc = escape([p.type || 'Hỏi em',p.brand || 'Hỏi em',p.condition ? p.condition+'%' : 'Hỏi em',
+    p.status !== 'ban' ? 'Đã bán' : p.displayPrice ? p.displayPrice.toLocaleString('vi-VN')+'đ' : 'Hỏi em'].join(' · '));
+  return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>'+title+'</title>\n'+
+    '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="'+desc+'">\n'+
+    '<meta property="og:type" content="product"><meta property="og:site_name" content="LC Cues"><meta property="og:locale" content="vi_VN">\n'+
+    '<meta property="og:title" content="'+title+'"><meta property="og:description" content="'+desc+'">\n'+
+    '<meta property="og:url" content="'+url+'"><link rel="canonical" href="'+url+'">\n'+
+    '<meta property="og:image" content="'+base+'/assets/og/'+p.code+'.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n'+
+    "<script>location.replace('/#p-"+p.code+"')</script></head><body><a href=\"/#p-"+p.code+'">'+title+'</a></body></html>';
+}
+async function hashTree(dir) {
+  const hash = createHash('sha256');
+  const names = (await fs.readdir(dir, {recursive:true})).sort();
+  for (const name of names) {
+    const file = path.join(dir,name), stat = await fs.lstat(file);
+    if (stat.isDirectory()) continue;
+    if (!stat.isFile()) throw Error('Tệp web không hợp lệ');
+    hash.update(name.replaceAll('\\','/')).update('\0').update(createHash('sha256').update(await fs.readFile(file)).digest());
+  }
+  return hash.digest('hex');
+}
+async function build({dataDir, config, rows, privateNumbers = [], costs = []}) {
+  const root = await fs.realpath(config.driveRoot);
+  const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
+  const site = siteConfig(config.site), catalog = {products:[],sold:[]}, codes = new Set();
+  await fs.mkdir(dataDir, {recursive:true});
+  const stage = await fs.mkdtemp(path.join(dataDir,'web-stage-'));
+  const dest = (...names) => path.join(stage,...names);
+  const blocked = new Set(privateNumbers.filter(x => x > 0).flatMap(n => [String(n), Number(n).toLocaleString('vi-VN')]));
+  function guard(value) {
+    const s = JSON.stringify(value);
+    if (/ntn_|secret_|notionToken|giá thu|customerName|\bcost\b/i.test(s) || [...blocked].some(v => v.length >= 5 && s.includes(v))) {
+      throw Error('Dừng xuất web vì có dữ liệu nội bộ trong nội dung công khai');
+    }
+  }
+  const skipped = [];
+  try {
+    guard(site);
+    await fs.cp(template,stage,{recursive:true});
+    await fs.mkdir(dest('img'));
+    await fs.mkdir(dest('assets','og'));
+    const sorted = [...rows].sort((a,b) => b.soldAt - a.soldAt || a.code.localeCompare(b.code));
+    for (const row of sorted) {
+      if (row.prefs.hidden || !row.code || !row.photos.length) continue;
+      if (!/^K?\d{1,9}$/.test(row.code) || codes.has(row.code)) throw Error('Mã cây không hợp lệ hoặc trùng');
+      codes.add(row.code);
+      const photos = [];
+      for (const file of row.photos) {
+        if (/[\\/:]/.test(file) || !/\.(png|jpe?g|webp)$/i.test(file)) throw Error('Tên ảnh không hợp lệ');
+        const names = await prepareImage(path.join(root,row.dir,file), cache, root);
+        if (!names) { skipped.push(row.code); continue; }
+        for (const key of ['thumb','src']) await fs.copyFile(path.join(cache,names[key]), dest('img',names[key]));
+        photos.push({thumb:'/img/'+names.thumb, src:'/img/'+names.src});
+      }
+      if (!photos.length) continue;
+      const p = publicItem(row,photos);
+      // Chỉ miễn kiểm tra trùng số cho giá đã tính lại, mã băm ảnh và mốc thời gian.
+      guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined});
+      if (p.displayPrice && row.prefs.override && costs.includes(row.prefs.override) && p.displayPrice !== webPrice(row.price)) throw Error('Giá gõ đè trùng số nội bộ, kiểm tra cây ' + row.code);
+      if (p.displayPrice && p.displayPrice === row.price) throw Error('Giá web trùng giá Kho ở cây ' + row.code);
+      catalog[row.sold ? 'sold' : 'products'].push(p);
+      await fs.mkdir(dest('p',p.code),{recursive:true});
+      await fs.writeFile(dest('p',p.code,'index.html'), productPage(p));
+      await sharp(await fs.readFile(dest(photos[0].src))).resize(1200,630,{fit:'contain',background:'#0e0e0d'})
+        .jpeg({quality:88}).toFile(dest('assets','og',p.code+'.jpg'));
+    }
+    catalog.products.sort((a,b) => (a.displayPrice || Infinity) - (b.displayPrice || Infinity) || a.code.localeCompare(b.code));
+    await fs.writeFile(dest('catalog.json'),JSON.stringify(catalog));
+    await fs.writeFile(dest('site.json'),JSON.stringify(site));
+    const hash = await hashTree(stage);
+    const old = stage+'-old';
+    let previous = false;
+    try { await fs.rename(target,old); previous = true; } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try { await fs.rename(stage,target); }
+    catch (e) { if (previous) await fs.rename(old,target); throw e; }
+    // Chỉ thu hồi thư mục tạm do chính lần build này tạo.
+    if (previous) await fs.rm(old,{recursive:true,force:true});
+    return {dir:target,hash,count:catalog.products.length,sold:catalog.sold.length,skipped};
+  } finally { await fs.rm(stage,{force:true,recursive:true}); }
+}
+module.exports = { build, hashTree, productPage };

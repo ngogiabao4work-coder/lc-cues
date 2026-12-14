@@ -207,7 +207,7 @@ class DB {
       CREATE INDEX IF NOT EXISTS item_price_log_item ON item_price_log (itemId, at)`);
     const itemColumns = new Set(this.db.prepare('PRAGMA table_info(items)').all().map(c => c.name));
     for (const [name, type] of [['notionSaleStatus',"TEXT NOT NULL DEFAULT ''"], ['soldPrice','REAL'], ['saleDate',"TEXT NOT NULL DEFAULT ''"],
-      ['customerIds',"TEXT NOT NULL DEFAULT '[]'"], ['customerPending','INTEGER NOT NULL DEFAULT 0'], ['stt','INTEGER NOT NULL DEFAULT 0']]) {
+      ['customerIds',"TEXT NOT NULL DEFAULT '[]'"], ['customerPending','INTEGER NOT NULL DEFAULT 0'], ['stt','INTEGER NOT NULL DEFAULT 0'], ['webSpec',"TEXT NOT NULL DEFAULT '{}'"]]) {
       if (!itemColumns.has(name)) this.db.exec(`ALTER TABLE items ADD COLUMN ${name} ${type}`);
     }
     const saleColumns = new Set(this.db.prepare('PRAGMA table_info(item_sold_local)').all().map(c => c.name));
@@ -764,6 +764,7 @@ class DB {
         if (o && status !== 'Đã bán' && roundPrice(o.price) !== roundPrice(price)) priceLog.run(it.id, roundPrice(o.price), roundPrice(price), Date.now());
         if (meta) meta.run(String(it.notionSaleStatus ?? it.status ?? '').trim(), it.soldPrice ?? null, it.saleDate || '',
           JSON.stringify(it.customerIds || []), it.customerPending ? 1 : 0, it.id);
+        if (notion) this.db.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify(it.webSpec || {}), it.id);
         if (Number(it.stt) > 0) this.db.prepare('UPDATE items SET stt = ? WHERE id = ?').run(Number(it.stt), it.id);   // v4.3.17: STT (Unique ID) trên Notion
       }
       this.db.exec('COMMIT');
