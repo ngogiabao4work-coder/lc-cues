@@ -1,10 +1,10 @@
 {
   "font": "archivo",
   "colors": {
-    "bg": "#EEEDEA",
+    "bg": "#F8F3E8",
     "ink": "#141414",
     "case": "#0E0E0D",
-    "paper": "#F7F6F4"
+    "paper": "#FFFCF5"
   },
   "logoSize": 270,
   "hero": {
@@ -27,5 +27,18 @@
   "sold": {
     "show": true,
     "max": 8
+  },
+  "layout": {
+    "columns": 4,
+    "buy": true
+  },
+  "policy": {
+    "show": false,
+    "title": "Chính sách",
+    "text": ""
+  },
+  "seo": {
+    "title": "LC Cues · Một cây gậy. Một chất riêng.",
+    "description": "Gậy bi-a cũ, chụp kỹ từng cây. Chuôi, ngọn, phá, nhảy, bao, full cây. Nhắn Messenger để hỏi."
   }
 }

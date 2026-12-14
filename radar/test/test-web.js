@@ -275,3 +275,78 @@ test('Không bỏ qua lượt tự đăng lại sau lỗi Hostinger hoặc tạo
   assert.equal((await cycle()).message,'Nội dung không đổi');
   assert.equal(attempts,2);
 });
+
+test('Tổng quan không cần Drive, không gửi ảnh QR, giá hay thông tin khách',async t=>{
+  const env=await fixture(t);
+  const {routes}=createWeb(env);
+  const qr='data:image/png;base64,'+(await png()).toString('base64');
+  env.settings.save({qr});
+  await routes['POST /api/web/build']();
+  env.settings.save({driveRoot:path.join(env.driveRoot,'offline')});
+  const info=await routes['GET /api/web/overview']();
+  assert.equal(info.config.hasQr,true);
+  assert.equal(info.config.qr,undefined);
+  assert.equal(info.snapshot.products[0].photos,1);
+  assert.equal(info.snapshot.products[0].code,'001');
+  assert.doesNotMatch(JSON.stringify(info),/data:image|3400000|2345678|displayPrice|buyer/);
+  const status=await routes['GET /api/web/status'](null,new URL('http://localhost/?compact=1'));
+  assert(status.error);assert.equal(status.config.qr,undefined);
+});
+
+test('Cấu hình cũ, giao diện kem và GA4 phải có công tắc cùng mã hợp lệ',async t=>{
+  const {settings,generate}=await fixture(t);
+  const s=siteConfig({font:'archivo',colors:{bg:'#123456'}});
+  assert.equal(s.colors.bg,'#123456');
+  assert.equal(siteConfig().colors.bg,'#F8F3E8');
+  assert.equal(s.layout.columns,4);
+  assert.equal(s.policy.show,false);
+  assert.throws(()=>settings.save({analyticsOn:true}),/GA4/);
+  assert.throws(()=>settings.save({analyticsId:'<script>abc'}),/GA4/);
+  settings.save({analyticsId:'g-test0000',site:{policy:{text:'Nội dung nháp',show:false}}});
+  const read=async()=>JSON.parse(await fs.readFile(path.join((await generate()).dir,'site.json')));
+  const off=await read();
+  assert.equal(off.analyticsId,undefined);
+  assert.doesNotMatch(JSON.stringify(off),/Nội dung nháp/);
+  settings.save({analyticsOn:true});
+  assert.equal((await read()).analyticsId,'G-TEST0000');
+  settings.save({analyticsOn:false});
+  assert.equal((await read()).analyticsId,undefined);
+});
+
+test('Tiêu đề SEO được mã hóa, sitemap chỉ có cây đang bán và giữ riêng tư hóa đơn',async t=>{
+  const {settings,insert,generate}=await fixture(t);
+  await insert(2,'Đã Bán/Chuôi/002 B');
+  await insert(3,'Kho/Chuôi/003 C');
+  settings.set('item:3',{hidden:true});
+  settings.save({returns:'Lời riêng trên hóa đơn',site:{
+    seo:{title:'LC <x> & "$&"',description:'" /><script>thử</script>'},
+    layout:{columns:3,buy:false},policy:{show:true,title:'Chính sách',text:'Mẫu công khai'},
+    showcase:{show:true,codes:['001','001','../../','002']}
+  }});
+  const out=await generate(), read=file=>fs.readFile(path.join(out.dir,file),'utf8');
+  const index=await read('index.html'),site=JSON.parse(await read('site.json'));
+  assert.match(index,/<title>LC &lt;x&gt; &amp; &quot;\$&amp;&quot;<\/title>/);
+  assert.match(index,/og:description" content="&quot; \/&gt;&lt;script&gt;/);
+  assert(!index.includes('<script>thử</script>'));
+  assert.deepEqual(site.showcase.codes,['001','002']);
+  assert.equal(site.layout.columns,3);
+  assert.equal(site.policy.text,'Mẫu công khai');
+  assert.doesNotMatch(JSON.stringify(site),/Lời riêng/);
+  const map=await read('sitemap.xml');
+  assert.match(map,/lccues\.com\/p\/001\//);
+  assert.doesNotMatch(map,/002|003/);
+  assert.match(await read('robots.txt'),/Sitemap: https:\/\/lccues.com\/sitemap.xml/);
+});
+
+test('Ảnh quản trị thu nhỏ dùng lại bộ nhớ và nhận tệp thay cùng tên',async t=>{
+  const {driveRoot}=await fixture(t);
+  const thumb=require('../src/web/thumbnails').thumbnails();
+  const file=path.join(driveRoot,'Kho/1. Chuôi/001 Cây mẫu','1.png');
+  const [a,b]=await Promise.all([thumb(file),thumb(file)]);
+  assert.strictEqual(a,b);
+  await fs.writeFile(file,await sharp({create:{width:640,height:960,channels:3,background:'#441211'}}).png().toBuffer());
+  const c=await thumb(file);
+  assert.notDeepEqual(c,a);
+  const meta=await sharp(c).metadata();
+  assert.equal(meta.height,224);assert.equal(meta.format,'webp');
+});

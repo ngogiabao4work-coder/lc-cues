@@ -45,7 +45,7 @@ const appTheme = (() => {
 :root{
   color-scheme:light;
   /* nền & chữ */
-  --bg:#EDF1EE; --card:#FFFFFF; --card2:#F4F7F5; --ink:#16201B; --mut:#5A6861; --line:#DAE1DC; --line2:#C9D3CC;
+  --bg:#F8F3E8; --card:#FFFCF5; --card2:#F3EDDF; --ink:#16201B; --mut:#5A6861; --line:#DAE1DC; --line2:#C9D3CC;
   /* hành động: xanh phấn lơ */
   --acc:#2360C5; --acc2:#2360C5; --accHi:#1B4FA6; --accbg:#E5EDFA;
   /* thanh menu: nỉ bàn bida */
@@ -497,7 +497,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="cmt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg></span>Bình luận<span class="cnt" id="cmCnt" hidden>0</span></button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
-    <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Web</button>
+    <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
     <div class="grp">Phân tích</div>
     <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
     <button data-t="grp"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-trophy"/></svg></span>Chấm điểm nhóm</button>
@@ -1240,7 +1240,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.4.3';
+const UI_VERSION = '5.5.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1273,7 +1273,7 @@ async function api(url, method = 'GET', body, quiet) {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { web: ['Web', 'lccues.com'], sales: ['Khách hàng', 'Theo dõi hỏi mua, báo giá và đơn hàng'], post: ['Đăng bài', 'Tự đăng, up, trả lời khách – mỗi acc một giọng'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { web: ['Quản trị website', 'lccues.com'], sales: ['Khách hàng', 'Theo dõi hỏi mua, báo giá và đơn hàng'], post: ['Đăng bài', 'Tự đăng, up, trả lời khách – mỗi acc một giọng'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', 'Cái gì đang được tìm nhiều · cây Hãng → Loại → Model'], cmt: ['Bình luận', 'Khách hỏi mua dưới các bài bán – khách tiềm năng'],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', 'AI, cây sản phẩm, nhóm'] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.

@@ -8,12 +8,14 @@ const { connection } = require('./notion');
 const { build } = require('./build');
 const { deploy, scheduler } = require('./deploy');
 const { invoice } = require('./invoice');
+const { missing } = require('./validate');
 const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secret_)[\w-]+/g,'•••').slice(0,280);
-const mime = {'.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
+const mime = {'.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.webp':'image/webp'};
 
 function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run}) {
   const settings = new Settings(db);
+  const thumbnail = require('./thumbnails').thumbnails();
   const rows = () => inventoryRows(db,settings);
   const notion = () => connection(db,inventory,request);
   const log = entry => settings.set('log',[{at:Date.now(),...entry}, ...settings.get('log',[])].slice(0,40));
@@ -60,16 +62,46 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
     } catch (e) { log({message:safeMessage(e),error:true,auto}); throw e; }
   });
   const timer = scheduler(settings, () => generate({publish:true,auto:true}));
+  // Không gọi Notion/Drive và không gửi dữ liệu ảnh khi mở Tổng quan.
+  async function overview() {
+    const {qr,...config} = settings.config();
+    config.hasQr = !!qr;
+    let snapshot = null;
+    try {
+      const file = path.join(dataDir,'web-dist','catalog.json');
+      const {products,sold} = JSON.parse(await fs.readFile(file,'utf8'));
+      snapshot = {
+        at: (await fs.stat(file)).mtimeMs, sold:sold.length,
+        products: products.map(p=>({code:p.code,name:p.name,type:p.type,photos:p.photos.length,
+          videos:p.videos.length,missing:missing(p).length + (p.displayPrice ? 0 : 1)}))
+      };
+    } catch { /* Chưa dựng trên máy này. */ }
+    return {config,snapshot,published:settings.get('published',null),log:settings.get('log',[]),
+      connected:!!inventory.writableScope() && !inventory.notions.error,busy};
+  }
   const routes = {
-    'GET /api/web/status': async () => {
+    'GET /api/web/overview': overview,
+    'GET /api/web/status': async (_,url) => {
       let state;
       try { state = await rows(); }
       catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Drive và đường dẫn ở mục Từ Drive.'}; }
-      return { ...state, config:settings.config(), published:settings.get('published',null), log:settings.get('log',[]),
+      const config = settings.config();
+      if (url?.searchParams.get('compact')==='1') {
+        config.hasQr = !!config.qr;
+        delete config.qr;
+      }
+      return { ...state, config, published:settings.get('published',null), log:settings.get('log',[]),
         connected:!!inventory.writableScope() && !inventory.notions.error, busy };
     },
     'POST /api/web/refresh': exclusive(async () => { await refresh(); return {ok:true}; }),
-    'POST /api/web/config': exclusive(b => settings.save(b)),
+    'POST /api/web/config': exclusive(b => {
+      const saved = settings.save(b);
+      if (b.compact === true) {
+        saved.hasQr = !!saved.qr;
+        delete saved.qr;
+      }
+      return saved;
+    }),
     'POST /api/web/prepare': exclusive(async b => {
       if (b.confirm !== true) throw Error('Cần xác nhận thêm cột Kho và CSKH');
       const added = await notion().prepare();
@@ -130,13 +162,17 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
       file = await drivePhotoFile(settings.config().driveRoot,u.searchParams.get('dir') || '',u.searchParams.get('f') || '');
     } else {
       const relative = u.pathname.slice('/web-preview/'.length) || 'index.html';
-      if (!/^(index\.html|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css)|p\/K?\d+\/(?:index\.html)?)$/.test(relative)) return fail();
+      if (!/^(index\.html|sitemap\.xml|robots\.txt|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css)|p\/K?\d+\/(?:index\.html)?)$/.test(relative)) return fail();
       const root = await fs.realpath(path.join(dataDir,'web-dist')).catch(() => '');
       if (!root) return fail();
       file = await fs.realpath(path.join(root,relative, relative.endsWith('/') ? 'index.html' : '')).catch(() => '');
       if (!file.startsWith(root + path.sep)) return fail();
     }
     if (!file) return fail();
+    if (u.pathname==='/api/web/photo' && u.searchParams.get('thumb')==='1') {
+      try { return send(res,200,await thumbnail(file),'image/webp',{'X-Content-Type-Options':'nosniff'}); }
+      catch { return fail(); }
+    }
     let bytes = await fs.readFile(file);
     if (u.pathname.startsWith('/web-preview/p/')) bytes = bytes.toString().replaceAll('/#p-', '/web-preview/#p-');
     return send(res,200,bytes,mime[path.extname(file).toLowerCase()],{'X-Content-Type-Options':'nosniff'});

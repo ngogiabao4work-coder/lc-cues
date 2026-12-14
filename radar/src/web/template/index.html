@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LC Cues · Một cây gậy. Một chất riêng.</title>
 <meta name="description" content="LC Cues: gậy bi-a cũ, chụp kỹ từng cây. Chuôi, ngọn, phá, nhảy, bao, full cây. Nhắn Messenger để hỏi.">
-<meta name="theme-color" content="#EEEDEA">
+<meta name="theme-color" content="#F8F3E8">
 <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png">
 <link rel="apple-touch-icon" href="assets/img/favicon-256.png">
 <meta property="og:site_name" content="LC Cues">
@@ -14,13 +14,14 @@
 <meta property="og:title" content="LC Cues · Một cây gậy. Một chất riêng.">
 <meta property="og:description" content="Gậy bi-a cũ, chụp kỹ từng cây. Nhắn Messenger để hỏi.">
 <!-- DEPLOY STEP: og:url và og:image phải là địa chỉ tuyệt đối; trang từng cây do Radar tạo riêng để Messenger hiện đúng ảnh cây -->
+<link rel="canonical" href="https://lccues.com/">
 <meta property="og:url" content="https://lccues.com/">
 <meta property="og:image" content="https://lccues.com/assets/img/og-cover.jpg">
 <link rel="canonical" href="https://lccues.com/">
 <link rel="stylesheet" id="font-css" href="assets/fonts/archivo.css">
 <style>
 :root{color-scheme:light;
-  --bg:#EEEDEA;--bg2:#E5E3DF;--paper:#F7F6F4;--case:#0E0E0D;
+  --bg:#F8F3E8;--bg2:#E5E3DF;--paper:#FFFCF5;--case:#0E0E0D;
   --ink:#141414;--ink2:#5E5D5A;--ink3:#8C8A86;--line:rgba(20,20,20,.10);
   --f:var(--font,'Archivo'),system-ui,-apple-system,'Segoe UI',sans-serif;
   --ease:cubic-bezier(.2,.8,.2,1);--w:min(1280px,calc(100vw - 40px))}
@@ -49,7 +50,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 <a class="skip" href="#main">Bỏ qua, tới nội dung</a>
 
 <style>
-.top{position:sticky;top:0;z-index:30;background:rgba(238,237,234,.82);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid transparent;transition:border-color .3s}
+.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid transparent;transition:border-color .3s}
 .top.line{border-color:var(--line)}
 .top .wrap{display:flex;align-items:center;gap:20px;height:72px}
 .brand{display:flex;align-items:center;min-height:44px}
@@ -123,6 +124,18 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .sold .card:hover .ph img{transform:none}
 .sold .tag{position:absolute;left:12px;top:12px;background:#fff;color:var(--ink);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
 </style>
+<style>
+#featured{padding-top:clamp(36px,5vw,72px)}
+#featured h2{font-size:clamp(28px,3.6vw,48px);letter-spacing:-.03em}
+#featured .grid{margin-top:24px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
+#featured .card{max-width:420px}
+#terms{padding:24px 0 60px}
+#terms p{max-width:75ch;white-space:pre-line;overflow-wrap:anywhere}
+@media(min-width:1000px){#grid,#soldgrid{grid-template-columns:repeat(var(--columns,4),minmax(0,1fr))}}
+</style>
+<section id="featured" aria-labelledby="featured-h" hidden>
+  <div class="wrap"><h2 id="featured-h">Cây nổi bật</h2><div class="grid" id="picked"></div></div>
+</section>
 <section class="shop" id="hang" aria-labelledby="hang-h">
   <div class="wrap">
     <h2 id="hang-h">Hàng đang có</h2>
@@ -145,11 +158,14 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.1}
 .buy p{margin:10px 0 0;color:rgba(255,255,255,.72);max-width:52ch}
 .buy .btn{border-color:#fff;background:#fff;color:var(--ink)}
 </style>
-<section class="buy" aria-labelledby="buy-h">
+<section id="trade" class="buy" aria-labelledby="buy-h">
   <div class="wrap"><div class="box">
     <div><h2 id="buy-h">Thu gậy, ký gửi, lên đời.</h2><p id="buy-text">Em thu Predator, Peri, Cuetec và nhiều hãng khác. Bác có cây muốn bán thì nhắn em.</p></div>
     <a class="btn js-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener">Nhắn em</a>
   </div></div>
+</section>
+<section class="wrap" id="terms" aria-labelledby="terms-h" hidden>
+  <h2 id="terms-h"></h2><p id="terms-text"></p>
 </section>
 </div>
 
@@ -232,7 +248,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:
 footer img{height:40px;width:auto}
 footer nav{display:flex;gap:20px;flex-wrap:wrap}
 footer a{color:var(--ink);font-weight:700;text-decoration:none}
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(238,237,234,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
 .bar .btn{flex:1;min-height:50px}
 .bar .z{flex:none;width:50px;padding:0;font-size:13px}
 @media (max-width:640px){.bar{display:flex}footer{padding-bottom:100px}}
@@ -300,14 +316,19 @@ let SITE = { showcase: { show: true, codes: [] }, sold: { show: true, max: 8 } }
 function applySite(c){
   SITE = Object.assign(SITE, c || {});
   const r = document.documentElement.style;
-  if (c.font && FONTS[c.font]){ $('#font-css').href = `assets/fonts/${c.font}.css`; r.setProperty('--font', `'${FONTS[c.font]}'`); }
+  if (c.font && FONTS[c.font] && !$('#font-css').href.endsWith('/'+c.font+'.css')){ $('#font-css').href = `assets/fonts/${c.font}.css`; r.setProperty('--font', `'${FONTS[c.font]}'`); }
   const col = c.colors || {}; [['bg', '--bg'], ['ink', '--ink'], ['case', '--case'], ['paper', '--paper']].forEach(([k, v]) => { if (/^#[0-9a-f]{3,8}$/i.test(col[k] || '')) r.setProperty(v, col[k]); });
   if (c.logoSize) $('.hero .logo').style.width = `min(${Number(c.logoSize)}px, 60vw)`;
+  if ([2,3,4].includes(c.layout?.columns)) r.setProperty('--columns', c.layout.columns);
+  $('#trade').hidden = c.layout?.buy === false;
+  $('#terms').hidden = !(c.policy?.show && c.policy.text);
+  $('#terms-h').textContent = c.policy?.title || '';
+  $('#terms-text').textContent = c.policy?.text || '';
   const h = c.hero || {}; if (h.title){ const el = $('#hero-h'); el.textContent = ''; String(h.title).split('\n').forEach((line, i) => { if (i) el.append(document.createElement('br')); el.append(line); }); }
-  if (h.sub) $('#hero-sub').textContent = h.sub;
-  const b = c.buy || {}; if (b.title) $('#buy-h').textContent = b.title; if (b.text) $('#buy-text').textContent = b.text;
+  if (typeof h.sub==='string') $('#hero-sub').textContent = h.sub;
+  const b = c.buy || {}; if (b.title) $('#buy-h').textContent = b.title; if (typeof b.text==='string') $('#buy-text').textContent = b.text;
   const ct = c.contact || {};
-  if (/^https:\/\/(m\.me|www\.facebook\.com)\//.test(ct.messenger || '')) $$('a[href^="https://m.me/"]').forEach(a => a.href = ct.messenger);
+  if (/^https:\/\/(m\.me|www\.facebook\.com)\//.test(ct.messenger || '')) $$('.js-mess,#i-mess,#bar-mess').forEach(a => a.href = ct.messenger);
   if (/^\d{9,11}$/.test(ct.zalo || '')){ const pretty = ct.zalo.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3'); $$('a[href^="https://zalo.me/"]').forEach(a => { a.href = 'https://zalo.me/' + ct.zalo; if (/\d/.test(a.textContent)) a.textContent = a.textContent.replace(/\d[\d ]{7,}\d/, pretty); }); }
   if (ct.area) $('#area').textContent = 'Gậy bi-a cũ · ' + ct.area;
 }
@@ -335,6 +356,12 @@ function renderTabs(){
 function renderGrid(){
   const list = ALL.filter(p => !tab || tabsOf(p).has(tab)).sort(byPrice);
   $('#grid').innerHTML = list.length ? list.map(p => card(p)).join('') : '<div class="empty">Mục này đang hết. Nhắn em, có cây mới em báo.</div>';
+}
+function renderFeatured(){
+  const codes = SITE.showcase?.show ? SITE.showcase.codes || [] : [];
+  const picked = codes.map(code => ALL.find(p => p.code === code)).filter(Boolean);
+  $('#featured').hidden = !picked.length;
+  $('#picked').innerHTML = picked.map(p => card(p,false)).join('');
 }
 function renderSold(){
   const so = SITE.sold || {};
@@ -383,7 +410,7 @@ function route(){
   $('#home').hidden = !!p; $('#item').hidden = !p;
   if (p){ renderItem(p); window.scrollTo(0, 0); return; }
   cur = null; $('#bar-t').textContent = 'Nhắn Messenger';
-  document.title = 'LC Cues · Một cây gậy. Một chất riêng.';
+  document.title = SITE.seo?.title || 'LC Cues · Một cây gậy. Một chất riêng.';
   if (location.hash === '#hang') $('#hang').scrollIntoView();
 }
 function goHome(e){ e.preventDefault(); try { history.pushState(null, '', location.pathname.replace(/\/p\/\w+\/?$/, '/')); } catch {} route(); window.scrollTo(0, 0); }
@@ -402,10 +429,44 @@ addEventListener('hashchange', route);
 addEventListener('popstate', route);
 const topEl = $('#top'); addEventListener('scroll', () => topEl.classList.toggle('line', scrollY > 8), { passive: true });
 
+function enableAnalytics(id){
+  if (!/^G-[A-Z0-9]{4,24}$/.test(id || '') || window !== window.top ||
+      location.protocol !== 'https:' || !['lccues.com','www.lccues.com'].includes(location.hostname)) return;
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+  window.dataLayer = window.dataLayer || [];
+  function tag(){ window.dataLayer.push(arguments); }
+  tag('js',new Date());
+  tag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false});
+  document.head.appendChild(script);
+  let last;
+  const view = () => {
+    const item = ALL.find(p => p.code === itemCode());
+    if (item && item.code !== last) tag('event','view_item',{currency:'VND',items:[{item_id:item.code,item_name:item.name}]});
+    last = item?.code;
+  };
+  view();
+  addEventListener('hashchange',view);
+  addEventListener('popstate',view);
+  ['#home-link','#back','#all'].forEach(s=>$(s).addEventListener('click',view));
+}
 fetch('site.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(applySite).then(() => fetch('catalog.json', { cache: 'no-cache' })).then(r => r.json()).then(d => {
   ALL = (d.products || []).filter(p => p.status !== 'daban');
   SOLD = (d.sold || []).filter(p => p && p.code && (p.photos || []).length);
-  renderTabs(); renderGrid(); renderSold(); route();
+  renderTabs(); renderGrid(); renderSold(); renderFeatured(); route(); enableAnalytics(SITE.analyticsId);
+  if (location.pathname.startsWith('/web-preview/') && window.parent !== window) {
+    addEventListener('message', e => {
+      if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'lc-preview') return;
+      const next=e.data.site;
+      const soldChanged=JSON.stringify(SITE.sold)!==JSON.stringify(next.sold);
+      const featuredChanged=JSON.stringify(SITE.showcase)!==JSON.stringify(next.showcase);
+      applySite(next);
+      if(soldChanged) renderSold();
+      if(featuredChanged) renderFeatured();
+    });
+    window.parent.postMessage({type:'lc-ready'},location.origin);
+  }
 }).catch(() => { $('#grid').innerHTML = '<div class="empty">Chưa tải được hàng. Tải lại trang, hoặc nhắn Messenger cho em nha.</div>'; });
 }
 </script>
