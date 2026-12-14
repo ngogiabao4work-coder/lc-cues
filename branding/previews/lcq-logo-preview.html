@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LC Cues · Chọn logo LCQ</title>
+<style>
+@font-face{font-family:Studio Sans;src:url(../fonts/NotoSans-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:Studio Serif;src:url(../fonts/NotoSerif-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:Studio Serif;src:url(../fonts/NotoSerif-Italic.ttf) format("truetype");font-weight:400;font-style:italic;font-display:swap}
+:root{color-scheme:light;--ink:#171614;--muted:#63594e;--line:#d6cec3;--paper:#f5f1e9;--cue: url(../assets/p3.jpg);--board:url(../boards/lcq-first.png);font-family:"Studio Sans",sans-serif;background:var(--paper);color:var(--ink)}
+*,*::before,*::after{box-sizing:border-box}body{margin:0}h1,h2,p{margin:0}button{font:inherit;color:inherit}::selection{background:#382d23;color:#fffaf1}
+:focus-visible{outline:2px solid #68543e;outline-offset:4px}
+main{max-width:1440px;margin:auto;padding:clamp(22px,4vw,62px)}
+h1{font:400 clamp(36px,6vw,82px)/1 "Studio Serif",serif;letter-spacing:-.035em}
+.intro{color:var(--muted);margin-top:12px;max-width:60ch;font-size:15px;line-height:1.6}
+.workbench{display:grid;grid-template-columns:minmax(250px,300px) minmax(0,1fr);gap:clamp(20px,3vw,44px);margin-top:clamp(26px,5vw,58px);align-items:start}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line)}
+.choice{display:grid;grid-template-rows:1fr auto;gap:12px;place-items:center;border:0;background:var(--paper);padding:16px 10px;min-height:124px;cursor:pointer;transition:background .2s ease-out;font-size:12px}
+.choice:hover{background:#ede5d8}
+.choice[aria-pressed=true]{background:#e7dcc9;box-shadow:inset 0 -2px #755c3d}
+.mark{display:block;flex:none;width:auto;height:var(--height,30px);aspect-ratio:var(--ratio);background:var(--board) var(--pos)/var(--size) no-repeat;filter:grayscale(1) contrast(8);mix-blend-mode:multiply}
+.mark-a{--ratio:640/246;--pos:7.8125% 20.5656%;--size:240% 416.2602%}
+.mark-b{--ratio:689/253;--pos:96.9303% 20.8820%;--size:222.9318% 404.7431%}
+.mark-c{--ratio:419/422;--pos:15.6670% 92.5249%;--size:366.5871% 242.6540%}
+.mark-d{--ratio:671/267;--pos:96.9942% 85.7332%;--size:228.9121% 383.5206%}
+.choice .mark-c{--height:52px}
+.option-note{padding:15px 0;color:var(--muted);font-size:13px;line-height:1.6}
+.sample{background:#111;color:#f3eee6}
+.sample-bar{display:flex;gap:16px;align-items:center;justify-content:space-between;min-height:67px;padding:12px clamp(16px,4vw,36px);border-bottom:1px solid #fff2}
+.sample-brand{display:flex;align-items:center;gap:14px;min-width:0;isolation:isolate}
+.sample-brand .mark{filter:grayscale(1) contrast(8) invert(1);mix-blend-mode:screen;--height:22px}
+.sample-brand .mark-c{--height:38px}
+.brand-text{font-size:11px;letter-spacing:.19em;white-space:nowrap}
+.contact{border:1px solid #857c72;white-space:nowrap;padding:7px 13px;font-size:12px}
+.hero{position:relative;isolation:isolate;display:flex;align-items:center;min-height:clamp(282px,39vw,530px);overflow:hidden;padding:clamp(22px,5vw,58px) clamp(16px,4vw,42px);background:#111}
+.hero::before,.hero::after{content:"";position:absolute;inset:0;z-index:-1}
+.hero::before{left:28%;background:var(--cue) center center/cover no-repeat}
+.hero::after{background:linear-gradient(90deg,#111 23%,#111a 47%,#1110 76%)}
+.hero h2{max-width:13ch;font:400 clamp(27px,4.25vw,64px)/1.1 "Studio Serif",serif;letter-spacing:-.035em;text-wrap:balance}
+.hero h2 em{display:block;color:#c9c1b4}
+.sample-note{color:var(--muted);font-size:12px;margin-top:12px;line-height:1.5}
+@media (max-width:735px){.workbench{grid-template-columns:1fr;gap:16px}.choices{grid-template-columns:repeat(4,minmax(0,1fr))}.choice{min-height:99px;padding:10px 4px;font-size:11px;gap:6px}.choice .mark{--height:16px}.choice .mark-c{--height:29px}.option-note{padding:11px 0 0}.hero::before{left:12%;background-position:57% center}.hero::after{background:linear-gradient(90deg,#111 6%,#111c 36%,#1110 86%)}}
+@media(max-width:365px){.brand-text{letter-spacing:.1em}.sample-brand{gap:8px}.contact{padding:6px 8px}.choice .mark{--height:14px}.choice .mark-c{--height:26px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><main>
+<h1>Logo LCQ</h1>
+<p class="intro">Bấm một mẫu để xem logo ở kích thước thanh đầu trang, trên nền ảnh Predator P3.</p>
+<section class="workbench" aria-label="So sánh mẫu logo">
+  <div>
+    <div class="choices" role="group" aria-label="Các mẫu logo">
+      <button class="choice" type="button" data-mark="a" aria-pressed="false"><span class="mark mark-a" aria-hidden="true"></span><span>A · Góc vuông</span></button>
+      <button class="choice" type="button" data-mark="b" aria-pressed="false"><span class="mark mark-b" aria-hidden="true"></span><span>B · Nét gậy</span></button>
+      <button class="choice" type="button" data-mark="c" aria-pressed="false"><span class="mark mark-c" aria-hidden="true"></span><span>C · Dấu tròn</span></button>
+      <button class="choice" type="button" data-mark="d" aria-pressed="true"><span class="mark mark-d" aria-hidden="true"></span><span>D · Chữ có chân</span></button>
+    </div>
+    <p id="option-note" class="option-note" aria-live="polite">D · Chữ có chân và đuôi Q lượn nhẹ, hợp chất cổ điển của nền P3.</p>
+  </div>
+  <div>
+    <div class="sample">
+      <div class="sample-bar"><div class="sample-brand"><span id="preview-mark" class="mark mark-d" role="img" aria-label="Logo LCQ mẫu D"></span><span class="brand-text">LC CUES</span></div><span class="contact">Liên hệ</span></div>
+      <div class="hero"><h2>Một cây gậy.<em>Một chất riêng.</em></h2></div>
+    </div>
+    <p class="sample-note">Bản xem thử logo với ảnh nền gốc.</p>
+  </div>
+</section>
+</main>
+<script>
+const options = {
+  a: 'A · Nét dày và hình học, dễ đọc lúc logo thu nhỏ.',
+  b: 'B · Chữ nghiêng với đuôi Q gợi dáng đầu gậy.',
+  c: 'C · Dáng dấu tròn gọn để dùng làm ảnh đại diện.',
+  d: 'D · Chữ có chân và đuôi Q lượn nhẹ, hợp chất cổ điển của nền P3.'
+};
+const preview = document.querySelector('#preview-mark');
+const note = document.querySelector('#option-note');
+const buttons = document.querySelectorAll('.choice');
+for (const button of buttons) {
+  button.addEventListener('click', () => {
+    const id = button.dataset.mark;
+    for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+    preview.className = 'mark mark-' + id;
+    preview.setAttribute('aria-label', 'Logo LCQ mẫu ' + id.toUpperCase());
+    note.textContent = options[id];
+  });
+}
+</script></body></html>

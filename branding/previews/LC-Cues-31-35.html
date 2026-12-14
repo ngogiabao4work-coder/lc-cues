@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f4ed">
+<title>LC Cues · 35 và 31</title>
+<style>
+@font-face{font-family:"LC Sans";src:url("../fonts/NotoSans-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"LC Serif";src:url("../fonts/NotoSerif-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"LC Serif";src:url("../fonts/NotoSerif-Italic.ttf") format("truetype");font-style:italic;font-weight:400;font-display:swap}
+:root{--ink:#191814;--dim:#655e54;--paper:#f7f4ed;--rule:#cdc6b8;--wood:#784e35;--image:url("../assets/p3.jpg");color:var(--ink);background:var(--paper);font:15px/1.45 "LC Sans",sans-serif;scrollbar-color:#9c9282 var(--paper)}
+:root{--sheet0:url("../boards/lc-33-36.png")}
+:root{--sheet1:url("../boards/lc-29-32.png")}
+:root{--sheet2:url("../boards/lc-41-44.png")}
+:root{--sheet3:url("../boards/lc-45-48.png")}
+:root{--sheet4:url("../boards/lc-49-52.png")}
+.mark-35{--r:1.4044117647058822;--negative:0;--sheet:var(--sheet0);--xy:9.865005192107995% 93.50649350649351%;--sz:268.0628272251309% 250.98039215686273%}
+.mark-31{--r:1.5295698924731183;--negative:0;--sheet:var(--sheet1);--xy:9.824198552223372% 89.2638036809816%;--sz:269.94727592267134% 275.26881720430106%}
+.mark-41{--r:1.2857142857142858;--negative:0;--sheet:var(--sheet2);--xy:11.144883485309018% 7.5376884422110555%;--sz:279.78142076502735% 239.81264637002343%}
+.mark-42{--r:1.2557077625570776;--negative:0;--sheet:var(--sheet2);--xy:89.14807302231237% 7.167235494880546%;--sz:279.27272727272725% 233.78995433789953%}
+.mark-43{--r:1.2630434782608695;--negative:0;--sheet:var(--sheet2);--xy:10.052356020942408% 96.98581560283688%;--sz:264.37177280550776% 222.6086956521739%}
+.mark-44{--r:1.2273730684326711;--negative:0;--sheet:var(--sheet2);--xy:88.9795918367347% 96.14711033274956%;--sz:276.2589928057554% 226.0485651214128%}
+.mark-45{--r:1.363855421686747;--negative:1;--sheet:var(--sheet3);--xy:8.45360824742268% 8.210180623973727%;--sz:271.3780918727915% 246.74698795180723%}
+.mark-46{--r:2.519230769230769;--negative:1;--sheet:var(--sheet3);--xy:93.07604994324632% 19.3717277486911%;--sz:234.50381679389312% 393.84615384615387%}
+.mark-47{--r:1.1867321867321867;--negative:1;--sheet:var(--sheet3);--xy:11.11111111111111% 89.46515397082658%;--sz:318.0124223602484% 251.5970515970516%}
+.mark-48{--r:1.4282238442822384;--negative:1;--sheet:var(--sheet3);--xy:89.8840885142255% 88.41761827079935%;--sz:261.66950596252127% 249.1484184914842%}
+.mark-49{--r:1.5831202046035806;--negative:0;--sheet:var(--sheet4);--xy:9.051254089422029% 9.004739336492891%;--sz:248.1421647819063% 261.8925831202046%}
+.mark-50{--r:1.1798715203426124;--negative:0;--sheet:var(--sheet4);--xy:89.64467005076142% 5.3859964093357275%;--sz:278.7658802177858% 219.27194860813705%}
+.mark-51{--r:1.5989583333333333;--negative:0;--sheet:var(--sheet4);--xy:7.809110629067245% 88.28125%;--sz:250.1628664495114% 266.6666666666667%}
+.mark-52{--r:3.0822510822510822;--negative:0;--sheet:var(--sheet4);--xy:97.45145631067962% 80.45397225725094%;--sz:215.73033707865167% 443.2900432900433%}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #96592d;outline-offset:3px;z-index:3}
+::selection{color:var(--paper);background:#553723}
+main{max-width:1580px;padding:clamp(20px,3vw,48px) clamp(18px,4.5vw,76px) 32px;margin:auto}
+header, .controls,.modes,.switch,.caption,.scale,.actions,.small-preview,.hero-nav{display:flex;align-items:center}
+header{justify-content:space-between;gap:20px;padding-bottom:clamp(18px,2vw,36px);border-bottom:1px solid var(--rule)}
+h1{font:400 clamp(32px,4.2vw,66px)/1.16 "LC Serif",serif;letter-spacing:-.04em;text-wrap:balance}
+h1 em{color:var(--wood);font-weight:400}
+header p{color:var(--dim);max-width:37ch;text-align:right;font-size:14px;line-height:1.55}
+.studio{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(376px,1fr);gap:clamp(24px,3.5vw,58px);align-items:start}
+.controls{justify-content:space-between;gap:12px;min-height:76px}
+.modes,.switch{gap:clamp(15px,2vw,26px)}
+.controls button{color:var(--dim);min-height:44px;position:relative;font-size:14px;white-space:nowrap}
+.controls button::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:2px;background:transparent}
+.controls button[aria-pressed=true]{color:var(--ink);font-weight:600}
+.controls button[aria-pressed=true]::after{background:var(--ink)}
+.controls button:hover{color:var(--wood)}
+.group-count{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim)}
+.mark{flex:none;display:block;position:relative;width:min(var(--mw),calc(var(--mh) * var(--r)));aspect-ratio:var(--r);background-image:var(--sheet);background-size:var(--sz);background-position:var(--xy);background-repeat:no-repeat;mix-blend-mode:multiply;filter:grayscale(1) contrast(1.40) invert(var(--negative))}
+.on-black .mark{mix-blend-mode:screen;filter:grayscale(1) contrast(1.40) invert(calc(1 - var(--negative)))}
+.collection{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule)}
+.option{position:relative;background:var(--paper);display:grid;place-items:center;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);height:clamp(86px,7.48vw,113px);padding:16px 7px 7px;isolation:isolate;--mw:77%;--mh:clamp(48px,4.15vw,65px)}
+.option .mark{justify-self:center}
+
+.option::before{position:absolute;top:6px;left:8px;content:attr(data-number);color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
+.option[aria-pressed=true]{background:#e8e0d1;box-shadow:inset 0 0 0 1.5px #332e25}
+.option[aria-pressed=true]::before{color:var(--ink);font-weight:bold}
+.option:hover{background:#ede6d9}
+.screen{position:relative;overflow:hidden;background:#101010;color:var(--paper);container-type:inline-size;height:clamp(328px,30vw,510px);isolation:isolate;display:flex;flex-direction:column}
+.hero-nav{height:19%;min-height:60px;border-bottom:1px solid #36352f;justify-content:space-between;padding:0 5.8%;background:#101010;--mh:43px;--mw:135px}
+.hero-nav p{color:#fffdf7;font-size:clamp(10px,1.45cqw,14px);display:flex;gap:3.2cqw}
+.hero-nav .contact{font-size:clamp(10px,1.45cqw,14px);border:1px solid #88827b;padding:1cqw 2.5cqw}
+.scene{position:relative;flex:1;display:flex;align-items:center;isolation:isolate;background:#101010}
+.scene::before,.scene::after{position:absolute;content:"";inset:0;z-index:-1}
+.scene::before{left:27%;background:var(--image) 50% 50%/cover no-repeat}
+.scene::after{background:linear-gradient(90deg,#101010 17%,#101010f0 29%,#10101099 43%,#10101014 76%,transparent)}
+.scene h2{font:400 clamp(24px,5.4cqw,62px)/1.16 "LC Serif",serif;letter-spacing:-.035em;padding-left:5.8%;color:#faf8f3}
+.scene h2 em{display:block;color:#d0c9be}
+.surface{flex:1;align-items:center;justify-content:center;display:flex;--mh:clamp(135px,15vw,226px);--mw:65%}
+.screen[data-mode=light]{background:white}
+[hidden]{display:none!important}
+.caption{margin-top:18px;justify-content:space-between;gap:16px}
+.caption h2{font:400 clamp(22px,2.1vw,33px)/1.22 "LC Serif",serif;letter-spacing:-.025em}
+.actions{gap:8px}
+.actions button{height:44px;width:44px;border:1px solid #aba291;display:grid;place-items:center}
+.actions button:hover{background:#ede6d9}
+.arrow{width:16px;height:1.5px;background:var(--ink);display:block;position:relative}
+.arrow::after{content:"";position:absolute;right:0;top:-3.5px;width:7px;height:7px;border-top:1.5px solid var(--ink);border-right:1.5px solid var(--ink);transform:rotate(45deg)}
+.back{transform:rotate(180deg)}
+.scale{margin-top:17px;border-top:1px solid var(--rule);padding-top:16px;gap:clamp(18px,3vw,44px);min-height:54px;justify-content:flex-start}
+.small-preview{gap:15px;background:var(--paper)}
+.small-preview span:first-child{font-size:12px;color:var(--dim)}
+.small-preview .mark{--mh:var(--scale);--mw:calc(var(--scale) * 4.4)}
+@media(min-width:901px){.viewer{position:sticky;top:0}}
+@media(max-width:900px){
+  main{max-width:800px}
+  .studio{grid-template-columns:1fr;gap:0}
+  .controls{min-height:59px}
+  .screen{height:clamp(232px,52vw,380px)}
+  .caption{margin-top:11px}
+  .scale{margin-top:9px;padding:12px 0;border-bottom:1px solid var(--rule);gap:35px}
+  .option{height:clamp(82px,16vw,110px)}
+  .collection{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .viewer{position:sticky;top:0;z-index:4;background:var(--paper)}
+  .hero-nav{--mh:34px;--mw:106px}
+}
+@media(max-width:600px){
+  header{display:block;padding-bottom:14px}
+  header p{text-align:left;font-size:12px;margin-top:8px;max-width:none}
+  .controls button{font-size:13px}
+  .scale{justify-content:space-between;gap:10px}
+  .small-preview{gap:9px}
+  .small-preview:last-child{display:none}
+  .hero-nav p{display:none}
+  .hero-nav{min-height:52px;--mh:32px}
+  .hero-nav .contact{font-size:11px;padding:5px 13px}
+  .scene::before{left:18%;background-position:56% center}
+  .scene::after{background:linear-gradient(90deg,#101010 10%,#101010de 25%,#10101050 65%,transparent)}
+  .option{--mh:41px;--mw:90%;height:78px}
+  .option::before{font-size:10px;left:6px;top:4px}
+  .screen{height:clamp(210px,57vw,305px)}
+  .caption h2{font-size:21px}
+  .actions button{width:40px;height:40px}
+  .caption{gap:8px}
+  .surface{--mh:128px;--mw:70%}
+  .scene h2{font-size:clamp(20px,5.6cqw,31px)}
+}
+@media(max-width:390px){.caption h2{font-size:19px}h1{font-size:29px}.modes{gap:13px}.actions{gap:5px}}
+@media(max-height:650px) and (max-width:900px){.viewer{position:static}}
+.controls h2{font:400 20px/1.22 "LC Serif",serif;letter-spacing:-.025em}
+.sub{min-height:60px}
+.description{font-size:14px;line-height:1.55;color:var(--dim);max-width:65ch;margin-top:6px;min-height:3.1em;text-wrap:pretty}
+.pair{display:flex;flex:1;background:#101010}
+.half{width:50%;display:grid;place-items:center;position:relative;--mw:73%;--mh:clamp(116px,11vw,195px);padding-bottom:24px}
+.half+.half{border-left:1px solid #514e46}
+.half label,.rightname{font:13px/1 "LC Sans",sans-serif;position:absolute;bottom:7%;height:38px;display:flex;align-items:center}
+.half select{height:38px;padding:0 8px;background:#101010;border:1px solid #817c74;color:#fffaf0;cursor:pointer;font:inherit;border-radius:0}
+.half select:focus-visible{outline:2px solid #fffaf0}
+.rightname{color:#fffaf0}
+.group-count{letter-spacing:.04em}
+.collection{scroll-margin-top:12px}
+.option{--mw:85%}
+.option[aria-pressed=true]{background:#e9dfcd;box-shadow:inset 0 0 0 1.5px #664931}
+@media(min-width:901px) and (max-width:1150px){
+.scale{gap:18px}.small-preview{gap:8px}.small-preview:last-child{display:none}
+.hero-nav p span:nth-child(3){display:none}
+}
+@media(max-width:900px){
+ .controls h2{font-size:18px}
+ .controls.sub{min-height:50px}
+ .half{--mh:115px}
+ .description{font-size:13px}
+}
+@media(max-width:600px){
+ .half{--mh:86px;padding-bottom:32px;--mw:82%}
+ .half label,.rightname{bottom:6%;font-size:12px}
+ .description{min-height:auto;line-height:1.5}
+ .option{padding:14px 4px 5px;--mw:91%}
+ .modes{justify-content:space-between;width:100%}
+ .group-count{font-size:11px}
+ .scale{margin-top:10px;padding:7px 0}
+}
+@media(max-width:360px){.small-preview{gap:6px}.modes{gap:8px}.controls button{font-size:12px}.scale{gap:8px}.small-preview span:first-child{font-size:11px}.option{height:67px}}
+.screen[data-mode=print]{height:auto;aspect-ratio:1672/941;background:#15271a}
+.still{position:absolute;inset:0;isolation:isolate;background:url(../assets/case-and-cards.png) center center / 100% 100% no-repeat}
+.still .mark{position:absolute;--mh:13cqw;--mw:22%;transform:translate(-50%,-50%)}
+#leather{left:27.9%;top:48%;--mh:14cqw;--mw:23%;opacity:.94;mix-blend-mode:screen;filter:grayscale(1) contrast(1.43) invert(calc(1 - var(--negative))) sepia(.64) saturate(1.75) brightness(.91)}
+#paper{left:71.95%;top:47.65%;transform:translate(-50%,-50%) rotate(7.85deg);opacity:.94;mix-blend-mode:multiply;filter:grayscale(1) contrast(1.42) invert(var(--negative))}
+.print-tools,.print-tools label{display:flex;align-items:center}
+.print-tools{border-bottom:1px solid var(--rule);gap:clamp(20px,2.6vw,40px);padding:9px 0;color:var(--dim);font-size:13px}
+.print-tools label{gap:8px}
+.print-tools select{background:transparent;border:1px solid #aaa394;color:var(--ink);font:inherit;height:34px;min-width:56px;padding:0 6px;cursor:pointer;border-radius:0}
+.print-tools button{margin-left:auto;text-decoration:underline;text-underline-offset:4px;color:var(--wood);min-height:34px}
+.print-tools button:disabled{color:var(--dim);text-decoration:none;opacity:.6;cursor:default}
+#saved{grid-template-columns:repeat(2,minmax(0,1fr))}
+#saved .option{--mh:clamp(59px,5.15vw,78px);padding-top:9px}
+#duos .option:nth-child(2){border-right:3px double var(--rule)}
+#duos .option:last-child{--mw:95%}
+.controls.sub{min-height:56px}
+.caption{margin-top:14px}.description{margin-top:5px}
+.scale{margin-top:12px}
+@media(max-width:1050px){.modes{gap:17px}.controls button{font-size:13px}}
+@media(max-width:900px){
+  .controls.sub{min-height:47px}
+  .description{min-height:auto}
+  .scale{margin-top:8px}
+  .caption{margin-top:8px}
+  .print-tools{gap:22px;padding:6px 0}
+  .controls{min-height:52px}
+}
+@media(max-width:600px){
+  .modes{gap:8px}
+  .print-tools{gap:12px;font-size:12px}
+  .print-tools label{gap:5px}
+  .print-tools select{min-width:46px;padding:0 3px}
+  #saved .option{--mh:54px;padding-top:6px}
+  .controls button{font-size:12.5px}
+  .description{margin-top:2px}
+  .scale{min-height:45px}
+}
+@media(max-width:360px){.print-tools{gap:7px;font-size:11px}.modes{gap:5px}.controls button{font-size:11.5px}.print-tools label{gap:4px}.print-tools select{min-width:42px}.controls h2{font-size:16px}.caption h2{font-size:18px}}
+@media(min-width:601px) and (max-width:900px) and (max-height:860px){.viewer{position:static}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>LC Cues <em>35 &amp; 31</em></h1><p>Chọn logo để thử trên bao cơ, thẻ giấy và nền P3. Hai mẫu gốc nằm ở hàng đầu.</p></header>
+  <div class="studio">
+    <div class="viewer">
+      <div class="controls"><div class="modes" role="group" aria-label="Nền xem thử">
+        <button type="button" data-mode="print" aria-pressed="true">Thử in</button>
+        <button type="button" data-mode="web" aria-pressed="false">Web · P3</button>
+        <button type="button" data-mode="light" aria-pressed="false">Sáng</button>
+        <button type="button" data-mode="dark" aria-pressed="false">Tối</button>
+        <button type="button" data-mode="pair" aria-pressed="false">So sánh</button>
+      </div></div>
+      <div class="screen" id="screen" data-mode="print">
+        <div class="still" id="still" role="group" aria-label="Mô phỏng bao cơ và thẻ giấy">
+          <span class="mark" id="leather" role="img"></span><span class="mark" id="paper" role="img"></span>
+        </div>
+        <div class="hero-nav" id="nav" hidden>
+          <span class="mark" data-logo></span>
+          <p><span>Bộ sưu tập</span><span>Đã bán</span><span>Về LC Cues</span></p><span class="contact">Liên hệ</span>
+        </div>
+        <div class="scene" id="hero" hidden><h2>Một cây gậy.<em>Một chất riêng.</em></h2></div>
+        <div class="surface" id="surface" hidden><span class="mark" data-logo></span></div>
+        <div class="pair" id="pair" hidden>
+          <div class="half"><span class="mark" id="against"></span>
+            <label><select id="reference" aria-label="Chọn mẫu bên trái"></select></label>
+          </div>
+          <div class="half"><span class="mark" data-logo></span><span class="rightname" id="current"></span></div>
+        </div>
+      </div>
+      <div class="print-tools" id="printTools">
+        <label>Bao cơ <select id="onCase" aria-label="Logo trên bao cơ"></select></label>
+        <label>Thẻ giấy <select id="onCard" aria-label="Logo trên thẻ giấy"></select></label>
+        <button type="button" id="match" title="Dùng mẫu đang chọn trên cả hai vật phẩm">Cùng mẫu</button>
+      </div>
+      <div class="caption">
+        <h2 id="label" aria-live="polite"></h2>
+        <div class="actions"><button id="previous" aria-label="Mẫu trước"><span class="arrow back"></span></button><button id="next" aria-label="Mẫu tiếp theo"><span class="arrow"></span></button></div>
+      </div>
+      <p class="description" id="description"></p>
+      <div class="scale" aria-label="So sánh khi thu nhỏ">
+        <div class="small-preview" style="--scale:20px"><span>20 px</span><span class="mark" data-logo></span></div>
+        <div class="small-preview" style="--scale:32px"><span>32 px</span><span class="mark" data-logo></span></div>
+        <div class="small-preview" style="--scale:42px"><span>42 px</span><span class="mark" data-logo></span></div>
+      </div>
+    </div>
+    <aside id="choices">
+      <div class="controls"><h2>Hai mẫu gốc</h2><span class="group-count">35 &amp; 31</span></div>
+      <div class="collection" id="saved" role="group" aria-label="Hai mẫu gốc"></div>
+      <div class="controls sub"><h2>Từ mẫu 35</h2><span class="group-count">41 – 44</span></div>
+      <div class="collection" id="retro" role="group" aria-label="Từ mẫu 35"></div>
+      <div class="controls sub"><h2>Từ mẫu 31</h2><span class="group-count">45 – 48</span></div>
+      <div class="collection" id="fast" role="group" aria-label="Từ mẫu 31"></div>
+      <div class="controls sub"><h2>Hai cặp kết hợp</h2><span class="group-count">49 + 50 &nbsp;·&nbsp; 51 + 52</span></div>
+      <div class="collection" id="duos" role="group" aria-label="Hai cặp kết hợp"></div>
+    </aside>
+  </div>
+</main>
+<script>
+const marks=[[35,"Rồng ngậm ngọc","Mẫu gốc với chữ Cues tròn, đậm ở hàng dưới và đầu rồng hướng về viên bi."],[31,"Long châu","Mẫu gốc với chân chữ L thành cây cơ. Chữ C và đầu cơ cùng hướng vào viên bi."],[41,"Mắt rồng","Thêm mắt rồng, mở khoảng trống giữa hai chiếc sừng và giữ điểm sáng trên viên bi."],[42,"Dấu hiệu LC","Tăng cỡ chữ LC, thu nhỏ chữ Cues. Bờm rồng và viên bi được rút gọn thành hai mảng đậm."],[43,"Nét chữ ký","Vòng khuyên trên chữ L gợi lại logo cũ. Đuôi chữ C bên dưới lượn theo chiều nghiêng của cả cụm chữ."],[44,"Đường cơ cổ điển","Chân chữ L của mẫu 35 vươn thành cây cơ. Điểm sáng trên viên bi nằm ngay bên dưới miệng rồng."],[45,"Đường ngắm","Giữ dáng mẫu 31, kéo dài sừng rồng và mở rộng khoảng trống quanh viên bi."],[46,"Cú phá","Hạ thấp đầu rồng và vát hai góc chữ C. Đường cơ gần nằm ngang, hợp với khoảng in dài và hẹp."],[47,"Rồng cuộn","Thu gọn bề ngang, dựng chân chữ L cao hơn và xoay đường cơ lên để hợp với ảnh đại diện."],[48,"Đuôi lửa","Nét cong ở chân chữ C lặp lại đường lượn của sừng rồng. Chi tiết này rõ nhất khi xem lớn."],[49,"Miệng rồng mở","Từ mẫu 44, giữ chữ L loe, đầu rồng há miệng và viên bi tròn đặc. Mẫu 50 đi kèm tên đầy đủ."],[50,"Chữ tròn hai tầng","Dáng rồng của 49 đi với hàng chữ Cues đậm, hơi chếch lên theo hướng cơ."],[51,"Sừng lướt","Chữ L có chân nhọn của mẫu 31 và đầu loe nhẹ của 35. Một nét sừng dài dẫn mắt về phía viên bi."],[52,"Tên ngang","Đặt chữ Cues tròn, nghiêng cạnh biểu tượng của mẫu 51 để dùng trên thanh đầu trang web."]];
+const id=key=>document.getElementById(key);
+const numbers=marks.map(m=>m[0]);
+const nameTag=n=>n===0?'Gốc':String(n).padStart(2,'0');
+const asLabel=n=>n===0?'Bản gốc':'Mẫu '+nameTag(n);
+const modes=Array.from(document.querySelectorAll('button[data-mode]'));
+const byNumber=new Map();
+let active=52, pinned=null;
+const companions={49:50,50:49,51:52,52:51};
+function onProducts(left,right){
+  for(const [place,n,obj,select] of [['leather',left,'Bao cơ','onCase'],['paper',right,'Thẻ giấy','onCard']]){
+    const art=id(place);
+    art.className='mark mark-'+n;
+    art.setAttribute('aria-label',obj+' · mẫu '+n);
+    id(select).value=String(n);
+  }
+  const match=id('match');
+  const same=left===active&&right===active;
+  match.textContent=same&&companions[active]?'Ghép cặp':'Cùng mẫu';
+  match.disabled=same&&!companions[active];
+  match.title=same&&companions[active]?'Ghép biểu tượng LC với bản có đủ tên':'Dùng mẫu đang chọn trên cả hai vật phẩm';
+}
+function useSelected(){
+  if(!companions[active])return onProducts(active,active);
+  onProducts(Math.min(active,companions[active]),Math.max(active,companions[active]));
+}
+id('match').addEventListener('click',()=>{
+  if(+id('onCase').value===active&&+id('onCard').value===active)useSelected();
+  else onProducts(active,active);
+});
+for(const field of ['onCase','onCard'])id(field).addEventListener('change',()=>onProducts(+id('onCase').value,+id('onCard').value));
+function pair(){
+  const parent=companions[active]||(active===35?31:active===31||active<=44?35:31);
+  const other=pinned===null||pinned===active?parent:pinned;
+  const ref=id('reference');
+  ref.value=String(other);
+  for(const item of ref.options)item.disabled=+item.value===active;
+  id('against').className='mark mark-'+other;
+  id('against').setAttribute('role','img');
+  id('against').setAttribute('aria-label',asLabel(other));
+  id('current').textContent=asLabel(active);
+}
+function pick(n){
+  active=n;
+  const [,name,story]=marks[numbers.indexOf(n)];
+  for(const [num,button] of byNumber) button.setAttribute('aria-pressed',String(num===n));
+  id('label').textContent=nameTag(n)+' · '+name;
+  id('description').textContent=story;
+  for(const logo of document.querySelectorAll('[data-logo]')){
+    logo.className='mark mark-'+n;
+    logo.setAttribute('role','img');
+    logo.setAttribute('aria-label',asLabel(n)+' · '+name);
+  }
+  pair();
+  useSelected();
+}
+function showMode(mode) {
+  const web=mode==='web';
+  id('nav').hidden=!web;
+  id('hero').hidden=!web;
+  id('surface').hidden=!['light','dark'].includes(mode);
+  id('still').hidden=id('printTools').hidden=mode!=='print';
+  id('pair').hidden=mode!=='pair';
+  id('screen').dataset.mode=mode;
+  id('screen').classList.toggle('on-black',!['light','print'].includes(mode));
+  for(const button of modes)button.setAttribute('aria-pressed',String(mode===button.dataset.mode));
+}
+for(const [n,name] of marks) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='option';
+  button.dataset.number=nameTag(n);
+  button.setAttribute('aria-label',asLabel(n)+' · '+name);
+  button.title=asLabel(n)+' · '+name;
+  const art=document.createElement('span');
+  art.className='mark mark-'+n;
+  button.append(art);
+  button.addEventListener('click',()=>pick(n));
+  id(n<41?'saved':n<45?'retro':n<49?'fast':'duos').append(button);
+  for(const sel of ['onCase','onCard']) id(sel).add(new Option(String(n),String(n)));
+  byNumber.set(n,button);
+  id('reference').add(new Option(asLabel(n),String(n)));
+}
+id('reference').addEventListener('change',e=>{pinned=+e.target.value;pair()});
+for(const button of modes)button.addEventListener('click',()=>showMode(button.dataset.mode));
+const step=delta=>pick(numbers[(numbers.indexOf(active)+delta+numbers.length)%numbers.length]);
+id('previous').addEventListener('click',()=>step(-1));
+id('next').addEventListener('click',()=>step(1));
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT'||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();
+  const onGrid=id('choices').contains(document.activeElement);
+  step(e.key==='ArrowRight'?1:-1);
+  if(onGrid)byNumber.get(active).focus({preventScroll:true});
+});
+const requested=location.hash.slice(1);
+pick(requested&&numbers.includes(+requested)?+requested:52);
+showMode('print');
+</script></body></html>
