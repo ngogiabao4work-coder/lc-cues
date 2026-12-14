@@ -58,6 +58,7 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = []}) {
   try {
     guard(site);
     await fs.cp(template,stage,{recursive:true});
+    await fs.copyFile(path.join(__dirname,'hostinger.htaccess'),dest('.htaccess'));
     await fs.mkdir(dest('img'));
     await fs.mkdir(dest('assets','og'));
     const sorted = [...rows].sort((a,b) => b.soldAt - a.soldAt || a.code.localeCompare(b.code));

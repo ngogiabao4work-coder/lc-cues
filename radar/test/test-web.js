@@ -103,6 +103,19 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.equal((await generate()).count,20);
   await assert.rejects(fs.stat(file('p/001/index.html')));
 });
+test('Giữ cấu hình Hostinger khi tạo lại web để tự đăng', async t => {
+  const {generate} = await fixture(t);
+  const out = await generate();
+  const file = path.join(out.dir,'.htaccess');
+  const config = await fs.readFile(file,'utf8');
+  assert.match(config,/^Options -Indexes$/m);
+  assert.match(config,/^ErrorDocument 404 \/index\.html$/m);
+  assert.match(config,/^ExpiresByType application\/json "access plus 0 seconds"$/m);
+  await fs.writeFile(file,'test');
+  assert.notEqual(await hashTree(out.dir),out.hash);
+  assert.equal((await generate()).hash,out.hash);
+  assert.equal(await fs.readFile(file,'utf8'),config);
+});
 test('Đổi thứ tự và ẩn ảnh, gõ đè giá, bảo toàn bản cũ khi lỗi', async t => {
   const {driveRoot,settings,generate,db,rows} = await fixture(t);
   const dir = path.join(driveRoot,'Kho/1. Chuôi/001 Cây mẫu');
