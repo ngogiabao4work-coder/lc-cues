@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const M = require('./match');
+const { readFolders } = require('./drive');
 
 const NOTION_INTERVAL = 90000;
 const DRIVE_INTERVAL = 60000;
@@ -22,8 +23,8 @@ function notionConfig(s) {
 }
 
 class InventorySync {
-  constructor(db, drive, { sales, afterDrive, afterNotion, afterUndo, fetchInventory = M.fetchNotionInventory, markSold = M.notionMarkSold, markAvailable = M.notionRestoreStock, watch = fs.watch } = {}) {
-    Object.assign(this, { db, drive, sales, afterDrive, afterNotion, afterUndo, fetchInventory, markSold, markAvailable, watch });
+  constructor(db, drive, { sales, afterDrive, afterNotion, afterUndo, fetchInventory = M.fetchNotionInventory, markSold = M.notionMarkSold, markAvailable = M.notionRestoreStock, watch = fs.watch, readDrive = readFolders } = {}) {
+    Object.assign(this, { db, drive, sales, afterDrive, afterNotion, afterUndo, fetchInventory, markSold, markAvailable, watch, readDrive });
     this.notionWrites = 0;
     this.relationCache = new Map();
     this.notions = { error: '', nextAt: 0, backoff: false, failures: 0 };
@@ -31,6 +32,7 @@ class InventorySync {
     this.closed = false;
     this.watchRoot = '';
     this.nextDrive = 0;
+    this.driveTask = null;
   }
 
   start() {
@@ -45,6 +47,7 @@ class InventorySync {
 
   stop() {
     this.closed = true;
+    this.driveTask = null;
     clearInterval(this.timer);
     this.timer = null;
     this.closeWatcher();
@@ -69,13 +72,53 @@ class InventorySync {
         const top = String(filename || '').split(/[\\/]/)[0];
         if (top && !['kho', 'đã bán'].includes(top.toLowerCase())) return;
         clearTimeout(this.watchTimer);
-        this.watchTimer = setTimeout(() => this.refreshDrive(false, true), WATCH_DEBOUNCE);
+        this.watchTimer = setTimeout(() => {
+          this.backgroundDrive(true).catch(err => { if (!this.closed) this.drive.err = shortError(err); });
+        }, WATCH_DEBOUNCE);
         this.watchTimer.unref?.();
       });
       this.watcher = watcher;
       this.watchRoot = root;
       watcher.on('error', () => { if (this.watcher === watcher) this.closeWatcher(); });
     } catch { }
+  }
+
+  // Những thao tác bán/hoàn hàng cần kết quả ngay vẫn dùng refreshDrive đồng bộ.
+  // Đọc thư mục nền không giữ giao dịch SQLite. Chỉ nối với Kho hiện tại khi đọc xong.
+  backgroundDrive(fromWatcher = false) {
+    if (this.closed) return Promise.resolve(null);
+    if (this.driveTask) {
+      if (fromWatcher) this.driveTask.again = true;
+      return this.driveTask.promise;
+    }
+    const task = { again: false };
+    this.driveTask = task;
+    task.promise = (async () => {
+      let count = null;
+      do {
+        task.again = false;
+        const root = this.drive.root(), revision = this.drive.scanRevision;
+        const valid = () => this.driveTask === task && !this.closed &&
+          this.drive.scanRevision === revision && this.drive.root() === root;
+        try {
+          const folders = await this.readDrive(root);
+          if (!valid()) return null;
+          count = this.drive.sync(folders);
+          this.afterDrive?.(fromWatcher);
+        } catch (error) {
+          if (valid()) this.drive.err = shortError(error);
+          count = null;
+        }
+        fromWatcher = true;
+      } while (task.again && this.driveTask === task);
+      return count;
+    })().finally(() => {
+      if (this.driveTask !== task) return;
+      this.driveTask = null;
+      this.nextDrive = Date.now() + DRIVE_INTERVAL;
+      this.watchDrive();
+    });
+    return task.promise;
   }
 
   refreshDrive(manual = true, fromWatcher = false) {
@@ -123,8 +166,12 @@ class InventorySync {
         this.db.saveSettings({ notionSyncAt: Date.now(), notionSyncedKey: config.key, notionSyncedSource: result.sourceId,
           notionCustomerSource: result.customerSource || '', notionCustomerDb: result.customerDb || '', notionIncomplete: result.incomplete || 0 });
         this.notions = { error: '', nextAt: Date.now() + NOTION_INTERVAL, backoff: false, failures: 0 };
-        this.refreshDrive(false);
-        try { if (this.drive.autoCreate?.()) this.refreshDrive(false); } catch (e) { this.db.log('warn', 'Tự tạo thư mục Drive: ' + e.message); }   // v4.3.14
+        const scanned = await this.backgroundDrive();
+        if (this.closed || writes !== this.notionWrites) return null;
+        const current = this.db.getSettings();
+        if (current.notionToken !== s.notionToken || notionConfig(current)?.key !== config.key) return null;
+        try { if (scanned !== null && this.drive.autoCreate?.()) await this.backgroundDrive(); } catch (e) { this.db.log('warn', 'Tự tạo thư mục Drive: ' + e.message); }   // v4.3.14
+        if (this.closed || writes !== this.notionWrites) return null;
         this.afterNotion?.();
         return { ok: true, n };
       } catch (err) {
@@ -229,8 +276,8 @@ class InventorySync {
     if (this.running) return;
     this.running = true;
     try {
-      if (Date.now() >= this.nextDrive || (this.watcher && path.resolve(this.watchRoot) !== path.resolve(this.drive.root()))) this.refreshDrive(false);
-      if (!this.db.getSettings().notionToken) return;
+      if (Date.now() >= this.nextDrive || (this.watcher && path.resolve(this.watchRoot) !== path.resolve(this.drive.root()))) await this.backgroundDrive();
+      if (this.closed || !this.db.getSettings().notionToken) return;
       if (Date.now() >= this.notions.nextAt) {
         try { await this.refreshNotion({ manual: false }); } catch { }
       }

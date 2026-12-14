@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.4.3 – Giảm khựng khi Radar chạy nền
+
+- Radar đọc thư mục Drive ở luồng riêng. Các lượt tự đăng Web bỏ qua bước dựng lại khi dữ liệu và ảnh không đổi.
+- Ngoài tab Đăng bài, Radar chỉ lấy số khách mới và trạng thái đang đăng. Lịch tự đăng Web vẫn 10 phút.
+- Khi app khựng, vào Điều khiển xem độ trễ cao nhất trong 5 phút gần đây.
+
 ## v5.4.2 – Giữ cấu hình Hostinger khi tự đăng
 
 - Mỗi lần tạo bản web, Radar kèm cấu hình `.htaccess` đang dùng trên lccues.com. Trình duyệt kiểm tra lại giá và thông số khi tải trang. Không cần chép file này bằng tay.

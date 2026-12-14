@@ -17,7 +17,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
   const rows = () => inventoryRows(db,settings);
   const notion = () => connection(db,inventory,request);
   const log = entry => settings.set('log',[{at:Date.now(),...entry}, ...settings.get('log',[])].slice(0,40));
-  let busy = false;
+  let busy = false, published; // Chỉ nhớ lần đăng đã xác nhận trong phiên này.
   const exclusive = fn => async b => {
     if (busy) throw Error('Radar đang xử lý Web. Thử lại sau.');
     busy = true;
@@ -42,10 +42,17 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
       }
       const config = settings.config(), {rows:list} = await rows();
       const amounts = db.db.prepare('SELECT cost, price FROM items').all();
-      const output = await build({dataDir, config, rows:list, privateNumbers:amounts.flatMap(r => [r.cost,r.price]), costs:amounts.map(r => r.cost)});
+      const publishedInput = auto && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
+      const output = await build({dataDir, config, rows:list, publishedInput,
+        privateNumbers:amounts.flatMap(r => [r.cost,r.price]), costs:amounts.map(r => r.cost)});
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());
-      const message = publish ? await deploy(output,settings,run) : 'Đã tạo bản xem trước';
+      let message = 'Nội dung không đổi';
+      if (!output.unchanged) {
+        published = undefined;
+        message = publish ? await deploy(output,settings,run) : 'Đã tạo bản xem trước';
+        if (publish) published = {input:output.input, hash:output.hash};
+      }
       const { count,sold,skipped } = output;
       const result = {message,count,sold,skipped,auto};
       log(result);

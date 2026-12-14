@@ -35,7 +35,7 @@ test.before(async () => {
     if(i===69||child.exitCode!==null)throw new Error('Máy chủ giả lập không khởi động');
     await wait(150);
   }
-  browser=await chromium.launch({headless:true});
+  browser=await chromium.launch({headless:true,executablePath:process.env.LCR_CHROME||undefined});
 });
 
 test.after(async()=>{
@@ -385,9 +385,10 @@ test('Alt+1…8 theo menu, đúng gợi ý phím và không đổi trang khi có
   const page = await navigationPage(t);
   await page.goto(base + '/#radar');
   const expected = ['sales/inbox','radar','cmt','post/cal','mkt','grp','ctl','set'];
+  assert.equal(await page.locator('#nav > button[data-t="web"]').getAttribute('aria-keyshortcuts'), null);
   for (const [i, path] of expected.entries()) {
     const key = 'Alt+' + (i + 1);
-    const b = page.locator('#nav > button[data-t]').nth(i);
+    const b = page.locator('#nav > button[data-t="' + path.split('/')[0] + '"]');
     assert.equal(await b.getAttribute('aria-keyshortcuts'), key);
     assert.ok((await b.getAttribute('title')).includes(key));
     await page.keyboard.press(key);
@@ -461,11 +462,18 @@ test('huy hiệu 0, 99, 100 và hai số lớn đồng thời, không rút gọn
 test('mở Món sau lượt tải huy hiệu ở nền vẫn vẽ đủ hàng ngay lần đầu', async t => {
   const page = await navigationPage(t);
   await page.goto(base + '/#ctl');
-  await page.evaluate(() => refreshPostBadges(false));
+  const requests = [];
+  page.on('request', req => {
+    const route = new URL(req.url()).pathname;
+    if (route === '/api/post/state' || route === '/api/post/badges') requests.push(route);
+  });
+  await page.evaluate(() => Promise.all([refreshPostBadges(false),refreshPostBadges(false)]));
+  assert.deepEqual(requests,['/api/post/badges']);
   assert.equal(await page.locator('#po_jobs tr').count(), 0);
   await page.locator('#nav [data-t=post]').click();
   await page.locator('#po_sub [data-p=jobs]').click();
   await page.locator('#po_jobs tr').first().waitFor();
+  assert.equal(requests.filter(x => x === '/api/post/state').length,1);
   assert.ok((await page.locator('#po_jobs').innerText()).includes('Món thử lịch'));
   await expectPage(page, 'post/jobs');
 });

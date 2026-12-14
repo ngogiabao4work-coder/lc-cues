@@ -136,7 +136,18 @@ const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_
 function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Khách hàng.')); });
 }
-const countsCached = () => { if (!_cnt || Date.now() - _cntT > 30000) { _cnt = db.counts(); try { _cnt.cmNew = db.commentQuery({ kind: 'MUA', days: 3, status: 'new', limit: 1 }).total; } catch { _cnt.cmNew = 0; } try { _cnt.rdNew = db.query(filterFrom(new URL('http://lc/api/posts?days=3&intents=MUA&pick=&region=HCM&link=1&status=new&dealer=0&sort='))).total; } catch { _cnt.rdNew = 0; } _cntT = Date.now(); } return _cnt; };   // v1.7: nhiều tài khoản quét cùng lúc (status gộp + status.accounts)
+function countsCached() {
+  if (_cnt && Date.now() - _cntT <= 30000) return _cnt;
+  _cnt = db.counts();
+  try { _cnt.cmNew = db.commentQuery({kind:'MUA',days:3,status:'new',totalOnly:true}).total; }
+  catch { _cnt.cmNew = 0; }
+  try {
+    const filters = filterFrom(new URL('http://lc/api/posts?days=3&intents=MUA&region=HCM&link=1&status=new'));
+    _cnt.rdNew = db.query({...filters,limit:0}).total;
+  } catch { _cnt.rdNew = 0; }
+  _cntT = Date.now();
+  return _cnt;
+}
 const viewer = new Viewer(db);
 const ai = startAIWorker(db);
 const { backup, lastBackup } = require('./src/backup');
@@ -233,6 +244,8 @@ function postPhotoDir(itemId, job) {
 function jobCover(job) {
   return job.images?.[0] ? `/media/${job.id}/${encodeURIComponent(job.images[0])}` : '';
 }
+
+const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND handled = 0 AND dismissedAt = 0 AND verified = 1`).get().n;
 
 const routes = {
   ...web.routes,
@@ -394,6 +407,10 @@ const routes = {
     return drive.state();
   },
   /* ---------- v3.1 📤 Đăng bài ---------- */
+  'GET /api/post/badges': () => ({
+    newBuyers: newBuyerCount(),
+    busy: poster.store.settings().accs.some(a => poster.runners[a.id]?.busy)
+  }),
   'GET /api/post/state': () => poster.store.withPlanContext(() => { const st = poster.store, s = st.settings();
     const items = db.db.prepare(`SELECT id, name, status, price FROM items WHERE status != 'Đã bán'
       AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=items.id AND o.cancelledAt=0)
@@ -411,7 +428,7 @@ const routes = {
     const cust = buyerRows.all(1);
     return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), conflicts: st.conflicts(s), items, runs: st.runs(40), customers: cust,
       unverifiedCustomers: buyerRows.all(0),
-      newBuyers: db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND handled = 0 AND dismissedAt = 0 AND verified = 1`).get().n,
+      newBuyers: newBuyerCount(),
       reviewCount: st.reviewPublications(1)[0]?.total || 0, upInfo: st.upSummary(), hourWeights: st.hourWeights() }; }),
   /* v4.3.12: bình luận em đã gửi dưới bài của em (bình luận đầu / up / trả lời khách) */
   'GET /api/post/mycomments': (_, u) => {

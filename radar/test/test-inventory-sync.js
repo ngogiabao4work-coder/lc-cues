@@ -226,8 +226,67 @@ test('Drive nhận thay đổi đã đồng bộ xuống máy và giữ ảnh c�
   fs.writeFileSync(path.join(folder,'b.jpg'),'ảnh giả khác');
   sync.watcher.emit('change','rename',path.join('Kho','1. Ngọn','Ngọn Revo','b.jpg'));
   await new Promise(r => setTimeout(r,1450));
+  await sync.driveTask?.promise;
   assert.deepEqual(drive.photosOf(item).photos,['a.jpg','b.jpg']);
   db.saveSettings({ driveRoot:path.join(root,'missing') });
   assert.throws(() => sync.refreshDrive(),/Không mở/);
   assert.deepEqual(drive.photosOf(item).photos,['a.jpg','b.jpg']);
+});
+
+test('Quét Drive nền dùng chung lượt đọc và chỉ quét bù một lần khi có thêm thay đổi', async t => {
+  let release, reads=0, applied=0;
+  const {sync,root,drive}=fixture(t,{
+    readDrive:async root=>{
+      reads++;
+      if (reads===1) await new Promise(resolve=>{release=resolve;});
+      return require('../src/drive').scan(root);
+    },
+    afterDrive:()=>{applied++;}
+  });
+  const first=sync.backgroundDrive();
+  assert.equal(first,sync.backgroundDrive());
+  assert.equal(first,sync.backgroundDrive(true));
+  assert.equal(first,sync.backgroundDrive(true));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(applied,0);
+  assert.equal(reads,1);
+  fs.writeFileSync(path.join(root,'Kho','1. Ngọn','Ngọn Revo','later.jpg'),'ảnh');
+  release();
+  assert.equal(await first,1);
+  assert.equal(reads,2);
+  assert.equal(applied,2);
+  assert.deepEqual(drive.folders()[0].photos,['later.jpg']);
+});
+
+test('Kết quả quét nền cũ không ghi đè lượt quét tay, thư mục khác hoặc sau khi dừng', async t => {
+  let release;
+  const {sync,db,drive,root}=fixture(t,{readDrive:()=>new Promise(resolve=>{release=resolve;})});
+  const pending=sync.backgroundDrive();
+  sync.refreshDrive();
+  release([]);
+  assert.equal(await pending,null);
+  assert.equal(drive.folders().length,1);
+  const moved=sync.backgroundDrive();
+  db.saveSettings({driveRoot:path.join(root,'another')});
+  release([]);
+  assert.equal(await moved,null);
+  assert.equal(drive.folders().length,1);
+  const stopped=sync.backgroundDrive();
+  sync.stop();
+  release([]);
+  assert.equal(await stopped,null);
+  assert.equal(drive.folders().length,1);
+});
+
+test('Worker quét đúng thư mục, giữ ảnh và nối tay khi mất Drive', async t => {
+  const {sync,db,drive,root}=fixture(t);
+  fs.writeFileSync(path.join(root,'Kho','1. Ngọn','Ngọn Revo','a.jpg'),'ảnh');
+  db.upsertItems([{id:item,name:'Ngọn Revo',status:'Còn hàng'}],{replace:true});
+  assert.equal(await sync.backgroundDrive(),1);
+  drive.setLink(item,drive.folders()[0].dir);
+  db.saveSettings({driveRoot:path.join(root,'missing')});
+  assert.equal(await sync.backgroundDrive(),null);
+  assert.match(drive.err,/Không mở/);
+  assert.equal(drive.manual().size,1);
+  assert.deepEqual(drive.photosOf(item).photos,['a.jpg']);
 });

@@ -222,3 +222,56 @@ test('SGC báo riêng thư mục có ảnh, chỉ đưa lên sau khi nối Kho',
   assert.equal((await rows()).rows.find(r=>r.id==='2').photos.length,1);
   assert.equal((await rows()).orphan.length,0);
 });
+
+test('Tự đăng bỏ qua dựng lại khi nội dung y nguyên, vẫn bắt ảnh thay cùng tên, giá, cấu hình và thông tin riêng', async t => {
+  const {db,settings,rows,dataDir,driveRoot}=await fixture(t);
+  const generate=async publishedInput=>build({dataDir,config:settings.config(),rows:(await rows()).rows,publishedInput});
+  const initial=await generate();
+  assert.equal((await generate(initial.input)).unchanged,true);
+  const photo=path.join(driveRoot,'Kho/1. Chuôi/001 Cây mẫu','1.png');
+  await fs.writeFile(photo,await sharp({create:{width:60,height:80,channels:3,background:'#ff7733'}}).png().toBuffer());
+  const second=await generate(initial.input);
+  assert.notEqual(second.input,initial.input);
+  assert.notEqual(second.hash,initial.hash);
+  db.db.exec('UPDATE items SET price=1200000');
+  const third=await generate(second.input);
+  assert.notEqual(third.input,second.input);
+  settings.save({site:{logoSize:180}});
+  const fourth=await generate(third.input);
+  assert.notEqual(fourth.input,third.input);
+  assert.equal((await generate(fourth.input)).unchanged,true);
+  db.db.prepare('UPDATE items SET name=?').run('Giá thu 2345678');
+  await assert.rejects(generate(fourth.input),/nội bộ/);
+});
+
+test('Không bỏ qua lượt tự đăng lại sau lỗi Hostinger hoặc tạo bản xem trước', async t => {
+  const env=await fixture(t);
+  const {settings}=env;
+  settings.save({auto:true});
+  let attempts=0;
+  const web=createWeb({...env,run:async()=>{
+    if (++attempts===1) throw Error('fixture');
+    return {stdout:'{"success":true}'};
+  }});
+  async function cycle() {
+    const start=settings.get('log',[]).length;
+    settings.set('lastAuto',0);
+    web.start();
+    try {
+      for (let i=0;i<600;i++){
+        const log=settings.get('log',[]);
+        if(log.length>start) return log[0];
+        await new Promise(resolve=>setTimeout(resolve,10));
+      }
+      assert.fail('Không thấy kết quả tự đăng');
+    } finally {web.stop();}
+  }
+  assert.equal((await cycle()).error,true);
+  assert.equal((await cycle()).message,'Đã đăng lên lccues.com');
+  assert.equal((await cycle()).message,'Nội dung không đổi');
+  assert.equal(attempts,2);
+  const status=await web.routes['POST /api/web/build']();
+  assert.equal(status.message,'Đã tạo bản xem trước');
+  assert.equal((await cycle()).message,'Nội dung không đổi');
+  assert.equal(attempts,2);
+});

@@ -1240,7 +1240,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.4.2';
+const UI_VERSION = '5.4.3';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1407,10 +1407,11 @@ function renderControlStatus({ scanner, posting, inventory }) {
     ctlState('#ctl_driveState', label, detail, drive.error ? 'warning' : drive.watching ? 'active' : '');
   }
 }
-let ctlPoll = 0;
+let ctlPoll = 0, statusPending = 0;
 async function tick() {
   const control = tab === 'ctl', poll = control ? ++ctlPoll : 0;
-  const s = await api('/api/status' + (control ? '?view=control' : ''), 'GET', null, true).catch(() => null);
+  statusPending++;
+  const s = await api('/api/status' + (control ? '?view=control' : ''), 'GET', null, true).catch(() => null).finally(() => statusPending--);
   if (control && tab === 'ctl' && poll === ctlPoll) {
     $('#ctl_statusMessage').hidden = !!s;
     if (s) renderControlStatus(s);
@@ -1419,7 +1420,7 @@ async function tick() {
   const sc = s.scanner;
   $('#verAlert').classList.toggle('on', s.version !== UI_VERSION);
   window.pwSaleStatus?.(s);
-  $('#ctl_lag').textContent = s.lag?.p99 ? 'Độ trễ server: p99 ' + s.lag.p99 + ' ms' : 'Độ trễ server · đang đo';
+  $('#ctl_lag').textContent = s.lag?.p99 ? 'Độ trễ server 5 phút · p99 ' + s.lag.p99 + ' ms · cao nhất ' + s.lag.max + ' ms' : 'Độ trễ server · đang đo';
   if (!accDrawn && s.settings.accounts) drawAccRows(s.settings.accounts);
   if (tab === 'ctl') loadScores();
   if (tab === 'ctl') drawAccStatus(sc.accounts);
@@ -1442,7 +1443,7 @@ async function tick() {
   if (tab === 'set') drawProv(s.ai, s.settings);
 }
 // v3.7.2: cửa sổ bị ẩn / thu nhỏ thì nghỉ làm mới; mở lại là cập nhật ngay
-setInterval(() => { if (!document.hidden) tick(); }, 2500); tick();
+setInterval(() => { if (!document.hidden && !statusPending) tick(); }, 2500); tick();
 // v4.3.34: app vừa khởi động lại bản mới → trang tự tải lại (đang gõ dở thì hiện nút, không mất chữ)
 (() => {
   let boot = 0, bar = null;
@@ -2250,8 +2251,14 @@ function poPlanMsg(r) {
 }
 async function poReplan() { const r = await api('/api/post/replan', 'POST', {}); flash(poPlanMsg(r.report)); loadPost(); if (typeof pcLoad === 'function') pcLoad(); }
 // Đọc huy hiệu ở nền chưa vẽ bảng. Chỉ gửi phiên bản đã vẽ đủ để tránh trả về same quá sớm.
-let postReadId = 0, postRenderedVersion;
-async function loadPost() {
+let postReadId = 0, postRenderedVersion, postLoading, badgesLoading = false;
+function loadPost(join = false) {
+  if (join === true && postLoading) return postLoading;
+  const pending = readPost().finally(() => { if (postLoading === pending) postLoading = null; });
+  postLoading = pending;
+  return pending;
+}
+async function readPost() {
   const id = ++postReadId;
   const next = await api(versionedPath('/api/post/state', postRenderedVersion));
   if (id !== postReadId) return;
@@ -2269,8 +2276,8 @@ async function loadPost() {
   poBuyerBadges();
   postRenderedVersion = next.v;
 }
-function poBuyerBadges() {
-  const nb = PO.newBuyers;
+function poBuyerBadges(nb = PO.newBuyers, busy = PO.accs.some(a => a.busy)) {
+  if (!(tab === 'post' && poSub === 'cal')) $('#nav button[data-t="post"]').classList.toggle('pc-live', busy);
   for (const id of ['#poCnt', '#po_subCust']) navBadge($(id), nb, 'khách mới hỏi dưới bài đăng');
   if (poLastBuyers != null && nb > poLastBuyers) poBeep(nb - poLastBuyers); poLastBuyers = nb;
 }
@@ -2950,16 +2957,21 @@ async function poRuns() {
     <td><b>${RUN_ST[r.status] || r.status}</b> ${r.total ? `<span class="mut">· ${r.ok} ${r.kind === 'thu' ? 'chạy thử' : 'đã xác nhận'} · ${r.pending} chờ duyệt${r.uncertain ? ' · ' + r.uncertain + ' cần đối soát' : ''} · ${r.fail} lỗi/bỏ qua / ${r.total}</span>` : ''}${r.msg ? `<div class="mut" style="font-size:var(--fs-sm)">${esc(r.msg)}</div>` : ''}${(() => { let w = []; try { w = JSON.parse(r.warn || '[]'); } catch { } return w.length ? `<div style="font-size:var(--fs-sm);color:var(--warn)" title="${esc(w.join('\n'))}">⚠ ${w.length} cảnh báo trước lượt: ${esc(w[0])}${w.length > 1 ? '…' : ''}</div>` : ''; })()}</td><td>${poOpenRun === r.id ? '▴' : '▾'}</td></tr>${poOpenRun === r.id ? det : ''}`).join('')}</tbody></table>`;
 }
 async function refreshPostBadges(partial) {
+  if (badgesLoading || postLoading) return;
   const id = postReadId;
-  const r = await api('/api/post/state');
-  if (id !== postReadId) return;
-  poLastLoad = Date.now();
-  PO = r; // chấm trạng thái đăng bài trên menu vẫn cần PO.accs
-  if (partial) { poAccs(); poCust(); }
-  poBuyerBadges();
+  badgesLoading = true;
+  try {
+    const r = await api(partial ? versionedPath('/api/post/state', PO?.v) : '/api/post/badges');
+    if (id !== postReadId) return;
+    poLastLoad = Date.now();
+    if (!partial) return poBuyerBadges(r.newBuyers, r.busy);
+    if (r.same) return;
+    PO = r;
+    poAccs(); poCust(); poBuyerBadges();
+  } finally { badgesLoading = false; }
 }
-setInterval(() => { if (poCustMutating) return;
-  if (tab !== 'post') { if (Date.now() - poLastLoad > 60000) refreshPostBadges(false).catch(() => {}); return; }
+setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
+  if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : 60000)) refreshPostBadges(false).catch(() => {}); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   if (!poEd && !typing && !poCfgTouched && Date.now() - poLastLoad > 5000) loadPost();
   else if (Date.now() - poLastLoad > 8000) refreshPostBadges(true).catch(() => {}); }, 3000);

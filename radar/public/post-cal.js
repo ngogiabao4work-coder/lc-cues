@@ -79,7 +79,7 @@
     if (pcBusy) { if (!quiet) pcReload = true; return; }
     pcBusy = true;
     try {
-      if (!PO) await loadPost();
+      if (!PO) await loadPost(true);
       const from = monday().getTime();
       const current = CAL?.from === from && (!CAL.daily?.refreshAt || CAL.daily.refreshAt > Date.now());
       const url = versionedPath('/api/post/calendar?from=' + from, current ? CAL.v : undefined);
@@ -511,6 +511,4 @@
   window.pcLoad = pcLoad; window.pcDirty = () => { if (typeof tab !== 'undefined' && tab === 'post' && poSub === 'cal') pcLoad(); };
   // cập nhật trực tiếp: 4 giây / lần khi đang xem lịch (không làm khi đang kéo khối)
   setInterval(() => { if (typeof tab === 'undefined' || tab !== 'post' || poSub !== 'cal' || pcDrag || document.hidden) return; pcLoad(true); }, 8000);
-  // chấm "đang đăng" trên menu khi đang ở tab khác
-  setInterval(() => { if (typeof PO === 'undefined' || !PO || !PO.accs) return; const b = $('#nav button[data-t="post"]'); if (b && !(tab === 'post' && poSub === 'cal')) b.classList.toggle('pc-live', PO.accs.some(a => a.busy)); }, 5000);
 })();
