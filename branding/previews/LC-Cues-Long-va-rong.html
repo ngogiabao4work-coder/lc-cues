@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f4ed">
+<title>LC Cues · Dấu rồng</title>
+<style>
+@font-face{font-family:"LC Sans";src:url("../fonts/NotoSans-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"LC Serif";src:url("../fonts/NotoSerif-Regular.ttf") format("truetype");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"LC Serif";src:url("../fonts/NotoSerif-Italic.ttf") format("truetype");font-style:italic;font-weight:400;font-display:swap}
+:root{--ink:#191814;--dim:#655e54;--paper:#f7f4ed;--rule:#cdc6b8;--wood:#784e35;--image:url("../assets/p3.jpg");color:var(--ink);background:var(--paper);font:15px/1.45 "LC Sans",sans-serif;scrollbar-color:#9c9282 var(--paper)}
+:root{--sheet0:url("../assets/lc-original.png")}
+:root{--sheet1:url("../boards/lc-01-06.png")}
+:root{--sheet2:url("../boards/lc-13-18.png")}
+:root{--sheet3:url("../boards/lc-19-24.png")}
+:root{--sheet4:url("../boards/lc-25-28.png")}
+:root{--sheet5:url("../boards/lc-29-32.png")}
+:root{--sheet6:url("../boards/lc-33-36.png")}
+:root{--sheet7:url("../boards/lc-37-40.png")}
+.mark-0{--r:1.5407098121085594;--negative:1;--sheet:var(--sheet0);--xy:49.65034965034965% 37.61467889908257%;--sz:138.75338753387533% 213.7787056367432%}
+.mark-3{--r:1.7661290322580645;--negative:1;--sheet:var(--sheet1);--xy:5.802047781569966% 50.31055900621118%;--sz:233.78995433789953% 619.3548387096774%}
+.mark-16{--r:1.3059490084985836;--negative:0;--sheet:var(--sheet2);--xy:95.73712255772647% 50.887573964497044%;--sz:222.12581344902387% 435.1274787535411%}
+.mark-19{--r:3.734375;--negative:1;--sheet:var(--sheet3);--xy:3.8461538461538463% 14.630681818181818%;--sz:214.22594142259413% 1200%}
+.mark-25{--r:1.5113350125944585;--negative:1;--sheet:var(--sheet4);--xy:10.363247863247864% 9.250398724082935%;--sz:256% 257.9345088161209%}
+.mark-26{--r:1.4886075949367088;--negative:1;--sheet:var(--sheet4);--xy:91.35021097046413% 8.585055643879173%;--sz:261.2244897959184% 259.24050632911394%}
+.mark-27{--r:1.462915601023018;--negative:1;--sheet:var(--sheet4);--xy:10.062240663900415% 87.99368088467615%;--sz:268.53146853146853% 261.8925831202046%}
+.mark-28{--r:1.296470588235294;--negative:1;--sheet:var(--sheet4);--xy:89.54314720812182% 89.31552587646077%;--sz:278.7658802177858% 240.94117647058823%}
+.mark-29{--r:1.9640522875816993;--negative:0;--sheet:var(--sheet5);--xy:8.877005347593583% 15.73816155988858%;--sz:255.57404326123128% 334.640522875817%}
+.mark-30{--r:1.7240356083086052;--negative:0;--sheet:var(--sheet5);--xy:90.57591623036649% 11.790393013100436%;--sz:264.37177280550776% 303.8575667655786%}
+.mark-31{--r:1.5295698924731183;--negative:0;--sheet:var(--sheet5);--xy:9.824198552223372% 89.2638036809816%;--sz:269.94727592267134% 275.26881720430106%}
+.mark-32{--r:1.7647058823529411;--negative:0;--sheet:var(--sheet5);--xy:88.81987577639751% 88.58773181169758%;--sz:269.4736842105263% 317.0278637770898%}
+.mark-33{--r:1.1280898876404495;--negative:0;--sheet:var(--sheet6);--xy:13.44294003868472% 7.081174438687392%;--sz:305.9760956175299% 230.1123595505618%}
+.mark-34{--r:2.5460992907801416;--negative:0;--sheet:var(--sheet6);--xy:97.55501222493888% 14.016172506738544%;--sz:213.92757660167132% 363.12056737588654%}
+.mark-35{--r:1.4044117647058822;--negative:0;--sheet:var(--sheet6);--xy:9.865005192107995% 93.50649350649351%;--sz:268.0628272251309% 250.98039215686273%}
+.mark-36{--r:1.5788235294117647;--negative:0;--sheet:var(--sheet6);--xy:95.72254335260115% 93.48914858096828%;--sz:228.91207153502236% 240.94117647058823%}
+.mark-37{--r:3.6387434554973823;--negative:1;--sheet:var(--sheet7);--xy:5.469678953626635% 20.28811524609844%;--sz:221.0071942446043% 536.1256544502618%}
+.mark-38{--r:3.7724867724867726;--negative:1;--sheet:var(--sheet7);--xy:96.47630619684082% 20%;--sz:215.42776998597475% 541.7989417989418%}
+.mark-39{--r:3.0128205128205128;--negative:1;--sheet:var(--sheet7);--xy:4.9338146811070995% 79.87341772151899%;--sz:217.87234042553192% 437.6068376068376%}
+.mark-40{--r:3.0343347639484977;--negative:1;--sheet:var(--sheet7);--xy:95.89867310012063% 79.64601769911505%;--sz:217.25601131541725% 439.48497854077254%}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit;padding:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #96592d;outline-offset:3px;z-index:3}
+::selection{color:var(--paper);background:#553723}
+main{max-width:1580px;padding:clamp(20px,3vw,48px) clamp(18px,4.5vw,76px) 32px;margin:auto}
+header, .controls,.modes,.switch,.caption,.scale,.actions,.small-preview,.hero-nav{display:flex;align-items:center}
+header{justify-content:space-between;gap:20px;padding-bottom:clamp(18px,2vw,36px);border-bottom:1px solid var(--rule)}
+h1{font:400 clamp(32px,4.2vw,66px)/1.16 "LC Serif",serif;letter-spacing:-.04em;text-wrap:balance}
+h1 em{color:var(--wood);font-weight:400}
+header p{color:var(--dim);max-width:37ch;text-align:right;font-size:14px;line-height:1.55}
+.studio{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(376px,1fr);gap:clamp(24px,3.5vw,58px);align-items:start}
+.controls{justify-content:space-between;gap:12px;min-height:76px}
+.modes,.switch{gap:clamp(15px,2vw,26px)}
+.controls button{color:var(--dim);min-height:44px;position:relative;font-size:14px;white-space:nowrap}
+.controls button::after{content:"";position:absolute;left:0;right:0;bottom:4px;height:2px;background:transparent}
+.controls button[aria-pressed=true]{color:var(--ink);font-weight:600}
+.controls button[aria-pressed=true]::after{background:var(--ink)}
+.controls button:hover{color:var(--wood)}
+.group-count{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim)}
+.mark{flex:none;display:block;position:relative;width:min(var(--mw),calc(var(--mh) * var(--r)));aspect-ratio:var(--r);background-image:var(--sheet);background-size:var(--sz);background-position:var(--xy);background-repeat:no-repeat;mix-blend-mode:multiply;filter:grayscale(1) contrast(1.40) invert(var(--negative))}
+.on-black .mark{mix-blend-mode:screen;filter:grayscale(1) contrast(1.40) invert(calc(1 - var(--negative)))}
+.collection{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--rule);border-left:1px solid var(--rule)}
+.option{position:relative;background:var(--paper);display:grid;place-items:center;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);height:clamp(86px,7.48vw,113px);padding:16px 7px 7px;isolation:isolate;--mw:77%;--mh:clamp(48px,4.15vw,65px)}
+.option .mark{justify-self:center}
+
+.option::before{position:absolute;top:6px;left:8px;content:attr(data-number);color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
+.option[aria-pressed=true]{background:#e8e0d1;box-shadow:inset 0 0 0 1.5px #332e25}
+.option[aria-pressed=true]::before{color:var(--ink);font-weight:bold}
+.option:hover{background:#ede6d9}
+.screen{position:relative;overflow:hidden;background:#101010;color:var(--paper);container-type:inline-size;height:clamp(328px,30vw,510px);isolation:isolate;display:flex;flex-direction:column}
+.hero-nav{height:19%;min-height:60px;border-bottom:1px solid #36352f;justify-content:space-between;padding:0 5.8%;background:#101010;--mh:43px;--mw:135px}
+.hero-nav p{color:#fffdf7;font-size:clamp(10px,1.45cqw,14px);display:flex;gap:3.2cqw}
+.hero-nav .contact{font-size:clamp(10px,1.45cqw,14px);border:1px solid #88827b;padding:1cqw 2.5cqw}
+.scene{position:relative;flex:1;display:flex;align-items:center;isolation:isolate;background:#101010}
+.scene::before,.scene::after{position:absolute;content:"";inset:0;z-index:-1}
+.scene::before{left:27%;background:var(--image) 50% 50%/cover no-repeat}
+.scene::after{background:linear-gradient(90deg,#101010 17%,#101010f0 29%,#10101099 43%,#10101014 76%,transparent)}
+.scene h2{font:400 clamp(24px,5.4cqw,62px)/1.16 "LC Serif",serif;letter-spacing:-.035em;padding-left:5.8%;color:#faf8f3}
+.scene h2 em{display:block;color:#d0c9be}
+.surface{flex:1;align-items:center;justify-content:center;display:flex;--mh:clamp(135px,15vw,226px);--mw:65%}
+.screen[data-mode=light]{background:white}
+[hidden]{display:none!important}
+.caption{margin-top:18px;justify-content:space-between;gap:16px}
+.caption h2{font:400 clamp(22px,2.1vw,33px)/1.22 "LC Serif",serif;letter-spacing:-.025em}
+.actions{gap:8px}
+.actions button{height:44px;width:44px;border:1px solid #aba291;display:grid;place-items:center}
+.actions button:hover{background:#ede6d9}
+.arrow{width:16px;height:1.5px;background:var(--ink);display:block;position:relative}
+.arrow::after{content:"";position:absolute;right:0;top:-3.5px;width:7px;height:7px;border-top:1.5px solid var(--ink);border-right:1.5px solid var(--ink);transform:rotate(45deg)}
+.back{transform:rotate(180deg)}
+.scale{margin-top:17px;border-top:1px solid var(--rule);padding-top:16px;gap:clamp(18px,3vw,44px);min-height:54px;justify-content:flex-start}
+.small-preview{gap:15px;background:var(--paper)}
+.small-preview span:first-child{font-size:12px;color:var(--dim)}
+.small-preview .mark{--mh:var(--scale);--mw:calc(var(--scale) * 4.4)}
+@media(min-width:901px){.viewer{position:sticky;top:0}}
+@media(max-width:900px){
+  main{max-width:800px}
+  .studio{grid-template-columns:1fr;gap:0}
+  .controls{min-height:59px}
+  .screen{height:clamp(232px,52vw,380px)}
+  .caption{margin-top:11px}
+  .scale{margin-top:9px;padding:12px 0;border-bottom:1px solid var(--rule);gap:35px}
+  .option{height:clamp(82px,16vw,110px)}
+  .collection{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .viewer{position:sticky;top:0;z-index:4;background:var(--paper)}
+  .hero-nav{--mh:34px;--mw:106px}
+}
+@media(max-width:600px){
+  header{display:block;padding-bottom:14px}
+  header p{text-align:left;font-size:12px;margin-top:8px;max-width:none}
+  .controls button{font-size:13px}
+  .scale{justify-content:space-between;gap:10px}
+  .small-preview{gap:9px}
+  .small-preview:last-child{display:none}
+  .hero-nav p{display:none}
+  .hero-nav{min-height:52px;--mh:32px}
+  .hero-nav .contact{font-size:11px;padding:5px 13px}
+  .scene::before{left:18%;background-position:56% center}
+  .scene::after{background:linear-gradient(90deg,#101010 10%,#101010de 25%,#10101050 65%,transparent)}
+  .option{--mh:41px;--mw:90%;height:78px}
+  .option::before{font-size:10px;left:6px;top:4px}
+  .screen{height:clamp(210px,57vw,305px)}
+  .caption h2{font-size:21px}
+  .actions button{width:40px;height:40px}
+  .caption{gap:8px}
+  .surface{--mh:128px;--mw:70%}
+  .scene h2{font-size:clamp(20px,5.6cqw,31px)}
+}
+@media(max-width:390px){.caption h2{font-size:19px}h1{font-size:29px}.modes{gap:13px}.actions{gap:5px}}
+@media(max-height:650px) and (max-width:900px){.viewer{position:static}}
+.controls h2{font:400 20px/1.22 "LC Serif",serif;letter-spacing:-.025em}
+.sub{min-height:60px}
+.description{font-size:14px;line-height:1.55;color:var(--dim);max-width:65ch;margin-top:6px;min-height:3.1em;text-wrap:pretty}
+.pair{display:flex;flex:1;background:#101010}
+.half{width:50%;display:grid;place-items:center;position:relative;--mw:73%;--mh:clamp(116px,11vw,195px);padding-bottom:24px}
+.half+.half{border-left:1px solid #514e46}
+.half label,.rightname{font:13px/1 "LC Sans",sans-serif;position:absolute;bottom:7%;height:38px;display:flex;align-items:center}
+.half select{height:38px;padding:0 8px;background:#101010;border:1px solid #817c74;color:#fffaf0;cursor:pointer;font:inherit;border-radius:0}
+.half select:focus-visible{outline:2px solid #fffaf0}
+.rightname{color:#fffaf0}
+.group-count{letter-spacing:.04em}
+.collection{scroll-margin-top:12px}
+.option{--mw:85%}
+.option[aria-pressed=true]{background:#e9dfcd;box-shadow:inset 0 0 0 1.5px #664931}
+@media(min-width:901px) and (max-width:1150px){
+.scale{gap:18px}.small-preview{gap:8px}.small-preview:last-child{display:none}
+.hero-nav p span:nth-child(3){display:none}
+}
+@media(max-width:900px){
+ .controls h2{font-size:18px}
+ .controls.sub{min-height:50px}
+ .half{--mh:115px}
+ .description{font-size:13px}
+}
+@media(max-width:600px){
+ .half{--mh:86px;padding-bottom:32px;--mw:82%}
+ .half label,.rightname{bottom:6%;font-size:12px}
+ .description{min-height:auto;line-height:1.5}
+ .option{padding:14px 4px 5px;--mw:91%}
+ .modes{justify-content:space-between;width:100%}
+ .group-count{font-size:11px}
+ .scale{margin-top:10px;padding:7px 0}
+}
+@media(max-width:360px){.small-preview{gap:6px}.modes{gap:8px}.controls button{font-size:12px}.scale{gap:8px}.small-preview span:first-child{font-size:11px}.option{height:67px}}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Dấu rồng <em>LC Cues</em></h1><p>Chọn một mẫu để thử trên nền P3 hoặc đặt hai mẫu cạnh nhau để so sánh.</p></header>
+  <div class="studio">
+    <div class="viewer">
+      <div class="controls"><div class="modes" role="group" aria-label="Nền xem thử">
+        <button type="button" data-mode="web" aria-pressed="true">Web · P3</button>
+        <button type="button" data-mode="light" aria-pressed="false">Nền sáng</button>
+        <button type="button" data-mode="dark" aria-pressed="false">Nền tối</button>
+        <button type="button" data-mode="pair" aria-pressed="false">So sánh</button>
+      </div></div>
+      <div class="screen on-black" id="screen" data-mode="web">
+        <div class="hero-nav" id="nav">
+          <span class="mark" data-logo></span>
+          <p><span>Bộ sưu tập</span><span>Đã bán</span><span>Về LC Cues</span></p><span class="contact">Liên hệ</span>
+        </div>
+        <div class="scene" id="hero"><h2>Một cây gậy.<em>Một chất riêng.</em></h2></div>
+        <div class="surface" id="surface" hidden><span class="mark" data-logo></span></div>
+        <div class="pair" id="pair" hidden>
+          <div class="half"><span class="mark" id="against"></span>
+            <label><select id="reference" aria-label="Chọn mẫu bên trái"></select></label>
+          </div>
+          <div class="half"><span class="mark" data-logo></span><span class="rightname" id="current"></span></div>
+        </div>
+      </div>
+      <div class="caption">
+        <h2 id="label" aria-live="polite"></h2>
+        <div class="actions"><button id="previous" aria-label="Mẫu trước"><span class="arrow back"></span></button><button id="next" aria-label="Mẫu tiếp theo"><span class="arrow"></span></button></div>
+      </div>
+      <p class="description" id="description"></p>
+      <div class="scale" aria-label="So sánh khi thu nhỏ">
+        <div class="small-preview" style="--scale:20px"><span>20 px</span><span class="mark" data-logo></span></div>
+        <div class="small-preview" style="--scale:32px"><span>32 px</span><span class="mark" data-logo></span></div>
+        <div class="small-preview" style="--scale:42px"><span>42 px</span><span class="mark" data-logo></span></div>
+      </div>
+    </div>
+    <aside id="choices">
+      <div class="controls"><h2>Mẫu giữ lại</h2><span class="group-count">Gốc · 03 · 16 · 19</span></div>
+      <div class="collection" id="saved" role="group" aria-label="Mẫu giữ lại"></div>
+      <div class="controls sub"><h2>16 phác thảo mới</h2><span class="group-count">25 – 40</span></div>
+      <div class="collection" id="new" role="group" aria-label="Mẫu mới"></div>
+    </aside>
+  </div>
+</main>
+<script>
+const marks=[[0,"Chữ ký LC","Chân chữ L kéo dài dưới chữ C, hai nét cùng hất lên ở cuối."],[3,"Đường cơ","Chân chữ L thuôn nhọn, hướng thẳng đến viên bi trong lòng chữ C."],[16,"Nhịp tròn","Hai dòng chữ có nét tròn, dày và ôm sát nhau."],[19,"Gạch chân hình cơ","Tên đầy đủ chạy nghiêng theo đường gậy phía dưới."],[25,"Nét lụa","Giữ hai vòng bút trên chữ L, vuốt mảnh nét cuối của chữ C."],[26,"Rồng ẩn trong chữ C","Đầu rồng nối liền với nét trên chữ C. Chân chữ L ôm trọn phần thân."],[27,"Rồng chầu bi","Đuôi chữ L cuộn lên thành đầu rồng. Viên bi nép trong lòng chữ C như viên ngọc."],[28,"Rồng vươn lên","Bỏ khuyên trên của chữ L, thay bằng dáng rồng ngẩng đầu."],[29,"Đường ngắm","Giữ hướng cơ của mẫu 03, gọt đầu chữ C thành một nét hất."],[30,"Rồng trong khoảng trắng","Đầu rồng hiện ra ở khoảng trống giữa hai chân chữ L và C."],[31,"Long châu","Chữ C hóa rồng, chân chữ L thành cây cơ. Cả hai cùng hướng đến viên bi."],[32,"Đuôi sóng","Hai nét cong dưới chân chữ cùng lượn về phía viên bi."],[33,"Chữ ký hai tầng","Vòng bút của chữ L cũ đi cùng nét chữ tròn, dày của mẫu 16."],[34,"Sao bốn cánh","Đặt một ngôi sao giữa hai chữ C, kéo đuôi chữ s thành hai sợi râu rồng."],[35,"Rồng ngậm ngọc","Đầu rồng và viên bi nằm trên dòng LC. Chữ Cues đậm bên dưới giữ cân bằng."],[36,"Đuôi rồng","Một đường lượn tách đôi ở cuối chạy giữa hai tầng chữ."],[37,"Cơ và bi","Cây cơ nằm sát chân chữ, đầu cơ chĩa về viên bi bên trái."],[38,"Thân rồng, đuôi cơ","Từ chuôi cơ bên phải, một nét lượn kéo dài thành đầu rồng phía trái."],[39,"Rồng lướt","Đầu rồng nhô lên trên chữ C, viên bi nằm gọn bên dưới cằm."],[40,"Nét ký tốc độ","Ghép chữ LC góc cạnh với chữ Cues viết tay và một đường cơ cong."]];
+const id=key=>document.getElementById(key);
+const numbers=marks.map(m=>m[0]);
+const nameTag=n=>n===0?'Gốc':String(n).padStart(2,'0');
+const asLabel=n=>n===0?'Bản gốc':'Mẫu '+nameTag(n);
+const modes=Array.from(document.querySelectorAll('button[data-mode]'));
+const byNumber=new Map();
+let active=27, pinned=null;
+function pair(){
+  const parent=active<25?(active===0?27:0):[0,3,16,19][Math.floor((active-25)/4)];
+  const other=pinned===null||pinned===active?parent:pinned;
+  const ref=id('reference');
+  ref.value=String(other);
+  for(const item of ref.options)item.disabled=+item.value===active;
+  id('against').className='mark mark-'+other;
+  id('against').setAttribute('role','img');
+  id('against').setAttribute('aria-label',asLabel(other));
+  id('current').textContent=asLabel(active);
+}
+function pick(n){
+  active=n;
+  const [,name,story]=marks[numbers.indexOf(n)];
+  for(const [num,button] of byNumber) button.setAttribute('aria-pressed',String(num===n));
+  id('label').textContent=nameTag(n)+' · '+name;
+  id('description').textContent=story;
+  for(const logo of document.querySelectorAll('[data-logo]')){
+    logo.className='mark mark-'+n;
+    logo.setAttribute('role','img');
+    logo.setAttribute('aria-label',asLabel(n)+' · '+name);
+  }
+  pair();
+}
+function showMode(mode) {
+  const web=mode==='web';
+  id('nav').hidden=!web;
+  id('hero').hidden=!web;
+  id('surface').hidden=web||mode==='pair';
+  id('pair').hidden=mode!=='pair';
+  id('screen').dataset.mode=mode;
+  id('screen').classList.toggle('on-black',mode!=='light');
+  for(const button of modes)button.setAttribute('aria-pressed',String(mode===button.dataset.mode));
+}
+for(const [n,name] of marks) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='option';
+  button.dataset.number=nameTag(n);
+  button.setAttribute('aria-label',asLabel(n)+' · '+name);
+  button.title=asLabel(n)+' · '+name;
+  const art=document.createElement('span');
+  art.className='mark mark-'+n;
+  button.append(art);
+  button.addEventListener('click',()=>pick(n));
+  id(n<25?'saved':'new').append(button);
+  byNumber.set(n,button);
+  id('reference').add(new Option(asLabel(n),String(n)));
+}
+id('reference').addEventListener('change',e=>{pinned=+e.target.value;pair()});
+for(const button of modes)button.addEventListener('click',()=>showMode(button.dataset.mode));
+const step=delta=>pick(numbers[(numbers.indexOf(active)+delta+numbers.length)%numbers.length]);
+id('previous').addEventListener('click',()=>step(-1));
+id('next').addEventListener('click',()=>step(1));
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT'||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();
+  const onGrid=id('choices').contains(document.activeElement);
+  step(e.key==='ArrowRight'?1:-1);
+  if(onGrid)byNumber.get(active).focus({preventScroll:true});
+});
+const requested=location.hash.slice(1);
+pick(requested&&numbers.includes(+requested)?+requested:27);
+</script></body></html>

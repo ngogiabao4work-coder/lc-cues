@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.9 – Lưu các mẫu logo LC Cues
+
+- Mở [kho logo](../branding/README.md) để xem các vòng thiết kế. Mở `branding/selected/LC-Cues-41-43-51.html` trong bản clone để so sánh ba mẫu 41, 43 và 51. Logo trên web vẫn giữ nguyên.
+
 ## v5.0.6 – Cài và cập nhật từ GitHub
 
 - Trong bản clone, bấm **Cai-dat.bat** để cài đúng thư viện theo lockfile và kiểm tra Firebase CLI. Mở app bằng **Chay-LC-Radar.bat**.

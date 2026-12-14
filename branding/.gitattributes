@@ -1,0 +1,5 @@
+*.html text eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
+selected/*.svg binary
