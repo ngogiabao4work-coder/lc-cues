@@ -18,12 +18,16 @@ const prefix = '(?:0|(?:\\(\\+84\\)|(?:\\+|00)?84)' + sep + '?(?:\\(0\\)' + sep 
 const phones = new RegExp('(?<![\\w+.])' + prefix + '(?:' + mobile + '|' + landline + ')(?!\\w|\\.\\d)', 'g');
 const zalo = 'https://zalo.me/';
 const publicZaloFiles = new Set(['docs/KE-HOACH-CATALOG.md', 'radar/src/catalog/site/render.js']);
-// SHA-256 của đúng URL Zalo công khai trong Bước 1. Chỉ cho phép ở hai tệp trên.
+// SHA-256 của đúng URL Zalo công khai trong Bước 1. Chỉ cho phép trong tài liệu và mẫu web ở đúng chỗ liên hệ.
 const publicZaloHash = '1ecca1bb42b3a373552871017169e182d84cca4680771686a034445d88d978fb';
 
 function containsPrivatePhone(line, file) {
   for (const match of line.matchAll(phones)) {
     const before = line.slice(0, match.index);
+    const template = 'radar/src/web/template/';
+    const html = file === template + 'index.html' && (before.endsWith(zalo) || />(?:Zalo )?$/.test(before));
+    const contact = file === template + 'site.json' && /^\s*"zalo"\s*:\s*"$/.test(before);
+    if ((html || contact) && createHash('sha256').update(zalo + match[0].replace(/ /g, '')).digest('hex') === publicZaloHash) continue;
     if (publicZaloFiles.has(file) && before.endsWith(zalo)) {
       const hash = createHash('sha256').update(zalo + match[0]).digest('hex');
       if (hash === publicZaloHash) continue;

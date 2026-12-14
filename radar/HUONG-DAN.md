@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.2.0 – Khung lccues.com
+
+- Đã thêm khung web và bộ phông vào `src/web/template`. Radar sẽ tạo danh sách hàng từ Kho ở bước kế tiếp. Anh chưa cần đăng lại web.
+
 ## v5.1.2 – Cập nhật thư viện tháng 12/2026
 
 - Radar dùng Sharp 0.35.6 để nhận bản vá bảo mật xử lý ảnh và Playwright Core 1.66.0 cho các thao tác trình duyệt sẵn có.
