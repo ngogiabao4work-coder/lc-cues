@@ -1,4 +1,5 @@
 'use strict';
+const PriceSync = require('./price-sync');
 /* =====================================================================
    LC Radar – 📤 ĐĂNG BÀI v3.1
    App tự đăng bài bán gậy lên nhóm Facebook bằng Chrome riêng của từng acc, rồi theo dõi bài:
@@ -245,6 +246,8 @@ class PostStore {
     }
     x.exec('CREATE INDEX IF NOT EXISTS ppost_review ON ppost (gid, status, itemId)');
     for (const [c, d] of [['firstAt', 'INTEGER DEFAULT 0'], ['firstDone', 'INTEGER DEFAULT 0'], ['firstText', "TEXT DEFAULT ''"]]) try { x.exec(`ALTER TABLE ppost ADD COLUMN ${c} ${d}`); } catch { }
+    // v5.1.0: giá bán lúc đăng (VND) để biết bài nào còn mang giá cũ sau khi em đổi giá trên Notion
+    try { x.exec('ALTER TABLE ppost ADD COLUMN priceAt INTEGER NOT NULL DEFAULT 0'); } catch { }
     // v3.4: phiên tự xếp chốt trước món → nhóm (Long duyệt trên lịch), khoá / bỏ / dời được
     for (const [c, d] of [['tasks', "TEXT DEFAULT '[]'"], ['locked', 'INTEGER DEFAULT 0'], ['runId', 'INTEGER DEFAULT 0'], ['userDel', 'INTEGER DEFAULT 0']])
       try { x.exec(`ALTER TABLE pplan ADD COLUMN ${c} ${d}`); } catch { }
@@ -781,11 +784,55 @@ class PostStore {
   }
   lastInGroupAny(gid) { return this.statement('lastInGroupAny', `SELECT MAX(t) t FROM plog WHERE gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid).t || 0; }
   /* v3.6: giá món (Notion) viết kiểu Long cho {giá} */
-  priceOf(j) {
-    if (j.kind === 'kygui') return j.price ? require('./match').priceLong(j.price) : '';
-    if (!j.itemId) return '';
-    const it = this.x.prepare('SELECT price FROM items WHERE id = ?').get(j.itemId);
-    return require('./match').priceLong(it?.price);
+  priceOf(j) { return require('./match').priceLong(this.rawPrice(j)); }
+  /* v5.1.0: giá bán VND hiện tại của món (Kho Notion → items.price; ký gửi = giá nhập trong app). 0 = chưa có giá. */
+  rawPrice(j) {
+    if (!j) return 0;
+    if (j.kind === 'kygui') return PriceSync.validPrice(j.price);
+    if (!j.itemId) return 0;
+    return PriceSync.validPrice(this.statement('itemPrice', 'SELECT price FROM items WHERE id = ?').get(j.itemId)?.price);
+  }
+  /* caption acc này đã điền giá lúc đăng; missing = có {giá} mà món chưa có giá */
+  captionFor(j, acc) { return PriceSync.fillPrice(j.captions[acc] || '', this.rawPrice(j)); }
+  /* v5.1.0: bài đang trên nhóm còn mang giá cũ (không sửa bài cũ trên Facebook, chỉ cảnh báo) */
+  stalePricePosts(j, now = Date.now(), price = this.rawPrice(j)) {
+    if (!price || j.status === 'daban') return { price, posts: [], change: null };
+    const change = j.kind === 'kygui' || !j.itemId ? null
+      : this.statement('lastPriceChange', 'SELECT oldPrice, newPrice, at FROM item_price_log WHERE itemId = ? ORDER BY at DESC, id DESC LIMIT 1').get(j.itemId) || null;
+    const rows = this.statement('livePricedPosts', `SELECT id, gid, groupName, postedAt, priceAt, text FROM ppost WHERE jobId = ? AND status = 'ok' AND link != '' AND postedAt >= ?`)
+      .all(j.id, now - PriceSync.STALE_DAYS * DAY);
+    return { price, change, posts: rows.filter(p => PriceSync.postCarriesOldPrice(p, price, change?.at || 0)) };
+  }
+  /* v5.1.0: đổi giá gõ tay trong caption / câu riêng của món sang {giá} hoặc {giá mx}. Chỗ không chắc giữ nguyên để em xem. */
+  priceTextReport(j, s = this.settings(), price = this.rawPrice(j)) {
+    const out = { price, changed: 0, unsure: [], fields: [] };
+    if (!price) return out;
+    const look = (field, label, text) => {
+      const r = PriceSync.convertText(text, price);
+      out.changed += r.changed;
+      for (const u of r.unsure) out.unsure.push({ ...u, where: label });
+      if (r.changed) out.fields.push({ field, label, text: r.text });
+    };
+    const accName = id => (s.accs.find(a => a.id === id) || {}).name || id;
+    for (const [acc, cap] of Object.entries(j.captions || {})) look('cap:' + acc, 'caption ' + accName(acc), cap);
+    (j.firstTexts || []).forEach((t, i) => look('first:' + i, 'bình luận đầu', t));
+    (j.upTexts || []).forEach((t, i) => look('up:' + i, 'câu up', t));
+    return out;
+  }
+  convertJobPrices(jobId) {
+    const j = this.job(jobId);
+    if (!j) throw Object.assign(new Error('Món đã xóa khỏi danh sách'), { http: 404 });
+    const r = this.priceTextReport(j);
+    if (!r.price) throw Object.assign(new Error('Món chưa có giá bán trong Kho Notion'), { http: 409 });
+    if (!r.fields.length) return { changed: 0, unsure: r.unsure };
+    const caps = { ...j.captions }, first = [...(j.firstTexts || [])], up = [...(j.upTexts || [])];
+    for (const f of r.fields) {
+      const [kind, key] = f.field.split(':');
+      if (kind === 'cap') caps[key] = f.text; else if (kind === 'first') first[Number(key)] = f.text; else up[Number(key)] = f.text;
+    }
+    this.x.prepare('UPDATE pjob SET captions = ?, caption = ?, firstTexts = ?, upTexts = ?, updatedAt = ? WHERE id = ? AND archivedAt = 0')
+      .run(JSON.stringify(caps), caps[j.acc] || Object.values(caps)[0] || '', JSON.stringify(first), JSON.stringify(up), Date.now(), j.id);
+    return { changed: r.changed, unsure: r.unsure };
   }
   stockIssue(j, allowUnlinked = false) {
     if (!j) return 'Cấu hình đăng đã bị xóa';
@@ -832,8 +879,8 @@ class PostStore {
         this.x.exec('ROLLBACK');
         return 0;
       }
-      const id = Number(this.x.prepare(`INSERT INTO ppost (jobId, itemId, acc, gid, groupName, status, text, postedAt, hour, title, nextReviewAt)
-        VALUES (?, ?, ?, ?, ?, 'gui', ?, ?, ?, ?, ?)`).run(j.id, j.itemId, acc, g.gid, g.name || '', text.slice(0, 10000), now, new Date(now).getHours(), j.title || '', now + H).lastInsertRowid);
+      const id = Number(this.x.prepare(`INSERT INTO ppost (jobId, itemId, acc, gid, groupName, status, text, postedAt, hour, title, nextReviewAt, priceAt)
+        VALUES (?, ?, ?, ?, ?, 'gui', ?, ?, ?, ?, ?, ?)`).run(j.id, j.itemId, acc, g.gid, g.name || '', text.slice(0, 10000), now, new Date(now).getHours(), j.title || '', now + H, this.rawPrice(j)).lastInsertRowid);
       this.act(acc, 'post');
       this.x.exec('COMMIT');
       return id;
@@ -1040,7 +1087,8 @@ class PostStore {
   }
   /* v3.6: kiểm tra trước mỗi lượt – CHỈ CẢNH BÁO (Long chọn), vẫn đăng */
   preflight(j, acc, groups, s = this.settings()) {
-    const w = [], cap = j.captions[acc] || '', n = spinCount(cap);
+    const filled = this.captionFor(j, acc), cap = filled.text, w = [], n = spinCount(cap);
+    if (filled.missing) w.push('Caption có {giá} nhưng món chưa có giá bán trong Kho Notion – lượt này sẽ không đăng');
     if (cap && n < 5) w.push(`Caption chỉ ra ${n} bản khác nhau – các nhóm dễ thấy chữ giống hệt (thêm {a|b} cho nhiều bản hơn)`);
     if (!j.images.length) w.push('Món chưa có ảnh – bài không ảnh thường ít khách');
     const recent = groups.filter(g => Date.now() - this.lastInGroupAny(g.gid) < 2 * H);
@@ -1266,8 +1314,9 @@ class AccountRunner {
     const base = { runId, jobId: j.id, acc, gid: g.gid, url: g.url, name: g.name };
     const issue = this.postingIssue(st.job(j.id), { dry, scheduled });
     if (issue) { st.log({ ...base, status: 'dung', msg: issue }); return { status: 'dung', msg: issue }; }
-    const caption = j.captions[acc] || '';
+    const filled = st.captionFor(j, acc), caption = filled.text, priceUsed = st.rawPrice(j);   // v5.1.0: {giá} điền lúc đăng theo Kho Notion
     if (!caption.trim()) { st.log({ ...base, status: 'loi', msg: `Món chưa có caption cho acc ${this.acc.name}` }); return { status: 'loi' }; }
+    if (filled.missing) { const msg = 'Caption có {giá} nhưng món chưa có giá bán trong Kho Notion'; st.log({ ...base, status: 'loi', msg }); return { status: 'loi', msg }; }
     const bad = capIssues(caption, s.banned);
     if (bad.length) { st.log({ ...base, status: 'loi', msg: `Caption acc ${this.acc.name} ${bad.join('; ')} – sửa rồi đăng` }); return { status: 'loi', msg: bad.join('; ') }; }
     const text = spin(caption); let imgs = st.imagePaths(j), tmp = '';
@@ -1281,6 +1330,7 @@ class AccountRunner {
       const stop = this.postingIssue(current, { scheduled });
       if (stop) return { status: 'dung', msg: stop };
       if (current.updatedAt !== j.updatedAt) return { status: 'dung', msg: 'Cấu hình món vừa đổi, em kiểm tra lại trước khi đăng' };
+      if (filled.used && st.rawPrice(current) !== priceUsed) return { status: 'dung', msg: 'Giá món vừa đổi trên Notion, lượt sau đăng giá mới' };
       const limit = st.sendLimitReason(acc);
       if (limit) return { status: 'dung', msg: limit };
       if (st.gstate(acc, g.gid)) return { status: 'bo', msg: 'Nhóm đang tạm nghỉ' };
@@ -2546,6 +2596,20 @@ class PostEngine {
       else { const bad = capIssues(cap, s.banned); if (bad.length) out.push({ acc: j.acc, kind: 'cap', text: `"${j.title}": ${bad.join('; ')}`, jobs: [j.id] }); }
       if (j.groupMode === 'list' && !j.lists.length) out.push({ acc: j.acc, kind: 'list', text: `"${j.title}" chưa chọn list nhóm nào`, jobs: [j.id] });
       if (j.timeMode === 'manual' && (!j.times.length || !j.days.length)) out.push({ acc: j.acc, kind: 'gio', text: `"${j.title}" chọn "em chọn giờ" nhưng chưa có giờ / ngày`, jobs: [j.id] });
+      // v5.1.0: giá Kho Notion
+      try {
+        const L = require('./match').priceLong, price = st.rawPrice(j);   // đọc giá 1 lần cho cả 3 kiểm tra
+        if (!price && Object.values(j.captions || {}).some(c => PriceSync.hasPriceSlot(c)))
+          out.push({ acc: j.acc, kind: 'cap', text: `"${j.title}": caption có {giá} nhưng món chưa có giá bán trong Kho Notion – app sẽ không đăng`, jobs: [j.id] });
+        const stale = st.stalePricePosts(j, Date.now(), price);
+        if (stale.posts.length) {
+          const from = stale.change ? `${L(stale.change.oldPrice) || 'chưa có giá'} → ${L(stale.change.newPrice)} (${new Date(stale.change.at).toLocaleDateString('vi-VN')})` : `giá mới ${L(stale.price)}`;
+          out.push({ acc: j.acc, kind: 'gia', text: `"${j.title}" đổi giá ${from}: ${stale.posts.length} bài đang trên nhóm còn ghi giá cũ. Radar không sửa bài cũ; lượt đăng, bình luận đầu và up sau dùng giá mới`, jobs: [j.id] });
+        }
+        const rep = st.priceTextReport(j, s, price);
+        if (rep.changed) out.push({ acc: j.acc, kind: 'giatay', text: `"${j.title}": còn ${rep.changed} chỗ gõ giá tay đúng giá Kho ${L(rep.price)}. Bấm để đổi sang {giá}, sau này em sửa Notion là caption tự theo`, jobs: [j.id], convert: j.id });
+        if (rep.unsure.length) out.push({ acc: j.acc, kind: 'giaxem', text: `"${j.title}": ${rep.unsure.slice(0, 3).map(u => `"${u.text}" ở ${u.where}`).join(', ')}${rep.unsure.length > 3 ? '…' : ''} khác giá Kho ${L(rep.price)}. Em xem lại rồi sửa tay hoặc thay bằng {giá}`, jobs: [j.id] });
+      } catch (e) { this.store.db.log?.('warn', 'Kiểm tra giá món lỗi: ' + e.message); }
     }
     for (const a of s.accs) if (Number(s.pausedUntil[a.id] || 0) > Date.now()) out.push({ acc: a.id, kind: 'nghi', text: `${a.name} đang nghỉ tới ${new Date(s.pausedUntil[a.id]).toLocaleString('vi-VN')} (Facebook cảnh báo)` });
     return out;

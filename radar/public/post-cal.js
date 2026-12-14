@@ -313,7 +313,7 @@
   function renderWarns() {
     const out = [], now = Date.now();
     for (const w of CAL.warns) if (pcAcc === 'all' || w.acc === pcAcc || w.acc2 === pcAcc)
-      out.push({ html: `<b>${{ chong: 'Trùng giờ', day: 'List đăng dày', cap: 'Caption', list: 'Thiếu list', gio: 'Thiếu giờ', nghi: 'Acc nghỉ' }[w.kind] || 'Lưu ý'}:</b> ${esc(w.text)}`, job: (w.jobs || [])[0] });
+      out.push({ html: `<b>${{ chong: 'Trùng giờ', day: 'List đăng dày', cap: 'Caption', list: 'Thiếu list', gio: 'Thiếu giờ', nghi: 'Acc nghỉ', gia: 'Giá đã đổi', giatay: 'Giá gõ tay', giaxem: 'Giá cần xem' }[w.kind] || 'Lưu ý'}:</b> ${esc(w.text)}`, job: (w.jobs || [])[0], convert: w.convert, info: w.kind === 'gia' ? 1 : 0 });
     // vượt mức tối đa / ngày
     const ids = pcAcc === 'all' ? accs().map(a => a.id) : [pcAcc];
     for (let k = 0; k < 7; k++) { const d = dayStart(k); if (d.getTime() + DAY <= now) continue;
@@ -328,7 +328,13 @@
       out.push({ html: `<b>Ngoài khung giờ:</b> "${esc(e.title)}" lúc ${e.time} nằm ngoài ${CAL.win.join('–')} – vẫn đăng đúng giờ em chọn, nhưng khuya / sớm dễ bị để ý hơn`, job: e.jobId, info: 1 }); } }
     $('#pc_wN').textContent = out.length ? out.length + ' mục' : '';
     const html = out.length ? out.map((o, i) => `<li class="${o.info ? 'info' : ''}" data-i="${i}">${o.html}</li>`).join('') : '<li class="info">Không có lượt trùng giờ, list đăng dày hay caption lỗi.</li>';
-    if (renderHTML($('#pc_warns'), html)) $$('#pc_warns li[data-i]').forEach(li => li.onclick = () => { const o = out[+li.dataset.i]; if (o && o.job) poEdit(o.job); });
+    if (renderHTML($('#pc_warns'), html)) $$('#pc_warns li[data-i]').forEach(li => li.onclick = async () => { const o = out[+li.dataset.i];
+      if (o && o.convert) {   // v5.1.0: đổi giá gõ tay sang {giá}
+        if (!confirm('Đổi các chỗ gõ giá tay đúng giá Kho sang {giá}? Sau này em sửa giá trên Notion là caption tự theo.')) return;
+        try { const r = await api('/api/post/price-convert', 'POST', { jobId: o.convert }, true); flash(`Đã đổi ${r.changed} chỗ sang {giá}` + (r.unsure.length ? ` · còn ${r.unsure.length} chỗ khác giá Kho, em xem lại` : '')); pcLoad(true); } catch (e) { flash('Chưa đổi được: ' + e.message); }
+        return;
+      }
+      if (o && o.job) poEdit(o.job); });
   }
   function renderCap() {
     const ids = pcAcc === 'all' ? accs().map(a => a.id) : [pcAcc], now = Date.now();
@@ -434,14 +440,14 @@
       if (changed && op) (body.querySelector(`[data-op="${CSS.escape(op)}"]`) || body.querySelector('[data-op="close"]')).focus({ preventScroll: true });
       if (!changed) return;
     } else body.querySelector('[data-op="close"]').focus();
-    if (e.type === 'lich' && j && !refresh) spinOne(j.captions[e.acc] || j.captions[j.acc] || '');
+    if (e.type === 'lich' && j && !refresh) spinOne(j.captions[e.acc] || j.captions[j.acc] || '', j.id);
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = ButtonUI.action(async () => { const [jobId, gid] = b.dataset.rm.split('|');
       await api('/api/post/plan/edit', 'POST', { id: e.planId, op: 'taskRm', jobId: +jobId, gid }); flash('Đã bỏ nhóm khỏi phiên – phiên tự khoá'); await pcLoad(); }));
     body.querySelectorAll('[data-op]').forEach(b => b.onclick = ButtonUI.action(async () => { const op = b.dataset.op;
       if (op === 'close') return pcClose();
       if (op === 'edit') { pcClose(); return poEdit(e.jobId); }
       if (op === 'now' || op === 'dry') { pcClose(); await poNow(e.jobId, op === 'dry'); return pcLoad(); }
-      if (op === 'spin') return spinOne(j.captions[e.acc] || j.captions[j.acc] || '');
+      if (op === 'spin') return spinOne(j.captions[e.acc] || j.captions[j.acc] || '', j.id);
       if (op === 'copy') { const t = $('#pc_spin') ? $('#pc_spin').textContent : ''; try { await navigator.clipboard.writeText(t); flash('📋 Đã copy 1 bản caption'); } catch { prompt('Copy caption:', t); } return; }
       try {
         if (op === 'deleteJob') { if (await poDel(e.jobId)) { pcClose(); await pcLoad(); } return; }
@@ -467,7 +473,7 @@
       } catch (err) { return flash(err.message || 'Lỗi'); }
       await pcLoad(); }));
   }
-  async function spinOne(cap) { const el = $('#pc_spin'); if (!el || !cap) return; try { const r = await api('/api/post/preview', 'POST', { caption: cap }); el.textContent = r.samples[0] || cap; } catch { } }
+  async function spinOne(cap, jobId) { const el = $('#pc_spin'); if (!el || !cap) return; try { const r = await api('/api/post/preview', 'POST', { caption: cap, jobId }); el.textContent = r.samples[0] || cap; } catch { } }
   function pcClose() {
     const key = pcOpenKey, trigger = returnFocus;
     pcOpenKey = null;

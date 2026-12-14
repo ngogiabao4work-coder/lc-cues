@@ -17,6 +17,7 @@ const poster = new PostEngine(db, { recover: false });
 const { DriveLink, photoPath, drivePhotoFile, postFolderPhotos } = require('./src/drive');
 const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
+const PriceSync = require('./src/price-sync');
 const drive = new DriveLink(db);      // v3.7: thư mục ảnh gậy trên Drive ↔ Notion
 /* v4.3.21: dọn 1 lần caption có câu mô tả ngoại hình kiểu AI → soạn lại bản gọn theo kho, giữ dòng tình trạng em đã điền.
    Bản cũ lưu trong cài đặt captionCleanBackup để lấy lại nếu cần. */
@@ -339,7 +340,7 @@ const routes = {
     await Promise.all(drafts.map(async r => { r.draft = await draftForWaitingItem(d.root, r); }));
     const unlinked = d.orphans.map(f => {
       const draft = makeCaptionDraft(f);
-      const captions = captionAccounts.map(a => ({ name: a.name, syntax: draft.captions[a.id], plain: spin(draft.captions[a.id], () => 0) }));
+      const captions = captionAccounts.map(a => ({ name: a.name, syntax: draft.captions[a.id], plain: spin(PriceSync.fillPrice(draft.captions[a.id], f.price).text, () => 0) }));
       return { name: f.name, dir: f.dir, photos: f.photos.slice(0, 4), nPhotos: f.photos.length, captions };
     });
     const ord = { moi: 0, lau: 1, ok: 2 };
@@ -406,7 +407,7 @@ const routes = {
       const manualIssue = st.stockIssue(j, true);
       return { ...j, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
         manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
-        caps: Object.fromEntries(s.accs.map(a => [a.id, { spins: spinCount(j.captions[a.id] || ''), issues: capIssues(j.captions[a.id] || '', s.banned) }])),
+        caps: Object.fromEntries(s.accs.map(a => { const c = st.captionFor(j, a.id); return [a.id, { spins: spinCount(c.text), issues: [...capIssues(c.text, s.banned), ...(c.missing ? ['có {giá} nhưng món chưa có giá bán'] : [])] }]; })),
         item: items.find(i => i.id === j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
     const buyerRows = db.db.prepare(`SELECT c.*, p.link, p.groupName, p.acc, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
       LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer = 1 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY c.seenAt DESC, c.id DESC LIMIT 60`);
@@ -470,8 +471,14 @@ const routes = {
     if (!item) throw Object.assign(new Error('Chọn một món trong kho trước khi nạp caption.'), { http: 404 });
     return readCaptionNote(drive.root(), item);
   },
-  'POST /api/post/preview': b => { const s = poster.store.settings(); const c = String(b.caption || '');
-    return { spins: spinCount(c), issues: capIssues(c, s.banned), samples: [spin(c, () => 0), spin(c), spin(c)] }; },
+  'POST /api/post/preview': b => { const st = poster.store, s = st.settings();
+    // v5.1.0: {giá} / {giá mx} điền theo giá Kho Notion của món đang sửa (hoặc giá ký gửi nhập trong app)
+    const job = b.jobId ? st.job(Number(b.jobId)) : null;
+    const price = job ? st.rawPrice(job) : st.rawPrice({ kind: b.kind === 'kygui' ? 'kygui' : '', itemId: String(b.itemId || ''), price: b.price });
+    const filled = PriceSync.fillPrice(String(b.caption || ''), price), c = filled.text;
+    return { spins: spinCount(c), issues: [...capIssues(c, s.banned), ...(filled.missing ? ['có {giá} nhưng món chưa có giá bán trong Kho Notion'] : [])],
+      samples: [spin(c, () => 0), spin(c), spin(c)], price }; },
+  'POST /api/post/price-convert': b => poster.store.convertJobPrices(Number(b.jobId)),
   'POST /api/post/groups': b => { const st = poster.store, s = st.settings(); const j = { id: b.id || 0, title: b.title || '', captions: b.captions || {}, groupMode: b.groupMode, lists: b.lists || [], maxGroups: b.maxGroups };
     const acc = b.acc || 'ba'; const prof = st.itemProfile(j);
     return { brands: prof.brands, bao: prof.bao, groups: st.groupsOf(j, s).map(g => ({ gid: g.gid, name: g.name, url: g.url, sale: g.sale, ban: g.ban, mua: g.mua, cm: g.cm, same: g.same, list: g.list, blocked: (st.gstate(acc, g.gid) || {}).note || '' })) }; },

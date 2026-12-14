@@ -33,7 +33,8 @@ function priceSpin(price) {
 function makeCaptionDraft(item) {
   const name = String(item.name || '').replace(/[\r\n\t]+/g, ' ').replace(/[{}]/g, '').replace(/\|/g, '·').trim();
   const price = Number.isSafeInteger(item.price) && item.price > 0 ? item.price : 0;
-  const P = priceSpin(price);   // mỗi chỗ dùng P sẽ tự bốc 1 cách nói giá riêng
+  // v5.1.0: để ô {giá mx} thay vì gõ cứng giá – lúc đăng app điền giá Kho Notion mới nhất kiểu 1mx / 2mx trung / 9xxk
+  const P = price > 0 ? '{giá mx}' : '';
   const listedPrice = P, casualPrice = P, commaPrice = P;
   const askPrice = price > 0 && !P;
 

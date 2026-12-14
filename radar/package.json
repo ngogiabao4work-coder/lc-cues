@@ -1,12 +1,12 @@
 {
   "name": "lc-radar",
-  "version": "5.0.7",
+  "version": "5.1.1",
   "private": true,
   "description": "LC Radar – gom bài nhóm Facebook, phân loại mua/bán cho LC Cues",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/test-core.js && node --test test/test-caption-note.js test/test-sales-safety.js test/test-sales-workflow.js test/test-inventory-sync.js test/test-post-comments.js test/test-publication-review.js test/test-v433-radar.js test/test-v433-stock.js test/test-v433-report.js test/test-v435-waiting.js test/test-v435-daban.js test/test-v436-perf.js test/test-v437-sale-check.js test/test-sale-record.js test/test-post-calendar-summary.js test/test-v4333-acc-target.js test/test-catalog-model.js test/test-catalog-notion.js test/test-catalog-build.js test/test-catalog-scheduler.js test/test-catalog-ci.js test/test-catalog-packaging.js test/test-sales-interface.js",
+    "test": "node test/test-core.js && node --test test/test-caption-note.js test/test-sales-safety.js test/test-sales-workflow.js test/test-inventory-sync.js test/test-post-comments.js test/test-publication-review.js test/test-v433-radar.js test/test-v433-stock.js test/test-v433-report.js test/test-v435-waiting.js test/test-v435-daban.js test/test-v436-perf.js test/test-v437-sale-check.js test/test-sale-record.js test/test-post-calendar-summary.js test/test-v4333-acc-target.js test/test-catalog-model.js test/test-catalog-notion.js test/test-catalog-build.js test/test-catalog-scheduler.js test/test-catalog-ci.js test/test-catalog-packaging.js test/test-sales-interface.js test/test-price-sync.js",
     "test:dangbai": "node test/test-v31-dangbai.js && node test/test-v43-doisoat.js"
   },
   "dependencies": {
