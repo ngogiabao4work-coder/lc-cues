@@ -4,7 +4,7 @@
 const navigation = (() => {
   const menu = $('#nav');
   const links = $$('#nav button[data-t]');
-  const shortcuts = $$('#nav > button[data-t]').slice(0, 8);
+  const shortcuts = $$('#nav > button[data-t]').filter(b => b.dataset.t !== 'web').slice(0, 8);
   const postButtons = $$('#po_sub button[data-p]');
   const scrolls = new Map();
   function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -79,7 +79,7 @@ const navigation = (() => {
       save('lcr_salesmode', lastSales);
       window.salesView.open(lastSales);
     } else {
-      ({ radar: loadRadar, cmt: loadCmt, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
+      ({ web: window.webPanel.open, radar: loadRadar, cmt: loadCmt, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: tick })[tab]();
     }
     window.scrollTo({top: scrolls.get(hash) || 0, behavior: 'instant'});

@@ -1,0 +1,71 @@
+#web .wtabs,#web .wa,#web .wbar,#web .wname,#web .wc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#web .wtabs{gap:6px;overflow:auto;flex-wrap:nowrap;margin-bottom:16px;border-bottom:1px solid var(--line)}
+#web .wtabs button{padding:12px 16px;background:none;border:0;border-radius:0;border-bottom:3px solid transparent;box-shadow:none;font-size:15px;color:var(--mut);white-space:nowrap}
+#web .wtabs button[aria-pressed=true]{color:var(--acc);border-color:var(--acc);font-weight:700}
+#web .wbar{justify-content:space-between}
+#web h2{font-size:19px;margin:0 0 4px}
+#web h3{font-size:15px;margin:15px 0 8px}
+#web small{display:block;font-size:13px;color:var(--mut);font-weight:400;margin-top:3px}
+#web .wfilter{margin:18px 0 12px}
+#web .wfilter input[type=search]{width:min(320px,100%)}
+#web .wfilter span{margin-left:auto}
+#web .wscroll{overflow-x:auto;margin:0 -8px}
+#web .wstock th{background:var(--card2);font-size:13px}
+#web .wstock td{vertical-align:middle;font-size:14px}
+#web .wstock .num{white-space:nowrap;font-variant-numeric:tabular-nums}
+#web td .wa{flex-wrap:nowrap;gap:6px}
+#web .wname{flex-wrap:nowrap;min-width:170px}
+#web .wname b{overflow-wrap:anywhere}
+#web .wlack{color:var(--warn);max-width:215px;min-width:90px}
+#web .wshow{border:0;box-shadow:none;background:var(--card2);color:var(--mut);padding:5px 9px;border-radius:7px;white-space:nowrap;font-size:13px}
+#web .wshow[aria-pressed=true]{background:var(--muabg);color:var(--mua)}
+#web .wthumb{display:grid;place-items:center;flex:none;width:46px;height:54px;border-radius:6px;object-fit:cover;background:var(--card2);color:var(--mut)}
+#web .wempty{text-align:center;color:var(--mut);padding:40px 0}
+#web .wdetail{background:var(--card2);padding:10px 20px 24px}
+#web .wfields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));align-items:end;margin:12px 0}
+#web label:not(.wc){display:grid;gap:5px;font-size:13px;font-weight:600;min-width:0}
+#web label :is(input:not([type=checkbox]),select,textarea){width:100%;max-width:100%;min-width:0;font-size:14px;font-weight:400}
+#web textarea{resize:vertical}
+#web .wc{gap:7px;cursor:pointer;font-size:14px}
+#web .wpic{cursor:grab;display:grid;gap:5px}
+#web .wpic .wthumb{width:100px;height:108px}
+#web .wpic button{width:47px}
+#web #wpics{flex-wrap:wrap;gap:14px}
+#web .wend{margin-top:20px}
+#web .wsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1.1fr);gap:16px;align-items:start}
+#web .wpreview{position:sticky;top:76px}
+#web iframe{display:block;width:100%;height:68vh;border:1px solid var(--line);border-radius:10px;background:var(--card2);margin:12px 0}
+#web input[type=color]{height:38px;padding:4px}
+#web .wqr{width:80px}
+#web .winvoice{display:block;width:100%;max-height:62vh;object-fit:contain;margin:12px auto;border:1px solid var(--line)}
+#web .wdir{padding:14px 0;border-bottom:1px solid var(--line)}
+#web [data-form=drive]{align-items:end;margin:12px 0}
+#web [data-form=drive] label{flex:1 1 260px}
+#web form>label{margin-top:12px}
+#web .card{min-width:0}
+@media(max-width:1050px){#web .wsplit{grid-template-columns:1fr}#web .wpreview{position:static}}
+@media(max-width:640px){#web .card{padding:14px}#web .wtabs button{padding:10px}#web .wfilter span{margin-left:0}#web .wdetail form{max-width:75vw}#web .wname{min-width:145px}}
+#web textarea{font-family:inherit;line-height:1.45}
+#web .wfields{align-items:start}
+#web .wfields .wc{align-self:center}
+#web .wpreview p{padding:14px 0}
+@media(max-width:800px){
+  #web .wtabs{display:flex;flex-wrap:wrap;gap:4px 8px}
+  #web .wtabs button{padding:8px 6px;font-size:14px}
+  #web .wscroll{overflow:visible;margin:0}
+  #web table,#web tbody{display:block}
+  #web .wstock thead{display:none}
+  #web .wstock tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;border-top:1px solid var(--line);padding:12px 0}
+  #web .wstock td{border:0;min-width:0;padding:0;align-self:center}
+  #web .wstock td:first-child,#web .wstock td.wlack{grid-column:1/-1;max-width:none}
+  #web .wstock td:nth-child(2){display:none}
+  #web .wstock td.num{text-align:left}
+  #web .wstock td.num:before{content:"Giá Kho";display:block;color:var(--mut);font-size:12px}
+  #web .wstock td.num:nth-child(4):before{content:"Giá web"}
+  #web .wstock td.wlack:before{content:"Thiếu · ";color:var(--mut)}
+  #web .wdetail form{padding:10px;max-width:none}
+  #web .wstock td .wa{flex-wrap:wrap}
+  #web .wstock td:last-child .wa{justify-content:flex-end}
+  #web .wstock td:last-child .wa .btn{padding-inline:9px}
+  #web .wstock tr[data-id]{grid-template-columns:minmax(0,1fr) minmax(152px,1fr)}
+}
