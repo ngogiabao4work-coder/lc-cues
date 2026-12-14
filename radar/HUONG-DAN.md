@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.4.0 – Tab Web trong Radar
+
+- Mở **Web → Từ Drive**, kiểm tra thư mục ảnh và đồng bộ Kho. Nếu thiếu cột, bấm **Tạo cột Web còn thiếu** và xác nhận. Thư mục chưa nối có nút tạo dòng Kho.
+- Trong **Hàng trên web**, lọc cây thiếu rồi bấm **Sửa**. Giá đề xuất và thông số ghi về Kho. Để trống ô gõ đè để tự tính giá. Kéo ảnh để chọn bìa, dán link Drive cho video.
+- **Giao diện** lưu phông, màu, nội dung, QR và câu đổi trả. Xem bản thử trước khi dùng **Đăng web**. Bật tự đăng nếu muốn Radar kiểm tra mỗi 10 phút.
+- **Hóa đơn** xuất PNG để chép hoặc tải về. Chọn ghi CSKH nếu có link Facebook. Chỉ đánh dấu Đã bán khi muốn chốt đơn và đồng bộ cả Drive.
+
 ## v5.3.0 – Dựng web từ Kho và Drive
 
 - Radar lấy giá đề xuất trong Kho, cộng 3% rồi làm tròn lên 100.000 đ. Nếu vượt 5%, Radar dùng mốc 50.000 đ. Trang cây thiếu thông số hiện **Hỏi em**.
