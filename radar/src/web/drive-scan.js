@@ -1,0 +1,102 @@
+'use strict';
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { norm } = require('../match');
+const { stripNum, folderNum } = require('../drive');
+const { specs, missing } = require('./validate');
+const { preferences } = require('./settings');
+const { webPrice } = require('./price');
+
+async function scan(root) {
+  const list = dir => fs.readdir(path.join(root, dir), {withFileTypes:true});
+  const dirs = async dir => (await list(dir)).filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => d.name);
+  const top = await dirs(''), result = [];
+  const kho = top.find(name => norm(name) === 'kho');
+  for (const group of [kho || '', ...top.filter(name => norm(name) === 'da ban')]) {
+    const sold = !!group && group !== kho;
+    for (const category of await dirs(group)) {
+      if (!group && norm(category) === 'da ban') continue;
+      const type = category.replace(/^\d+\s*[.)-]\s*/, '');
+      const base = path.posix.join(group, category);
+      for (const name of await dirs(base)) {
+        const dir = path.posix.join(base, name);
+        const files = (await list(dir)).filter(e => e.isFile()).map(e => e.name)
+          .sort((a,b) => a.localeCompare(b, 'en', {numeric:true}));
+        const photos = files.filter(n => /\.(jpe?g|png|webp)$/i.test(n));
+        const videos = files.filter(n => /\.(mp4|mov|m4v|webm)$/i.test(n));
+        result.push({dir, name, type, sold, photos, videos});
+      }
+    }
+  }
+  return result;
+}
+
+function matchFolders(items, folders, links) {
+  const used = new Set(), matches = new Map(), byDir = new Map(folders.map(f => [f.dir,f]));
+  function assign(item, folder) {
+    if (folder) used.add(folder.dir);
+    matches.set(item.id,folder);
+  }
+  for (const it of items) {
+    const link = links.get(it.id);
+    if (link?.manual && (!link.dir || byDir.has(link.dir))) assign(it, byDir.get(link.dir));
+  }
+  // Ưu tiên STT trước tên, không dùng ảnh của món khác chỉ vì tên gần giống.
+  for (const it of items) {
+    if (matches.has(it.id) || !it.stt) continue;
+    const found = folders.filter(f => {
+      const id = folderNum(f.name);
+      return !used.has(f.dir) && id && !id.k && id.n === it.stt;
+    });
+    if (found.length) assign(it,found.find(f => f.sold) || found[0]);
+  }
+  for (const it of items) {
+    if (matches.has(it.id)) continue;
+    const link = links.get(it.id), saved = byDir.get(link?.dir);
+    const possible = f => {
+      const id = folderNum(f.name);
+      return !id || id.k || !it.stt || id.n === it.stt;
+    };
+    const exact = folders.filter(f => !used.has(f.dir) && possible(f) && norm(stripNum(f.name)) === norm(it.name));
+    if (exact.length === 1) assign(it, exact[0]);
+    else if (saved && possible(saved) && !used.has(saved.dir) && !link.shared && link.score >= 0.8) assign(it,saved);
+  }
+  return { matches, orphan: folders.filter(f => !f.sold && f.photos.length && !used.has(f.dir)) };
+}
+
+async function inventoryRows(db, settings) {
+  const { driveRoot } = settings.config();
+  const sql = db.db;
+  const folders = await scan(driveRoot);
+  const items = sql.prepare('SELECT id,name,price,status,stt,webSpec,saleDate FROM items ORDER BY stt DESC').all();
+  const links = new Map();
+  if (path.resolve(driveRoot) === path.resolve(db.getSettings().driveRoot || '.')) {
+    for (const row of sql.prepare('SELECT i.* FROM itemdir i LEFT JOIN drivedirs d ON d.dir=i.dir WHERE i.manual=1 OR d.dir IS NOT NULL').all()) links.set(row.itemId,row);
+  }
+  for (const it of items) {
+    const link = settings.get('folder:'+it.id);
+    if (link?.root === driveRoot) links.set(it.id, {manual:true,dir:link.dir});
+  }
+  const { matches, orphan } = matchFolders(items,folders,links);
+  const rows = items.filter(it => ['Còn hàng','Đã bán'].includes(it.status)).map(it => {
+    const f = matches.get(it.id), prefix = folderNum(f?.name);
+    const code = it.stt > 0 ? String(it.stt).padStart(3,'0') : prefix?.k ? 'K'+String(prefix.n).padStart(2,'0') : '';
+    const source = JSON.parse(it.webSpec || '{}');
+    const data = specs({...source, type:source.type || f?.type});
+    const prefs = preferences(settings.get('item:'+it.id));
+    const names = f?.photos || [], ordered = [...new Set([...prefs.order.filter(n => names.includes(n)), ...names])];
+    const photos = ordered.filter(n => !prefs.excluded.includes(n));
+    const sold = it.status === 'Đã bán' || !!f?.sold;
+    const calculated = sold ? null : webPrice(it.price);
+    const displayPrice = sold ? null : prefs.override ?? calculated;
+    const lack = sold ? [] : missing(data);
+    if (!sold && !displayPrice) lack.push('Giá');
+    if (!photos.length) lack.push('Ảnh');
+    if (!code) lack.push('STT');
+    return { id:it.id, code, name:it.name, price:sold ? null : it.price, sold, specs:data, updatedAt:source.updatedAt || 0,
+      soldAt:Date.parse(it.saleDate) || 0, prefs, names:ordered, photos, dir:f?.dir || '', clips:f?.videos || [],
+      calculated, displayPrice, missing:lack };
+  });
+  return { rows, orphan };
+}
+module.exports = { scan, matchFolders, inventoryRows };

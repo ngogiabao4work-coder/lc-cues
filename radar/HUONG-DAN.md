@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.3.0 – Dựng web từ Kho và Drive
+
+- Radar lấy giá đề xuất trong Kho, cộng 3% rồi làm tròn lên 100.000 đ. Nếu vượt 5%, Radar dùng mốc 50.000 đ. Trang cây thiếu thông số hiện **Hỏi em**.
+- Bản xem trước nằm trong `data/web-dist`. Chỉ đăng khi nội dung thay đổi. Đăng tự động mặc định tắt. Trước khi dùng, chạy `hostinger auth login` trên máy.
+- Ảnh hóa đơn, QR, lời đổi trả và thông tin khách không đi cùng web. Để dùng Web, chờ tab Web ở bản kế tiếp.
+
 ## v5.2.0 – Khung lccues.com
 
 - Đã thêm khung web và bộ phông vào `src/web/template`. Radar sẽ tạo danh sách hàng từ Kho ở bước kế tiếp. Anh chưa cần đăng lại web.

@@ -137,6 +137,7 @@ let _cnt = null, _cntT = 0;
 const { ItemRemover } = require('./src/item-remove');   // v4.3: xoá món ở Chờ lên bài (đã bán → Notion + Drive)
 const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck });
 inventory.saleWorkflow = remover;
+const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
 function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Khách hàng.')); });
 }
@@ -148,6 +149,7 @@ const { backup, lastBackup } = require('./src/backup');
 let shuttingDown = false;
 async function shutdown(why, code = 0) {   // v4.3.34: code 75 = khởi động lại (file .bat tự chạy lại)
   if (shuttingDown) return; shuttingDown = true;
+  web.stop();
   catalog.stop();
   inventory.stop();
   timing.close();
@@ -239,6 +241,7 @@ function jobCover(job) {
 }
 
 const routes = {
+  ...web.routes,
   'GET /api/app/version': () => ({ version: APP_VERSION, boot: BOOT, restarting: restartWanted ? (postingBusy() ? 'cho' : 'ngay') : '' }),
   'POST /api/app/restart': () => { wantRestart('em bấm nút'); return { ok: true, busy: postingBusy() }; },
   'POST /api/app/quit': () => { setTimeout(() => shutdown('mở app mới'), 100); return { ok: true }; },
@@ -701,6 +704,7 @@ const server = http.createServer(async (req, res) => {
   if (!hostOk(req)) return send(res, 403, 'Host không hợp lệ', 'text/plain; charset=utf-8');
   if (req.method !== 'GET' && req.method !== 'HEAD' && u.pathname.startsWith('/api/') && !originOk(req)) return send(res, 403, { error: 'Request không đến từ giao diện LC Radar' });
   try {
+    if (req.method === 'GET' && (u.pathname === '/api/web/photo' || u.pathname === '/web-preview' || u.pathname.startsWith('/web-preview/'))) return await web.serve(u,res,send);
     if (u.pathname === '/api/export.json') {
       return send(res, 200, JSON.stringify(db.exportAll(), null, 1), 'application/json; charset=utf-8',
         { 'Content-Disposition': `attachment; filename="lc-radar-${new Date().toISOString().slice(0, 10)}.json"` });
@@ -763,6 +767,7 @@ server.listen(PORT, '127.0.0.1');
 server.once('listening', () => {
   if (!process.env.LCR_NO_OPEN && process.platform === 'win32') require('child_process').exec(`start "" http://localhost:${PORT}`);
   poster.recoverInterrupted();
+  web.start();
   catalog.start();
   inventory.start();
   saleCheck.scan();

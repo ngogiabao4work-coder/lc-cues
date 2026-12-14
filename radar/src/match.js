@@ -170,7 +170,7 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
       out.push({ id, name: name || 'Món chưa đặt tên trên Notion',
         status: (!name && status === 'Còn hàng') || !status ? 'Chưa xác nhận' : status, cost: pv(p, 'Giá Thu'),
         price: pv(p, 'Giá bán đề xuất ') ?? pv(p, 'Giá bán đề xuất'), url: p.url, notionSaleStatus: status,
-        soldPrice: pv(p, 'Giá Bán'), stt: Number(p.properties?.STT?.unique_id?.number) || 0, saleDate: p.properties?.['Ngày Bán']?.date?.start || '', customerIds, customerPending });
+        webSpec: require('./web/notion').readSpecs(p), soldPrice: pv(p, 'Giá Bán'), stt: Number(p.properties?.STT?.unique_id?.number) || 0, saleDate: p.properties?.['Ngày Bán']?.date?.start || '', customerIds, customerPending });
     }
     cursor = j.has_more ? j.next_cursor : null;
     if (cursor) cursors.add(cursor);
