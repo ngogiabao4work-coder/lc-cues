@@ -208,6 +208,14 @@ Làm **lần lượt từng Pull Request (PR)**, mỗi PR một nhánh `feat/cat
 - Hằng tháng, trong `radar/` chạy `npm outdated` để rà `sharp` và `playwright-core`. So `firebase --version` với `npm view firebase-tools version` vì CLI được cài toàn cục. Đưa cập nhật thư viện qua PR riêng và đợi CI xanh. Kiểm tra CLI với bản xem thử trước khi dùng cho site chính.
 - Khi Notion đổi tên hoặc kiểu cột, Radar báo tên cột cần sửa và giữ bản web đang phục vụ.
 
+## Đồng bộ giá Notion → Đăng bài (v5.1.0, nhánh `feat/price-sync`)
+- **Nguồn giá khi đăng:** cột "Giá bán đề xuất" của Kho Notion → `items.price` (đồng bộ Kho sẵn có). Mỗi lần đổi ghi vào bảng `item_price_log` (giá cũ, giá mới, giờ). Không bao giờ đọc giá thu.
+- **Ô giá** trong caption, bình luận đầu, câu up: `{giá}` = `priceLong` (2m5, 1m8, 950k), `{giá mx}` = `priceSpin` của bản nháp (1mx nhỏ, 1mx trung, 9xxk, thêm "chưa tới 1m" cho 900k–999k). Điền lúc đăng (`src/price-sync.js`, `PostStore.captionFor`), không lúc lưu.
+- **Caption cũ gõ giá tay:** `convertText` chỉ đổi chỗ khớp đúng giá Kho hiện tại; chỗ khác giá để Long tự xem. Nút ở dòng cảnh báo "Giá gõ tay" gọi `POST /api/post/price-convert`.
+- **Bài đã lên Facebook:** không sửa. `ppost.priceAt` lưu giá lúc đăng; cảnh báo "Giá đã đổi" đếm bài 30 ngày gần đây còn ghi giá cũ. Không thêm thao tác Facebook nào.
+- Caption có ô giá mà món chưa có giá: không đăng, ghi lỗi. Giá vừa đổi giữa lúc soạn và lúc bấm Đăng: dừng nhóm đó, lượt sau đăng giá mới.
+- **Web Catalog:** giữ nguyên, vẫn lấy cột "Giá bán" của database Catalog. CHƯA CHỐT: có cho web lấy giá Kho luôn không (khi đó cột Catalog chỉ dùng khi Kho trống).
+
 ## Ràng buộc chung
 - Không bao giờ đưa giá thu, tên khách hay ghi chú nội bộ lên web. Web chỉ đọc database Catalog và trạng thái Còn hàng/Đã bán.
 - Không tự động hóa Facebook.
