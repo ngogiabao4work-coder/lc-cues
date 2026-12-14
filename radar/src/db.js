@@ -201,6 +201,9 @@ class DB {
     // v2.2: KHO HÀNG (đồng bộ từ Notion) + KHỚP HÀNG
     this.db.exec(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, name TEXT, status TEXT, cost REAL, price REAL, url TEXT, keys TEXT, keysMine INTEGER DEFAULT 0, updatedAt INTEGER)`);
     this.db.exec(`CREATE TABLE IF NOT EXISTS item_sold_local (itemId TEXT PRIMARY KEY, soldAt INTEGER NOT NULL, saleDate TEXT NOT NULL, price INTEGER NOT NULL DEFAULT 0)`);
+    // v5.1.0: lịch sử đổi giá bán (Kho Notion → items.price) để biết bài nào đang mang giá cũ. Chỉ giá bán, không bao giờ giá thu.
+    this.db.exec(`CREATE TABLE IF NOT EXISTS item_price_log (id INTEGER PRIMARY KEY AUTOINCREMENT, itemId TEXT NOT NULL, oldPrice INTEGER NOT NULL DEFAULT 0, newPrice INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS item_price_log_item ON item_price_log (itemId, at)`);
     const itemColumns = new Set(this.db.prepare('PRAGMA table_info(items)').all().map(c => c.name));
     for (const [name, type] of [['notionSaleStatus',"TEXT NOT NULL DEFAULT ''"], ['soldPrice','REAL'], ['saleDate',"TEXT NOT NULL DEFAULT ''"],
       ['customerIds',"TEXT NOT NULL DEFAULT '[]'"], ['customerPending','INTEGER NOT NULL DEFAULT 0'], ['stt','INTEGER NOT NULL DEFAULT 0']]) {
@@ -737,11 +740,13 @@ class DB {
       if (ids.has(it.id)) throw new Error('Danh sách kho có mã món trùng');
       ids.add(it.id);
     }
-    const old = new Map(this.db.prepare('SELECT id, keys, keysMine FROM items').all().map(r => [r.id, r]));
+    const old = new Map(this.db.prepare('SELECT id, keys, keysMine, price, status FROM items').all().map(r => [r.id, r]));
     const localSales = new Map(this.db.prepare('SELECT itemId, price FROM item_sold_local').all().map(r => [r.itemId, r]));
     const st = this.db.prepare(`INSERT INTO items(id, name, status, cost, price, url, keys, keysMine, updatedAt) VALUES(?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET name = excluded.name, status = excluded.status, cost = excluded.cost, price = excluded.price, url = excluded.url, keys = excluded.keys, updatedAt = excluded.updatedAt`);
     const meta = notion ? this.db.prepare('UPDATE items SET notionSaleStatus=?, soldPrice=?, saleDate=?, customerIds=?, customerPending=? WHERE id=?') : null;
+    const priceLog = this.db.prepare('INSERT INTO item_price_log (itemId, oldPrice, newPrice, at) VALUES (?, ?, ?, ?)');
+    const roundPrice = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
     this.db.exec('BEGIN');
     try {
       if (replace) {
@@ -755,6 +760,7 @@ class DB {
         const status = sold ? 'Đã bán' : String(it.status || '').trim();
         const price = sold?.price > 0 ? sold.price : it.price ?? null;
         st.run(it.id, it.name.trim(), status, it.cost ?? null, price, it.url || '', keys, o ? o.keysMine : 0, Date.now());
+        if (o && status !== 'Đã bán' && roundPrice(o.price) !== roundPrice(price)) priceLog.run(it.id, roundPrice(o.price), roundPrice(price), Date.now());
         if (meta) meta.run(String(it.notionSaleStatus ?? it.status ?? '').trim(), it.soldPrice ?? null, it.saleDate || '',
           JSON.stringify(it.customerIds || []), it.customerPending ? 1 : 0, it.id);
         if (Number(it.stt) > 0) this.db.prepare('UPDATE items SET stt = ? WHERE id = ?').run(Number(it.stt), it.id);   // v4.3.17: STT (Unique ID) trên Notion

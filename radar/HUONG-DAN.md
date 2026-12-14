@@ -1,5 +1,14 @@
 # LC Radar – Hướng dẫn
 
+## v5.1.0 – Sửa giá trên Notion, bài đăng tự theo
+
+- Giá dùng khi đăng lấy từ cột **Giá bán đề xuất** trong Kho Notion. Em sửa ở đó, lần đồng bộ Kho kế tiếp Radar nhận giá mới.
+- Trong caption, bình luận đầu và câu up, gõ **{giá}** (ra 2m5, 1m8, 950k) hoặc **{giá mx}** (ra 2mx, 1mx trung, 9xxk, chưa tới 1m). App điền giá lúc đăng, nên lượt đăng, bình luận đầu và up chưa chạy đều dùng giá mới. Caption nháp mới đã có sẵn {giá mx}.
+- Caption cũ gõ giá tay: vào **Đăng bài → Lịch đăng → Cảnh báo**, bấm dòng **Giá gõ tay** để đổi sang {giá}. Chỗ ghi giá khác giá Kho hiện ở dòng **Giá cần xem** để em tự sửa.
+- Bài đã lên nhóm **không bị sửa**. Dòng **Giá đã đổi** báo số bài trong 30 ngày còn ghi giá cũ.
+- Caption có {giá} mà món chưa có giá trong Kho thì app không đăng món đó và báo lỗi.
+- Web Catalog vẫn lấy cột **Giá bán** của database Catalog như kế hoạch.
+
 ## v5.0.6 – Cài và cập nhật từ GitHub
 
 - Trong bản clone, bấm **Cai-dat.bat** để cài đúng thư viện theo lockfile và kiểm tra Firebase CLI. Mở app bằng **Chay-LC-Radar.bat**.

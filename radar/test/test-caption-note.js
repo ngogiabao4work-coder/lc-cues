@@ -7,6 +7,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { CAPTION_DIR, readCaptionNote } = require('../src/caption-note');
 const { draftForWaitingItem, makeCaptionDraft } = require('../src/caption-draft');
+const { fillPrice } = require('../src/price-sync');
 const { spin, spinCount, capIssues } = require('../src/poster');
 const { withSlot, forPost } = require('../public/caption-condition');
 
@@ -83,13 +84,15 @@ test('từ chối note thiếu nội dung của một acc', async t => {
 test('bản soạn sẵn dùng giọng ngắn theo mẫu Nguyên Lý cho Bá Long và giọng trò chuyện cho Gia Bảo', () => {
   const draft = makeCaptionDraft({ ...item, name: 'Ngọn Revo 12.4 Radial', price: 10550000, cost: 4000000 });
   assert.deepEqual(Object.keys(draft.captions), ['ba', 'gb', 'er']);
-  assert.match(spin(draft.captions.ba, () => 0), /^Ngọn Revo 12\.4 ⚜️\nRADIAL PIN\nCond:\nGiá : 10mx/);
-  assert.match(spin(draft.captions.gb, () => 0), /^🎱 Em có Ngọn Revo 12\.4 Radial muốn pass\.\nTình trạng:\nEm để 10mx nha\./);
-  assert.match(spin(draft.captions.er, () => 0), /^📌 Ngọn Revo 12\.4 Radial\n💰 Giá 10mx/);
+  const posted = acc => spin(fillPrice(draft.captions[acc], 10550000).text, () => 0);
+  assert.match(posted('ba'), /^Ngọn Revo 12\.4 ⚜️\nRADIAL PIN\nCond:\nGiá : 10mx/);
+  assert.match(posted('gb'), /^🎱 Em có Ngọn Revo 12\.4 Radial muốn pass\.\nTình trạng:\nEm để 10mx nha\./);
+  assert.match(posted('er'), /^📌 Ngọn Revo 12\.4 Radial\n💰 Giá 10mx/);
   for (const syntax of Object.values(draft.captions)) {
     assert.deepEqual(capIssues(syntax), []);
     assert.equal(new Set(Array.from(syntax.matchAll(/\{([^{}]+)\}/g))[0][1].split('|')).size, 5);
-    assert.ok(spinCount(syntax) >= 25);
+    assert.ok(spinCount(fillPrice(syntax, 10550000).text) >= 25);
+    assert.match(syntax, /\{giá mx\}/);
     assert.doesNotMatch(syntax, /10\.550\.000|10550000|10m55|10[.,]55 triệu|4\.000\.000/);
   }
 });
@@ -114,8 +117,10 @@ test('ô tình trạng nằm trước giá, điền được bằng spintax và 
 test('giá dưới một triệu dùng giá ẩn theo nghìn', () => {
   const draft = makeCaptionDraft({ ...item, name: 'Bao cơ 1x2', price: 950000 });
   for (const syntax of Object.values(draft.captions)) {
-    assert.match(syntax, /9xxk/);
-    assert.doesNotMatch(syntax, /950/);
+    const filled = fillPrice(syntax, 950000).text;
+    assert.match(filled, /9xxk/);
+    assert.match(filled, /chưa tới 1m/);
+    assert.doesNotMatch(filled, /950/);
   }
 });
 
@@ -141,5 +146,5 @@ test('v4.3.20: soạn theo giá kho', async t => {
   const root = await makeDrive(t, note);
   const generated = await draftForWaitingItem(root, { ...item, name: 'Ngọn Revo 12.4', price: 11500000 });
   assert.equal(generated.source, 'inventory');
-  assert.match(generated.captions.ba, /11mx/);
+  assert.match(fillPrice(generated.captions.ba, 11500000).text, /11mx/);
 });
