@@ -101,3 +101,14 @@ test('CI chặn số ở nhiều định dạng và chỉ cho phép đúng link 
     assert.ok(!(result.stderr + result.stdout).includes(phone));
   }
 });
+
+test('Chỉ cho phép số Zalo công khai trong cấu hình và liên kết mẫu của LC Cues', t => {
+  const { cwd, stage } = fixture(t);
+  const dir = 'radar/src/web/template/';
+  stage(dir + 'site.json', '  "zalo": "' + publicPhone + '"');
+  stage(dir + 'index.html', '<a href="' + zalo + publicPhone + '">Zalo ' + publicPhone + '</a>');
+  assert.deepEqual(scanIndex(cwd), []);
+  stage(dir + 'index.html', '<a href="' + zalo + demoPhone + '">Zalo</a>');
+  stage(dir + 'site.json', '  "zalo": "' + demoPhone + '"');
+  assert.equal(scanIndex(cwd).length, 2);
+});

@@ -1,0 +1,31 @@
+{
+  "font": "archivo",
+  "colors": {
+    "bg": "#EEEDEA",
+    "ink": "#141414",
+    "case": "#0E0E0D",
+    "paper": "#F7F6F4"
+  },
+  "logoSize": 270,
+  "hero": {
+    "title": "Một cây gậy.\nMột chất riêng.",
+    "sub": "Gậy đã qua tay dân chơi, em lựa cây còn ngon để theo bác thêm nhiều trận."
+  },
+  "buy": {
+    "title": "Thu gậy, ký gửi, lên đời.",
+    "text": "Em thu Predator, Peri, Cuetec và nhiều hãng khác. Bác có cây muốn bán thì nhắn em."
+  },
+  "contact": {
+    "messenger": "https://m.me/ba.long.998570",
+    "zalo": "0919448763",
+    "area": "Thủ Đức – Dĩ An"
+  },
+  "showcase": {
+    "show": true,
+    "codes": []
+  },
+  "sold": {
+    "show": true,
+    "max": 8
+  }
+}
