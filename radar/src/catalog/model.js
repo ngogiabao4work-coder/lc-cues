@@ -36,15 +36,7 @@ function originalPhotos(folder, root) {
   return photos.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 }
 
-function webPrice(price, settings) {
-  if (!Number.isFinite(price) || price < 0) return null;
-  const markup = settings.catalogMarkup ?? 0.10;
-  const round = settings.catalogRound ?? 100000;
-  if (!Number.isFinite(markup) || !Number.isFinite(round) || round <= 0) return null;
-  // Cộng phần tăng riêng để tránh làm tròn thừa khi 1 + markup bị sai số.
-  const result = Math.ceil((price + price * markup) / round) * round;
-  return Number.isFinite(result) ? result : null;
-}
+const { webPrice } = require('../web/price');
 
 // catalogRows là các dòng đã tách giá trị cột, "Món kho" là ID trang Kho.
 // Chỉ products và sold dùng để dựng web. skipped dành cho cảnh báo trong Radar.
@@ -104,7 +96,7 @@ function buildCatalog({ items, catalogRows, itemdir, drivedirs, settings = {} })
       material: text(row.material ?? row['Chất liệu']),
       tip: text(row.tip ?? row['Đầu tẩy']),
       description: text(row.description ?? row['Mô tả ngắn']),
-      webPrice: isSold ? null : webPrice(row.price ?? row['Giá bán'], settings),
+      webPrice: isSold ? null : webPrice(item.price),
       photos,
       status: isSold ? 'daban' : 'ban',
       updatedAt: Math.max(Number.isFinite(item.updatedAt) ? item.updatedAt : 0,

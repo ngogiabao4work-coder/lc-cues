@@ -31,7 +31,7 @@ test('Ghép theo ID Kho, chỉ xuất trường công khai và sắp ảnh theo 
     products: [{
       code: '087', name: 'Ngọn mẫu', type: 'Ngọn', brand: 'Hãng A', condition: 95, joint: 'Radial',
       tipMm: 12.4, material: 'Carbon', tip: 'M', description: 'Mô tả công khai',
-      webPrice: 11600000,
+      webPrice: 7900000,
       photos: ['1.png', '2.webp', '10.JPG'].map(name => path.join(driveRoot, dir, name)),
       status: 'ban', updatedAt: 20,
     }],
@@ -40,24 +40,20 @@ test('Ghép theo ID Kho, chỉ xuất trường công khai và sắp ảnh theo 
   assert.deepEqual(input, before);
 });
 
-test('Giá web dùng Giá bán của Catalog, tôn trọng mốc tròn, cấu hình và giá để trống', () => {
+test('Cả trình dựng cũ cũng dùng giá Kho, không nhận cấu hình tăng giá cũ', () => {
   const input = fixture();
   const priceFor = price => {
-    input.catalogRows[0].price = price;
+    input.items[0].price = price;
     return buildCatalog(input).products[0].webPrice;
   };
-  assert.equal(priceFor(10500000), 11600000);
-  assert.equal(priceFor(10000000), 11000000);
-  assert.equal(priceFor(10000001), 11100000);
+  assert.equal(priceFor(10500000), 10900000);
+  assert.equal(priceFor(10000000), 10300000);
+  assert.equal(priceFor(10000001), 10400000);
   assert.equal(priceFor(null), null);
   assert.equal(priceFor(undefined), null);
-  input.settings.catalogMarkup = 0;
-  input.settings.catalogRound = 50000;
-  assert.equal(priceFor(10000001), 10050000);
   input.settings.catalogMarkup = 0.12;
-  assert.equal(priceFor(12500000), 14000000);
   input.settings.catalogRound = 0;
-  assert.equal(priceFor(12500000), null);
+  assert.equal(priceFor(12500000), 12900000);
 });
 
 test('Kho chuyển Đã bán thì tách món và ẩn giá ngay cả khi ảnh vẫn ở Kho', () => {
@@ -84,9 +80,10 @@ test('Nhận cột tiếng Việt và mã ký gửi K03, các trường tùy ch�
     'Hãng': 'Hãng B', 'Tình trạng %': 90, 'Ren': 'Radial', 'Giá bán': 2000000,
   }];
   input.items[0].stt = 'K03';
+  input.items[0].price = 2000000;
   const [product] = buildCatalog(input).products;
   assert.equal(product.code, 'K03');
-  assert.equal(product.webPrice, 2200000);
+  assert.equal(product.webPrice, 2100000);
   assert.equal(product.tipMm, null);
   assert.equal(product.description, '');
   input.items[0].stt = 0;

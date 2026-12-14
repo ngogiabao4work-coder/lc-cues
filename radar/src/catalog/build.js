@@ -19,7 +19,7 @@ function publicProduct(item, photos, sold) {
   return product;
 }
 
-// Tính lại từ dòng Catalog gốc và đúng liên kết Kho. Không tin giá do bên gọi truyền vào.
+// Tính lại theo giá Kho và đúng liên kết. Không tin giá do bên gọi truyền vào.
 function verifiedPrices(source) {
   const prices = new Map();
   if (!source.catalogRows) return prices;

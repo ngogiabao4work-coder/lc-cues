@@ -23,7 +23,7 @@ async function fixture(t) {
     .png().toFile(file('10.png'));
   await fs.writeFile(file('1.jpg'), 'ảnh hỏng');
   const items = [
-    { id: 'a', stt: 87, status: 'Còn hàng', cost: 123456789, customer: 'Khách giả lập', updatedAt: 1000 },
+    { id: 'a', stt: 87, status: 'Còn hàng', price:10500000, cost: 123456789, customer: 'Khách giả lập', updatedAt: 1000 },
     { id: 'b', stt: 'K03', status: 'Đã bán', cost: 7777777, soldPrice: 8888888 },
     { id: 'c', stt: 9, status: 'Còn hàng', cost: 987654321 },
   ];
@@ -77,14 +77,14 @@ test('Build đủ trang, giá web và ảnh chia sẻ, không xuất đường d
   assert.deepEqual(result.skipped, []);
   const home = await read('index.html');
   assert.match(home, /href="\/p\/087\/"/);
-  assert.match(home, /11\.600\.000đ/);
+  assert.match(home, /10\.900\.000đ/);
   assert.match(home, /<details id="sold">/);
   assert.match(home, /href="\/p\/K03\/"/);
   assert.match(await read('404.html'), /Không tìm thấy trang/);
   for (const f of ['style.css', 'browser.js']) assert.ok((await read(f)).length);
   const json = await read('catalog.json');
   const { products, sold } = JSON.parse(json);
-  assert.equal(products[0].webPrice, 11600000);
+  assert.equal(products[0].webPrice, 10900000);
   assert.equal(sold[0].status, 'daban');
   assert.ok(!Object.hasOwn(sold[0], 'webPrice'));
   assert.equal((await fs.readdir(path.join(site, 'img'))).length, 4);
@@ -152,7 +152,7 @@ test('Trang tĩnh thoát ký tự HTML, giữ giá để trống, sắp món m�
 
 test('Chỉ miễn quét đúng ô giá bán đã tính lại, kể cả khi trùng giá thu của món khác', async t => {
   const { args, source, read } = await fixture(t);
-  args.items[2].cost = 11600000;
+  args.items[2].cost = 10900000;
   const row = source.catalogRows[0];
   row['Giá bán'] = row.price;
   delete row.price;
@@ -160,11 +160,15 @@ test('Chỉ miễn quét đúng ô giá bán đã tính lại, kể cả khi tr�
   const input = { ...args, ...source };
   await buildSite(input);
   const old = await read('catalog.json');
-  assert.equal(JSON.parse(old).products[0].webPrice, 11600000);
-  assert.match(await read('index.html'), /data-price="11600000"/);
-  assert.match(await read('index.html'), /11\.600\.000đ/);
-  assert.match(await read('p/087/index.html'), /11\.600\.000đ/);
-  for (const change of [{ 'Giá bán': 9000000 }, { 'Giá bán': null }, { visible: false }, { itemId: 'b' }]) {
+  assert.equal(JSON.parse(old).products[0].webPrice, 10900000);
+  assert.match(await read('index.html'), /data-price="10900000"/);
+  assert.match(await read('index.html'), /10\.900\.000đ/);
+  assert.match(await read('p/087/index.html'), /10\.900\.000đ/);
+  for (const price of [9000000,null]) {
+    const items = input.items.map(x => x.id === 'a' ? {...x, price} : x);
+    await assert.rejects(buildSite({...input, items}), /giá web không khớp/);
+  }
+  for (const change of [{ visible: false }, { itemId: 'b' }]) {
     await assert.rejects(buildSite({ ...input, catalogRows: [{ ...row, ...change }] }), /giá web không khớp/);
   }
   for (const change of [{ code: '099' }, { webPrice: 9876543 }]) {
@@ -172,8 +176,8 @@ test('Chỉ miễn quét đúng ô giá bán đã tính lại, kể cả khi tr�
     await assert.rejects(buildSite({ ...input, products }), /giá web không khớp/);
   }
   for (const [group, field, value] of [
-    ['products', 'name', 'Mẫu 11600000'], ['products', 'description', '11.600.000đ'],
-    ['products', 'tipMm', 11600000], ['sold', 'description', '11600000'], ['products', 'joint', 'secret_'],
+    ['products', 'name', 'Mẫu 10900000'], ['products', 'description', '10.900.000đ'],
+    ['products', 'tipMm', 10900000], ['sold', 'description', '10900000'], ['products', 'joint', 'secret_'],
   ]) {
     const changed = [{ ...input[group][0], [field]: value }];
     await assert.rejects(buildSite({ ...input, [group]: changed }), /dữ liệu cấm/);
