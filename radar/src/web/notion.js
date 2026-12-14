@@ -101,7 +101,7 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       const cols = (await call(api)).properties, name = require('../drive').stripNum(folder.name).trim();
       const dup = await call(api+'/query','POST',{filter:{property:'Tên',title:{equals:name}},page_size:1});
       if (dup.results.length) throw Error('Kho đã có tên này, kiểm tra nối ảnh');
-      const properties = patchFor(cols, {name, type:folder.type});
+      const properties = patchFor(cols, folder.type ? {name, type:folder.type} : {name});
       properties['Trạng Thái'] = property(cols['Trạng Thái'], 'Còn hàng');
       const page = await call('/v1/pages','POST',{parent:parent(source), properties});
       inventory.notionWrites++;

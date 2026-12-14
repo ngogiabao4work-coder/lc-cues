@@ -40,7 +40,7 @@ async function hashTree(dir) {
   }
   return hash.digest('hex');
 }
-async function build({dataDir, config, rows, privateNumbers = []}) {
+async function build({dataDir, config, rows, privateNumbers = [], costs = []}) {
   const root = await fs.realpath(config.driveRoot);
   const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
   const site = siteConfig(config.site), catalog = {products:[],sold:[]}, codes = new Set();
@@ -77,7 +77,7 @@ async function build({dataDir, config, rows, privateNumbers = []}) {
       const p = publicItem(row,photos);
       // Chỉ miễn kiểm tra trùng số cho giá đã tính lại, mã băm ảnh và mốc thời gian.
       guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined});
-      if (p.displayPrice && row.prefs.override && blocked.has(String(row.prefs.override)) && p.displayPrice !== webPrice(row.price)) throw Error('Giá gõ đè trùng số nội bộ, kiểm tra cây ' + row.code);
+      if (p.displayPrice && row.prefs.override && costs.includes(row.prefs.override) && p.displayPrice !== webPrice(row.price)) throw Error('Giá gõ đè trùng số nội bộ, kiểm tra cây ' + row.code);
       if (p.displayPrice && p.displayPrice === row.price) throw Error('Giá web trùng giá Kho ở cây ' + row.code);
       catalog[row.sold ? 'sold' : 'products'].push(p);
       await fs.mkdir(dest('p',p.code),{recursive:true});

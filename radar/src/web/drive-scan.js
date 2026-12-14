@@ -12,19 +12,22 @@ async function scan(root) {
   const dirs = async dir => (await list(dir)).filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => d.name);
   const top = await dirs(''), result = [];
   const kho = top.find(name => norm(name) === 'kho');
-  for (const group of [kho || '', ...top.filter(name => norm(name) === 'da ban')]) {
-    const sold = !!group && group !== kho;
+  for (const group of [kho || '', ...top.filter(name => ['da ban','sgc'].includes(norm(name)))]) {
+    const sold = norm(group) === 'da ban', consigned = norm(group) === 'sgc';
     for (const category of await dirs(group)) {
-      if (!group && norm(category) === 'da ban') continue;
+      if (!group && ['da ban','sgc'].includes(norm(category))) continue;
       const type = category.replace(/^\d+\s*[.)-]\s*/, '');
       const base = path.posix.join(group, category);
-      for (const name of await dirs(base)) {
-        const dir = path.posix.join(base, name);
+      const children = await dirs(base);
+      if (consigned) children.push(''); // SGC cho phép đặt ảnh trực tiếp trong thư mục con.
+      for (const child of children) {
+        const dir = child ? path.posix.join(base, child) : base;
+        const name = child || category;
         const files = (await list(dir)).filter(e => e.isFile()).map(e => e.name)
           .sort((a,b) => a.localeCompare(b, 'en', {numeric:true}));
         const photos = files.filter(n => /\.(jpe?g|png|webp)$/i.test(n));
         const videos = files.filter(n => /\.(mp4|mov|m4v|webm)$/i.test(n));
-        result.push({dir, name, type, sold, photos, videos});
+        if (child || photos.length) result.push({dir, name, type:child ? type : '', sold, consigned, photos, videos});
       }
     }
   }
@@ -46,7 +49,7 @@ function matchFolders(items, folders, links) {
     if (matches.has(it.id) || !it.stt) continue;
     const found = folders.filter(f => {
       const id = folderNum(f.name);
-      return !used.has(f.dir) && id && !id.k && id.n === it.stt;
+      return !f.consigned && !used.has(f.dir) && id && !id.k && id.n === it.stt;
     });
     if (found.length) assign(it,found.find(f => f.sold) || found[0]);
   }
@@ -57,7 +60,7 @@ function matchFolders(items, folders, links) {
       const id = folderNum(f.name);
       return !id || id.k || !it.stt || id.n === it.stt;
     };
-    const exact = folders.filter(f => !used.has(f.dir) && possible(f) && norm(stripNum(f.name)) === norm(it.name));
+    const exact = folders.filter(f => !f.consigned && !used.has(f.dir) && possible(f) && norm(stripNum(f.name)) === norm(it.name));
     if (exact.length === 1) assign(it, exact[0]);
     else if (saved && possible(saved) && !used.has(saved.dir) && !link.shared && link.score >= 0.8) assign(it,saved);
   }

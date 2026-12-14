@@ -197,3 +197,15 @@ test('API xem trước chỉ phục vụ file web, không đọc file khác tron
   assert.equal(await get('..%2Fradar.db'),404);
   await assert.rejects(async()=>routes['POST /api/web/deploy']({}),/xác nhận/);
 });
+
+test('SGC báo riêng thư mục có ảnh, chỉ đưa lên sau khi nối Kho',async t => {
+  const {driveRoot,rows,settings,db} = await fixture(t);
+  const dir = 'SGC/Chuôi/K03 Cây mẫu 2';
+  await fs.mkdir(path.join(driveRoot,dir),{recursive:true});
+  await fs.writeFile(path.join(driveRoot,dir,'a.png'),await png());
+  db.db.prepare('INSERT INTO items VALUES (?,?,?,?,?,?,?,?)').run('2','Cây mẫu 2',2200000,'Còn hàng',2,'{}','',0);
+  assert.equal((await rows()).orphan[0].consigned,true);
+  settings.set('folder:2',{root:driveRoot,dir});
+  assert.equal((await rows()).rows.find(r=>r.id==='2').photos.length,1);
+  assert.equal((await rows()).orphan.length,0);
+});

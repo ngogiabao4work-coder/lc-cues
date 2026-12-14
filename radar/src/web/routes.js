@@ -41,8 +41,8 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
         if (!inventory.writableScope() || inventory.notions.error) throw Error('Kho chưa đồng bộ');
       }
       const config = settings.config(), {rows:list} = await rows();
-      const privateNumbers = db.db.prepare('SELECT cost, price FROM items').all().flatMap(r => [r.cost,r.price]);
-      const output = await build({dataDir, config, rows:list, privateNumbers});
+      const amounts = db.db.prepare('SELECT cost, price FROM items').all();
+      const output = await build({dataDir, config, rows:list, privateNumbers:amounts.flatMap(r => [r.cost,r.price]), costs:amounts.map(r => r.cost)});
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());
       const message = publish ? await deploy(output,settings,run) : 'Đã tạo bản xem trước';
