@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.1.2 – Cập nhật thư viện tháng 12/2026
+
+- Radar dùng Sharp 0.35.6 để nhận bản vá bảo mật xử lý ảnh và Playwright Core 1.66.0 cho các thao tác trình duyệt sẵn có.
+- Firebase CLI cho Catalog được cài riêng. Sau khi kiểm tra phiên bản bằng `firebase --version`, có thể cập nhật bằng `npm install -g firebase-tools@15.39.0`.
+
 ## v5.1.1 – Theo dõi cập nhật Catalog
 
 - Radar hiện lần kiểm tra thành công gần nhất. Dòng **Cập nhật lúc** dưới chân web ghi thời điểm tạo bản đã đăng và chỉ đổi khi có bản mới lên Firebase.
