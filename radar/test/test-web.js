@@ -82,7 +82,7 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   const json = JSON.parse(await fs.readFile(file('catalog.json')));
   const p = json.products.find(x=>x.code==='001');
   assert.equal(p.displayPrice,3550000);
-  assert.equal(p.joint,'');
+  assert.equal(p.joint,'Radial');
   assert.deepEqual(Object.keys(p).sort(),'code status name type brand joint condition conditionNote tipMm tip material size spa full displayPrice updatedAt photos videos'.split(' ').sort());
   assert.equal(p.videos[0].driveId,'abcd1234xyz');
   assert.deepEqual(Object.keys(json.sold[0]).sort(),'code name type brand condition photos'.split(' ').sort());
@@ -349,4 +349,26 @@ test('Ảnh quản trị thu nhỏ dùng lại bộ nhớ và nhận tệp thay 
   assert.notDeepEqual(c,a);
   const meta=await sharp(c).metadata();
   assert.equal(meta.height,224);assert.equal(meta.format,'webp');
+});
+
+
+test('Quy ước ren và báo thiếu ffmpeg dựa trên video thực sự đủ điều kiện lên web',async t=>{
+  const {settings,driveRoot,dataDir,db,inventory,insert,generate,rows}=await fixture(t);
+  await insert(2,'Kho/Phá/002 B');
+  await insert(3,'Kho/Bao/003 C');
+  await insert(4,'Đã Bán/Ngọn/004 D');
+  const change=db.db.prepare('UPDATE items SET name=?, webSpec=? WHERE stt=?');
+  change.run('Chuôi uni-loc thử',JSON.stringify({type:'Chuôi'}),1);
+  change.run('Phá thử',JSON.stringify({type:'Phá'}),2);
+  change.run('Bao thử',JSON.stringify({type:'Bao'}),3);
+  for(const f of ['mau.mov','an.mov']) await fs.writeFile(path.join(driveRoot,'Kho/1. Chuôi/001 Cây mẫu',f),'video giả');
+  await fs.writeFile(path.join(driveRoot,'Đã Bán/Ngọn/004 D','ban.mov'),'video giả');
+  settings.set('item:'+id,{excluded:['an.mov']});
+  const web=createWeb({db,inventory,dataDir,findFfmpeg:async()=>''});
+  assert.equal((await web.routes['GET /api/web/overview']()).videosWithoutFfmpeg,1);
+  await fs.rm(path.join(driveRoot,'Kho/1. Chuôi/001 Cây mẫu','mau.mov'));
+  const out=await generate();
+  const list=JSON.parse(await fs.readFile(path.join(out.dir,'catalog.json'),'utf8')).products;
+  assert.deepEqual(list.map(p=>[p.code,p.joint]),[['001','Uni-loc'],['002',''],['003','']]);
+  assert.ok((await rows()).rows.every(r=>!r.missing.includes('Loại không khớp tên')));
 });

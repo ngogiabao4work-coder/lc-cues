@@ -1,5 +1,19 @@
 # LC Radar – Hướng dẫn
 
+## v5.6.2 – Sửa lỗi mở app và rà soát catalog
+
+- Khi chạy ẩn mà lỗi, Radar báo trên màn hình và ghi vào data/loi-khoi-dong.txt. Mở lần nữa để quay lại phiên đang chạy.
+- Quản trị web báo loại hàng lệch tên và thiếu ffmpeg. Web có favicon, thông tin sản phẩm cho công cụ tìm kiếm, ngày cập nhật trong sitemap và giới hạn 150 MiB video.
+- Tìm bài dùng chỉ mục trong phiên. Thị trường, Tools và điểm nhóm giữ kết quả tối đa 60 giây và tính lại khi dữ liệu đổi.
+- Cài đặt có tùy chọn chép DB sang thư mục Drive riêng mỗi tuần, giữ hai bản. Điều khiển hiện lần chép gần nhất.
+- Lượt quá 14 ngày chưa xác minh chuyển vào “Không rõ · hết hạn”, còn xem được trong Báo cáo. Dùng npm run test:all để chạy thêm các bộ kiểm tra.
+
+## v5.6.1 – Chờ đăng xong rồi tắt
+
+- Bấm **Tắt app** và xác nhận. Radar chờ hết phiên và hàng đợi đã nhận, kể cả khi cập nhật. Trong lúc chờ, Radar tạm ngừng nhận việc mới. Bấm **Huỷ yêu cầu** để tiếp tục nhận việc.
+- Vào **Điều khiển → Nhật ký bật/tắt Radar** để xem giờ, nguồn lệnh và diễn biến trong 7 ngày gần nhất. Mở Radar lần hai sẽ mở lại giao diện đang chạy.
+- Chạy ẩn bằng shortcut trỏ đến wscript.exe "C:\Users\ngogi\lc-cues\radar\Chay-an.vbs". Khi cần thoát, bấm **Tắt app** để Radar chờ hết lượt đăng. Chạy Chay-LC-Radar.bat để xem chi tiết nếu không mở được app.
+
 ## v5.6.0 – Đăng bài gọn hơn
 
 - Lịch đăng có tiến độ hôm nay, bộ lọc tài khoản và Tạo lịch. Mở Tài khoản để xem phiên đang chạy hoặc dừng một phiên.

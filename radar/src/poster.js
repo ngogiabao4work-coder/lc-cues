@@ -427,7 +427,14 @@ class PostStore {
       return { ...l, groups: gs, n: gs.length, dead: gs.filter(g => g.dead).length };
     });
   }
-  scores() {   // điểm Radar mới nhất + nhóm đã bị Radar loại
+  scores() {   // 14/12 (Mít): Đăng bài gọi hàm này mỗi lần tải trang (quét 7 nghìn dòng điểm) → nhớ 60 giây, chấm điểm mới hoặc loại nhóm thì tính lại ngay
+    let key = '';
+    try { key = JSON.stringify(this.x.prepare("SELECT (SELECT MAX(rowid) FROM groupscores) a, (SELECT COUNT(*) FROM groups WHERE COALESCE(removed, '') != '') b").get()); } catch { }
+    if (this._sc && this._scKey === key && Date.now() - this._scT < 60e3) return this._sc;
+    this._sc = this._scoresRaw(); this._scKey = key; this._scT = Date.now();
+    return this._sc;
+  }
+  _scoresRaw() {   // điểm Radar mới nhất + nhóm đã bị Radar loại
     const m = new Map();
     // v4.3.12: điểm Radar đo "người hỏi mua công khai", không đo "đăng bán có người xem". Nhóm chợ toàn bài BÁN (khách inbox, ít ai đăng cần mua)
     // bị Radar chấm < 1 nhưng vẫn đáng đăng → chỉ coi là "chết" với Đăng bài khi nhóm gần như không có bài mua bán nào (< 3 bài MUA + BÁN).
@@ -1035,11 +1042,14 @@ class PostStore {
     this._ss = null;
     return n;
   }
-  /* v4.3: lượt quá 14 ngày vẫn chưa rõ → Facebook không còn giữ trong "Nội dung của bạn" đủ lâu để đối soát → Không tìm thấy */
+  /* Hết hạn xử lý tự động, giữ riêng với kết quả Facebook không tìm thấy. */
   expireReviews(now = Date.now()) {
-    const n = this.x.prepare(`UPDATE ppost SET status = 'khong_thay', nextReviewAt = 0, reviewNote = '', reason = 'Quá 14 ngày chưa đối soát được'
+    const n = this.x.prepare(`UPDATE ppost SET status = 'doi_soat_het_han', nextReviewAt = 0, reason = 'Không rõ: quá 14 ngày chưa xác minh được'
       WHERE postedAt < ? AND (status IN ('cho_duyet', 'khong_ro', 'gui') OR (status = 'ok' AND COALESCE(link, '') = ''))`).run(now - 14 * DAY).changes;
-    if (n) this._ss = null;
+    if (n) {
+      this._ss = null;
+      this.db.log('info','Đối soát: '+n+' lượt quá 14 ngày chuyển sang Không rõ · hết hạn');
+    }
     return n;
   }
   reviewGroups(days = 14) {
@@ -2462,7 +2472,10 @@ class PostEngine {
   }
 
   async tick(now = new Date()) {
-    const st = this.store, s = st.settings(), x = st.x; if (!s.on) return;
+    if (this.draining) return; // Giữ các phiên đã nhận, không lấy thêm việc trước khi thoát.
+    const st = this.store, s = st.settings(), x = st.x;
+    if (Date.now() > (this._expireAt || 0)) { this._expireAt = Date.now() + 30 * 60e3; if (st.expireReviews()) this.markReplan(); }
+    if (!s.on) return;
     const day = dayKey(now), m = now.getHours() * 60 + now.getMinutes();
     // 1) giờ Long chọn
     for (const j of st.jobs()) {
@@ -2492,12 +2505,12 @@ class PostEngine {
       }
     }
     // 3) lúc rảnh: ưu tiên giờ riêng của bình luận đầu, các lượt đọc vẫn theo nhịp bảo trì.
-    if (Date.now() > (this._expireAt || 0)) { this._expireAt = Date.now() + 30 * 60e3; if (st.expireReviews()) this.markReplan(); }
     if (Date.now() > (this._radarAt || 0)) {   // v4.3: bài Radar quét được → xác nhận lượt gửi
       this._radarAt = Date.now() + 3 * 60e3;
       try { const n = st.matchRadar(); if (n) { this.db.log('info', `Đăng bài: Radar xác nhận ${n} lượt gửi đã lên (có link)`); this.markReplan(undefined, { radar: true }); } } catch (e) { this.db.log('warn', 'Khớp bài Radar lỗi: ' + e.message); }
     }
     for (const a of s.accs) {
+      if (this.draining) return; // Có thể đã nhận lệnh tắt trong lúc chờ r.close().
       const r = this.runner(a.id);
       const time = Date.now();
       if (!r.busy && !r.queue.length && time >= r.nextMaint) {

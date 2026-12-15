@@ -9,16 +9,17 @@ const APPROVED = "(p.confirmedAt > 0 OR (p.status IN ('ok','mat') AND p.link != 
 const NOT_LIVE = "p.status IN ('tu_choi','khong_len')";
 const REMOVED = "p.status IN ('da_go','mat')";
 const PENDING = "p.status = 'cho_duyet'";
+const AGED = "p.status = 'doi_soat_het_han'";
 const NOT_FOUND = "p.status = 'khong_thay'";
-const UNCERTAIN = `COALESCE(NOT (${LIVE} OR ${PENDING} OR ${NOT_LIVE} OR ${REMOVED} OR ${NOT_FOUND}),1)`;
+const UNCERTAIN = `COALESCE(NOT (${LIVE} OR ${PENDING} OR ${NOT_LIVE} OR ${REMOVED} OR ${NOT_FOUND} OR ${AGED}),1)`;
 const FILTERS = {
   live: ['posts', LIVE], pending: ['pending', PENDING], review: ['uncertain', UNCERTAIN],
-  failed: ['notPublished', NOT_LIVE], removed: ['removed', REMOVED], notfound: ['notFound', NOT_FOUND]
+  failed: ['notPublished', NOT_LIVE], removed: ['removed', REMOVED], notfound: ['notFound', NOT_FOUND], aged:['aged', AGED]
 };
 const COUNTS = `COUNT(*) attempts,
   COALESCE(SUM(${LIVE}),0) posts, COALESCE(SUM(${APPROVED}),0) approved,
   COALESCE(SUM(${PENDING}),0) pending, COALESCE(SUM(${NOT_LIVE}),0) notPublished,
-  COALESCE(SUM(${REMOVED}),0) removed, COALESCE(SUM(${UNCERTAIN}),0) uncertain, COALESCE(SUM(${NOT_FOUND}),0) notFound,
+  COALESCE(SUM(${REMOVED}),0) removed, COALESCE(SUM(${UNCERTAIN}),0) uncertain, COALESCE(SUM(${NOT_FOUND}),0) notFound, COALESCE(SUM(${AGED}),0) aged,
   COALESCE(SUM(CASE WHEN ${LIVE} THEN p.buyers END),0) buyers,
   COALESCE(SUM(CASE WHEN ${LIVE} THEN p.cmts END),0) cmts`;
 

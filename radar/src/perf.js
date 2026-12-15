@@ -10,7 +10,7 @@ const pairs = new Map([
 class ViewRevisions {
   constructor(x) {
     this.seq = Date.now() * 1000;
-    this.postsVer = this.planVer = this.waitVer = this.seq;
+    this.postsVer = this.planVer = this.waitVer = this.stockVer = this.skipVer = this.groupsVer = this.seq;
     this.views = new Map();
     this.stats = new Map();
     x.function('lcr_view_changed', { varargs: true }, (...keys) => {
@@ -19,26 +19,28 @@ class ViewRevisions {
       return null;
     });
     const tables = {
-      posts: ['postsVer'], authors: ['postsVer'],
+      posts: ['postsVer','groupsVer'], authors: ['postsVer'],
       pplan: ['planVer'], prun: ['planVer'], ppost: ['planVer','waitVer'], pjob: ['planVer','waitVer'],
       pact: ['planVer'], pcmt: ['planVer'], plog: ['planVer'], pgstate: ['planVer'],
-      plist: ['planVer'], plist_groups: ['planVer'], groups: ['planVer'], groupscores: ['planVer'],
-      items: ['planVer','waitVer'], sales_order: ['planVer','waitVer'], sales_lead: ['planVer','waitVer'],
+      plist: ['planVer'], plist_groups: ['planVer'], groups: ['planVer','groupsVer'], groupscores: ['planVer','groupsVer'], groupstats: ['groupsVer'],
+      items: ['planVer','waitVer','stockVer'], sales_order: ['planVer','waitVer'], sales_lead: ['planVer','waitVer'],
       drivedirs: ['waitVer'], itemdir: ['waitVer'], settings: ['postsVer','planVer','waitVer']
     };
     for (const [table, keys] of Object.entries(tables)) {
+      if (!x.prepare('SELECT 1 FROM sqlite_schema WHERE name=?').get(table)) continue;
       for (const op of ['INSERT','UPDATE','DELETE']) {
         const row = op === 'DELETE' ? 'OLD' : 'NEW';
         let conditions = [];
         let change = "SELECT lcr_view_changed(" + keys.map(k => "'" + k + "'").join(',') + ");";
         if (table === 'items' && op === 'UPDATE') {
-          conditions.push(['id','name','status','price','url'].map(k => 'OLD.' + k + ' IS NOT NEW.' + k).join(' OR '));
+          conditions.push(['id','name','status','price','url','keys'].map(k => 'OLD.' + k + ' IS NOT NEW.' + k).join(' OR '));
         }
         if (table === 'settings') {
           if (op === 'UPDATE') conditions.push('OLD.v IS NOT NEW.v');
           change = "SELECT lcr_view_changed('postsVer') WHERE " + row + ".k IN ('dealerMin','dealerDays','mktMinBan','mktResetAt','taxonomy');" +
             "SELECT lcr_view_changed('planVer','waitVer') WHERE " + row + ".k GLOB 'post*' OR " + row + ".k IN ('browserChannel','driveRoot');" +
-            "SELECT lcr_view_changed('waitVer') WHERE " + row + ".k IN ('driveScanAt','driveScanErr');";
+            "SELECT lcr_view_changed('waitVer') WHERE " + row + ".k IN ('driveScanAt','driveScanErr');" +
+            "SELECT lcr_view_changed('skipVer') WHERE " + row + ".k GLOB 'skip*';";
         }
         const when = conditions.length ? 'WHEN (' + conditions.join(') AND (') + ') ' : '';
         x.exec('CREATE TEMP TRIGGER view_' + table + '_' + op + ' AFTER ' + op + ' ON main.' + table + ' ' +
@@ -77,12 +79,13 @@ class ViewRevisions {
     if (this.views.size > 120) this.views.delete(this.views.keys().next().value);
     return { ...data, v };
   }
-  market(key, read) {
+  market(key, read, scopes = ['postsVer']) {
+    const rev = scopes.map(scope=>this[scope]).join(':');
     const row = this.stats.get(key);
-    if (row && row.rev === this.postsVer && row.until > Date.now()) return row.data;
+    if (row && row.rev === rev && row.until > Date.now()) return row.data;
     const data = read();
     this.stats.delete(key);
-    this.stats.set(key, { rev: this.postsVer, until: Date.now() + MINUTE, data });
+    this.stats.set(key, { rev: scopes.map(scope=>this[scope]).join(':'), until: Date.now() + MINUTE, data });
     if (this.stats.size > 40) this.stats.delete(this.stats.keys().next().value);
     return data;
   }

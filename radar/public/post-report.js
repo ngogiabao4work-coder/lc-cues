@@ -32,6 +32,7 @@
       t.notPublished ? number.format(t.notPublished) + ' từ chối / không lên' : '',
       t.removed ? number.format(t.removed) + ' đã gỡ / link lỗi' : '',
       t.notFound ? number.format(t.notFound) + ' không tìm thấy' : '',
+      t.aged ? number.format(t.aged) + ' không rõ · hết hạn' : '',
       t.buyers ? number.format(t.buyers) + ' bình luận hỏi mua' : ''].filter(Boolean);
     el('po_reportMeta').textContent = meta.join(' · ');
     el('po_reportMatching').textContent = number.format(r.matched) + ' lượt' +
@@ -81,14 +82,14 @@
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const legend = items => `<div class="po-legend">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
   const bands = [['posts', C_LIVE, 'Đã lên có link'], ['pending', C_WAIT, 'Chờ duyệt'],
-    ['unavailable', C_FAIL, 'Không lên / gỡ / mất link'], ['uncertain', C_OTHER, 'Cần đối soát']];
+    ['unavailable', C_FAIL, 'Không lên / gỡ / mất link'], ['uncertain', C_OTHER, 'Cần đối soát'], ['aged','var(--line2)','Không rõ · hết hạn']];
   const chartCounts = row => ({
     attempts: row.attempts, posts: row.posts, pending: row.pending, uncertain: row.uncertain,
-    unavailable: row.notPublished + row.removed + row.notFound
+    unavailable: row.notPublished + row.removed + row.notFound, aged: row.aged || 0
   });
   function stackedDays(r) {   // lượt gửi theo ngày: đã lên / chờ / không lên / chưa rõ
     const days = r.dayKeys;
-    const by = new Map(days.map(day => [day, { attempts: 0, posts: 0, pending: 0, unavailable: 0, uncertain: 0 }]));
+    const by = new Map(days.map(day => [day, { attempts: 0, posts: 0, pending: 0, unavailable: 0, uncertain: 0, aged: 0 }]));
     for (const row of r.byDay) {
       const bucket = by.get(row.day);
       if (!bucket) continue;

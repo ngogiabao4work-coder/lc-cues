@@ -8,12 +8,13 @@ const { connection } = require('./notion');
 const { build } = require('./build');
 const { deploy, scheduler } = require('./deploy');
 const { invoice } = require('./invoice');
+const { ffmpegPath } = require('./video');
 const { missing } = require('./validate');
 const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secret_)[\w-]+/g,'•••').slice(0,280);
 const mime = {'.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
-  '.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.webp':'image/webp'};
+  '.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.webp':'image/webp','.ico':'image/x-icon','.mp4':'video/mp4'};
 
-function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run}) {
+function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, findFfmpeg = ffmpegPath}) {
   const settings = new Settings(db);
   const thumbnail = require('./thumbnails').thumbnails();
   const rows = () => inventoryRows(db,settings);
@@ -55,14 +56,27 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
         message = publish ? await deploy(output,settings,run) : 'Đã tạo bản xem trước';
         if (publish) published = {input:output.input, hash:output.hash};
       }
-      const { count,sold,skipped } = output;
+      const { count,sold,skipped,clipsOmitted } = output;
+      if (clipsOmitted) message += ' · Bỏ '+clipsOmitted+' video cũ để giữ tổng dung lượng tối đa 150 MiB';
       const result = {message,count,sold,skipped,auto};
       log(result);
       return result;
     } catch (e) { log({message:safeMessage(e),error:true,auto}); throw e; }
   });
   const timer = scheduler(settings, () => generate({publish:true,auto:true}));
-  // Không gọi Notion/Drive và không gửi dữ liệu ảnh khi mở Tổng quan.
+  let videoCheck;
+  async function videosWithoutFfmpeg(config) {
+    if (await findFfmpeg(config.ffmpeg)) return 0;
+    if (!videoCheck || videoCheck.root!==config.driveRoot || videoCheck.until<=Date.now()) {
+      const count=rows().then(state=>new Set(state.rows
+        .filter(row=>!row.sold && row.code && row.photos.length && !row.prefs.hidden)
+        .flatMap(row=>row.clips.filter(name=>!row.prefs.excluded.includes(name)).map(name=>path.join(row.dir,name)))).size)
+        .catch(()=>0);
+      videoCheck={root:config.driveRoot,until:Date.now()+60000,count};
+    }
+    return videoCheck.count;
+  }
+  // Chỉ đếm tệp Drive cho Tổng quan khi ffmpeg chưa sẵn sàng.
   async function overview() {
     const {qr,...config} = settings.config();
     config.hasQr = !!qr;
@@ -76,7 +90,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
           videos:p.videos.length,missing:missing(p).length + (p.displayPrice ? 0 : 1)}))
       };
     } catch { /* Chưa dựng trên máy này. */ }
-    return {config,snapshot,published:settings.get('published',null),log:settings.get('log',[]),
+    return {config,snapshot, videosWithoutFfmpeg:await videosWithoutFfmpeg(config),published:settings.get('published',null),log:settings.get('log',[]),
       connected:!!inventory.writableScope() && !inventory.notions.error,busy};
   }
   const routes = {

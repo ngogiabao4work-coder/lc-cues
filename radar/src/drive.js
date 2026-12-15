@@ -55,6 +55,18 @@ function catOf(name) {
   return '';
 }
 
+// Chỉ cảnh báo tên có loại ở đầu, theo cùng quy ước với thư mục.
+function typeMismatch(name, type) {
+  if (!String(type || '').trim()) return false;
+  const lead = exactKey(stripNum(String(name || '').replace(/^\s*#(?=\d)/,'')));
+  if (!/^(chuoi|ngon|pha|nhay|bao)\b/.test(lead)) return false;
+  return catOf(lead) !== catKey(type);
+}
+
+function notionType(item) {
+  try { return JSON.parse(item.webSpec || '{}')?.type; } catch { return ''; }
+}
+
 function listDir(p) { try { return fs.readdirSync(p, { withFileTypes: true }); } catch { return null; } }
 
 function photoNames(files) {
@@ -144,12 +156,17 @@ function report(items, folders, links) {
       dir: f ? f.dir : '', where: f ? f.where : '', photos: f ? f.photos : [], heic: f ? f.heic : 0, videos: f ? f.videos : 0,
       score: l.score || 0, manual: !!l.manual, shared: !!l.shared, sold });
     const nm = String(it.name || '').trim();
+    if (typeMismatch(nm, notionType(it))) warns.push({kind:'type',itemId:it.id,dir:f?.dir || '',text:'"'+nm+'": Loại không khớp tên. Kiểm tra cột Loại trong Kho Notion.'});
     if (!nSold && f && f.where === 'ban') warns.push({ kind: 'notion', itemId: it.id, dir: f.dir, text: `"${nm}": thư mục đã ở Đã Bán nhưng Notion vẫn "Còn hàng" → app ngừng đăng, em sửa Notion thành Đã bán` });
     if (nSold && f && f.where === 'kho' && !sharedLive.has(f.dir)) warns.push({ kind: 'move', itemId: it.id, dir: f.dir, text: `"${nm}": Notion ghi Đã bán nhưng thư mục còn trong Kho → chuyển thư mục sang Đã Bán (nếu chưa bán thì sửa Notion)` });
     if (!nSold && !f && !l.manual) warns.push({ kind: 'nodir', itemId: it.id, text: `"${nm}": chưa tìm thấy thư mục ảnh → bấm "Chọn thư mục" hoặc tạo thư mục trong Kho` });
     if (!nSold && f && f.where === 'kho' && !f.photos.length) warns.push({ kind: 'nophoto', itemId: it.id, dir: f.dir, text: `"${nm}": thư mục chưa có ảnh JPG${f.heic ? ` (có ${f.heic} ảnh HEIC – xuất sang JPG giúp chị)` : ' (hoặc Drive chưa tải ảnh về máy)'}` });
     if (l.lost) warns.push({ kind: 'lost', itemId: it.id, text: `"${nm}": thư mục em chọn trước đây không còn (đổi tên / chuyển?) → chọn lại` });
   }
+  // 14/12 (Mít): 2 món CÒN HÀNG cùng 1 thư mục → bài đăng và web hiện cùng bộ ảnh cho 2 món khác giá
+  const liveByDir = new Map();
+  for (const r of rows) if (!r.sold && r.dir) liveByDir.set(r.dir, [...(liveByDir.get(r.dir) || []), r]);
+  for (const [dir, rs] of liveByDir) if (rs.length > 1) warns.push({ kind: 'sharedlive', itemId: rs[0].id, dir, text: `${rs.map(r => `"${r.name}"`).join(' và ')} cùng còn hàng nhưng dùng chung thư mục "${dir.split('/').pop()}" → web và bài đăng hiện cùng ảnh. Tách ảnh ra thư mục riêng, hoặc xoá món nhập trùng (Chờ lên bài → Xoá món → Nhập nhầm / trùng)` });
   const orphans = folders.filter(f => f.where === 'kho' && !usedDirs.has(f.dir));
   for (const f of orphans) warns.push({ kind: 'orphan', dir: f.dir, text: `Thư mục "${f.name}" (${f.catName}) trong Kho chưa có món nào trên Notion → thêm vào Notion` });
   return { rows, warns, orphans };
@@ -231,7 +248,7 @@ class DriveLink {
   }
   root() { const root = this.db.getSettings().driveRoot; return typeof root === 'string' ? root.trim() : ''; }
   folders() { return this.x.prepare('SELECT * FROM drivedirs').all().map(r => ({ ...r, where: r.place, photos: JSON.parse(r.photos || '[]') })); }
-  items() { return this.x.prepare('SELECT id, name, status, cost, price, url, COALESCE(stt, 0) stt FROM items WHERE TRIM(COALESCE(name, \'\')) != \'\'').all(); }
+  items() { return this.x.prepare('SELECT id, name, status, cost, price, url, COALESCE(stt, 0) stt, webSpec FROM items WHERE TRIM(COALESCE(name, \'\')) != \'\'').all(); }
   manual() { return new Map(this.x.prepare('SELECT itemId, dir FROM itemdir WHERE manual = 1').all().map(r => [r.itemId, r.dir])); }
   followMovedFolders(folders, manual) {
     const present = new Set(folders.map(f => f.dir));
@@ -496,4 +513,4 @@ class DriveLink {
   photosOf(itemId) { const r = this.x.prepare('SELECT d.dir, d.photos FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId); return r ? { dir: r.dir, photos: JSON.parse(r.photos || '[]') } : { dir: '', photos: [] }; }
 }
 
-module.exports = { DriveLink, readFolders, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, ROOTS };
+module.exports = { DriveLink, readFolders, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, typeMismatch, ROOTS };
