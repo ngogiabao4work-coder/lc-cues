@@ -71,14 +71,14 @@ window.webPanel = (() => {
     return `<form data-form="item"><h3>Thông tin Kho · #${safe(r.code)}</h3><div class="wfields">
       ${field('name','Tên cây',r.name,'text','required') }${field('price','Giá đề xuất (đ)',r.price,'number','min="1"')}
       ${Object.entries(labels).map(([k,label])=>field(k,label,p[k],['tipMm','condition'].includes(k)?'number':'text','step="any"')).join('')}
-      ${select('spa','BU',[['','Chưa rõ'],['true','Đã qua spa'],['false','Chưa qua spa']],String(p.spa??''))}
+      ${select('spa','Spa',[['','Chưa rõ'],['true','Đã spa'],['false','Chưa spa']],String(p.spa??''))}
       ${check('full','Full cây',p.full)}
       ${area('conditionNote','Mô tả tình trạng',p.conditionNote)}</div>
       <h3>Chỉ trên web</h3><div class="wfields">
       ${field('override','Giá web gõ đè (đ)',r.prefs.override,'number',`min="1" placeholder="Tự tính · ${money(r.calculated)}"`)}
-      ${area('videos','Video Drive, mỗi dòng một link hoặc ID',r.prefs.videos.join('\n'))}
+      ${area('videos','Video Drive thêm (không bắt buộc), mỗi dòng một link hoặc ID',r.prefs.videos.join('\n'))}
       ${check('hidden','Ẩn cây',r.prefs.hidden)}</div>
-      <p class="mut">Kéo ảnh hoặc bấm mũi tên để đổi thứ tự. Ảnh đầu tiên đang hiện là ảnh bìa.${r.clips.length?' Video trong thư mục · '+safe(r.clips.join(', ')):''}</p>
+      <p class="mut">Kéo ảnh hoặc bấm mũi tên để đổi thứ tự. Ảnh đầu tiên đang hiện là ảnh bìa.${r.clips.length?' Video trong thư mục (tự lên web 720p, tối đa 2 video, cần ffmpeg) · '+safe(r.clips.join(', ')):' Muốn có video thì bỏ file mp4/mov vào thư mục của cây, web tự lấy.'}</p>
       <div class="wa" id="wpics">${pictures()}</div><div class="wa wend">${save('Lưu thay đổi')}${btn('cancel','Hủy')}</div></form>`;
   }
   async function saveItem(form) {
@@ -104,7 +104,7 @@ window.webPanel = (() => {
       <div class="card"><div class="wbar"><h2>Thư viện sản phẩm</h2><span class="mut">${list().length} cây</span></div>
       <p class="mut">Chọn cây để đổi ảnh bìa, sắp xếp, ẩn ảnh hoặc dán link video Drive.</p>
       <div class="wmedia">${list().map(r=>`<button type="button" class="wmediaitem" data-web="media" data-id="${safe(r.id)}">
-      ${thumb(r,r.photos[0])}<span><b>${safe(r.code)} · ${safe(r.name)}</b><small>${r.photos.length} ảnh · ${r.prefs.videos.length} video đã gắn</small></span></button>`).join('')}</div></div>
+      ${thumb(r,r.photos[0])}<span><b>${safe(r.code)} · ${safe(r.name)}</b><small>${r.photos.length} ảnh · ${r.clips.length + r.prefs.videos.length} video</small></span></button>`).join('')}</div></div>
       <div class="card"><div class="wbar"><h2>Có ở Drive, chưa có ở Notion · ${state.orphan.length}</h2>${btn('reload','Quét lại')}</div>
       ${state.orphan.map((f,i)=>`<div class="wbar wdir"><div class="wname">${thumb(f,f.photos[0])}<div><b>${safe(f.name)}</b><small>${f.consigned?'Ký gửi · ':''}${safe(f.type)} · ${f.photos.length} ảnh · ${f.videos.length} video</small></div></div>
       ${btn('create','Tạo dòng Kho',`data-index="${i}"`)}</div>`).join('') || '<p class="mut">Không có thư mục ảnh nào đang chờ nối.</p>'}</div>`;
@@ -127,6 +127,7 @@ window.webPanel = (() => {
       ${stat('Ảnh sản phẩm',snap?photos:null,'Bản trên máy')}${stat('Thiếu thông tin',snap?incomplete.length:null,'Cây trong bản trên máy')}</div></div>
       <div class="wpanes"><div class="card"><div class="wbar"><h2>Việc cần xem</h2>${btn('reload','Làm mới')}</div>
       <div class="wdir wbar"><div><b>Thông tin sản phẩm</b><small>${!snap?'Chưa dựng bản xem trước':incomplete.length?'Còn thiếu ở '+incomplete.slice(0,4).map(i=>'#'+safe(i.code)).join(', ')+(incomplete.length>4?' và '+(incomplete.length-4)+' cây khác':''):'Đã đủ thông số trong bản trên máy'}</small></div>${link(0,'Xem sản phẩm',incomplete.length?'data-missing="1"':'')}</div>
+      ${state.videosWithoutFfmpeg>0?'<p class="warnline">Có '+Number(state.videosWithoutFfmpeg)+' video trong thư mục hàng đang bán nhưng máy chưa có ffmpeg. Chạy Cai-ffmpeg.bat rồi làm mới.</p>':''}
       <div class="wdir wbar"><div><b>Kho Notion</b><small>${state.connected?'Đã kết nối':'Chưa đồng bộ Kho'}</small></div>${link(1,'Ảnh và video')}</div>
       <div class="wdir wbar"><div><b>Tự đăng</b><small>${state.config.auto?'Đang bật · 10 phút khi Radar chạy':'Đang tắt'}${state.busy?' · Đang xử lý':''}</small></div>${link(4,'Cài đặt')}</div>
       <div class="wdir wbar"><div><b>Google Analytics</b><small>${state.config.analyticsOn?'Đã bật trong cấu hình':'Đang tắt'}</small></div>${link(8,'SEO và thống kê')}</div>

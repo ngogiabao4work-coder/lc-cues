@@ -1,0 +1,27 @@
+/* Màu theo web lccues.com (14/12/2026): nền xám ấm kiểu studio, chữ và nút đen, thanh menu đen.
+   Chỉ đổi màu, không đổi bố cục. Gỡ dòng <link href="/theme-lccues.css"> trong index.html là về màu cũ. */
+:root{
+  --bg:#EEEDEA; --card:#FBFAF8; --card2:#F3F2EF; --ink:#141414; --mut:#5E5D5A; --line:#DEDCD7; --line2:#CDCAC4;
+  --acc:#141414; --acc2:#141414; --accHi:#2E2E2C; --accbg:#E5E3DF;
+  --side:#141414; --sideHi:#21211F; --sideOn:#302F2D; --sideInk:#EEEDEA; --sideMut:#9C9A95; --sideLine:#2A2927;
+  --hoi:#141414; --hoibg:#E5E3DF; --khac:#5E5D5A; --khacbg:#E8E6E2;
+  --badge-ink:#141414; --scan-start-hover:#E7E5E1; --photo-badge-bg:#141414E6;
+  --shadow-ink-rgb:20,20,20;
+  --command-backdrop:rgba(20,20,20,.42); --calendar-backdrop:rgba(20,20,20,.45);
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --card:#1A1A19; --card2:#222220; --ink:#EEEDEA; --mut:#A3A19C; --line:#2C2B29; --line2:#3A3936;
+  --acc:#EEEDEA; --acc2:#EEEDEA; --accHi:#FFFFFF; --accbg:#2A2927;
+  --side:#0A0A09; --sideHi:#1A1A18; --sideOn:#2A2927; --sideInk:#EEEDEA; --sideMut:#8C8A86; --sideLine:#1F1F1D;
+  --hoi:#EEEDEA; --hoibg:#2A2927; --khac:#A3A19C; --khacbg:#222220;
+  --primary-ink-dark:#141414;
+}
+
+/* Logo LC Cues (rồng) + nút đổi sáng/tối trên thanh menu */
+.logo .lg{height:40px;width:auto;flex:none;display:block}
+.logo .themeBtn{margin-left:auto;flex:none;width:34px;height:34px;border-radius:var(--r-pill);border:1px solid var(--sideLine);background:transparent;color:var(--sideInk);display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}
+.logo .themeBtn:hover{background:var(--sideHi);border-color:var(--sideMut)}
+.logo .themeBtn svg{width:17px;height:17px}
+.logo .themeBtn .sun{display:none}
+:root[data-theme="dark"] .logo .themeBtn .sun{display:block}
+:root[data-theme="dark"] .logo .themeBtn .moon{display:none}

@@ -137,7 +137,7 @@ function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Khách hàng.')); });
 }
 function countsCached() {
-  if (_cnt && Date.now() - _cntT <= 30000) return _cnt;
+  if (_cnt && Date.now() - _cntT <= 120000) return _cnt; // 14/12: đếm cả bảng posts mất ~100 ms, chỉ là số tham khảo → 2 phút/lần
   _cnt = db.counts();
   try { _cnt.cmNew = db.commentQuery({kind:'MUA',days:3,status:'new',totalOnly:true}).total; }
   catch { _cnt.cmNew = 0; }
@@ -150,36 +150,49 @@ function countsCached() {
 }
 const viewer = new Viewer(db);
 const ai = startAIWorker(db);
-const { backup, lastBackup } = require('./src/backup');
+const { backup, lastBackup, BACKUP_DIR } = require('./src/backup');
+const copyBackup = require('./src/backup-drive').createBackupCopy(db,BACKUP_DIR,lastBackup);
 /* v3.8: tắt app êm – dừng quét, đóng mọi Chrome (quét + đăng + xem), ghi hết WAL rồi đóng DB */
 let shuttingDown = false;
-async function shutdown(why, code = 0) {   // v4.3.34: code 75 = khởi động lại (file .bat tự chạy lại)
+async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại (file .bat tự chạy lại)
   if (shuttingDown) return; shuttingDown = true;
   web.stop();
   inventory.stop();
   timing.close();
-  try { db.log('info', 'Tắt app (' + why + ')'); } catch { }
+  // Mốc này chỉ giới hạn khâu dọn dẹp sau khi toàn bộ máy đăng đã rảnh.
   setTimeout(() => process.exit(code), 15000).unref();
   try { scanner.stop(); } catch { }
   for (const sc of scanner.all()) { try { await sc.closeBrowser(); } catch { } }
-  try { poster.stop(); } catch { }
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
   process.exit(code);
 }
-/* v4.3.34: cập nhật không cần tắt app tay. Có file data/khoi-dong-lai.flag (hoặc bấm nút) → chờ máy đăng rảnh rồi tự khởi động lại;
-   trang đang mở tự tải lại khi thấy app đã lên bản mới. */
 const BOOT = Date.now(), APP_VERSION = require('./package.json').version;
-let restartWanted = 0;
-const postingBusy = () => Object.values(poster.runners || {}).some(r => r && r.busy);
-function wantRestart(why) { if (!restartWanted) { restartWanted = Date.now(); try { db.log('info', 'Có bản mới – tự khởi động lại khi máy đăng rảnh (' + why + ')'); } catch { } } }
-setInterval(() => {
-  try { const f = path.join(DATA_DIR, 'khoi-dong-lai.flag'); if (fs.existsSync(f)) { fs.unlinkSync(f); wantRestart('có bản cập nhật'); } } catch { }
-  if (restartWanted && !shuttingDown && (!postingBusy() || Date.now() - restartWanted > 45 * 60e3)) shutdown('khởi động lại để cập nhật', 75);
-}, 3000).unref();
-for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => shutdown(sig));
+const { createAppExit, sourceOf, recentExits } = require('./src/app-exit');
+const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION });
+const startWork = new Set(['/api/post/now', '/api/post/login', '/api/post/window',
+  '/api/post/review/check', '/api/post/review/all']);
+function handleExit(body, url, headers) {
+  const source = sourceOf(url.pathname, headers, body);
+  if (url.pathname === '/api/app/cancel-exit') return exits.cancel(body?.id, source);
+  return exits.request(url.pathname === '/api/app/restart' ? 'restart' : 'quit', source);
+}
+function watchExit() {
+  const flag = path.join(DATA_DIR, 'khoi-dong-lai.flag');
+  setInterval(() => {
+    if (poster.draining || !fs.existsSync(flag)) return;
+    try { fs.unlinkSync(flag); } catch { return; }
+    exits.request('restart', 'Cờ cập nhật khoi-dong-lai.flag');
+  }, 3000).unref();
+  setInterval(exits.poll, 500).unref();
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  if (process.platform === 'win32') signals.push('SIGBREAK');
+  for (const sig of signals) {
+    process.on(sig, () => exits.request('quit', 'Tín hiệu ' + sig));
+  }
+}
 process.on('unhandledRejection', e => { try { fs.appendFileSync(path.join(DATA_DIR, 'loi-khoi-dong.txt'), '[' + new Date().toISOString() + '] unhandledRejection ' + ((e && e.stack) || e) + '\n'); } catch { } });
 
 const MASK = '••••••••';
@@ -249,9 +262,17 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 
 const routes = {
   ...web.routes,
-  'GET /api/app/version': () => ({ version: APP_VERSION, boot: BOOT, restarting: restartWanted ? (postingBusy() ? 'cho' : 'ngay') : '' }),
-  'POST /api/app/restart': () => { wantRestart('em bấm nút'); return { ok: true, busy: postingBusy() }; },
-  'POST /api/app/quit': () => { setTimeout(() => shutdown('mở app mới'), 100); return { ok: true }; },
+  'GET /api/app/version': () => {
+    const exit = exits.state();
+    return { version: APP_VERSION, boot: BOOT, exit,
+      restarting: exit.pending?.action === 'restart' ? (exit.busy ? 'cho' : 'ngay') : '' };
+  },
+  'GET /api/app/exit-log': () => ({ rows: recentExits(db) }),
+  'POST /api/app/exit': handleExit,
+  'POST /api/app/cancel-exit': handleExit,
+  'POST /api/app/restart': handleExit,
+  'POST /api/app/quit': handleExit,
+  'POST /api/quit': handleExit,
   'GET /api/inventory/sync': () => inventory.status(),
   'GET /api/sales/check': (_, u) => ({ ...saleCheck.list(), checking:checkingSales,
     ...(u.searchParams.get('connect') === '1' ? { choices:saleCheck.availableItems() } : {}) }),
@@ -588,7 +609,10 @@ const routes = {
   },
   'POST /api/ai/test': () => testProviders(db, ai),
   'POST /api/market/reset': body => ({ ok: true, resetAt: db.resetMarket(!!(body && body.undo)) }),
-  'GET /api/trend': (_, u) => db.trend(Math.min(45, Number(u.searchParams.get('days') || 7)), u.searchParams.get('region') || '', u.searchParams.get('ptype') || ''),
+  'GET /api/trend': (_, u) => {
+    const args=[Math.min(45, Number(u.searchParams.get('days') || 7)),u.searchParams.get('region') || '',u.searchParams.get('ptype') || ''];
+    return revisions.market('trend:'+JSON.stringify(args),()=>db.trend(...args),['postsVer','stockVer']);
+  },
   'GET /api/taxonomy/meta': () => {
     // số bài MUA/BÁN của từng model (30 ngày) để em biết model nào đáng điền loại trước
     const rows = db.db.prepare(`SELECT brand, model, COUNT(*) n FROM posts WHERE dupOf IS NULL AND intent IN ('MUA','BAN') AND brand != '' AND model != '' AND capturedAt > ? GROUP BY brand, model`).all(Date.now() - 30 * 86400e3);
@@ -616,7 +640,7 @@ const routes = {
   'POST /api/open': async b => viewer.open(String(b && b.url || ''), String(b && b.id || '')),
   // v2.4: tab Tools – Hàng không bán
   'GET /api/skip': () => { const s = db.getSettings(); const h = db.skipHidden(7); const day = Date.now() - 86400e3;
-    return { list: s.skipModels || [], cats: s.skipCats || [], words: s.skipWords || [], budgetOn: !!s.skipBudgetOn, budgetMax: s.skipBudgetMax, candidates: db.skipCandidates(30), stats: db.skipCatStats(30), hidden: h, today: h.filter(r => r.capturedAt > day).length }; },
+    return { list: s.skipModels || [], cats: s.skipCats || [], words: s.skipWords || [], budgetOn: !!s.skipBudgetOn, budgetMax: s.skipBudgetMax, ...revisions.market('skip:30',()=>({candidates:db.skipCandidates(30),stats:db.skipCatStats(30)}),['postsVer','stockVer','skipVer']), hidden: h, today: h.filter(r => r.capturedAt > day).length }; },
   'POST /api/skip': b => { const o = {}; if (Array.isArray(b.list)) o.skipModels = b.list.filter(x => x && x.brand).map(x => ({ brand: String(x.brand), model: String(x.model || ''), label: String(x.label || x.brand), words: (Array.isArray(x.words) ? x.words : String(x.words || '').split(',')).map(w => String(w).trim()).filter(Boolean).slice(0, 20) }));
     if ('budgetOn' in b) o.skipBudgetOn = !!b.budgetOn; if ('budgetMax' in b) o.skipBudgetMax = Number(b.budgetMax) || 1500000;
     if (Array.isArray(b.cats)) o.skipCats = b.cats.map(String);
@@ -641,7 +665,6 @@ const routes = {
   'POST /api/comments/post-undo': b => { _cntT = 0; return { ok: true, n: db.undoPost(b.undo || {}) }; },   // v3.8: hoàn tác "Bỏ cả bài"
   'POST /api/comments/tho': b => ({ ok: true, n: db.setCommentTho(b.akey, b.name || '') }),
   'POST /api/viewer': async () => viewer.prepare(),
-  'POST /api/quit': () => { setTimeout(() => shutdown('nút Tắt app'), 300); return { ok: true }; },
   'POST /api/backup': () => backup(db),
   'GET /api/health': () => ({ ok: true, version: VERSION, uptime: Math.round(process.uptime()), memMB: Math.round(process.memoryUsage().rss / 1048576), lastBackup: lastBackup() }),
   'GET /api/groups/suggest': () => db.suggestGroups(7),
@@ -657,7 +680,7 @@ const routes = {
     return { ok: true, n: db.importGroups(list) };
   },
   'POST /api/groups/active': body => { db.setGroupActive(body.id, body.on); return { ok: true }; },
-  'GET /api/groups/scores': () => { const st = db.getSettings(); const prev = db.prevScores(); return { groups: db.groupScores().map(g => ({ ...g, prev: prev.get(g.id) ?? null })), lastScoreAt: st.lastScoreAt || 0, scanMin: st.scoreScanMin || 0, every: st.scoreEveryMinutes || 360, rounds: st.scoreRounds || 0 }; },
+  'GET /api/groups/scores': () => { const st = db.getSettings(); const groups = revisions.market('group-scores',()=>{ const prev=db.prevScores(); return db.groupScores().map(g=>({...g,prev:prev.get(g.id) ?? null})); },['groupsVer']); return { groups, lastScoreAt: st.lastScoreAt || 0, scanMin: st.scoreScanMin || 0, every: st.scoreEveryMinutes || 360, rounds: st.scoreRounds || 0 }; },
   'GET /api/groups/history': (_, u) => db.scoreHistory(u.searchParams.get('id') || ''),
   'POST /api/groups/score-now': () => db.scoreSnapshot('em bấm chấm ngay'),
   'POST /api/groups/remove': b => { db.removeGroups(b.ids || [], b.reason || 'Em loại'); return { ok: true }; },
@@ -669,8 +692,15 @@ const routes = {
 };
 function saveSettings(b) {
   const s = { ...b };
+  delete s.backupDriveAt;
+  delete s.backupDriveError;
   KEYS.forEach(k => { if (s[k] === MASK) delete s[k]; });
   const old = db.getSettings();
+  if ('backupDriveDir' in s) {
+    s.backupDriveDir=String(s.backupDriveDir || '').trim();
+    if (s.backupDriveDir && !path.isAbsolute(s.backupDriveDir)) throw Object.assign(Error('Nhập đường dẫn tuyệt đối đến thư mục Drive đã có.'),{http:400});
+    if (s.backupDriveDir!==old.backupDriveDir) Object.assign(s,{backupDriveAt:0,backupDriveError:''});
+  }
   if ('notionDb' in s) s.notionDb = String(s.notionDb || '').trim() ? notionId(s.notionDb) : '';
   if ('notionSource' in s) s.notionSource = String(s.notionSource || '').trim() ? notionId(s.notionSource) : '';
   for (const k of ['notionSyncedKey', 'notionSyncedSource', 'notionSyncAt', 'notionIncomplete', 'notionCustomerSource', 'notionCustomerDb', 'saleCheckBaselineAt']) delete s[k];
@@ -680,6 +710,7 @@ function saveSettings(b) {
   if ('dupThreshold' in s) s.dupThreshold = Math.min(1, Math.max(0.1, s.dupThreshold));
   if (typeof s.ownAuthors === 'string') s.ownAuthors = s.ownAuthors.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
   db.saveSettings(s);
+  if (s.backupDriveDir && s.backupDriveDir!==old.backupDriveDir) copyBackup().catch(()=>{});
   if (['notionDb', 'notionSource', 'notionToken'].some(k => Object.hasOwn(s, k) && s[k] !== old[k])) {
     saleCheck.disconnect();
     inventory.configChanged();
@@ -729,7 +760,10 @@ const server = http.createServer(async (req, res) => {
         const same = stamp && revisions.current(stamp, u.searchParams.get('v'));
         if (same) return send(res, 200, same);
         const body = req.method === 'POST' ? await readBody(req) : null;
-        const value = fn(body, u);
+        if (poster.draining && startWork.has(u.pathname)) {
+          return send(res, 409, { error: 'Radar đang chờ thoát. Huỷ yêu cầu để nhận việc mới.' });
+        }
+        const value = fn === handleExit ? fn(body, u, req.headers) : fn(body, u);
         // Đọc SQLite đồng bộ có thể thêm nhãn Dealer trong lúc tạo kết quả Radar.
         // Với luồng chờ I/O, giữ phiên bản cũ để lần kế tiếp phát hiện thay đổi xen vào.
         const rev = stamp && (typeof value?.then === 'function' ? stamp.rev : revisions[stamp.scope]);
@@ -749,30 +783,44 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, (e && e.http) || 400, { error: (e && e.message) || String(e) }); else res.end();
   }
 });
-// v4.3.34: app cũ còn giữ cổng (vừa đóng cửa sổ, đang tắt dở) → nhờ nó tắt rồi thử lại, không báo lỗi EADDRINUSE nữa
-let listenTries = 0;
-server.on('error', e => {
-  if (e.code !== 'EADDRINUSE' || listenTries >= 30) throw e;
-  if (listenTries++ === 0) {
-    console.log(`  Cổng ${PORT} còn app cũ đang chạy – đang nhờ app cũ tắt…`);
-    fetch(`http://127.0.0.1:${PORT}/api/app/quit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => { });
+// Mở thêm một cửa sổ chỉ đọc phiên bản. Không yêu cầu tiến trình đang giữ cổng thoát.
+function openRadar() {
+  if (!process.env.LCR_NO_OPEN && !process.env.LCR_HEADLESS && process.platform === 'win32') {
+    require('child_process').exec('start "" http://localhost:' + PORT);
   }
-  setTimeout(() => server.listen(PORT, '127.0.0.1'), 1000);
+}
+server.on('error', async e => {
+  if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
+  try {
+    const res = await fetch('http://127.0.0.1:' + PORT + '/api/app/version',
+      { signal: AbortSignal.timeout(1500), redirect: 'error' });
+    const v = await res.json();
+    if (res.ok && Number.isFinite(v.boot) && typeof v.version === 'string' && 'restarting' in v) {
+      console.log('LC Radar đang chạy. Mở lại giao diện hiện tại.');
+      openRadar();
+      process.exit(0);
+    }
+  } catch { /* Không thể xác định ứng dụng đang giữ cổng. */ }
+  console.error('Cổng ' + PORT + ' đang bận. Không đóng ứng dụng đang chạy.');
+  process.exit(1);
 });
 server.listen(PORT, '127.0.0.1');
 server.once('listening', () => {
-  if (!process.env.LCR_NO_OPEN && process.platform === 'win32') require('child_process').exec(`start "" http://localhost:${PORT}`);
+  watchExit();
+  openRadar();
   poster.recoverInterrupted();
   web.start();
   inventory.start();
   saleCheck.scan();
-  console.log(`\n  LC Radar đang chạy → mở http://localhost:${PORT}\n  (Đóng cửa sổ này là tắt app)\n`);
-  db.log('info', 'Mở app');
+  console.log(`\n  LC Radar đang chạy → mở http://localhost:${PORT}\n  (Dùng nút Tắt app trong Radar để chờ đăng xong)\n`);
+  exits.record('Mở app');
   // v1.8: dọn kho lúc mở app và 6 giờ/lần (bài trùng, bài ẩn cũ hơn cleanDays ngày)
   setTimeout(() => { try { db.cleanup(); } catch (e) { db.log('warn', 'Dọn kho lỗi: ' + e.message); } }, 15000);
   setInterval(() => { try { db.cleanup(); } catch { } }, 6 * 3600e3).unref();
   // v3.8: sao lưu DB 1 phút sau khi mở và mỗi 24 giờ
   const bk = () => { try { const r = backup(db); db.log('info', 'Sao lưu DB: ' + r.file); } catch (e) { db.log('warn', 'Sao lưu lỗi: ' + e.message); } };
-  setTimeout(bk, 60e3).unref(); setInterval(bk, 24 * 3600e3).unref();
+  const snapshot = () => { bk(); copyBackup().catch(()=>{}); };
+  setTimeout(snapshot,60e3).unref(); setInterval(snapshot,24*3600e3).unref();
+  setInterval(()=>copyBackup().catch(()=>{}),3600e3).unref();
 });
 module.exports = { server, db, scanner };
