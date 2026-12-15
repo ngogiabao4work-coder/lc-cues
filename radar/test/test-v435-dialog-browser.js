@@ -119,14 +119,14 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
     await page.locator('#pw_rm').getByRole('button', { name:'Huỷ' }).click();
     const trigger = card.getByRole('button', { name:'Ghi bán', exact:true });
     await trigger.click();
-    const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Ghi bán', exact:true });
+    const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Lưu đơn', exact:true });
     await sale.locator('[name=buyer]').fill('Quang Nguyễn');
     await sale.locator('[name=price]').fill('1m8');
     await sale.locator('[name=facebookLink]').fill('https://zalo.me/123', { timeout: 3000 });
     await submit.click();
-    assert.match(await sale.locator('#sr_msg').innerText(), /link trang cá nhân/);
+    assert.match(await sale.locator('#sr_facebookLink_error').innerText(), /link trang cá nhân/);
     await sale.locator('[name=facebookLink]').fill('https://m.facebook.com/quang.nguyen.123?mibextid=abc');
-    assert.equal(await sale.locator('#sr_msg').isHidden(), true);
+    assert.equal(await sale.locator('#sr_facebookLink_error').isHidden(), true);
     const priceField = sale.locator('[name=price]');
     const priceHint = sale.locator('#sr_price_hint');
     assert.equal(await priceHint.innerText(), '1m8');
@@ -164,7 +164,7 @@ test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử r
     if (request.method() === 'POST' && request.url().startsWith(base + '/api/sales/record')) sent.push(request.postDataJSON());
   });
   await page.locator('.pw-card').filter({ hasText:stock.name }).getByRole('button', { name:'Ghi bán', exact:true }).click({ timeout:5000 });
-  const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Ghi bán', exact:true });
+  const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Lưu đơn', exact:true });
   await sale.locator('[name=buyer]').fill('Quang Nguyễn');
   await sale.locator('[name=price]').fill('950k');
   await sale.locator('[name=facebookLink]').fill('fb.com/quang.nguyen.123');

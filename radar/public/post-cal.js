@@ -204,7 +204,7 @@
     const clash = new Set(); for (const w of CAL.warns) if (w.kind === 'chong') (w.jobs || []).forEach(j => clash.add(j));
     let h = '<div class="pc-hd"></div>';
     for (let k = 0; k < 7; k++) { const d = dayStart(k), ev = mine().filter(e => evPos(e.start).dk === dkey(d) && stateOf(e).cls !== 'gone');
-      h += `<div class="pc-hd${dkey(d) === dkey(now) ? ' today' : ''}"><span class="dn">${DN[d.getDay()]}</span><span class="dd">${d.getDate()}</span><span class="ds">${ev.reduce((a, e) => a + (e.n || 0), 0) || ''}${ev.length ? ' nhóm' : ''}</span></div>`; }
+      h += `<div class="pc-hd${dkey(d) === dkey(now) ? ' today' : ''}"><span class="dn">${DN[d.getDay()]}</span><span class="dd">${d.getDate()}</span><span class="ds">${ev.length ? ev.reduce((a, e) => a + (e.n || 0), 0) + ' nhóm' : ''}</span></div>`; }
     h += `<div class="pc-gut" style="height:${Hpx}px">`; for (let m = R0 + 60; m < R1; m += 60) h += `<span style="top:${y(m)}px">${fmt(m)}</span>`; h += '</div>';
     for (let k = 0; k < 7; k++) {
       const d = dayStart(k), dk = dkey(d), past = d.getTime() + DAY <= now, isT = dk === dkey(now);
@@ -356,6 +356,7 @@
   // v4.3.24: thống kê từng món của 1 acc (thay bảng "Còn trống") – chỉ hiện khi chọn 1 acc cụ thể
   let IS = { acc: '', t: 0, data: null, busy: false };
   function renderItems() {
+    if (!$('#pc_items').closest('details').open) return;
     const box = $('#pc_items'); if (!box) return;
     if (pcAcc === 'all') { $('#pc_isLbl').textContent = ''; renderHTML(box, '<p class="mut" style="font-size:var(--fs-sm);margin:var(--s-2px) 0">Chọn 1 acc ở thanh trên để xem từng món của acc đó đã đăng bao lâu, bao nhiêu lượt.</p>'); return; }
     if (IS.acc === pcAcc && IS.data) drawItems(IS.data);
@@ -503,11 +504,11 @@
 
   /* ---------- nút trên thanh ---------- */
   $('#pc_prev').onclick = () => { pcWk--; pcLoad(); }; $('#pc_next').onclick = () => { pcWk++; pcLoad(); };
-  $('#pc_this').onclick = () => { pcWk = 0; pcLoad().then(() => pcScrollTo(evPos(Date.now()).m - 90)); };
   $('#pc_range').onclick = () => { pcFull = !pcFull; try { localStorage.setItem('lcr_pcfull', pcFull ? '1' : '0'); } catch { } pcRender(); };
   $('#pc_nowb').onclick = () => { if (pcWk) { pcWk = 0; pcLoad().then(() => pcScrollTo(evPos(Date.now()).m - 90)); } else pcScrollTo(evPos(Date.now()).m - 90); };
   $('#pc_add').onclick = () => { const m = Math.ceil((minOf(Date.now()) + 60) / 15) * 15; poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(Math.min(m, 1425))], days: [new Date().getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id }); };
 
+  $('#pc_items').closest('details').addEventListener('toggle', e => { if (e.target.open && CAL) renderItems(); });
   window.pcLoad = pcLoad; window.pcDirty = () => { if (typeof tab !== 'undefined' && tab === 'post' && poSub === 'cal') pcLoad(); };
   // cập nhật trực tiếp: 4 giây / lần khi đang xem lịch (không làm khi đang kéo khối)
   setInterval(() => { if (typeof tab === 'undefined' || tab !== 'post' || poSub !== 'cal' || pcDrag || document.hidden) return; pcLoad(true); }, 8000);

@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.6.0 – Đăng bài gọn hơn
+
+- Lịch đăng có tiến độ hôm nay, bộ lọc tài khoản và Tạo lịch. Mở Tài khoản để xem phiên đang chạy hoặc dừng một phiên.
+- Chờ lên bài có ô tìm món và mục Kho và ảnh. Bài đăng (trước đây là Món) có bộ lọc trạng thái. Chọn Sửa để soạn riêng, chọn Thêm để chạy thử, đăng ngay, sao chép hoặc xoá.
+- Khách hỏi ưu tiên bình luận của khách. Mở lịch sử khi cần. Mục Nhóm cho tìm danh sách và tên nhóm. Bình luận và up bài chuyển vào Cài đặt. Bấm Lưu cài đặt để áp dụng.
+
 ## v5.5.0 – Quản trị website ngay trong Radar
 
 - Mở Quản trị web để xem Tổng quan, chỉnh sản phẩm, ảnh, video, giao diện, trang chủ, chính sách, liên hệ, SEO, hóa đơn và xuất bản. Bản trên máy có thể khác lần đăng gần nhất.
