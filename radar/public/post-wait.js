@@ -211,9 +211,10 @@
     const show = rows.filter(r => selected.has(r.id));
     const cards = pwFilter === 'sales' ? [...CHECK.items.map(r=>pwSaleCard(r)), ...CHECK.folders.map(r=>pwSaleCard(r,true))]
       : pwFilter === 'drive' ? unlinked.map(pwDriveCard) : show.map(pwCard);
-    $('#pw_warn').hidden = $('#pw_hint').hidden = pwFilter === 'sales';
+    $('#pw_warn').hidden = pwFilter === 'sales';
     $('#pw_list').classList.toggle('pw-review-grid', pwFilter === 'sales');
     pwRenderList(cards.length ? cards.join('') : `<p class="mut" style="padding:var(--s-18px) var(--s1)">${pwFilter === 'can' ? 'Không có món cần lên bài.' : 'Không có món nào trong mục này.'}</p>`);
+    postLayout.filterWaiting(rows);
     if (pwFilter === 'sales') pwBindSale();
     $$('#pw_root [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick)));
     $$('#pw_root [data-mkdir]').forEach(b => b.onclick = ButtonUI.action(() => pwMkdir(b.dataset.mkdir, b)));

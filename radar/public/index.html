@@ -480,6 +480,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/commands.css">
 <link rel="stylesheet" href="/web.css">
+<link rel="stylesheet" href="/post-layout.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></symbol><symbol id="i-hourglass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22h14" /> <path d="M5 2h14" /> <path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /> <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></symbol><symbol id="i-folder-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z" /> <path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z" /> <path d="M3 5a2 2 0 0 0 2 2h3" /> <path d="M3 3v13a2 2 0 0 0 2 2h3" /></symbol><symbol id="i-handshake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m11 17 2 2a1 1 0 1 0 3-3" /> <path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /> <path d="m21 3 1 11h-2" /> <path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /> <path d="M3 4h8" /></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-lock-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 9.9-1" /></symbol><symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></symbol><symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></symbol><symbol id="i-party-popper" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.015a3 3 0 0 1 .836 3.216" /> <path d="M14.53 8.849c0-.798.37-1.596 1.755-1.596 1.126 0 1.855-.515 1.855-1.684C18.153 2.948 20.6 2 22 2" /> <path d="M15 2h.01" /> <path d="M21 16h.01" /> <path d="M22 11.764a3 3 0 0 0-4.246.247" /> <path d="M22 7h.01" /> <path d="M3.828 15.828 8.13 20.13" /> <path d="m5.46 11.462 7.001 7" /> <path d="M6 3h.01" /> <path d="M6.591 8.465a1 1 0 0 1 1.585-.249l7.595 7.454a1 1 0 0 1-.341 1.646l-12.134 4.68A1 1 0 0 1 2 20.713L6.54 8.579z" /></symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></symbol><symbol id="i-magnet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 15 4 4" /> <path d="M2.352 10.648a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.029-6.029a1 1 0 1 1 3 3l-6.029 6.029a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.365-6.367A1 1 0 0 0 8.716 4.282z" /> <path d="m5 8 4 4" /></symbol><symbol id="i-radar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" /> <path d="M4 6h.01" /> <path d="M2.29 9.62a10 10 0 1 0 19.02-1.27" /> <path d="M16.24 7.76a6 6 0 1 0-8.01 8.91" /> <path d="M12 18h.01" /> <path d="M17.99 11.66a6 6 0 0 1-2.22 5.01" /> <circle cx="12" cy="12" r="2" /> <path d="m13.41 10.59 5.66-5.66" /></symbol><symbol id="i-message-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol><symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z" /> <path d="M20.7 3.3 9.34 14.66" /></symbol><symbol id="i-chart-column" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></symbol><symbol id="i-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2" /> <path d="M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2" /> <path d="M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3" /> <path d="M4 22h16" /> <path d="M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z" /> <path d="M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3" /></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></symbol><symbol id="i-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" /></symbol><symbol id="i-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3" /> <path d="M3 5v14a9 3 0 0 0 18 0V5" /> <path d="M3 12a9 3 0 0 0 18 0" /></symbol><symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></symbol><symbol id="i-trash-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></symbol><symbol id="i-flask-conical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" /> <path d="M6.453 15h11.094" /> <path d="M8.5 2h7" /></symbol><symbol id="i-undo-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11" /></symbol><symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></symbol><symbol id="i-key-round" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /> <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /></symbol><symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol><symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12" /> <path d="m17 8-5-5-5 5" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></symbol><symbol id="i-image-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 5h6" /> <path d="M19 2v6" /> <path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /> <circle cx="9" cy="9" r="2" /></symbol><symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></symbol><symbol id="i-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 14 4 4-4 4" /> <path d="m18 2 4 4-4 4" /> <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /> <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /> <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" /></symbol><symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></symbol><symbol id="i-clipboard-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></symbol><symbol id="i-app-window" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2" /> <path d="M14 4v4" /> <path d="M18 4v4" /> <path d="M2 8h20" /></symbol><symbol id="i-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M4.929 4.929 19.07 19.071" /></symbol><symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></symbol><symbol id="i-map-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /> <circle cx="12" cy="10" r="3" /></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol><symbol id="i-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10" /> <path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 16v-4" /> <path d="M12 8h.01" /></symbol><symbol id="i-circle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <line x1="12" x2="12" y1="8" y2="12" /> <line x1="12" x2="12.01" y1="16" y2="16" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /> <path d="M12 9v4" /> <path d="M12 17h.01" /></symbol><symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z" /> <path d="M12 22V12" /> <polyline points="3.29 7 12 12 20.71 7" /> <path d="m7.5 4.27 9 5.15" /></symbol><symbol id="i-chart-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="m19 9-5 5-4-4-3 3" /></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> <path d="M12 7v5l4 2" /></symbol><symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8" /> <rect width="16" height="12" x="4" y="8" rx="2" /> <path d="M2 14h2" /> <path d="M20 14h2" /> <path d="M15 13v2" /> <path d="M9 13v2" /></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></symbol><symbol id="i-calendar-days" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="M8 13h.01" /> <path d="M12 13h.01" /> <path d="M16 13h.01" /> <path d="M8 17h.01" /> <path d="M12 17h.01" /> <path d="M16 17h.01" /></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /> <path d="M12 5v14" /></symbol><symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /></symbol><symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></symbol><symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" /> <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></symbol><symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" /></symbol><symbol id="i-thumbs-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88" /> <path d="M7 10v12" /></symbol><symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2" /> <path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2" /> <path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8" /> <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" /></symbol><symbol id="i-list-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5h13" /> <path d="M13 12h8" /> <path d="M13 19h8" /> <path d="M3 10a2 2 0 0 0 2 2h3" /> <path d="M3 5v12a2 2 0 0 0 2 2h3" /></symbol><symbol id="i-circle-dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="12" r="10" /></symbol><symbol id="i-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4" /> <path d="M3.34 19a10 10 0 1 1 17.32 0" /></symbol><symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49" /> <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" /> <path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" /> <path d="m2 2 20 20" /></symbol><symbol id="i-external-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6" /> <path d="M10 14 21 3" /> <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></symbol><symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z" /></symbol><symbol id="i-octagon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 9-6 6" /> <path d="M2.586 16.726A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2h6.624a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586z" /> <path d="m9 9 6 6" /></symbol><symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.914 4a1.5 1.5 0 0 0-2.474-1.561l-9 9A1.5 1.5 0 0 0 5.5 14h4.002a.5.5 0 0 1 .471.666L8.086 20a1.5 1.5 0 0 0 2.475 1.56l9-9A1.5 1.5 0 0 0 18.5 10h-3.997a.5.5 0 0 1-.472-.667z" /></symbol>
@@ -635,13 +636,26 @@ tr.rsep:hover td{background:var(--warnbg)}
 
 <!-- TOOLS (v2.4) -->
 <section id="post">
-  <div class="card">
+  <div class="po-shell">
+    <div class="posub" id="po_sub" role="tablist">
+      <button data-p="cal" class="on">🗓 Lịch đăng</button>
+      <button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button>
+      <button data-p="jobs">📦 Bài đăng</button>
+      <button data-p="cust">💬 Khách hỏi<span class="cnt" id="po_subCust" hidden></span></button>
+      <button data-p="rep">📈 Báo cáo</button>
+      <button data-p="lists">👥 Nhóm</button>
+      <button data-p="cfg">⚙️ Cài đặt</button>
+    </div>
     <details id="po_controlsDetails">
-    <summary id="po_controlsSummary">Điều khiển đăng bài</summary>
+    <summary id="po_controlsSummary">
+      <span id="po_status" role="status">Đang tải…</span>
+      <span class="po-disclosure">Tài khoản</span>
+    </summary>
+    <div class="po-controls">
     <div class="row" style="justify-content:space-between;align-items:center">
       <div class="row"><label class="row" style="gap:var(--s2);font-weight:600;cursor:pointer"><input type="checkbox" id="po_on" onchange="poSet({postAuto:this.checked})"> Bật tự chạy</label>
         <span class="mut" id="po_onTxt"></span></div>
-      <div class="row" style="gap:var(--s-6px)"><button class="btn" id="po_reviewBtn" hidden onclick="poGoReview()">Đối soát lượt gửi</button><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch máy tự xếp</button><button class="btn" onclick="poSubGo('cfg')">⚙️ Cài đặt</button></div>
+      <div class="row" style="gap:var(--s-6px)"><button class="btn" id="po_reviewBtn" hidden onclick="poGoReview()">Đối soát lượt gửi</button><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch tự động</button></div>
     </div>
     <div id="po_accs" class="grid" style="margin-top:var(--s3);grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))"></div>
     <div id="po_conf" style="margin-top:var(--s-10px)"></div>
@@ -652,22 +666,21 @@ tr.rsep:hover td{background:var(--warnbg)}
       <b>Số nhóm/ngày tự tăng:</b> mỗi acc 120/ngày, tuần nào không bị cảnh báo +30% (tối đa 150). Facebook cảnh báo → acc nghỉ 24–72 giờ, quay lại ~40%, món chuyển sang acc khác (dùng caption của acc đó).<br>
       <b>Ngẫu nhiên:</b> giãn cách không đều, 6–12 nhóm nghỉ 10–25 phút, xáo thứ tự nhóm, mỗi nhóm 1 bản spintax, gõ theo cụm, CN đăng nhẹ, up sau 2–10 giờ (chỉ bài chưa ai bình luận), trả lời khách sau 2–15 phút, mỗi khách 1 lần.<br>
       Bấm Đăng mà không chắc → ghi <b>không rõ</b>, KHÔNG đăng lại. Hỏng 3 nhóm liền → dừng (có ảnh chụp lỗi). Tự động hoá vẫn trái điều khoản Facebook: không có cách nào an toàn 100%.</details>
+    </div>
     </details>
     <button class="btn pw-sale-alert" id="po_saleBtn" type="button" hidden></button>
   </div>
 
-  <div class="posub" id="po_sub" role="tablist">
-    <button data-p="cal" class="on">🗓 Lịch đăng</button><button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button><button data-p="jobs">📦 Món</button><button data-p="cust">💬 Khách<span class="cnt" id="po_subCust" hidden></span></button><button data-p="rep">📈 Báo cáo</button><button data-p="lists">👥 Nhóm</button><button data-p="cfg">⚙️ Cài đặt</button>
-  </div>
   <div class="popane on" data-p="cal" id="pc_root">
     <div class="pc-summary" role="group" aria-labelledby="pc_summaryTitle">
       <div class="pc-summary-head"><h2 id="pc_summaryTitle">Hôm nay</h2><span id="pc_scope" class="mut"></span></div>
       <div class="pc-stats" id="pc_stats"><p class="mut" role="status">Đang tải lịch…</p></div>
+      <button class="btn pri" id="pc_add">➕ Tạo lịch</button>
     </div>
     <div class="pc-bar">
-      <div class="pc-tabs" id="pc_tabs" role="tablist"></div>
+      <div class="pc-tabs" id="pc_tabs" role="tablist" aria-label="Lọc theo tài khoản"></div>
       <div class="pc-nav"><button class="btn" id="pc_prev" title="Tuần trước">‹</button><b id="pc_wk"></b><button class="btn" id="pc_next" title="Tuần sau">›</button>
-        <button class="btn" id="pc_this">Tuần này</button><button class="btn" id="pc_range">Cả ngày</button><button class="btn" id="pc_nowb">Bây giờ</button><button class="btn pri" id="pc_add">➕ Lịch mới</button></div>
+        <button class="btn" id="pc_range">Cả ngày</button><button class="btn" id="pc_nowb" title="Trở về giờ hiện tại trong tuần này">Hôm nay</button></div>
     </div>
     <form id="pc_target" class="pc-target" hidden>
       <div>
@@ -680,78 +693,79 @@ tr.rsep:hover td{background:var(--warnbg)}
       </div>
       <p id="pc_targetPlan" class="mut" aria-live="polite"></p>
     </form>
-    <div class="pc-legend" id="pc_legend"></div>
     <div class="pc-main">
       <div class="pc-calwrap">
         <div class="pc-scroller" id="pc_scroller"><div class="pc-grid" id="pc_grid"></div></div>
+        <details class="po-key"><summary>Chú thích và cách dời lịch</summary>
+          <div class="pc-legend" id="pc_legend"></div>
         <div class="pc-hint">Bấm ô trống để đặt giờ đăng · bấm khối để xem chi tiết / tiến độ · <b>kéo khối</b> để dời giờ (kéo ngang để dời ngày). Khối <b>giờ em chọn</b>: dời là dời cả lịch lặp. Khối <b>máy tự xếp</b>: dời / bỏ nhóm xong thì phiên tự khoá, máy không xếp lại đè lên.</div>
+        </details>
+
       </div>
       <div class="pc-side">
-        <div class="card pc-box"><h3>Chi tiết hôm nay <small id="pc_tdLbl"></small></h3><button id="pc_saleTask" class="pw-sale-task" type="button" hidden></button><div id="pc_today"></div></div>
+        <div class="card pc-box"><h3>Lịch hôm nay <small id="pc_tdLbl"></small></h3><button id="pc_saleTask" class="pw-sale-task" type="button" hidden></button><div id="pc_today"></div></div>
         <div class="card pc-box"><h3>Cảnh báo <small id="pc_wN"></small></h3><ul class="pc-warns" id="pc_warns"></ul>
         </div>
-        <div class="card pc-box"><h3>Thống kê món <small id="pc_isLbl"></small></h3><div id="pc_items"></div></div>
+        <details class="card pc-box"><summary>Thống kê món <small id="pc_isLbl"></small></summary><div id="pc_items"></div></details>
       </div>
     </div>
   </div>
   <div class="popane" data-p="wait" id="pw_root">
   <div class="card">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:var(--s-10px)"><h2 style="margin:0">⏳ Chờ lên bài</h2>
-      <div class="row" style="gap:var(--s-10px);flex-wrap:wrap"><span class="mut" id="pw_meta" style="font-size:var(--fs-sm)"></span><button class="btn" id="pw_reorg" type="button" title="Đánh số thứ tự và xếp lại thư mục Kho / Đã Bán / SGC">🗂 Sắp xếp thư mục</button><button class="btn" id="pw_notion">Đồng bộ Notion</button><button class="btn" id="pw_scan">Quét thư mục</button><button id="pw_saleScan" class="btn" type="button" hidden>Kiểm lại</button></div></div>
+    <div class="po-section-head">
+      <h2>Chờ lên bài</h2>
+      <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="pw_find" placeholder="Tìm món" aria-label="Tìm món trong danh sách" autocomplete="off"></label>
+      <details class="po-tools"><summary class="po-disclosure">Kho và ảnh</summary>
+        <div class="row"><button class="btn" id="pw_reorg" type="button" title="Đánh số thứ tự và xếp lại thư mục Kho / Đã Bán / SGC">🗂 Sắp xếp thư mục</button><button class="btn" id="pw_notion">Đồng bộ Notion</button><button class="btn" id="pw_scan">Quét thư mục</button></div>
+      </details>
+      <button id="pw_saleScan" class="btn" type="button" hidden>Kiểm lại</button></div>
     <div class="chips" id="pw_side" style="margin:var(--s-10px) 0 var(--s-2px)"><button type="button" data-s="mine" class="on">🧑 Hàng của em</button><button type="button" data-s="kg">🤝 Ký gửi <span class="n" id="pw_kgN"></span></button></div>
+    <span class="mut" id="pw_meta" style="font-size:var(--fs-sm)"></span>
     <div id="pw_kg" hidden></div>
-    <p class="mut" id="pw_hint" style="margin:var(--s-6px) 0 var(--s3);font-size:var(--fs-md)">Radar soạn sẵn caption cho món còn hàng. Mở bản nháp để sửa theo từng acc, hoặc xem thư mục ảnh mới chưa nối kho.</p>
     <div class="chips" id="pw_chips"></div>
     <p id="pw_saleWarn" class="pw-sale-warning" role="status" hidden></p>
     <div id="pw_warn"></div>
     <div id="pw_list" class="pw-grid"></div>
+    <p class="po-empty" id="pw_empty" role="status" hidden>Không tìm thấy món trong mục này. Thử tên khác hoặc đổi bộ lọc.</p>
   </div>
-  <div class="card pb" id="po_first" style="margin-top:var(--s3)">
-    <h2 style="margin:0">💬 Bình luận đầu &amp; ⬆️ Up bài</h2>
-    <p class="mut" style="margin:var(--s1) 0 0;font-size:var(--fs-sm)">Áp cho mọi món. Mỗi dòng 1 câu, app bốc ngẫu nhiên; dùng được spintax <code>{a|b|c}</code> và <code>{giá}</code>.</p>
-    <div class="pb-row"><div class="pb-l"><b>Tự bình luận dưới bài của mình</b><span>Mỗi bài đăng thẳng được hẹn một giờ riêng trong khoảng dưới đây. Lượt đến hạn sẽ chờ nếu tài khoản đang bận.</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_first"><i></i></label></div></div>
-    <div class="row" style="gap:var(--s-10px);margin-top:var(--s2)">
-      <label>Chờ từ <input type="number" id="pb_firstMin" min="5" max="119" aria-label="Chờ ít nhất bao nhiêu phút" style="width:72px"> phút</label>
-      <label>đến <input type="number" id="pb_firstMax" min="6" max="120" aria-label="Chờ tối đa bao nhiêu phút" style="width:72px"> phút sau khi bài lên</label>
-    </div>
-    <label class="f" style="margin-top:var(--s2)"><span>Câu bình luận – mỗi dòng 1 câu, app bốc ngẫu nhiên. <code>{giá}</code> tự điền giá món trong Notion (kiểu 1m8, 950k); món chưa có giá thì chỉ dùng câu không có <code>{giá}</code>. Dùng được spintax <code>{a|b}</code></span>
-      <textarea id="pb_firstT" style="min-height:120px;font-family:inherit"></textarea></label>
-    <div id="pb_firstChk" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)"></div>
 
-    <h3 style="margin:var(--s-14px) 0 0;font-size:var(--fs-lg)">⬆️ Up bài</h3>
-    <div class="pb-row"><div class="pb-l"><b>Tự up bài chưa có ai bình luận</b><span>Mỗi bài đã lên được hẹn giờ up riêng, bốc ngẫu nhiên trong khoảng dưới đây. Có người khác bình luận rồi thì thôi không up nữa.</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pc_up"><i></i></label></div></div>
-    <div class="row" style="gap:var(--s-10px);margin-top:var(--s2);flex-wrap:wrap">
-      <label>Up lần đầu sau <input type="number" id="pu_d0" min="1" max="48" style="width:64px"> – <input type="number" id="pu_d1" min="1" max="48" style="width:64px"> giờ</label>
-      <label>Mỗi bài up <input type="number" id="pu_c0" min="0" max="5" style="width:56px"> – <input type="number" id="pu_c1" min="0" max="5" style="width:56px"> lần</label>
-      <label>Các lần up cách nhau <input type="number" id="pu_g0" min="2" max="72" style="width:64px"> – <input type="number" id="pu_g1" min="2" max="72" style="width:64px"> giờ</label>
-    </div>
-    <label class="f" style="margin-top:var(--s2)"><span>Câu up – ngay dưới ô bình luận đầu. Mỗi dòng 1 câu, spintax <code>{up|Up ạ|up nha}</code>, <code>{giá}</code></span>
-      <textarea id="pc_upt" style="min-height:100px;font-family:inherit"></textarea></label>
-    <div id="pu_stat" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)"></div>
-    <div class="row" style="margin-top:var(--s-10px)"><button class="btn pri" onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
-  </div>
   </div>
   <div class="popane" data-p="jobs">
-  <div class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">📦 Món đang đăng</h2>
-      <div class="row"><label class="btn" role="button" tabindex="0" title="File 'Xuất file sao lưu' của web lc-cues">⬆ Nhập từ lc-cues<input type="file" accept=".json" style="display:none" onchange="poImportLc(this.files[0]);this.value=''"></label><button class="btn pri" onclick="poEdit()">+ Món mới</button></div></div>
-    <div id="po_jobs" style="margin-top:var(--s3)"></div>
+  <div class="card" id="po_library">
+    <div class="po-section-head">
+      <h2>Bài đăng</h2>
+      <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_find" placeholder="Tìm tên hoặc mã kho" aria-label="Tìm tên món hoặc mã kho" autocomplete="off"></label>
+      <button class="btn pri" id="po_new" onclick="poEdit()">➕ Tạo bài</button>
+    </div>
+    <div class="po-library-bar">
+      <div id="po_jobTabs" class="chips" role="group" aria-label="Tài khoản đăng bài"></div>
+      <select id="po_filter" aria-label="Trạng thái bài đăng">
+        <option value="">Mọi trạng thái</option><option value="on">Đang bật</option>
+        <option value="off">Đang tắt</option><option value="sold">Đã bán</option>
+      </select>
+    </div>
+    <div id="po_jobs"></div>
+    <p class="po-empty" id="po_empty" role="status" hidden>Không có bài phù hợp. Thử đổi tên, tài khoản hoặc trạng thái.</p>
+    <div class="po-import"><label class="btn" role="button" tabindex="0" title="File 'Xuất file sao lưu' của web lc-cues">⬆ Nhập bản sao lưu<input type="file" accept=".json" style="display:none" onchange="poImportLc(this.files[0]);this.value=''"></label></div>
   </div>
 
   <div class="card" id="po_ed" style="display:none">
     <div class="row pe-editor-head">
-      <div class="row" style="gap:var(--s2)"><h2 id="po_edT">Món mới</h2><span class="mut pe-editor-state" id="pe_editorState"></span></div>
+      <div class="row" style="gap:var(--s2)"><h2 id="po_edT" tabindex="-1">Tạo bài</h2><span class="mut pe-editor-state" id="pe_editorState"></span></div>
       <div class="row" style="gap:var(--s-6px)"><button class="btn" onclick="poEdClose();poSubGo('cal')">🗓 Về lịch</button><button class="btn" onclick="poEdClose()">Đóng</button></div>
     </div>
     <div class="pe-basics">
       <label class="f">Tên món (chỉ em thấy)<input id="pe_title" placeholder="vd: Ngọn Revo 12.9"></label>
       <label class="f" id="pe_itemRow">Món trong kho Notion<select id="pe_item" onchange="poItemPick()"><option value="">— không gắn —</option></select></label>
       <label class="f" id="pe_priceRow" hidden>🤝 Giá ký gửi (VND)<input id="pe_price" type="number" min="0" step="50000" oninput="poCmtPrev()"><span class="mut" id="pe_srcDir" style="font-size:var(--fs-sm)"></span></label>
-      <label class="f">Acc chính<select id="pe_acc" onchange="poCapTab(this.value)"></select></label>
+      <label class="f">Tài khoản chính<select id="pe_acc" onchange="poCapTab(this.value)"></select></label>
     </div>
-    <h3>Caption – mỗi acc một giọng <span class="mut" style="font-weight:400">(spintax <code>{a|b|c}</code>; <code>{giá}</code> = giá Kho Notion kiểu 2m5, <code>{giá mx}</code> = kiểu 2mx, tự điền lúc đăng; acc chính bị chặn thì app dùng caption của acc khác)</span></h3>
+    <div class="po-section-head pe-caption-head">
+      <h3>Nội dung bài đăng</h3>
+      <details class="po-tools"><summary class="po-disclosure">Cách viết caption</summary>
+        <p class="mut">Soạn riêng cho từng tài khoản. Dùng <code>{a|b|c}</code> để thay đổi câu chữ. <code>{giá}</code> và <code>{giá mx}</code> lấy giá Kho khi đăng, ví dụ 2m5 và 2mx. Khi tài khoản chính bị chặn, Radar dùng nội dung của tài khoản thay thế.</p>
+      </details>
+    </div>
     <p class="mut" id="pe_draft_hint" role="status" hidden></p>
     <div class="row" style="flex-wrap:wrap;gap:var(--s2)">
       <div class="chips" id="pe_capTabs"></div>
@@ -791,7 +805,7 @@ tr.rsep:hover td{background:var(--warnbg)}
           </div>
         </div>
       </div>
-      <div><div class="row" style="justify-content:space-between;gap:var(--s-6px)"><span class="mut" style="font-size:var(--fs-sm)">Caption thường và biến thể</span><button class="btn btn-sm" onclick="ButtonUI.run(this, () => poPrev(true))">🔀 Trộn lại</button></div>
+      <div><div class="row" style="justify-content:space-between;gap:var(--s-6px)"><span class="mut" style="font-size:var(--fs-sm)">Xem trước bài đăng</span><button class="btn btn-sm" onclick="ButtonUI.run(this, () => poPrev(true))">🔀 Trộn lại</button></div>
         <div id="pe_prev" style="display:grid;gap:var(--s-6px);margin-top:var(--s-6px)"></div></div>
     </div>
     <details id="pe_cmt" style="margin-top:var(--s-14px)">
@@ -804,10 +818,10 @@ tr.rsep:hover td{background:var(--warnbg)}
           <textarea id="pe_up" style="min-height:150px;font-family:inherit;font-size:var(--fs-sm);margin-top:var(--s1)" oninput="poCmtPrev()"></textarea><div id="pe_upPrev" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)"></div></div>
       </div>
     </details>
-    <div class="row" style="align-items:flex-start;gap:var(--s-18px);margin-top:var(--s-14px)">
+    <div class="row pe-plan">
       <div style="flex:1;min-width:min(100%,300px)">
         <h3 style="margin-top:0">Giờ đăng</h3>
-        <div class="chips" id="pe_tm"><button data-v="auto" onclick="poMode('timeMode','auto')">🤖 App tự xếp</button><button data-v="manual" onclick="poMode('timeMode','manual')">🕘 Em chọn giờ</button></div>
+        <div class="chips" id="pe_tm"><button data-v="auto" onclick="poMode('timeMode','auto')">Tự xếp</button><button data-v="manual" onclick="poMode('timeMode','manual')">Chọn giờ</button></div>
         <div id="pe_tAuto" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s2)"></div>
         <div id="pe_tMan" style="margin-top:var(--s2)">
           <div class="row" style="gap:var(--s-6px)"><input id="pe_tin" type="time" style="width:120px" step="300"><button class="btn" onclick="poTimeAdd()">+ Thêm giờ</button><button class="btn" onclick="ButtonUI.run(this, () => pcFindFree())" title="Tìm giờ sớm nhất mà acc này không bận vào các ngày đã chọn">🔍 Tìm giờ trống</button><span class="mut" id="pe_free" style="font-size:var(--fs-sm)"></span></div>
@@ -817,7 +831,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       </div>
       <div style="flex:1;min-width:min(100%,300px)">
         <h3 style="margin-top:0">Nhóm</h3>
-        <div class="chips" id="pe_gm"><button data-v="auto" onclick="poMode('groupMode','auto')">🤖 App tự chọn theo món</button><button data-v="list" onclick="poMode('groupMode','list')">📋 Em chọn list</button></div>
+        <div class="chips" id="pe_gm"><button data-v="auto" onclick="poMode('groupMode','auto')">Tự chọn</button><button data-v="list" onclick="poMode('groupMode','list')">Chọn danh sách</button></div>
         <div id="pe_gAuto" style="margin-top:var(--s2)"><label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)">Tối đa <input type="number" id="pe_max" min="3" max="150" style="width:70px" onchange="poGroupsPrev()"> nhóm <span class="mut">(trống = theo cài đặt)</span></label></div>
         <div id="pe_lists" style="display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2)"></div>
         <div id="pe_gprev" style="margin-top:var(--s2);max-height:260px;overflow:auto"></div>
@@ -833,7 +847,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="popane" data-p="cust">
   <div class="card" id="po_custCard">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">💬 Khách hỏi dưới bài của em <span class="cnt" id="po_custN" style="font-size:var(--fs-sm)"></span></h2><button class="btn" id="po_custSeen" onclick="ButtonUI.run(this, () => poCustAll())">Đã xem hết</button></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Khách hỏi dưới bài đăng <span class="cnt" id="po_custN" style="font-size:var(--fs-sm)"></span></h2><button class="btn" id="po_custSeen" onclick="ButtonUI.run(this, () => poCustAll())">Đã xem hết</button></div>
     <div id="po_cust" style="margin-top:var(--s2)"></div>
     <details id="po_oldCustomers" hidden style="margin-top:var(--s-14px)">
       <summary id="po_oldSummary">Mục cũ chưa xác minh</summary>
@@ -842,17 +856,20 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button type="button" class="btn danger" style="margin-top:var(--s2)" data-task="poCustDismiss:0" onclick="ButtonUI.run(this, () => poCustDismiss(0))">Xóa hết mục chưa xác minh</button>
     </details>
   </div>
-  <div class="card" id="po_myCard">
-    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:var(--s-6px)"><h2 style="margin:0">📝 Bình luận đầu &amp; Up của em <span class="mut" id="po_myN" style="font-size:var(--fs-sm)"></span></h2>
+  <details id="po_activity" class="card po-fold">
+    <summary>Bình luận và trả lời của mình · 7 ngày qua</summary>
+  <div id="po_myCard">
+    <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:var(--s-6px)"><h2 style="margin:0">Bình luận đầu và up bài <span class="mut" id="po_myN" style="font-size:var(--fs-sm)"></span></h2>
       <div class="chips" id="po_myKind"><button type="button" data-k="" class="on">Cả hai</button><button type="button" data-k="first">Bình luận đầu</button><button type="button" data-k="up">Up</button></div></div>
     <div class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)">7 ngày qua · bấm vào câu bình luận để mở bài trên Facebook (có mã bình luận thì mở thẳng tới bình luận đó)</div>
     <div id="po_my" style="margin-top:var(--s2);max-height:520px;overflow:auto"></div>
   </div>
-  <div class="card" id="po_replyCard">
-    <h2 style="margin:0">💬 Em đã trả lời khách <span class="mut" id="po_replyN" style="font-size:var(--fs-sm)"></span></h2>
+  <div id="po_replyCard">
+    <h2 style="margin:0">Đã trả lời khách <span class="mut" id="po_replyN" style="font-size:var(--fs-sm)"></span></h2>
     <div class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)">7 ngày qua · câu trả lời app gửi dưới bình luận hỏi mua – bấm để mở đúng chỗ trên Facebook</div>
     <div id="po_reply" style="margin-top:var(--s2);max-height:420px;overflow:auto"></div>
   </div>
+  </details>
 
   </div>
   <div class="popane" data-p="rep">
@@ -901,20 +918,24 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="card" id="po_reviewPanel">
     <div class="row" style="justify-content:space-between"><h2 id="po_reviewTitle" tabindex="-1" style="margin:0">Đối soát lượt gửi</h2>
       <div class="row" style="gap:var(--s-6px)"><button type="button" class="btn pri" id="po_reviewAll">Đối soát hết ngay</button><button type="button" class="btn danger" id="po_reviewSkip">Bỏ qua tất cả</button><button type="button" class="btn" onclick="ButtonUI.run(this, () => poReview())">Làm mới</button></div></div>
-    <p class="mut">Đối soát hết: mỗi tài khoản mở trang "Nội dung của bạn" của từng nhóm 1 lần, khớp từng thẻ bài với đúng lượt gửi (mã bài → chữ + giờ gửi). Lượt nào 2 lần không thấy hoặc đã quá 3 ngày → chuyển "Không tìm thấy" và mở khoá nhóm. Em vẫn có thể dán link tay.</p>
+    <details class="po-explain"><summary>Cách đối soát</summary><p class="mut">Đối soát hết: mỗi tài khoản mở trang "Nội dung của bạn" của từng nhóm 1 lần, khớp từng thẻ bài với đúng lượt gửi (mã bài → chữ + giờ gửi). Lượt nào 2 lần không thấy hoặc đã quá 3 ngày → chuyển "Không tìm thấy" và mở khoá nhóm. Em vẫn có thể dán link tay.</p></details>
     <div id="po_reviewBulk" class="po-report-meta" role="status" aria-live="polite"></div>
     <div id="po_review" aria-live="polite"></div>
   </div>
 
-  <div class="card"><h2>🕘 Lịch sử đăng</h2><div id="po_runs"></div></div>
+  <details class="card po-fold" id="po_history"><summary>Lịch sử đăng</summary><div id="po_runs"></div></details>
   </div>
   <div class="popane" data-p="lists">
   <div class="card">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">👥 List nhóm</h2>
-      <div class="row"><button class="btn" onclick="poImpOpen()">⬆ Nhập list (dán / file xlsx của MGP)</button></div></div>
-    <div id="po_imp" style="display:none;margin-top:var(--s3)" class="card">
+    <div class="po-section-head">
+      <h2>Danh sách nhóm</h2>
+      <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_groupFind" placeholder="Tìm nhóm hoặc danh sách" aria-label="Tìm danh sách hoặc nhóm" autocomplete="off"></label>
+      <button class="btn pri" aria-expanded="false" aria-controls="po_imp" id="po_importLists" onclick="poImpOpen()">Nhập danh sách</button>
+    </div>
+    <p id="po_groupEmpty" class="po-empty" role="status" hidden>Không tìm thấy danh sách hoặc nhóm phù hợp.</p>
+    <div id="po_imp" style="display:none;margin-top:var(--s3)">
       <div class="row" style="align-items:flex-start;gap:var(--s3)">
-        <div style="flex:1;min-width:300px"><label class="f">Tên list<input id="pi_name" placeholder="vd: Đa hãng 2"></label>
+        <div style="flex:1;min-width:300px"><label class="f">Tên danh sách<input id="pi_name" placeholder="vd: Đa hãng 2"></label>
           <label class="f" style="margin-top:var(--s2)">Dán link nhóm (mỗi dòng 1 link, có thể kèm tên ở dòng trên)<textarea id="pi_txt" style="min-height:140px"></textarea></label>
           <div class="row" style="margin-top:var(--s2)"><label class="btn" role="button" tabindex="0">📄 Chọn file .xlsx / .csv<input type="file" id="pi_file" accept=".xlsx,.csv,.txt" style="display:none" onchange="poImpFile(this.files[0])"></label>
             <button class="btn" onclick="ButtonUI.run(this, () => poImpParse())">Xem trước</button></div></div>
@@ -926,9 +947,52 @@ tr.rsep:hover td{background:var(--warnbg)}
 
   </div>
   <div class="popane" data-p="cfg">
-  <div class="card pb" id="po_safe">
-    <h2 style="margin:0">🛡 Bảo vệ acc</h2>
-    <p class="mut" style="margin:var(--s1) 0 var(--s-6px);font-size:var(--fs-sm)">Giống mục Protection của MultiGroupPoster, nhưng chỉ có kiểu đăng an toàn (gõ như người thật) – không có kiểu "Fast" gửi ngầm qua API.</p>
+    <div class="po-settings">
+    <div class="po-section-head"><h2>Cài đặt đăng bài</h2><span id="pc_msg" class="mut" role="status"></span><button class="btn pri" id="po_saveSettings" disabled onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
+    <details class="po-fold pb" name="po-settings" id="po_cfg" open>
+      <summary>Lịch và thông báo<small>Khung giờ, giới hạn, thông báo và trả lời khách</small></summary>
+    <div class="grid" style="margin-top:var(--s-10px);grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--s3);font-size:var(--fs-sm)">
+      <label class="f">Giới hạn ban đầu mỗi ngày<span class="mut" style="font-weight:400">tuần nào không bị Facebook cảnh báo thì tự tăng 30%</span><input type="number" id="pc_rs" min="3" max="150"></label>
+      <label class="f">Giới hạn tối đa mỗi ngày, mỗi tài khoản<input type="number" id="pc_rm" min="5" max="200"></label>
+      <label class="f">Khung giờ được chạy<span class="row" style="gap:var(--s-6px)"><input type="time" id="pc_w0" style="width:110px"> → <input type="time" id="pc_w1" style="width:110px"></span></label>
+      <label class="f">Cùng món, cùng nhóm: đăng lại sau (giờ)<span class="row" style="gap:var(--s-6px)"><input type="number" id="pc_r0" min="6" max="336"> → <input type="number" id="pc_r1" min="6" max="336"></span></label>
+      <label class="f">Khoảng cách giữa hai món trong nhóm (giờ)<input type="number" id="pc_gap" min="1" max="72"></label>
+      <label class="f">App tự chọn nhóm: tối đa mỗi món<input type="number" id="pc_ag" min="3" max="150"></label>
+      <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_dead"> Bỏ nhóm Radar chấm chết</label>
+      <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_notify"> Thông báo trên máy khi có khách hỏi</label>
+      <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_reply"> Tự trả lời bình luận hỏi mua</label>
+      <label class="f">Từ cấm, cách nhau bằng dấu phẩy<input id="pc_ban"></label>
+      <label class="f">Mẫu trả lời khách, mỗi dòng một câu ({a|b} và {giá})<textarea id="pc_rpt" style="min-height:90px;font-family:inherit"></textarea></label>
+    </div>
+    </details>
+    <details class="po-fold pb" name="po-settings" id="po_first">
+      <summary>Bình luận và up bài<small>Mẫu câu và thời gian chờ cho mọi món</small></summary>
+    <p class="mut" style="margin:var(--s1) 0 0;font-size:var(--fs-sm)">Áp cho mọi món. Mỗi dòng 1 câu, app bốc ngẫu nhiên; dùng được spintax <code>{a|b|c}</code> và <code>{giá}</code>.</p>
+    <div class="pb-row"><div class="pb-l"><b>Tự bình luận dưới bài của mình</b><span>Mỗi bài đăng thẳng được hẹn một giờ riêng trong khoảng dưới đây. Lượt đến hạn sẽ chờ nếu tài khoản đang bận.</span></div>
+      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_first"><i></i></label></div></div>
+    <div class="row" style="gap:var(--s-10px);margin-top:var(--s2)">
+      <label>Chờ từ <input type="number" id="pb_firstMin" min="5" max="119" aria-label="Chờ ít nhất bao nhiêu phút" style="width:72px"> phút</label>
+      <label>đến <input type="number" id="pb_firstMax" min="6" max="120" aria-label="Chờ tối đa bao nhiêu phút" style="width:72px"> phút sau khi bài lên</label>
+    </div>
+    <label class="f" style="margin-top:var(--s2)"><span>Câu bình luận – mỗi dòng 1 câu, app bốc ngẫu nhiên. <code>{giá}</code> tự điền giá món trong Notion (kiểu 1m8, 950k); món chưa có giá thì chỉ dùng câu không có <code>{giá}</code>. Dùng được spintax <code>{a|b}</code></span>
+      <textarea id="pb_firstT" style="min-height:120px;font-family:inherit"></textarea></label>
+    <div id="pb_firstChk" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)"></div>
+
+    <h3 style="margin:var(--s-14px) 0 0;font-size:var(--fs-lg)">⬆️ Up bài</h3>
+    <div class="pb-row"><div class="pb-l"><b>Tự up bài chưa có ai bình luận</b><span>Mỗi bài đã lên được hẹn giờ up riêng, bốc ngẫu nhiên trong khoảng dưới đây. Có người khác bình luận rồi thì thôi không up nữa.</span></div>
+      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pc_up"><i></i></label></div></div>
+    <div class="row" style="gap:var(--s-10px);margin-top:var(--s2);flex-wrap:wrap">
+      <label>Up lần đầu sau <input type="number" id="pu_d0" min="1" max="48" style="width:64px"> – <input type="number" id="pu_d1" min="1" max="48" style="width:64px"> giờ</label>
+      <label>Mỗi bài up <input type="number" id="pu_c0" min="0" max="5" style="width:56px"> – <input type="number" id="pu_c1" min="0" max="5" style="width:56px"> lần</label>
+      <label>Các lần up cách nhau <input type="number" id="pu_g0" min="2" max="72" style="width:64px"> – <input type="number" id="pu_g1" min="2" max="72" style="width:64px"> giờ</label>
+    </div>
+    <label class="f" style="margin-top:var(--s2)"><span>Câu up – ngay dưới ô bình luận đầu. Mỗi dòng 1 câu, spintax <code>{up|Up ạ|up nha}</code>, <code>{giá}</code></span>
+      <textarea id="pc_upt" style="min-height:100px;font-family:inherit"></textarea></label>
+    <div id="pu_stat" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)"></div>
+    </details>
+    <details class="po-fold pb" name="po-settings" id="po_safe">
+      <summary>Tài khoản và nhịp đăng<small>Cửa sổ Chrome, tốc độ và các tuỳ chọn nâng cao</small></summary>
+
     <div class="pb-row"><div class="pb-l"><b>Cửa sổ Chrome lúc máy đăng</b><span>Ẩn = kéo cửa sổ ra ngoài màn hình, máy vẫn đăng bình thường mà không che việc em đang làm. Muốn xem máy làm gì thì bấm 👁 Xem cửa sổ ở thẻ acc phía trên. Đăng nhập (🔑) thì cửa sổ luôn hiện</span></div>
       <div class="pb-r"><div class="chips" id="pb_win"><button data-v="an">Ẩn</button><button data-v="nho">Thu nhỏ</button><button data-v="hien">Hiện</button></div></div></div>
     <div class="pb-row"><div class="pb-l"><b>Nhịp đăng</b><span>Trung bình mỗi nhóm cách nhau bao lâu – luôn lệch ngẫu nhiên, cứ 6–12 nhóm nghỉ dài 10–25 phút</span></div>
@@ -949,25 +1013,9 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="pb-row"><div class="pb-l"><b>Kiểm tra trước mỗi lượt</b><span>Caption ít biến thể, nhóm vừa có bài của mình &lt; 2 giờ, nhịp quá nhanh, món không ảnh, gần đủ mức ngày… → <b>chỉ cảnh báo</b> (hiện trên lịch + nhật ký), vẫn đăng. Lỗi tải trang / mạng thì tự thử lại 1 lần sau 30–90 giây</span></div>
       <div class="pb-r mut" style="font-size:var(--fs-sm)">luôn bật</div></div>
     <div class="pb-est" id="pb_est"></div>
-    <div class="row" style="margin-top:var(--s-10px)"><button class="btn pri" onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
-  </div>
-  <div class="card" id="po_cfg">
-    <h2 style="margin:0">Cài đặt đăng bài</h2>
-    <div class="grid" style="margin-top:var(--s-10px);grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--s3);font-size:var(--fs-sm)">
-      <label class="f">Mức đầu: tối đa bao nhiêu nhóm / ngày cho mỗi acc<span class="mut" style="font-weight:400">tuần nào không bị Facebook cảnh báo thì tự tăng 30%</span><input type="number" id="pc_rs" min="3" max="150"></label>
-      <label class="f">Mức cao nhất được tăng tới (nhóm / ngày / acc)<input type="number" id="pc_rm" min="5" max="200"></label>
-      <label class="f">Khung giờ được chạy<span class="row" style="gap:var(--s-6px)"><input type="time" id="pc_w0" style="width:110px"> → <input type="time" id="pc_w1" style="width:110px"></span></label>
-      <label class="f">Cùng món, cùng nhóm: đăng lại sau (giờ)<span class="row" style="gap:var(--s-6px)"><input type="number" id="pc_r0" min="6" max="336"> → <input type="number" id="pc_r1" min="6" max="336"></span></label>
-      <label class="f">2 món khác nhau vào cùng 1 nhóm cách ít nhất (giờ)<input type="number" id="pc_gap" min="1" max="72"></label>
-      <label class="f">App tự chọn nhóm: tối đa mỗi món<input type="number" id="pc_ag" min="3" max="150"></label>
-      <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_dead"> Bỏ nhóm Radar chấm chết</label>
-      <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_notify"> Thông báo trên máy khi có khách hỏi</label>
-      <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_reply"> Tự trả lời bình luận hỏi mua</label>
-      <label class="f">Chữ cấm trong caption (phẩy)<input id="pc_ban"></label>
-      <label class="f">Câu trả lời khách (mỗi dòng một mẫu, dùng được {a|b} và {giá})<textarea id="pc_rpt" style="min-height:90px;font-family:inherit"></textarea></label>
+    </details>
     </div>
-    <div class="row" style="margin-top:var(--s-10px)"><button class="btn pri" onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button><span class="mut" id="pc_msg"></span></div>
-  </div>
+
   </div>
 </section>
 <section id="web" aria-label="Web LC Cues"><p class="mut">Đang đọc Kho và Drive…</p></section>
@@ -1240,7 +1288,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.5.0';
+const UI_VERSION = '5.6.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1273,7 +1321,7 @@ async function api(url, method = 'GET', body, quiet) {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { web: ['Quản trị website', 'lccues.com'], sales: ['Khách hàng', 'Theo dõi hỏi mua, báo giá và đơn hàng'], post: ['Đăng bài', 'Tự đăng, up, trả lời khách – mỗi acc một giọng'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { web: ['Quản trị website', 'lccues.com'], sales: ['Khách hàng', 'Theo dõi hỏi mua, báo giá và đơn hàng'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', 'Cái gì đang được tìm nhiều · cây Hãng → Loại → Model'], cmt: ['Bình luận', 'Khách hỏi mua dưới các bài bán – khách tiềm năng'],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', 'AI, cây sản phẩm, nhóm'] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
@@ -2210,10 +2258,7 @@ async function impGroups() { const r = await api('/api/groups/import', 'POST', {
 // ===================== v3.1 📤 ĐĂNG BÀI =====================
 let poCfgTouched = false;
 function renderPostTab(p) {
-  const summary = $('#po_controlsSummary');
-  const compact = p === 'rep' || p === 'cal';
-  if (!compact || summary.hidden || p !== poSub) $('#po_controlsDetails').open = !compact;
-  summary.hidden = !compact;
+  if (p !== poSub) $('#po_controlsDetails').open = false;
   poSub = p;
   for (const b of $$('#po_sub button')) {
     const active = b.dataset.p === p;
@@ -2223,13 +2268,14 @@ function renderPostTab(p) {
   }
   $$('#post .popane').forEach(x => x.classList.toggle('on', x.dataset.p === p));
   try { localStorage.setItem('lcr_posub', p); } catch {}
+  if (PO) postLayout.show(p);
   if (p === 'cal') pcLoad();
   if (p === 'wait') pwLoad();
   if (p === 'rep') { poReview(); poReport(); }
-  if (p === 'cust') poMy();
+  if (p === 'cust' && $('#po_activity').open) poMy();
 }
-$('#post .popane[data-p="cfg"]').addEventListener('input', () => poCfgTouched = true);
-$('#po_first').addEventListener('input', () => poCfgTouched = true);   // khung bình luận + up nằm ở Chờ lên bài
+$('#post .popane[data-p="cfg"]').addEventListener('input', postSettingsChanged);
+function postSettingsChanged() { poCfgTouched = true; $('#pc_msg').textContent = 'Chưa lưu'; }
 let PO = null, poEd = null, poLastLoad = 0, poCapAcc = 'ba', poLastBuyers = null;
 const DAYN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DAYO = [1, 2, 3, 4, 5, 6, 0];
 const POST_ST = { ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
@@ -2266,12 +2312,14 @@ async function readPost() {
   if (next.same) return;
   PO = next;
   const s = PO.settings;
-  $('#po_on').checked = s.on; $('#po_onTxt').innerHTML = s.on ? '<b class="up">Đang chạy</b> – app tự đăng, up, trả lời khách (app phải đang mở)' : 'Đang tắt – chỉ chạy khi em bấm 🚀 / 🧪';
+  $('#po_saveSettings').disabled = false;
+  $('#po_on').checked = s.on; $('#po_onTxt').innerHTML = s.on ? '<b class="up">Đang chạy</b> – app tự đăng, up, trả lời khách (app phải đang mở)' : 'Đang tắt. Mở Bài đăng → Thêm để chạy thử hoặc đăng ngay.';
   const reviewButton = $('#po_reviewBtn');
   reviewButton.hidden = !PO.reviewCount;
   reviewButton.textContent = `Đối soát lượt gửi (${PO.reviewCount || 0})`;
-  if (!['cfg', 'wait'].includes(poSub) || !poCfgTouched) poCfgFill();
-  poAccs(); poJobs(); poLists(); poRuns(); poCust();
+  if (!poCfgTouched) poCfgFill();
+  postLayout.status(PO);
+  postLayout.show(poSub);
   $('#po_conf').innerHTML = false && PO.conflicts.length ? `<div class="alert on" style="flex-direction:column;align-items:flex-start;gap:var(--s1)"><span>⚠️ Giờ em chọn bị chồng trong cùng acc (bài sau phải chờ bài trước):</span>${[...new Set(PO.conflicts.map(c => `${DAYN[c.day]} · ${accName(c.acc)}: ${c.msg}`))].map(x => `<span style="font-weight:500">• ${esc(x)}</span>`).join('')}</div>` : '';
   poBuyerBadges();
   postRenderedVersion = next.v;
@@ -2294,9 +2342,9 @@ function pbDraw() { $$('#pb_pace button').forEach(b => b.classList.toggle('on', 
   const t = $('#pb_firstT').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), ban = (PO && PO.settings.banned) || [];
   const bad = t.filter(x => ban.some(w => new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}\\p{N}])', 'iu').test(x)));
   $('#pb_firstChk').innerHTML = `${t.length} câu · ${t.filter(x => /\{gi[aá]\}/i.test(x)).length} câu có {giá}` + (bad.length ? ` · <span class="down">có chữ cấm: "${esc(bad[0])}" – câu này sẽ bị bỏ qua</span>` : '') + (t.length && !t.some(x => !/\{gi[aá]\}/i.test(x)) ? ' · <span class="down">nên có ít nhất 1 câu không có {giá} cho món chưa nhập giá</span>' : ''); }
-$$('#pb_pace button').forEach(b => b.onclick = () => { pbPace = b.dataset.v; poCfgTouched = true; pbDraw(); });
-$$('#pb_pres button').forEach(b => b.onclick = () => { pbPres = +b.dataset.v; poCfgTouched = true; pbDraw(); });
-$$('#pb_win button').forEach(b => b.onclick = () => { pbWin = b.dataset.v; poCfgTouched = true; pbDraw(); });
+$$('#pb_pace button').forEach(b => b.onclick = () => { pbPace = b.dataset.v; postSettingsChanged(); pbDraw(); });
+$$('#pb_pres button').forEach(b => b.onclick = () => { pbPres = +b.dataset.v; postSettingsChanged(); pbDraw(); });
+$$('#pb_win button').forEach(b => b.onclick = () => { pbWin = b.dataset.v; postSettingsChanged(); pbDraw(); });
 ['#pc_speed', '#pb_extra', '#pb_firstT'].forEach(k => $(k).addEventListener('input', pbDraw));
 function poCfgFill() { const s = PO.settings;
   pbPace = s.pace || 'vua'; pbPres = s.presence ?? 2; pbWin = s.winMode || 'an'; $('#pb_extra').checked = s.extraSafe; $('#pb_peak').checked = s.peakFocus !== false; $('#pb_busy').checked = s.busyOn; $('#pb_busyN').value = s.busyN; $('#pb_shuffle').checked = s.shuffle; $('#pb_img').checked = s.imgVary;
@@ -2313,7 +2361,7 @@ async function poCfgSave() {
   const firstDelay = [$('#pb_firstMin').valueAsNumber, $('#pb_firstMax').valueAsNumber];
   if (firstDelay.some(n => !Number.isInteger(n) || n < 5 || n > 120) || firstDelay[0] >= firstDelay[1]) {
     flash('Chọn khoảng chờ từ 5 đến 120 phút. Mốc đầu phải nhỏ hơn mốc cuối.');
-    $('#pb_firstMin').focus(); return;
+    $('#po_first').open = true; $('#pb_firstMin').focus(); return;
   }
   const ir = (a, b) => [$(a).valueAsNumber, $(b).valueAsNumber];
   const upDelay = ir('#pu_d0', '#pu_d1'), upCount = ir('#pu_c0', '#pu_c1'), upGap = ir('#pu_g0', '#pu_g1');
@@ -2403,27 +2451,36 @@ function poNext(j) { if (j.timeMode !== 'manual' || !j.active || !j.times.length
   for (let d = 0; d < 8; d++) for (const t of [...j.times].sort()) { const [h, m] = t.split(':').map(Number); const x = new Date(now); x.setDate(x.getDate() + d); x.setHours(h, m, 0, 0); if (x > now && j.days.includes(x.getDay())) return x; } return null; }
 /* v4.3.19: Món đang đăng chia tab theo acc */
 let poJobAcc = (() => { try { return localStorage.getItem('lcr_jobacc') || ''; } catch { return ''; } })();
-function poJobTab(a) { poJobAcc = a; try { localStorage.setItem('lcr_jobacc', a); } catch { } poJobs(); }
+function poJobTab(a) { poJobAcc = a; try { localStorage.setItem('lcr_jobacc', a); } catch { } poJobs(); $('#po_jobTabs .on')?.focus({preventScroll:true}); }
 function poJobs() {
-  if (!PO.jobs.length) { $('#po_jobs').innerHTML = '<div class="mut">Chưa có món nào. Bấm <b>+ Món mới</b> hoặc nhập từ lc-cues.</div>'; return; }
+  if (!PO.jobs.length) { $('#po_jobTabs').replaceChildren(); $('#po_jobs').innerHTML = '<p class="mut">Chưa có bài đăng. Chọn Tạo bài để bắt đầu.</p>'; postLayout.filterJobs(); return; }
   const live = j => !(j.status === 'daban' || j.saleOrderId);
   if (poJobAcc && !PO.settings.accs.some(a => a.id === poJobAcc)) poJobAcc = '';
-  const tabs = `<div class="chips" style="margin-bottom:var(--s-10px)">${[{ id: '', name: 'Tất cả' }, ...PO.settings.accs].map(a => { const list = PO.jobs.filter(j => !a.id || j.acc === a.id), on = list.filter(j => j.active && live(j)).length;
-    return `<button type="button" class="${poJobAcc === a.id ? 'on' : ''}" data-keep-text onclick="poJobTab('${a.id}')" title="${on} món đang bật / ${list.length} món">${esc(a.name)} <span class="mut" style="font-size:var(--fs-sm)">${on}/${list.length}</span></button>`; }).join('')}</div>`;
+  const tabs = [{ id: '', name: 'Tất cả' }, ...PO.settings.accs].map(a => { const list = PO.jobs.filter(j => !a.id || j.acc === a.id), on = list.filter(j => j.active && live(j)).length;
+    return `<button type="button" class="${poJobAcc === a.id ? 'on' : ''}" data-keep-text aria-pressed="${poJobAcc === a.id}" onclick="poJobTab('${a.id}')" title="${on} món đang bật / ${list.length} món">${esc(a.name)} <span class="mut" style="font-size:var(--fs-sm)">${on}/${list.length}</span></button>`; }).join('');
+  $('#po_jobTabs').innerHTML = tabs;
   const shown = PO.jobs.filter(j => !poJobAcc || j.acc === poJobAcc);
-  if (!shown.length) { $('#po_jobs').innerHTML = tabs + '<div class="mut">Acc này chưa có món nào.</div>'; return; }
-  $('#po_jobs').innerHTML = tabs + `<table><thead><tr><th></th><th>Món</th><th>Acc</th><th>Nhóm</th><th>Giờ</th><th>Kết quả</th><th></th></tr></thead><tbody>${shown.map(j => { const sold = j.status === 'daban' || j.saleOrderId;
+  if (!shown.length) { $('#po_jobs').innerHTML = '<p class="mut">Tài khoản này chưa có bài đăng.</p>'; postLayout.filterJobs(); return; }
+  $('#po_jobs').innerHTML = `<table><thead><tr><th>Bật</th><th>Món</th><th>Tài khoản</th><th>Nhóm</th><th>Lịch</th><th>Kết quả</th><th>Thao tác</th></tr></thead><tbody>${shown.map(j => { const sold = j.status === 'daban' || j.saleOrderId;
     const capDots = PO.settings.accs.map(a => { const c = j.caps[a.id]; const has = c.spins > 1 || (j.captions[a.id] || '').trim(); return `<span title="${esc(a.name)}: ${has ? c.spins.toLocaleString('vi') + ' bản' + (c.issues.length ? ' · ' + c.issues.join('; ') : '') : 'chưa có caption'}" style="display:inline-block;width:9px;height:9px;border-radius:var(--r-circle);margin-right:var(--s-3px);background:${!has ? 'var(--line)' : c.issues.length ? 'var(--warn)' : 'var(--mua)'}"></span>`; }).join('');
     const nx = poNext(j);
-    return `<tr style="${j.active && !sold ? '' : 'opacity:.55'}"><td><input type="checkbox" title="Bật/tắt" ${j.active ? 'checked' : ''} ${sold ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
-    <td style="max-width:340px"><div class="row" style="gap:var(--s2);flex-wrap:nowrap">${j.images[0] ? `<img src="/media/${j.id}/${j.images[0]}" style="width:46px;height:46px;object-fit:cover;border-radius:var(--r-sm)">` : '<div style="width:46px;height:46px;border-radius:var(--r-sm);background:var(--card2);display:grid;place-items:center" data-ui-icons>📝</div>'}
+    return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}"><td><input type="checkbox" title="Bật/tắt" aria-label="Bật đăng ${esc(j.title)}" ${j.active ? 'checked' : ''} ${sold ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
+    <td style="max-width:340px"><div class="row" style="gap:var(--s2);flex-wrap:nowrap">${j.images[0] ? `<img alt="" loading="lazy" decoding="async" src="/media/${j.id}/${j.images[0]}" style="width:46px;height:46px;object-fit:cover;border-radius:var(--r-sm)">` : '<div style="width:46px;height:46px;border-radius:var(--r-sm);background:var(--card2);display:grid;place-items:center" data-ui-icons>📝</div>'}
       <div><b>${esc(j.title || '(chưa đặt tên)')}</b> ${sold ? poTag('ĐÃ BÁN', 'mua') : ''}<div class="mut" style="font-size:var(--fs-sm)">${capDots} ${j.images.length} ảnh${j.item ? ' · ' + svgIco('package') + ' ' + esc(j.item.name) : ''}${j.note && !sold ? ' · <span class="down">' + esc(j.note) + '</span>' : ''}</div>${!sold && j.autoIssue ? `<div class="down">${esc(j.autoIssue)}</div>` : ''}${!sold && j.priceMissing ? '<div class="mut">Cần bổ sung giá bán trong kho</div>' : ''}</div></div></td>
     <td>${esc(accName(j.acc))}${j.accNow && j.accNow !== j.acc ? `<div class="down" style="font-size:var(--fs-sm)">→ đang dùng ${esc(accName(j.accNow))}</div>` : !j.accNow && !sold ? '<div class="down" style="font-size:var(--fs-sm)">không acc nào đăng được</div>' : ''}</td>
     <td>${j.groupMode === 'auto' ? svgIco('bot') + ' Tự chọn' : svgIco('clipboard-list') + ' ' + (PO.lists.filter(l => j.lists.includes(l.id)).map(l => esc(l.name)).join(', ') || '<span class="down">chưa chọn list</span>')}<div class="mut" style="font-size:var(--fs-sm)">${j.nGroups} nhóm · ${j.due} tới hạn</div></td>
     <td>${j.timeMode === 'auto' ? svgIco('bot') + ' Tự xếp' : (j.times.join(', ') || '—') + `<div class="mut" style="font-size:var(--fs-sm)">${j.days.length === 7 ? 'Mỗi ngày' : DAYO.filter(d => j.days.includes(d)).map(d => DAYN[d]).join(' ') || '—'}${nx ? ' · tới: ' + hm(nx) : ''}</div>`}</td>
     <td>${j.posts ? `${j.posts} bài đã xác nhận · <b class="${j.buyers ? 'up' : ''}">${j.buyers} bình luận hỏi mua</b><div class="mut" style="font-size:var(--fs-sm)">gần nhất ${hm(j.lastAt)}</div>` : '<span class="mut">Chưa có bài đã xác nhận</span>'}</td>
-    <td style="white-space:nowrap"><button class="ic" title="Sửa" onclick="poEdit(${j.id})">✏️</button> <button class="ic" title="Chạy thử 1 nhóm bằng acc chính: mở khung, gõ chữ, gắn ảnh, KHÔNG bấm Đăng" data-task="poNow:${j.id},true" onclick="ButtonUI.run(this, () => poNow(${j.id},true))">🧪</button> <button class="ic ok" title="Đăng ngay các nhóm tới hạn" data-task="poNow:${j.id},false" onclick="ButtonUI.run(this, () => poNow(${j.id},false))" ${sold || j.manualIssue || !j.due ? 'disabled' : ''}>🚀</button>
-      ${j.saleOrderId ? `<button class="btn" type="button" onclick="ButtonUI.run(this, () => saleRecord.view(${j.saleOrderId},this))">Xem đơn bán</button>` : `<button class="ic ${sold ? '' : 'ok'}" title="${sold ? 'Bán lại (đăng tiếp)' : j.itemId ? 'Ghi bán' : 'Đánh dấu đã bán'}" data-task="poSold:${j.id},${!sold},this" onclick="ButtonUI.run(this, () => poSold(${j.id},${!sold},this))">${sold ? '↩' : j.itemId ? 'Ghi bán' : '✓'}</button>`} <button class="ic" title="Sao chép" data-task="poCopy:${j.id}" onclick="ButtonUI.run(this, () => poCopy(${j.id}))">⧉</button> <button class="ic del" title="Xoá" data-task="poDel:${j.id}" onclick="ButtonUI.run(this, () => poDel(${j.id}))">🗑</button></td></tr>`; }).join('')}</tbody></table>`;
+    <td><div class="po-row-tools">
+      <button class="btn" title="Sửa" onclick="poEdit(${j.id})">Sửa</button>
+      ${!sold && !j.itemId ? '' : j.saleOrderId ? `<button class="btn" type="button" onclick="ButtonUI.run(this, () => saleRecord.view(${j.saleOrderId},this))">Xem đơn bán</button>` : `<button class="btn ${sold ? '' : 'ok'}" title="${sold ? 'Bán lại (đăng tiếp)' : 'Ghi bán'}" data-task="poSold:${j.id},${!sold},this" onclick="ButtonUI.run(this, () => poSold(${j.id},${!sold},this))">${sold ? 'Bán lại' : 'Ghi bán'}</button>`}
+      <button type="button" class="btn" popovertarget="po_more_${j.id}" title="Thêm thao tác cho bài đăng">Thêm</button>
+      <div popover id="po_more_${j.id}" class="po-menu" role="group" aria-label="Thao tác khác">
+        <button class="btn" title="Chạy thử 1 nhóm bằng acc chính: mở khung, gõ chữ, gắn ảnh, KHÔNG bấm Đăng" data-task="poNow:${j.id},true" onclick="ButtonUI.run(this, () => poNow(${j.id},true))">Chạy thử 1 nhóm</button> <button class="btn ok" title="Đăng ngay các nhóm tới hạn" data-task="poNow:${j.id},false" onclick="ButtonUI.run(this, () => poNow(${j.id},false))" ${sold || j.manualIssue || !j.due ? 'disabled' : ''}>Đăng ngay</button>
+        <button class="btn" title="Sao chép" data-task="poCopy:${j.id}" onclick="ButtonUI.run(this, () => poCopy(${j.id}))">Sao chép</button> <button class="btn del" title="Xoá" data-task="poDel:${j.id}" onclick="ButtonUI.run(this, () => poDel(${j.id}))">Xoá bài</button>
+      </div>
+    </div></td></tr>`; }).join('')}</tbody></table>`;
+  postLayout.filterJobs();
 }
 async function poActive(id, on) { await api('/api/post/job/active', 'POST', { id, on }); loadPost(); }
 async function poSold(id, sold, trigger) {
@@ -2476,7 +2533,7 @@ function poEdit(id, preset) {
   hint.hidden = !addedCount;
   hint.className = draft?.warnings.length ? 'warnline' : 'mut';
   hint.textContent = addedCount ? `${addedCount} caption nháp ${draft.source === 'drive' ? 'từ note Drive' : 'theo thông tin kho'} đã điền sẵn. ${draft.warnings.join(' ') || 'Em có thể chỉnh lại trước khi lưu.'}` : '';
-  $('#po_ed').style.display = ''; $('#po_edT').textContent = id ? 'Sửa: ' + (j.title || '') : 'Món mới';
+  $('#po_ed').style.display = ''; $('#po_edT').textContent = id ? 'Sửa: ' + (j.title || '') : 'Tạo bài';
   $('#pe_title').value = j.title; $('#pe_max').value = j.maxGroups || '';
   const items = item?.id === j.itemId && !PO.items.some(i => i.id === item.id) ? [...PO.items, item] : PO.items;
   $('#pe_item').innerHTML = '<option value="">— không gắn —</option>' + items.map(i => `<option value="${esc(i.id)}" ${i.id === j.itemId ? 'selected' : ''}>${esc(i.name)}${i.price ? ' · ' + formatPrice(i.price) : ''}</option>`).join('');
@@ -2485,7 +2542,7 @@ function poEdit(id, preset) {
   poCmtFill(j);
   { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_price').value = kg && j.price ? j.price : ''; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
   poResetCaptionNote(); poResetPhotoPicker(); poCapAcc = null; poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
-  $('#po_ed').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  postLayout.edit(true);
 }
 /* v4.3.13: câu bình luận đầu / up riêng cho từng món (rỗng = mẫu chung) */
 const poCmtLines = v => String(v || '').split('\n').map(t => t.trim()).filter(Boolean);
@@ -2516,7 +2573,7 @@ function poCmtPrev() {
   }
   $('#pe_cmtState').textContent = custom ? '· đang dùng câu riêng' : '· đang dùng mẫu chung';
 }
-function poEdClose() { $('#po_ed').style.display = 'none'; poEd = null; poResetCaptionNote(); poResetPhotoPicker(); }
+function poEdClose() { $('#po_ed').style.display = 'none'; poEd = null; poResetCaptionNote(); poResetPhotoPicker(); postLayout.edit(false); }
 function poItemPick() { setTimeout(() => window.poCmtPrev && poEd && poCmtPrev());
   poResetCaptionNote(); poResetPhotoPicker();
   const itemId = $('#pe_item').value;
@@ -2919,17 +2976,27 @@ async function poSave(quiet = false, active = !!poEd?.active) {
 /* ----- list nhóm ----- */
 let poOpenList = null;
 function poLists() {
-  $('#po_lists').innerHTML = PO.lists.map(l => `<div style="border:1px solid var(--line);border-radius:var(--r);margin-bottom:var(--s2)">
-    <div class="row" style="justify-content:space-between;padding:var(--s-10px) var(--s3);cursor:pointer" onclick="poOpenList=poOpenList===${l.id}?null:${l.id};poLists()"><div><b>${esc(l.name)}</b> <span class="mut">${l.n} nhóm${l.dead ? ` · <span class="down">${l.dead} nhóm Radar chấm chết</span>` : ''}${l.note ? ' · ' + esc(l.note) : ''}</span></div>
-      <div class="row" style="gap:var(--s-6px)" onclick="event.stopPropagation()"><button class="ic" title="Đổi tên" data-task="poListRename:${l.id}" onclick="ButtonUI.run(this, () => poListRename(${l.id}))">✏️</button><button class="ic del" title="Xoá list" data-task="poListDel:${l.id}" onclick="ButtonUI.run(this, () => poListDel(${l.id}))">🗑</button><span>${poOpenList === l.id ? '▴' : '▾'}</span></div></div>
-    ${poOpenList === l.id ? `<table style="margin:0 0 var(--s-6px)"><tbody>${l.groups.map(g => `<tr><td><a href="${esc(g.url)}" target="_blank">${esc(g.name || g.gid)}</a></td><td style="width:140px">${g.score == null ? '<span class="mut">Radar chưa quét</span>' : g.dead ? poTag('chết · ' + g.score, 'ban') : poTag('điểm ' + g.score, g.score >= 3 ? 'mua' : 'khac')}</td><td style="width:40px"><button class="ic del" title="Bỏ khỏi list" data-confirm="Bỏ nhóm này khỏi danh sách đăng bài?" data-task="poGroupRm:${l.id},${g.gid}" onclick="ButtonUI.run(this, () => poGroupRm(${l.id},'${g.gid}'))">✕</button></td></tr>`).join('')}</tbody></table>` : ''}</div>`).join('') || '<div class="mut">Chưa có list.</div>';
+  $('#po_lists').innerHTML = PO.lists.map(l => `<div class="po-list" data-list-row="${l.id}">
+    <div class="po-list-head">
+      <button class="po-list-toggle" type="button" aria-expanded="${poOpenList===l.id}" onclick="postLayout.toggleList(${l.id})">
+        <b data-keep-text>${esc(l.name)}</b><span class="mut" data-keep-text>${l.n} nhóm${l.dead ? ` · <span class="down">${l.dead} nhóm không hoạt động</span>` : ''}${l.note ? ' · ' + esc(l.note) : ''}</span>
+      </button>
+      ${poOpenList === l.id ? `<div class="row"><button class="btn" title="Đổi tên" data-task="poListRename:${l.id}" onclick="ButtonUI.run(this, () => poListRename(${l.id}))">Đổi tên</button><button class="btn danger" title="Xoá list" data-task="poListDel:${l.id}" onclick="ButtonUI.run(this, () => poListDel(${l.id}))">Xoá danh sách</button></div>` : ''}
+    </div>
+    ${poOpenList === l.id ? `<table style="margin:0 0 var(--s-6px)"><tbody>${l.groups.map(g => `<tr><td><a href="${esc(g.url)}" target="_blank">${esc(g.name || g.gid)}</a></td><td style="width:140px">${g.score == null ? '<span class="mut">Radar chưa quét</span>' : g.dead ? poTag('chết · ' + g.score, 'ban') : poTag('điểm ' + g.score, g.score >= 3 ? 'mua' : 'khac')}</td><td style="width:40px"><button class="ic del" title="Bỏ khỏi list" data-confirm="Bỏ nhóm này khỏi danh sách đăng bài?" data-task="poGroupRm:${l.id},${g.gid}" onclick="ButtonUI.run(this, () => poGroupRm(${l.id},'${g.gid}'))">✕</button></td></tr>`).join('')}</tbody></table>` : ''}</div>`).join('') || '<div class="mut">Chưa có danh sách nhóm.</div>';
+  postLayout.filterLists();
 }
 const poListOf = id => PO.lists.find(l => l.id === id);
 async function poListRename(id) { const l = poListOf(id); const n = prompt('Tên mới cho list', l.name); if (!n) return; await api('/api/post/list', 'POST', { id, name: n, note: l.note }); loadPost(); }
 async function poListDel(id) { const l = poListOf(id); const used = PO.jobs.filter(j => j.lists.includes(id)).length; if (!confirm(`Xoá list "${l.name}" (${l.n} nhóm)?${used ? `\n${used} món đang dùng list này sẽ mất list đó.` : ''}`)) return; await api('/api/post/list/del', 'POST', { id }); loadPost(); }
 async function poGroupRm(id, gid) { const l = poListOf(id); await api('/api/post/list', 'POST', { id, name: l.name, note: l.note, groups: l.groups.filter(g => g.gid !== gid) }); loadPost(); }
 let poImpData = null;
-function poImpOpen() { const el = $('#po_imp'); el.style.display = el.style.display === 'none' ? '' : 'none'; }
+function poImpOpen() {
+  const el = $('#po_imp'), open = el.style.display === 'none';
+  el.style.display = open ? '' : 'none';
+  $('#po_importLists').setAttribute('aria-expanded', String(open));
+  if (open) $('#pi_name').focus();
+}
 function poImpFile(f) { if (!f) return; const rd = new FileReader();
   if (/\.xlsx$/i.test(f.name)) { rd.onload = () => poImpParse({ xlsx: rd.result }); rd.readAsDataURL(f); } else { rd.onload = () => { $('#pi_txt').value = rd.result; poImpParse(); }; rd.readAsText(f); }
   if (!$('#pi_name').value) $('#pi_name').value = f.name.replace(/\.\w+$/, '').replace(/^\d+[_ -]*/, '').replace(/[-_]/g, ' '); }
@@ -2967,13 +3034,13 @@ async function refreshPostBadges(partial) {
     if (!partial) return poBuyerBadges(r.newBuyers, r.busy);
     if (r.same) return;
     PO = r;
-    poAccs(); poCust(); poBuyerBadges();
+    postLayout.status(PO); if (poSub === 'cust') poCust(); poBuyerBadges();
   } finally { badgesLoading = false; }
 }
 setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
   if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : 60000)) refreshPostBadges(false).catch(() => {}); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-  if (!poEd && !typing && !poCfgTouched && Date.now() - poLastLoad > 5000) loadPost();
+  if (!poEd && !typing && !poCfgTouched && !$('#po_jobs .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
   else if (Date.now() - poLastLoad > 8000) refreshPostBadges(true).catch(() => {}); }, 3000);
 
 // ===================== v3.2 giao diện: icon + khung Hướng dẫn =====================
@@ -3123,6 +3190,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-kygui.js"></script>
 <script src="/sales.js"></script>
 <script src="/web.js"></script>
+<script src="/post-layout.js"></script>
 <script src="/navigation.js"></script>
 <script src="/commands.js"></script>
 </body>
