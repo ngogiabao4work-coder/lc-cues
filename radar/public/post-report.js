@@ -31,6 +31,7 @@
       t.approved !== t.posts ? number.format(t.approved) + ' bài từng lên' : '',
       t.notPublished ? number.format(t.notPublished) + ' từ chối / không lên' : '',
       t.removed ? number.format(t.removed) + ' đã gỡ / link lỗi' : '',
+      t.expired ? number.format(t.expired) + ' không rõ sau 14 ngày' : '',
       t.notFound ? number.format(t.notFound) + ' không tìm thấy' : '',
       t.buyers ? number.format(t.buyers) + ' bình luận hỏi mua' : ''].filter(Boolean);
     el('po_reportMeta').textContent = meta.join(' · ');
@@ -81,14 +82,14 @@
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const legend = items => `<div class="po-legend">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
   const bands = [['posts', C_LIVE, 'Đã lên có link'], ['pending', C_WAIT, 'Chờ duyệt'],
-    ['unavailable', C_FAIL, 'Không lên / gỡ / mất link'], ['uncertain', C_OTHER, 'Cần đối soát']];
+    ['unavailable', C_FAIL, 'Không lên / gỡ / mất link'], ['uncertain', C_OTHER, 'Cần đối soát'], ['expired', 'var(--ink)', 'Không rõ']];
   const chartCounts = row => ({
-    attempts: row.attempts, posts: row.posts, pending: row.pending, uncertain: row.uncertain,
+    attempts: row.attempts, posts: row.posts, pending: row.pending, uncertain: row.uncertain, expired: row.expired || 0,
     unavailable: row.notPublished + row.removed + row.notFound
   });
   function stackedDays(r) {   // lượt gửi theo ngày: đã lên / chờ / không lên / chưa rõ
     const days = r.dayKeys;
-    const by = new Map(days.map(day => [day, { attempts: 0, posts: 0, pending: 0, unavailable: 0, uncertain: 0 }]));
+    const by = new Map(days.map(day => [day, { attempts: 0, posts: 0, pending: 0, unavailable: 0, uncertain: 0, expired: 0 }]));
     for (const row of r.byDay) {
       const bucket = by.get(row.day);
       if (!bucket) continue;
@@ -218,7 +219,7 @@
     const keys = new Set([...r.byDay, ...r.commentsByDay].map(row => row.day));
     const now = new Date(Date.now() + 7 * 3600000);
     keys.add(now.toISOString().slice(0, 10));
-    const metrics = { live: 'posts', pending: 'pending', review: 'uncertain', failed: 'notPublished', removed: 'removed', notfound: 'notFound' };
+    const metrics = { live: 'posts', pending: 'pending', review: 'uncertain', failed: 'notPublished', removed: 'removed', notfound: 'notFound', expired: 'expired' };
     return { ...r, period: selected, dayKeys: [...keys].sort(), filter: status, matched: r.total[metrics[status] || 'attempts'] };
   }
 

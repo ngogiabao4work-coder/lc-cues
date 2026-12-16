@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { norm } = require('../match');
-const { stripNum, folderNum } = require('../drive');
+const { stripNum, folderNum, typeMismatch } = require('../drive');
 const { specs, missing } = require('./validate');
 const { preferences } = require('./settings');
 const { webPrice } = require('./price');
@@ -93,6 +93,7 @@ async function inventoryRows(db, settings) {
     const calculated = sold ? null : webPrice(it.price);
     const displayPrice = sold ? null : prefs.override ?? calculated;
     const lack = sold ? [] : missing(data);
+    if (!sold && typeMismatch(it.name, data.type)) lack.push('Loại không khớp tên');
     if (!sold && !displayPrice) lack.push('Giá');
     if (!photos.length) lack.push('Ảnh');
     if (!code) lack.push('STT');
@@ -100,6 +101,10 @@ async function inventoryRows(db, settings) {
       soldAt:Date.parse(it.saleDate) || 0, prefs, names:ordered, photos, dir:f?.dir || '', clips:f?.videos || [],
       calculated, displayPrice, missing:lack };
   });
+  // 14/12 (Mít): báo khi 2 món còn hàng lấy cùng thư mục ảnh (web sẽ hiện 2 sản phẩm giống hệt ảnh)
+  const live = new Map();
+  for (const r of rows) if (!r.sold && r.dir) live.set(r.dir, [...(live.get(r.dir) || []), r]);
+  for (const rs of live.values()) if (rs.length > 1) for (const r of rs) r.missing.push('Ảnh dùng chung với ' + rs.filter(x => x !== r).map(x => '#' + (x.code || x.name)).join(', '));
   return { rows, orphan };
 }
 module.exports = { scan, matchFolders, inventoryRows };

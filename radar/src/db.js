@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   mktMinBan: 10,           // Thị trường: ẩn dòng có ít hơn N bài ĐANG BÁN (0 = hiện hết)
   mktResetAt: 0,           // Thị trường: chỉ đếm bài từ lúc này (bấm "Đặt lại về 0")
   speed: 2,                // 1 chậm nhất … 5 nhanh nhất
+  driveBackupOn:false, driveBackupDir:'', driveBackupState:null,
   maxPostsPerSource: 150,
   maxMinutesPerSource: 8,
   groupsPerRound: 10,
@@ -138,6 +139,11 @@ class DB {
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA journal_size_limit = 67108864;
+      -- 14/12 (Mít): WAL + NORMAL vẫn an toàn (mất điện chỉ mất vài giây ghi cuối, không hỏng file) nhưng bớt fsync mỗi lần quét ghi bài trên Windows;
+      -- cache 32 MB thay cho 2 MB mặc định để Kho gốc/Radar đọc lại không phải ra ổ đĩa
+      PRAGMA synchronous = NORMAL;
+      PRAGMA cache_size = -32000;
+      PRAGMA temp_store = MEMORY;
       CREATE TABLE IF NOT EXISTS posts (
         id TEXT PRIMARY KEY, link TEXT, linkHow TEXT, groupId TEXT, groupName TEXT, author TEXT,
         text TEXT, images INTEGER, thumb TEXT, capturedAt INTEGER, postedApprox INTEGER, timeText TEXT,
@@ -178,6 +184,8 @@ class DB {
       CREATE INDEX IF NOT EXISTS ix_posts_sell_time ON posts(postedApprox) WHERE intent = 'BAN' AND own = 0;`);
     // v1.8: so trùng nhanh hơn (tìm bài cùng sản phẩm trong 3 ngày) + thống kê từng tài khoản quét theo ngày
     this.db.exec('CREATE INDEX IF NOT EXISTS ix_posts_prod ON posts(product, capturedAt)');
+    // 14/12: Radar/Kho gốc lọc theo ngày bằng COALESCE(postedApprox, capturedAt) và /api/status đọc 40 dòng log mới nhất (2,5 giây/lần) → cần index để khỏi quét cả bảng
+    this.db.exec('CREATE INDEX IF NOT EXISTS ix_posts_seen ON posts(COALESCE(postedApprox, capturedAt)); CREATE INDEX IF NOT EXISTS ix_logs_t ON logs(t)');
     this.db.exec(`CREATE TABLE IF NOT EXISTS accstats (day TEXT, acc TEXT, read INTEGER DEFAULT 0, new INTEGER DEFAULT 0, mua INTEGER DEFAULT 0, ban INTEGER DEFAULT 0,
       dup INTEGER DEFAULT 0, known INTEGER DEFAULT 0, off INTEGER DEFAULT 0, min INTEGER DEFAULT 0, PRIMARY KEY(day, acc))`);
     this.db.exec(`CREATE TABLE IF NOT EXISTS cleanlog (t INTEGER, n INTEGER, why TEXT)`);
@@ -1267,7 +1275,26 @@ class DB {
     // v1.9.1: đọc 2 bước – bước 1 chỉ lấy cột nhẹ (không lấy nội dung bài nếu không tìm chữ) để lọc / đếm, bước 2 mới lấy đủ cột cho đúng trang đang xem → Kho gốc nhanh hơn
     const needText = !!(String(keywords || '').trim() || q);
     const cols = needText ? `*, ${AKEY} akey` : `id, author, intent, source, confidence, product, ${AKEY} akey`;
-    let rows = this.db.prepare(`SELECT ${cols} FROM posts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${status === 'tiemnang' || status === 'xong' ? 'statusAt' : o.sort === 'prio' ? `COALESCE(postedApprox, capturedAt) + (CASE WHEN region = 'HCM' THEN 43200000 ELSE 0 END) + (CASE WHEN COALESCE(postedApprox, capturedAt) >= ${Date.now() - 30 * 60e3} THEN 172800000 ELSE 0 END)` : 'COALESCE(postedApprox, capturedAt)'} DESC`).all(...args);   // v3.5: "Ưu tiên" = bài HCM được tính như đăng sớm hơn 12 giờ
+    let order = status === 'tiemnang' || status === 'xong' ? 'statusAt' : o.sort === 'prio' ? `COALESCE(postedApprox, capturedAt) + (CASE WHEN region = 'HCM' THEN 43200000 ELSE 0 END) + (CASE WHEN COALESCE(postedApprox, capturedAt) >= ${Date.now() - 30 * 60e3} THEN 172800000 ELSE 0 END)` : 'COALESCE(postedApprox, capturedAt)';
+    // 14/12 (Mít): không tìm chữ thì lọc Dealer/black list, đếm theo ý định và phân trang ngay trong SQLite.
+    // Trước đây tải hết mọi dòng khớp vào JS (Kho gốc = 117 nghìn dòng, 30 ngày = 44 nghìn) rồi mới lọc → /api/posts mất 1–3 giây trên máy.
+    if (!needText) return this._queryFast(o, where, args, order, s);
+    if (this.search?.ready) {
+      try {
+        const match = this.search.match(q, keywords);
+        if (match) {
+          where.push('rowid IN (SELECT rowid FROM radar_search WHERE radar_search MATCH ?)');
+          args.push(match);
+          // SQLite duyệt chỉ mục thời gian theo chiều ngược. Giữ thứ tự rowid khi cùng giờ.
+          if (order === 'COALESCE(postedApprox, capturedAt)' && (!status || status==='all' || status==='new' || status==='notrash')) order += ' DESC, rowid';
+          if (!String(keywords || '').trim()) return this._queryFast(o, where, args, order, s);
+        }
+      } catch {
+        this.search = null;
+        return this.query(o);
+      }
+    }
+    let rows = this.db.prepare(`SELECT ${cols} FROM posts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} DESC`).all(...args);   // v3.5: "Ưu tiên" = bài HCM được tính như đăng sớm hơn 12 giờ
     const dealers = this.dealerSet(s);
     const black = this.authorList('black'), manual = this.authorList('dealer');
     // v1.8.1: người TRÙNG TÊN với một Dealer nhưng khác mã (có thể là acc khác của dealer, cũng có thể là người khác trùng tên) → chỉ gắn nhãn, không tự ẩn
@@ -1291,6 +1318,29 @@ class DB {
       page = page.map(r => Object.assign(full.get(r.id) || {}, { dealer: r.dealer, dealerManual: r.dealerManual, black: r.black, review: r.review, dealerLike: r.dealerLike }));
     }
     return { total: rows.length, all, byIntent, rows: page };
+  }
+
+  _queryFast(o, where, args, order, s) {
+    const { includeDealer = false, status = 'all', limit = 300, offset = 0, review = '', pick = [] } = o;
+    const dealers = this.dealerSet(s), black = this.authorList('black'), manual = this.authorList('dealer');
+    const w = [...where], a = [...args];
+    if (!includeDealer && status !== 'tiemnang' && status !== 'xong') {
+      const hide = [...new Set([...dealers, ...black])].filter(k => k != null);
+      if (hide.length) { w.push(`(${AKEY} IS NULL OR ${AKEY} NOT IN (SELECT value FROM json_each(?)))`); a.push(JSON.stringify(hide)); }
+    }
+    const W = w.length ? 'WHERE ' + w.join(' AND ') : '';
+    const byIntent = {}; let all = 0;
+    for (const r of this.db.prepare(`SELECT intent, COUNT(*) n FROM posts ${W} GROUP BY intent`).all(...a)) { byIntent[r.intent] = r.n; all += r.n; }
+    if (review === 'only') return { total: 0, all: 0, byIntent: {}, rows: [] };   // isReview() luôn false từ v2.7 → không còn bài nào
+    const pw = [...w], pa = [...a];
+    if (pick.length) { pw.push(`intent IN (${pick.map(() => '?').join(',')})`); pa.push(...pick); }
+    const total = pick.length ? pick.reduce((n, k) => n + (byIntent[k] || 0), 0) : all;
+    if (!(limit > 0) || offset >= total) return { total, all, byIntent, rows: [] };
+    const rows = this.db.prepare(`SELECT *, ${AKEY} akey FROM posts ${pw.length ? 'WHERE ' + pw.join(' AND ') : ''} ORDER BY ${order} DESC LIMIT ? OFFSET ?`).all(...pa, limit, offset);
+    const dNames = this.dealerNames();
+    for (const r of rows) { r.dealer = dealers.has(r.akey) ? 1 : 0; r.dealerManual = manual.has(r.akey) ? 1 : 0; r.black = black.has(r.akey) ? 1 : 0; r.review = 0;
+      r.dealerLike = !r.dealer && r.author && dNames.has(String(r.author).trim()) ? 1 : 0; }
+    return { total, all, byIntent, rows };
   }
 
   /* Bài dùng để thống kê: MUA/BÁN, bỏ Dealer, black list, bài LC Cues, bài trùng, bài "Cần xem lại" */

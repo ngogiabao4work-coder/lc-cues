@@ -1,4 +1,6 @@
 'use strict';
+if (!require('./has-browser')()) return;
+
 const assert=require('node:assert/strict');
 const {test,before,after}=require('node:test');
 const {once}=require('node:events');

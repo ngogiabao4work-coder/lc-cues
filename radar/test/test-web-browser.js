@@ -1,4 +1,6 @@
 'use strict';
+if (!require('./has-browser')()) return;
+
 const fs=require('node:fs'), path=require('node:path'),os=require('node:os');
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'tmp-web-'))
 const root=path.join(temp,'drive')

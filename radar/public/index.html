@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#173E30">
+<meta name="theme-color" content="#141414">
 <title>LC Radar</title>
 <script>
 // Áp dụng trước khi vẽ trang, kể cả khi mở lại từ dấu trang.
@@ -277,6 +277,8 @@ details.help{margin-top:var(--s-10px);font-size:var(--fs-sm);color:var(--mut)}de
 details.help summary::-webkit-details-marker{display:none}
 details.help[open] summary{margin-bottom:var(--s-6px)}
 .log{font:var(--fs-sm)/var(--lh-body) ui-monospace,"Cascadia Mono",Consolas,monospace;font-variant-numeric:tabular-nums;max-height:300px;overflow:auto}
+#exitHistory summary{cursor:pointer;font-weight:600}#exitLog{margin-top:var(--s2);overflow-wrap:anywhere}
+.app-update[role=status]:not([hidden]){display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}.app-update button[hidden]{display:none}
 .log div{padding:var(--s-3px) 0;border-bottom:1px solid var(--line)}.log .alert-l{color:var(--warn);font-weight:700}.log .warn{color:var(--ban)}
 .bar{height:8px;border-radius:var(--r-xs);background:var(--banbg);overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:var(--mua)}
 .menu{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s-5px);box-shadow:0 12px 32px -8px rgba(var(--black-rgb), .25);z-index:30}
@@ -348,7 +350,13 @@ nav.more-open .navmore{display:flex}
 .navmore button{padding-left:var(--s5)}
 @media (max-width:900px){nav .mtg{margin-top:0}.navmore{flex-direction:row}.navmore button{padding-left:var(--s-10px)}}
 #densBtn{margin-left:var(--s2)}
-@media (max-width:700px){#densBtn .dl{display:none}}
+#densBtn .density-icon{display:none}
+@media (max-width:700px){
+  #densBtn .dl,#densBtn .dv{display:none}
+  #densBtn .density-icon{display:block;width:18px;height:18px}
+  #densBtn{min-height:36px;min-width:36px;justify-content:center}
+  #densBtn[aria-pressed=true] .density-icon{color:var(--acc)}
+}
 .xtag{display:none!important}
 .po-review-row{border-top:1px solid var(--line);padding:var(--s3) 0}
 #po_reviewBtn[hidden]{display:none}
@@ -479,6 +487,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/buttons.css">
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/commands.css">
+<link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
 </head>
@@ -491,7 +500,8 @@ tr.rsep:hover td{background:var(--warnbg)}
 <symbol id="i-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.74 3.03L3 8m0-5v5h5"/></symbol>
 </svg>
 <aside>
-  <div class="logo"><div class="mk">LC</div><div>LC Radar<small>Săn mua · bán gậy bi-a</small></div></div>
+  <div class="logo"><img class="lg" src="/logo-lc.svg" alt="LC Cues" width="240" height="185"><div>LC Radar<small>Săn mua · bán gậy bi-a</small></div><button type="button" class="themeBtn" id="themeBtn" aria-label="Đổi nền sáng / tối" title="Đổi nền sáng / tối"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
+<script>document.getElementById('themeBtn').addEventListener('click',()=>appTheme.set(document.documentElement.dataset.theme==='dark'?'light':'dark'));</script>
   <nav id="nav">
     <div class="grp">Bán hàng</div>
     <button data-t="sales"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span>Khách hàng</button>
@@ -515,12 +525,12 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="sidefoot">
     <span class="pill" id="pill">Đang nghỉ</span>
     <div class="qa"><button class="go" id="qStart" data-task="scan-start" title="Bắt đầu quét"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Quét</button><button class="st" id="qStop" data-task="scan-stop" title="Dừng quét"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-square"/></svg>Dừng</button></div>
-    <button class="quit danger" id="qQuit" title="Dừng quét, đóng trình duyệt và tắt hẳn app"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Tắt app</button>
+    <button class="quit danger" id="qQuit" title="Chờ xong các phiên đã nhận rồi tắt Radar"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Tắt app</button>
   </div>
 </aside>
 <main>
-<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="cmdkBtn" type="button" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" title="Bảng lệnh · Tìm món, mở trang hoặc chạy lệnh (Ctrl + K)">Lệnh <kbd>Ctrl K</kbd></button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
-<div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span></div>
+<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="cmdkBtn" type="button" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" title="Bảng lệnh · Tìm món, mở trang hoặc chạy lệnh (Ctrl + K)">Lệnh <kbd>Ctrl K</kbd></button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
+<div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span> <button type="button" class="btn" id="exitUpgrade" hidden>Khởi động lại để cập nhật</button></div>
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
 
 <!-- ĐIỀU KHIỂN -->
@@ -543,6 +553,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="card">
     <h2>Cấu hình quét</h2>
+    <div class="mut" id="ctl_backup"></div>
     <div class="mut" id="ctl_lag" style="font-size:var(--fs-sm)">Độ trễ server · đang đo</div>
     <h3 style="margin-top:0">Tài khoản quét <span class="mut">(bấm <svg class="ico" aria-hidden="true" focusable="false"><use href="#i-play"/></svg> Bắt đầu quét → mọi tài khoản đang bật chạy cùng lúc)</span></h3>
     <div style="overflow:auto"><table><thead><tr><th>Bật</th><th>Tên</th><th>Nguồn quét</th><th>Tốc độ</th><th>Tình trạng</th><th></th></tr></thead><tbody id="accBody"></tbody></table></div>
@@ -580,6 +591,12 @@ tr.rsep:hover td{background:var(--warnbg)}
     <h3>Toàn bộ kho</h3>
     <div class="grid" id="tot"></div>
   </div>
+  <details class="card" id="exitHistory">
+    <summary>Nhật ký bật/tắt Radar</summary>
+    <p class="mut">Tối đa 60 sự kiện trong 7 ngày gần nhất. Nguồn yêu cầu giúp kiểm tra thao tác, không xác định người bấm.</p>
+    <button class="btn" type="button" id="exitRefresh">Làm mới</button>
+    <div class="log" id="exitLog" role="status"></div>
+  </details>
   <div class="card"><h2>Nhật ký</h2><div class="log" id="log"></div></div>
 </section>
 
@@ -903,7 +920,7 @@ tr.rsep:hover td{background:var(--warnbg)}
           <label>Trạng thái <select id="po_repStatus">
             <option value="">Tất cả</option><option value="live">Đã lên bài</option><option value="pending">Chờ duyệt</option>
             <option value="review">Cần đối soát</option><option value="failed">Từ chối / Không lên</option>
-            <option value="removed">Đã gỡ / Link không mở được</option><option value="notfound">Không tìm thấy</option>
+            <option value="removed">Đã gỡ / Link không mở được</option><option value="notfound">Không tìm thấy</option><option value="expired">Không rõ sau 14 ngày</option>
           </select></label>
           <button type="button" class="btn" id="po_reportShowCharts">Xem biểu đồ</button>
         </div>
@@ -1209,6 +1226,14 @@ tr.rsep:hover td{background:var(--warnbg)}
     <p class="mut" style="margin:var(--s-6px) 0 0">Thấp (0,3–0,5) = gộp mạnh tay, bài đăng lại có sửa vài chữ cũng bị gộp. Cao (0,8–1) = chỉ gộp bài gần y hệt → dễ thấy bài lặp lại (bản 1.8 từng bị vì để 1). Người khác nhau: luôn tự gộp khi giống ≥ 80%. Đề xuất: 0,6.</p>
   </div>
   <div class="card">
+    <h2>Sao lưu hằng tuần</h2>
+    <div class="row">
+      <label class="f">Chép bản sao lên Drive<select id="s_driveBackupOn"><option value="false">Tắt</option><option value="true">Bật</option></select></label>
+      <label class="f" style="flex:1">Thư mục Drive riêng tư trên máy<input type="text" id="s_driveBackupDir" placeholder="G:\My Drive\LC-Radar-backup"></label>
+    </div>
+    <p class="mut">Khi bật, Radar chép bản sao mới nhất, sau đó mỗi tuần một lần và giữ 2 bản. Tệp chứa dữ liệu khách và cấu hình đăng nhập. Chọn thư mục chỉ mình em truy cập được.</p>
+  </div>
+  <div class="card">
     <h2>Chung</h2>
     <div class="row">
       <label class="f">Tên tài khoản của em (bỏ khỏi thống kê), cách nhau dấu phẩy<input id="s_ownAuthors" style="width:420px"></label>
@@ -1288,7 +1313,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.6.0';
+const UI_VERSION = '5.6.2';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1400,9 +1425,6 @@ function drawAccStatus(list) {
 }
 $('#bStop').onclick = ButtonUI.action(() => api('/api/scan/stop', 'POST').then(tick));
 $('#qStart').onclick = () => $('#bStart').click(); $('#qStop').onclick = () => $('#bStop').click();
-$('#qQuit').onclick = ButtonUI.action(async () => { if (!confirm('Tắt hẳn LC Radar? (dừng quét, đóng các cửa sổ Facebook)')) return;
-  await api('/api/quit', 'POST').catch(() => { });
-  document.body.innerHTML = '<div style="padding:calc(var(--s1) * 15);font-size:var(--fs-lg);text-align:center">LC Radar đã tắt. Bấm icon <b>LC Radar</b> để mở lại.</div>'; });
 $('#bSnap').onclick = ButtonUI.action(async () => { const r = await api('/api/debug/snapshot', 'POST'); alert('Đã lưu: ' + r.file + '\n' + JSON.stringify(r.counts) + '\n\nGửi file này cho chị để chị sửa bộ đọc.'); });
 const stat = (n, l) => `<div class="stat"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`;
 const ctlDateTime = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Bangkok' });
@@ -1468,6 +1490,10 @@ async function tick() {
   const sc = s.scanner;
   $('#verAlert').classList.toggle('on', s.version !== UI_VERSION);
   window.pwSaleStatus?.(s);
+  const bk = s.settings?.driveBackupState;
+  $('#ctl_backup').textContent = 'Sao lưu Drive · ' + (!s.settings?.driveBackupOn ? 'Đang tắt' :
+    (bk?.at ? 'Lần chép gần nhất ' + new Date(bk.at).toLocaleString('vi-VN') : 'Đang chờ bản sao đầu tiên') +
+    (bk?.error ? ' · Chép thất bại, kiểm tra thư mục Drive' : ''));
   $('#ctl_lag').textContent = s.lag?.p99 ? 'Độ trễ server 5 phút · p99 ' + s.lag.p99 + ' ms · cao nhất ' + s.lag.max + ' ms' : 'Độ trễ server · đang đo';
   if (!accDrawn && s.settings.accounts) drawAccRows(s.settings.accounts);
   if (tab === 'ctl') loadScores();
@@ -1492,37 +1518,6 @@ async function tick() {
 }
 // v3.7.2: cửa sổ bị ẩn / thu nhỏ thì nghỉ làm mới; mở lại là cập nhật ngay
 setInterval(() => { if (!document.hidden && !statusPending) tick(); }, 2500); tick();
-// v4.3.34: app vừa khởi động lại bản mới → trang tự tải lại (đang gõ dở thì hiện nút, không mất chữ)
-(() => {
-  let boot = 0, bar = null;
-  const show = (t, click) => {
-    const tag = click ? 'button' : 'div';
-    if (bar?.localName !== tag) {
-      bar?.remove();
-      bar = document.createElement(tag);
-      bar.className = click ? 'app-update btn pri' : 'app-update';
-      if (click) bar.type = 'button';
-      else bar.setAttribute('role', 'status');
-      document.body.appendChild(bar);
-    }
-    bar.hidden = !t;
-    if (bar.textContent !== t) bar.textContent = t;
-    bar.onclick = click || null;
-  };
-  async function check() {
-    try {
-      const v = await (await fetch('/api/app/version', { cache: 'no-store' })).json();
-      if (boot && v.boot !== boot) {
-        const typing = document.activeElement && document.activeElement.matches('input,textarea,select,[contenteditable]');
-        if (typing) { show('Đã lên bản ' + v.version + ' – bấm để tải lại trang', () => location.reload()); return; }
-        show('Đã lên bản ' + v.version + ' – đang tải lại…'); setTimeout(() => location.reload(), 400); return;
-      }
-      boot = v.boot;
-      show(v.restarting === 'cho' ? 'Có bản mới – app tự khởi động lại khi máy đăng xong phiên đang chạy' : v.restarting ? 'Đang khởi động lại để cập nhật…' : '');
-    } catch { if (boot) show('App đang khởi động lại… trang sẽ tự tải lại'); }
-  }
-  setInterval(check, 4000); check();
-})();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   tick(); agoTick();
@@ -1831,7 +1826,7 @@ function navMoreSet(open, save) {
   navMoreSet(o || ['who', 'tools', 'raw'].includes(tab)); b.onclick = () => navMoreSet(!$('#nav').classList.contains('more-open'), true); } }
 function densSet(on, save) {
   document.body.classList.toggle('dense', !!on); const b = $('#densBtn');
-  if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); const v = b.querySelector('.dv'); if (v) v.textContent = on ? 'gọn' : 'thoáng'; }
+  if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Bảng gọn. Đổi sang bảng thoáng' : 'Bảng thoáng. Đổi sang bảng gọn'); const v = b.querySelector('.dv'); if (v) v.textContent = on ? 'gọn' : 'thoáng'; }
   if (save) try { localStorage.setItem('lcr_dense', on ? '1' : '0'); } catch { }
 }
 { let d = false; try { d = localStorage.getItem('lcr_dense') === '1'; } catch { } densSet(d); const b = $('#densBtn'); if (b) b.onclick = () => densSet(!document.body.classList.contains('dense'), true); }
@@ -2173,10 +2168,10 @@ $('#aiTest').onclick = ButtonUI.action(async () => {
 });
 
 // ===== CÀI ĐẶT =====
-const SET = ['ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'commentBg', 'commentAcc', 'commentPerHour', 'commentDays', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
+const SET = ['driveBackupOn','driveBackupDir','ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'commentBg', 'commentAcc', 'commentPerHour', 'commentDays', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
 async function loadSet() {
   const s = await api('/api/settings');
-  SET.forEach(k => $('#s_' + k).value = Array.isArray(s[k]) ? s[k].join(', ') : String(s[k]));
+  SET.forEach(k => $('#s_' + k).value = Array.isArray(s[k]) ? s[k].join(', ') : String(s[k] ?? (k==='driveBackupOn'?'false':'')));
   $('#dupv').textContent = Math.round(Number(s.dupThreshold || 0.6) * 100) + '%';
   TX = await api('/api/dict'); TXM = await api('/api/taxonomy/meta'); $('#dict').value = JSON.stringify(TX, null, 1); drawTx();
   const g = await api('/api/groups'); $('#gCnt').textContent = g.length + ' nhóm';
@@ -2278,7 +2273,7 @@ $('#post .popane[data-p="cfg"]').addEventListener('input', postSettingsChanged);
 function postSettingsChanged() { poCfgTouched = true; $('#pc_msg').textContent = 'Chưa lưu'; }
 let PO = null, poEd = null, poLastLoad = 0, poCapAcc = 'ba', poLastBuyers = null;
 const DAYN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DAYO = [1, 2, 3, 4, 5, 6, 0];
-const POST_ST = { ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
+const POST_ST = { het_han: ['Không rõ', 'khac'], ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
   tu_choi: ['Bị từ chối', 'ban'], khong_len: ['Không lên bài', 'ban'], da_go: ['Đã gỡ', 'khac'], mat: ['Link không mở được', 'khac'], khong_thay: ['Không tìm thấy', 'khac'],
   loi: ['Lỗi', 'ban'], chua_vao: ['Chưa vào nhóm', 'ban'], bo: ['Bỏ qua', 'khac'], dung: ['Đã dừng', 'khac'], chan: ['FB chặn', 'ban'], thu: ['Chạy thử', 'hoi'] };
 const RUN_ST = { cho: 'Đang chờ', dang: 'Đang đăng', xong: 'Xong', bo: 'Bỏ', loi: 'Lỗi', chan: 'FB cảnh báo', dung: 'Dừng', lo: 'Lỡ giờ' };
@@ -3191,6 +3186,7 @@ document.addEventListener('keydown', e => {
 <script src="/sales.js"></script>
 <script src="/web.js"></script>
 <script src="/post-layout.js"></script>
+<script src="/app-exit.js"></script>
 <script src="/navigation.js"></script>
 <script src="/commands.js"></script>
 </body>

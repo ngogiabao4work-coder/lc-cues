@@ -74,8 +74,8 @@ ok('lưu khách: chuyển khỏi mục chưa xem', db.commentQuery({ kind: 'THO'
 // 5. đọc bình luận từ trang (Chrome thật, trang giả lập)
 (async () => {
   let pw; try { pw = require(process.env.PW_PATH || 'playwright-core'); } catch { pw = null; }
-  if (pw) {
-    const b = await pw.chromium.launch(); const page = await b.newPage();
+  if (pw && require('./has-browser')()) {
+    const b = await pw.chromium.launch({executablePath:process.env.LCR_CHROME}); const page = await b.newPage();
     await page.setContent(`<div role="main"><div role="article"><div dir="auto">Bài gốc: pass ngọn revo 12.4</div>
       <div role="article" aria-label="Bình luận của Nguyễn Văn An cách đây 2 giờ"><a href="https://www.facebook.com/user/12345/">Nguyễn Văn An</a><div dir="auto">Còn không bạn ơi</div><a href="#">2 giờ</a></div>
       <div role="article" aria-label="Bình luận của Trần Thợ Bida cách đây 1 giờ"><a href="https://www.facebook.com/tran.tho/">Trần Thợ Bida</a><div dir="auto">Bên em nhận làm tẩy, ib em</div><a href="#">1 giờ</a></div>

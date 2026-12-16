@@ -72,6 +72,9 @@ test('Quét cả thư mục phẳng, nối itemdir, nhận cây mồ côi và Đ
 test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, không lộ dữ liệu, băm ổn định', async t => {
   const {settings,insert,generate,db} = await fixture(t);
   for (let n=2; n<=21; n++) await insert(n,'Kho/Ngọn/'+n+' B');
+  for (const [key,type,name] of [['2','Ngọn','Ngọn Uni-loc'],['3','Bao','Bao'],['4','Phá','Phá'],['5','Chuôi','Chuôi uniloc']]) {
+    db.db.prepare('UPDATE items SET name=?,webSpec=? WHERE id=?').run(name,JSON.stringify({type}),key);
+  }
   await insert(22,'Đã Bán/Chuôi/022 B');
   await insert(23,'Kho/Chuôi/023 B','Đã bán');
   db.db.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify({brand:'X<Y',buyer:sale.buyer,cost:2345678}),id);
@@ -81,8 +84,11 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.equal(out.count,21); assert.equal(out.sold,2);
   const json = JSON.parse(await fs.readFile(file('catalog.json')));
   const p = json.products.find(x=>x.code==='001');
+  for (const [code,joint] of [['002','Uni-loc'],['003',''],['004',''],['005','Uni-loc']]) {
+    assert.equal(json.products.find(row=>row.code===code).joint,joint);
+  }
   assert.equal(p.displayPrice,3550000);
-  assert.equal(p.joint,'');
+  assert.equal(p.joint,'Radial');
   assert.deepEqual(Object.keys(p).sort(),'code status name type brand joint condition conditionNote tipMm tip material size spa full displayPrice updatedAt photos videos'.split(' ').sort());
   assert.equal(p.videos[0].driveId,'abcd1234xyz');
   assert.deepEqual(Object.keys(json.sold[0]).sort(),'code name type brand condition photos'.split(' ').sort());
@@ -267,7 +273,7 @@ test('Không bỏ qua lượt tự đăng lại sau lỗi Hostinger hoặc tạo
     } finally {web.stop();}
   }
   assert.equal((await cycle()).error,true);
-  assert.equal((await cycle()).message,'Đã đăng lên lccues.com');
+  assert.match((await cycle()).message,/^Đã đăng lên lccues\.com · \d+\.\d giây$/);
   assert.equal((await cycle()).message,'Nội dung không đổi');
   assert.equal(attempts,2);
   const status=await web.routes['POST /api/web/build']();
@@ -314,7 +320,8 @@ test('Cấu hình cũ, giao diện kem và GA4 phải có công tắc cùng mã 
 });
 
 test('Tiêu đề SEO được mã hóa, sitemap chỉ có cây đang bán và giữ riêng tư hóa đơn',async t=>{
-  const {settings,insert,generate}=await fixture(t);
+  const {settings,insert,generate,db}=await fixture(t);
+  db.db.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify({...specs,updatedAt:Date.UTC(2026,11,15)}),id);
   await insert(2,'Đã Bán/Chuôi/002 B');
   await insert(3,'Kho/Chuôi/003 C');
   settings.set('item:3',{hidden:true});
@@ -334,7 +341,20 @@ test('Tiêu đề SEO được mã hóa, sitemap chỉ có cây đang bán và g
   assert.doesNotMatch(JSON.stringify(site),/Lời riêng/);
   const map=await read('sitemap.xml');
   assert.match(map,/lccues\.com\/p\/001\//);
-  assert.doesNotMatch(map,/002|003/);
+  assert.doesNotMatch(map,/\/p\/00[23]\//);
+  assert.equal(map.match(/<lastmod>2026-12-15T00:00:00.000Z<\/lastmod>/g).length,2);
+  const parse = html=>JSON.parse(html.match(/application\/ld\+json">(.+?)<\/script>/)[1]);
+  const stock = parse(await read('p/001/index.html')), sold = parse(await read('p/002/index.html'));
+  assert.equal(stock['@type'],'Product');
+  assert.equal(stock.offers.priceCurrency,'VND');
+  assert.equal(stock.offers.price,3550000);
+  assert.match(stock.offers.availability,/InStock$/);
+  assert.match(sold.offers.availability,/SoldOut$/);
+  assert.equal(Object.hasOwn(sold.offers,'price'),false);
+  const hostile = require('../src/web/build').productPage({code:'001',name:'</script><script>x</script>'});
+  assert.equal(parse(hostile).name,'</script><script>x</script>');
+  assert.equal((await fs.readFile(path.join(out.dir,'favicon.ico'))).readUint16LE(2),1);
+  for (const header of ['X-Frame-Options','X-Content-Type-Options','Referrer-Policy','Permissions-Policy']) assert.ok((await read('.htaccess')).includes(header));
   assert.match(await read('robots.txt'),/Sitemap: https:\/\/lccues.com\/sitemap.xml/);
 });
 
@@ -349,4 +369,68 @@ test('Ảnh quản trị thu nhỏ dùng lại bộ nhớ và nhận tệp thay 
   assert.notDeepEqual(c,a);
   const meta=await sharp(c).metadata();
   assert.equal(meta.height,224);assert.equal(meta.format,'webp');
+});
+
+test('Cảnh báo Loại trên bảng Thiếu và báo cáo Drive, giữ nguyên dữ liệu Kho',async t=>{
+  const {db,rows}=await fixture(t);
+  const {typeMismatch,report} = require('../src/drive');
+  for (const tag of ['Chuôi','Ngọn','Phá','Nhảy','Bao']) {
+    assert.equal(typeMismatch(tag+' thử','Nguyên bộ'),true);
+    assert.equal(typeMismatch(tag+' thử',tag),false);
+  }
+  assert.equal(typeMismatch('Mẫu có chuôi','Nguyên bộ'),false);
+  assert.equal(typeMismatch('Chuôi phá thử','Phá'),false);
+  db.db.prepare("UPDATE items SET name='Chuôi thử',webSpec=? WHERE id=?").run(JSON.stringify({type:'Nguyên bộ'}),id);
+  const result=(await rows()).rows[0];
+  assert.ok(result.missing.includes('Loại không khớp tên'));
+  assert.equal(result.specs.type,'Nguyên bộ');
+  const warn=report(db.db.prepare('SELECT * FROM items').all(),[],new Map()).warns;
+  assert.ok(warn.some(w=>w.kind==='type'));
+});
+test('Video ở Kho, cảnh báo khi thiếu FFmpeg, bỏ file ẩn và đã bán, ưu tiên cây mới trong giới hạn',async t=>{
+  const {driveRoot,dataDir,db,settings,rows,inventory,insert}=await fixture(t);
+  await insert(2,'Kho/Chuôi/002 B');
+  await insert(3,'Đã Bán/Chuôi/003 C');
+  for (const row of (await rows()).rows) {
+    await fs.writeFile(path.join(driveRoot,row.dir,'clip.mp4'),'example');
+    await fs.writeFile(path.join(driveRoot,row.dir,'hidden.mov'),'example');
+    settings.set('item:'+row.id,{excluded:['hidden.mov']});
+  }
+  const web = createWeb({db,inventory,dataDir,findEncoder:async()=>''});
+  assert.equal((await web.routes['GET /api/web/overview']()).needsEncoder,true);
+  assert.equal((await web.routes['GET /api/web/video-count']()).count,2);
+  const source = (await rows()).rows;
+  const calls=[];
+  const encode = async (file,cache)=>{
+    calls.push(file);
+    await fs.mkdir(cache,{recursive:true});
+    const video = calls.length+'.mp4',poster=calls.length+'.jpg';
+    await fs.writeFile(path.join(cache,video),'video');
+    await fs.writeFile(path.join(cache,poster),'cover');
+    return {video,poster};
+  };
+  source.find(row=>row.code==='001').updatedAt = Date.now();
+  const out = await build({dataDir,config:settings.config(),rows:source,encode,videoLimit:12});
+  assert.deepEqual(calls.map(file=>path.basename(file)),['clip.mp4','clip.mp4']);
+  assert.deepEqual(out.omittedVideos,['002']);
+  const cat=JSON.parse(await fs.readFile(path.join(out.dir,'catalog.json'),'utf8'));
+  assert.equal(cat.products.find(p=>p.code==='001').videos.length,1);
+  assert.equal(cat.products.find(p=>p.code==='002').videos.length,0);
+  assert.equal(cat.sold[0].videos,undefined);
+  assert.equal((await fs.readdir(path.join(out.dir,'v'))).length,2);
+});
+test('prepareVideo giới hạn thời lượng, lưu lại kết quả và chặn đường dẫn ngoài Drive',async t=>{
+  const {driveRoot,dataDir}=await fixture(t);
+  const {prepareVideo}=require('../src/web/video');
+  const file=path.join(driveRoot,'a.mov'),cache=path.join(dataDir,'clips');
+  await fs.writeFile(file,'video');
+  const calls=[];
+  const run=async(bin,args)=>{calls.push(args); await fs.writeFile(args.at(-1),'output');};
+  assert.equal(await prepareVideo(file,cache,path.join(driveRoot,'Kho'),{run}),null);
+  assert.equal(await prepareVideo(file,cache,driveRoot,{run,find:async()=>''}),null);
+  const first=await prepareVideo(file,cache,driveRoot,{run,find:async()=>'ffmpeg'});
+  assert.match(first.video,/720.mp4$/);
+  assert.deepEqual(await prepareVideo(file,cache,driveRoot,{run}),first);
+  assert.equal(calls.length,2);
+  assert.ok(calls[0].includes('45') && calls[0].includes('-map_metadata'));
 });
