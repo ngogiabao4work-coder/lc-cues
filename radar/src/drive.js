@@ -150,6 +150,10 @@ function report(items, folders, links) {
     if (!nSold && f && f.where === 'kho' && !f.photos.length) warns.push({ kind: 'nophoto', itemId: it.id, dir: f.dir, text: `"${nm}": thư mục chưa có ảnh JPG${f.heic ? ` (có ${f.heic} ảnh HEIC – xuất sang JPG giúp chị)` : ' (hoặc Drive chưa tải ảnh về máy)'}` });
     if (l.lost) warns.push({ kind: 'lost', itemId: it.id, text: `"${nm}": thư mục em chọn trước đây không còn (đổi tên / chuyển?) → chọn lại` });
   }
+  // 14/12 (Mít): 2 món CÒN HÀNG cùng 1 thư mục → bài đăng và web hiện cùng bộ ảnh cho 2 món khác giá
+  const liveByDir = new Map();
+  for (const r of rows) if (!r.sold && r.dir) liveByDir.set(r.dir, [...(liveByDir.get(r.dir) || []), r]);
+  for (const [dir, rs] of liveByDir) if (rs.length > 1) warns.push({ kind: 'sharedlive', itemId: rs[0].id, dir, text: `${rs.map(r => `"${r.name}"`).join(' và ')} cùng còn hàng nhưng dùng chung thư mục "${dir.split('/').pop()}" → web và bài đăng hiện cùng ảnh. Tách ảnh ra thư mục riêng, hoặc xoá món nhập trùng (Chờ lên bài → Xoá món → Nhập nhầm / trùng)` });
   const orphans = folders.filter(f => f.where === 'kho' && !usedDirs.has(f.dir));
   for (const f of orphans) warns.push({ kind: 'orphan', dir: f.dir, text: `Thư mục "${f.name}" (${f.catName}) trong Kho chưa có món nào trên Notion → thêm vào Notion` });
   return { rows, warns, orphans };

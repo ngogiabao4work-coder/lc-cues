@@ -6,16 +6,23 @@ const { prepareImage } = require('../catalog/images');
 const { specs, clean, videoId } = require('./validate');
 const { siteConfig, preferences } = require('./settings');
 const { webPrice } = require('./price');
+const { prepareVideo, VIDEO } = require('./video');
 const template = path.join(__dirname,'template');
 const base = 'https://lccues.com';
 const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function publicItem(row, photos) {
+// Quy ước của Long: chuôi, ngọn không ghi ren là Radial; món Uni-loc có ghi trong tên.
+function defaultJoint(type, name) {
+  const t = String(type || '').toLowerCase();
+  if (!/chuôi|ngọn|chuoi|ngon/.test(t)) return '';
+  return /uni-?loc/i.test(String(name || '')) ? 'Uni-loc' : 'Radial';
+}
+function publicItem(row, photos, clips = []) {
   const {code, sold} = row, p = specs(row.specs), prefs = preferences(row.prefs);
   const common = {code, name:clean(row.name), type:p.type, brand:p.brand, condition:p.condition, photos};
   if (sold) return common;
-  return { ...common, status:'ban', joint:p.joint, conditionNote:p.conditionNote, tipMm:p.tipMm, tip:p.tip,
+  return { ...common, status:'ban', joint:p.joint || defaultJoint(p.type, row.name), conditionNote:p.conditionNote, tipMm:p.tipMm, tip:p.tip,
     material:p.material, size:p.size, spa:p.spa, full:!!p.full, displayPrice:prefs.override ?? webPrice(row.price),
-    updatedAt:Number.isSafeInteger(row.updatedAt) ? row.updatedAt : 0, videos:prefs.videos.map(driveId => ({driveId:videoId(driveId)})) };
+    updatedAt:Number.isSafeInteger(row.updatedAt) ? row.updatedAt : 0, videos:[...clips, ...prefs.videos.map(driveId => ({driveId:videoId(driveId)}))] };
 }
 function productPage(p) {
   const url = base + '/p/' + p.code + '/', title = escape(p.name) + ' · LC Cues';
@@ -70,7 +77,7 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = [], pu
       throw Error('Dừng xuất web vì có dữ liệu nội bộ trong nội dung công khai');
     }
   }
-  const skipped = [], files = new Set();
+  const skipped = [], files = new Set(), clipFiles = new Set(), vcache = path.join(dataDir,'web-video');
   guard(site);
   const sorted = [...rows].sort((a,b) => b.soldAt - a.soldAt || a.code.localeCompare(b.code));
   for (const row of sorted) {
@@ -86,9 +93,17 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = [], pu
       photos.push({thumb:'/img/'+names.thumb, src:'/img/'+names.src});
     }
     if (!photos.length) continue;
-    const p = publicItem(row,photos);
+    // 14/12 (Mít): video trong thư mục cây → mp4 720p đăng cùng web (tối đa 2 video/cây, cây đã bán thì bỏ)
+    const clips = [];
+    if (!row.sold) for (const file of (row.clips || []).filter(n => VIDEO.test(n) && !/[\\/:]/.test(n) && !row.prefs.excluded.includes(n)).slice(0, 2)) {
+      const v = await prepareVideo(path.join(root,row.dir,file), vcache, root, {ffmpeg:config.ffmpeg});
+      if (!v) continue;
+      clipFiles.add(v.video); clipFiles.add(v.poster);
+      clips.push({src:'/v/'+v.video, poster:'/v/'+v.poster});
+    }
+    const p = publicItem(row,photos,clips);
     // Chỉ miễn kiểm tra trùng số cho giá đã tính lại, mã băm ảnh và mốc thời gian.
-    guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined});
+    guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)});
     if (p.displayPrice && row.prefs.override && costs.includes(row.prefs.override) && p.displayPrice !== webPrice(row.price)) throw Error('Giá gõ đè trùng số nội bộ, kiểm tra cây ' + row.code);
     if (p.displayPrice && p.displayPrice === row.price) throw Error('Giá web trùng giá Kho ở cây ' + row.code);
     catalog[row.sold ? 'sold' : 'products'].push(p);
@@ -114,6 +129,7 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = [], pu
     await fs.mkdir(dest('img'));
     await fs.mkdir(dest('assets','og'));
     for (const name of files) await fs.copyFile(path.join(cache,name), dest('img',name));
+    if (clipFiles.size) { await fs.mkdir(dest('v')); for (const name of clipFiles) await fs.copyFile(path.join(vcache,name), dest('v',name)); }
     for (const p of [...catalog.products,...catalog.sold]) {
       await fs.mkdir(dest('p',p.code),{recursive:true});
       await fs.writeFile(dest('p',p.code,'index.html'), productPage(p));

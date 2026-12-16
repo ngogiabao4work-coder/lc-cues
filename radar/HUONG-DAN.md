@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.6.2 – Khởi động, kiểm tra kho và vận hành
+
+- Nếu khởi động ẩn thất bại, Radar hiện thông báo và ghi nguyên nhân vào `data\loi-khoi-dong.txt`. Chạy `Chay-LC-Radar.bat` để xem chi tiết.
+- Chuôi và ngọn chưa ghi ren mặc định là Radial. Tên có Uni-loc hoặc Uniloc sẽ dùng Uni-loc.
+
+## v5.6.1 – Chờ đăng xong rồi tắt
+
+- Bấm **Tắt app** và xác nhận. Radar chờ hết phiên và hàng đợi đã nhận, kể cả khi cập nhật. Trong lúc chờ, Radar tạm ngừng nhận việc mới. Bấm **Huỷ yêu cầu** để tiếp tục nhận việc.
+- Vào **Điều khiển → Nhật ký bật/tắt Radar** để xem giờ, nguồn lệnh và diễn biến trong 7 ngày gần nhất. Mở Radar lần hai sẽ mở lại giao diện đang chạy.
+- Để chạy ẩn, trỏ shortcut tới `wscript.exe "…\radar\Chay-an.vbs"` và dùng nút **Tắt app**. Nếu mở bằng `Chay-LC-Radar.bat`, giữ cửa sổ lệnh mở để xem lỗi. Nếu đóng cửa sổ đó, ép dừng tiến trình hoặc tắt máy, Windows có thể ngắt phiên trước khi Radar kịp chờ hoặc ghi log.
+
 ## v5.6.0 – Đăng bài gọn hơn
 
 - Lịch đăng có tiến độ hôm nay, bộ lọc tài khoản và Tạo lịch. Mở Tài khoản để xem phiên đang chạy hoặc dừng một phiên.

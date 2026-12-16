@@ -72,6 +72,9 @@ test('Quét cả thư mục phẳng, nối itemdir, nhận cây mồ côi và Đ
 test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, không lộ dữ liệu, băm ổn định', async t => {
   const {settings,insert,generate,db} = await fixture(t);
   for (let n=2; n<=21; n++) await insert(n,'Kho/Ngọn/'+n+' B');
+  for (const [key,type,name] of [['2','Ngọn','Ngọn Uni-loc'],['3','Bao','Bao'],['4','Phá','Phá'],['5','Chuôi','Chuôi uniloc']]) {
+    db.db.prepare('UPDATE items SET name=?,webSpec=? WHERE id=?').run(name,JSON.stringify({type}),key);
+  }
   await insert(22,'Đã Bán/Chuôi/022 B');
   await insert(23,'Kho/Chuôi/023 B','Đã bán');
   db.db.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify({brand:'X<Y',buyer:sale.buyer,cost:2345678}),id);
@@ -81,8 +84,11 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.equal(out.count,21); assert.equal(out.sold,2);
   const json = JSON.parse(await fs.readFile(file('catalog.json')));
   const p = json.products.find(x=>x.code==='001');
+  for (const [code,joint] of [['002','Uni-loc'],['003',''],['004',''],['005','Uni-loc']]) {
+    assert.equal(json.products.find(row=>row.code===code).joint,joint);
+  }
   assert.equal(p.displayPrice,3550000);
-  assert.equal(p.joint,'');
+  assert.equal(p.joint,'Radial');
   assert.deepEqual(Object.keys(p).sort(),'code status name type brand joint condition conditionNote tipMm tip material size spa full displayPrice updatedAt photos videos'.split(' ').sort());
   assert.equal(p.videos[0].driveId,'abcd1234xyz');
   assert.deepEqual(Object.keys(json.sold[0]).sort(),'code name type brand condition photos'.split(' ').sort());

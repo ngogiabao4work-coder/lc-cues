@@ -1,0 +1,93 @@
+'use strict';
+
+const { randomUUID } = require('node:crypto');
+const PREFIX = '[Vòng đời app] ';
+const pageNames = {
+  radar: 'Radar', post: 'Đăng bài', ctl: 'Điều khiển', web: 'Quản trị web',
+  sales: 'Khách hàng', cmt: 'Bình luận', set: 'Cài đặt', tools: 'Công cụ',
+  tn: 'Kho tiềm năng', reg: 'Khu vực', mkt: 'Thị trường', grp: 'Chấm điểm nhóm', who: 'Dealer', raw: 'Kho gốc'
+};
+
+// Không lưu payload, URL tự do, IP, cookie, tên tài khoản hay user-agent nguyên văn.
+// Origin và thông tin tự khai giúp phân loại yêu cầu, không chứng minh danh tính.
+function sourceOf(route, headers = {}, body = {}) {
+  const ua = String(headers['user-agent'] || '');
+  const client = /Edg\//i.test(ua) ? 'Edge' : /Chrome\//i.test(ua) ? 'Chrome/Chromium'
+    : /Firefox\//i.test(ua) ? 'Firefox' : /Safari\//i.test(ua) ? 'Safari'
+    : /powershell/i.test(ua) ? 'PowerShell' : /curl\//i.test(ua) ? 'curl'
+    : /node|undici/i.test(ua) ? 'Node' : 'chưa rõ ứng dụng';
+  const same = headers.origin && headers['sec-fetch-site'] === 'same-origin';
+  const local = headers.origin ? 'có Origin nội bộ' : 'không có Origin';
+  const ui = same && body?.control === 'qQuit' && ['/api/app/exit', '/api/app/cancel-exit'].includes(route);
+  const page = typeof body?.page === 'string' && Object.hasOwn(pageNames, body.page) ? pageNames[body.page] : 'trang khác';
+  const handle = typeof body?.view === 'string' && /^[a-f0-9]{8}$/.test(body.view) ? ' · cửa sổ ' + body.view : '';
+  const action = body?.input === 'key' ? 'bàn phím' : body?.input === 'pointer' ? 'chuột/chạm' : 'chưa rõ thao tác';
+  return [ui ? 'Giao diện · ' + page + handle + ' · ' + action : 'Yêu cầu cục bộ · ' + local,
+    client, 'POST ' + route].join(' · ');
+}
+
+function recentExits(db) {
+  const rows = db.db.prepare(`SELECT t,msg FROM logs
+    WHERE t >= ? AND (msg GLOB '[[]Vòng đời app] *' OR msg = 'Mở app' OR msg LIKE 'Tắt app (%')
+    ORDER BY t DESC, rowid DESC LIMIT 60`).all(Date.now() - 7 * 86400e3);
+  return rows.map(({t,msg}) => ({t, msg:msg.startsWith(PREFIX) ? msg.slice(PREFIX.length)
+    : msg === 'Mở app' ? 'Mở app · bản cũ' : 'Tắt app · bản cũ không xác minh nguồn gửi'}));
+}
+
+function createAppExit({poster, db, shutdown, version, now = Date.now}) {
+  let pending = null;
+  const who = 'Radar ' + version + ' · PID ' + process.pid;
+  function record(message) {
+    try { db.log('info', PREFIX + message + ' · ' + who); }
+    catch { console.warn('Không ghi được nhật ký vòng đời app.'); }
+  }
+  function counts() {
+    let active = 0, queued = 0;
+    for (const runner of Object.values(poster.runners)) {
+      if (runner.busy || runner.work || runner.cur) active++;
+      queued += runner.queue?.length || 0;
+    }
+    return {active, queued};
+  }
+  function state() {
+    const {active,queued} = counts();
+    const busy = active + queued > 0;
+    return {active, queued, busy, pending: pending && {
+      id: pending.id, action:pending.action, requestedAt:pending.at, closing:pending.closing
+    }};
+  }
+  const label = action => action === 'restart' ? 'khởi động lại' : 'tắt app';
+  function request(action, source) {
+    if (pending) {
+      record('Giữ yêu cầu ' + pending.id + ', bỏ yêu cầu trùng ' + label(action) + ' · ' + source);
+      return {ok:true, duplicate:true, ...state()};
+    }
+    const id = randomUUID().slice(0, 8);
+    pending = {id, action, source, at:now(), closing:false};
+    // Chỉ ngăn nhận việc mới. Hàng đợi hiện có tiếp tục chạy đến hết.
+    poster.draining = true;
+    const view = state();
+    record('Yêu cầu ' + label(action) + ' #' + id + ' · ' + source + ' · ' +
+      view.active + ' đang chạy, ' + view.queued + ' đang chờ' + (view.busy ? ' · chờ hoàn tất' : ''));
+    return {ok:true, ...view};
+  }
+  function cancel(id, source) {
+    if (!pending || pending.closing || id !== pending.id) {
+      return {ok:false, ...state()};
+    }
+    record('Đã huỷ yêu cầu ' + label(pending.action) + ' #' + pending.id + ' · ' + source);
+    pending = null;
+    poster.draining = false;
+    return {ok:true, ...state()};
+  }
+  function poll() {
+    if (!pending || pending.closing || now() - pending.at < 350 || state().busy) return;
+    // Không có await giữa lần kiểm tra cuối và khoá thoát. Không giới hạn thời gian chờ.
+    pending.closing = true;
+    record('Bắt đầu ' + label(pending.action) + ' #' + pending.id + ' · ' + pending.source + ' · đã hết việc đăng');
+    shutdown(pending.action === 'restart' ? 75 : 0);
+  }
+  return {request, cancel, state, poll, record};
+}
+
+module.exports = {createAppExit, sourceOf, recentExits};
