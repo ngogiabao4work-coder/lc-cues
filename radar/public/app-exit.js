@@ -96,7 +96,7 @@
       if (!await legacyIdle()) return alert(busy);
       if (!confirm('Khởi động lại để dùng bản ' + UI_VERSION + '? Hãy lưu nội dung đang sửa và chờ lượt quét xong trước khi xác nhận.')) return;
       const v = await api('/api/app/version', 'GET', null, true);
-      if (v.boot !== boot || v.exit || !['5.6.0','5.6.1'].includes(v.version) || v.restarting) return check();
+      if (v.boot !== boot || v.version === UI_VERSION || v.restarting) return check();
       if (!await legacyIdle()) return alert(busy);
       await api('/api/app/restart', 'POST', {}, true);
       upgrade.hidden = true;
@@ -120,7 +120,7 @@
         return;
       }
       boot = v.boot;
-      upgrade.hidden = !!v.exit || !['5.6.0','5.6.1'].includes(v.version) || !!v.restarting;
+      upgrade.hidden = !['5.6.0','5.6.1'].includes(v.version) || !!v.restarting;
       if (v.exit) render(v.exit);
       else show(v.restarting ? 'Radar đang chờ cập nhật…' : '');
     } catch {

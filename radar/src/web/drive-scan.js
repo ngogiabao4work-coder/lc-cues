@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { norm } = require('../match');
-const { stripNum, folderNum } = require('../drive');
+const { stripNum, folderNum, typeMismatch } = require('../drive');
 const { specs, missing } = require('./validate');
 const { preferences } = require('./settings');
 const { webPrice } = require('./price');
@@ -93,6 +93,7 @@ async function inventoryRows(db, settings) {
     const calculated = sold ? null : webPrice(it.price);
     const displayPrice = sold ? null : prefs.override ?? calculated;
     const lack = sold ? [] : missing(data);
+    if (!sold && typeMismatch(it.name, data.type)) lack.push('Loại không khớp tên');
     if (!sold && !displayPrice) lack.push('Giá');
     if (!photos.length) lack.push('Ảnh');
     if (!code) lack.push('STT');

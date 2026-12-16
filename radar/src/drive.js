@@ -131,6 +131,14 @@ function link(items, folders, manual = new Map()) {
 }
 
 /* Tổng hợp cho giao diện + cảnh báo lệch. Tin thư mục: món ở "Đã Bán" = đã bán dù Notion chưa sửa */
+// Kiểm tra nhất quán, không tự ghi đè loại hàng của Kho.
+function typeMismatch(name, type) {
+  const lead = typeLead(name);
+  if (!lead.length || !type) return false;
+  const key = catKey(type).replace(/[^a-z]+/g,' ').trim();
+  if (!key) return false;
+  return ![...lead,catOf(name)].some(part => key === part || key.startsWith(part+' ') || key.endsWith(' '+part));
+}
 function report(items, folders, links) {
   const byDir = new Map(folders.map(f => [f.dir, f]));
   const usedDirs = new Set(); const warns = []; const rows = [];
@@ -144,6 +152,9 @@ function report(items, folders, links) {
       dir: f ? f.dir : '', where: f ? f.where : '', photos: f ? f.photos : [], heic: f ? f.heic : 0, videos: f ? f.videos : 0,
       score: l.score || 0, manual: !!l.manual, shared: !!l.shared, sold });
     const nm = String(it.name || '').trim();
+    let type;
+    try { type = JSON.parse(it.webSpec || '{}')?.type; } catch { /* lỗi dữ liệu được báo khi đồng bộ */ }
+    if (!sold && typeMismatch(nm, type)) warns.push({kind:'type',itemId:it.id,text:'Loại không khớp tên · ' + nm + ' (' + type + ')'});
     if (!nSold && f && f.where === 'ban') warns.push({ kind: 'notion', itemId: it.id, dir: f.dir, text: `"${nm}": thư mục đã ở Đã Bán nhưng Notion vẫn "Còn hàng" → app ngừng đăng, em sửa Notion thành Đã bán` });
     if (nSold && f && f.where === 'kho' && !sharedLive.has(f.dir)) warns.push({ kind: 'move', itemId: it.id, dir: f.dir, text: `"${nm}": Notion ghi Đã bán nhưng thư mục còn trong Kho → chuyển thư mục sang Đã Bán (nếu chưa bán thì sửa Notion)` });
     if (!nSold && !f && !l.manual) warns.push({ kind: 'nodir', itemId: it.id, text: `"${nm}": chưa tìm thấy thư mục ảnh → bấm "Chọn thư mục" hoặc tạo thư mục trong Kho` });
@@ -235,7 +246,7 @@ class DriveLink {
   }
   root() { const root = this.db.getSettings().driveRoot; return typeof root === 'string' ? root.trim() : ''; }
   folders() { return this.x.prepare('SELECT * FROM drivedirs').all().map(r => ({ ...r, where: r.place, photos: JSON.parse(r.photos || '[]') })); }
-  items() { return this.x.prepare('SELECT id, name, status, cost, price, url, COALESCE(stt, 0) stt FROM items WHERE TRIM(COALESCE(name, \'\')) != \'\'').all(); }
+  items() { return this.x.prepare('SELECT id, name, status, cost, price, url, webSpec, COALESCE(stt, 0) stt FROM items WHERE TRIM(COALESCE(name, \'\')) != \'\'').all(); }
   manual() { return new Map(this.x.prepare('SELECT itemId, dir FROM itemdir WHERE manual = 1').all().map(r => [r.itemId, r.dir])); }
   followMovedFolders(folders, manual) {
     const present = new Set(folders.map(f => f.dir));
@@ -500,4 +511,4 @@ class DriveLink {
   photosOf(itemId) { const r = this.x.prepare('SELECT d.dir, d.photos FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId); return r ? { dir: r.dir, photos: JSON.parse(r.photos || '[]') } : { dir: '', photos: [] }; }
 }
 
-module.exports = { DriveLink, readFolders, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, ROOTS };
+module.exports = { typeMismatch, DriveLink, readFolders, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, ROOTS };

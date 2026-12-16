@@ -9,7 +9,7 @@ const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { createHash, randomUUID } = require('node:crypto');
-const run = promisify(execFile);
+const execute = promisify(execFile);
 
 const MAX_SECONDS = 45;
 const MAX_SOURCE = 1.5 * 1024 ** 3;   // bỏ qua file gốc > 1,5 GB (thường là quay nhầm)
@@ -24,7 +24,7 @@ async function ffmpegPath(configured) {
   if (local) tries.push(path.join(local, 'Microsoft', 'WinGet', 'Links', 'ffmpeg.exe'));
   tries.push('C:\\ffmpeg\\bin\\ffmpeg.exe', path.join(__dirname, '..', '..', 'tools', 'ffmpeg.exe'));
   for (const bin of tries) {
-    try { await run(bin, ['-hide_banner', '-version'], { windowsHide: true, timeout: 15000 }); found = bin; return bin; } catch { }
+    try { await execute(bin, ['-hide_banner', '-version'], { windowsHide: true, timeout: 15000 }); found = bin; return bin; } catch { }
   }
   found = ''; foundAt = Date.now();
   return '';
@@ -35,7 +35,7 @@ async function cached(file) {
 }
 
 /* source: đường dẫn video gốc trong Drive. Trả { video, poster } (tên file trong cacheDir) hoặc null nếu không làm được. */
-async function prepareVideo(source, cacheDir, driveRoot, { ffmpeg = '' } = {}) {
+async function prepareVideo(source, cacheDir, driveRoot, { ffmpeg = '', run = execute, find = ffmpegPath } = {}) {
   if (!VIDEO.test(source)) return null;
   let file, st;
   try {
@@ -48,12 +48,12 @@ async function prepareVideo(source, cacheDir, driveRoot, { ffmpeg = '' } = {}) {
   } catch { return null; }
   if (!st.isFile() || !st.size || st.size > MAX_SOURCE) return null;
   // Không băm cả file video (nặng): khoá theo tên + dung lượng + giờ sửa. Đổi video là đổi khoá.
-  const key = createHash('sha256').update([path.basename(file), st.size, Math.round(st.mtimeMs)].join('|')).digest('hex').slice(0, 32);
+  const key = createHash('sha256').update([file, st.size, st.mtimeMs].join('|')).digest('hex').slice(0, 32);
   const names = { video: key + '-720.mp4', poster: key + '-720.jpg' };
   await fs.mkdir(cacheDir, { recursive: true });
   const out = path.join(cacheDir, names.video), cover = path.join(cacheDir, names.poster);
   if (await cached(out) && await cached(cover)) return names;
-  const bin = await ffmpegPath(ffmpeg);
+  const bin = await find(ffmpeg);
   if (!bin) return null;
   const tmp = out + '.' + randomUUID() + '.tmp.mp4';
   try {
@@ -66,6 +66,10 @@ async function prepareVideo(source, cacheDir, driveRoot, { ffmpeg = '' } = {}) {
     await run(bin, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '1', '-i', tmp, '-frames:v', '1', '-q:v', '4', cover],
       { windowsHide: true, timeout: 60e3 }).catch(() => run(bin, ['-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-frames:v', '1', '-q:v', '4', cover],
       { windowsHide: true, timeout: 60e3 }));
+    if (!await cached(cover)) {
+      await run(bin, ['-hide_banner','-loglevel','error','-y','-i',tmp,'-frames:v','1','-q:v','4',cover],
+        {windowsHide:true,timeout:60000});
+    }
     await fs.rename(tmp, out);
   } catch {
     await fs.rm(tmp, { force: true }).catch(() => {});

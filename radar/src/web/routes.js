@@ -9,11 +9,12 @@ const { build } = require('./build');
 const { deploy, scheduler } = require('./deploy');
 const { invoice } = require('./invoice');
 const { missing } = require('./validate');
+const { ffmpegPath } = require('./video');
 const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secret_)[\w-]+/g,'•••').slice(0,280);
-const mime = {'.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
+const mime = {'.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.webp':'image/webp'};
 
-function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run}) {
+function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, findEncoder = ffmpegPath}) {
   const settings = new Settings(db);
   const thumbnail = require('./thumbnails').thumbnails();
   const rows = () => inventoryRows(db,settings);
@@ -49,15 +50,19 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
         privateNumbers:amounts.flatMap(r => [r.cost,r.price]), costs:amounts.map(r => r.cost)});
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());
-      let message = 'Nội dung không đổi';
+      let message = 'Nội dung không đổi', duration = '';
       if (!output.unchanged) {
         published = undefined;
+        const start = Date.now();
         message = publish ? await deploy(output,settings,run) : 'Đã tạo bản xem trước';
+        if (message === 'Đã đăng lên lccues.com') duration = ' · ' + ((Date.now()-start)/1000).toFixed(1) + ' giây';
         if (publish) published = {input:output.input, hash:output.hash};
       }
       const { count,sold,skipped } = output;
+      if (output.videoBytes) message += ' · ' + (output.videoBytes/1e6).toFixed(1) + ' MB video';
+      if (output.omittedVideos.length) message += ' · Bỏ video vượt 150 MB của mã ' + output.omittedVideos.join(', ');
       const result = {message,count,sold,skipped,auto};
-      log(result);
+      log({...result,message:message+duration});
       return result;
     } catch (e) { log({message:safeMessage(e),error:true,auto}); throw e; }
   });
@@ -76,11 +81,19 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run})
           videos:p.videos.length,missing:missing(p).length + (p.displayPrice ? 0 : 1)}))
       };
     } catch { /* Chưa dựng trên máy này. */ }
-    return {config,snapshot,published:settings.get('published',null),log:settings.get('log',[]),
+    return {config,snapshot,needsEncoder:!(await findEncoder()),published:settings.get('published',null),log:settings.get('log',[]),
       connected:!!inventory.writableScope() && !inventory.notions.error,busy};
   }
   const routes = {
     'GET /api/web/overview': overview,
+    'GET /api/web/video-count': async () => {
+      const unique = new Set();
+      for (const row of (await rows()).rows) {
+        if (row.sold || row.prefs.hidden) continue;
+        for (const name of row.clips) if (!row.prefs.excluded.includes(name)) unique.add(row.dir+'/'+name);
+      }
+      return {count:unique.size};
+    },
     'GET /api/web/status': async (_,url) => {
       let state;
       try { state = await rows(); }

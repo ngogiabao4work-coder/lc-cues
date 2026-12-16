@@ -36,6 +36,14 @@ window.webPanel = (() => {
     }
     dirty=false;
     render();
+    const warning = document.getElementById('wVideoWarn');
+    if (page===5 && state.needsEncoder && warning) {
+      api('/api/web/video-count','GET',null,true).then(({count})=>{
+        if (!count || !warning.isConnected) return;
+        warning.textContent='Có '+count+' video trong thư mục nhưng máy chưa có FFmpeg. Chạy Cai-ffmpeg.bat rồi làm mới Tổng quan.';
+        warning.hidden=false;
+      }).catch(()=>{ warning.textContent='Chưa kiểm tra được video. Hãy kiểm tra kết nối Drive.'; warning.hidden=false; });
+    }
   }
   function stock() {
     const rows = list(), missing = rows.filter(r=>r.missing.length).length;
@@ -126,6 +134,7 @@ window.webPanel = (() => {
       <div class="wmetrics">${stat('Đang bán',p?.count,'Lần đăng gần nhất')}${stat('Đã bán',p?.sold,'Không hiển thị giá')}
       ${stat('Ảnh sản phẩm',snap?photos:null,'Bản trên máy')}${stat('Thiếu thông tin',snap?incomplete.length:null,'Cây trong bản trên máy')}</div></div>
       <div class="wpanes"><div class="card"><div class="wbar"><h2>Việc cần xem</h2>${btn('reload','Làm mới')}</div>
+      <p id="wVideoWarn" class="down" role="status" hidden></p>
       <div class="wdir wbar"><div><b>Thông tin sản phẩm</b><small>${!snap?'Chưa dựng bản xem trước':incomplete.length?'Còn thiếu ở '+incomplete.slice(0,4).map(i=>'#'+safe(i.code)).join(', ')+(incomplete.length>4?' và '+(incomplete.length-4)+' cây khác':''):'Đã đủ thông số trong bản trên máy'}</small></div>${link(0,'Xem sản phẩm',incomplete.length?'data-missing="1"':'')}</div>
       <div class="wdir wbar"><div><b>Kho Notion</b><small>${state.connected?'Đã kết nối':'Chưa đồng bộ Kho'}</small></div>${link(1,'Ảnh và video')}</div>
       <div class="wdir wbar"><div><b>Tự đăng</b><small>${state.config.auto?'Đang bật · 10 phút khi Radar chạy':'Đang tắt'}${state.busy?' · Đang xử lý':''}</small></div>${link(4,'Cài đặt')}</div>
