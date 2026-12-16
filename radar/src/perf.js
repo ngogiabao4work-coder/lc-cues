@@ -10,7 +10,7 @@ const pairs = new Map([
 class ViewRevisions {
   constructor(x) {
     this.seq = Date.now() * 1000;
-    this.postsVer = this.planVer = this.waitVer = this.seq;
+    this.postsVer = this.planVer = this.waitVer = this.scoreVer = this.skipVer = this.seq;
     this.views = new Map();
     this.stats = new Map();
     x.function('lcr_view_changed', { varargs: true }, (...keys) => {
@@ -22,7 +22,7 @@ class ViewRevisions {
       posts: ['postsVer'], authors: ['postsVer'],
       pplan: ['planVer'], prun: ['planVer'], ppost: ['planVer','waitVer'], pjob: ['planVer','waitVer'],
       pact: ['planVer'], pcmt: ['planVer'], plog: ['planVer'], pgstate: ['planVer'],
-      plist: ['planVer'], plist_groups: ['planVer'], groups: ['planVer'], groupscores: ['planVer'],
+      plist: ['planVer'], plist_groups: ['planVer'], groups: ['planVer','scoreVer'], groupscores: ['planVer','scoreVer'], groupstats: ['scoreVer'],
       items: ['planVer','waitVer'], sales_order: ['planVer','waitVer'], sales_lead: ['planVer','waitVer'],
       drivedirs: ['waitVer'], itemdir: ['waitVer'], settings: ['postsVer','planVer','waitVer']
     };
@@ -36,9 +36,16 @@ class ViewRevisions {
         }
         if (table === 'settings') {
           if (op === 'UPDATE') conditions.push('OLD.v IS NOT NEW.v');
-          change = "SELECT lcr_view_changed('postsVer') WHERE " + row + ".k IN ('dealerMin','dealerDays','mktMinBan','mktResetAt','taxonomy');" +
+          change = "SELECT lcr_view_changed('skipVer') WHERE " + row + ".k GLOB 'skip*';" +
+            "SELECT lcr_view_changed('scoreVer') WHERE " + row + ".k GLOB 'score*' OR " + row + ".k='lastScoreAt';" +
+            "SELECT lcr_view_changed('postsVer') WHERE " + row + ".k IN ('dealerMin','dealerDays','mktMinBan','mktResetAt','taxonomy');" +
             "SELECT lcr_view_changed('planVer','waitVer') WHERE " + row + ".k GLOB 'post*' OR " + row + ".k IN ('browserChannel','driveRoot');" +
             "SELECT lcr_view_changed('waitVer') WHERE " + row + ".k IN ('driveScanAt','driveScanErr');";
+        }
+        if (table === 'items') {
+          x.exec("CREATE TEMP TRIGGER skip_items_"+op+" AFTER "+op+" ON main.items "+
+            (op==='UPDATE' ? 'WHEN OLD.name IS NOT NEW.name OR OLD.keys IS NOT NEW.keys ' : '')+
+            "BEGIN SELECT lcr_view_changed('skipVer'); END");
         }
         const when = conditions.length ? 'WHEN (' + conditions.join(') AND (') + ') ' : '';
         x.exec('CREATE TEMP TRIGGER view_' + table + '_' + op + ' AFTER ' + op + ' ON main.' + table + ' ' +

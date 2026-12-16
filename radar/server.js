@@ -150,7 +150,14 @@ function countsCached() {
 }
 const viewer = new Viewer(db);
 const ai = startAIWorker(db);
-const { backup, lastBackup } = require('./src/backup');
+const { backup, lastBackup, BACKUP_DIR } = require('./src/backup');
+const { weeklyBackup, folder } = require('./src/weekly-backup');
+const copyWeekly = weeklyBackup(db);
+const storeBackup = () => {
+  const result = backup(db);
+  copyWeekly(path.join(BACKUP_DIR,result.file)).catch(()=>{});
+  return result;
+};
 /* v3.8: tắt app êm – dừng quét, đóng mọi Chrome (quét + đăng + xem), ghi hết WAL rồi đóng DB */
 let shuttingDown = false;
 async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại (file .bat tự chạy lại)
@@ -608,7 +615,10 @@ const routes = {
   },
   'POST /api/ai/test': () => testProviders(db, ai),
   'POST /api/market/reset': body => ({ ok: true, resetAt: db.resetMarket(!!(body && body.undo)) }),
-  'GET /api/trend': (_, u) => db.trend(Math.min(45, Number(u.searchParams.get('days') || 7)), u.searchParams.get('region') || '', u.searchParams.get('ptype') || ''),
+  'GET /api/trend': (_, u) => {
+    const args = [Math.min(45, Number(u.searchParams.get('days') || 7)), u.searchParams.get('region') || '', u.searchParams.get('ptype') || ''];
+    return revisions.market('trend:'+JSON.stringify(args), () => db.trend(...args));
+  },
   'GET /api/taxonomy/meta': () => {
     // số bài MUA/BÁN của từng model (30 ngày) để em biết model nào đáng điền loại trước
     const rows = db.db.prepare(`SELECT brand, model, COUNT(*) n FROM posts WHERE dupOf IS NULL AND intent IN ('MUA','BAN') AND brand != '' AND model != '' AND capturedAt > ? GROUP BY brand, model`).all(Date.now() - 30 * 86400e3);
@@ -635,8 +645,8 @@ const routes = {
   'POST /api/clean': () => ({ n: db.cleanup(true), ...db.cleanInfo() }),
   'POST /api/open': async b => viewer.open(String(b && b.url || ''), String(b && b.id || '')),
   // v2.4: tab Tools – Hàng không bán
-  'GET /api/skip': () => { const s = db.getSettings(); const h = db.skipHidden(7); const day = Date.now() - 86400e3;
-    return { list: s.skipModels || [], cats: s.skipCats || [], words: s.skipWords || [], budgetOn: !!s.skipBudgetOn, budgetMax: s.skipBudgetMax, candidates: db.skipCandidates(30), stats: db.skipCatStats(30), hidden: h, today: h.filter(r => r.capturedAt > day).length }; },
+  'GET /api/skip': () => revisions.market('skip:'+revisions.skipVer, () => { const s = db.getSettings(); const h = db.skipHidden(7); const day = Date.now() - 86400e3;
+    return { list: s.skipModels || [], cats: s.skipCats || [], words: s.skipWords || [], budgetOn: !!s.skipBudgetOn, budgetMax: s.skipBudgetMax, candidates: db.skipCandidates(30), stats: db.skipCatStats(30), hidden: h, today: h.filter(r => r.capturedAt > day).length }; }),
   'POST /api/skip': b => { const o = {}; if (Array.isArray(b.list)) o.skipModels = b.list.filter(x => x && x.brand).map(x => ({ brand: String(x.brand), model: String(x.model || ''), label: String(x.label || x.brand), words: (Array.isArray(x.words) ? x.words : String(x.words || '').split(',')).map(w => String(w).trim()).filter(Boolean).slice(0, 20) }));
     if ('budgetOn' in b) o.skipBudgetOn = !!b.budgetOn; if ('budgetMax' in b) o.skipBudgetMax = Number(b.budgetMax) || 1500000;
     if (Array.isArray(b.cats)) o.skipCats = b.cats.map(String);
@@ -661,7 +671,7 @@ const routes = {
   'POST /api/comments/post-undo': b => { _cntT = 0; return { ok: true, n: db.undoPost(b.undo || {}) }; },   // v3.8: hoàn tác "Bỏ cả bài"
   'POST /api/comments/tho': b => ({ ok: true, n: db.setCommentTho(b.akey, b.name || '') }),
   'POST /api/viewer': async () => viewer.prepare(),
-  'POST /api/backup': () => backup(db),
+  'POST /api/backup': () => storeBackup(),
   'GET /api/health': () => ({ ok: true, version: VERSION, uptime: Math.round(process.uptime()), memMB: Math.round(process.memoryUsage().rss / 1048576), lastBackup: lastBackup() }),
   'GET /api/groups/suggest': () => db.suggestGroups(7),
   'POST /api/groups/import': body => {
@@ -676,7 +686,7 @@ const routes = {
     return { ok: true, n: db.importGroups(list) };
   },
   'POST /api/groups/active': body => { db.setGroupActive(body.id, body.on); return { ok: true }; },
-  'GET /api/groups/scores': () => { const st = db.getSettings(); const prev = db.prevScores(); return { groups: db.groupScores().map(g => ({ ...g, prev: prev.get(g.id) ?? null })), lastScoreAt: st.lastScoreAt || 0, scanMin: st.scoreScanMin || 0, every: st.scoreEveryMinutes || 360, rounds: st.scoreRounds || 0 }; },
+  'GET /api/groups/scores': () => revisions.market('scores:'+revisions.scoreVer+':'+new Date().toDateString(), () => { const st = db.getSettings(); const prev = db.prevScores(); return { groups: db.groupScores().map(g => ({ ...g, prev: prev.get(g.id) ?? null })), lastScoreAt: st.lastScoreAt || 0, scanMin: st.scoreScanMin || 0, every: st.scoreEveryMinutes || 360, rounds: st.scoreRounds || 0 }; }),
   'GET /api/groups/history': (_, u) => db.scoreHistory(u.searchParams.get('id') || ''),
   'POST /api/groups/score-now': () => db.scoreSnapshot('em bấm chấm ngay'),
   'POST /api/groups/remove': b => { db.removeGroups(b.ids || [], b.reason || 'Em loại'); return { ok: true }; },
@@ -690,6 +700,12 @@ function saveSettings(b) {
   const s = { ...b };
   KEYS.forEach(k => { if (s[k] === MASK) delete s[k]; });
   const old = db.getSettings();
+  delete s.driveBackupState;
+  if ('driveBackupDir' in s) s.driveBackupDir = folder(s.driveBackupDir);
+  if ('driveBackupOn' in s) s.driveBackupOn = s.driveBackupOn === true;
+  if ((s.driveBackupOn ?? old.driveBackupOn) && !(s.driveBackupDir ?? old.driveBackupDir)) {
+    throw Object.assign(Error('Chọn thư mục Drive để bật sao lưu tuần.'),{http:400});
+  }
   if ('notionDb' in s) s.notionDb = String(s.notionDb || '').trim() ? notionId(s.notionDb) : '';
   if ('notionSource' in s) s.notionSource = String(s.notionSource || '').trim() ? notionId(s.notionSource) : '';
   for (const k of ['notionSyncedKey', 'notionSyncedSource', 'notionSyncAt', 'notionIncomplete', 'notionCustomerSource', 'notionCustomerDb', 'saleCheckBaselineAt']) delete s[k];
@@ -699,6 +715,10 @@ function saveSettings(b) {
   if ('dupThreshold' in s) s.dupThreshold = Math.min(1, Math.max(0.1, s.dupThreshold));
   if (typeof s.ownAuthors === 'string') s.ownAuthors = s.ownAuthors.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
   db.saveSettings(s);
+  if ((s.driveBackupOn ?? old.driveBackupOn) && (!old.driveBackupOn || (s.driveBackupDir ?? old.driveBackupDir) !== old.driveBackupDir)) {
+    const latest = lastBackup();
+    if (latest) copyWeekly(path.join(BACKUP_DIR,latest.file)).catch(()=>{});
+  }
   if (['notionDb', 'notionSource', 'notionToken'].some(k => Object.hasOwn(s, k) && s[k] !== old[k])) {
     saleCheck.disconnect();
     inventory.configChanged();
@@ -795,6 +815,7 @@ server.on('error', async e => {
 server.listen(PORT, '127.0.0.1');
 server.once('listening', () => {
   watchExit();
+  require('./src/post-search').startSearch(db);
   openRadar();
   poster.recoverInterrupted();
   web.start();
@@ -806,7 +827,7 @@ server.once('listening', () => {
   setTimeout(() => { try { db.cleanup(); } catch (e) { db.log('warn', 'Dọn kho lỗi: ' + e.message); } }, 15000);
   setInterval(() => { try { db.cleanup(); } catch { } }, 6 * 3600e3).unref();
   // v3.8: sao lưu DB 1 phút sau khi mở và mỗi 24 giờ
-  const bk = () => { try { const r = backup(db); db.log('info', 'Sao lưu DB: ' + r.file); } catch (e) { db.log('warn', 'Sao lưu lỗi: ' + e.message); } };
+  const bk = () => { try { const r = storeBackup(); db.log('info', 'Sao lưu DB: ' + r.file); } catch (e) { db.log('warn', 'Sao lưu lỗi: ' + e.message); } };
   setTimeout(bk, 60e3).unref(); setInterval(bk, 24 * 3600e3).unref();
 });
 module.exports = { server, db, scanner };

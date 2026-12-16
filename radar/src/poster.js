@@ -1044,9 +1044,12 @@ class PostStore {
   }
   /* v4.3: lượt quá 14 ngày vẫn chưa rõ → Facebook không còn giữ trong "Nội dung của bạn" đủ lâu để đối soát → Không tìm thấy */
   expireReviews(now = Date.now()) {
-    const n = this.x.prepare(`UPDATE ppost SET status = 'khong_thay', nextReviewAt = 0, reviewNote = '', reason = 'Quá 14 ngày chưa đối soát được'
+    const n = this.x.prepare(`UPDATE ppost SET status = 'het_han', nextReviewAt = 0, reason = 'Không rõ sau 14 ngày chưa xác minh được'
       WHERE postedAt < ? AND (status IN ('cho_duyet', 'khong_ro', 'gui') OR (status = 'ok' AND COALESCE(link, '') = ''))`).run(now - 14 * DAY).changes;
-    if (n) this._ss = null;
+    if (n) {
+      this._ss = null;
+      this.db.log('info','Đối soát · Chuyển '+n+' lượt quá 14 ngày sang Không rõ. Giữ lịch sử gửi.');
+    }
     return n;
   }
   reviewGroups(days = 14) {
@@ -1262,7 +1265,7 @@ class AccountRunner {
       args: ['--lang=vi-VN', `--window-size=${rint(1150, 1280)},${rint(880, 980)}`, '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling',
         ...(mode === 'an' ? ['--window-position=-32000,-32000'] : mode === 'nho' ? ['--start-minimized'] : [])] };
     const channels = process.env.LCR_TEST ? [undefined] : [s.channel, 'chrome', 'msedge'].filter((v, i, a) => a.indexOf(v) === i);
-    let last; for (const ch of channels) { try { this.ctx = await chromium.launchPersistentContext(dir, { ...opts, channel: ch }); break; } catch (e) { last = e; } }
+    let last; for (const ch of channels) { try { this.ctx = await chromium.launchPersistentContext(dir, { ...opts, channel: ch, ...(process.env.LCR_TEST && process.env.LCR_CHROME ? {executablePath:process.env.LCR_CHROME} : {}) }); break; } catch (e) { last = e; } }
     if (!this.ctx) throw new Error('Không mở được Chrome: ' + (last && last.message));
     this.ctx.on('close', () => { this.ctx = null; this.page = null; });
     this.page = this.ctx.pages()[0] || await this.ctx.newPage();
@@ -2470,7 +2473,12 @@ class PostEngine {
 
   async tick(now = new Date()) {
     if (this.draining) return; // Giữ các phiên đã nhận, không lấy thêm việc trước khi thoát.
-    const st = this.store, s = st.settings(), x = st.x; if (!s.on) return;
+    const st = this.store, s = st.settings(), x = st.x;
+    if (Date.now() > (this._expireAt || 0)) {
+      this._expireAt = Date.now() + 30 * 60e3;
+      if (st.expireReviews() && s.on) this.markReplan();
+    }
+    if (!s.on) return;
     const day = dayKey(now), m = now.getHours() * 60 + now.getMinutes();
     // 1) giờ Long chọn
     for (const j of st.jobs()) {
@@ -2500,7 +2508,6 @@ class PostEngine {
       }
     }
     // 3) lúc rảnh: ưu tiên giờ riêng của bình luận đầu, các lượt đọc vẫn theo nhịp bảo trì.
-    if (Date.now() > (this._expireAt || 0)) { this._expireAt = Date.now() + 30 * 60e3; if (st.expireReviews()) this.markReplan(); }
     if (Date.now() > (this._radarAt || 0)) {   // v4.3: bài Radar quét được → xác nhận lượt gửi
       this._radarAt = Date.now() + 3 * 60e3;
       try { const n = st.matchRadar(); if (n) { this.db.log('info', `Đăng bài: Radar xác nhận ${n} lượt gửi đã lên (có link)`); this.markReplan(undefined, { radar: true }); } } catch (e) { this.db.log('warn', 'Khớp bài Radar lỗi: ' + e.message); }

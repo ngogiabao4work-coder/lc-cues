@@ -201,7 +201,7 @@ class Scanner {
     const { chromium } = require('playwright-core');
     const s = this.cfg();
     const opts = {
-      headless: !!s.hideWindow, viewport: null,
+      headless: !!s.hideWindow || !!(process.env.LCR_TEST && process.env.LCR_HEADLESS), viewport: null,
       args: ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows',
         '--disable-renderer-backgrounding', '--window-size=1280,900', '--lang=vi-VN', `--window-position=${30 + this.accIdx * 60},${30 + this.accIdx * 60}`]
     };
@@ -211,7 +211,7 @@ class Scanner {
     const dir = process.env.LCR_PROFILE ? (prof === 'profile' ? process.env.LCR_PROFILE : process.env.LCR_PROFILE + '-' + prof) : path.join(DATA_DIR, prof);
     let lastErr;
     for (const ch of channels) {
-      try { this.ctx = await chromium.launchPersistentContext(dir, { ...opts, channel: ch }); this.log('info', 'Đã mở trình duyệt (' + (ch || 'chromium') + ')'); break; }
+      try { this.ctx = await chromium.launchPersistentContext(dir, { ...opts, channel: ch, ...(process.env.LCR_TEST && process.env.LCR_CHROME ? {executablePath:process.env.LCR_CHROME} : {}) }); this.log('info', 'Đã mở trình duyệt (' + (ch || 'chromium') + ')'); break; }
       catch (e) { lastErr = e; }
     }
     if (!this.ctx) throw new Error('Không mở được Chrome/Edge: ' + (lastErr && lastErr.message || lastErr));

@@ -1,4 +1,6 @@
 'use strict';
+if (!require('./has-browser')()) return;
+
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { chromium } = require('playwright-core');
@@ -10,7 +12,7 @@ const gid = 'mock-review', origin = 'https://www.facebook.com';
 const body = content => '<meta charset="utf-8"><h1>Nội dung của bạn</h1>' + content;
 const empty = '<p>Không có bài viết nào để hiển thị</p>';
 let browser;
-test.before(async () => { browser = await chromium.launch({ headless: true }); });
+test.before(async () => { browser = await chromium.launch({ headless: true, executablePath:process.env.LCR_CHROME }); });
 test.after(() => browser?.close());
 
 async function fixture(t, cards) {

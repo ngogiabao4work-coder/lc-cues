@@ -1,4 +1,6 @@
 'use strict';
+if (!require('./has-browser')()) return;
+
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), net = require('node:net');
@@ -409,6 +411,14 @@ test('Alt+1…8 theo menu, đúng gợi ý phím và không đổi trang khi có
 test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã chọn trong khung', async t => {
   const page = await navigationPage(t, {isMobile:true, hasTouch:true, viewport:{width:390,height:844}});
   await page.goto(base + '/#post/lists');
+  const density = page.locator('#densBtn');
+  await density.waitFor({state:'visible'});
+  assert.equal(await density.locator('.dv').isVisible(),false);
+  assert.equal(await density.locator('.density-icon').isVisible(),true);
+  assert.match(await density.getAttribute('aria-label'),/Đổi sang bảng gọn/);
+  await density.click();
+  assert.equal(await density.getAttribute('aria-pressed'),'true');
+  assert.match(await density.getAttribute('aria-label'),/Đổi sang bảng thoáng/);
   for (const name of ['mkt','set','ctl','tools','post/lists']) {
     await page.evaluate(name => { location.hash = name; }, name);
     await expectPage(page, name);

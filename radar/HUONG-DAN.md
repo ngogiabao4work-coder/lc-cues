@@ -5,6 +5,14 @@
 - Nếu khởi động ẩn thất bại, Radar hiện thông báo và ghi nguyên nhân vào `data\loi-khoi-dong.txt`. Chạy `Chay-LC-Radar.bat` để xem chi tiết.
 - Chuôi và ngọn chưa ghi ren mặc định là Radial. Tên có Uni-loc hoặc Uniloc sẽ dùng Uni-loc.
 
+- Quản trị web và báo cáo Drive cảnh báo khi tên không khớp loại. Kiểm tra lại trong Kho trước khi sửa. Radar không đổi dữ liệu Notion theo cảnh báo.
+- Tổng quan web báo nếu có video nhưng thiếu FFmpeg. Mỗi món tối đa hai video, bỏ qua video ẩn và cây đã bán. Khi vượt 150 MB, ưu tiên món cập nhật mới hơn. Xem thời gian đăng và mã bị lược video trong nhật ký Web.
+- Trang chia sẻ có thông tin Product, sitemap có ngày cập nhật. Cây đã bán không hiện giá. Trên điện thoại, nút ba đường ngang đổi bảng gọn hoặc thoáng.
+- Radar lập chỉ mục tìm chữ từng đợt sau khi mở. Trong lúc chờ hoặc khi tìm từ ngắn, bộ lọc cũ vẫn hoạt động. Các báo cáo lặp lại được lưu tạm tối đa 60 giây.
+- Vào **Cài đặt → Sao lưu hằng tuần**, chọn thư mục Drive riêng tư rồi bật và lưu. Radar chép tệp sao lưu gần nhất, giữ hai bản của máy này. Xem lần chép ở **Điều khiển**. Tính năng mặc định tắt. File chứa dữ liệu khách và khoá đăng nhập, không chia sẻ thư mục đó. Trạng thái chỉ xác nhận đã chép vào thư mục trên máy.
+- Sau 14 ngày chưa xác minh, lượt gửi chuyển sang **Không rõ**. Xem trong Báo cáo, lọc **Không rõ sau 14 ngày**. Lịch sử và ghi chú được giữ lại.
+- Chạy `npm run test:all` để kiểm tra mở rộng. Nếu không có Chromium của Playwright thì các bài cần trình duyệt được bỏ qua kèm thông báo. Có thể đặt biến `LCR_CHROME` trỏ đến Chrome trên máy.
+
 ## v5.6.1 – Chờ đăng xong rồi tắt
 
 - Bấm **Tắt app** và xác nhận. Radar chờ hết phiên và hàng đợi đã nhận, kể cả khi cập nhật. Trong lúc chờ, Radar tạm ngừng nhận việc mới. Bấm **Huỷ yêu cầu** để tiếp tục nhận việc.

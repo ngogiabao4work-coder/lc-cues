@@ -1,4 +1,6 @@
 'use strict';
+if (!require('./has-browser')()) return;
+
 // Chạy riêng khi có Chrome. Không chạm cổng mặc định, dữ liệu thật hay tài khoản Facebook.
 const test = require('node:test');
 const assert = require('node:assert/strict');

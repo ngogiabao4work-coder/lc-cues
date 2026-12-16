@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS = {
   mktMinBan: 10,           // Thị trường: ẩn dòng có ít hơn N bài ĐANG BÁN (0 = hiện hết)
   mktResetAt: 0,           // Thị trường: chỉ đếm bài từ lúc này (bấm "Đặt lại về 0")
   speed: 2,                // 1 chậm nhất … 5 nhanh nhất
+  driveBackupOn:false, driveBackupDir:'', driveBackupState:null,
   maxPostsPerSource: 150,
   maxMinutesPerSource: 8,
   groupsPerRound: 10,
@@ -1274,10 +1275,25 @@ class DB {
     // v1.9.1: đọc 2 bước – bước 1 chỉ lấy cột nhẹ (không lấy nội dung bài nếu không tìm chữ) để lọc / đếm, bước 2 mới lấy đủ cột cho đúng trang đang xem → Kho gốc nhanh hơn
     const needText = !!(String(keywords || '').trim() || q);
     const cols = needText ? `*, ${AKEY} akey` : `id, author, intent, source, confidence, product, ${AKEY} akey`;
-    const order = status === 'tiemnang' || status === 'xong' ? 'statusAt' : o.sort === 'prio' ? `COALESCE(postedApprox, capturedAt) + (CASE WHEN region = 'HCM' THEN 43200000 ELSE 0 END) + (CASE WHEN COALESCE(postedApprox, capturedAt) >= ${Date.now() - 30 * 60e3} THEN 172800000 ELSE 0 END)` : 'COALESCE(postedApprox, capturedAt)';
+    let order = status === 'tiemnang' || status === 'xong' ? 'statusAt' : o.sort === 'prio' ? `COALESCE(postedApprox, capturedAt) + (CASE WHEN region = 'HCM' THEN 43200000 ELSE 0 END) + (CASE WHEN COALESCE(postedApprox, capturedAt) >= ${Date.now() - 30 * 60e3} THEN 172800000 ELSE 0 END)` : 'COALESCE(postedApprox, capturedAt)';
     // 14/12 (Mít): không tìm chữ thì lọc Dealer/black list, đếm theo ý định và phân trang ngay trong SQLite.
     // Trước đây tải hết mọi dòng khớp vào JS (Kho gốc = 117 nghìn dòng, 30 ngày = 44 nghìn) rồi mới lọc → /api/posts mất 1–3 giây trên máy.
     if (!needText) return this._queryFast(o, where, args, order, s);
+    if (this.search?.ready) {
+      try {
+        const match = this.search.match(q, keywords);
+        if (match) {
+          where.push('rowid IN (SELECT rowid FROM radar_search WHERE radar_search MATCH ?)');
+          args.push(match);
+          // SQLite duyệt chỉ mục thời gian theo chiều ngược. Giữ thứ tự rowid khi cùng giờ.
+          if (order === 'COALESCE(postedApprox, capturedAt)' && (!status || status==='all' || status==='new' || status==='notrash')) order += ' DESC, rowid';
+          if (!String(keywords || '').trim()) return this._queryFast(o, where, args, order, s);
+        }
+      } catch {
+        this.search = null;
+        return this.query(o);
+      }
+    }
     let rows = this.db.prepare(`SELECT ${cols} FROM posts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} DESC`).all(...args);   // v3.5: "Ưu tiên" = bài HCM được tính như đăng sớm hơn 12 giờ
     const dealers = this.dealerSet(s);
     const black = this.authorList('black'), manual = this.authorList('dealer');

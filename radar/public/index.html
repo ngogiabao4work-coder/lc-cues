@@ -350,7 +350,13 @@ nav.more-open .navmore{display:flex}
 .navmore button{padding-left:var(--s5)}
 @media (max-width:900px){nav .mtg{margin-top:0}.navmore{flex-direction:row}.navmore button{padding-left:var(--s-10px)}}
 #densBtn{margin-left:var(--s2)}
-@media (max-width:700px){#densBtn .dl{display:none}}
+#densBtn .density-icon{display:none}
+@media (max-width:700px){
+  #densBtn .dl,#densBtn .dv{display:none}
+  #densBtn .density-icon{display:block;width:18px;height:18px}
+  #densBtn{min-height:36px;min-width:36px;justify-content:center}
+  #densBtn[aria-pressed=true] .density-icon{color:var(--acc)}
+}
 .xtag{display:none!important}
 .po-review-row{border-top:1px solid var(--line);padding:var(--s3) 0}
 #po_reviewBtn[hidden]{display:none}
@@ -523,7 +529,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
 </aside>
 <main>
-<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="cmdkBtn" type="button" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" title="Bảng lệnh · Tìm món, mở trang hoặc chạy lệnh (Ctrl + K)">Lệnh <kbd>Ctrl K</kbd></button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
+<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="cmdkBtn" type="button" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" title="Bảng lệnh · Tìm món, mở trang hoặc chạy lệnh (Ctrl + K)">Lệnh <kbd>Ctrl K</kbd></button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
 <div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span> <button type="button" class="btn" id="exitUpgrade" hidden>Khởi động lại để cập nhật</button></div>
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
 
@@ -547,6 +553,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="card">
     <h2>Cấu hình quét</h2>
+    <div class="mut" id="ctl_backup"></div>
     <div class="mut" id="ctl_lag" style="font-size:var(--fs-sm)">Độ trễ server · đang đo</div>
     <h3 style="margin-top:0">Tài khoản quét <span class="mut">(bấm <svg class="ico" aria-hidden="true" focusable="false"><use href="#i-play"/></svg> Bắt đầu quét → mọi tài khoản đang bật chạy cùng lúc)</span></h3>
     <div style="overflow:auto"><table><thead><tr><th>Bật</th><th>Tên</th><th>Nguồn quét</th><th>Tốc độ</th><th>Tình trạng</th><th></th></tr></thead><tbody id="accBody"></tbody></table></div>
@@ -913,7 +920,7 @@ tr.rsep:hover td{background:var(--warnbg)}
           <label>Trạng thái <select id="po_repStatus">
             <option value="">Tất cả</option><option value="live">Đã lên bài</option><option value="pending">Chờ duyệt</option>
             <option value="review">Cần đối soát</option><option value="failed">Từ chối / Không lên</option>
-            <option value="removed">Đã gỡ / Link không mở được</option><option value="notfound">Không tìm thấy</option>
+            <option value="removed">Đã gỡ / Link không mở được</option><option value="notfound">Không tìm thấy</option><option value="expired">Không rõ sau 14 ngày</option>
           </select></label>
           <button type="button" class="btn" id="po_reportShowCharts">Xem biểu đồ</button>
         </div>
@@ -1219,6 +1226,14 @@ tr.rsep:hover td{background:var(--warnbg)}
     <p class="mut" style="margin:var(--s-6px) 0 0">Thấp (0,3–0,5) = gộp mạnh tay, bài đăng lại có sửa vài chữ cũng bị gộp. Cao (0,8–1) = chỉ gộp bài gần y hệt → dễ thấy bài lặp lại (bản 1.8 từng bị vì để 1). Người khác nhau: luôn tự gộp khi giống ≥ 80%. Đề xuất: 0,6.</p>
   </div>
   <div class="card">
+    <h2>Sao lưu hằng tuần</h2>
+    <div class="row">
+      <label class="f">Chép bản sao lên Drive<select id="s_driveBackupOn"><option value="false">Tắt</option><option value="true">Bật</option></select></label>
+      <label class="f" style="flex:1">Thư mục Drive riêng tư trên máy<input type="text" id="s_driveBackupDir" placeholder="G:\My Drive\LC-Radar-backup"></label>
+    </div>
+    <p class="mut">Khi bật, Radar chép bản sao mới nhất, sau đó mỗi tuần một lần và giữ 2 bản. Tệp chứa dữ liệu khách và cấu hình đăng nhập. Chọn thư mục chỉ mình em truy cập được.</p>
+  </div>
+  <div class="card">
     <h2>Chung</h2>
     <div class="row">
       <label class="f">Tên tài khoản của em (bỏ khỏi thống kê), cách nhau dấu phẩy<input id="s_ownAuthors" style="width:420px"></label>
@@ -1475,6 +1490,10 @@ async function tick() {
   const sc = s.scanner;
   $('#verAlert').classList.toggle('on', s.version !== UI_VERSION);
   window.pwSaleStatus?.(s);
+  const bk = s.settings?.driveBackupState;
+  $('#ctl_backup').textContent = 'Sao lưu Drive · ' + (!s.settings?.driveBackupOn ? 'Đang tắt' :
+    (bk?.at ? 'Lần chép gần nhất ' + new Date(bk.at).toLocaleString('vi-VN') : 'Đang chờ bản sao đầu tiên') +
+    (bk?.error ? ' · Chép thất bại, kiểm tra thư mục Drive' : ''));
   $('#ctl_lag').textContent = s.lag?.p99 ? 'Độ trễ server 5 phút · p99 ' + s.lag.p99 + ' ms · cao nhất ' + s.lag.max + ' ms' : 'Độ trễ server · đang đo';
   if (!accDrawn && s.settings.accounts) drawAccRows(s.settings.accounts);
   if (tab === 'ctl') loadScores();
@@ -1807,7 +1826,7 @@ function navMoreSet(open, save) {
   navMoreSet(o || ['who', 'tools', 'raw'].includes(tab)); b.onclick = () => navMoreSet(!$('#nav').classList.contains('more-open'), true); } }
 function densSet(on, save) {
   document.body.classList.toggle('dense', !!on); const b = $('#densBtn');
-  if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); const v = b.querySelector('.dv'); if (v) v.textContent = on ? 'gọn' : 'thoáng'; }
+  if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Bảng gọn. Đổi sang bảng thoáng' : 'Bảng thoáng. Đổi sang bảng gọn'); const v = b.querySelector('.dv'); if (v) v.textContent = on ? 'gọn' : 'thoáng'; }
   if (save) try { localStorage.setItem('lcr_dense', on ? '1' : '0'); } catch { }
 }
 { let d = false; try { d = localStorage.getItem('lcr_dense') === '1'; } catch { } densSet(d); const b = $('#densBtn'); if (b) b.onclick = () => densSet(!document.body.classList.contains('dense'), true); }
@@ -2149,10 +2168,10 @@ $('#aiTest').onclick = ButtonUI.action(async () => {
 });
 
 // ===== CÀI ĐẶT =====
-const SET = ['ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'commentBg', 'commentAcc', 'commentPerHour', 'commentDays', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
+const SET = ['driveBackupOn','driveBackupDir','ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'commentBg', 'commentAcc', 'commentPerHour', 'commentDays', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
 async function loadSet() {
   const s = await api('/api/settings');
-  SET.forEach(k => $('#s_' + k).value = Array.isArray(s[k]) ? s[k].join(', ') : String(s[k]));
+  SET.forEach(k => $('#s_' + k).value = Array.isArray(s[k]) ? s[k].join(', ') : String(s[k] ?? (k==='driveBackupOn'?'false':'')));
   $('#dupv').textContent = Math.round(Number(s.dupThreshold || 0.6) * 100) + '%';
   TX = await api('/api/dict'); TXM = await api('/api/taxonomy/meta'); $('#dict').value = JSON.stringify(TX, null, 1); drawTx();
   const g = await api('/api/groups'); $('#gCnt').textContent = g.length + ' nhóm';
@@ -2254,7 +2273,7 @@ $('#post .popane[data-p="cfg"]').addEventListener('input', postSettingsChanged);
 function postSettingsChanged() { poCfgTouched = true; $('#pc_msg').textContent = 'Chưa lưu'; }
 let PO = null, poEd = null, poLastLoad = 0, poCapAcc = 'ba', poLastBuyers = null;
 const DAYN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DAYO = [1, 2, 3, 4, 5, 6, 0];
-const POST_ST = { ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
+const POST_ST = { het_han: ['Không rõ', 'khac'], ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
   tu_choi: ['Bị từ chối', 'ban'], khong_len: ['Không lên bài', 'ban'], da_go: ['Đã gỡ', 'khac'], mat: ['Link không mở được', 'khac'], khong_thay: ['Không tìm thấy', 'khac'],
   loi: ['Lỗi', 'ban'], chua_vao: ['Chưa vào nhóm', 'ban'], bo: ['Bỏ qua', 'khac'], dung: ['Đã dừng', 'khac'], chan: ['FB chặn', 'ban'], thu: ['Chạy thử', 'hoi'] };
 const RUN_ST = { cho: 'Đang chờ', dang: 'Đang đăng', xong: 'Xong', bo: 'Bỏ', loi: 'Lỗi', chan: 'FB cảnh báo', dung: 'Dừng', lo: 'Lỡ giờ' };
