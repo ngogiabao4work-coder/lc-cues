@@ -41,7 +41,7 @@ async function prepareVideo(source, cacheDir, driveRoot, { ffmpeg = '', run = ex
   try {
     file = await fs.realpath(source);
     if (driveRoot) {
-      const rel = path.relative(driveRoot, file);
+      const rel = path.relative(await fs.realpath(driveRoot), file);
       if (rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return null;
     }
     st = await fs.stat(file);
