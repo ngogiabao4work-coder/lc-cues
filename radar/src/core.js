@@ -301,6 +301,14 @@ function classifyComment(text, { tho = false, postIntent = 'BAN' } = {}) {
   if (t.length <= 16 && CM_UP.test(t) && !/^(còn|chốt)$/i.test(t) && !CM_BUY2.test(t)) return { kind: 'UP', why: 'đẩy bài / theo dõi / khen' };
   if (/^@/.test(t) && /^@?\S+(\s@?\S+){0,2}$/.test(t)) return { kind: 'KHAC', why: 'gắn thẻ bạn' };
   if (CM_THO.test(t) && !/^(còn|giá|bao nhiêu)/i.test(t)) return { kind: 'THO', why: 'chào dịch vụ / nhận làm' };
+  // Lời chào có giá dễ lẫn với câu trả giá, nhất là khi có cả "mua ib".
+  const priced=/(?<![\p{L}\d])\d+(?:[.,]\d+)?\s*(?:triệu|tr|m|k|củ|nghìn|ngàn|đ|vnd)[\dx]*(?![\p{L}])/iu.test(t)
+    || /(?<!\d)(?:\d{1,3}(?:[., ]\d{3}){1,2}|\d{5,9})(?!\d)/u.test(t);
+  if (priced && /(?<!\p{L})(?:có|sẵn|new|lướt|ship|ké)(?!\p{L})/iu.test(t)) {
+    const ask=/(?:\?|(?<!\p{L})(?:giá (?:sao|bao nhiêu|nhiêu|bn)|(?:còn|có|ship|được)(?: [^ ]+){0,4} (?:không|ko|k|kh)|xin giá|lấy|tìm|cần mua|kiếm)(?!\p{L}))/iu.test(t);
+    if (!ask) return {kind:'NGUON',why:'chào hàng có giá'};
+    if (!onMua) return {kind:'MUA',why:'hỏi mua kèm giá'};
+  }
   if (/^k[ée](?![\p{L}])/iu.test(t)) return /(?<![\p{L}])(tìm|cần mua|mua|kiếm|săn)(?![\p{L}])/iu.test(t) ? { kind: 'MUA', why: 'ké: cũng đang tìm mua' } : { kind: 'NGUON', why: 'ké: đăng bán chung' };
   if (CM_SELLER_IB.test(t)) return { kind: 'NGUON', why: 'rủ ib để chào hàng (người bán)' };
   const buy = CM_BUY.test(t) || CM_BUY2.test(t) || /(?<![\p{L}])(nhiu|bnhiu|bao nhiu|góp|trả góp)(?![\p{L}])|(?<![\p{L}])lẻ (bao|k|ko|không|được|đc)(?![\p{L}])/iu.test(t);

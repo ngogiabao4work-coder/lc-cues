@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.8.0 – Radar và Bình luận
+
+- **Radar → Khớp hàng** lọc bài mua theo hãng và mẫu (A), hãng và loại (B), hoặc loại và ngân sách (C, từ −20% đến +15%). Bấm nhãn để mở món trong **Chờ lên bài**. Khi lọc HCM, riêng mục này tính cả bài chưa rõ khu vực. Dealer và danh sách đen luôn bị loại khỏi Khớp hàng.
+- Số bài bấm **Đã nhắn** từ Khớp hàng trong 30 ngày chỉ tính trong Radar. Hoàn tác sẽ trừ lại. App không đọc tin nhắn để xác nhận.
+- Đã bỏ bảng lệnh Ctrl+K và nút Lệnh. Dùng menu để chuyển trang. Các phím T, E, R, K, mũi tên, Z và Esc vẫn giữ nguyên.
+
+- **Bình luận** mặc định ẩn Dealer và danh sách đen. Chọn **Hiện cả Dealer** để xem lại. Bấm **Dealer** hoặc E trên dòng, nhấn Z nếu cần hoàn tác. Các bình luận hỏi mua quá 48 giờ chuyển khỏi **Chưa xem**, vẫn có ở **Tất cả** trong khoảng ngày đã chọn. Menu không còn số Bình luận.
+- **Ưu tiên** xếp bài theo số người hỏi khác nhau (kể cả Dealer), độ mới, giá và HCM. Bài có từ 3 người hỏi vẫn có tiêu đề 🔥 sau khi xử lý hết các dòng. Bấm **Mở bài gốc** để xem, hoặc **Bỏ cả bài** (Shift+R). **Mới nhất** xếp theo bình luận gần nhất.
+- **Điều khiển** hiện độ trễ trung vị tới lần đầu lấy được bình luận và tỉ lệ bài bán HCM đã đọc trong 24 giờ. Ưu tiên bài mới trong 2 giờ, giữ giới hạn đọc hiện tại. Khi mở bản mới lần đầu, Radar phân loại lại 14 ngày bình luận, giữ ghi chú và trạng thái.
+
 ## v5.7.0 – Logo trên ảnh
 
 - Vào **Đăng bài → Cài đặt → Logo trên ảnh**, bật **Chèn logo khi đăng bài** rồi chọn **Lưu cài đặt**. Ban đầu logo tắt. Dùng logo LC hoặc tải PNG/WebP nền trong, mỗi cạnh từ 200 px, tối đa 2 MB. Radar dùng phần hình của logo với một màu sáng hoặc tối.
@@ -191,16 +201,15 @@ App chạy trên máy em:
 - Kết quả xem ở trang web **http://localhost:5177** (chỉ máy em vào được).
 
 ## Mới ở bản v3.9 (05/12) – gọn mắt hơn
-- **Menu gọn hơn**: Người đăng, Tools, Kho gốc gom vào mục **Thêm ▸** ở cuối menu, bấm để mở / đóng (app nhớ lần sau). Đang ở một trong ba trang đó thì mục Thêm tự mở. Vẫn nhảy nhanh tới bằng **Ctrl + K**.
+- **Menu gọn hơn**: Người đăng, Tools, Kho gốc gom vào mục **Thêm ▸** ở cuối menu, bấm để mở / đóng (app nhớ lần sau). Đang ở một trong ba trang đó thì mục Thêm tự mở.
 - **Mỗi dòng ít nhãn hơn**: cột người đăng chỉ hiện 1 nhãn phụ (ưu tiên Dealer / Black list), các nhãn còn lại gom thành **+1, +2…**. Rê chuột vào dòng hoặc chọn dòng (thanh vàng) là hiện hết.
-- **Bảng gọn / thoáng**: nút **Bảng** ở góc trên (hoặc Ctrl + K → gõ "gọn"). Gọn = nhiều dòng hơn trên màn hình, hợp khi để app 1/3 màn hình. App nhớ lựa chọn.
+- **Bảng gọn / thoáng**: nút **Bảng** ở góc trên. Gọn = nhiều dòng hơn trên màn hình, hợp khi để app 1/3 màn hình. App nhớ lựa chọn.
 - **Trang trống có hướng dẫn**: Radar duyệt hết thì báo rõ và gợi ý tắt bộ lọc nào để xem thêm. Chấm điểm nhóm và Thị trường cũng có lời nhắc.
 - Nhãn DEALER / BLACK viết thành Dealer / Black list cho dễ đọc.
 - Bản trước được sao lưu ở `_backup-v3.8.0`.
 
 ## Mới ở bản v3.8 (05/12) – nhanh tay hơn
 - **Hoàn tác**: bấm 🗑 Bỏ hoặc ✓ Đã nhắn (ở Radar và Bình luận, kể cả 🗑 Bỏ cả bài và xử lý nhiều bài một lần) là làm ngay. Dưới đáy hiện thanh **↩ Hoàn tác** trong 6 giây, bấm vào hoặc nhấn phím **Z** để trả lại như cũ.
-- **Ô lệnh Ctrl + K** (hoặc nút **Lệnh** góc trên): gõ tên trang để nhảy tới, gõ "quét" / "dừng" để bắt đầu hoặc dừng quét, gõ từ bất kỳ (vd "revo") để tìm ở Radar hoặc Bình luận. Mũi tên lên xuống để chọn, Enter để chạy, Esc để đóng. Phím **K** ở Radar (né từ khoá) vẫn như cũ.
 - **Bi vàng trên menu Radar**: số bài CẦN MUA ở HCM chưa duyệt trong 3 ngày (không tính Dealer). Hết bài thì bi tự ẩn.
 - Radar đang tự cập nhật thì không còn "hiện lại" bài em vừa bỏ.
 - Bản cũ được sao lưu ở thư mục `_backup-v3.7.2`.

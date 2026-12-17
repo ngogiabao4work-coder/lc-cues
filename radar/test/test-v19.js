@@ -67,9 +67,9 @@ ok('lọc HCM giữ bài HCM', db.commentQuery({ kind: 'MUA', days: 3, region: '
 db.saveComments(post.id, [{ author: 'Khách A', authorId: '111', text: 'Còn không bạn ơi, giá sao ạ', time: '2 giờ' }]);
 ok('đọc lại không nhân đôi bình luận', db.commentQuery({ kind: 'MUA', days: 3 }).total === 1);
 db.setCommentTho('111', 'Khách A');
-ok('đánh dấu thợ → bình luận chuyển sang Thợ và vào danh sách Dealer', db.commentQuery({ kind: 'THO', days: 3 }).total === 2 && db.authorList('dealer').has('111'));
+ok('Dealer ẩn khỏi danh sách, giữ phân loại ban đầu', db.commentQuery({ kind: 'MUA', days: 3 }).total === 0 && db.authorList('dealer').has('111'));
 db.setCommentStatus([q.rows[0].id], 'tiemnang');
-ok('lưu khách: chuyển khỏi mục chưa xem', db.commentQuery({ kind: 'THO', days: 3, status: 'tiemnang' }).total === 1);
+ok('lưu khách: chuyển khỏi mục chưa xem', db.commentQuery({ kind: 'MUA', days: 3, includeDealer:true, status: 'tiemnang' }).total === 1);
 
 // 5. đọc bình luận từ trang (Chrome thật, trang giả lập)
 (async () => {

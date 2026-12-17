@@ -20,11 +20,11 @@ class ViewRevisions {
     });
     const tables = {
       posts: ['postsVer'], authors: ['postsVer'],
-      pplan: ['planVer'], prun: ['planVer'], ppost: ['planVer','waitVer'], pjob: ['planVer','waitVer'],
+      pplan: ['planVer'], prun: ['planVer'], ppost: ['planVer','waitVer'], pjob: ['postsVer','planVer','waitVer'],
       pact: ['planVer'], pcmt: ['planVer'], plog: ['planVer'], pgstate: ['planVer'],
       plist: ['planVer'], plist_groups: ['planVer'], groups: ['planVer','scoreVer'], groupscores: ['planVer','scoreVer'], groupstats: ['scoreVer'],
-      items: ['planVer','waitVer'], sales_order: ['planVer','waitVer'], sales_lead: ['planVer','waitVer'],
-      drivedirs: ['waitVer'], itemdir: ['waitVer'], settings: ['postsVer','planVer','waitVer']
+      items: ['postsVer','planVer','waitVer'], sales_order: ['postsVer','planVer','waitVer'], sales_lead: ['planVer','waitVer'],
+      drivedirs: ['postsVer','waitVer'], itemdir: ['postsVer','waitVer'], settings: ['postsVer','planVer','waitVer']
     };
     for (const [table, keys] of Object.entries(tables)) {
       for (const op of ['INSERT','UPDATE','DELETE']) {
@@ -32,7 +32,7 @@ class ViewRevisions {
         let conditions = [];
         let change = "SELECT lcr_view_changed(" + keys.map(k => "'" + k + "'").join(',') + ");";
         if (table === 'items' && op === 'UPDATE') {
-          conditions.push(['id','name','status','price','url'].map(k => 'OLD.' + k + ' IS NOT NEW.' + k).join(' OR '));
+          conditions.push(['id','name','status','price','url','keys','keysMine'].map(k => 'OLD.' + k + ' IS NOT NEW.' + k).join(' OR '));
         }
         if (table === 'settings') {
           if (op === 'UPDATE') conditions.push('OLD.v IS NOT NEW.v');

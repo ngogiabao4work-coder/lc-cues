@@ -140,8 +140,6 @@ function runSaleSync() {
 function countsCached() {
   if (_cnt && Date.now() - _cntT <= 120000) return _cnt; // 14/12: đếm cả bảng posts mất ~100 ms, chỉ là số tham khảo → 2 phút/lần
   _cnt = db.counts();
-  try { _cnt.cmNew = db.commentQuery({kind:'MUA',days:3,status:'new',totalOnly:true}).total; }
-  catch { _cnt.cmNew = 0; }
   try {
     const filters = filterFrom(new URL('http://lc/api/posts?days=3&intents=MUA&region=HCM&link=1&status=new'));
     _cnt.rdNew = db.query({...filters,limit:0}).total;
@@ -240,6 +238,7 @@ async function streamCsv(res, rows) {
 function filterFrom(u) {
   const g = k => u.searchParams.get(k);
   return {
+    match:g('match')==='1', withMatch:g('withMatch')==='1',
     keywords: g('keywords') || '', q: g('q') || '', days: Number(g('days') ?? (g('status') === 'new' ? 3 : 0)),
     intents: (g('intents') || '').split(',').filter(Boolean),
     includeOwn: g('own') === '1', includeDup: g('dup') === '1', includeSkip: g('skip') === '1', includeDealer: g('dealer') === '1',
@@ -614,6 +613,7 @@ const routes = {
     if (u.searchParams.get('view') === 'control') {
       status.posting = poster.activity();
       status.inventory = inventory.status();
+      status.commentCoverage = db.commentCoverage();
     }
     return status;
   },
@@ -626,7 +626,7 @@ const routes = {
   'POST /api/alert/clear': b => { scanner.clearAlert(b && b.acc); return { ok: true }; },
   'GET /api/posts': (_, u) => db.query(filterFrom(u)),
   'POST /api/posts/label': body => { db.setLabel(body.id, body.intent, body.product); return { ok: true }; },
-  'POST /api/posts/status': body => { db.setStatus(body.ids || body.id, body.status, body.note); _cntT = 0; return { ok: true }; },
+  'POST /api/posts/status': body => { db.setStatus(body.ids || body.id, body.status, body.note, body.fromMatch===true); _cntT = 0; return { ok: true }; },
   'GET /api/stats': (_, u) => {
     const args = [Number(u.searchParams.get('days') || 7), u.searchParams.get('ptype') || '', u.searchParams.get('region') || '', u.searchParams.get('minBan')];
     return revisions.market(JSON.stringify(args), () => db.stats(...args));
@@ -682,12 +682,13 @@ const routes = {
     db.saveSettings({ skipWords: words }); const r = db.applySkip(14); _cntT = 0; return { ok: true, kw, ...r }; },
   'POST /api/skip/restore': b => { const id = String(b.id || ''); db.db.prepare(`UPDATE posts SET note = 'Em lấy lại' WHERE id = ?`).run(id); db.postDone(id, ''); _cntT = 0; return { ok: true }; },
   'POST /api/items/sync': async () => inventory.refreshNotion(),
-  'GET /api/comments': (_, u) => db.commentQuery({ kind: u.searchParams.get('kind') || '', days: Number(u.searchParams.get('days') || 3), region: u.searchParams.get('region') || '', status: u.searchParams.get('status') || 'new', q: u.searchParams.get('q') || '', limit: 300 }),
+  'GET /api/comments': (_, u) => db.commentQuery({ includeDealer:u.searchParams.get('dealer')==='1', sort:u.searchParams.get('sort')||'prio', kind: u.searchParams.get('kind') || '', days: Number(u.searchParams.get('days') || 3), region: u.searchParams.get('region') || '', status: u.searchParams.get('status') || 'new', q: u.searchParams.get('q') || '', limit: 5000 }),
   'GET /api/comments/stats': () => db.commentStats(),
   'POST /api/comments/status': b => { db.setCommentStatus(b.ids || b.id, b.status, b.note); _cntT = 0; return { ok: true }; },
   'POST /api/comments/post-status': b => { _cntT = 0; const pid = String(b.postId || ''); const undo = db.undoInfo(pid); return { ok: true, undo, n: db.postDone(pid, b.status === undefined ? 'xoa' : b.status) }; },
   'POST /api/comments/post-undo': b => { _cntT = 0; return { ok: true, n: db.undoPost(b.undo || {}) }; },   // v3.8: hoàn tác "Bỏ cả bài"
-  'POST /api/comments/tho': b => ({ ok: true, n: db.setCommentTho(b.akey, b.name || '') }),
+  'POST /api/comments/tho': b => { _cntT=0; return db.setCommentTho(b.akey,b.name||''); },
+  'POST /api/comments/tho-undo': b => { _cntT=0; return db.undoCommentDealer(b.undo); },
   'POST /api/viewer': async () => viewer.prepare(),
   'POST /api/backup': () => storeBackup(),
   'GET /api/health': () => ({ ok: true, version: VERSION, uptime: Math.round(process.uptime()), memMB: Math.round(process.memoryUsage().rss / 1048576), lastBackup: lastBackup() }),
@@ -848,6 +849,7 @@ server.once('listening', () => {
   watchExit();
   watermark.ensureLogos().catch(()=>db.log('warn','Chưa tạo được logo LC cho ảnh đăng bài'));
   require('./src/post-search').startSearch(db);
+  setImmediate(()=>{ try { db.stockMatches(); } catch { db.log('warn','Chưa khởi tạo được bộ lọc Khớp hàng'); } });
   openRadar();
   poster.recoverInterrupted();
   web.start();

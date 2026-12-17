@@ -131,7 +131,7 @@ nav .grp{font-size:var(--fs-sm);font-weight:500;color:var(--sideMut);padding:var
 .rlive{color:var(--mua);font-size:var(--fs-sm);margin-left:var(--s2);font-variant-numeric:tabular-nums}
 #r_body tr.fresh>td{animation:rFresh 8s ease-out}@keyframes rFresh{0%,30%{background:color-mix(in srgb,var(--ball1) 22%,transparent)}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){#r_body tr.fresh>td{animation:none;background:color-mix(in srgb,var(--ball1) 12%,transparent)}}
-.rnew{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:60;border:0;border-radius:var(--r-pill);background:var(--side);color:var(--white);padding:var(--s2) var(--s4);font:inherit;font-size:var(--fs-md);font-weight:650;box-shadow:0 6px 18px rgba(var(--black-rgb), .25);cursor:pointer}#cmCnt{--ball:var(--ball2)}#poCnt{--ball:var(--ball3)}
+.rnew{position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:60;border:0;border-radius:var(--r-pill);background:var(--side);color:var(--white);padding:var(--s2) var(--s4);font:inherit;font-size:var(--fs-md);font-weight:650;box-shadow:0 6px 18px rgba(var(--black-rgb), .25);cursor:pointer}#poCnt{--ball:var(--ball3)}
 .sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s1) 0;border-top:1px solid var(--sideLine)}
 .pill{font-size:var(--fs-sm);padding:var(--s-6px) var(--s2);border-radius:var(--r-sm);color:var(--sideInk);display:flex;align-items:center;gap:var(--s2)}
 .pill::before{content:"";width:8px;height:8px;border-radius:var(--r-circle);background:var(--sideMut);flex:none}
@@ -328,9 +328,11 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 }
 @media (max-width:700px){.hide-sm{display:none}.top .sub{display:none}}
 
-/* v3.8: ô lệnh Ctrl + K · thanh Hoàn tác */
-#cmdkBtn{margin-left:var(--s2)}
-#cmdkBtn kbd,.cmdk kbd,.undo kbd{font-family:inherit;font-size:var(--fs-xs);font-weight:600;line-height:var(--lh-title);padding:var(--s-1px) var(--s-5px);border:1px solid var(--line2);border-bottom-width:2px;border-radius:calc(var(--r-xs) + var(--r-step));background:var(--card2);color:var(--mut)}
+/* Thanh Hoàn tác */
+.r-matches { display:flex; flex-wrap:wrap; gap:6px; margin-block:6px; }
+.r-matches .stock-hit { white-space:normal; text-align:left; background:var(--card2); }
+.pw-item-card[data-match-stock]:focus { outline:2px solid var(--acc); outline-offset:2px; }
+.undo kbd{font-family:inherit;font-size:var(--fs-xs);font-weight:600;line-height:var(--lh-title);padding:var(--s-1px) var(--s-5px);border:1px solid var(--line2);border-bottom-width:2px;border-radius:calc(var(--r-xs) + var(--r-step));background:var(--card2);color:var(--mut)}
 .undo{position:fixed;left:50%;bottom:18px;z-index:70;display:flex;align-items:center;gap:var(--s-10px);max-width:92vw;padding:var(--s-7px) var(--s-7px) var(--s-7px) var(--s-14px);border-radius:var(--r);background:var(--side);color:var(--sideInk);font-size:var(--fs-md);box-shadow:0 8px 24px rgba(var(--black-rgb), .28);opacity:0;pointer-events:none;transform:translate(-50%,16px);transition:opacity .18s,transform .18s}
 .undo.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 .undo .ut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -339,7 +341,6 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 .undo .ux{flex:none;border:0;background:transparent;color:var(--sideMut);font-size:var(--fs-lg);line-height:var(--lh-icon);padding:var(--s1) var(--s-6px);cursor:pointer}
 body.undo-on #flash{bottom:72px !important}
 @media (prefers-reduced-motion:reduce){.undo{transition:none}}
-@media (max-width:700px){#cmdkBtn kbd{display:none}}
 /* v3.9: menu Thêm · nhãn phụ gom +N · bảng gọn / thoáng · trang trống có hướng dẫn */
 nav .mtg{color:var(--sideMut);margin-top:var(--s3)}
 nav .mtg:hover{color:var(--sideInk)}
@@ -403,7 +404,7 @@ main > section{scroll-margin-top:100px}
 @media(max-width:900px){main > section{scroll-margin-top:200px}}
 @media(max-width:540px){
   .top{flex-wrap:wrap;gap:var(--s-6px) var(--s2)}
-  #cmdkBtn,#densBtn{margin-left:0}
+  #densBtn{margin-left:0}
 }
 .po-report-table{overflow-x:auto}
 .po-report-table table{min-width:600px}
@@ -486,7 +487,6 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/sales.css">
 <link rel="stylesheet" href="/buttons.css">
 <link rel="stylesheet" href="/navigation.css">
-<link rel="stylesheet" href="/commands.css">
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
@@ -507,7 +507,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="grp">Bán hàng</div>
     <button data-t="sales"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span>Khách hàng</button>
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
-    <button data-t="cmt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg></span>Bình luận<span class="cnt" id="cmCnt" hidden>0</span></button>
+    <button data-t="cmt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg></span>Bình luận</button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
     <div class="grp">Phân tích</div>
@@ -516,7 +516,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="grp">Hệ thống</div>
     <button data-t="ctl"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sliders-horizontal"/></svg></span>Điều khiển</button>
     <button data-t="set"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg></span>Cài đặt</button>
-    <button type="button" class="mtg" id="navMoreBtn" aria-expanded="false" aria-controls="navMore" title="Trang ít dùng: Người đăng · Tools · Kho gốc (vẫn mở nhanh bằng Ctrl + K)"><span class="i mi" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>Thêm</button>
+    <button type="button" class="mtg" id="navMoreBtn" aria-expanded="false" aria-controls="navMore" title="Trang ít dùng: Người đăng · Tools · Kho gốc"><span class="i mi" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>Thêm</button>
     <div class="navmore" id="navMore">
       <button data-t="who"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span>Người đăng</button>
       <button data-t="tools"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-wrench"/></svg></span>Tools</button>
@@ -530,7 +530,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
 </aside>
 <main>
-<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="cmdkBtn" type="button" aria-keyshortcuts="Control+K Meta+K" aria-haspopup="dialog" title="Bảng lệnh · Tìm món, mở trang hoặc chạy lệnh (Ctrl + K)">Lệnh <kbd>Ctrl K</kbd></button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
+<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
 <div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span> <button type="button" class="btn" id="exitUpgrade" hidden>Khởi động lại để cập nhật</button></div>
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
 
@@ -551,6 +551,7 @@ tr.rsep:hover td{background:var(--warnbg)}
         <div id="ctl_driveState">Drive · <strong data-state>Đang tải…</strong><small data-detail></small></div>
       </div>
     </div>
+    <div class="mut" id="ctl_commentCoverage" style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:var(--s2)" hidden></div>
   </div>
   <div class="card">
     <h2>Cấu hình quét</h2>
@@ -614,7 +615,8 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div class="row" style="margin-top:var(--s-10px);justify-content:space-between"><div class="row chips" id="r_int">
       <button data-i="" class="on">Tổng <span class="n" data-n=""></span></button><button data-i="MUA">Mua <span class="n" data-n="MUA"></span></button><button data-i="BAN">Bán <span class="n" data-n="BAN"></span></button><button data-i="HOI_DAP,KHAC">Khác <span class="n" data-n="HOI_DAP,KHAC"></span></button>
-    </div><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/viewer','POST').then(()=>flash('Đã mở cửa sổ xem bài – kéo nó sang nửa màn hình kia, đăng nhập Facebook 1 lần')))" title="Mở sẵn cửa sổ Chrome để xem bài (đăng nhập Facebook 1 lần, kéo sang nửa màn hình kia)">🪟 Mở cửa sổ xem bài</button></div><div class="keys"><b>Phím tắt:</b> <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển thanh vàng</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>Ctrl</kbd><kbd>K</kbd> ô lệnh</span><span><kbd>T</kbd> mở bài kế sang cửa sổ xem bài (không đổi chỗ)</span><span><kbd>E</kbd> Dealer</span><span><kbd>R</kbd> thùng rác</span><span title="Thêm mẫu của bài đang chọn vào Hàng không bán (tab Tools) – Shift+K: cả hãng"><kbd>K</kbd> không bán mẫu này</span><span class="mut">· E/R xong tự chọn bài kế, bấm T để mở · lưu Kho tiềm năng: bấm nút ✓</span></div>
+      <button data-i="MATCH">Khớp hàng <span class="n" data-n="MATCH"></span></button>
+    </div><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/viewer','POST').then(()=>flash('Đã mở cửa sổ xem bài – kéo nó sang nửa màn hình kia, đăng nhập Facebook 1 lần')))" title="Mở sẵn cửa sổ Chrome để xem bài (đăng nhập Facebook 1 lần, kéo sang nửa màn hình kia)">🪟 Mở cửa sổ xem bài</button></div><div class="keys"><b>Phím tắt:</b> <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển thanh vàng</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>T</kbd> mở bài kế sang cửa sổ xem bài (không đổi chỗ)</span><span><kbd>E</kbd> Dealer</span><span><kbd>R</kbd> thùng rác</span><span title="Thêm mẫu của bài đang chọn vào Hàng không bán (tab Tools) – Shift+K: cả hãng"><kbd>K</kbd> không bán mẫu này</span><span class="mut">· E/R xong tự chọn bài kế, bấm T để mở · lưu Kho tiềm năng: bấm nút ✓</span></div>
 
     <details class="help"><summary>Cách dùng</summary>Đọc từng bài: <b>✓</b> = đã nhắn khách · <b>🗑</b> = không hợp → thùng rác. Tích nhiều ô rồi xử lý một lần cũng được. Đã ẩn bài của Dealer, black list, giải đấu, bàn, phụ kiện, dịch vụ, cơ CLB. Bài có dấu <b>⚠</b> là bài luật <b>chưa chắc</b> (chưa tính vào Thị trường): bấm nhãn để sửa hoặc xác nhận. <b>Khác</b> = hỏi đáp, khoe, trao đổi…</details>
   </div>
@@ -1106,16 +1108,19 @@ tr.rsep:hover td{background:var(--warnbg)}
       <input id="c_q" placeholder="Tìm trong bình luận / sản phẩm…" style="flex:1;min-width:220px">
       <select id="c_days"><option value="1">24 giờ</option><option value="3" selected>3 ngày</option><option value="7">7 ngày</option><option value="30">30 ngày</option><option value="0">Tất cả</option></select>
       <div class="chips"><button id="c_hcm" title="Chỉ bình luận dưới bài ở HCM và vùng giáp ranh">📍 HCM</button></div>
-      <select id="c_st"><option value="new">Chưa xem</option><option value="xong">Đã nhắn</option><option value="xoa">Đã bỏ</option></select>
+      <label class="mut"><input type="checkbox" id="c_dealer"> Hiện cả Dealer</label>
+      <select id="c_st"><option value="new">Chưa xem</option><option value="all">Tất cả</option><option value="xong">Đã nhắn</option><option value="xoa">Đã bỏ</option></select>
+    </div>
+    <div class="row chips" id="c_sort" aria-label="Xếp bài gốc" style="margin-top:var(--s2)">
+      <button data-sort="new">Mới nhất</button><button data-sort="prio" class="on">Ưu tiên</button>
     </div>
     <div class="row chips" id="c_kind" style="margin-top:var(--s2)">
       <button data-k="MUA" class="on">🙋 Khách hỏi mua <span class="n" data-n="MUA"></span></button><button data-k="NGUON" title="Người có hàng: &quot;ib e có&quot;, &quot;ké cần bay…&quot; – nguồn để em gom hàng">📦 Nguồn hàng <span class="n" data-n="NGUON"></span></button><button data-k="THO">🛠 Thợ / chào hàng <span class="n" data-n="THO"></span></button><button data-k="KHAC">Khác <span class="n" data-n="KHAC"></span></button>
     </div>
     <div class="row" style="margin-top:var(--s2)"><span class="mut" id="c_state"></span><button class="btn btn-sm" id="c_bg"></button></div>
-    <details class="help"><summary>Cách dùng</summary>Mỗi dòng là <b>1 bình luận</b> dưới bài BÁN ở HCM: người hỏi "còn không", "giá sao", "ib" = <b>khách tiềm năng</b> (họ đang muốn đúng loại gậy này – em có thể ib họ). <b>Nguồn hàng</b> là người có hàng ("ib e có", "ké cần bay…", trả lời dưới bài tìm mua) – chỗ em gom hàng. <b>Thợ / chào hàng</b> là người bình luận để quảng cáo dịch vụ ("bên em nhận làm tẩy, ib em", có số điện thoại…) hoặc người đã nằm trong danh sách Dealer. Bấm <b>🛠</b> để đánh dấu người đó là thợ (ẩn luôn bài của họ ở Radar). <b>⭐</b> lưu khách, <b>🗑</b> bỏ.
-      Dữ liệu có từ 2 cách: bài em mở bằng phím <b>T</b> (cửa sổ xem bài tự đọc bình luận) và đọc nền của 1 tài khoản quét (bật ở Cài đặt → Bình luận, mặc định tắt).</details>
+    <details class="help"><summary>Cách dùng</summary>Ưu tiên bài có nhiều người hỏi, mới đăng, có giá hoặc ở HCM. Từ 3 người hỏi, bài hiện nhãn 🔥 kể cả khi chỉ có Dealer hỏi. Bấm Mở bài gốc để liên hệ người bán. Bình luận hỏi mua sau 48 giờ vẫn có trong Tất cả. Chọn Dealer để ẩn người này, nhấn Z để hoàn tác.</details>
   </div>
-  <div class="card"><div class="mut" id="c_cnt"></div><div class="keys" style="margin:var(--s-6px) 0 var(--s-10px)"><b>Phím tắt:</b> <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>Ctrl</kbd><kbd>K</kbd> ô lệnh</span><span><kbd>T</kbd> mở bài gốc sang cửa sổ xem bài</span><span><kbd>E</kbd> người này là thợ / dealer</span><span><kbd>R</kbd> bỏ bình luận</span><span><kbd>Shift</kbd>+<kbd>R</kbd> bỏ cả bài</span></div><table class="comment-table" aria-label="Bình luận theo bài gốc"><tbody id="c_body"></tbody></table></div>
+  <div class="card"><div class="mut" id="c_cnt"></div><div class="keys" style="margin:var(--s-6px) 0 var(--s-10px)"><b>Phím tắt:</b> <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>T</kbd> mở bài gốc sang cửa sổ xem bài</span><span><kbd>E</kbd> đánh dấu Dealer</span><span><kbd>R</kbd> bỏ bình luận</span><span><kbd>Shift</kbd>+<kbd>R</kbd> bỏ cả bài</span></div><table class="comment-table" aria-label="Bình luận theo bài gốc"><tbody id="c_body"></tbody></table></div>
 </section>
 
 <!-- THỊ TRƯỜNG -->
@@ -1320,7 +1325,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.7.0';
+const UI_VERSION = '5.8.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1444,7 +1449,15 @@ function ctlState(id, label, detail = '', tone = '') {
     if (field.textContent !== value) field.textContent = value;
   }
 }
-function renderControlStatus({ scanner, posting, inventory }) {
+function renderControlStatus({ scanner, posting, inventory, commentCoverage:c }) {
+  const metrics=$('#ctl_commentCoverage');
+  metrics.hidden=!c;
+  if (c) {
+    const delay=c.medianMs==null?'chưa có mẫu':Math.round(c.medianMs/60000)+' phút';
+    const rate=c.coverage==null?'chưa có bài đủ điều kiện':c.coverage+'% ('+c.read+'/'+c.eligible+' bài)';
+    metrics.textContent='Bình luận · 24 giờ qua · Độ trễ trung vị '+delay+' · Độ phủ '+rate;
+    metrics.title='Bài bán HCM đủ điều kiện trong 24 giờ. Độ trễ tính tới bình luận đầu tiên Radar lấy được, trên '+c.samples+' bài.';
+  }
   const running = scanner.accounts.filter(a => a.running);
   const scanning = running.length;
   const enabled = scanner.accounts.filter(a => a.enabled).length;
@@ -1517,7 +1530,6 @@ async function tick() {
     + (ss.read > 20 && !ss.gql ? '<div class="stat" style="grid-column:1/-1"><div class="l warnline">⚠ chưa đọc được gói dữ liệu Facebook nào – bấm 🧪 Chụp mẫu trang rồi gửi chị</div></div>' : ''));
   const c = s.counts;
   if (tab === 'ctl') setH('#tot', stat(c.uniq || 0, 'bài (không tính trùng)') + stat(c.withLink || 0, 'bài có link') + stat(c.today || 0, 'lấy trong 24 giờ') + stat(c.dealers || 0, 'Dealer') + stat(c.black || 0, 'black list'));
-  navBadge($('#cmCnt'), c.cmNew, 'bình luận hỏi mua mới trong 3 ngày');
   navBadge($('#rdCnt'), c.rdNew, 'bài Cần mua ở HCM chưa duyệt trong 3 ngày, không tính Dealer');
   if (tab === 'ctl') setH('#log', s.logs.map(l => `<div class="${l.level === 'alert' ? 'alert-l' : l.level}">${new Date(l.t).toLocaleString('vi-VN')} · ${esc(l.msg)}</div>`).join(''));
   if (tab === 'set') $('#aiState').textContent = s.ai.active && s.ai.active.length ? `Thứ tự dùng: ${s.ai.active.join(' → ')} · AI đã đọc ${s.ai.done} bài` : 'Chưa có key nào → chỉ dùng luật từ khoá.';
@@ -1579,7 +1591,7 @@ document.addEventListener('click', e => {
   }
 });
 function reloadTab() { ({ radar: loadRadar, raw: () => loadRaw(true) })[tab]?.(); tick(); }
-async function setStatus(ids, status) { await api('/api/posts/status', 'POST', { ids, status }); reloadTab(); }
+async function setStatus(ids, status) { await api('/api/posts/status', 'POST', { ids, status, fromMatch:tab==='radar' && rInt==='MATCH' }); reloadTab(); }
 
 // ===== RADAR =====
 let rInt = ''; try { rInt = localStorage.getItem('lcr_rint') || ''; } catch {}
@@ -1607,7 +1619,7 @@ function radarDays() {
   const now = Date.now();
   return (now - new Date(now).setHours(0, 0, 0, 0) + 1) / 86400e3;
 }
-function rParams() { return new URLSearchParams({ sort: rSort, keywords: $('#r_kw').value, days: radarDays(), intents: 'MUA,BAN,HOI_DAP,KHAC', pick: rInt, region: rHcm ? 'HCM' : '', nohn: $('#r_nohn').checked ? '1' : '', link: '1', status: 'new', dealer: $('#r_dealer').checked ? 1 : 0, limit: 300 }); }
+function rParams() { return new URLSearchParams({ sort: rSort, keywords: $('#r_kw').value, days: radarDays(), intents: 'MUA,BAN,HOI_DAP,KHAC', pick: rInt==='MATCH'?'':rInt, withMatch:1, match:rInt==='MATCH'?1:0, region: rHcm ? 'HCM' : '', nohn: $('#r_nohn').checked ? '1' : '', link: '1', status: 'new', dealer: $('#r_dealer').checked ? 1 : 0, limit: 300 }); }
 // Khóa ổn định trong cùng ngày để lượt tự tải không tự loại bỏ kết quả của chính nó.
 function radarQueryKey() {
   const filters = rParams();
@@ -1620,7 +1632,7 @@ const hotTag = r => { const t = +(r.postedApprox || r.capturedAt || 0); return t
 function rSep() {
   const body = $('#r_body'); if (!body) return;
   body.querySelectorAll('tr.rsep').forEach(x => x.remove());
-  if (rSort) return;
+  if (rSort || rInt==='MATCH') return;
   const now = Date.now(); let first = null, n = 0;
   for (const tr of body.querySelectorAll('tr[data-id]')) { const c = tr.querySelector('[data-t]'), t = c ? +c.dataset.t : 0; if (t > 0 && now - t > OLD_MS) { n++; if (!first) first = tr; } }
   if (!first) return;
@@ -1628,6 +1640,11 @@ function rSep() {
   body.insertBefore(w.firstElementChild, first);
 }
 setInterval(() => { $$('.tag.hot[data-ht]').forEach(e => { if (Date.now() - +e.dataset.ht >= HOT_MS) e.remove(); }); if (tab === 'radar') rSep(); }, 60e3);
+function stockLabels(row) {
+  return (row.matchItems||[]).map(it=>`<button type="button" class="btn btn-sm stock-hit" data-stock="${esc(it.id)}"
+    title="${({A:'Cùng hãng và mẫu',B:'Cùng hãng và loại',C:'Cùng loại và vừa ngân sách'})[it.level]} · Mở trong Chờ lên bài">
+    <b>${it.level}</b> · Khớp: ${esc(it.name)}${it.price>0?' · '+esc(formatPrice(it.price)):''}</button>`).join(' ');
+}
 function rRowHtml(r) {
   const text = String(r.text || '').trim();
   const preview = text.replace(/\s+/g, ' ');
@@ -1637,6 +1654,7 @@ function rRowHtml(r) {
   return `<tr data-id="${esc(r.id)}" data-prod="${esc([r.brand, r.model].filter(Boolean).join(' '))}" data-txt="${esc(text.slice(0, 400))}" data-k="${esc(r.akey || '')}" data-n="${esc(r.author || '')}" data-dl="${r.dealer ? (r.dealerManual ? 'unset' : 'white') : 'set'}" data-link="${esc(r.link || '')}" data-su="${esc(r.link ? '' : searchUrl(r))}">
     <td class="r-pick"><input type="checkbox" class="rsel" aria-label="Chọn bài ${esc(r.product || preview.slice(0, 60) || r.id)}"></td>
     <td class="r-cell"><div class="source-row"><div class="source-text">
+      ${r.matchLevel ? '<div class="r-matches">'+stockLabels(r)+'</div>' : ''}
       ${question}${r.product || r.region ? `<div class="r-product">${prodOf(r)}</div>` : ''}
       <div class="r-meta"><div>${badge(r)}</div><div data-t="${+(r.postedApprox || r.capturedAt || 0)}">${postedAt(r)}${hotTag(r)}</div><div class="r-author">${who(r)}</div></div>
     </div><div class="source-actions">
@@ -1654,7 +1672,7 @@ function rEmpty() {
 function rCounts(d) {
   const bi = d.byIntent || {};
   $$('#r_int .n').forEach(e => { const k = e.dataset.n; e.textContent = k ? k.split(',').reduce((a, x) => a + (bi[x] || 0), 0) : (d.all ?? d.total); });
-  $('#r_cnt').innerHTML = `${d.total} bài chưa duyệt` + (rHcm ? ' ở HCM' : '') + ($('#r_nohn').checked ? ' (đã ẩn bài HN)' : '') + (d.total > 300 ? ' (hiện 300 bài ' + (rSort === 'prio' ? 'ưu tiên nhất' : 'mới nhất') + ')' : '')
+  $('#r_cnt').innerHTML = `${d.total} bài chưa duyệt` + (rHcm ? rInt==='MATCH' ? ' ở HCM hoặc chưa rõ khu vực' : ' ở HCM' : '') + (rInt==='MATCH'?' · '+(d.contacted||0)+' bài đã nhắn từ mục này trong 30 ngày':'') + ($('#r_nohn').checked ? ' (đã ẩn bài HN)' : '') + (d.total > 300 ? ' (hiện 300 bài ' + (rSort === 'prio' ? 'ưu tiên nhất' : 'mới nhất') + ')' : '')
     + ` <span class="rlive" title="Radar tự cập nhật 10 giây/lần khi đang mở tab này">● tự cập nhật · ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>`;
 }
 let rVersion, rVersionQuery = '', rLoadId = 0;
@@ -1685,10 +1703,17 @@ async function radarLive() {
     rVersion = d.v; rVersionQuery = q;
     rCounts(d);
     const body = $('#r_body'), have = new Map($$('#r_body tr[data-id]').map(tr => [tr.dataset.id, tr])), want = new Set(d.rows.map(r => r.id)), cur = curRow();
-    for (const [id, tr] of have) if (!want.has(id) && tr !== cur && !tr.querySelector('.rsel:checked')) { tr.remove(); have.delete(id); }
+    for (const [id, tr] of have) if (!want.has(id) && (tr !== cur || rInt==='MATCH') && !tr.querySelector('.rsel:checked')) { tr.remove(); have.delete(id); }
     let next = null, added = 0;
     for (let i = d.rows.length - 1; i >= 0; i--) { const r = d.rows[i], ex = have.get(r.id);
-      if (ex) { next = ex; continue; }
+      if (ex) {
+        if (r.matchLevel) {
+          const labels=ex.querySelector('.r-matches');
+          if (labels) labels.innerHTML=stockLabels(r);
+          if (ex.nextElementSibling!==next) body.insertBefore(ex,next);
+        }
+        next = ex; continue;
+      }
       const t = document.createElement('tbody'); t.innerHTML = rRowHtml(r); const tr = t.firstElementChild; tr.classList.add('fresh');
       body.insertBefore(tr, next); next = tr; added++; }
     if (added) { $$('#r_body tr.empty').forEach(x => x.remove()); if (window.scrollY > 260) rNewPill(rNewN + added); }
@@ -1702,7 +1727,7 @@ window.addEventListener('scroll', () => { if (rNewN && window.scrollY < 120) rNe
 // ↑ ↓ di chuyển thanh vàng · T mở bài (cửa sổ xem bài) · E = Dealer (Bình luận: thợ / dealer) · R = thùng rác (Kho gốc không có)
 const NAV = {
   radar: { body: '#r_body', row: 'tr[data-id]', e: tr => navDealer(tr, true), r: tr => navStatus(tr, 'xoa', '🗑 Đã bỏ vào thùng rác', '/api/posts/status') },
-  cmt: { body: '#c_body', row: 'tr[data-cid]', e: tr => cmTho(tr), r: tr => navStatus(tr, 'xoa', '🗑 Đã bỏ bình luận', '/api/comments/status', tr.dataset.cid) },
+  cmt: { body: '#c_body', row: 'tr:is([data-cid],[data-only])', e: tr => tr.dataset.cid && cmTho(tr), r: tr => tr.dataset.cid && navStatus(tr, 'xoa', '🗑 Đã bỏ bình luận', '/api/comments/status', tr.dataset.cid) },
   raw: { body: '#g_body', row: 'tr[data-id]', e: tr => navDealer(tr, false), r: null }
 };
 let rCur = null, rOpened = false, navTab = '';
@@ -1738,7 +1763,7 @@ function navDealer(tr, hideRows) {
   if (!k || k === 'name:' || k.startsWith('anon:')) { flash('Bài ẩn danh – không đánh dấu Dealer được'); rSelect(nxt); return; }
   const m = tr.dataset.dl;
   api('/api/authors', 'POST', { akey: k, name: tr.dataset.n, list: m === 'set' ? 'dealer' : m === 'white' ? 'white' : '', reason: m === 'set' ? 'Em đánh dấu dealer' : 'Em bỏ dealer' });
-  if (m === 'set' && hideRows && !$('#r_dealer').checked) { // Radar: ẩn hết bài của người này
+  if (m === 'set' && hideRows && (rInt==='MATCH' || !$('#r_dealer').checked)) { // Radar: ẩn hết bài của người này
     let n2 = nxt; while (n2 && n2.dataset.k === k) n2 = rNext(n2);
     rRows().filter(x => x.dataset.k === k).forEach(x => x.remove()); flash('Đã đánh dấu Dealer: ' + (tr.dataset.n || k)); rSelect(n2); return;
   }
@@ -1748,32 +1773,44 @@ function navDealer(tr, hideRows) {
 function navStatus(tr, st, msg, url, id, mouse) {
   // v3.8: làm ngay + thanh Hoàn tác (phím Z). mouse = bấm nút bằng chuột → chỉ dời thanh vàng khi dòng đó đang được chọn
   const nxt = rNext(tr), wasCur = curRow() === tr, ids = [id || tr.dataset.id], prev = tr.dataset.st || '';
-  api(url, 'POST', { ids, status: st });
+  const fromMatch=tab==='radar' && rInt==='MATCH';
+  const request=api(url, 'POST', { ids, status: st, fromMatch });
   const grp = tr.dataset.grp, h = grp ? $(`#c_body tr.cgrp[data-grp="${grp}"]`) : null;
   const lastOfGrp = !!grp && $$(`#c_body tr[data-cid][data-grp="${grp}"]`).length === 1;
   const snap = undoSnap(lastOfGrp ? [h, tr] : [tr]);
   tr.remove(); if (lastOfGrp && h) h.remove();
-  undoOffer(msg, snap, () => api(url, 'POST', { ids, status: prev }));
+  undoOffer(msg,grp||fromMatch?[]:snap,async()=>{ await request; await api(url,'POST',{ids,status:prev}); });
+  if (fromMatch) request.then(radarLive,radarLive);
+  if (grp) request.then(refreshComments,refreshComments);
   if (!mouse || wasCur) rSelect(nxt);
 }
 // v2.0.2: bỏ cả bài – ẩn hết bình luận của 1 bài gốc (nút 🗑 Bỏ cả bài, hoặc Shift + R ở bình luận đang chọn)
 function cmDropPost(pid) {
   if (!pid) return;
   const rows = $$(`#c_body tr[data-cid][data-grp="${pid}"]`); const last = rows[rows.length - 1]; let nxt = last ? rNext(last) : null;
-  const h = $(`#c_body tr.cgrp[data-grp="${pid}"]`), snap = undoSnap([h, ...rows]);
+  const h = $(`#c_body tr.cgrp[data-grp="${pid}"]`);
   const req = api('/api/comments/post-status', 'POST', { postId: pid, status: 'xoa' });
   rows.forEach(x => x.remove()); if (h) h.remove();
   // v3.8: hoàn tác trả lại đúng trạng thái cũ của bài + đúng những bình luận vừa bị ẩn
-  undoOffer('🗑 Đã bỏ cả bài (' + rows.length + ' bình luận)', snap, async () => { const r = await req; if (!r || !r.undo) throw new Error('no undo'); await api('/api/comments/post-undo', 'POST', { undo: r.undo }); });
+  req.then(refreshComments,refreshComments);
+  undoOffer('🗑 Đã bỏ cả bài (' + rows.length + ' bình luận)', [], async () => { const r = await req; if (!r || !r.undo) throw new Error('no undo'); await api('/api/comments/post-undo', 'POST', { undo: r.undo }); });
   rSelect(nxt && document.body.contains(nxt) ? nxt : rNext(null));
 }
-function cmTho(tr) {
-  const nxt = rNext(tr), k = tr.dataset.k;
-  if (!k || k.startsWith('anon:') || k === 'name:') { flash('Người ẩn danh – không đánh dấu được'); rSelect(nxt); return; }
-  api('/api/comments/tho', 'POST', { akey: k, name: tr.dataset.n });
-  flash('🛠 Đã đánh dấu thợ / dealer: ' + (tr.dataset.n || k));
-  if (cKind !== 'THO') { rRows().filter(x => x.dataset.k === k).forEach(x => { const g = x.dataset.grp; x.remove(); if (g && !$$(`#c_body tr[data-cid][data-grp="${g}"]`).length) { const h = $(`#c_body tr.cgrp[data-grp="${g}"]`); if (h) h.remove(); } }); let n2 = nxt; while (n2 && !document.body.contains(n2)) n2 = null; rSelect(n2 || rNext(null)); return; }
-  rSelect(nxt);
+async function cmTho(tr) {
+  const key=tr.dataset.k;
+  if (!key || key.startsWith('anon:') || key==='name:') return flash('Không đánh dấu được người ẩn danh');
+  if (tr.dataset.busy || tr.querySelector('[data-ca="tho"]')?.disabled) return;
+  tr.dataset.busy='1';
+  const rows=rRows(), after=rows.slice(rows.indexOf(tr)+1).find(el=>el.dataset.k!==key);
+  try {
+    const result=await api('/api/comments/tho','POST',{akey:key,name:tr.dataset.n});
+    if (tab!=='cmt') return;
+    if (result.undo) undoOffer('Đã đánh dấu Dealer · '+(tr.dataset.n||key),[],
+      ()=>api('/api/comments/tho-undo','POST',{undo:result.undo}));
+    if (!$('#c_dealer').checked) rows.filter(el=>el.dataset.k===key).forEach(el=>el.remove());
+    await refreshComments();
+    if (tab==='cmt' && after) rSelect(rRows().find(el=>el.dataset.cid===after.dataset.cid)||null);
+  } finally { delete tr.dataset.busy; }
 }
 function flash(t, ms = 1400, bad = false) { let el = $('#flash'); if (!el) { el = document.createElement('div'); el.id = 'flash'; el.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s2) var(--s-14px);border-radius:var(--r-panel);font-size:var(--fs-sm);z-index:50;transition:opacity .3s'; document.body.appendChild(el); }
   el.textContent = t; el.setAttribute('role', bad ? 'alert' : 'status');
@@ -1815,14 +1852,7 @@ document.addEventListener('keydown', e => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') || e.target.isContentEditable) return;
   e.preventDefault(); undoRun();
 });
-// Ctrl+K dùng chung nút Lệnh, không chiếm phím K trên Radar.
-function ckOpen() { commandPalette.open(); }
-$('#cmdkBtn').onclick = ckOpen;
-document.addEventListener('keydown', e => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
-  e.preventDefault();
-  if (!e.repeat) ckOpen();
-});
+try { if (localStorage.getItem('lcr_commands_recent')!==null) localStorage.removeItem('lcr_commands_recent'); } catch {}
 /* ===== v3.9: menu "Thêm" (Người đăng · Tools · Kho gốc) + kiểu bảng gọn / thoáng ===== */
 function navMoreSet(open, save) {
   const nav = $('#nav'), b = $('#navMoreBtn'); if (!nav || !b) return;
@@ -1848,6 +1878,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'e' || k === 'r') { e.preventDefault(); rAct(k); }
 });
 $('#r_body').addEventListener('click', e => {
+  const stock=e.target.closest('[data-stock]');
+  if (stock) return pwOpenMatch(stock.dataset.stock);
   const row = e.target.closest('tr[data-id]'); if (row && !e.target.closest('button,a,input,summary,.b')) rSelect(row);
   const la = e.target.closest('a'); if (la && row) { rSelect(row); rOpened = true; }
   const db_ = e.target.closest('button[data-dealer]'); if (db_) return ButtonUI.run(db_, () => toggleDealer(db_));
@@ -1934,15 +1966,30 @@ async function loadTrend() {
 
 
 // ===== BÌNH LUẬN (v1.9) =====
+let cSort='prio';
+try { if (localStorage.getItem('lcr_csort')==='new') cSort='new'; } catch {}
+function drawCommentSort() {
+  for(const b of $$('#c_sort button')) {
+    b.classList.toggle('on',b.dataset.sort===cSort);
+    b.setAttribute('aria-pressed',String(b.dataset.sort===cSort));
+  }
+}
+drawCommentSort();
+$$('#c_sort button').forEach(b=>b.onclick=()=>{
+  cSort=b.dataset.sort;
+  try {localStorage.setItem('lcr_csort',cSort);} catch {}
+  drawCommentSort(); loadCmt();
+});
 let cKind = 'MUA'; let cHcm = false; try { cHcm = localStorage.getItem('lcr_chcm') === '1'; } catch {}
 $('#c_hcm').classList.toggle('on', cHcm);
 $('#c_hcm').onclick = () => { cHcm = !cHcm; $('#c_hcm').classList.toggle('on', cHcm); try { localStorage.setItem('lcr_chcm', cHcm ? '1' : '0'); } catch {} loadCmt(); };
 $$('#c_kind button').forEach(b => b.onclick = () => { cKind = b.dataset.k; $$('#c_kind button').forEach(x => x.classList.toggle('on', x === b)); loadCmt(); });
-$('#c_days').onchange = loadCmt; $('#c_st').onchange = loadCmt;
+$('#c_dealer').onchange = loadCmt; $('#c_days').onchange = loadCmt; $('#c_st').onchange = loadCmt;
 let cqT, cLoadId = 0; $('#c_q').addEventListener('input', () => { clearTimeout(cqT); cqT = setTimeout(loadCmt, 300); });
-async function loadCmt() {
+function refreshComments() { if (tab==='cmt') return loadCmt(true); }
+async function loadCmt(rowsOnly=false) {
   const request = ++cLoadId;
-  const d = await api('/api/comments?' + new URLSearchParams({ kind: cKind, days: $('#c_days').value, region: cHcm ? 'HCM' : '', status: $('#c_st').value, q: $('#c_q').value }));
+  const d = await api('/api/comments?' + new URLSearchParams({ kind: cKind, sort:cSort, dealer:$('#c_dealer').checked?1:0, days: $('#c_days').value, region: cHcm ? 'HCM' : '', status: $('#c_st').value, q: $('#c_q').value }));
   if (request !== cLoadId || tab !== 'cmt') return;
   $$('#c_kind .n').forEach(e => e.textContent = d.counts[e.dataset.n] || 0);
   $('#c_cnt').textContent = `${d.total} bình luận` + (cHcm ? ' ở HCM' : '');
@@ -1950,17 +1997,25 @@ async function loadCmt() {
   const groups = new Map();
   for (const r of d.rows) { if (!groups.has(r.postId)) groups.set(r.postId, []); groups.get(r.postId).push(r); }
   let h = '';
-  for (const [pid, list] of groups) {
-    const p = list[0];
-    const intent = p.pIntent === 'MUA' ? 'Bài cần mua' : p.pIntent === 'BAN' ? 'Bài đang bán' : '';
-    const context = [intent, p.pAuthor, p.groupName, list.length + ' bình luận'].filter(Boolean).join(' · ');
-    const description = String(p.pText || '').replace(/\s+/g, ' ').trim();
-    const excerpt = description.length > 280 ? description.slice(0, 280).trimEnd() + '…' : description;
-    h += `<tr class="cgrp" data-grp="${esc(pid)}"><td><div class="source-row c-post">
-      <div class="source-text"><span class="c-post-product">${esc(p.product || 'Chưa rõ món')}</span>${p.region ? `<span class="rg">${esc(REGN[p.region] || p.region)}</span>` : ''}
-        <details class="c-post-detail"><summary>Thông tin bài gốc</summary><p>${esc(context)}</p>${excerpt ? `<p>${esc(excerpt)}</p>` : ''}
-          <button class="ic del" data-cpost="1" title="Ẩn tất cả bình luận của bài này (phím Shift + R)">Bỏ cả bài</button></details>
-      </div><div class="source-links">${originalPostLink(p.link) || '<span class="mut">Thiếu link bài gốc</span>'}</div>
+  const headers=d.headers || [...groups.values()].map(list=>list[0]);
+  for (const header of headers) {
+    const pid=header.postId, list=groups.get(pid)||[], p={...list[0],...header};
+    const intent=p.pIntent==='MUA'?'Bài cần mua':p.pIntent==='BAN'?'Bài đang bán':'';
+    const context=[intent,p.pAuthor,p.groupName,list.length+' bình luận'].filter(Boolean).join(' · ');
+    const description=String(p.pText||'').replace(/\s+/g,' ').trim();
+    const excerpt=description.length>280?description.slice(0,280).trimEnd()+'…':description;
+    const product=[p.ptype,[p.brand,p.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || p.product || 'Chưa rõ món';
+    const people=p.nguoiHoi||0;
+    const heat=people>=3 ? `<strong class="tag hot">🔥 ${people} người hỏi (${p.dealerHoi} Dealer)</strong>` : `${people} người hỏi`;
+    const emptyNote=p.dealerHoi===people?'chỉ có Dealer hỏi':'đã xử lý hết bình luận của khách';
+    h += `<tr class="cgrp" data-grp="${esc(pid)}" data-id="${esc(pid)}" data-link="${esc(p.link||'')}" ${list.length?'':'data-only="1" tabindex="0"'}><td><div class="source-row c-post">
+      <div class="source-text"><span class="c-post-product">${esc(product)} · ${p.price>0?esc(formatPrice(p.price)):'Chưa rõ giá'}</span>
+        <div class="c-meta">${esc(REGN[p.region]||p.region||'Chưa rõ khu vực')} · ${postedAt({postedApprox:p.postedApprox,capturedAt:p.pAt})}
+          · ${heat} · ${p.nguoiChao||0} người chào ${list.length?'':' · '+emptyNote}</div>
+        ${list.length?`<details class="c-post-detail"><summary>Thông tin bài gốc</summary><p>${esc(context)}</p>${excerpt?`<p>${esc(excerpt)}</p>`:''}</details>`:''}
+      </div><div class="source-links">${originalPostLink(p.link)||'<span class="mut">Thiếu link bài gốc</span>'}
+        <button class="ic del" data-cpost="1" title="Ẩn tất cả bình luận của bài này (phím Shift + R)">Bỏ cả bài</button>
+      </div>
     </div></td></tr>`;
     h += list.map(r => `<tr data-cid="${esc(r.id)}" data-id="${esc(pid)}" data-grp="${esc(pid)}" data-k="${esc(r.akey)}" data-n="${esc(r.cAuthor)}" data-link="${esc(r.link || '')}" data-st="${esc(r.status || '')}"><td><div class="source-row">
       <div class="source-text"><div class="c-question">${esc(r.text || 'Chưa đọc được nội dung bình luận')}</div>
@@ -1969,12 +2024,16 @@ async function loadCmt() {
       </div><div class="source-actions">
         ${r.kind === 'MUA' ? `<div class="source-links"><button type="button" class="sales-link" data-sales-source="comment" data-sales-id="${esc(r.id)}">Theo dõi khách</button></div>` : ''}
         <div class="source-review"><button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn người này" data-ca="xong">✓</button>
-        <button class="ic" aria-label="Đánh dấu thợ hoặc dealer" title="Người này là thợ / dealer (phím E)" data-ca="tho">🛠</button>
+        <button class="btn btn-sm" title="Đánh dấu Dealer (phím E)" data-ca="tho" ${r.dealer?'disabled':''}>Dealer</button>
         <button class="ic del" aria-label="Bỏ bình luận" title="Bỏ (phím R)" data-ca="xoa">🗑</button></div>
       </div></div></td></tr>`).join('');
   }
+  const active=curRow()?.dataset.cid;
   $('#c_body').innerHTML = h || '<tr><td class="mut">Chưa có bình luận khớp bộ lọc này.</td></tr>';
-  rCur = null; rOpened = false;
+  rCur = active ? rRows().find(row=>row.dataset.cid===active)||null : null;
+  rCur?.classList.add('cur');
+  rOpened = false;
+  if (rowsOnly===true && $('#c_state').textContent) return;
   const [st, settings] = await Promise.all([api('/api/comments/stats'), api('/api/settings')]);
   if (request !== cLoadId || tab !== 'cmt') return;
   const on = settings.commentBg;
@@ -1984,6 +2043,8 @@ async function loadCmt() {
 }
 $('#c_body').addEventListener('click', async e => {
   const cp = e.target.closest('button[data-cpost]'); if (cp) return cmDropPost(cp.closest('tr.cgrp').dataset.grp);
+  const only=e.target.closest('tr[data-only]');
+  if(only) {rSelect(only);return;}
   const tr = e.target.closest('tr[data-cid]');
   if (tr && e.target.closest('a')) { rSelect(tr); rOpened = true; }
   const gl = e.target.closest('tr.cgrp a'); if (gl) { const first = $(`#c_body tr[data-cid][data-grp="${gl.closest('tr').dataset.grp}"]`); if (first) { rSelect(first); rOpened = true; } }
@@ -3198,6 +3259,5 @@ document.addEventListener('keydown', e => {
 <script src="/post-layout.js"></script>
 <script src="/app-exit.js"></script>
 <script src="/navigation.js"></script>
-<script src="/commands.js"></script>
 </body>
 </html>
