@@ -25,7 +25,7 @@ function nextSlot({ now, window, perDay, used = 0, lastAt = 0, endAt, minAfter =
     const remaining = perDay - (d === 0 ? used : 0);
     if (remaining <= 0) continue;
     const from = Math.max(now, minAfter, lastAt ? lastAt + gap : 0, day0 + a * MIN), to = day0 + b * MIN;
-    const slack = to - from - (remaining - 1) * gap;
+    const slack = to - from - (remaining - 1) * gap - remaining * 61e3;   // chừa chỗ cho độ lệch giây của mỗi lần còn lại (≤ 61 giây/lần)
     if (slack < 0) continue;
     const spread = Math.min(slack, 2 * slack / remaining + 20 * MIN);   // rải đều có lệch, không dồn hết vào đầu ngày
     const t = from + Math.floor(rng() * spread) + jitter();

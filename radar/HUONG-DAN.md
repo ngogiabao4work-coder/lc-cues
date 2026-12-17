@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.11.0 – Thị trường 2 khu, quét rộng hơn
+
+- **Thị trường** chia 2 khu. **👥 Thị trường khách**: cách đếm cũ, chỉ người mua / bán lẻ (bỏ bài của em, Dealer, Black list), có các tab Tổng quan, Cơ hội gom / bán, Xếp hạng model, Cây nhu cầu. **🌐 Thị trường tổng**: mọi bài mua bán gậy Radar thấy, chia lớp bán lẻ, Dealer, của em, Black list, có các tab Tổng quan, Hãng & loại, Model & giá, Người bán.
+- Mỗi biểu đồ có nút đổi kiểu: Cột, Cột chồng, Đường, Tròn, Bảng. App nhớ kiểu em chọn cho từng biểu đồ. Rê chuột để xem số.
+- Tổng quan có bảng **Đường đi của số liệu**: Radar đọc bao nhiêu lượt, còn bao nhiêu bài khác nhau, bỏ bao nhiêu ở từng bước. Ngày nào cách quét đổi mạnh thì có dòng nhắc, để không đọc nhầm thành thị trường lên xuống.
+- **Gộp trùng**: người KHÁC đăng y chữ (chép caption) giờ tính là bài riêng, ghi "bài chép caption". Chỉ gộp khi cùng một người, hoặc bài ẩn danh. Lần mở đầu app tự tách lại các bài cũ bị gộp nhầm.
+- **Nhóm quét**: điểm cũ chỉ tính bài cần mua nên đã loại oan nhiều nhóm bán gậy. Lần mở đầu app tự đưa lại các nhóm còn liên quan. Từ nay chỉ tự loại nhóm chết hoặc nhóm dưới 15% bài mua bán gậy. Nhóm em tự loại thì giữ nguyên. Mỗi lần chấm điểm, app tự thêm nhóm mà Trang chủ thấy có từ 3 bài mua bán gậy trở lên trong 7 ngày. App không tự tham gia nhóm: nhóm kín thì acc phải tự vào.
+- **Điều khiển → Chế độ quét**: *Săn khách* (chỉ vào nhóm đến hạn, nhóm nhiều bài mới đi trước, gặp 5 bài cũ là sang nhóm khác, để tỉ lệ bài mới / lượt đọc cao nhất), *Chấm điểm* (mỗi acc giữ một phần danh sách cố định, đi lần lượt hết nhóm, để chấm điểm công bằng), *Tuỳ chỉnh* (như trước). Hai chế độ đầu cho mọi acc vào từng nhóm, tốc độ 5. Có dòng tỉ lệ hữu ích hôm nay của từng acc.
+- Bài chủ yếu là ảnh, chữ ngắn ("pass", "còn") giờ vẫn được lưu.
+
 ## v5.10.1 – Giá và màu lịch đăng
 
 - **Đăng bài → Giá** có hai tab. **Đang đăng** gồm món có bài bật, cả ký gửi và bài tổng đủ hàng. **Chưa đăng** gồm những món còn lại. Chấm cạnh số món báo tab có giá chưa lưu. Đổi tab vẫn giữ nháp. **Lưu tất cả** chỉ lưu các dòng đang hiển thị.

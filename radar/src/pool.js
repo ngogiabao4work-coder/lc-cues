@@ -50,10 +50,11 @@ class ScannerPool {
   sync() {
     const accs = this.accounts();
     const on = accs.filter(a => a.enabled).length || 1;
+    const onIds = accs.filter(a => a.enabled).map(a => a.id);
     accs.forEach((a, i) => {
       let sc = this.map.get(a.id);
       if (!sc) { sc = new Scanner(this.db, a); this.map.set(a.id, sc); }
-      sc.acc = a; sc.accIdx = i; sc.accTotal = on; sc.tag = on > 1 || accs.length > 1 ? `[${a.name}] ` : '';
+      sc.acc = a; sc.accIdx = i; sc.accTotal = on; sc.onIdx = Math.max(0, onIds.indexOf(a.id)); sc.tag = on > 1 || accs.length > 1 ? `[${a.name}] ` : '';
     });
     return accs;
   }

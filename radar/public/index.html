@@ -535,6 +535,12 @@ tr.rsep:hover td{background:var(--warnbg)}
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
 
 <!-- ĐIỀU KHIỂN -->
+<style>
+.scan-preset{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--s2)}
+.sp-opt{display:flex;gap:var(--s2);align-items:flex-start;border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s2) var(--s3);cursor:pointer}
+.sp-opt:has(input:checked){border-color:var(--acc);background:var(--accbg)}
+.sp-opt span{display:flex;flex-direction:column;gap:2px}.sp-opt small{color:var(--mut);font-size:var(--fs-sm)}
+</style>
 <section id="ctl">
   <div class="card ctl-overview" role="group" aria-label="Trạng thái vận hành">
     <p id="ctl_statusMessage" class="ctl-status-message" role="status" hidden>Không đọc được trạng thái mới. Trạng thái hiển thị là lần đọc gần nhất.</p>
@@ -560,6 +566,13 @@ tr.rsep:hover td{background:var(--warnbg)}
     <h2>Cấu hình quét</h2>
     <div class="mut" id="ctl_backup"></div>
     <div class="mut" id="ctl_lag" style="font-size:var(--fs-sm)">Độ trễ server · đang đo</div>
+    <h3 style="margin-top:0">Chế độ quét</h3>
+    <div class="scan-preset" id="sp_box" role="radiogroup" aria-label="Chế độ quét">
+      <label class="sp-opt"><input type="radio" name="sp" value="san"><span><b>Săn khách</b><small>Chỉ vào nhóm đến hạn, nhóm nhiều bài mới đi trước, gặp 5 bài cũ là sang nhóm khác. Mục tiêu: tỉ lệ bài mới / lượt đọc cao nhất. Mọi acc vào từng nhóm, tốc độ 5.</small></span></label>
+      <label class="sp-opt"><input type="radio" name="sp" value="cham"><span><b>Chấm điểm</b><small>Mỗi acc giữ một phần danh sách nhóm cố định, đi lần lượt hết nhóm, không làn nóng. Số liệu từng nhóm công bằng để chấm điểm. Mọi acc vào từng nhóm, tốc độ 5.</small></span></label>
+      <label class="sp-opt"><input type="radio" name="sp" value=""><span><b>Tuỳ chỉnh</b><small>Dùng đúng nguồn quét, tốc độ của từng acc và cấu hình bên dưới (như trước đây).</small></span></label>
+    </div>
+    <div class="mut" id="sp_stat" style="font-size:var(--fs-sm);margin:var(--s1) 0 var(--s-14px)"></div>
     <h3 style="margin-top:0">Tài khoản quét <span class="mut">(bấm <svg class="ico" aria-hidden="true" focusable="false"><use href="#i-play"/></svg> Bắt đầu quét → mọi tài khoản đang bật chạy cùng lúc)</span></h3>
     <div style="overflow:auto"><table><thead><tr><th>Bật</th><th>Tên</th><th>Nguồn quét</th><th>Tốc độ</th><th>Tình trạng</th><th></th></tr></thead><tbody id="accBody"></tbody></table></div>
     <p class="mut" style="margin:var(--s2) 0 var(--s-14px)">Mỗi tài khoản có cửa sổ Chrome và thư mục đăng nhập riêng. Lần đầu: bấm 🌐 Đăng nhập ở dòng đó, đăng nhập Facebook, rồi tích <b>Bật</b>. Ô để "Theo cài đặt chung" sẽ dùng phần cài đặt bên dưới. Acc 1 giữ đăng nhập cũ.
@@ -1141,6 +1154,36 @@ tr.rsep:hover td{background:var(--warnbg)}
 </section>
 
 <!-- THỊ TRƯỜNG -->
+<style>
+/* v5.11.0 Thị trường 2 khu + biểu đồ nhỏ. Bảng màu theo thứ tự cố định, đã kiểm cho người mù màu (sáng / tối). */
+.viz-root,.mk-nav{--viz-1:#257de0;--viz-2:#f47230;--viz-3:#00b894;--viz-4:#f2a600;--viz-5:#ee7fac;--viz-6:#008a17;--viz-7:#6a4ce2;--viz-8:#ec4647}
+:root[data-theme="dark"] .viz-root,:root[data-theme="dark"] .mk-nav{--viz-1:#338ced;--viz-2:#e76624;--viz-3:#00a888;--viz-4:#d28e05;--viz-5:#e24d8b;--viz-6:#0aac23;--viz-7:#9887ef;--viz-8:#eb6263}
+.mk-nav{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center;margin:0 0 var(--s3)}
+.mk-zone{display:flex;gap:var(--s1)}
+.mk-zone button{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:var(--card);border-radius:var(--r-panel);padding:var(--s1) var(--s3);cursor:pointer;font-weight:600;color:inherit}
+.mk-zone button small{font-weight:400;color:var(--mut);font-size:var(--fs-xs)}
+.mk-zone button.on{border-color:var(--acc);background:var(--accbg)}
+.mk-tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.mk-tabs button{border:0;background:none;padding:var(--s1) var(--s2);cursor:pointer;color:var(--mut);border-bottom:2px solid transparent;font:inherit}
+.mk-tabs button.on{color:inherit;border-bottom-color:var(--acc);font-weight:600}
+.mk-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--s3);margin-top:var(--s3)}
+.mk-funnel{width:100%}.mk-funnel td{padding:3px 6px}.mk-funnel .mk-strong td{font-weight:700;border-top:1px solid var(--line)}
+.mk-fbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.mk-fbar i{display:block;height:100%;background:var(--viz-1);border-radius:4px}
+.mk-layer{background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid var(--c)}
+.mc-bar{display:flex;gap:2px;margin:0 0 var(--s1);flex-wrap:wrap}
+.mc-bar button{font:inherit;font-size:var(--fs-xs);border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:6px;padding:2px 8px;cursor:pointer}
+.mc-bar button.on{color:inherit;border-color:var(--acc);background:var(--accbg)}
+.mc-plot{position:relative}.mc-plot svg{width:100%;height:auto;display:block}.mc-donut svg{width:220px}
+.mc-grid{stroke:var(--line);stroke-width:1}.mc-axis{stroke:var(--mut);stroke-width:1}.mc-cross{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 3}
+.mc-tick{fill:var(--mut);font-size:11px}.mc-big{fill:currentColor;font-size:20px;font-weight:700}
+.mc-legend{display:flex;flex-wrap:wrap;gap:var(--s3);font-size:var(--fs-sm);margin-top:var(--s1)}
+.mc-legend i,.mc-tip i,.mc-donut li i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.mc-tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:var(--fs-sm);box-shadow:0 4px 14px rgba(0,0,0,.12);z-index:3;min-width:140px}
+.mc-donut{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap}.mc-donut svg{width:220px;flex:none}
+.mc-donut ul{list-style:none;margin:0;padding:0;flex:1;min-width:180px}.mc-donut li{display:flex;gap:6px;align-items:center;padding:2px 0;font-size:var(--fs-sm)}
+.mc-donut li span{flex:1}.mc-donut li small{color:var(--mut);width:3em;text-align:right}
+.mc-table{max-height:320px;overflow:auto}.mc-table table{width:100%}.mc-sum td{font-weight:700;border-top:1px solid var(--line)}
+</style>
 <section id="mkt">
   <div class="card">
     <div class="row">
@@ -1151,21 +1194,42 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <details class="help"><summary>Thị trường đếm thế nào?</summary><span id="m_note"></span>
   </div>
+  <div class="mk-nav">
+    <div class="mk-zone" id="mk_zone" role="tablist" aria-label="Khu thị trường">
+      <button type="button" role="tab" data-z="khach">👥 Thị trường khách<small>người mua / bán lẻ</small></button>
+      <button type="button" role="tab" data-z="tong">🌐 Thị trường tổng<small>mọi bài mua bán gậy</small></button>
+    </div>
+    <div class="mk-tabs" id="mk_tabs" role="tablist"></div>
+    <span class="mut" id="mk_status" role="status"></span>
+  </div>
+  <div class="mkp viz-root" data-z="khach" data-k="tq"><div id="mk_khach_tq"></div>
+    <h2 style="margin:var(--s4) 0 var(--s1)">So với kỳ trước</h2><p class="mut" style="font-size:var(--fs-sm);margin:0 0 var(--s2)">Chỉ đáng tin khi hai kỳ quét cùng một cách. Nếu ở trên có ghi chú đổi cách quét thì xem số này cho biết thôi.</p>
   <div class="grid" id="d_kpi" style="margin-bottom:var(--s4)"></div>
+  </div>
+  <div class="mkp" data-z="khach" data-k="co" hidden>
   <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);margin-bottom:var(--s4)">
     <div class="card" style="margin:0"><h2 style="margin:0 0 var(--s1)">📦 Hàng em đang có · bao nhiêu người tìm</h2><div class="mut" style="margin-bottom:var(--s2)">Model của các món Còn hàng trong kho Notion</div><table class="rank"><tbody id="d_mine"></tbody></table></div>
     <div class="card" style="margin:0"><h2 style="margin:0 0 var(--s1)">🔥 Khách tìm nhiều · ít người bán</h2><div class="mut" style="margin-bottom:var(--s2)">Cần mua ≥ 2 và số bài bán ≤ số người tìm → dễ ra hàng, đáng gom</div><table class="rank"><tbody id="d_scarce"></tbody></table></div>
   </div>
+  </div>
+  <div class="mkp" data-z="khach" data-k="xh" hidden>
   <div class="card">
     <div class="row" style="margin-bottom:var(--s-6px)"><h2 style="margin:0">🏆 Model được tìm mua nhiều nhất</h2><span class="mut" id="d_note"></span></div>
     <div style="overflow-x:auto"><table class="rank"><thead><tr><th>#</th><th>Model</th><th class="num">Cần mua</th><th class="num">So kỳ trước</th><th class="num">Đang bán</th><th>% cần mua</th><th class="num" title="Trung vị giá các bài bán lẻ 1 món có ghi giá (tham khảo)">Giá rao</th><th class="num" title="Trung vị ngân sách người mua ghi trong bài (đọc cả 1đ5, 7 xị…)">Khách trả</th><th>Theo ngày</th></tr></thead><tbody id="d_rank"></tbody></table></div>
   </div>
+  </div>
+  <div class="mkp" data-z="khach" data-k="cay" hidden>
   <div class="card">
     <div class="row" style="margin-bottom:var(--s2)"><h2 style="margin:0">Cây nhu cầu: Hãng → Loại → Model</h2><button class="btn" onclick="treeAll(true)">Mở hết</button><button class="btn" onclick="treeAll(false)">Thu gọn</button>
       <span class="mut">Bấm ▸ để mở. Số ở mỗi dòng = cộng dồn các dòng con. Sửa cây ở Cài đặt → Cây sản phẩm.</span></div>
     <table class="tree"><thead><tr><th>Tên</th><th class="num">Cần mua</th><th class="num">Đang bán</th><th>% cần mua</th></tr></thead><tbody id="m_tree"></tbody></table>
   </div>
   <details class="card help"><summary>Từ lạ hay gặp (chữ có số chưa có trong cây → vào Cài đặt thêm vào)</summary><div id="m_new" class="mut" style="margin-top:var(--s2)"></div></details>
+  </div>
+  <div class="mkp viz-root" data-z="tong" data-k="tq" hidden><div id="mk_tong_tq"></div></div>
+  <div class="mkp viz-root" data-z="tong" data-k="hang" hidden><div id="mk_tong_hang"></div></div>
+  <div class="mkp viz-root" data-z="tong" data-k="model" hidden><div id="mk_tong_model"></div></div>
+  <div class="mkp viz-root" data-z="tong" data-k="nguoi" hidden><div id="mk_tong_nguoi"></div></div>
 </section>
 
 <!-- CHẤM ĐIỂM NHÓM (v2.0) -->
@@ -1342,7 +1406,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.10.1';
+const UI_VERSION = '5.11.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1452,6 +1516,22 @@ function drawAccStatus(list) {
     tr.querySelector('[data-a=start]').disabled = a.running; tr.querySelector('[data-a=stop]').disabled = !a.running;
   }
 }
+// ===== v5.11.0: chế độ quét =====
+async function spLoad() {
+  try {
+    const r = await api('/api/scan/preset', 'GET', null, true);
+    for (const el of $$('#sp_box input')) el.checked = el.value === r.preset;
+    const y = r.yield, g = r.groups || {};
+    $('#sp_stat').textContent = `Hôm nay: đọc ${y.read.toLocaleString('vi-VN')} lượt, ${y.new.toLocaleString('vi-VN')} bài mới → tỉ lệ hữu ích ${y.pct ?? '–'}%`
+      + (y.accs.length ? ' (' + y.accs.map(a => `${a.acc}: ${a.pct ?? '–'}%`).join(' · ') + ')' : '') + ` · đang quét ${g.on_ || 0}/${g.n || 0} nhóm`;
+  } catch { }
+}
+$('#sp_box').addEventListener('change', async e => {
+  if (e.target.name !== 'sp') return;
+  try { await api('/api/scan/preset', 'POST', { preset: e.target.value }); flash('Đã đổi chế độ quét, áp dụng từ vòng quét sau'); } catch (err) { flash(err.message, 2500, true); }
+  spLoad();
+});
+spLoad(); setInterval(() => { if (tab === 'ctl') spLoad(); }, 60000);
 $('#bStop').onclick = ButtonUI.action(() => api('/api/scan/stop', 'POST').then(tick));
 $('#qStart').onclick = () => $('#bStart').click(); $('#qStop').onclick = () => $('#bStop').click();
 $('#bSnap').onclick = ButtonUI.action(async () => { const r = await api('/api/debug/snapshot', 'POST'); alert('Đã lưu: ' + r.file + '\n' + JSON.stringify(r.counts) + '\n\nGửi file này cho chị để chị sửa bộ đọc.'); });
@@ -1934,6 +2014,7 @@ let mType = '';
 const openNodes = new Set(JSON.parse((() => { try { return localStorage.getItem('lcr_open') || '[]'; } catch { return '[]'; } })()));
 $('#m_days').onchange = loadMkt;
 let mHcm = false; try { mHcm = localStorage.getItem('lcr_mhcm') === '1'; } catch {}
+window.mkFilter = () => ({ ptype: mType, region: mHcm ? 'HCM' : '' });
 $('#m_hcm').classList.toggle('on', mHcm);
 $('#m_hcm').onclick = () => { mHcm = !mHcm; $('#m_hcm').classList.toggle('on', mHcm); try { localStorage.setItem('lcr_mhcm', mHcm ? '1' : '0'); } catch {} loadMkt(); };
 $$('#m_type button').forEach(b => b.onclick = () => { mType = b.dataset.p; $$('#m_type button').forEach(x => x.classList.toggle('on', x === b)); loadMkt(); });
@@ -1963,6 +2044,7 @@ async function loadMkt() {
   if (request !== marketRequest || tab !== 'mkt' || !marketNote.isConnected) return;
   marketNote.innerHTML = `Chỉ đếm bài <b>CẦN MUA</b> / <b>ĐANG BÁN</b>, tính cả bài em đã cho vào thùng rác (vẫn là nhu cầu thật). Đã bỏ: ${s.hidden.dealer} bài của Dealer, ${s.hidden.noise || 0} bài không thuộc thị trường gậy pool (tìm đối/kèo, cơ líp / 3C, bàn – quần áo), ${s.hidden.black} bài black list, ${s.hidden.review} bài "Cần xem lại", bài của LC Cues và bài không liên quan. ${s.noBrand} bài không ghi hãng chỉ được đếm ở tổng. <b>% cần mua</b> là tỷ trọng bài tìm mua trong dữ liệu Radar.`;
   loadTrend().catch(() => { $('#d_note').textContent = 'Chưa tải được xu hướng. Đổi bộ lọc hoặc mở lại mục Thị trường để thử lại.'; });
+  market2.load();
   lastTree = s.tree; drawTree();
   const words = $('#m_new');
   if (words?.isConnected) words.innerHTML = s.newWords.map(w => `<span class="b KHAC" style="margin:var(--s-2px);cursor:default">${esc(w.w)} · ${w.n}</span>`).join('') || 'Chưa có.';
@@ -3306,6 +3388,9 @@ document.addEventListener('keydown', e => {
 <script src="/post-wait.js"></script>
 <script src="/post-kygui.js"></script>
 <script src="/post-tong.js"></script>
+<script src="/mini-chart.js"></script>
+<script src="/market2.js"></script>
+<script>market2.init();</script>
 <dialog class="card" id="pr_dialog" aria-labelledby="pr_title">
   <div class="pr-top"><h2 id="pr_title"></h2><button type="button" class="btn" id="pr_close">Đóng</button></div>
   <div id="pr_item"></div>
