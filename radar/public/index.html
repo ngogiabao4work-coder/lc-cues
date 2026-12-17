@@ -486,6 +486,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-cal.css">
 <link rel="stylesheet" href="/sale-record.css">
 <link rel="stylesheet" href="/prices.css">
+<link rel="stylesheet" href="/fb-frame.css">
 <link rel="stylesheet" href="/buttons.css">
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/theme-lccues.css">
@@ -828,8 +829,7 @@ tr.rsep:hover td{background:var(--warnbg)}
           </div>
         </div>
       </div>
-      <div><div class="row" style="justify-content:space-between;gap:var(--s-6px)"><span class="mut" style="font-size:var(--fs-sm)">Xem trước bài đăng</span><button class="btn btn-sm" onclick="ButtonUI.run(this, () => poPrev(true))">🔀 Trộn lại</button></div>
-        <div id="pe_prev" style="display:grid;gap:var(--s-6px);margin-top:var(--s-6px)"></div></div>
+      <div><div id="pe_fb"></div><div hidden id="pe_prev"></div></div>
     </div>
     <details id="pe_logo" class="po-fold wm" hidden>
       <summary>Logo <small></small></summary>
@@ -985,6 +985,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="popane" data-p="cfg">
     <div class="po-settings">
     <div class="po-section-head"><h2>Cài đặt đăng bài</h2><span id="pc_msg" class="mut" role="status"></span><button class="btn pri" id="po_saveSettings" disabled onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
+    <details class="po-fold" id="fb_avatar_config" ontoggle="if(this.open)fbFrame.avatars()"><summary>Ảnh đại diện trong khung Facebook<small>Chỉ lưu trên máy này</small></summary><div id="fb_avatars"></div></details>
     <details class="po-fold pb" name="po-settings" id="po_cfg" open>
       <summary>Lịch và thông báo<small>Khung giờ, giới hạn, thông báo và trả lời khách</small></summary>
     <div class="grid" style="margin-top:var(--s-10px);grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--s3);font-size:var(--fs-sm)">
@@ -1345,7 +1346,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.12.0';
+const UI_VERSION = '5.13.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2653,6 +2654,7 @@ function poEdit(id, preset) {
   { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
   poResetCaptionNote(); poResetPhotoPicker(); poCapAcc = null; poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
   postLayout.edit(true);
+  fbFrame.editorOpen();
   poPricePanel();
 }
 function poPricePanel() {
@@ -2661,7 +2663,7 @@ function poPricePanel() {
   editor.currentPrice = null;
   pricePanel.mount($('#pe_prices'),editor.status === 'daban' ? '' : key, row=>{
     if (poEd !== editor) return;
-    editor.currentPrice = row;
+    editor.currentPrice = row; fbFrame.edit();
     if (row.kg) editor.price = row.dang;
     poCmtPrev();
   });
@@ -2682,6 +2684,7 @@ function poCmtPayload() {   // giống y mẫu chung → lưu rỗng để sau n
 }
 function poCmtSpin(t) { let s = t; for (let i = 0; i < 50; i++) { const m = s.match(/\{([^{}]*)\}/); if (!m) break; const o = m[1].split('|'); s = s.slice(0, m.index) + o[Math.floor(Math.random() * o.length)] + s.slice(m.index + m[0].length); } return s; }
 function poCmtPrev() {
+  fbFrame.edit();
   const current = poEd?.currentPrice;
   const fallback = poEd?.kind === 'kygui' ? poEd.price : PO.items.find(i => i.id === $('#pe_item')?.value)?.price;
   const dang = current ? current.dang : fallback;
@@ -2798,10 +2801,10 @@ function poCapTab(acc) {
   if (poEd && poCapAcc) poEd.captions[poCapAcc] = $('#pe_cap').value;
   poCapAcc = acc; const main = $('#pe_acc').value;
   $('#pe_capTabs').innerHTML = PO.settings.accs.map(a => { const has = (poEd.captions[a.id] || '').trim(); return `<button class="${a.id === acc ? 'on' : ''}" onclick="poCapTab('${a.id}')">${has ? '●' : '○'} ${esc(a.name)}${a.id === main ? ' (chính)' : ''}</button>`; }).join('');
-  $('#pe_cap').value = poEd.captions[acc] || ''; $('#pe_cap').placeholder = `Caption giọng ${accName(acc)}…`; poPrev(true);
+  $('#pe_cap').value = poEd.captions[acc] || ''; $('#pe_cap').placeholder = `Caption giọng ${accName(acc)}…`; fbFrame.edit(acc); poPrev(true);
 }
 let _pvT = 0;
-function poCapInput() { poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
+function poCapInput() { fbFrame.edit(poCapAcc); poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
   const b = $$('#pe_capTabs button').find(x => x.classList.contains('on')); if (b) b.textContent = b.textContent.replace(/^[●○]/, $('#pe_cap').value.trim() ? '●' : '○'); }
 async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { captionPrices.inspect(); $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
   const r = await api('/api/post/preview', 'POST', { extraPrices:captionPrices.get(),ignoredPrices:editor.ignoredPrices,caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: editor.price || 0 } : {}) },true).catch(e=>({spins:0,issues:[e.message],samples:[]}));
@@ -2838,6 +2841,7 @@ function poGroupsPrev() { clearTimeout(_gpT); _gpT = setTimeout(async () => {
 function poTimesDraw() { $('#pe_times').innerHTML = poEd.times.sort().map(t => `<button class="danger" data-confirm="Bỏ giờ ${t} khỏi lịch của món này?" onclick="poEd.times=poEd.times.filter(x=>x!=='${t}');poTimesDraw()" title="Bấm để bỏ">${t} ✕</button>`).join('') || '<span class="mut">Chưa có giờ</span>'; }
 function poTimeAdd() { const t = $('#pe_tin').value; if (!t) return; if (!poEd.times.includes(t)) poEd.times.push(t); poTimesDraw(); }
 function poImgsDraw() {
+  fbFrame.edit();
   postLogo.photos(poEd);
   $('#pe_imgs').innerHTML = poEd.images.map((f, i) => `<div style="position:relative"><img src="/media/${poEd.id}/${encodeURIComponent(f)}" alt="" style="display:block;width:78px;height:78px;object-fit:cover;border-radius:var(--r-sm);${i === 0 ? 'outline:2px solid var(--acc)' : ''}">
     <button type="button" class="ic del" data-confirm="Bỏ ảnh này khỏi bài đăng?" aria-label="Bỏ ảnh ${i + 1}" style="position:absolute;top:2px;right:2px;padding:var(--s-1px) var(--s-5px);font-size:var(--fs-xs)" onclick="ButtonUI.run(this, () => poImgRm(${i}))">✕</button>${i ? `<button type="button" class="ic" style="position:absolute;bottom:2px;left:2px;padding:var(--s-1px) var(--s-5px);font-size:var(--fs-xs)" aria-label="Đưa ảnh ${i + 1} lên trước" onclick="ButtonUI.run(this, () => poImgUp(${i}))">◀</button>` : ''}<span style="position:absolute;bottom:3px;right:3px;padding:var(--s-1px) var(--s1);border-radius:var(--r-xs);background:var(--photo-badge-bg);font-size:var(--fs-xs);color:var(--white)">${i ? i + 1 : 'Bìa'}</span></div>`).join('') || '<span class="mut" style="font-size:var(--fs-sm)">Chưa có ảnh</span>'; }
@@ -2907,6 +2911,7 @@ async function poOpenPhotoPicker() {
 }
 
 function poPhotoSelection() {
+  fbFrame.edit();
   const picker = poPhotoPicker;
   if (!picker) return;
   const checks = $$('#pe_photo_list input');
@@ -3089,7 +3094,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   editor.id = r.id; editor.itemId = b.itemId; editor.active = active ? 1 : 0;
   if (poEd !== editor) return;
   editor.extraPrices=r.extraPrices||[];
-  captionPrices.saved(b,r);
+  captionPrices.saved(b,r); fbFrame.edit();
   editor.prefilled = null; $('#pe_draft_hint').hidden = true; $('#pe_title').value = b.title;
   poEditorActions();
   if (!quiet) {
@@ -3323,6 +3328,8 @@ document.addEventListener('keydown', e => {
 <script src="/web-price.js"></script>
 <script src="/prices.js"></script>
 <script src="/caption-prices.js"></script>
+<script src="/fb-frame-calib.js"></script>
+<script src="/fb-frame.js"></script>
 <script src="/web.js"></script>
 <script src="/watermark.js"></script>
 <script src="/post-layout.js"></script>

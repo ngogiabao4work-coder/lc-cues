@@ -408,7 +408,7 @@
       const byJob = {}; for (const t of e.tasks) (byJob[t.title] = byJob[t.title] || []).push(t);
       h += `<div><b style="font-size:var(--fs-md)">Máy đã chốt sẵn ${e.tasks.length} nhóm cho phiên này</b>${editable ? ' <span class="mut" style="font-size:var(--fs-sm)">– bấm ✕ để bỏ nhóm nào em thấy không hợp</span>' : ''}</div>
         <ul class="pc-tasks">${Object.entries(byJob).map(([t, ts]) => ts.map(x => { const r = doneG.get(x.jobId + '|' + x.gid);
-          return `<li><span><b>${esc(t)}</b> → ${esc(x.name || x.gid)} <a class="g" href="${esc(x.url)}" target="_blank" rel="noopener">mở nhóm</a></span>${r ? poTag(...(POST_ST[r.status] || [r.status, 'khac'])) : editable ? `<button class="ic del" title="Bỏ nhóm này khỏi phiên" data-confirm="Bỏ nhóm này khỏi phiên và khóa phiên lại?" data-rm="${x.jobId}|${esc(x.gid)}">✕</button>` : e.run && e.run.status === 'dang' ? '<span class="mut" style="font-size:var(--fs-sm)">chờ</span>' : ''}</li>`; }).join('')).join('')}</ul>`;
+          return `<li><span><b>${esc(t)}</b> → ${esc(x.name || x.gid)} <button type="button" class="btn btn-sm" data-fb-job="${x.jobId}" data-fb-gid="${esc(x.gid)}">Xem bài</button> <a class="g" href="${esc(x.url)}" target="_blank" rel="noopener">mở nhóm</a></span>${r ? poTag(...(POST_ST[r.status] || [r.status, 'khac'])) : editable ? `<button class="ic del" title="Bỏ nhóm này khỏi phiên" data-confirm="Bỏ nhóm này khỏi phiên và khóa phiên lại?" data-rm="${x.jobId}|${esc(x.gid)}">✕</button>` : e.run && e.run.status === 'dang' ? '<span class="mut" style="font-size:var(--fs-sm)">chờ</span>' : ''}</li>`; }).join('')).join('')}</ul>`;
       if (e.status === 'cho' || e.status === 'xoa') {
         const dv = new Date(e.start - new Date(e.start).getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
         h += `<div class="pc-btns">${e.status === 'cho' ? `<button class="btn" data-op="${e.locked ? 'unlock' : 'lock'}">${e.locked ? '🔓 Mở khoá (cho máy xếp lại)' : '🔒 Khoá phiên này'}</button>
@@ -417,8 +417,7 @@
           <p class="mut" style="font-size:var(--fs-sm);margin:0">Phiên máy tự xếp: giờ bốc theo giờ khách hay hỏi. Em dời / bỏ nhóm thì phiên tự khoá. Tới giờ, máy vẫn kiểm lại từng nhóm (món còn bật, chưa đăng nhóm đó trong 48–72 giờ…) rồi mới đăng.</p>`; }
     }
     if (e.type === 'lich' && j) {
-      const cap = j.captions[e.acc] || j.captions[j.acc] || '';
-      h += cap ? `<div><div class="row" style="justify-content:space-between"><b style="font-size:var(--fs-md)">Caption của ${esc(aName(e.acc))} (1 bản trộn)</b><button class="btn btn-sm" data-op="spin">🔀 Bản khác</button></div><pre class="pc-cap" id="pc_spin">${esc(cap)}</pre></div>` : '<div class="down" style="font-size:var(--fs-sm)">Acc này chưa có caption cho món này.</div>';
+      h += '<div id="pc_fb"></div>';
       h += `<div class="pc-btns"><button class="btn" data-op="edit">✏️ Sửa món</button>${!e.run || e.run.status !== 'dang' ? `<button class="btn ok" data-op="now">🚀 Đăng ngay</button><button class="btn" data-op="dry">🧪 Chạy thử</button><button class="btn danger" data-op="deleteJob">Xóa cấu hình món</button>` : ''}<button class="btn" data-op="copy">📋 Copy 1 bản caption</button></div>`;
     }
     if (logRows && logRows.length) h += `<div><b style="font-size:var(--fs-md)">Từng nhóm</b><table style="margin-top:var(--s-6px)"><tbody>${logRows.map(x => { const shot = (String(x.msg).match(/ảnh: (\S+\.png)/) || [])[1];
@@ -429,6 +428,7 @@
         ${e.type === 'phien' ? `<div class="mut" style="font-size:var(--fs-xs)">${esc(((PO && PO.jobs.find(z => z.id === x.jobId)) || {}).title || '')}</div>` : ''}</td>
         <td style="width:110px">${poTag(...(POST_ST[status] || [status, 'khac']))}</td><td class="mut" style="font-size:var(--fs-sm)">${esc(String(x.reason || x.msg || '').replace(/ · ảnh: \S+/, ''))}${shot ? ` · <a href="/post-shots/${esc(shot)}" target="_blank">ảnh lỗi</a>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
     else if (e.run && e.run.status === 'lo') h += '<p class="mut" style="margin:0;font-size:var(--fs-sm)">Lúc tới giờ máy không đăng: app chưa mở, máy tắt, hoặc ô "Bật tự chạy" đang tắt. App chỉ đăng bù nếu trễ dưới 90 phút.</p>';
+    if(e.type==='phien'&&e.tasks?.length)h+='<div id="pc_fb"></div>';
     const activeRun = e.run?.status === 'dang' || e.status === 'dang' || L;
     h += `<div class="pc-btns" style="justify-content:flex-end">${activeRun ? '' : '<button class="btn stop" data-op="removeCalendar">Xóa khỏi lịch</button>'}<button class="btn" data-op="close">Đóng</button></div>`;
     if (request !== detailRequest) return;
@@ -441,15 +441,23 @@
       if (changed && op) (body.querySelector(`[data-op="${CSS.escape(op)}"]`) || body.querySelector('[data-op="close"]')).focus({ preventScroll: true });
       if (!changed) return;
     } else body.querySelector('[data-op="close"]').focus();
-    if (e.type === 'lich' && j && !refresh) spinOne(j.captions[e.acc] || j.captions[j.acc] || '', j.id);
+    const fb=body.querySelector('#pc_fb');
+    if(fb){
+      const show=(jobId,gid)=>fbFrame.init(fb,()=>({jobId,acc:e.acc,gid,groupName:e.tasks?.find(x=>String(x.gid)===String(gid))?.name}));
+      if(e.type==='lich')show(j.id,e.gid);
+      else show(e.tasks[0].jobId,e.tasks[0].gid);
+      body.querySelectorAll('[data-fb-job]').forEach(b=>b.onclick=()=>{
+        show(Number(b.dataset.fbJob),b.dataset.fbGid);
+        fb.scrollIntoView({block:'nearest'});
+      });
+    }
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = ButtonUI.action(async () => { const [jobId, gid] = b.dataset.rm.split('|');
       await api('/api/post/plan/edit', 'POST', { id: e.planId, op: 'taskRm', jobId: +jobId, gid }); flash('Đã bỏ nhóm khỏi phiên – phiên tự khoá'); await pcLoad(); }));
     body.querySelectorAll('[data-op]').forEach(b => b.onclick = ButtonUI.action(async () => { const op = b.dataset.op;
       if (op === 'close') return pcClose();
       if (op === 'edit') { pcClose(); return poEdit(e.jobId); }
       if (op === 'now' || op === 'dry') { pcClose(); await poNow(e.jobId, op === 'dry'); return pcLoad(); }
-      if (op === 'spin') return spinOne(j.captions[e.acc] || j.captions[j.acc] || '', j.id);
-      if (op === 'copy') { const t = $('#pc_spin') ? $('#pc_spin').textContent : ''; try { await navigator.clipboard.writeText(t); flash('📋 Đã copy 1 bản caption'); } catch { prompt('Copy caption:', t); } return; }
+      if (op === 'copy') { const t = $('#pc_fb')?.dataset.caption || ''; try { await navigator.clipboard.writeText(t); flash('📋 Đã copy 1 bản caption'); } catch { prompt('Copy caption:', t); } return; }
       try {
         if (op === 'deleteJob') { if (await poDel(e.jobId)) { pcClose(); await pcLoad(); } return; }
         if (op === 'removeCalendar') {
@@ -474,7 +482,6 @@
       } catch (err) { return flash(err.message || 'Lỗi'); }
       await pcLoad(); }));
   }
-  async function spinOne(cap, jobId) { const el = $('#pc_spin'); if (!el || !cap) return; try { const r = await api('/api/post/preview', 'POST', { caption: cap, jobId }); el.textContent = r.samples[0] || cap; } catch { } }
   function pcClose() {
     const key = pcOpenKey, trigger = returnFocus;
     pcOpenKey = null;

@@ -278,7 +278,10 @@ function jobCover(job) {
 
 const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND handled = 0 AND dismissedAt = 0 AND verified = 1`).get().n;
 
+const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const routes = {
+  'POST /api/post/fb-preview': b=>fbPreview.preview(b),
+  'POST /api/post/fb-avatar': b=>fbPreview.avatar(b.acc,b.data??null),
   ...web.routes,
   'GET /api/prices': () => {
     const photos = new Map(drive.state().rows.map(r=>[r.id,r]));
@@ -520,7 +523,7 @@ const routes = {
       if(!J.eq(extra,prior) || extra.length&&!old?.extraRef){
         if(!db.db.prepare("SELECT 1 FROM items WHERE id=? AND status='Còn hàng'").get(b.itemId))throw Object.assign(Error('Món không còn hàng'),{http:400});
         b._extraRef=same&&old.extraRef||require('node:crypto').randomUUID();
-        await require('./src/web/notion').connection(db,inventory).jobExtras(b.itemId,b._extraRef,prior,extra);
+        await require('./src/web/notion').connection(db,inventory).jobExtras(b.itemId,b._extraRef,same&&old.extraRef?prior:[],extra);
       }
     }
     const report={changed:0,details:[],unsure:[]};
@@ -814,6 +817,10 @@ const server = http.createServer(async (req, res) => {
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
     if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
         req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
+    if(req.method==='GET'&&u.pathname==='/api/post/fb-avatar'){
+      const data=await fbPreview.avatar(u.searchParams.get('acc'));
+      return send(res,data?200:404,data||'','image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'no-store'});
+    }
     if (req.method==='GET' && u.pathname==='/api/post/watermark/preview') {
       const image=await watermark.preview(poster.store,MEDIA_DIR,u.searchParams);
       return send(res,200,image,'image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin'});

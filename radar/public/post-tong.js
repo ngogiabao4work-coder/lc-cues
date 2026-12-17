@@ -38,7 +38,7 @@
   async function loadPhotos(itemId) {
     if (S.photosOf[itemId]) return;
     try { S.photosOf[itemId] = await api('/api/post/drive-photos?itemId=' + encodeURIComponent(itemId), 'GET', null, true); } catch { S.photosOf[itemId] = { photos: [], state: 'error' }; }
-    drawMembers();
+    drawMembers(); S.frame?.edit();
   }
   const nameOf = id => PO.items.find(i => i.id === id)?.name || id;
   function pickList() {
@@ -59,6 +59,7 @@
   }
   function draw() {
     const dlg = $('#pt_dlg'), accs = PO.settings.accs;
+    S.frame?.destroy();
     dlg.innerHTML = `<form method="dialog" id="pt_form" style="display:flex;flex-direction:column;gap:var(--s2)">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">${S.id ? 'Sửa bài tổng' : 'Tạo bài tổng'}</h3><button type="button" class="btn" data-pt-close>Đóng</button></div>
       <div class="row" style="gap:var(--s2);flex-wrap:wrap"><label class="f" style="flex:1;min-width:220px"><span>Tên bài (chỉ để em dễ nhận)</span><input id="pt_title" value="${esc(S.title)}" placeholder="Ví dụ: Ngọn mộc dưới 3 triệu"></label>
@@ -71,9 +72,18 @@
         <div id="pt_prev" class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px"></div></div>
       <div><b>4. Caption từng tài khoản</b> <button type="button" class="btn" data-pt-ds>Chèn danh sách {ds}</button> <span class="mut">{ds} = “1. tên · giá mx” theo thứ tự số; {ds chi tiết} dùng giá đăng.</span>
         ${accs.map(a => `<label class="f" style="margin-top:6px"><span>${esc(a.name)}</span><div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea data-pt-cap="${esc(a.id)}" style="min-height:90px;font-family:inherit">${esc(S.caps[a.id] || '')}</textarea></div></label><div data-pt-review></div>`).join('')}</div>
+      <div id="pt_fb"></div>
       <div><b>Nhóm đăng</b> <span class="mut">(lịch và giờ do app xếp tự động, chung giới hạn bài/nhóm/ngày)</span><div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px">${(PO.lists || []).map(l => `<label><input type="checkbox" data-pt-list="${esc(String(l.id))}" ${S.lists.includes(l.id) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('') || '<span class="mut">Chưa có danh sách nhóm.</span>'}</div></div>
       <div class="row" style="justify-content:flex-end;gap:var(--s1)"><span class="mut" id="pt_msg" role="status"></span><button type="button" class="btn pri" data-pt-save>Lưu bài tổng</button></div></form>`;
     drawMembers();
+    const frame=fbFrame.init($('#pt_fb'),()=>{
+      readForm();
+      return {jobId:S.id||undefined,kind:'tong',members:S.members,frames:S.frames,captions:S.caps,acc:S.acc,lists:S.lists,groupMode:'list',ignoredPrices:S.ignored};
+    });
+    S.frame=frame;
+    dlg.onclose=()=>frame.destroy();
+    dlg.oninput=e=>{if(!e.target.closest('#pt_fb')&&e.target.id!=='pt_find')frame.edit(e.target.dataset.ptCap||$('#pt_acc').value);};
+    dlg.onclick=e=>{if(e.target.closest('[data-pt-rm],[data-pt-mv],[data-pt-ds]'))frame.edit();};
     for(const ta of $$('#pt_dlg [data-pt-cap]')){
       let timer,seq=0;
       const refresh=async()=>{

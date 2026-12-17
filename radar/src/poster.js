@@ -715,7 +715,7 @@ class PostStore {
         AND p.itemId != '' AND p.itemId = j.itemId
       ORDER BY p.firstAt LIMIT ?`).all(acc, now, now - 3 * H, limit);
   }
-  commentText(p, action, s, price, override = null) {
+  commentText(p, action, s, price, override = null, random = Math.random, draft = null) {
     const history = this.x.prepare(`SELECT text, t FROM (
       SELECT text, t FROM pact WHERE acc = ? AND kind = ? AND text != '' AND t >= ?
       UNION ALL SELECT firstText, postedAt FROM ppost WHERE acc = ? AND ? = 'first' AND firstText != '' AND postedAt >= ?
@@ -723,16 +723,16 @@ class PostStore {
     const samePost = action === 'reply' ? [] : this.x.prepare("SELECT text FROM pact WHERE postId = ? AND kind IN ('first','up')").all(p.id).map(r => r.text);
     if (action !== 'reply' && p.firstText) samePost.push(p.firstText);
     let templates = override || s[action + 'Texts'];
-    if (!override && (action === 'first' || action === 'up')) {   // v4.3.13: món có câu riêng thì dùng câu riêng
+    if (!override && !draft && (action === 'first' || action === 'up')) {   // v4.3.13: món có câu riêng thì dùng câu riêng
       let own = [];
       try { own = JSON.parse(this.x.prepare(`SELECT ${action}Texts v FROM pjob WHERE id = ?`).get(p.jobId)?.v || '[]'); } catch { }
       if (Array.isArray(own) && own.length) templates = own;
     }
-    if (!price && action === 'first' && templates.filter(t => !priceSlot.test(t)).length < 3) templates = [...templates, ...NO_PRICE_FIRST];   // món chưa có giá
-    const job=p.jobId&&this.job(p.jobId);
+    if (!price && !draft?.extraPrices?.length && action === 'first' && templates.filter(t => !priceSlot.test(t)).length < 3) templates = [...templates, ...NO_PRICE_FIRST];   // món chưa có giá
+    const job=draft||(p.jobId&&this.job(p.jobId));
     const context=job?this.priceContext(job):null;
     if(context && action==='up')context.main=context.up;
-    return chooseComment(templates, { price, context, banned: s.banned, history: history.map(r => r.text), samePost });
+    return chooseComment(templates, { price, context, random, banned: s.banned, history: history.map(r => r.text), samePost });
   }
   reserveComment(p, action, text, targetId) {
     const x = this.x, now = Date.now();
@@ -865,7 +865,7 @@ class PostStore {
   }
   lastInGroupAny(gid) { return this.statement('lastInGroupAny', `SELECT MAX(t) t FROM plog WHERE gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid).t || 0; }
   /* v3.6: giá món (Notion) viết kiểu Long cho {giá} */
-  priceOf(j) { return require('./match').priceLong(this.rawPrice(j)); }
+  priceOf(j) { return PriceSync.exactLabel(this.rawPrice(j)); }
   /* v5.1.0: giá bán VND hiện tại của món (Kho Notion → items.price; ký gửi = giá nhập trong app). 0 = chưa có giá. */
   rawPrice(j) {
     if (!j) return 0;
@@ -882,9 +882,11 @@ class PostStore {
   upSnapshot(j) { return { dang:this.rawPrice(j), up:this.rawUpPrice(j) }; }
   upComment(p,s,kind = 'up') {
     const snapshot = this.upSnapshot(this.job(p.jobId));
-    const price = require('./match').priceLong(snapshot.up);
+    const price = PriceSync.exactLabel(snapshot.up);
     const lower=p.priceAt>snapshot.up && snapshot.up>0;
     const text = this.commentText(p,'up',s,price, (kind === 'price'||lower) && price && s.upPriceTexts?.length ? s.upPriceTexts : null);
+    const extra=this.job(p.jobId)?.extraPrices;
+    if(extra?.length)snapshot.extra=extra;
     return {snapshot,price,text};
   }
   canSendUp(j,snapshot) {
@@ -911,7 +913,7 @@ class PostStore {
   memberInfo(m) { const r = this.x.prepare('SELECT name, status, price FROM items WHERE id = ?').get(m.itemId); return r || { name: m.itemId, status: '', price: 0 }; }
   dsLines(j, detail = false) {
     return (j.members || []).map(m => { const it = this.memberInfo(m), price = PriceSync.validPrice(it.price);
-      return `${m.n}. ${it.name}${price ? ' · ' + (detail ? require('./match').priceLong(price) : PriceSync.priceMx(price)) : ''}`; }).join('\n');
+      return `${m.n}. ${it.name}${price ? ' · ' + (detail ? PriceSync.exactLabel(price) : PriceSync.priceMx(price)) : ''}`; }).join('\n');
   }
   fillDs(text, j) { return String(text).replace(/\{\s*ds\s+chi\s+tiết\s*\}/giu, () => this.dsLines(j, true)).replace(/\{\s*ds\s*\}/giu, () => this.dsLines(j, false)); }
   soldMembers(j) {
@@ -1009,12 +1011,18 @@ class PostStore {
   }
   /* v5.1.0: bài đang trên nhóm còn mang giá cũ (không sửa bài cũ trên Facebook, chỉ cảnh báo) */
   stalePricePosts(j, now = Date.now(), price = this.rawPrice(j)) {
-    if (!price || j.status === 'daban') return { price, posts: [], change: null };
+    if ((!price&&!j.extraPrices?.length&&j.kind!=='tong') || j.status === 'daban') return { price, posts: [], change: null };
     const change = j.kind === 'kygui' || !j.itemId ? null
       : this.statement('lastPriceChange', "SELECT oldPrice, newPrice, at FROM item_price_log WHERE itemId = ? AND kind='dang' ORDER BY at DESC, id DESC LIMIT 1").get(j.itemId) || null;
     const rows = this.statement('livePricedPosts', `SELECT id, gid, groupName, postedAt, priceAt, text FROM ppost WHERE jobId = ? AND status = 'ok' AND link != '' AND postedAt >= ?`)
       .all(j.id, now - PriceSync.STALE_DAYS * DAY);
     const changes=this.statement('changedExtras',"SELECT oldPrice,at FROM item_price_log WHERE jobId=? AND kind LIKE 'phu:%' AND oldPrice>0 AND at>=?").all(j.id,now-PriceSync.STALE_DAYS*DAY);
+    if(j.kind==='tong'){
+      for(const member of j.members||[]){
+        const prior=this.statement('bundlePriceChanges',"SELECT oldPrice,at FROM item_price_log WHERE itemId=? AND kind='dang' AND oldPrice>0 AND at>=?").all(member.itemId,now-PriceSync.STALE_DAYS*DAY);
+        changes.push(...prior);
+      }
+    }
     return { price, change, posts: rows.filter(p => PriceSync.postCarriesOldPrice(p, price, change?.at || 0) ||
       changes.some(c=>c.at>p.postedAt && PriceSync.convertText(p.text,c.oldPrice).changed)) };
   }
@@ -1939,7 +1947,8 @@ class AccountRunner {
     if (!before?.confirmed) return { attempted: false, confirmed: false };
     const reply = target && before.comments.find(c => c.id === target.id);
     if (target && !reply) return { attempted: false, confirmed: false };
-    const allowed = () => this.commentAllowed(p, action, target?.rowId) &&
+    const allowed = () => (!snapshot?.extra || JP.eq(snapshot.extra,st.job(p.jobId)?.extraPrices)) &&
+      this.commentAllowed(p, action, target?.rowId) &&
       (action === 'up' ? st.canSendUp(st.job(p.jobId),snapshot) : st.priceOf(st.job(p.jobId)) === price);
     let eventId = 0;
     await commentOnPost(this.page, text, reply, allowed, () => {
@@ -2054,7 +2063,7 @@ class AccountRunner {
       if (!await this.openPublication(p)) { defer(); continue; }
       const { confirmed, diagnostics } = await readComments(page, { expand: 0, wait: 5000, publication: p.link });
       if (!confirmed) { await this.saveRootDiagnostics(p, diagnostics); defer(); continue; }
-      await this.sendPublicationComment(p, 'first', txt, price);
+      await this.sendPublicationComment(p, 'first', txt, price,null,{extra:j.extraPrices});
       defer();
       await sleep(rnd(5, 12) * 1000);
     }
@@ -2984,7 +2993,7 @@ class PostEngine {
           out.push({ acc: j.acc, kind: 'cap', text: `"${j.title}": caption có {giá} nhưng món chưa có giá bán trong Kho Notion – app sẽ không đăng`, jobs: [j.id] });
         const stale = st.stalePricePosts(j, Date.now(), price);
         if (stale.posts.length) {
-          const from = stale.change ? `${L(stale.change.oldPrice) || 'chưa có giá'} → ${L(stale.change.newPrice)} (${new Date(stale.change.at).toLocaleDateString('vi-VN')})` : `giá mới ${L(stale.price)}`;
+          const from = !stale.price ? 'trong bài' : stale.change ? `${L(stale.change.oldPrice) || 'chưa có giá'} → ${L(stale.change.newPrice)} (${new Date(stale.change.at).toLocaleDateString('vi-VN')})` : `giá mới ${L(stale.price)}`;
           out.push({ acc: j.acc, kind: 'gia', text: `"${j.title}" đổi giá ${from}: ${stale.posts.length} bài đang trên nhóm còn ghi giá cũ. Radar không sửa bài cũ; lượt đăng, bình luận đầu và up sau dùng giá mới`, jobs: [j.id] });
         }
         const rep = st.priceTextReport(j, s, price);

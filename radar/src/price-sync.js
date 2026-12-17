@@ -27,6 +27,7 @@ function hasPriceSlot(text) {
 /* giá ẩn số lẻ = priceSpin của bản nháp, thêm "chưa tới 1m" cho món 900k–999k */
 function priceMx(value) {
   const price = validPrice(value);
+  if(price>=1e6 && price%1e6>0 && price%1e6<1e5)return '{'+Math.floor(price/1e6)+'mx|'+Math.floor(price/1e6)+'.x triệu}';
   const group = priceSpin(price);
   if (price >= 9e5 && price < 1e6) return group.replace(/\}$/, '|chưa tới 1m}');
   return group || priceLong(price);
@@ -53,9 +54,15 @@ function fillPrices(text,{main,extra=[],up}={}) {
     const key=mx ? label.slice(0,-2).trim() : label;
     const amount=validPrice(!key ? main : key==='up' ? up || main : extra.find(e=>e.key===key)?.price);
     if(!amount){missing=true;return whole;}
-    return mx ? priceMx(amount) : priceLong(amount);
+    return mx ? priceMx(amount) : exactLabel(amount);
   });
   return {text:filled,missing,used:true};
+}
+function exactLabel(value) {
+  const price=validPrice(value);
+  if(!price)return '';
+  if(price%1000)return price.toLocaleString('vi-VN')+'đ';
+  return require('../public/sale-input').formatPrice(price);
 }
 function fillPrice(text, value) { return fillPrices(text,{main:value}); }
 
@@ -175,4 +182,4 @@ function postCarriesOldPrice(post, price, lastChangeAt) {
   return lastChangeAt > post.postedAt;   // bài đăng trước bản 5.1.0 chưa ghi giá lúc đăng
 }
 
-module.exports = { vagueRange, SLOT_RE, STALE_DAYS, hasPriceSlot, priceMx, extraPrices, fillPrices, fillPrice, convertText, exactValue, textHasPrice, postCarriesOldPrice, validPrice };
+module.exports = { exactLabel, vagueRange, SLOT_RE, STALE_DAYS, hasPriceSlot, priceMx, extraPrices, fillPrices, fillPrice, convertText, exactValue, textHasPrice, postCarriesOldPrice, validPrice };

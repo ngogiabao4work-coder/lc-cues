@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.13.0 – Xem trước bài trong nhóm Facebook
+
+- Mở **Bài đăng → Sửa**, **Chờ lên bài**, bước 4 của **Bài tổng** hoặc **Xem bài** trong lịch. Chọn tài khoản, nhóm, thiết bị, nền sáng hoặc tối. Chọn **Mở to** để đọc theo bề rộng gốc.
+- Xem chữ sau khi điền giá và xoay câu, bình luận đầu, hai mẫu up, ảnh và logo. Bấm ảnh để xem đủ khung. Cài ảnh đại diện trong **Đăng bài → Cài đặt**. Ảnh chỉ lưu trên máy.
+- Khung mô phỏng tại máy, không gửi lên Facebook. Mốc **Xem thêm** chờ đo từ ảnh chụp trên máy tính. Bình luận và vị trí logo có thể thay đổi theo lịch sử gửi và cài đặt lúc đăng.
+
 ## v5.12.0 – Giá tự đổi trong caption
 
 - Trong **Bài đăng → Sửa**, thêm giá phụ như chuôi, ngọn. Bài gắn món trong Kho lưu thêm vào cột văn bản **Giá phụ Radar** trên Notion. Radar tách dữ liệu theo mã bài, không thay giá đăng, up hay web. Ký gửi lưu tại máy.
