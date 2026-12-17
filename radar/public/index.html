@@ -642,6 +642,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button>
       <button data-p="prices">Giá</button>
       <button data-p="jobs">📦 Bài đăng</button>
+      <button data-p="tong">🧩 Bài tổng</button>
       <button data-p="cust">💬 Khách hỏi<span class="cnt" id="po_subCust" hidden></span></button>
       <button data-p="rep">📈 Báo cáo</button>
       <button data-p="lists">👥 Nhóm</button>
@@ -862,6 +863,13 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
   </div>
 
+  </div>
+  <div class="popane" data-p="tong" id="pt_root">
+    <div class="po-head" style="display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap">
+      <div><h2 style="margin:0">Bài tổng</h2><div class="mut" style="font-size:var(--fs-sm)">Gộp nhiều món vào một bài, ảnh ghép giữ nguyên tỉ lệ. Em tự chọn món, app không tự gộp. <span id="pt_mix"></span></div></div>
+      <button class="btn pri" data-pt-new>➕ Tạo bài tổng</button>
+    </div>
+    <div id="pt_list"></div>
   </div>
   <div class="popane" data-p="cust">
   <div class="card" id="po_custCard">
@@ -2356,6 +2364,7 @@ function renderPostTab(p) {
   if (PO) postLayout.show(p);
   if (p === 'cal') pcLoad();
   if (p === 'wait') pwLoad();
+  if (p === 'tong') window.ptList?.();
   if (p === 'prices') pricePanel.open();
   if (p === 'rep') { poReview(); poReport(); }
   if (p === 'cust' && $('#po_activity').open) poMy();
@@ -2406,6 +2415,7 @@ async function readPost() {
   if (!poCfgTouched) poCfgFill();
   postLayout.status(PO);
   postLayout.show(poSub);
+  window.ptList?.();
   $('#po_conf').innerHTML = false && PO.conflicts.length ? `<div class="alert on" style="flex-direction:column;align-items:flex-start;gap:var(--s1)"><span>⚠️ Giờ em chọn bị chồng trong cùng acc (bài sau phải chờ bài trước):</span>${[...new Set(PO.conflicts.map(c => `${DAYN[c.day]} · ${accName(c.acc)}: ${c.msg}`))].map(x => `<span style="font-weight:500">• ${esc(x)}</span>`).join('')}</div>` : '';
   poBuyerBadges();
   postRenderedVersion = next.v;
@@ -2538,6 +2548,10 @@ function poNext(j) { if (j.timeMode !== 'manual' || !j.active || !j.times.length
 let poJobAcc = (() => { try { return localStorage.getItem('lcr_jobacc') || ''; } catch { return ''; } })();
 function poJobTab(a) { poJobAcc = a; try { localStorage.setItem('lcr_jobacc', a); } catch { } poJobs(); $('#po_jobTabs .on')?.focus({preventScroll:true}); }
 function poJobs() {
+  const jobsAll = PO.jobs; PO = { ...PO, jobs: jobsAll.filter(j => j.kind !== 'tong') };
+  try { return poJobsDraw(); } finally { PO = { ...PO, jobs: jobsAll }; }
+}
+function poJobsDraw() {
   if (!PO.jobs.length) { $('#po_jobTabs').replaceChildren(); $('#po_jobs').innerHTML = '<p class="mut">Chưa có bài đăng. Chọn Tạo bài để bắt đầu.</p>'; postLayout.filterJobs(); return; }
   const live = j => !(j.status === 'daban' || j.saleOrderId);
   if (poJobAcc && !PO.settings.accs.some(a => a.id === poJobAcc)) poJobAcc = '';
@@ -3287,6 +3301,7 @@ document.addEventListener('keydown', e => {
 <script src="/sale-record.js"></script>
 <script src="/post-wait.js"></script>
 <script src="/post-kygui.js"></script>
+<script src="/post-tong.js"></script>
 <dialog class="card" id="pr_dialog" aria-labelledby="pr_title">
   <div class="pr-top"><h2 id="pr_title"></h2><button type="button" class="btn" id="pr_close">Đóng</button></div>
   <div id="pr_item"></div>

@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.10.0 – Bài tổng + ghép ảnh
+
+- Tab mới **Đăng bài → 🧩 Bài tổng**. Bấm Tạo bài tổng: chọn món (thứ tự = số trên ảnh), tick ảnh từng món (tối đa 4 ảnh/món), chọn số khung 1–4, bấm Xem trước, viết caption cho từng acc, chọn danh sách nhóm. App không tự gộp món.
+- Ảnh ghép: chia đều ảnh vào các khung theo thứ tự (10 ảnh/3 khung = 4+3+3), mỗi khung JPEG 1080×1350, giữ nguyên tỉ lệ từng ảnh (không cắt, quá cao thì co khung và chừa viền), có số tròn ở góc mỗi ô. Một món 2 ảnh thì cả 2 ảnh cùng số.
+- Caption có ô `{ds}`: danh sách "1. tên · giá mx" theo thứ tự số; `{ds chi tiết}` dùng giá đăng. Có nút "Chèn danh sách {ds}".
+- Logo gắn lúc đăng theo cài đặt logo của bài, nên áp lên cả khung ghép như ảnh lẻ.
+- Có món đã bán / tắt / xoá khỏi kho: bài tổng tự tạm dừng, báo "Món 2 (…) đã bán. Sửa bài tổng trước khi đăng tiếp". Bấm **Bỏ món đã bán và ghép lại** để đánh số lại, ghép lại ảnh và bật lại; các lần up có giá còn lại của bài cũ bị bỏ.
+- Sửa bài: chỉ ghép lại khi món, ảnh nguồn (đổi ngày giờ file) hoặc số khung đổi.
+- Bài tổng dùng chung máy xếp lịch, giới hạn bài/nhóm/ngày và lịch up. Bài tổng và bài lẻ cùng một món không lên cùng nhóm trong cùng ngày. Bài tổng chưa có bình luận đầu tự động (bình luận đầu gắn với một món).
+- Tab Bài tổng hiện "bài tổng / bài lẻ tuần này" để em theo dõi, app không ép tỉ lệ.
+
 ## v5.9.2 – Up bài theo lịch
 
 - Mỗi bài có lịch up riêng: mặc định 5 lần/ngày trong 3 ngày đầu, giờ ngẫu nhiên trong 7:00–23:00, hai lần cách nhau ít nhất 90 phút. Bình luận đầu tính là lần up đầu của ngày 1.

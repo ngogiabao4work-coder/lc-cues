@@ -479,7 +479,7 @@ const routes = {
     return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), conflicts: st.conflicts(s), items, runs: st.runs(40), customers: cust,
       unverifiedCustomers: buyerRows.all(0),
       newBuyers: newBuyerCount(),
-      reviewCount: st.reviewPublications(1)[0]?.total || 0, upInfo: st.upSummary(), hourWeights: st.hourWeights() }; }),
+      reviewCount: st.reviewPublications(1)[0]?.total || 0, mixInfo: st.tongMix(), upInfo: st.upSummary(), hourWeights: st.hourWeights() }; }),
   /* v4.3.12: bình luận em đã gửi dưới bài của em (bình luận đầu / up / trả lời khách) */
   'GET /api/post/mycomments': (_, u) => {
     const days = Math.max(1, Math.min(30, Number(u.searchParams.get('days')) || 7));
@@ -508,7 +508,16 @@ const routes = {
     if (o.postWindow && !(Array.isArray(o.postWindow) && o.postWindow.every(t => /^\d{1,2}:\d{2}$/.test(t)))) delete o.postWindow;
     db.saveSettings(o); if ('driveRoot' in o) inventory.refreshDrive(false);
     if ('postAuto' in o) db.log('info', 'Đăng bài: ' + (o.postAuto ? 'BẬT tự chạy' : 'TẮT tự chạy')); poster.markReplan(); return { ok: true }; },
-  'POST /api/post/job': b => { const id = poster.store.saveJob(b); poster.replan(); return { ok: true, id }; },
+  'POST /api/post/job': async b => { const id = b && b.kind === 'tong' ? await poster.store.saveTong(b, drive.root()) : poster.store.saveJob(b); poster.replan(); return { ok: true, id }; },
+  'POST /api/post/collage/preview': async b => {
+    const root = drive.root(); if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
+    const members = (Array.isArray(b && b.members) ? b.members : []).map((m, i) => ({ n: i + 1, photos: m.photos || [] }));
+    const { files, order } = poster.store.collageFiles(members, root);
+    if (!files.length) throw Object.assign(new Error('Chưa chọn ảnh để ghép'), { http: 400 });
+    const shots = await require('./src/collage').makeCollage(files, { frames: b.frames, order, scale: 0.5 });
+    return { ok: true, frames: shots.map(f => ({ image: 'data:image/jpeg;base64,' + f.buf.toString('base64'), cells: f.cells.map(c => ({ n: c.n, x: c.x, y: c.y, w: c.w, h: c.h })) })) };
+  },
+  'POST /api/post/job/rebuild': async b => { const r = await poster.store.rebuildTong(positiveId(b && b.id, 'Mã bài'), drive.root()); poster.replan(); return { ok: true, ...r }; },
   'POST /api/post/job/del': b => { poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/active': b => { poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/sold': b => { poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
