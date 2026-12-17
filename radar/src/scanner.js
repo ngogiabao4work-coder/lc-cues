@@ -20,6 +20,16 @@ const BLOCK_WORDS = ['tạm thời bị chặn', 'temporarily blocked', 'bạn �
   'your account has been locked', 'we suspended your account', 'đình chỉ tài khoản'];
 
 const rnd = (a, b) => a + Math.random() * (b - a);
+/* v5.11.0 – CHẾ ĐỘ QUÉT (Điều khiển). Đè lên cài đặt chung và cài riêng từng acc.
+   cham (Chấm điểm): mọi acc vào từng nhóm, mỗi acc giữ một phần danh sách CỐ ĐỊNH, đi lần lượt nhóm lâu chưa vào nhất, không làn nóng → số liệu từng nhóm so được với nhau. Tốc độ 5.
+   san (Săn khách): mọi acc vào từng nhóm, chỉ vào nhóm đến hạn, ưu tiên nhóm dự kiến nhiều bài mới nhất, làn nhóm nóng, gặp 5 bài cũ liên tiếp là rời nhóm → tỉ lệ bài mới / lượt đọc cao nhất. Tốc độ 5. */
+const PRESETS = {
+  cham: { mode: 'groups', speed: 5, groupOrder: 'fixed', hotOn: false, knownLimit: 10, maxPostsPerSource: 70, maxMinutesPerSource: 4, restMinMinutes: 0.5, restMaxMinutes: 1, repeatEveryMinutes: 1, groupsPerRound: 1000 },
+  san: { mode: 'groups', speed: 5, groupOrder: 'yield', hotOn: true, knownLimit: 5, maxPostsPerSource: 70, maxMinutesPerSource: 3, restMinMinutes: 0.3, restMaxMinutes: 0.8, repeatEveryMinutes: 1, groupsPerRound: 1000 }
+};
+function applyPreset(s) { const p = PRESETS[s.scanPreset]; return p ? { ...s, ...p, preset: s.scanPreset } : s; }
+/* chia nhóm cố định cho từng acc theo mã nhóm (không đổi giữa các lần chạy) */
+function shareOf(gid, total) { let h = 0; for (const ch of String(gid)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return total > 1 ? h % total : 0; }
 
 /* ====== Các hàm chạy BÊN TRONG trang Facebook ====== */
 const MSG_SEL = '[data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"]';
@@ -193,7 +203,7 @@ class Scanner {
     const s = this.db.getSettings(), a = this.acc || {};
     for (const k of ['mode', 'speed', 'groupsPerRound', 'maxPostsPerSource', 'maxMinutesPerSource', 'repeatEveryMinutes', 'homeMinutes', 'restMinMinutes', 'restMaxMinutes', 'daysBack'])
       if (a[k] !== undefined && a[k] !== null && a[k] !== '') s[k] = a[k];
-    return s;
+    return applyPreset(s);
   }
 
   async launch() {
@@ -322,7 +332,17 @@ class Scanner {
       let sources;
       if (s.mode === 'groups') {
         let list = this.db.listGroups().filter(g => g.active && !g.removed);
-        if ((s.groupOrder || 'random') === 'random') {
+        if (s.groupOrder === 'fixed') {
+          // v5.11.0 Chấm điểm: phần nhóm cố định của acc này, nhóm lâu chưa vào nhất đi trước
+          list = list.filter(g => shareOf(g.id, this.accTotal) === (this.onIdx ?? this.accIdx)).sort((a, b) => (a.lastScanned || 0) - (b.lastScanned || 0));
+        } else if (s.groupOrder === 'yield') {
+          // v5.11.0 Săn khách: chỉ nhóm đến hạn, xếp theo số bài mới dự kiến (thời gian từ lần trước / nhịp đăng bài của nhóm)
+          const ev = new Map(); try { for (const g of this.db.groupScores()) ev.set(g.id, g.every); } catch { }
+          const now = Date.now(), ratio = g => (now - (g.lastScanned || 0)) / Math.max(1, (ev.get(g.id) || 45) * 60e3);
+          const ranked = list.map(g => [g, ratio(g)]).sort((a, b) => b[1] - a[1]);
+          const ready = ranked.filter(x => x[1] >= 1);
+          list = (ready.length ? ready : ranked.slice(0, 3)).map(x => x[0]);
+        } else if ((s.groupOrder || 'random') === 'random') {
           // v2.0: thứ tự NGẪU NHIÊN mỗi vòng; nhóm vừa được acc nào quét trong 30 phút thì để cuối (đỡ 2 acc vào cùng 1 nhóm)
           for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
           // v2.0.2: chỉ vào nhóm ĐẾN HẠN – nhóm sôi động vào lại sau ~45 phút, nhóm vắng thì thưa dần (tới 1 ngày); trước đây 36% lượt vào không có bài mới
@@ -449,7 +469,7 @@ class Scanner {
     let read = 0, known = 0, old = 0, idle = 0, found = 0, lastHeight = 0;
     const maxMs = s.maxMinutesPerSource * 60e3;
     const cutoff = Date.now() - s.daysBack * 86400e3;
-    const knownLimit = src.home ? Infinity : s.mode === 'groups' ? 10 : 30; // trang cá nhân: lướt đủ thời gian rồi F5
+    const knownLimit = src.home ? Infinity : s.mode === 'groups' ? (Number(s.knownLimit) || 10) : 30; // trang cá nhân: lướt đủ thời gian rồi F5
     this.status.phase = 'Đang quét ' + src.name;
 
     while (!this.stopFlag) {
@@ -468,7 +488,7 @@ class Scanner {
       const posts = items.length ? await page.evaluate(inPageRead, { lids: items.map(x => x.lid), MSG_SEL }).catch(() => []) : [];
       for (const p of posts) {
         if (this.stopFlag) break;
-        if (!p.text || p.text.length < 8) continue;
+        if (!p.text || p.text.trim().length < (p.images ? 3 : 8)) continue;   // v5.11.0: bài chủ yếu là ảnh ("pass", "còn") vẫn lấy
         // lấy link
         let pid = null, gid = src.groupId, how = '', url = '';
         for (const h of p.hrefs) { const r = C.postIdFromHref(h); if (r && (!pid || r.how === 'link')) { pid = r.postId; how = r.how; url = r.url || ''; if (r.groupId) gid = gid || r.groupId; if (r.how === 'link') break; } }
@@ -539,4 +559,4 @@ class Scanner {
     return '';
   }
 }
-module.exports = { Scanner, inPageCollect, inPageRead, inPageBlocked, MSG_SEL, VISIT, inHours };
+module.exports = { PRESETS, applyPreset, shareOf, Scanner, inPageCollect, inPageRead, inPageBlocked, MSG_SEL, VISIT, inHours };
