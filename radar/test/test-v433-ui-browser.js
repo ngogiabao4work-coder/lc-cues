@@ -625,3 +625,27 @@ test('màu lịch bám theo loại món ở cả hai giao diện, phiên tự x�
     if(process.env.LCR_CAL_SHOT) await page.screenshot({path:path.join(process.env.LCR_CAL_SHOT,'calendar-'+theme+'.png'),animations:'disabled'});
   }
 });
+
+test('bộ sửa thêm giá phụ, tô vàng, chọn ô giá, tránh đổi nhầm và báo sau lưu',async t=>{
+  const page=await navigationPage(t,{viewport:{width:1440,height:940}});
+  await page.route(base+'/api/post/preview',r=>r.continue());
+  await page.route(base+'/api/post/job',r=>r.continue());
+  await page.route(base+'/api/post/groups',r=>r.continue());
+  const created=await page.request.post(base+'/api/post/job',{data:{kind:'kygui',title:'Ký gửi thử',acc:'ba',price:2000000,active:false}});
+  assert.ok(created.ok());
+  const {id}=await created.json();
+  await page.goto(base+'/#post/jobs');
+  await page.locator('[data-job-row="'+id+'"] [title="Sửa"]').click();
+  await page.locator('#pe_extra_add').click();
+  await page.getByLabel('Tên giá phụ',{exact:true}).fill('chuôi');
+  await page.getByLabel('Giá phụ',{exact:true}).fill('1m2');
+  const cap=page.locator('#pe_cap');
+  await cap.fill('Bộ 2m, chuôi 1m2, giá cũ 8m5');
+  await page.locator('#pe_price_review mark').filter({hasText:'8m5'}).waitFor();
+  await page.locator('#pe_price_review').getByText('Giá đăng',{exact:true}).click();
+  assert.match(await cap.inputValue(),/giá cũ \{giá\}/);
+  await cap.fill('Bộ 2m, chuôi 1m2');
+  await page.locator('#pe_save').click();
+  await page.locator('#pe_price_note:not(:empty)').waitFor();
+  assert.match(await cap.inputValue(),/Bộ \{giá\}, chuôi \{giá chuôi\}/);
+});

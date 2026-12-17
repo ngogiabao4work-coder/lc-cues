@@ -1,5 +1,6 @@
 'use strict';
 const PriceSync = require('./price-sync');
+const JP = require('./job-prices');
 /* =====================================================================
    LC Radar – 📤 ĐĂNG BÀI v3.1
    App tự đăng bài bán gậy lên nhóm Facebook bằng Chrome riêng của từng acc, rồi theo dõi bài:
@@ -92,7 +93,7 @@ const bannedIn = (text, words) => capIssues(text, words).filter(x => x.startsWit
 const commentKey = text => C.lower(text).replace(/[\s\p{P}\uFE0F]+/gu, '');
 const priceSlot = /\{\s*gi[aá]\s*(?:mx)?\s*\}/iu;
 
-function chooseComment(templates, { price, banned, history, samePost, random = Math.random }) {
+function chooseComment(templates, { price, context, banned, history, samePost, random = Math.random }) {
   const recent = new Map();
   history.forEach((text, i) => { const key = commentKey(text); if (!recent.has(key)) recent.set(key, i); });
   const used = new Set(samePost.map(commentKey));
@@ -101,7 +102,10 @@ function chooseComment(templates, { price, banned, history, samePost, random = M
   let best = '', bestRank = -1;
   function consider(t, draw) {
     const amount = require('../public/sale-input').priceVnd(price);
-    const filled = amount ? PriceSync.fillPrice(t,amount).text : t.replace(/\{gi[aá]\}/gi, price);
+    const value=context || {main:amount};
+    const result=PriceSync.fillPrices(t,value);
+    if(result.missing && (context||amount||!price))return;
+    const filled=result.missing?t.replace(/\{gi[aá]\}/gi,price):result.text;
     const text = spin(filled, draw).trim();
     const key = commentKey(text);
     if (!key || used.has(key) || bannedIn(text, banned).length) return;
@@ -360,10 +364,15 @@ class PostStore {
         throw e;
       }
     }
+    JP.install(x);
     x.exec("CREATE UNIQUE INDEX IF NOT EXISTS pact_confirmed_comment ON pact(postId,facebookCommentId) WHERE facebookCommentId != ''");
     for (const j of x.prepare(`SELECT id, acc, caption, captions FROM pjob`).all()) {   // caption cũ (1 bản) → bản của acc chính
       let cs = {}; try { cs = JSON.parse(j.captions || '{}'); } catch { }
       if (!Object.keys(cs).length && j.caption) x.prepare('UPDATE pjob SET captions = ? WHERE id = ?').run(JSON.stringify({ [j.acc || 'ba']: j.caption }), j.id);
+    }
+    if (!db.getSettings().captionPrice512) {
+      for(const j of this.jobs()) if(j.active&&j.status!=='daban') JP.rewrite(x,j,this.priceContext(j));
+      db.saveSettings({captionPrice512:true});
     }
     if (!db.getSettings().postV31) { db.saveSettings({ postV31: true, postGroupGapHours: 6 }); }   // v3.0 để 20 giờ; v3.1: 6 giờ giữa 2 món khác nhau, cùng món thì 48–72 giờ
     if (!x.prepare('SELECT COUNT(*) n FROM plist').get().n) {   // lần đầu: nạp 8 list gọn (03/12)
@@ -557,7 +566,7 @@ class PostStore {
   jobs() { return this._planCtx?.jobs || this.statement('jobs', `SELECT * FROM pjob WHERE archivedAt = 0 ORDER BY (status = 'daban'), active DESC, updatedAt DESC`).all().map(j => this.dejob(j)); }
   job(id) { const j = this.x.prepare('SELECT * FROM pjob WHERE id = ? AND archivedAt = 0').get(id); return j ? this.dejob(j) : null; }
   dejob(j) { const P = (k, d = '[]') => { try { return JSON.parse(j[k] || d); } catch { return JSON.parse(d); } };
-    return { ...j, wm: P('wm', '{"mode":"inherit","images":{}}'), images: P('images'), lists: P('lists'), times: P('times'), days: P('days'), captions: P('captions', '{}'), firstTexts: P('firstTexts'), upTexts: P('upTexts'), members: P('members'), collage: P('collage', '{}'), groupMode: j.groupMode || 'list', timeMode: j.timeMode || 'manual', status: j.status || 'dang' }; }
+    return { ...j, extraPrices:P('extraPrices'),ignoredPrices:P('ignoredPrices'),wm: P('wm', '{"mode":"inherit","images":{}}'), images: P('images'), lists: P('lists'), times: P('times'), days: P('days'), captions: P('captions', '{}'), firstTexts: P('firstTexts'), upTexts: P('upTexts'), members: P('members'), collage: P('collage', '{}'), groupMode: j.groupMode || 'list', timeMode: j.timeMode || 'manual', status: j.status || 'dang' }; }
   setWatermark(id, input) {
     const job = this.job(id);
     if (!job) throw Object.assign(Error('Không có bài đăng'),{http:400});
@@ -566,7 +575,28 @@ class PostStore {
       .run(JSON.stringify(wm),Date.now(),id);
     return wm;
   }
-  saveJob(b) {
+  saveJob(b,report) {
+    const old=b.id?this.job(b.id):null;
+    const extra=PriceSync.extraPrices(b.extraPrices??old?.extraPrices);
+    this.x.exec('SAVEPOINT saveJob');
+    try {
+      const id=this.saveJobData(b), j=this.job(id);
+      if(b.ignoredPrices!==undefined){
+        const ignored=Array.isArray(b.ignoredPrices)?b.ignoredPrices.filter(t=>typeof t==='string'&&t.length<=200):[];
+        this.x.prepare('UPDATE pjob SET ignoredPrices=? WHERE id=?').run(JSON.stringify(ignored),id);
+        j.ignoredPrices=ignored;
+      }
+      if(b.kind==='tong'&&b.members)this.x.prepare('UPDATE pjob SET members=? WHERE id=?').run(JSON.stringify(b.members),id);
+      if(old&&!JP.eq(old.extraPrices,extra)&&old.itemId===j.itemId) JP.rewrite(this.x,j,this.priceContext(j),report);
+      JP.write(this.x,j,extra,'app',b._extraRef??j.extraRef);
+      const saved=this.job(id);
+      JP.rewrite(this.x,saved,this.priceContext(saved),report);
+      this.x.exec('RELEASE saveJob');
+      return id;
+    }catch(e){this.x.exec('ROLLBACK TO saveJob; RELEASE saveJob');throw e;}
+  }
+  priceContext(j) { return JP.context(this.x,j); }
+  saveJobData(b) {
     if (b.kind === 'kygui' && b.id && (b.price != null || b.priceUp != null)) throw Error('Lưu giá ký gửi trong khung Giá');
     const now = Date.now(), J = v => JSON.stringify(v || []);
     const wm = b.wm===undefined ? null : JSON.stringify(watermark.jobConfig(b.wm,b.id?this.job(b.id)?.images||[]:[]));
@@ -699,7 +729,10 @@ class PostStore {
       if (Array.isArray(own) && own.length) templates = own;
     }
     if (!price && action === 'first' && templates.filter(t => !priceSlot.test(t)).length < 3) templates = [...templates, ...NO_PRICE_FIRST];   // món chưa có giá
-    return chooseComment(templates, { price, banned: s.banned, history: history.map(r => r.text), samePost });
+    const job=p.jobId&&this.job(p.jobId);
+    const context=job?this.priceContext(job):null;
+    if(context && action==='up')context.main=context.up;
+    return chooseComment(templates, { price, context, banned: s.banned, history: history.map(r => r.text), samePost });
   }
   reserveComment(p, action, text, targetId) {
     const x = this.x, now = Date.now();
@@ -850,16 +883,25 @@ class PostStore {
   upComment(p,s,kind = 'up') {
     const snapshot = this.upSnapshot(this.job(p.jobId));
     const price = require('./match').priceLong(snapshot.up);
-    const text = this.commentText(p,'up',s,price, kind === 'price' && price ? s.upPriceTexts : null);
+    const lower=p.priceAt>snapshot.up && snapshot.up>0;
+    const text = this.commentText(p,'up',s,price, (kind === 'price'||lower) && price && s.upPriceTexts?.length ? s.upPriceTexts : null);
     return {snapshot,price,text};
   }
   canSendUp(j,snapshot) {
     return !!j && this.rawPrice(j) === snapshot.dang && this.rawUpPrice(j) === snapshot.up;
   }
+  priceWarning(j,text,where='Caption') {
+    if(!j||!PriceSync.textHasPrice(text))return '';
+    const ctx=this.priceContext(j), issue=PriceSync.convertText(text,ctx).unsure[0];
+    if(!issue)return '';
+    const msg=where+' còn giá gõ tay '+issue.text+' ('+issue.why+'). Vẫn gửi theo cài đặt.';
+    this.db.log('warn','Bài #'+j.id+' · '+msg);
+    return msg;
+  }
   /* caption acc này đã điền giá lúc đăng; missing = có {giá} mà món chưa có giá */
   captionFor(j, acc) {
     const raw = j.kind === 'tong' ? this.fillDs(j.captions[acc] || '', j) : (j.captions[acc] || '');
-    return PriceSync.fillPrice(raw, this.rawPrice(j));
+    return PriceSync.fillPrices(raw, this.priceContext(j));
   }
   tongMix(now = Date.now()) {
     const r = this.x.prepare(`SELECT SUM(j.kind = 'tong') tong, SUM(j.kind != 'tong') le FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.status = 'ok' AND p.link != '' AND p.postedAt > ?`).get(now - 7 * DAY);
@@ -910,7 +952,7 @@ class PostStore {
     return h.digest('hex').slice(0, 16);
   }
   /* Lưu bài tổng: tạo/cập nhật job, đánh số lại món, ghép lại khung nếu ảnh/số khung đổi (so bằng sig) */
-  async saveTong(b, root) {
+  async saveTong(b, root, report) {
     if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
     const raw = Array.isArray(b.members) ? b.members : [];
     if (!raw.length || raw.length > 24) throw Object.assign(new Error('Bài tổng cần 1–24 món'), { http: 400 });
@@ -925,7 +967,7 @@ class PostStore {
     });
     const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
     const { files, order } = this.collageFiles(members, root);
-    const id = this.saveJob({ ...b, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` });
+    const id = this.saveJob({ ...b, members, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` },report);
     this.x.prepare('UPDATE pjob SET members = ? WHERE id = ?').run(JSON.stringify(members), id);
     await this.buildCollage(id, { files, order, frames, extra: b.extraPhotos, root });
     return id;
@@ -972,16 +1014,19 @@ class PostStore {
       : this.statement('lastPriceChange', "SELECT oldPrice, newPrice, at FROM item_price_log WHERE itemId = ? AND kind='dang' ORDER BY at DESC, id DESC LIMIT 1").get(j.itemId) || null;
     const rows = this.statement('livePricedPosts', `SELECT id, gid, groupName, postedAt, priceAt, text FROM ppost WHERE jobId = ? AND status = 'ok' AND link != '' AND postedAt >= ?`)
       .all(j.id, now - PriceSync.STALE_DAYS * DAY);
-    return { price, change, posts: rows.filter(p => PriceSync.postCarriesOldPrice(p, price, change?.at || 0)) };
+    const changes=this.statement('changedExtras',"SELECT oldPrice,at FROM item_price_log WHERE jobId=? AND kind LIKE 'phu:%' AND oldPrice>0 AND at>=?").all(j.id,now-PriceSync.STALE_DAYS*DAY);
+    return { price, change, posts: rows.filter(p => PriceSync.postCarriesOldPrice(p, price, change?.at || 0) ||
+      changes.some(c=>c.at>p.postedAt && PriceSync.convertText(p.text,c.oldPrice).changed)) };
   }
   /* v5.1.0: đổi giá gõ tay trong caption / câu riêng của món sang {giá} hoặc {giá mx}. Chỗ không chắc giữ nguyên để em xem. */
   priceTextReport(j, s = this.settings(), price = this.rawPrice(j)) {
     const out = { price, changed: 0, unsure: [], fields: [] };
-    if (!price) return out;
+    const ctx=this.priceContext(j);
     const look = (field, label, text) => {
-      const r = PriceSync.convertText(text, price);
+      const r = PriceSync.convertText(text, ctx);
       out.changed += r.changed;
-      for (const u of r.unsure) out.unsure.push({ ...u, where: label });
+      for (const u of r.unsure) out.unsure.push({ ...u, where: label,field });
+      if(PriceSync.fillPrices(text,ctx).missing)out.unsure.push({text:'Thiếu giá cho ô đã đặt',where:label,field});
       if (r.changed) out.fields.push({ field, label, text: r.text });
     };
     const accName = id => (s.accs.find(a => a.id === id) || {}).name || id;
@@ -1616,6 +1661,7 @@ class AccountRunner {
     const bad = capIssues(caption, s.banned);
     if (bad.length) { st.log({ ...base, status: 'loi', msg: `Caption acc ${this.acc.name} ${bad.join('; ')} – sửa rồi đăng` }); return { status: 'loi', msg: bad.join('; ') }; }
     const text = spin(caption);
+    const ctxBefore=JSON.stringify(st.priceContext(j));
     let imgs, tmp;
     try { ({imgs,tmp} = await this.prepareImages(j,acc,s)); }
     catch (e) {
@@ -1629,6 +1675,9 @@ class AccountRunner {
       const current = st.job(j.id);
       const stop = this.postingIssue(current, { scheduled });
       if (stop) return { status: 'dung', msg: stop };
+      st.priceWarning(current,text);
+      if ((filled.used||current.kind==='tong')&&JSON.stringify(st.priceContext(current))!==ctxBefore)
+        return {status:'dung',msg:'Giá món vừa đổi, lượt sau dùng giá mới'};
       if (current.updatedAt !== j.updatedAt) return { status: 'dung', msg: 'Cấu hình món vừa đổi, em kiểm tra lại trước khi đăng' };
       if (imgs.length && JSON.stringify(st.settings().watermark)!==JSON.stringify(s.watermark))
         return {status:'dung',msg:'Cài đặt logo vừa đổi, hãy kiểm tra ảnh trước khi đăng'};
@@ -1895,6 +1944,7 @@ class AccountRunner {
     let eventId = 0;
     await commentOnPost(this.page, text, reply, allowed, () => {
       if (st.commentBudget(p.acc, st.settings()) <= 0) return false;
+      if(action==='first'||action==='up')st.priceWarning(st.job(p.jobId),text,action==='first'?'Bình luận đầu':'Câu up');
       eventId = st.reserveComment(p, action, text, target?.rowId);
       return !!eventId;
     }, p.link).catch(e => { if (e.blocked) throw e; return false; });

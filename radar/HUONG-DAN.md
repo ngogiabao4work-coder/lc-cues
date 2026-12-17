@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.12.0 – Giá tự đổi trong caption
+
+- Trong **Bài đăng → Sửa**, thêm giá phụ như chuôi, ngọn. Bài gắn món trong Kho lưu thêm vào cột văn bản **Giá phụ Radar** trên Notion. Radar tách dữ liệu theo mã bài, không thay giá đăng, up hay web. Ký gửi lưu tại máy.
+- Gõ 7m5 hoặc 7mx như thường. Lúc lưu, Radar đổi giá khớp thành ô tự động. Khi giá đổi, Radar dò cả giá cũ. Chỗ tô vàng cần em xem lại. **Giá gõ tay khác giá hiện tại vẫn đăng**, ô chưa có giá vẫn phải bổ sung.
+- Khi giảm giá, lượt up sẵn có được ưu tiên dùng giá mới. Radar không tự sửa bài cũ.
+
 ## v5.10.1 – Giá và màu lịch đăng
 
 - **Đăng bài → Giá** có hai tab. **Đang đăng** gồm món có bài bật, cả ký gửi và bài tổng đủ hàng. **Chưa đăng** gồm những món còn lại. Chấm cạnh số món báo tab có giá chưa lưu. Đổi tab vẫn giữ nháp. **Lưu tất cả** chỉ lưu các dòng đang hiển thị.

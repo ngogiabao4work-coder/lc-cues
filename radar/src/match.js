@@ -176,7 +176,8 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
       }
       out.push({ id, name: name || 'Món chưa đặt tên trên Notion',
         status: (!name && status === 'Còn hàng') || !status ? 'Chưa xác nhận' : status, cost: pv(p, 'Giá Thu'),
-        ...pagePrices(p), url: p.url, notionSaleStatus: status,
+        ...pagePrices(p), ...(p.properties?.['Giá phụ Radar']?.type==='rich_text' ?
+          {radarExtras:require('./job-prices').parsePage(p.properties['Giá phụ Radar'])}:{}), url: p.url, notionSaleStatus: status,
         webSpec: require('./web/notion').readSpecs(p), soldPrice: pv(p, 'Giá Bán'), stt: Number(p.properties?.STT?.unique_id?.number) || 0, saleDate: p.properties?.['Ngày Bán']?.date?.start || '', customerIds, customerPending });
     }
     cursor = j.has_more ? j.next_cursor : null;

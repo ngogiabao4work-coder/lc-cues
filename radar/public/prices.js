@@ -93,7 +93,7 @@ window.pricePanel = (() => {
   }
   function history(r) {
     return `<details class="pr-log" open><summary>Lịch sử giá</summary>
-      ${r.history.map(c=>`<div><time>${time(c.at)}</time><span>${labels[c.kind]}</span><b>${fmt(c.oldPrice)||'—'} → ${fmt(c.newPrice)||'—'}</b><span>${c.by==='app'?'Radar':'Notion'}</span></div>`).join('') || '<p>Chưa có thay đổi.</p>'}</details>`;
+      ${r.history.map(c=>`<div><time>${time(c.at)}</time><span>${esc(labels[c.kind]||c.kind.replace(/^phu:/,'Giá '))}</span><b>${fmt(c.oldPrice)||'—'} → ${fmt(c.newPrice)||'—'}</b><span>${c.by==='app'?'Radar':'Notion'}</span></div>`).join('') || '<p>Chưa có thay đổi.</p>'}</details>`;
   }
   async function mount(node,id,onLoad) {
     const active = {id,onLoad};

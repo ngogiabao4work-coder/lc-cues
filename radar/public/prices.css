@@ -59,3 +59,15 @@
   .pr-row time{grid-column:1}
   .pr-submit button{width:100%}
 }
+
+.cp-row,.cp-note,.cp-warning,.cp-issue{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-block:6px}
+.cp-row input{max-width:45%;width:180px;min-width:0}
+.cp-warning{color:var(--ban);font-size:var(--fs-sm);font-weight:600}
+.cp-issue{font-size:var(--fs-sm);background:var(--card2);padding:8px;border-radius:var(--r-sm)}
+.cp-issue mark,.cp-mirror mark{background:#ffdc70;color:#3b2a00}
+.cp-wrap{position:relative;isolation:isolate;background:var(--card);border-radius:var(--r-sm)}
+.cp-wrap textarea{position:relative;background:transparent!important;display:block;width:100%}
+.cp-mirror{position:absolute;inset:0;overflow:hidden;pointer-events:none;border:1px solid transparent;box-sizing:border-box;color:transparent}
+.cp-mirror mark{color:transparent;background:rgb(247 182 33 / .46)}
+#pe_price_note:not(:empty){display:block;margin-block:8px;cursor:help}
+#ctl_price_notes[hidden]{display:none}

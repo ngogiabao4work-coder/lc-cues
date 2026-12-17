@@ -10,8 +10,8 @@
 const { priceLong } = require('./match');
 const { priceSpin } = require('./caption-draft');
 
-const SLOT_RE = /\{\s*gi[aá]\s*(mx)?\s*\}/giu;
-const SLOT_TEST = /\{\s*gi[aá]\s*(?:mx)?\s*\}/iu;
+const SLOT_RE = /\{\s*gi[aá](?:\s+([^{}|]+?))?\s*\}/giu;
+const SLOT_TEST = new RegExp(SLOT_RE.source,'iu');
 const STALE_DAYS = 30;
 
 const nfc = text => String(text || '').normalize('NFC');
@@ -33,12 +33,31 @@ function priceMx(value) {
 }
 
 /* Điền giá vào mọi ô {giá} / {giá mx}. missing = có ô giá mà món chưa có giá bán. */
-function fillPrice(text, value) {
-  const source = nfc(text), price = validPrice(value);
-  if (!hasPriceSlot(source)) return { text: String(text || ''), missing: false, used: false };
-  if (!price) return { text: source, missing: true, used: true };
-  return { text: source.replace(SLOT_RE, (_, mx) => (mx ? priceMx(price) : priceLong(price))), missing: false, used: true };
+function extraPrices(input = []) {
+  const bad = () => { throw Object.assign(Error('Kiểm tra tên và giá phụ. Tên từ 1 đến 20 ký tự, không trùng nhau.'),{http:400}); };
+  if (!Array.isArray(input)) bad();
+  const seen = new Set(['mx','up']);
+  return input.map(entry=>{
+    const key=nfc(entry?.key).trim().toLowerCase(), price=require('../public/sale-input').priceVnd(entry?.price);
+    if (!price || !key || Array.from(key).length>20 || /[{}|\r\n]|\smx$/u.test(key) || seen.has(key)) bad();
+    seen.add(key);
+    return {key,price};
+  });
 }
+function fillPrices(text,{main,extra=[],up}={}) {
+  const source=nfc(text);
+  if (!hasPriceSlot(source)) return {text:String(text||''),missing:false,used:false};
+  let missing=false;
+  const filled=source.replace(SLOT_RE,(whole,raw='')=>{
+    const label=raw.trim().toLowerCase(), mx=/(^|\s)mx$/u.test(label);
+    const key=mx ? label.slice(0,-2).trim() : label;
+    const amount=validPrice(!key ? main : key==='up' ? up || main : extra.find(e=>e.key===key)?.price);
+    if(!amount){missing=true;return whole;}
+    return mx ? priceMx(amount) : priceLong(amount);
+  });
+  return {text:filled,missing,used:true};
+}
+function fillPrice(text, value) { return fillPrices(text,{main:value}); }
 
 /* ---------- đọc giá gõ tay ---------- */
 const UNIT = '(?:m|tr|triệu|trieu)';
@@ -82,37 +101,62 @@ function priceGroupValue(group) {
 const show = value => priceLong(value) || String(value);
 
 /* Đổi giá gõ tay sang ô giá. Chỉ đổi chỗ CHẮC CHẮN đúng giá Kho hiện tại; chỗ khác giá → unsure để Long tự xem. */
-function convertText(text, value) {
-  const price = validPrice(value);
-  const source = nfc(text);
-  const out = { text: source, changed: 0, unsure: [] };
-  if (!source.trim() || !price) return out;
-  const KEEP = [];
-  const keep = slot => { KEEP.push(slot); return `\u0003${KEEP.length - 1}\u0003`; };
-  let s = source.replace(SLOT_RE, m => keep(m));
-  // 1) nhóm giá ẩn của bản nháp: {2mx|2.x triệu|2mx trung|2,x triệu}
-  s = s.replace(/\{[^{}]*\}/g, group => {
-    const v = priceGroupValue(group);
-    if (!v) return group;
-    if (priceSpin(v) === priceSpin(price) || priceMx(v) === priceMx(price)) { out.changed++; return keep('{giá mx}'); }
-    out.unsure.push({ text: group.slice(1).split('|')[0], why: `khác giá Kho ${show(price)}` });
-    return keep(group);
-  });
-  // 2) giá viết thẳng: 2m5, 2tr5, 2.500.000, 2,5 triệu, 950k
-  s = s.replace(EXACT_RE, token => {
-    const v = exactValue(token);
-    if (v < 1e5) return token;
-    if (v === price) { out.changed++; return keep('{giá}'); }
-    out.unsure.push({ text: token.trim(), why: `khác giá Kho ${show(price)}` });
-    return token;
-  });
-  // 3) giá ẩn đứng riêng: 2mx, 9xxk
-  s = s.replace(VAGUE_RE, token => {
-    if (inRange(vagueRange(token), price)) { out.changed++; return keep('{giá mx}'); }
-    out.unsure.push({ text: token.trim(), why: `khác giá Kho ${show(price)}` });
-    return token;
-  });
-  out.text = s.replace(/\u0003(\d+)\u0003/g, (_, i) => KEEP[Number(i)]);
+function convertText(text,value) {
+  const source=nfc(text), out={text:source,changed:0,unsure:[]};
+  const ctx=typeof value==='object'&&value ? value : {main:value};
+  const main=validPrice(ctx.main), up=validPrice(ctx.up);
+  const prices=[{key:'',price:main},...(ctx.extra||[])];
+  if(up && up!==main)prices.push({key:'up',price:up});
+  const valid=prices.filter(e=>e.price>0);
+  if(!source.trim() || !valid.length && typeof value!=='object')return out;
+  const ignored=new Set(ctx.ignored||[]);
+  const spans=[];
+  function mark(token,index,match,mx,label=token) {
+    if(ignored.has(token.trim()))return;
+    const hits=valid.filter(e=>match(e.price));
+    const reason=hits.length>1?'khớp nhiều giá':'khác giá hiện tại '+(main?show(main):'chưa đặt');
+    const slot=hits.length===1 ? '{giá'+(hits[0].key?' '+hits[0].key:'')+(mx?' mx':'')+'}' : null;
+    spans.push({index,end:index+token.length,token,slot,label,reason});
+  }
+  const skip=[];
+  for(const m of source.matchAll(/\{[^{}]*\}/gu)){
+    const g=m[0], value=priceGroupValue(g);
+    if(hasPriceSlot(g))skip.push([m.index,m.index+g.length]);
+    else if(value){
+      const range=vagueRange(g);
+      mark(g,m.index,p=>inRange(range,p),true,g.slice(1).split('|')[0]);
+      skip.push([m.index,m.index+g.length]);
+    }else if(g.includes('|')){
+      const parts=g.slice(1,-1).split('|');
+      const ranges=parts.map(v=>new RegExp('^(?:'+VAGUE_RE.source+')$','iu').test(v.trim())?vagueRange(v):null);
+      if(ranges.every(r=>r&&r[0]===ranges[0][0])){
+        mark(g,m.index,p=>inRange(ranges[0],p),true);
+        skip.push([m.index,m.index+g.length]);
+      }
+    }
+  }
+  for(const [pattern,mx] of [[EXACT_RE,false],[VAGUE_RE,true]]){
+    pattern.lastIndex=0;
+    for(const m of source.matchAll(pattern)){
+      if(skip.some(([a,b])=>m.index>=a&&m.index<b))continue;
+      const token=m[0].trim(), v=exactValue(token);
+      if(!mx && v<1e5)continue;
+      if(v===1e6&&/chưa tới\s*$/iu.test(source.slice(0,m.index))&&valid.some(e=>e.price>=9e5&&e.price<1e6))continue;
+      mark(token,m.index,p=>mx?inRange(vagueRange(token),p):v===p,mx);
+    }
+  }
+  let pos=0,s='';
+  for(const part of spans.sort((a,b)=>a.index-b.index)){
+    if(part.index<pos)continue;
+    s+=source.slice(pos,part.index);
+    if(part.slot){s+=part.slot;out.changed++;}
+    else{
+      out.unsure.push({text:part.label,token:part.token,index:part.index,why:part.reason});
+      s+=part.token;
+    }
+    pos=part.end;
+  }
+  out.text=s+source.slice(pos);
   return out;
 }
 
@@ -131,4 +175,4 @@ function postCarriesOldPrice(post, price, lastChangeAt) {
   return lastChangeAt > post.postedAt;   // bài đăng trước bản 5.1.0 chưa ghi giá lúc đăng
 }
 
-module.exports = { SLOT_RE, STALE_DAYS, hasPriceSlot, priceMx, fillPrice, convertText, exactValue, textHasPrice, postCarriesOldPrice, validPrice };
+module.exports = { vagueRange, SLOT_RE, STALE_DAYS, hasPriceSlot, priceMx, extraPrices, fillPrices, fillPrice, convertText, exactValue, textHasPrice, postCarriesOldPrice, validPrice };

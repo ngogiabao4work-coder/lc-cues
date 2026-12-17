@@ -536,6 +536,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 
 <!-- ĐIỀU KHIỂN -->
 <section id="ctl">
+  <div class="card" id="ctl_price_notes" hidden></div>
   <div class="card ctl-overview" role="group" aria-label="Trạng thái vận hành">
     <p id="ctl_statusMessage" class="ctl-status-message" role="status" hidden>Không đọc được trạng thái mới. Trạng thái hiển thị là lần đọc gần nhất.</p>
     <div class="ctl-item" id="ctl_scanState">
@@ -780,6 +781,8 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f">Tài khoản chính<select id="pe_acc" onchange="poCapTab(this.value)"></select></label>
     </div>
     <div id="pe_prices"></div>
+    <div><div id="pe_extra_rows"></div><button id="pe_extra_add" class="btn" type="button">＋ Thêm giá phụ</button>
+    <small class="mut" id="pe_price_note" role="status"></small></div>
     <div class="po-section-head pe-caption-head">
       <h3>Nội dung bài đăng</h3>
       <details class="po-tools"><summary class="po-disclosure">Cách viết caption</summary>
@@ -801,7 +804,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div class="pe-caption-layout">
       <div>
-        <textarea id="pe_cap" aria-label="Caption của acc đang chọn" style="min-height:230px;font-family:inherit;font-size:var(--fs-md)" oninput="poCapInput()"></textarea>
+        <div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea id="pe_cap" aria-label="Caption của acc đang chọn" style="min-height:230px;font-family:inherit;font-size:var(--fs-md)" oninput="poCapInput()"></textarea></div><div id="pe_price_review"></div>
         <div class="row" style="gap:var(--s-6px);margin-top:var(--s-6px)"><button class="btn" onclick="poSpinHelp()">✨ Mẫu spintax</button><button class="btn" onclick="poCapCopy()" title="Chép caption acc này sang các acc còn trống">⧉ Chép sang acc trống</button><span id="pe_cnt" class="mut"></span></div>
         <div id="pe_ban" style="margin-top:var(--s-6px)"></div>
         <div class="pe-photo-area">
@@ -1342,7 +1345,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.10.1';
+const UI_VERSION = '5.12.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1540,6 +1543,7 @@ async function tick() {
   if (control && tab === 'ctl' && poll === ctlPoll) {
     $('#ctl_statusMessage').hidden = !!s;
     if (s) renderControlStatus(s);
+    window.captionPrices?.control();
   }
   if (!s) return;
   const sc = s.scanner;
@@ -2569,7 +2573,7 @@ function poJobsDraw() {
     const nx = poNext(j);
     return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}"><td><input type="checkbox" title="Bật/tắt" aria-label="Bật đăng ${esc(j.title)}" ${j.active ? 'checked' : ''} ${sold ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
     <td style="max-width:340px"><div class="row" style="gap:var(--s2);flex-wrap:nowrap">${j.images[0] ? `<img alt="" loading="lazy" decoding="async" src="/media/${j.id}/${j.images[0]}" style="width:46px;height:46px;object-fit:cover;border-radius:var(--r-sm)">` : '<div style="width:46px;height:46px;border-radius:var(--r-sm);background:var(--card2);display:grid;place-items:center" data-ui-icons>📝</div>'}
-      <div><b>${esc(j.title || '(chưa đặt tên)')}</b> ${sold ? poTag('ĐÃ BÁN', 'mua') : ''}<div class="mut" style="font-size:var(--fs-sm)">${capDots} ${j.images.length} ảnh${j.item ? ' · ' + svgIco('package') + ' ' + esc(j.item.name) : ''}${j.note && !sold ? ' · <span class="down">' + esc(j.note) + '</span>' : ''}</div>${!sold && j.autoIssue ? `<div class="down">${esc(j.autoIssue)}</div>` : ''}${!sold && j.priceMissing ? '<div class="mut">Cần bổ sung giá bán trong kho</div>' : ''}</div></div></td>
+      <div><b>${esc(j.title || '(chưa đặt tên)')}</b>${captionPrices.badge(j)} ${sold ? poTag('ĐÃ BÁN', 'mua') : ''}<div class="mut" style="font-size:var(--fs-sm)">${capDots} ${j.images.length} ảnh${j.item ? ' · ' + svgIco('package') + ' ' + esc(j.item.name) : ''}${j.note && !sold ? ' · <span class="down">' + esc(j.note) + '</span>' : ''}</div>${!sold && j.autoIssue ? `<div class="down">${esc(j.autoIssue)}</div>` : ''}${!sold && j.priceMissing ? '<div class="mut">Cần bổ sung giá bán trong kho</div>' : ''}</div></div></td>
     <td>${esc(accName(j.acc))}${j.accNow && j.accNow !== j.acc ? `<div class="down" style="font-size:var(--fs-sm)">→ đang dùng ${esc(accName(j.accNow))}</div>` : !j.accNow && !sold ? '<div class="down" style="font-size:var(--fs-sm)">không acc nào đăng được</div>' : ''}</td>
     <td>${j.groupMode === 'auto' ? svgIco('bot') + ' Tự chọn' : svgIco('clipboard-list') + ' ' + (PO.lists.filter(l => j.lists.includes(l.id)).map(l => esc(l.name)).join(', ') || '<span class="down">chưa chọn list</span>')}<div class="mut" style="font-size:var(--fs-sm)">${j.nGroups} nhóm · ${j.due} tới hạn</div></td>
     <td>${j.timeMode === 'auto' ? svgIco('bot') + ' Tự xếp' : (j.times.join(', ') || '—') + `<div class="mut" style="font-size:var(--fs-sm)">${j.days.length === 7 ? 'Mỗi ngày' : DAYO.filter(d => j.days.includes(d)).map(d => DAYN[d]).join(' ') || '—'}${nx ? ' · tới: ' + hm(nx) : ''}</div>`}</td>
@@ -2614,6 +2618,8 @@ async function poNow(id, dry) { const j = PO.jobs.find(x => x.id === id);
 async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nList không có trong app: ${r.missLists.join(', ')} – nhập list đó ở mục List nhóm hoặc chuyển món sang "App tự chọn".` : '')); } catch (e) { } loadPost(); }
 /* ----- trình sửa món ----- */
 function poEdit(id, preset) {
+  const bundle=id&&PO?.jobs?.find(j=>j.id===id&&j.kind==='tong');
+  if(bundle){poSubGo('tong');return window.ptEdit(bundle);}
   if (tab !== 'post' || poSub !== 'jobs') poSubGo('jobs');
   const { item, draft, ...fields } = preset || {};
   const j = id ? PO.jobs.find(x => x.id === id) : { ...{ id: 0, title: '', itemId: '', acc: PO.settings.accs[0]?.id || 'ba', captions: {}, images: [], lists: [], times: ['19:30'], days: [0, 1, 2, 3, 4, 5, 6], active: 0, groupMode: 'auto', timeMode: 'auto', maxGroups: 0 }, ...fields };
@@ -2642,6 +2648,7 @@ function poEdit(id, preset) {
   $('#pe_item').innerHTML = '<option value="">— không gắn —</option>' + items.map(i => `<option value="${esc(i.id)}" ${i.id === j.itemId ? 'selected' : ''}>${esc(i.name)}${i.price ? ' · ' + formatPrice(i.price) : ''}</option>`).join('');
   $('#pe_acc').innerHTML = PO.settings.accs.map(a => `<option value="${a.id}" ${a.id === j.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   $('#pe_days').innerHTML = DAYO.map(d => `<label class="row" style="gap:var(--s1)"><input type="checkbox" value="${d}" ${j.days.includes(d) ? 'checked' : ''} onchange="poEd.days=$$('#pe_days input:checked').map(i=>+i.value)">${DAYN[d]}</label>`).join('');
+  captionPrices.init(j);
   poCmtFill(j);
   { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
   poResetCaptionNote(); poResetPhotoPicker(); poCapAcc = null; poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
@@ -2796,9 +2803,10 @@ function poCapTab(acc) {
 let _pvT = 0;
 function poCapInput() { poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
   const b = $$('#pe_capTabs button').find(x => x.classList.contains('on')); if (b) b.textContent = b.textContent.replace(/^[●○]/, $('#pe_cap').value.trim() ? '●' : '○'); }
-async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
-  const r = await api('/api/post/preview', 'POST', { caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: editor.price || 0 } : {}) });
+async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { captionPrices.inspect(); $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
+  const r = await api('/api/post/preview', 'POST', { extraPrices:captionPrices.get(),ignoredPrices:editor.ignoredPrices,caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: editor.price || 0 } : {}) },true).catch(e=>({spins:0,issues:[e.message],samples:[]}));
   if (editor !== poEd || acc !== poCapAcc || c !== $('#pe_cap').value) return;
+  captionPrices.inspect(r.conversion);
   $('#pe_cnt').textContent = `${r.spins.toLocaleString('vi')} phiên bản`;
   $('#pe_ban').innerHTML = r.issues.length ? `<div class="alert on" style="margin:0">⚠ ${r.issues.map(esc).join(' · ')}</div>` : '';
   $('#pe_prev').innerHTML = [...new Set(r.samples)].map(x => `<div style="white-space:pre-wrap;font-size:var(--fs-sm);background:var(--card2);border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s2) var(--s-10px)">${esc(x)}</div>`).join(''); }
@@ -3054,7 +3062,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   poEd.captions[poCapAcc] = $('#pe_cap').value;
   const acc = $('#pe_acc').value;
   const captions = Object.fromEntries(Object.entries(poEd.captions).map(([account, text]) => [account, CaptionCondition.forPost(account, text)]));
-  const b = { id: poEd.id || 0, title: $('#pe_title').value.trim() || (PO.items.find(i => i.id === $('#pe_item').value) || {}).name || 'Món chưa đặt tên', itemId: $('#pe_item').value, acc, captions,
+  const b = { extraPrices:captionPrices.get(),expectedExtra:editor.extraPrices||[],ignoredPrices:editor.ignoredPrices,id: poEd.id || 0, title: $('#pe_title').value.trim() || (PO.items.find(i => i.id === $('#pe_item').value) || {}).name || 'Món chưa đặt tên', itemId: $('#pe_item').value, acc, captions,
     ...(editor.wm ? {wm:editor.wm} : {}), lists: poEd.lists, times: poEd.times, days: poEd.days, active, groupMode: poEd.groupMode, timeMode: poEd.timeMode, maxGroups: +$('#pe_max').value || 0, ...poCmtPayload(), ...(poEd.kind === 'kygui' ? { kind: 'kygui', srcDir: poEd.srcDir || '', itemId: '' } : {}) };
   if (!quiet && active) {
     const warn = [];
@@ -3080,6 +3088,8 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   }
   editor.id = r.id; editor.itemId = b.itemId; editor.active = active ? 1 : 0;
   if (poEd !== editor) return;
+  editor.extraPrices=r.extraPrices||[];
+  captionPrices.saved(b,r);
   editor.prefilled = null; $('#pe_draft_hint').hidden = true; $('#pe_title').value = b.title;
   poEditorActions();
   if (!quiet) {
@@ -3312,6 +3322,7 @@ document.addEventListener('keydown', e => {
 </dialog>
 <script src="/web-price.js"></script>
 <script src="/prices.js"></script>
+<script src="/caption-prices.js"></script>
 <script src="/web.js"></script>
 <script src="/watermark.js"></script>
 <script src="/post-layout.js"></script>
