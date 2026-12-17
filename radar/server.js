@@ -687,6 +687,10 @@ const routes = {
   },
   'POST /api/ai/test': () => testProviders(db, ai),
   'POST /api/market/reset': body => ({ ok: true, resetAt: db.resetMarket(!!(body && body.undo)) }),
+  'GET /api/market2': (_, u) => {
+    const o = { zone: u.searchParams.get('zone') === 'tong' ? 'tong' : 'khach', days: Math.min(60, Number(u.searchParams.get('days') || 7)), region: u.searchParams.get('region') || '', ptype: u.searchParams.get('ptype') || '' };
+    return revisions.market('m2:' + JSON.stringify(o), () => require('./src/market').market(db, o));
+  },
   'GET /api/trend': (_, u) => {
     const args = [Math.min(45, Number(u.searchParams.get('days') || 7)), u.searchParams.get('region') || '', u.searchParams.get('ptype') || ''];
     return revisions.market('trend:'+JSON.stringify(args), () => db.trend(...args));
@@ -702,6 +706,9 @@ const routes = {
   'GET /api/catalog/status': () => ({enabled:false, running:false, retired:true, nextAt:0}),
   'POST /api/catalog/run': () => { throw Object.assign(Error('Đã ngừng Catalog. Mở tab Web.'), {http:410}); },
   'POST /api/settings': body => { saveSettings(body); return publicSettings(); },
+  'GET /api/scan/preset': () => ({ preset: db.getSettings().scanPreset || '', yield: db.scanYield(), groups: db.db.prepare(`SELECT COUNT(*) n, SUM(active = 1 AND COALESCE(removed, '') = '') on_ FROM groups`).get() }),
+  'POST /api/scan/preset': b => { const v = ['', 'cham', 'san'].includes(b && b.preset) ? b.preset : null; if (v === null) throw Object.assign(new Error('Chế độ quét không hợp lệ'), { http: 400 });
+    db.saveSettings({ scanPreset: v }); db.log('info', 'Chế độ quét: ' + ({ '': 'Tuỳ chỉnh', cham: 'Chấm điểm', san: 'Săn khách' }[v]) + ' (áp dụng từ vòng quét sau)'); return { ok: true, preset: v }; },
   'GET /api/dict': () => db.getDict(),
   'POST /api/dict': body => {
     if (!body || !Array.isArray(body.brands) || !Array.isArray(body.types)) throw new Error('Thiếu "brands" hoặc "types"');

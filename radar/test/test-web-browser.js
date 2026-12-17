@@ -203,7 +203,10 @@ async function check(url) {
       const response=await page.request.get(url+'/web-preview'+path);
       await route.fulfill({response});
     });
-    await page.goto('https://lccues.com/');
+    await Promise.all([
+      page.waitForRequest('https://www.googletagmanager.com/**'),
+      page.goto('https://lccues.com/')
+    ]);
     await page.waitForFunction(()=>window.dataLayer?.length===2);
     assert.equal(gaRequests,1);
     assert.equal(await page.evaluate(()=>window.dataLayer[1][1]),'G-TESTCODE00');

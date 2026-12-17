@@ -38,6 +38,7 @@ const DEFAULT_SETTINGS = {
   reviewBelow: 0.6,        // MUA/BÁN độ chắc dưới mức này → "Cần xem lại", chưa tính vào Thị trường
   schema: 0,
   accounts: null,          // v1.7: danh sách tài khoản quét (null = dùng mặc định, xem src/pool.js)
+  scanPreset: '',          // v5.11.0: chế độ quét – '' tuỳ chỉnh · 'cham' Chấm điểm · 'san' Săn khách
   groupOrder: 'random',    // v2.0: thứ tự quét nhóm: random (ngẫu nhiên) / rotate (lần lượt)
   // v4.0: LÀN NHÓM NÓNG – ~20 nhóm có nhiều bài CẦN MUA ở HCM nhất được vào lại thường xuyên, xen kẽ với nhóm thường (không bỏ nhóm nào)
   hotOn: true, hotN: 20, hotDays: 14,
@@ -128,6 +129,7 @@ function dupOwnAny(A, B) { let n = 0; for (const w of A) if (!B.has(w) && w.leng
 // 2 bài khác món: 1 bên có tên/mã riêng, bên kia cũng có chữ riêng của nó (không chỉ thêm giá / quận / từ đệm)
 function dupTwoItems(A, B, df, N) { const a = dupOwnWords(A, B, df, N), b = dupOwnWords(B, A, df, N); return (a > 0 && dupOwnAny(B, A) > 0) || (b > 0 && dupOwnAny(A, B) > 0); }
 function dupConflict(a, b) { const d = (u, v) => !!u && !!v && C.strip(u) !== C.strip(v); return d(a.brand, b.brand) || d(a.model, b.model) || d(a.ptype, b.ptype); }
+const REL_MIN = 0.15;   // v5.11.0: dưới 15% bài mua bán gậy = nhóm không liên quan
 const GS_COLS = ['visits', 'read', 'uniq', 'dup', 'mua', 'ban', 'dealer', 'rac', 'spam', 'giai', 'si', 'c3'];
 const C3_RE = /(?<![\p{L}\p{N}])(3\s?c|libre)(?![\p{L}\p{N}])|3 băng|ba băng|carom|cơ 3 c/iu;   // cơ 3 băng / carom / libre – không phải hàng em buôn
 const SCHEMA = 14;
@@ -197,7 +199,8 @@ class DB {
     this.db.exec('CREATE INDEX IF NOT EXISTS ix_cm_kind ON comments(kind, capturedAt)');
     add('cmtAt', 'INTEGER DEFAULT 0');       // v1.9: lần cuối đọc bình luận của bài
     add('cmtN', 'INTEGER DEFAULT 0');        // v1.9: số bình luận đã lấy được
-    add('cmtCnt', 'INTEGER DEFAULT -1');     // v1.9.1: số bình luận Facebook hiện ở bảng tin (-1 = chưa biết)
+    add('cmtCnt', 'INTEGER DEFAULT -1');
+    add('copyOf', "TEXT DEFAULT ''");      // v5.11.0: người KHÁC đăng y chữ bài này (chép caption) – không gộp, chỉ ghi lại bài gốc     // v1.9.1: số bình luận Facebook hiện ở bảng tin (-1 = chưa biết)
     try { this.db.exec(`ALTER TABLE comments ADD COLUMN lab TEXT DEFAULT ''`); } catch { }
     this.db.exec('CREATE INDEX IF NOT EXISTS ix_posts_cmt ON posts(cmtAt)');
     // v2.0: chấm điểm nhóm – số đếm mỗi nhóm theo NGÀY ĐĂNG bài (không bao giờ bị dọn), lịch sử điểm, nhóm đã loại
@@ -287,6 +290,52 @@ class DB {
       this.saveSettings({schema:29});
       this.log('info','v5.8.0 · đã cập nhật phân loại '+count+' bình luận trong 14 ngày');
     }
+    if (this.getSettings().schema < 30) {   // v5.11.0: điểm cũ chỉ tính bài CẦN MUA nên loại oan nhóm bán gậy → đưa lại nhóm còn liên quan
+      const back = this.restoreRelevantGroups();
+      // bài trùng cũ do NGƯỜI KHÁC đăng y chữ → tách ra thành bài riêng, ghi copyOf
+      const split = this.db.prepare(`UPDATE posts SET copyOf = dupOf, dupOf = NULL WHERE dupOf IS NOT NULL AND own = 0
+        AND COALESCE(akey, '') NOT IN ('', 'name:') AND akey NOT LIKE 'anon:%' AND EXISTS (SELECT 1 FROM posts o WHERE o.id = posts.dupOf AND o.own = 0
+          AND COALESCE(o.akey, '') NOT IN ('', 'name:') AND o.akey NOT LIKE 'anon:%' AND o.akey != posts.akey)`).run().changes;
+      if (split) { this._di = null; this.log('info', `v5.11.0 · tách ${split} bài trước đây bị gộp nhầm (người khác chép caption)`); }
+      this.saveSettings({ schema: 30, scanPreset: this.getSettings().scanPreset || '' });
+      this.log('info', `v5.11.0 · đưa lại ${back} nhóm bị loại oan (vẫn có ≥ ${Math.round(REL_MIN * 100)}% bài mua bán gậy)`);
+    }
+  }
+  /* v5.11.0: tỉ lệ hữu ích hôm nay = bài mới (lần đầu thấy, liên quan) / lượt đọc, cả acc và từng acc */
+  scanYield(day = dayKey(Date.now())) {
+    const rows = this.db.prepare('SELECT acc, read, new, dup, known FROM accstats WHERE day = ?').all(day);
+    const sum = rows.reduce((a, r) => ({ read: a.read + r.read, new: a.new + r.new }), { read: 0, new: 0 });
+    const pct = (n, d) => d ? Math.round(n / d * 1000) / 10 : null;
+    return { day, read: sum.read, new: sum.new, pct: pct(sum.new, sum.read), accs: rows.map(r => ({ acc: r.acc, read: r.read, new: r.new, pct: pct(r.new, r.read) })) };
+  }
+  /* v5.11.0: mức liên quan của nhóm = bài mua bán gậy (cả Dealer) / bài khác nhau app đọc ở nhóm.
+     Không liên quan = đủ dữ liệu (≥ 40 bài khác nhau) mà dưới REL_MIN. Chết = vào ≥ 3 lần không có bài nào. */
+  groupRelevance() {
+    const rows = this.db.prepare(`SELECT gid, SUM(visits) visits, SUM(uniq) uniq, SUM(mua) + SUM(ban) + SUM(dealer) cue FROM groupstats GROUP BY gid`).all();
+    return new Map(rows.map(r => [r.gid, { visits: r.visits || 0, uniq: r.uniq || 0, cue: r.cue || 0, rel: r.uniq ? (r.cue || 0) / r.uniq : null,
+      dead: !r.uniq && (r.visits || 0) >= 3, irrelevant: (r.uniq || 0) >= 40 && (r.cue || 0) / r.uniq < REL_MIN }]));
+  }
+  restoreRelevantGroups() {
+    const rel = this.groupRelevance(); let n = 0;
+    const up = this.db.prepare(`UPDATE groups SET active = 1, removed = '', removedAt = 0 WHERE id = ?`);
+    this.db.exec('BEGIN');
+    for (const g of this.db.prepare(`SELECT id, removed FROM groups WHERE COALESCE(removed, '') != ''`).all()) {
+      const r = rel.get(g.id);
+      if (!/^Tự loại|Mít loại|Điểm dưới 1/.test(g.removed)) continue;   // nhóm em tự loại thì giữ nguyên
+      if (!r || r.dead || r.irrelevant || !r.uniq) continue;
+      up.run(g.id); n++;
+    }
+    this.db.exec('COMMIT'); this._gn = null; this._hot = null;
+    return n;
+  }
+  /* nhóm Acc lướt Trang chủ thấy có bài mua bán gậy mà chưa có trong danh sách → tự thêm để quét (không tham gia nhóm hộ em) */
+  autoAddGroups(days = 7, minPosts = 3) {
+    const rows = this.db.prepare(`SELECT groupId id, MAX(groupName) name, COUNT(*) n FROM posts WHERE groupId != '' AND dupOf IS NULL AND intent IN ('MUA','BAN')
+      AND capturedAt > ? AND groupId NOT IN (SELECT id FROM groups) GROUP BY groupId HAVING n >= ?`).all(Date.now() - days * 86400e3, minPosts);
+    if (!rows.length) return 0;
+    const n = this.importGroups(rows.map(r => ({ id: r.id, name: r.name || ('Nhóm ' + r.id) })));
+    this.log('info', `Tự thêm ${n} nhóm mới từ Trang chủ (mỗi nhóm ≥ ${minPosts} bài mua bán gậy trong ${days} ngày)`);
+    return n;
   }
   reclassifyComments(days=14,now=Date.now()) {
     const batch=this.db.prepare(`SELECT c.id,c.text,c.akey,c.kind,p.intent FROM comments c
@@ -480,7 +529,8 @@ class DB {
     const hits = new Map();
     for (const g of mine) { const s = di.inv.get(g); if (!s || s.size > 400) continue; for (const id of s) if (id !== p.id) hits.set(id, (hits.get(id) || 0) + 1); }
     if (realAkey(akey) && di.byA) for (const id of di.byA.get(akey) || []) if (id !== p.id && !hits.has(id)) hits.set(id, 0);
-    let best = null, bestS = 0;
+    let best = null, bestS = 0, copy = null, copyS = 0;
+    this._copyOf = '';
     const need = Math.min(3, mine.size);
     for (const [id, h] of hits) {
       const c = di.meta.get(id); if (!c) continue;
@@ -514,8 +564,13 @@ class DB {
         }
       }
       const sc = jac + cont + dupWordSim(W, Wc).j + 0.001;   // v4.3.26: cộng điểm giống từ – bài đảo câu có cụm = 0 vẫn chọn được
+      // v5.11.0 (Long chốt 17/12): hai NGƯỜI THẬT khác nhau đăng cùng chữ = chép caption, là 2 cây khác nhau → không gộp, chỉ ghi copyOf.
+      // Bài ẩn danh vẫn gộp được (có thể chính người đó đăng ẩn danh); bài của em giữ luật cũ.
+      const otherPerson = realAkey(akey) && realAkey(c.akey) && c.akey !== akey && !opt.own && !c.own;
+      if (ok && otherPerson) { if (sc > copyS) { copyS = sc; copy = id; } continue; }
       if (ok && sc > bestS) { bestS = sc; best = id; }
     }
+    if (!best && copy) this._copyOf = copy;
     if (best) return best;
     if (opt.own) return null;
     // cùng người đăng, bài cũ hơn 7 ngày (tới 14 ngày) – ngoài chỉ mục
@@ -880,7 +935,7 @@ class DB {
       out.push({ id: g.id, name: g.name, url: g.url, active: g.active, removed: g.removed || '', removedAt: g.removedAt || 0, lastScanned: g.lastScanned, addedAt: g.addedAt || 0,
         visits: r.visits || 0, read: r.read || 0, N, span, mua: r.mua || 0, ban: r.ban || 0, dealer: r.dealer || 0, muaD: Math.round(muaD * 10) / 10, actD: Math.round(actD * 10) / 10,
         value: Math.round((vMua + vAct) * 10) / 10, pen: Object.fromEntries(Object.entries(pen).map(([k, v]) => [k, Math.round(v * 100)])), P: Math.round(P * 100), top3: Math.round(top3 * 100),
-        cnt: { rac: r.rac || 0, spam: r.spam || 0, si: r.si || 0, giai: r.giai || 0, c3: r.c3 || 0, dup: r.dup || 0 }, score: dead ? 0 : score, enough, dead,
+        cnt: { rac: r.rac || 0, spam: r.spam || 0, si: r.si || 0, giai: r.giai || 0, c3: r.c3 || 0, dup: r.dup || 0 }, score: dead ? 0 : score, enough, dead, rel: r.uniq ? Math.round(cue / r.uniq * 100) : null, irrelevant: (r.uniq || 0) >= 40 && cue / r.uniq < REL_MIN,
         // v2.0.2: bao lâu nên vào lại – đợi tới lúc nhóm có khoảng 4 bài mới (theo số bài / ngày), tối thiểu 45 phút, tối đa 1 ngày; nhóm chưa có số liệu: vào ngay
         every: N ? Math.round(Math.min(1440, Math.max(45, 1440 * 4 / Math.max(0.1, N / span)))) : 0 });
     }
@@ -893,8 +948,15 @@ class DB {
     const ok = sc.filter(g => g.enough && !g.removed);
     this.saveSettings({ lastScoreAt: t, scoreScanMin: 0, scoreRounds: (this.getSettings().scoreRounds || 0) + 1 });
     // v2.0.2: mỗi vòng tự loại nhóm chết và nhóm đủ dữ liệu dưới 1 điểm (Long giao toàn quyền 21/11)
-    const bad = sc.filter(g => g.enough && !g.removed && (g.dead || g.score < 1));
-    if (bad.length && this.getSettings().autoRemoveGroups !== false) this.removeGroups(bad.map(g => g.id), 'Tự loại: ' + (bad.every(g => g.dead) ? 'nhóm chết' : 'dưới 1 điểm / nhóm chết'));
+    // v5.11.0 (Long chốt 17/12): chỉ loại nhóm chết hoặc nhóm KHÔNG LIÊN QUAN (dưới 15% bài mua bán gậy). Điểm thấp mà vẫn bán gậy thì vẫn quét.
+    const rel = this.groupRelevance();
+    const bad = sc.filter(g => g.enough && !g.removed && (g.dead || rel.get(g.id)?.irrelevant));
+    if (bad.length && this.getSettings().autoRemoveGroups !== false) {
+      const dead = bad.filter(g => g.dead), junk = bad.filter(g => !g.dead);
+      if (dead.length) this.removeGroups(dead.map(g => g.id), 'Tự loại: nhóm chết hoặc chưa đọc được (có thể cần tham gia)');
+      if (junk.length) this.removeGroups(junk.map(g => g.id), 'Tự loại: không liên quan (dưới 15% bài mua bán gậy)');
+    }
+    try { this.autoAddGroups(); } catch (e) { this.log('warn', 'Tự thêm nhóm: ' + e.message); }
     this.log('info', `Chấm điểm nhóm (${why}): ${ok.length} nhóm đủ dữ liệu, ${sc.filter(g => !g.enough && !g.removed).length} nhóm đang chấm` + (ok.length ? ` · cao nhất ${ok[0].score} (${ok[0].name.slice(0, 40)}) · thấp nhất ${ok[ok.length - 1].score}` : ''));
     return { t, scored: ok.length };
   }
@@ -1140,6 +1202,7 @@ class DB {
     if (cls.off === 'giai' && !own && akey !== 'name:' && !akey.startsWith('anon:')) this.setAuthor(akey, 'black', p.author, 'Đăng giải đấu');
     // gộp trùng (v1.8.1): xem findDup
     const dupOf = this.findDup(p, akey, prod.name, settings, { prod, own });
+    const copyOf = dupOf ? '' : (this._copyOf || '');
     this.db.prepare(`INSERT INTO posts (id, authorId, link, linkHow, groupId, groupName, author, text, images, thumb, capturedAt, postedApprox, timeText,
       intent, confidence, source, evidence, sold, product, ptype, brand, model, price, priceRaw, own, dupOf, seen, groupsSeen, cut, off, region, anon, origin, akey, cmtCnt)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
@@ -1148,6 +1211,7 @@ class DB {
       cls.intent, cls.confidence, 'rule', JSON.stringify(cls.evidence), cls.sold ? 1 : 0,
       prod.name, prod.type, prod.brand, prod.model, price.value, price.raw, own ? 1 : 0, dupOf, 1,
       JSON.stringify(p.groupId ? [p.groupId] : []), p.cut ? 1 : 0, cls.off || '', region, anon, p.origin || 'nhom', akey, p.cmts ?? -1);
+    if (copyOf) this.db.prepare('UPDATE posts SET copyOf = ? WHERE id = ?').run(copyOf, p.id);
     if (!dupOf && !['OFF', 'SKIP'].includes(cls.intent)) this.dupAdd(p.id, p.text, p.capturedAt || Date.now(), akey, prod.name, { ...prod, own });
     if (p.groupId && p.origin !== 'canhan') this.gstat(p.groupId, p.postedApprox || p.capturedAt, this.gstatRow({ dupOf, intent: cls.intent, off: cls.off || (black ? 'blacklist' : ''), text: p.text, akey }));
     if (dupOf) {
