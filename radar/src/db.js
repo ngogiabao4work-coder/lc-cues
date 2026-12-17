@@ -210,8 +210,11 @@ class DB {
     // v5.1.0: lịch sử đổi giá bán (Kho Notion → items.price) để biết bài nào đang mang giá cũ. Chỉ giá bán, không bao giờ giá thu.
     this.db.exec(`CREATE TABLE IF NOT EXISTS item_price_log (id INTEGER PRIMARY KEY AUTOINCREMENT, itemId TEXT NOT NULL, oldPrice INTEGER NOT NULL DEFAULT 0, newPrice INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS item_price_log_item ON item_price_log (itemId, at)`);
+    const logColumns = new Set(this.db.prepare('PRAGMA table_info(item_price_log)').all().map(c => c.name));
+    if (!logColumns.has('kind')) this.db.exec("ALTER TABLE item_price_log ADD COLUMN kind TEXT NOT NULL DEFAULT 'dang'");
+    if (!logColumns.has('by')) this.db.exec("ALTER TABLE item_price_log ADD COLUMN [by] TEXT NOT NULL DEFAULT 'notion'");
     const itemColumns = new Set(this.db.prepare('PRAGMA table_info(items)').all().map(c => c.name));
-    for (const [name, type] of [['notionSaleStatus',"TEXT NOT NULL DEFAULT ''"], ['soldPrice','REAL'], ['saleDate',"TEXT NOT NULL DEFAULT ''"],
+    for (const [name, type] of [['priceUp','INTEGER'], ['priceWeb','INTEGER'], ['notionSaleStatus',"TEXT NOT NULL DEFAULT ''"], ['soldPrice','REAL'], ['saleDate',"TEXT NOT NULL DEFAULT ''"],
       ['customerIds',"TEXT NOT NULL DEFAULT '[]'"], ['customerPending','INTEGER NOT NULL DEFAULT 0'], ['stt','INTEGER NOT NULL DEFAULT 0'], ['webSpec',"TEXT NOT NULL DEFAULT '{}'"]]) {
       if (!itemColumns.has(name)) this.db.exec(`ALTER TABLE items ADD COLUMN ${name} ${type}`);
     }
@@ -768,13 +771,14 @@ class DB {
       if (ids.has(it.id)) throw new Error('Danh sách kho có mã món trùng');
       ids.add(it.id);
     }
-    const old = new Map(this.db.prepare('SELECT id, keys, keysMine, price, status FROM items').all().map(r => [r.id, r]));
+    const old = new Map(this.db.prepare('SELECT id, keys, keysMine, price, priceUp, priceWeb, status FROM items').all().map(r => [r.id, r]));
     const localSales = new Map(this.db.prepare('SELECT itemId, price FROM item_sold_local').all().map(r => [r.itemId, r]));
     const st = this.db.prepare(`INSERT INTO items(id, name, status, cost, price, url, keys, keysMine, updatedAt) VALUES(?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET name = excluded.name, status = excluded.status, cost = excluded.cost, price = excluded.price, url = excluded.url, keys = excluded.keys, updatedAt = excluded.updatedAt`);
     const meta = notion ? this.db.prepare('UPDATE items SET notionSaleStatus=?, soldPrice=?, saleDate=?, customerIds=?, customerPending=? WHERE id=?') : null;
-    const priceLog = this.db.prepare('INSERT INTO item_price_log (itemId, oldPrice, newPrice, at) VALUES (?, ?, ?, ?)');
-    const roundPrice = v => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0);
+    const extras = this.db.prepare('UPDATE items SET priceUp=?, priceWeb=? WHERE id=?');
+    const { priceLogger } = require('./item-prices');
+    const log = priceLogger(this.db);
     this.db.exec('BEGIN');
     try {
       if (replace) {
@@ -788,7 +792,10 @@ class DB {
         const status = sold ? 'Đã bán' : String(it.status || '').trim();
         const price = sold?.price > 0 ? sold.price : it.price ?? null;
         st.run(it.id, it.name.trim(), status, it.cost ?? null, price, it.url || '', keys, o ? o.keysMine : 0, Date.now());
-        if (o && status !== 'Đã bán' && roundPrice(o.price) !== roundPrice(price)) priceLog.run(it.id, roundPrice(o.price), roundPrice(price), Date.now());
+        const optional = key => it[key] === undefined ? o?.[key] ?? null : it[key] || null;
+        const priceUp = optional('priceUp'), priceWeb = optional('priceWeb');
+        extras.run(priceUp,priceWeb,it.id);
+        if (o && status !== 'Đã bán') log(it.id, o, {price,priceUp,priceWeb}, 'notion');
         if (meta) meta.run(String(it.notionSaleStatus ?? it.status ?? '').trim(), it.soldPrice ?? null, it.saleDate || '',
           JSON.stringify(it.customerIds || []), it.customerPending ? 1 : 0, it.id);
         if (notion) this.db.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify(it.webSpec || {}), it.id);

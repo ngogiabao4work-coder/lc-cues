@@ -16,6 +16,8 @@ const mime = {'.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; 
 
 function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, findEncoder = ffmpegPath}) {
   const settings = new Settings(db);
+  const prices = require('../item-prices').createPrices({db,inventory,settings,request});
+  inventory.migratePrices = prices.migrateOverrides;
   const thumbnail = require('./thumbnails').thumbnails();
   const rows = () => inventoryRows(db,settings);
   const notion = () => connection(db,inventory,request);
@@ -43,11 +45,14 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
         await refresh();
         if (!inventory.writableScope() || inventory.notions.error) throw Error('Kho chưa đồng bộ');
       }
+      const writes = inventory.notionWrites;
       const config = settings.config(), {rows:list} = await rows();
+      if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Đăng bài → Giá để kiểm tra.');
       const amounts = db.db.prepare('SELECT cost, price FROM items').all();
       const publishedInput = auto && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
       const output = await build({dataDir, config, rows:list, publishedInput,
         privateNumbers:amounts.flatMap(r => [r.cost,r.price]), costs:amounts.map(r => r.cost)});
+      if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());
       let message = 'Nội dung không đổi', duration = '';
@@ -124,12 +129,16 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
     'POST /api/web/item': exclusive(async b => {
       const row = await find(b.id), patch = b.patch || {};
       const prefs = preferences({...row.prefs,...b.prefs});
-      if (prefs.override && prefs.override === (patch.price ?? row.price)) throw Error('Giá web trùng giá Kho');
+      if (['price','priceUp','priceWeb'].some(k => Object.hasOwn(patch,k)) || Object.hasOwn(b.prefs || {},'override')) {
+        throw Error('Mở lại Radar để lưu giá trong khung Giá');
+      }
       const changed = Object.keys(patch).length > 0;
       if (changed) {
         if (row.sold || b.updatedAt !== row.updatedAt) throw Error('Kho vừa thay đổi, tải lại cây trước khi sửa');
         await notion().save(row.id,patch,row.updatedAt);
       }
+      const old = prices.legacy(row.id);
+      if (old) prefs.override = old;
       settings.set('item:'+row.id,prefs);
       if (changed) await refresh();
       return {ok:true};
@@ -190,6 +199,6 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
     if (u.pathname.startsWith('/web-preview/p/')) bytes = bytes.toString().replaceAll('/#p-', '/web-preview/#p-');
     return send(res,200,bytes,mime[path.extname(file).toLowerCase()],{'X-Content-Type-Options':'nosniff'});
   }
-  return {routes,serve,start:timer.start,stop:timer.stop};
+  return {routes,serve,prices,start:timer.start,stop:timer.stop};
 }
 module.exports = { createWeb };

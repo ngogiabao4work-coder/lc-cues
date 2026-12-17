@@ -21,7 +21,7 @@ function publicItem(row, photos, clips = []) {
   const common = {code, name:clean(row.name), type:p.type, brand:p.brand, condition:p.condition, photos};
   if (sold) return common;
   return { ...common, status:'ban', joint:p.joint || defaultJoint(p.type, row.name), conditionNote:p.conditionNote, tipMm:p.tipMm, tip:p.tip,
-    material:p.material, size:p.size, spa:p.spa, full:!!p.full, displayPrice:prefs.override ?? webPrice(row.price),
+    material:p.material, size:p.size, spa:p.spa, full:!!p.full, displayPrice:row.priceWeb || webPrice(row.price),
     updatedAt:Number.isSafeInteger(row.updatedAt) ? row.updatedAt : 0, videos:[...clips, ...prefs.videos.map(driveId => ({driveId:videoId(driveId)}))] };
 }
 function productPage(p) {
@@ -138,8 +138,7 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = [], pu
     const p = publicItem(row,photos,clips);
     // Chỉ miễn kiểm tra trùng số cho giá đã tính lại, mã băm ảnh và mốc thời gian.
     guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)});
-    if (p.displayPrice && row.prefs.override && costs.includes(row.prefs.override) && p.displayPrice !== webPrice(row.price)) throw Error('Giá gõ đè trùng số nội bộ, kiểm tra cây ' + row.code);
-    if (p.displayPrice && p.displayPrice === row.price) throw Error('Giá web trùng giá Kho ở cây ' + row.code);
+    if (p.displayPrice && costs.includes(p.displayPrice)) throw Error('Giá này trùng giá thu, đổi số khác');
     catalog[row.sold ? 'sold' : 'products'].push(p);
   }
   const {files:clipFiles,bytes:videoBytes,removed:omittedVideos} = await limitVideos(catalog.products, vcache, videoLimit);

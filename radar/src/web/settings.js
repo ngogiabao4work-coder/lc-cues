@@ -3,7 +3,6 @@ const path = require('node:path');
 const fs = require('node:fs');
 const defaults = require('./template/site.json');
 const { videoId } = require('./validate');
-const { webPrice } = require('./price');
 const fonts = ['archivo','be-vietnam-pro','barlow','montserrat','plus-jakarta-sans'];
 const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const text = (v, size) => typeof v === 'string' ? v.trim().slice(0, size) : '';
@@ -40,9 +39,7 @@ function siteConfig(input = {}) {
   return site;
 }
 function preferences(p = {}) {
-  const override = p.override == null || p.override === '' ? null : p.override;
-  if (override !== null && !webPrice(override)) throw Error('Giá web phải là số đồng nguyên, lớn hơn 0');
-  return { hidden: p.hidden === true, override, order: list(p.order), excluded: list(p.excluded),
+  return { hidden: p.hidden === true, order: list(p.order), excluded: list(p.excluded),
     videos: list(p.videos).map(videoId).slice(0, 12) };
 }
 class Settings {

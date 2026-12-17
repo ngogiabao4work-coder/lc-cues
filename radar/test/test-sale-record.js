@@ -123,6 +123,17 @@ test('một lần chốt khóa tồn, lưu hồ sơ và ghi đủ dữ liệu �
   assert.equal(f.st.job(f.job).active, 1);
 });
 
+test('Ghi bán mới chỉ tạo khoá bắt buộc của đơn, không sao chép người mua hoặc thêm nguồn và sự kiện', t=>{
+  const f = fixture(t);
+  const order = f.remover.record(f.body);
+  const row = f.sales.lead(order.leadId);
+  assert.equal(row.name,'');
+  assert.equal(row.personId,'');
+  for (const table of ['sales_event','sales_source']) {
+    assert.equal(f.db.db.prepare('SELECT COUNT(*) n FROM '+table).get().n,0);
+  }
+});
+
 test('đi từ Đăng bài dùng đúng hồ sơ chưa gắn món và không bán món đang cọc cho người khác', t => {
   const f = fixture(t), other = f.addLead('10002132'), leadId = f.addLead('10002131', '');
   f.sales.save(other, 1, { itemId:ITEM, stage:'deposit', quote:3000000, deposit:480000, name:'Khách giữ cọc' });

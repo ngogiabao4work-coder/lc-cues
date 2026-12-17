@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 const PREFIX = '[Vòng đời app] ';
 const pageNames = {
   radar: 'Radar', post: 'Đăng bài', ctl: 'Điều khiển', web: 'Quản trị web',
-  sales: 'Khách hàng', cmt: 'Bình luận', set: 'Cài đặt', tools: 'Công cụ',
+  cmt: 'Bình luận', set: 'Cài đặt', tools: 'Công cụ',
   tn: 'Kho tiềm năng', reg: 'Khu vực', mkt: 'Thị trường', grp: 'Chấm điểm nhóm', who: 'Dealer', raw: 'Kho gốc'
 };
 

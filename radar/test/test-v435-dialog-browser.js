@@ -200,54 +200,16 @@ test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử r
   assert.match(await sale.locator('#sr_notion').innerText(), /Giá, ngày bán và khách/);
   assert.deepEqual(Object.keys(sent[1]), ['id']);
   assert.equal(sent.length, 2);
-  await sale.getByRole('button', { name:'Mở hồ sơ khách' }).click();
-  const detail = page.locator('#sl_detail');
-  await detail.getByRole('heading', { name:/Quang Nguyễn/ }).waitFor();
-  const result = detail.locator('[data-order-sync]');
-  assert.deepEqual(await result.locator('dt').allTextContents(), ['Tồn kho', 'Notion', 'Drive']);
+  assert.equal(await sale.locator('#sr_lead').count(),0);
+  const result = sale.locator('#sr_steps');
   assert.deepEqual(await result.locator('[data-tone]').evaluateAll(rows => rows.map(row => row.dataset.tone)), ['done', 'done', 'done']);
-  assert.match(await detail.innerText(), /Ngày bán 09\/12\/2026/);
-  assert.match(await detail.innerText(), /Giao tại cửa hàng/);
   const x = new DatabaseSync(dbFile, { readOnly: true });
   try {
-    const row = x.prepare('SELECT orderId,notionCustomerId FROM item_sold_local WHERE itemId=?').get(ITEM);
+    const row = x.prepare('SELECT orderId,notionCustomerId,saleDate,saleNote FROM item_sold_local WHERE itemId=?').get(ITEM);
     assert.ok(row.notionCustomerId);
+    assert.equal(row.saleDate,'2026-12-09');
+    assert.equal(row.saleNote,'Giao tại cửa hàng');
+    for (const table of ['sales_event','sales_source']) assert.equal(x.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0);
     assert.equal(row.orderId, sent[1].id);
   } finally { x.close(); }
-});
-
-test('Khách hàng mở đúng form, điền sẵn thông tin và xem lại đơn trong hồ sơ', async t => {
-  const page = await pageAt(t, 390);
-  await page.locator('#nav [data-t=sales]').click();
-  await page.getByRole('button', { name:'Hồ sơ khách', exact:true }).click();
-  await page.locator('#sl_list [data-lead="' + leadId + '"]').click();
-  const detail = page.locator('#sl_detail');
-  await detail.getByRole('button', { name:'Ghi bán', exact:true }).click();
-  const sale = page.locator('#sale_record');
-  await sale.locator('#sr_form').waitFor();
-  assert.equal(await sale.locator('[name=buyer]').inputValue(), 'Lê Minh');
-  assert.equal(await sale.locator('[name=price]').inputValue(), '4450000');
-  assert.equal(await sale.locator('[name=facebookLink]').inputValue(), 'https://www.facebook.com/profile.php?id=10002132');
-  await sale.locator('[name=price]').fill('4m4');
-  await sale.locator('[name=price]').press('Enter');
-  await sale.getByRole('heading', { name:/Đã ghi đơn #\d+/ }).waitFor();
-  await sale.getByRole('button', { name:'Đóng' }).click();
-  const result = detail.locator('[data-order-sync]');
-  await result.getByText('Đã bán', { exact:true }).waitFor();
-  assert.deepEqual(await result.locator('dt').allTextContents(), ['Tồn kho', 'Notion', 'Drive']);
-  assert.equal(await result.evaluate(el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1), true);
-  await detail.getByRole('button', { name:'Xem kết quả ghi bán' }).click();
-  await sale.locator('#sr_notion').getByText('Đã xác nhận', { exact:true }).waitFor({ timeout:12000 });
-  assert.match(await sale.locator('#sr_drive').innerText(), /Chưa nối thư mục ảnh/);
-  assert.match(await sale.locator('#sr_item').innerText(), /Chuôi thử chốt từ khách.*Lê Minh.*4m4\b/);
-  await sale.getByRole('button', { name:'Chọn thư mục ảnh' }).click();
-  await page.locator('#pw_dlg').getByRole('button', { name:'Món này không có thư mục' }).click();
-  await sale.getByRole('button', { name:'Thử lại bước đang vướng' }).click();
-  await sale.locator('#sr_drive').getByText('Không cần chuyển', { exact:true }).waitFor({ timeout:12000 });
-  if (process.env.LCR_435_SCREENSHOTS) {
-    await page.screenshot({ path: path.join(process.env.LCR_435_SCREENSHOTS, 'ket-qua-390.png'), animations: 'disabled' });
-  }
-  await sale.getByRole('button', { name:'Đóng', exact:true }).click();
-  await result.getByText('Không cần chuyển', { exact:true }).waitFor();
-  assert.equal(await result.locator('[data-step="notion"]').getAttribute('data-tone'), 'done');
 });

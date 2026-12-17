@@ -15,7 +15,7 @@ const o2 = cap('B<span class="anon">ẩn danh</span><span class="anon" title="x"
 ok('trùng tên Dealer được ưu tiên hơn ẩn danh', o2.includes('<span class="anon" title="x">trùng tên Dealer?</span>') && o2.includes('<span class="anon xtag">ẩn danh</span>') && o2.includes('>+1</span>'));
 const nav = H.slice(H.indexOf('<nav id="nav">'), H.indexOf('</nav>'));
 const order = [...nav.matchAll(/data-t="([a-z]+)"/g)].map(x => x[1]).join(',');
-ok('menu đúng thứ tự (' + order + ')', order === 'sales,radar,cmt,post,web,mkt,grp,ctl,set,who,tools,raw');
+ok('menu đúng thứ tự (' + order + ')', order === 'radar,cmt,post,web,mkt,grp,ctl,set,who,tools,raw');
 const more = nav.slice(nav.indexOf('id="navMore"'));
 ok('Người đăng · Tools · Kho gốc nằm trong mục Thêm', ['who', 'tools', 'raw'].every(t => more.includes('data-t="' + t + '"')) && !more.includes('data-t="radar"'));
 ok('nút Thêm có aria-expanded', nav.includes('id="navMoreBtn" aria-expanded='));

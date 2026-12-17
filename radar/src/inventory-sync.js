@@ -172,6 +172,7 @@ class InventorySync {
         if (current.notionToken !== s.notionToken || notionConfig(current)?.key !== config.key) return null;
         try { if (scanned !== null && this.drive.autoCreate?.()) await this.backgroundDrive(); } catch (e) { this.db.log('warn', 'Tự tạo thư mục Drive: ' + e.message); }   // v4.3.14
         if (this.closed || writes !== this.notionWrites) return null;
+        await this.migratePrices?.();
         this.afterNotion?.();
         return { ok: true, n };
       } catch (err) {

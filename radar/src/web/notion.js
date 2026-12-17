@@ -8,7 +8,7 @@ const aliases = {
   tipMm:['Size ngọn (mm)','Đường kính tẩy'], spa:['Spa','Đã qua spa'], size:['Kích cỡ bao'],
   price:['Giá bán đề xuất'], name:['Tên']
 };
-const fields = { ...labels, price:'Giá bán đề xuất', name:'Tên' };
+const fields = { ...labels, price:'Giá bán đề xuất', priceUp:'Giá up', priceWeb:'Giá web', name:'Tên' };
 function column(properties, key) {
   const names = [fields[key], ...(aliases[key] || [])];
   return Object.keys(properties).find(k => names.includes(k.trim()));
@@ -47,9 +47,14 @@ function patchFor(schema, patch) {
     if (!name) throw Error('Kho thiếu cột ' + fields[key] + '. Tạo cột Web rồi thử lại.');
     const col = schema[name];
     let v = values[key];
+    if (key === 'priceUp' || key === 'priceWeb') {
+      v = patch[key];
+      if (col.type !== 'number' || col.number?.format === 'percent' ||
+          (v != null && (!Number.isSafeInteger(v) || v <= 0 || v > 1e9))) throw Error('Kiểm tra cột ' + fields[key]);
+    }
     if (key === 'price') {
       v = patch.price;
-      if (!Number.isSafeInteger(v) || v <= 0 || v > 1e9 || col.type !== 'number') throw Error('Kiểm tra giá bán đề xuất');
+      if (!Number.isSafeInteger(v) || v <= 0 || v > 1e9 || col.type !== 'number' || col.number?.format === 'percent') throw Error('Kiểm tra giá bán đề xuất');
     }
     if (key === 'name' && !(v = String(patch.name || '').trim().slice(0,160))) throw Error('Nhập tên cây');
     if (v == null && patch[key] != null && patch[key] !== '') throw Error('Giá trị không hợp lệ cho ' + fields[key]);
@@ -87,6 +92,40 @@ function connection(db, inventory, request = M.notionRequestPaced) {
         add['Giá chốt LC'] = true;
       }
       return Object.keys(add);
+    },
+    async prices(id, decide) {
+      const url = '/v1/pages/' + M.notionId(id);
+      const read = async () => {
+        const page = await call(url);
+        if (page.archived || page.in_trash || M.notionId(page.parent?.data_source_id) !== source) throw Error('Món không còn thuộc Kho');
+        const state = page.properties?.['Trạng Thái'];
+        if (state && state[state.type]?.name !== 'Còn hàng') throw Error('Món không còn hàng trên Notion');
+        return page;
+      };
+      // Chỉ tạo cột thiếu sau khi kiểm tra xung đột. Đọc lại ngay trước PATCH.
+      let page = await read(), patch = decide(page);
+      if (!patch) return page;
+      const schema = (await call(api)).properties, add = {};
+      for (const key of ['priceUp','priceWeb']) {
+        if (column(schema,key)) continue;
+        add[fields[key]] = { number:{} };
+        schema[fields[key]] = { type:'number',number:{} };
+      }
+      patchFor(schema,patch);
+      if (Object.keys(add).length) await call(api,'PATCH',{properties:add});
+      page = await read();
+      patch = decide(page);
+      if (!patch) return page;
+      const properties = patchFor(schema,patch);
+      const saved = await call(url,'PATCH',{properties});
+      inventory.notionWrites++;
+      const verified = saved?.properties ? saved : await read();
+      const actual = M.pagePrices(verified);
+      if (Object.entries(patch).some(([key,n]) => actual[key] !== n) ||
+          inventory.writableScope() !== scope || db.getSettings().notionToken !== cfg.notionToken) {
+        throw Error('Chưa xác nhận giá trên Notion');
+      }
+      return verified;
     },
     async save(id, patch, expected) {
       const url = '/v1/pages/' + M.notionId(id);

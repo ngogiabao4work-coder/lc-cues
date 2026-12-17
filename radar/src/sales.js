@@ -249,7 +249,7 @@ class SalesStore {
       AND stage NOT IN ('won','lost') AND (itemId=? OR itemId='')`).all(personId, input.itemId);
     const exact = eligible.filter(lead => lead.itemId === input.itemId);
     const matches = exact.length ? exact : eligible;
-    if (matches.length > 1) throw invalid('Có nhiều hồ sơ của khách cho món này. Mở hồ sơ đúng trong Khách hàng để chốt.', 409);
+    if (matches.length > 1) throw invalid('Có nhiều hồ sơ của khách cho món này. Kiểm tra lại liên kết Facebook và món đang bán.', 409);
     return matches[0] || null;
   }
 
@@ -297,17 +297,18 @@ class SalesStore {
 
       const x = this.x, now = Date.now();
       const item = x.prepare('SELECT name,price FROM items WHERE id=?').get(itemId);
-      const id = lead?.id || Number(x.prepare(`INSERT INTO sales_lead (name,personId,stage,itemId,quote,createdAt,updatedAt)
-        VALUES (?,?,'new',?,?,?,?)`).run(buyer, personId, itemId, price, now, now).lastInsertRowid);
+      // sales_order.leadId bắt buộc và duy nhất với đơn đang mở. Chỉ cấp khoá,
+      // không sao chép thông tin người mua sang hồ sơ hay ghi hoạt động mới.
+      const id = lead?.id || Number(x.prepare(`INSERT INTO sales_lead (name,stage,createdAt,updatedAt)
+        VALUES ('','won',?,?)`).run(now,now).lastInsertRowid);
       const orderId = Number(x.prepare(`INSERT INTO sales_order (leadId,itemId,itemName,amount,deposit,at,notionState,notionScope,notionNextAt,
         recordKey,driveState,driveData) VALUES(?,?,?,?,?,?,'queued',?,?,?,'queued',?)`)
         .run(id, itemId, item.name, price, deposit, now, scope, now, key, JSON.stringify(photo)).lastInsertRowid);
       x.prepare(`INSERT INTO item_sold_local (itemId,soldAt,saleDate,price,facebookLink,customerName,saleNote,orderId,previousPrice)
         VALUES (?,?,?,?,?,?,?,?,?)`).run(itemId, now, date, price, customer.url, buyer, note, orderId, item.price);
       x.prepare("UPDATE items SET status='Đã bán', price=?, updatedAt=? WHERE id=?").run(price, now, itemId);
-      x.prepare(`UPDATE sales_lead SET name=?,personId=COALESCE(NULLIF(personId,''),?),itemId=?,stage='won',
-        nextAt=0,updatedAt=?,revision=revision+1 WHERE id=?`).run(buyer, personId, itemId, now, id);
-      this.event(id, 'order', { itemName:item.name, amount:price, deposit, date, note });
+      if (lead) x.prepare(`UPDATE sales_lead SET itemId=?,stage='won',
+        nextAt=0,updatedAt=?,revision=revision+1 WHERE id=?`).run(itemId,now,id);
       this.db.invalidateItemCache();
       return this.orderSync(orderId);
     });
@@ -405,7 +406,7 @@ class SalesStore {
     this.x.prepare(`UPDATE sales_order SET cancelledAt=?,notionState='cancelled',notionNextAt=0,notionError='',notionWriteUncertain=0,
       driveError='' WHERE id=?`).run(now, order.id);
     this.x.prepare("UPDATE sales_lead SET stage='contacted', deposit=0, updatedAt=?, revision=revision+1 WHERE id=?").run(now, order.leadId);
-    this.event(order.leadId, 'cancel', { itemName: order.itemName, amount: order.amount, note, ...(restored ? { notionRestored: true } : {}) });
+    if (!sale) this.event(order.leadId, 'cancel', { itemName: order.itemName, amount: order.amount, note, ...(restored ? { notionRestored: true } : {}) });
     this.db.invalidateItemCache();
     return { id: order.id };
   }
@@ -440,7 +441,7 @@ class SalesStore {
       const now = Date.now();
       this.x.prepare("UPDATE sales_order SET notionState='undo_queued', notionNextAt=?, notionUndoNote=?, notionTries=0, notionError='' WHERE id=?").run(now, note, order.id);
       this.x.prepare('UPDATE sales_lead SET revision=revision+1, updatedAt=? WHERE id=?').run(now, id);
-      this.event(id, 'undo_requested', { itemName: order.itemName, note });
+      if (!order.recordKey) this.event(id, 'undo_requested', { itemName: order.itemName, note });
       return { id: order.id };
     });
   }

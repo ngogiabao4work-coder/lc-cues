@@ -1,7 +1,7 @@
 'use strict';
 
 /* v5.1.0: đồng bộ giá Kho Notion → đăng bài.
-   Nguồn giá duy nhất: cột "Giá bán đề xuất" trong Kho Notion → items.price (đồng bộ sẵn ở inventory-sync).
+   Giá đăng bài (giá up mặc định): cột "Giá bán đề xuất" trong Kho Notion → items.price (đồng bộ sẵn ở inventory-sync).
    Caption, bình luận đầu, câu up dùng ô giá, điền lúc ĐĂNG chứ không lúc lưu:
      {giá}    → giá kiểu Long viết thẳng: 2m5, 1m8, 10m, 950k (giống bình luận đầu xưa nay)
      {giá mx} → giá ẩn số lẻ kiểu chợ gậy: {1mx nhỏ|1mx bé|…}, {1mx|1mx trung|…}, {9xxk|chưa tới 1m|…}

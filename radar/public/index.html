@@ -105,7 +105,7 @@ td a{white-space:nowrap}
 b,strong{font-weight:650}
 button,input,select,textarea{font:inherit}
 small{font-size:var(--fs-xs)}
-:where(main p,.help:not(.card),.help.card>summary,.txt,.r-full,.r-question,.c-question,.sales-question,
+:where(main p,.help:not(.card),.help.card>summary,.txt,.r-full,.r-question,.c-question,
   #sr_item,#sr_form_hint,#pe_prev>div,#pe_firstPrev,#pe_upPrev){
   max-inline-size:var(--text-measure);overflow-wrap:anywhere;text-wrap:pretty
 }
@@ -445,7 +445,7 @@ main > section{scroll-margin-top:100px}
 .r-full p{margin:var(--s1) 0 0}
 .source-actions{display:grid;gap:var(--s-6px);justify-items:start}
 .source-links,.source-review{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1) var(--s-9px)}
-.source-links a,.source-links .sales-link{display:inline-flex;align-items:center;font-size:var(--fs-sm);min-height:32px;text-underline-offset:3px}
+.source-links a{display:inline-flex;align-items:center;font-size:var(--fs-sm);min-height:32px;text-underline-offset:3px}
 .source-links a:hover{color:var(--accHi)}
 .c-post-product{font-weight:700}
 .c-post-detail{color:var(--mut);font-size:var(--fs-sm);margin-top:var(--s-3px)}
@@ -458,7 +458,7 @@ main > section{scroll-margin-top:100px}
   .source-row{grid-template-columns:minmax(0,1fr)}
   .c-post.source-row{grid-template-columns:minmax(0,1fr) auto}
   .source-actions{gap:var(--s-2px)}
-  .source-links a,.source-links .sales-link{min-height:44px}
+  .source-links a{min-height:44px}
   .source-review .ic{min-width:44px;min-height:44px}
   .radar-table .r-pick{width:32px;padding-inline:var(--s1)}
   .radar-table .r-cell{padding-left:var(--s1)}
@@ -484,7 +484,8 @@ tr.rsep:hover td{background:var(--warnbg)}
 .po-hbar .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <link rel="stylesheet" href="/post-cal.css">
-<link rel="stylesheet" href="/sales.css">
+<link rel="stylesheet" href="/sale-record.css">
+<link rel="stylesheet" href="/prices.css">
 <link rel="stylesheet" href="/buttons.css">
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/theme-lccues.css">
@@ -505,7 +506,6 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script>document.getElementById('themeBtn').addEventListener('click',()=>appTheme.set(document.documentElement.dataset.theme==='dark'?'light':'dark'));</script>
   <nav id="nav">
     <div class="grp">Bán hàng</div>
-    <button data-t="sales"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span>Khách hàng</button>
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="cmt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg></span>Bình luận</button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
@@ -545,11 +545,14 @@ tr.rsep:hover td{background:var(--warnbg)}
       <h2>Đăng</h2><strong data-state>Đang tải…</strong><small data-detail></small>
     </div>
     <div class="ctl-item">
-      <h2>Đồng bộ kho</h2>
+      <button class="btn" id="ctl_syncNow" type="button">Đồng bộ kho</button>
       <div class="ctl-sync">
         <div id="ctl_notionState">Notion · <strong data-state>Đang tải…</strong><small data-detail></small></div>
         <div id="ctl_driveState">Drive · <strong data-state>Đang tải…</strong><small data-detail></small></div>
       </div>
+    </div>
+    <div id="ctl_saleWarn" style="grid-column:1/-1" role="status" hidden>
+      <span></span> <button class="btn" id="ctl_saleOpen" type="button">Xem món</button>
     </div>
     <div class="mut" id="ctl_commentCoverage" style="grid-column:1/-1;border-top:1px solid var(--line);padding-top:var(--s2)" hidden></div>
   </div>
@@ -628,29 +631,6 @@ tr.rsep:hover td{background:var(--warnbg)}
 <!-- XU HƯỚNG -->
 
 
-<section id="sales">
-  <div class="card sales-sync">
-    <div id="sl_sync" class="sales-sync-status" aria-live="polite"></div>
-    <div class="row">
-      <a class="btn" id="sl_notionCustomers" target="_blank" rel="noopener noreferrer" title="Mở bảng CSKH trên Notion" hidden>Mở CSKH</a>
-      <button type="button" class="btn" id="sl_syncNow">Đồng bộ kho</button>
-    </div>
-  </div>
-  <div class="sales-shell">
-    <div class="card sales-list">
-      <div class="chips sales-tabs" role="group" aria-label="Danh sách khách">
-        <button type="button" data-sales-mode="inbox" aria-pressed="true" class="on">Nguồn mới</button>
-        <button type="button" data-sales-mode="leads" aria-pressed="false">Hồ sơ khách</button>
-      </div>
-      <div id="sl_filters"></div>
-      <div id="sl_list" class="sales-list-items" aria-live="polite"></div>
-      <div id="sl_pages" class="sales-pages"></div>
-    </div>
-    <div class="card sales-detail" id="sl_detail" aria-label="Chi tiết khách hàng" tabindex="-1">
-    </div>
-  </div>
-</section>
-
 <!-- KHỚP HÀNG (v2.2) -->
 
 
@@ -660,6 +640,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="posub" id="po_sub" role="tablist">
       <button data-p="cal" class="on">🗓 Lịch đăng</button>
       <button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button>
+      <button data-p="prices">Giá</button>
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="cust">💬 Khách hỏi<span class="cnt" id="po_subCust" hidden></span></button>
       <button data-p="rep">📈 Báo cáo</button>
@@ -750,6 +731,19 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
 
   </div>
+  <div class="popane" data-p="prices">
+    <div class="card" id="prices">
+      <div class="pr-top"><h2>Giá bán <span class="mut" id="pr_count"></span></h2>
+        <button class="btn pri" type="button" id="pr_saveAll" disabled>Lưu tất cả</button></div>
+      <div class="pr-bar">
+        <input type="search" id="pr_find" aria-label="Tìm tên hoặc mã" placeholder="Tìm tên hoặc mã">
+        <select id="pr_type" aria-label="Loại"><option value="">Tất cả loại</option></select>
+        <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
+      </div>
+      <p class="mut">Gõ 7m5, 900k hoặc 1tr2. Để trống giá up để dùng giá đăng, giá web để tính tự động.</p>
+      <div id="pr_table"></div><p id="pr_status" class="mut" role="status"></p>
+    </div>
+  </div>
   <div class="popane" data-p="jobs">
   <div class="card" id="po_library">
     <div class="po-section-head">
@@ -777,9 +771,10 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="pe-basics">
       <label class="f">Tên món (chỉ em thấy)<input id="pe_title" placeholder="vd: Ngọn Revo 12.9"></label>
       <label class="f" id="pe_itemRow">Món trong kho Notion<select id="pe_item" onchange="poItemPick()"><option value="">— không gắn —</option></select></label>
-      <label class="f" id="pe_priceRow" hidden>🤝 Giá ký gửi (VND)<input id="pe_price" type="number" min="0" step="50000" oninput="poCmtPrev()"><span class="mut" id="pe_srcDir" style="font-size:var(--fs-sm)"></span></label>
+      <div class="mut" id="pe_priceRow" hidden><span id="pe_srcDir"></span></div>
       <label class="f">Tài khoản chính<select id="pe_acc" onchange="poCapTab(this.value)"></select></label>
     </div>
+    <div id="pe_prices"></div>
     <div class="po-section-head pe-caption-head">
       <h3>Nội dung bài đăng</h3>
       <details class="po-tools"><summary class="po-disclosure">Cách viết caption</summary>
@@ -1325,7 +1320,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.8.0';
+const UI_VERSION = '5.9.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1352,13 +1347,13 @@ async function api(url, method = 'GET', body, quiet) {
   const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) { const m = j.error || ('Lỗi máy chủ (' + r.status + ')');
     if (!quiet && (m !== apiErrMsg || Date.now() - apiErrAt > 10000)) flash('⚠ ' + m, 6000, true);
-    apiErrMsg = m; apiErrAt = Date.now(); throw new Error(m); }
+    apiErrMsg = m; apiErrAt = Date.now(); throw Object.assign(new Error(m),{conflict:j.conflict}); }
   return j;
 }
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { web: ['Quản trị website', 'lccues.com'], sales: ['Khách hàng', 'Theo dõi hỏi mua, báo giá và đơn hàng'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', 'Cái gì đang được tìm nhiều · cây Hãng → Loại → Model'], cmt: ['Bình luận', 'Khách hỏi mua dưới các bài bán – khách tiềm năng'],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', 'AI, cây sản phẩm, nhóm'] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
@@ -1497,6 +1492,24 @@ function renderControlStatus({ scanner, posting, inventory, commentCoverage:c })
     ctlState('#ctl_driveState', label, detail, drive.error ? 'warning' : drive.watching ? 'active' : '');
   }
 }
+$('#ctl_syncNow').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  ButtonUI.busy(button, true);
+  try {
+    const { notion, drive } = await api('/api/inventory/sync');
+    if (!notion.configured && !drive.configured) return flash('Cấu hình kho Notion hoặc đường dẫn Drive trước');
+    try {
+      await api(notion.configured ? '/api/items/sync' : '/api/drive/scan', 'POST', {}, true);
+    } catch (err) {
+      if (notion.configured && drive.configured) await api('/api/drive/scan','POST',{},true).catch(() => {});
+      throw err;
+    }
+    flash('Đã cập nhật kho');
+  } catch (err) { flash(err.message, 5000, true); }
+  finally { button.disabled = false; ButtonUI.busy(button, false); tick(); }
+};
+$('#ctl_saleOpen').onclick = () => window.pwSaleOpen();
 let ctlPoll = 0, statusPending = 0;
 async function tick() {
   const control = tab === 'ctl', poll = control ? ++ctlPoll : 0;
@@ -1658,7 +1671,7 @@ function rRowHtml(r) {
       ${question}${r.product || r.region ? `<div class="r-product">${prodOf(r)}</div>` : ''}
       <div class="r-meta"><div>${badge(r)}</div><div data-t="${+(r.postedApprox || r.capturedAt || 0)}">${postedAt(r)}${hotTag(r)}</div><div class="r-author">${who(r)}</div></div>
     </div><div class="source-actions">
-      <div class="source-links">${linkOf(r)}${r.intent === 'MUA' ? `<button type="button" class="sales-link" data-sales-source="radar" data-sales-id="${esc(r.id)}">Theo dõi khách</button>` : ''}</div>
+      <div class="source-links">${linkOf(r)}</div>
       <div class="source-review">${dealerBtn(r)} <button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn khách (xem lại ở Kho gốc → Đã nhắn)" data-act="xong">✓</button>
       <button class="ic del" aria-label="Bỏ bài" title="Không hợp → thùng rác" data-act="xoa">🗑</button></div>
     </div></div></td></tr>`;
@@ -2022,7 +2035,6 @@ async function loadCmt(rowsOnly=false) {
         <div class="c-meta"><strong>${esc(r.cAuthor || 'Khách chưa rõ tên')}</strong>${r.dealer ? '<span class="tag">Dealer</span>' : ''}${r.kind === 'THO' ? '<span class="tag">THỢ</span>' : ''}
         ${r.cTime ? `<span>${esc(r.cTime)}</span>` : `<span data-ago="${+r.capturedAt}">${ago(r.capturedAt)}</span>`}</div>
       </div><div class="source-actions">
-        ${r.kind === 'MUA' ? `<div class="source-links"><button type="button" class="sales-link" data-sales-source="comment" data-sales-id="${esc(r.id)}">Theo dõi khách</button></div>` : ''}
         <div class="source-review"><button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn người này" data-ca="xong">✓</button>
         <button class="btn btn-sm" title="Đánh dấu Dealer (phím E)" data-ca="tho" ${r.dealer?'disabled':''}>Dealer</button>
         <button class="ic del" aria-label="Bỏ bình luận" title="Bỏ (phím R)" data-ca="xoa">🗑</button></div>
@@ -2334,6 +2346,7 @@ function renderPostTab(p) {
   if (PO) postLayout.show(p);
   if (p === 'cal') pcLoad();
   if (p === 'wait') pwLoad();
+  if (p === 'prices') pricePanel.open();
   if (p === 'rep') { poReview(); poReport(); }
   if (p === 'cust' && $('#po_activity').open) poMy();
 }
@@ -2490,7 +2503,6 @@ function poCustTable(rows) {
     <td><div class="row" style="gap:var(--s-6px);justify-content:flex-end">
       ${/^https:\/\/(?:(?:www|m|web)\.)?facebook\.com\/groups\//i.test(c.link || '') ? `<a class="btn" href="${esc(c.link)}" target="_blank" rel="noopener">Mở bài gốc</a>` : ''}
       ${c.verified && !c.handled ? `<button type="button" class="btn" data-task="poCustOk:${c.id}" onclick="ButtonUI.run(this, () => poCustOk(${c.id}))">Đã xem</button>` : ''}
-      ${c.verified ? `<button type="button" class="sales-link" data-sales-source="publication" data-sales-id="${c.id}">Theo dõi khách</button>` : ''}
       <button type="button" class="btn danger" title="Xóa khỏi danh sách khách của app" data-task="poCustDismiss:${c.id}" onclick="ButtonUI.run(this, () => poCustDismiss(${c.id}))">Xóa</button>
     </div></td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -2604,9 +2616,21 @@ function poEdit(id, preset) {
   $('#pe_acc').innerHTML = PO.settings.accs.map(a => `<option value="${a.id}" ${a.id === j.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   $('#pe_days').innerHTML = DAYO.map(d => `<label class="row" style="gap:var(--s1)"><input type="checkbox" value="${d}" ${j.days.includes(d) ? 'checked' : ''} onchange="poEd.days=$$('#pe_days input:checked').map(i=>+i.value)">${DAYN[d]}</label>`).join('');
   poCmtFill(j);
-  { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_price').value = kg && j.price ? j.price : ''; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
+  { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
   poResetCaptionNote(); poResetPhotoPicker(); poCapAcc = null; poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
   postLayout.edit(true);
+  poPricePanel();
+}
+function poPricePanel() {
+  const editor = poEd;
+  const key = editor.kind === 'kygui' ? 'kg:'+editor.id : $('#pe_item').value;
+  editor.currentPrice = null;
+  pricePanel.mount($('#pe_prices'),editor.status === 'daban' ? '' : key, row=>{
+    if (poEd !== editor) return;
+    editor.currentPrice = row;
+    if (row.kg) editor.price = row.dang;
+    poCmtPrev();
+  });
 }
 /* v4.3.13: câu bình luận đầu / up riêng cho từng món (rỗng = mẫu chung) */
 const poCmtLines = v => String(v || '').split('\n').map(t => t.trim()).filter(Boolean);
@@ -2624,21 +2648,23 @@ function poCmtPayload() {   // giống y mẫu chung → lưu rỗng để sau n
 }
 function poCmtSpin(t) { let s = t; for (let i = 0; i < 50; i++) { const m = s.match(/\{([^{}]*)\}/); if (!m) break; const o = m[1].split('|'); s = s.slice(0, m.index) + o[Math.floor(Math.random() * o.length)] + s.slice(m.index + m[0].length); } return s; }
 function poCmtPrev() {
-  const kgPrice = poEd?.kind === 'kygui' ? +$('#pe_price').value || 0 : 0;
-  const item = kgPrice ? { price: kgPrice } : PO.items.find(i => i.id === $('#pe_item')?.value), p = item?.price ? (n => n >= 1e6 ? (Math.floor(n / 1e6) + 'm' + (Math.round(n % 1e6 / 1e5) || '')) : Math.round(n / 1e3) + 'k')(Number(item.price)) : '';
+  const current = poEd?.currentPrice;
+  const fallback = poEd?.kind === 'kygui' ? poEd.price : PO.items.find(i => i.id === $('#pe_item')?.value)?.price;
+  const dang = current ? current.dang : fallback;
   const banned = PO.settings.banned || [];
   let custom = 0;
   for (const k of ['first', 'up']) {
+    const p = saleInput.formatPrice(k === 'up' && current?.up || dang);
     const lines = poCmtLines($('#pe_' + k).value), def = k === 'first' ? PO.settings.firstTexts || [] : PO.settings.upTexts || [];
     if (!poCmtSame(lines, def)) custom++;
     const bad = lines.filter(t => banned.some(w => w && t.toLowerCase().includes(w.toLowerCase())));
-    const ex = lines.length ? [...new Set(Array.from({ length: 6 }, () => poCmtSpin(lines[Math.floor(Math.random() * lines.length)].replace(/\{gi[aá]\}/gi, p || '2m5'))))].slice(0, 3) : [];
+    const ex = lines.length ? [...new Set(Array.from({ length: 6 }, () => poCmtSpin(lines[Math.floor(Math.random() * lines.length)].replace(/\{gi[aá] mx\}/gi, current?.preview?.[k] || '…').replace(/\{gi[aá]\}/gi, p || '…'))))].slice(0, 3) : [];
     $('#pe_' + k + 'Prev').innerHTML = (lines.length ? `${lines.length} câu · ví dụ: ${ex.map(x => '“' + esc(x) + '”').join(', ')}` : 'Trống → dùng mẫu chung') + (bad.length ? `<div class="warnline">Có chữ cấm: “${esc(bad[0])}” – app sẽ bỏ câu này</div>` : '');
   }
   $('#pe_cmtState').textContent = custom ? '· đang dùng câu riêng' : '· đang dùng mẫu chung';
 }
 function poEdClose() { postLogo.close(); $('#po_ed').style.display = 'none'; poEd = null; poResetCaptionNote(); poResetPhotoPicker(); postLayout.edit(false); }
-function poItemPick() { setTimeout(() => window.poCmtPrev && poEd && poCmtPrev());
+function poItemPick() { poPricePanel(); setTimeout(() => window.poCmtPrev && poEd && poCmtPrev());
   poResetCaptionNote(); poResetPhotoPicker();
   const itemId = $('#pe_item').value;
   if (poEd?.prefilled && poEd.prefilled.itemId !== itemId) {
@@ -2744,7 +2770,7 @@ let _pvT = 0;
 function poCapInput() { poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
   const b = $$('#pe_capTabs button').find(x => x.classList.contains('on')); if (b) b.textContent = b.textContent.replace(/^[●○]/, $('#pe_cap').value.trim() ? '●' : '○'); }
 async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
-  const r = await api('/api/post/preview', 'POST', { caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: +($('#pe_price') || {}).value || 0 } : {}) });
+  const r = await api('/api/post/preview', 'POST', { caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: editor.price || 0 } : {}) });
   if (editor !== poEd || acc !== poCapAcc || c !== $('#pe_cap').value) return;
   $('#pe_cnt').textContent = `${r.spins.toLocaleString('vi')} phiên bản`;
   $('#pe_ban').innerHTML = r.issues.length ? `<div class="alert on" style="margin:0">⚠ ${r.issues.map(esc).join(' · ')}</div>` : '';
@@ -3002,7 +3028,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   const acc = $('#pe_acc').value;
   const captions = Object.fromEntries(Object.entries(poEd.captions).map(([account, text]) => [account, CaptionCondition.forPost(account, text)]));
   const b = { id: poEd.id || 0, title: $('#pe_title').value.trim() || (PO.items.find(i => i.id === $('#pe_item').value) || {}).name || 'Món chưa đặt tên', itemId: $('#pe_item').value, acc, captions,
-    ...(editor.wm ? {wm:editor.wm} : {}), lists: poEd.lists, times: poEd.times, days: poEd.days, active, groupMode: poEd.groupMode, timeMode: poEd.timeMode, maxGroups: +$('#pe_max').value || 0, ...poCmtPayload(), ...(poEd.kind === 'kygui' ? { kind: 'kygui', srcDir: poEd.srcDir || '', price: +$('#pe_price').value || 0, itemId: '' } : {}) };
+    ...(editor.wm ? {wm:editor.wm} : {}), lists: poEd.lists, times: poEd.times, days: poEd.days, active, groupMode: poEd.groupMode, timeMode: poEd.timeMode, maxGroups: +$('#pe_max').value || 0, ...poCmtPayload(), ...(poEd.kind === 'kygui' ? { kind: 'kygui', srcDir: poEd.srcDir || '', itemId: '' } : {}) };
   if (!quiet && active) {
     const warn = [];
     if (!(b.captions[acc] || '').trim()) warn.push(`Acc chính (${accName(acc)}) chưa có caption`);
@@ -3245,7 +3271,6 @@ document.addEventListener('keydown', e => {
     <button class="btn pri" id="sr_save" type="submit" form="sr_form" hidden><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg>Lưu đơn</button>
     <button class="btn pri" id="sr_retry" type="button" hidden>Thử lại bước đang vướng</button>
     <button class="btn" id="sr_photos" type="button" hidden>Chọn thư mục ảnh</button>
-    <button class="btn" id="sr_lead" type="button" hidden>Mở hồ sơ khách</button>
     <button class="btn" id="sr_close" type="button">Đóng</button>
   </div>
 </dialog>
@@ -3253,7 +3278,12 @@ document.addEventListener('keydown', e => {
 <script src="/sale-record.js"></script>
 <script src="/post-wait.js"></script>
 <script src="/post-kygui.js"></script>
-<script src="/sales.js"></script>
+<dialog class="card" id="pr_dialog" aria-labelledby="pr_title">
+  <div class="pr-top"><h2 id="pr_title"></h2><button type="button" class="btn" id="pr_close">Đóng</button></div>
+  <div id="pr_item"></div>
+</dialog>
+<script src="/web-price.js"></script>
+<script src="/prices.js"></script>
 <script src="/web.js"></script>
 <script src="/watermark.js"></script>
 <script src="/post-layout.js"></script>

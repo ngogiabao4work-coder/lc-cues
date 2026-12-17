@@ -22,7 +22,7 @@ async function fixture(t) {
   const driveRoot = path.join(dir,'drive'), dataDir = path.join(dir,'private');
   const sql = new DatabaseSync(':memory:');
   t.after(async () => { sql.close(); await fs.rm(dir,{recursive:true,force:true}); });
-  sql.exec('CREATE TABLE items(id,name,price,status,stt,webSpec,saleDate,cost); CREATE TABLE drivedirs(dir); CREATE TABLE itemdir(itemId,dir,manual,shared,score)');
+  sql.exec('CREATE TABLE items(id,name,price,status,stt,webSpec,saleDate,cost,priceWeb); CREATE TABLE drivedirs(dir); CREATE TABLE itemdir(itemId,dir,manual,shared,score)');
   const db = {db:sql,getSettings:() => ({driveRoot,notionSyncedSource:source,notionCustomerSource:customerSource})};
   const settings = new Settings(db);
   settings.save({driveRoot});
@@ -30,7 +30,7 @@ async function fixture(t) {
     const target = path.join(driveRoot,folder);
     await fs.mkdir(target,{recursive:true});
     await fs.writeFile(path.join(target,'1.png'),await png());
-    sql.prepare('INSERT INTO items VALUES (?,?,?,?,?,?,?,?)').run(n === 1 ? id : String(n),'Cây mẫu '+n,3400000,status,n,JSON.stringify(specs),'',2345678);
+    sql.prepare('INSERT INTO items VALUES (?,?,?,?,?,?,?,?,NULL)').run(n === 1 ? id : String(n),'Cây mẫu '+n,3400000,status,n,JSON.stringify(specs),'',2345678);
   };
   await insert(1,'Kho/1. Chuôi/001 Cây mẫu');
   const inventory = {writableScope:()=>source,notions:{},notionWrites:0,refreshNotion:async()=>({ok:true})};
@@ -127,7 +127,8 @@ test('Đổi thứ tự và ẩn ảnh, gõ đè giá, bảo toàn bản cũ khi
   const dir = path.join(driveRoot,'Kho/1. Chuôi/001 Cây mẫu');
   await fs.writeFile(path.join(dir,'2.png'),await png());
   await fs.writeFile(path.join(dir,'3.png'),await png());
-  settings.set('item:'+id,{order:['3.png','1.png'],excluded:['2.png'],override:3650000});
+  settings.set('item:'+id,{order:['3.png','1.png'],excluded:['2.png']});
+  db.db.prepare('UPDATE items SET priceWeb=? WHERE id=?').run(3650000,id);
   assert.deepEqual((await rows()).rows[0].photos,['3.png','1.png']);
   const out = await generate();
   assert.equal(JSON.parse(await fs.readFile(path.join(out.dir,'catalog.json'))).products[0].displayPrice,3650000);
@@ -222,7 +223,7 @@ test('SGC báo riêng thư mục có ảnh, chỉ đưa lên sau khi nối Kho',
   const dir = 'SGC/Chuôi/K03 Cây mẫu 2';
   await fs.mkdir(path.join(driveRoot,dir),{recursive:true});
   await fs.writeFile(path.join(driveRoot,dir,'a.png'),await png());
-  db.db.prepare('INSERT INTO items VALUES (?,?,?,?,?,?,?,?)').run('2','Cây mẫu 2',2200000,'Còn hàng',2,'{}','',0);
+  db.db.prepare('INSERT INTO items VALUES (?,?,?,?,?,?,?,?,NULL)').run('2','Cây mẫu 2',2200000,'Còn hàng',2,'{}','',0);
   assert.equal((await rows()).orphan[0].consigned,true);
   settings.set('folder:2',{root:driveRoot,dir});
   assert.equal((await rows()).rows.find(r=>r.id==='2').photos.length,1);
@@ -433,4 +434,17 @@ test('prepareVideo giới hạn thời lượng, lưu lại kết quả và ch�
   assert.deepEqual(await prepareVideo(file,cache,driveRoot,{run}),first);
   assert.equal(calls.length,2);
   assert.ok(calls[0].includes('45') && calls[0].includes('-map_metadata'));
+});
+
+test('catalog cho phép giá web trùng giá đăng, bỏ trống tự tính và chặn giá thu ở cả hai trường hợp',async t=>{
+  const {db,generate,rows,settings,dataDir}=await fixture(t);
+  const amount=async()=>JSON.parse(await fs.readFile(path.join((await generate()).dir,'catalog.json'))).products[0].displayPrice;
+  db.db.prepare('UPDATE items SET priceWeb=price').run();
+  assert.equal(await amount(),3400000);
+  const check=async cost=>assert.rejects(async()=>build({dataDir,config:settings.config(),rows:(await rows()).rows,costs:[cost]}),
+    e=>e.message==='Giá này trùng giá thu, đổi số khác');
+  await check(3400000);
+  db.db.prepare('UPDATE items SET priceWeb=NULL').run();
+  assert.equal(await amount(),webPrice(3400000));
+  await check(webPrice(3400000));
 });

@@ -107,6 +107,13 @@ const pv = (p, k) => { const x = p.properties?.[k]; if (!x) return null;
   if (x.type === 'number') return x.number;
   if (x.type === 'select' || x.type === 'status') return x[x.type]?.name ?? null;
   return null; };
+function pagePrices(page) {
+  const read = label => {
+    const key = Object.keys(page.properties || {}).find(k => k.trim() === label);
+    return key ? pv(page,key) : undefined;
+  };
+  return { price:read('Giá bán đề xuất'), priceUp:read('Giá up'), priceWeb:read('Giá web') };
+}
 /* v3.7: ghi 1 cột ngày (vd "Ngày đăng") cho 1 món */
 function notionSetDate(token, pageId, prop, day) {
   return notionRequest(token, `/v1/pages/${encodeURIComponent(pageId)}`, 'PATCH', { properties: { [prop]: { date: { start: day } } } });
@@ -169,7 +176,7 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
       }
       out.push({ id, name: name || 'Món chưa đặt tên trên Notion',
         status: (!name && status === 'Còn hàng') || !status ? 'Chưa xác nhận' : status, cost: pv(p, 'Giá Thu'),
-        price: pv(p, 'Giá bán đề xuất ') ?? pv(p, 'Giá bán đề xuất'), url: p.url, notionSaleStatus: status,
+        ...pagePrices(p), url: p.url, notionSaleStatus: status,
         webSpec: require('./web/notion').readSpecs(p), soldPrice: pv(p, 'Giá Bán'), stt: Number(p.properties?.STT?.unique_id?.number) || 0, saleDate: p.properties?.['Ngày Bán']?.date?.start || '', customerIds, customerPending });
     }
     cursor = j.has_more ? j.next_cursor : null;
@@ -428,4 +435,4 @@ async function notionTrashItem(token, itemId, expectedSource, request = notionRe
   if (!updated.in_trash && !updated.archived) throw new Error('Notion chưa xác nhận đã xoá');
   return {};
 }
-module.exports = { fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };
+module.exports = { pagePrices, fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };
