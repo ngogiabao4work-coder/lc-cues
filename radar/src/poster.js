@@ -410,6 +410,8 @@ class PostStore {
       firstOn: s.postFirstOn !== false, firstTexts: Array.isArray(s.postFirstTexts) && s.postFirstTexts.length && ![OLD_FIRST, OLD13_FIRST].includes(JSON.stringify(s.postFirstTexts)) ? s.postFirstTexts : FIRST_DEFAULT,
       firstDelay: firstDelay(s.postFirstDelay),
       upDelay: rangeOf(s.postUpDelay, 1, 48, [2, 8]), upCount: rangeOf(s.postUpCount, 0, 5, [1, 2]), upGap: rangeOf(s.postUpGap, 2, 72, [6, 20]), rampStart: Number(s.postRampStart) || 120, rampMax: Number(s.postRampMax) || 150, ramp: s.postRamp || {},
+      reviewPerHour: Math.max(1, Math.min(60, Number.isFinite(Number(s.postReviewPerHour)) ? Math.round(Number(s.postReviewPerHour)) : 6)),
+      groupDayMax: Math.max(0, Math.min(10, Number.isFinite(Number(s.postGroupDayMax)) ? Math.round(Number(s.postGroupDayMax)) : 3)),   // v5.9.1: tối đa N bài / nhóm / ngày, cả 3 acc cộng lại (0 = không giới hạn)
       gapHours: Number(s.postGroupGapHours) || 6, repostMin: Number(s.postRepostMin) || 24, repostMax: Math.max(Number(s.postRepostMax) || 36, Number(s.postRepostMin) || 24),
       autoGroups: Number(s.postAutoGroupsMax) || 30, dailyTarget: Number(s.postDailyTarget) || 0,
       accTargets: s.postAccTargets && typeof s.postAccTargets === 'object' ? s.postAccTargets : {},   // v4.3.33: mục tiêu gửi/ngày riêng từng acc
@@ -811,6 +813,13 @@ class PostStore {
     if (this._planCtx) return this._planCtx.lastInGroup.get(acc + '|' + gid) || 0;
     return this.statement('lastInGroup', `SELECT MAX(t) t FROM plog WHERE acc = ? AND gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(acc, gid).t || 0;
   }
+  /* v5.9.1: số bài đã gửi vào nhóm này trong ngày (giờ máy) của mốc `at`, mọi acc cộng lại; sim = bài đã xếp trên lịch chưa chạy */
+  groupDayCount(gid, at = Date.now(), sim = null) {
+    const d0 = new Date(at); d0.setHours(0, 0, 0, 0); const from = d0.getTime(), to = from + DAY;
+    let n = this.statement('groupDay', `SELECT COUNT(*) n FROM plog WHERE gid = ? AND t >= ? AND t < ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid, from, to).n;
+    for (const t of sim?.gd?.get(gid) || []) if (t >= from && t < to) n++;
+    return n;
+  }
   lastInGroupAny(gid) { return this.statement('lastInGroupAny', `SELECT MAX(t) t FROM plog WHERE gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid).t || 0; }
   /* v3.6: giá món (Notion) viết kiểu Long cho {giá} */
   priceOf(j) { return require('./match').priceLong(this.rawPrice(j)); }
@@ -1083,13 +1092,21 @@ class PostStore {
   }
   /* v4.3: lượt quá 14 ngày vẫn chưa rõ → Facebook không còn giữ trong "Nội dung của bạn" đủ lâu để đối soát → Không tìm thấy */
   expireReviews(now = Date.now()) {
-    const n = this.x.prepare(`UPDATE ppost SET status = 'het_han', nextReviewAt = 0, reason = 'Không rõ sau 14 ngày chưa xác minh được'
-      WHERE postedAt < ? AND (status IN ('cho_duyet', 'khong_ro', 'gui') OR (status = 'ok' AND COALESCE(link, '') = ''))`).run(now - 14 * DAY).changes;
+    // v5.9.1: thử đủ 3 lần mà sau 72 giờ vẫn chưa rõ, hoặc quá 7 ngày (đối soát nền chỉ kiểm 7 ngày) → hết hạn, thôi tính là cần đối soát
+    const open = `(status IN ('cho_duyet', 'khong_ro', 'gui') OR (status = 'ok' AND COALESCE(link, '') = ''))`;
+    const n = this.x.prepare(`UPDATE ppost SET status = 'het_han', nextReviewAt = 0, reason = CASE WHEN postedAt < ? THEN 'Không rõ sau 7 ngày chưa xác minh được' ELSE 'Đã đối soát 3 lần trong 72 giờ vẫn chưa rõ' END
+      WHERE ${open} AND (postedAt < ? OR (postedAt < ? AND reviewTries >= 3))`).run(now - 7 * DAY, now - 7 * DAY, now - 72 * H).changes;
     if (n) {
       this._ss = null;
-      this.db.log('info','Đối soát · Chuyển '+n+' lượt quá 14 ngày sang Không rõ. Giữ lịch sử gửi.');
+      this.db.log('info','Đối soát · Chuyển '+n+' lượt quá hạn sang Không rõ. Giữ lịch sử gửi.');
     }
     return n;
+  }
+  /* v5.9.1: đối soát nền – mỗi acc tối đa N lượt mỗi giờ (mặc định 6), ưu tiên lượt mới */
+  reviewBudget(acc, s = this.settings(), now = Date.now()) {
+    const cap = s.reviewPerHour;
+    const used = this.x.prepare('SELECT COUNT(*) n FROM ppost WHERE acc = ? AND reviewedAt >= ?').get(acc, now - H).n;
+    return Math.max(0, cap - used);
   }
   reviewGroups(days = 14) {
     return this.x.prepare(`SELECT acc, gid, COUNT(*) n FROM ppost WHERE postedAt > ? AND (status IN ('cho_duyet', 'khong_ro') OR (status = 'ok' AND COALESCE(link, '') = ''))
@@ -1102,7 +1119,7 @@ class PostStore {
   reviewDue(acc, now) {
     return this.x.prepare(`SELECT id FROM ppost WHERE acc = ? AND postedAt > ? AND nextReviewAt <= ?
       AND (status IN ('cho_duyet','khong_ro') OR (status = 'ok' AND link = ''))
-      ORDER BY nextReviewAt, postedAt LIMIT 1`).get(acc, now - 7 * DAY, now);
+      ORDER BY postedAt DESC LIMIT 1`).get(acc, now - 7 * DAY, now);
   }
   recordPublicationReview(p, result) {
     const current = this.x.prepare('SELECT * FROM ppost WHERE id = ?').get(p.id);
@@ -1209,6 +1226,7 @@ class PostStore {
       const last = this.lastPost(j.id, g.gid);
       if (last && now - last < this.repostGap(j, g.gid, last, s)) continue;
       if (now - this.lastInGroup(acc, g.gid) < s.gapHours * H) continue;   // acc vừa đăng món khác vào nhóm này
+      if (s.groupDayMax && this.groupDayCount(g.gid, now, sim) >= s.groupDayMax) continue;   // nhóm đã đủ bài trong ngày
       if (sim) {
         if (sim.omitted?.has(j.id + '|' + g.gid)) continue;
         if ((sim.jg.get(j.id + '|' + g.gid) || []).some(t => Math.abs(now - t) < s.repostMin * H)) continue;
@@ -1420,6 +1438,7 @@ class AccountRunner {
       const limit = st.sendLimitReason(acc);
       if (limit) return { status: 'dung', msg: limit };
       if (st.gstate(acc, g.gid)) return { status: 'bo', msg: 'Nhóm đang tạm nghỉ' };
+      if (s.groupDayMax && st.groupDayCount(g.gid, Date.now()) >= s.groupDayMax) return { status: 'bo', msg: `Nhóm đã đủ ${s.groupDayMax} bài hôm nay` };
       publicationId = st.beginPublication(current, g, acc, text);
       if (publicationId) return null;
       const changedLimit = st.sendLimitReason(acc);
@@ -2251,7 +2270,8 @@ class PostEngine {
     return sim;
   }
   reservePlanSlot(sim, acc, task, at) {
-    for (const [map, key] of [[sim.jg, task.jobId + '|' + task.gid], [sim.g, acc + '|' + task.gid]]) {
+    sim.gd ||= new Map();
+    for (const [map, key] of [[sim.jg, task.jobId + '|' + task.gid], [sim.g, acc + '|' + task.gid], [sim.gd, task.gid]]) {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(at);
     }
@@ -2604,7 +2624,7 @@ class PostEngine {
         r.enqueue({ kind: 'maint', id: 0, firstOnly: true });
       }
       if (!r.busy && !r.queue.length && time >= r.nextReview && m >= s.win[0] && m <= s.win[1] && !r.paused()) {
-        const due = st.reviewDue(a.id, time);
+        const due = st.reviewBudget(a.id, s, time) > 0 ? st.reviewDue(a.id, time) : null;
         if (due) r.enqueue({ kind: 'review', id: due.id });
       }
       // Chrome rảnh lâu → đóng cho nhẹ máy

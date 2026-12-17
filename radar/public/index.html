@@ -915,6 +915,7 @@ tr.rsep:hover td{background:var(--warnbg)}
         </button>
       </div>
       <p class="po-report-meta po-report-detail" id="po_reportMeta"></p>
+      <details class="po-report-section" id="po_reportList"><summary>Xem từng lượt gửi</summary>
       <div class="po-report-head">
         <h3 id="po_reportListTitle" style="margin:0" tabindex="-1">Từng lượt gửi</h3>
         <div class="row" style="gap:var(--s2)">
@@ -928,6 +929,8 @@ tr.rsep:hover td{background:var(--warnbg)}
       </div>
       <p class="po-report-meta" id="po_reportMatching" role="status"></p>
       <div id="po_rep" style="margin-top:var(--s2)"></div>
+      </details>
+      <div id="po_reportWhy"></div>
       <details class="po-report-section" id="po_reportGraphs"><summary>Biểu đồ theo kỳ</summary><div id="po_reportCharts" class="po-charts"></div></details>
       <details class="po-report-section"><summary>Theo nhóm, tài khoản và giờ gửi</summary><div id="po_reportGroups"></div></details>
       <details class="po-report-section"><summary>Nhật ký bình luận hẹn giờ</summary><div id="po_reportComments"></div></details>
@@ -975,6 +978,8 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f">Khung giờ được chạy<span class="row" style="gap:var(--s-6px)"><input type="time" id="pc_w0" style="width:110px"> → <input type="time" id="pc_w1" style="width:110px"></span></label>
       <label class="f">Cùng món, cùng nhóm: đăng lại sau (giờ)<span class="row" style="gap:var(--s-6px)"><input type="number" id="pc_r0" min="6" max="336"> → <input type="number" id="pc_r1" min="6" max="336"></span></label>
       <label class="f">Khoảng cách giữa hai món trong nhóm (giờ)<input type="number" id="pc_gap" min="1" max="72"></label>
+      <label class="f">Tối đa bài vào một nhóm mỗi ngày (cả 3 acc cộng lại)<input type="number" id="pc_gday" min="1" max="10"><span class="mut">Nhóm đã đủ thì bỏ qua trong ngày, không tính là lỗi.</span></label>
+      <label class="f">Đối soát tự động tối đa (lượt mỗi giờ, mỗi acc)<input type="number" id="pc_rph" min="1" max="60"></label>
       <label class="f">App tự chọn nhóm: tối đa mỗi món<input type="number" id="pc_ag" min="3" max="150"></label>
       <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_dead"> Bỏ nhóm Radar chấm chết</label>
       <label class="row" style="gap:var(--s-6px)"><input type="checkbox" id="pc_notify"> Thông báo trên máy khi có khách hỏi</label>
@@ -2429,7 +2434,7 @@ function poCfgFill() { const s = PO.settings;
   const [min, max] = s.firstDelay || [15, 60];
   $('#pb_firstMin').value = min; $('#pb_firstMax').value = max;
   $('#pc_speed').value = s.speedTuy || s.speed; $('#pc_rs').value = s.rampStart; $('#pc_rm').value = s.rampMax; $('#pc_w0').value = s.winTxt[0]; $('#pc_w1').value = s.winTxt[1];
-  $('#pc_r0').value = s.repostMin; $('#pc_r1').value = s.repostMax; $('#pc_gap').value = s.gapHours; $('#pc_ag').value = s.autoGroups; $('#pc_dead').checked = s.skipDead; $('#pc_notify').checked = s.notify;
+  $('#pc_r0').value = s.repostMin; $('#pc_r1').value = s.repostMax; $('#pc_gap').value = s.gapHours; $('#pc_gday').value = s.groupDayMax || 3; $('#pc_rph').value = s.reviewPerHour || 6; $('#pc_ag').value = s.autoGroups; $('#pc_dead').checked = s.skipDead; $('#pc_notify').checked = s.notify;
   const pr = (a, b, v) => { $(a).value = v[0]; $(b).value = v[1]; }; pr('#pu_d0', '#pu_d1', s.upDelay || [2, 8]); pr('#pu_c0', '#pu_c1', s.upCount || [1, 2]); pr('#pu_g0', '#pu_g1', s.upGap || [6, 20]);
   const u = PO.upInfo; $('#pu_stat').innerHTML = !u ? '' : `7 ngày qua · Up <b>${u.done7}</b> đã đăng, ${u.attempted7 ?? 0} đã thử · Bình luận đầu <b>${u.firstDone7 ?? 0}</b> đã đăng, ${u.firstAttempted7 ?? 0} đã thử · ${u.waiting} bài đang chờ up${u.next ? ' · lượt tới hạn gần nhất ' + new Date(u.next).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''}`
     + (u.notes.length ? '<br>Gần đây không up được: ' + u.notes.map(n => `${esc(n.title || n.groupName)} – ${esc(n.upNote)}`).join(' · ') : '');
@@ -2444,7 +2449,7 @@ async function poCfgSave() {
   const upDelay = ir('#pu_d0', '#pu_d1'), upCount = ir('#pu_c0', '#pu_c1'), upGap = ir('#pu_g0', '#pu_g1');
   try { await api('/api/post/settings', 'POST', { postUpDelay: upDelay, postUpCount: upCount, postUpGap: upGap, postPace: pbPace, postPresence: pbPres, postWinMode: pbWin, postExtraSafe: $('#pb_extra').checked, postPeakFocus: $('#pb_peak').checked, postBusyOn: $('#pb_busy').checked, postBusyN: +$('#pb_busyN').value, postShuffle: $('#pb_shuffle').checked,
     ...postLogo.payload(), postImgVary: $('#pb_img').checked, postFirstOn: $('#pb_first').checked, postFirstTexts: $('#pb_firstT').value, postSpeed: +$('#pc_speed').value, postRampStart: +$('#pc_rs').value, postRampMax: +$('#pc_rm').value, postWindow: [$('#pc_w0').value, $('#pc_w1').value],
-    postRepostMin: +$('#pc_r0').value, postRepostMax: +$('#pc_r1').value, postGroupGapHours: +$('#pc_gap').value, postAutoGroupsMax: +$('#pc_ag').value, postSkipDead: $('#pc_dead').checked, postNotify: $('#pc_notify').checked,
+    postRepostMin: +$('#pc_r0').value, postRepostMax: +$('#pc_r1').value, postGroupGapHours: +$('#pc_gap').value, postGroupDayMax: +$('#pc_gday').value || 3, postReviewPerHour: +$('#pc_rph').value || 6, postAutoGroupsMax: +$('#pc_ag').value, postSkipDead: $('#pc_dead').checked, postNotify: $('#pc_notify').checked,
     postUpOn: $('#pc_up').checked, postReplyOn: $('#pc_reply').checked, postBanned: $('#pc_ban').value, postUpTexts: $('#pc_upt').value, postReplyTexts: $('#pc_rpt').value, postFirstDelay: firstDelay });
   } catch (e) { flash(e.message); return; }
   if ($('#pc_notify').checked && window.Notification && Notification.permission === 'default') Notification.requestPermission();

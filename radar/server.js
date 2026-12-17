@@ -19,6 +19,17 @@ const { DriveLink, photoPath, drivePhotoFile, postFolderPhotos } = require('./sr
 const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
+
+/* v5.7: "Để sau" thay cho Ẩn. postWaitLater = { itemId: { reason, at } }. Dữ liệu cũ postWaitHide chuyển một lần:
+   món có bài đang bật thì bỏ (đã nằm bên Bài đăng), còn lại thành "Chờ chụp lại". */
+const WAIT_LATER_REASONS = ['Giá thấp', 'Chờ chụp lại', 'Chờ ghép bộ'];
+function waitLater(s, jobs, persist = false) {
+  if (s.postWaitLater && typeof s.postWaitLater === 'object' && !Array.isArray(s.postWaitLater)) return s.postWaitLater;
+  const active = new Set(jobs.filter(j => j.active && j.status !== 'daban').map(j => j.itemId)), now = Date.now(), out = {};
+  for (const id of s.postWaitHide || []) if (!active.has(String(id))) out[String(id)] = { reason: 'Chờ chụp lại', at: now };
+  if (persist) db.saveSettings({ postWaitLater: out, postWaitHide: [] });   // GET không ghi (đổi phiên bản dữ liệu); chuyển một lần lúc mở app
+  return out;
+}
 const drive = new DriveLink(db);      // v3.7: thư mục ảnh gậy trên Drive ↔ Notion
 /* v4.3.21: dọn 1 lần caption có câu mô tả ngoại hình kiểu AI → soạn lại bản gọn theo kho, giữ dòng tình trạng em đã điền.
    Bản cũ lưu trong cài đặt captionCleanBackup để lấy lại nếu cần. */
@@ -133,6 +144,9 @@ let _cnt = null, _cntT = 0;
 const { ItemRemover } = require('./src/item-remove');   // v4.3: xoá món ở Chờ lên bài (đã bán → Notion + Drive)
 const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck });
 inventory.saleWorkflow = remover;
+const { ConsignRemover } = require('./src/consign-remove');   // v5.7: xoá món ký gửi + thư mục Drive
+const consignRemover = new ConsignRemover({ db, poster, drive, mediaDir: MEDIA_DIR, inventory });
+try { waitLater(db.getSettings(), poster.store.jobs().filter(j => j.itemId), true); } catch (e) { db.log('warn', 'Chuyển danh sách Ẩn sang Để sau lỗi: ' + e.message); }
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
 function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Điều khiển.')); });
@@ -321,21 +335,23 @@ const routes = {
   'POST /api/drive/scan': () => { inventory.refreshDrive(); return drive.state(); },
   /* Chờ lên bài và Đã lên dùng cùng một mốc xác nhận của từng món. */
   'GET /api/post/waiting': async () => {
-    const s = db.getSettings(), d = drive.state(), now = Date.now(), hide = new Set(s.postWaitHide || []);
+    const s = db.getSettings(), d = drive.state(), now = Date.now();
     const jobs = poster.store.jobs().filter(j => j.itemId);
+    const later = waitLater(s, jobs);
     const captionAccounts = poster.store.settings().accs.filter(a => DRAFT_ACCOUNTS.includes(a.id));
     const target = captionAccounts.length;
     const waitDays = s.postWaitDays, day = 86400e3;
     const itemKey = "COALESCE(NULLIF(p.itemId, ''), j.itemId)";
     const livePosts = new Map(db.db.prepare(`SELECT ${itemKey} itemId,
       MAX(COALESCE(NULLIF(p.publishedAt, 0), NULLIF(p.confirmedAt, 0), p.postedAt)) t,
-      COUNT(DISTINCT p.gid) g, COALESCE(SUM(p.buyers), 0) b
+      COUNT(DISTINCT p.gid) g, COUNT(*) n, COALESCE(SUM(p.buyers), 0) b
       FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId
       WHERE p.status = 'ok' AND p.link != '' AND ${itemKey} != ''
       GROUP BY ${itemKey}`).all().map(p => [p.itemId, p]));
     const out = [];
     for (const r of d.rows) {
       if (r.status === 'Đã bán' || r.status === 'Đã xoá' || r.sold || sales.activeOrder(r.id) || sales.hold(r.id)) continue;
+      if (later[r.id]?.auto) continue;   // món vừa xử lý (xoá/ghi bán) – chờ đồng bộ
       const js = jobs.filter(j => j.itemId === r.id && j.status !== 'daban');
       const act = js.filter(j => j.active);
       const p = livePosts.get(r.id), liveAt = p?.t || 0;
@@ -347,10 +363,10 @@ const routes = {
       const itemJobs = js.map(j => ({ id: j.id, title: j.title, active: !!j.active, cover: jobCover(j),
         caps: captionAccounts.filter(a => String(j.captions?.[a.id] || '').trim()).length, imgs: (j.images || []).length }));
       const savedCaps = Math.max(0, ...itemJobs.map(j => j.caps));
-      out.push({ ...r, photos: r.photos.slice(0, 12), nPhotos: r.photos.length, reason, why, live, liveAt, hidden: hide.has(r.id), lastAt: liveAt, groups: p?.g || 0, buyers: p?.b || 0,
+      out.push({ ...r, photos: r.photos.slice(0, 12), nPhotos: r.photos.length, reason, why, live, liveAt, later: later[r.id] || null, lastAt: liveAt, posted: p?.n || 0, groups: p?.g || 0, buyers: p?.b || 0, hasActive: act.length > 0,
         jobs: itemJobs, savedCaps, captionMissing: target - savedCaps });
     }
-    const drafts = out.filter(r => !r.hidden && (r.captionMissing || r.jobs.some(j => j.caps < target)));
+    const drafts = out.filter(r => !r.later && (r.captionMissing || r.jobs.some(j => j.caps < target)));
     await Promise.all(drafts.map(async r => { r.draft = await draftForWaitingItem(d.root, r); }));
     const unlinked = d.orphans.map(f => {
       const draft = makeCaptionDraft(f);
@@ -358,19 +374,31 @@ const routes = {
       return { name: f.name, dir: f.dir, photos: f.photos.slice(0, 4), nPhotos: f.photos.length, captions };
     });
     const ord = { moi: 0, lau: 1, ok: 2 };
-    out.sort((a, b) => (a.hidden - b.hidden) || (ord[a.reason] - ord[b.reason]) || ((b.price || 0) - (a.price || 0)));
-    const filters = { can: [], live: [], caption: [], moi: [], lau: [], an: [] };
+    out.sort((a, b) => (!!a.later - !!b.later) || (ord[a.reason] - ord[b.reason]) || ((b.price || 0) - (a.price || 0)));
+    // v5.7: Cần lên bài = còn hàng mà không có bài nào đang bật. Món "Để sau" nằm riêng.
+    const filters = { can: [], caption: [], later: [] };
     for (const row of out) {
-      if (row.hidden) { filters.an.push(row.id); continue; }
-      filters[row.live ? 'live' : 'can'].push(row.id);
+      if (row.later) { filters.later.push(row.id); continue; }
+      if (!row.hasActive) filters.can.push(row.id);
       if (row.captionMissing > 0) filters.caption.push(row.id);
-      if (row.reason === 'moi' || row.reason === 'lau') filters[row.reason].push(row.id);
     }
     return { rows: out, filters, unlinked, captionTarget: target, warns: d.warns, dirs: d.dirs, root: d.root, scannedAt: d.scannedAt, err: d.err, waitDays: s.postWaitDays, deadGroups: s.postDeadGroups };
   },
   'GET /api/post/waiting/remove': (_, u) => remover.preview(String(u.searchParams.get('itemId') || ''), { complete:u.searchParams.get('complete') === '1' }),
   'POST /api/post/waiting/remove': b => remover.remove(b),
-  'POST /api/post/waiting/hide': b => { const s = db.getSettings(); const h = new Set(s.postWaitHide || []); b.hide ? h.add(String(b.itemId)) : h.delete(String(b.itemId)); db.saveSettings({ postWaitHide: [...h] }); return { ok: true }; },
+  'POST /api/post/waiting/later': b => {
+    const id = String(b.itemId || '');
+    if (!id) throw Object.assign(new Error('Thiếu món'), { http: 400 });
+    const s = db.getSettings(), jobs = poster.store.jobs().filter(j => j.itemId), later = { ...waitLater(s, jobs) };
+    if (b.back) delete later[id];
+    else {
+      const reason = String(b.reason || '');
+      if (!WAIT_LATER_REASONS.includes(reason)) throw Object.assign(new Error('Chọn lý do để sau: ' + WAIT_LATER_REASONS.join(' / ')), { http: 400 });
+      later[id] = { reason, at: Date.now() };
+    }
+    db.saveSettings({ postWaitLater: later });
+    return { ok: true };
+  },
   /* v4.3.15: hàng ký gửi (thư mục SGC) – không gắn Notion */
   'GET /api/consign': () => { const st = poster.store, s = st.settings(), root = drive.root();
     let folders = []; let err = ''; try { folders = require('./src/drive').scanConsign(root); } catch (e) { err = e.message; }
@@ -382,6 +410,8 @@ const routes = {
         sent: t?.n || 0, live: t?.live || 0, last: t?.last || 0, today: t?.today || 0 }; }).filter(r => !r.job?.sold);
     const lost = jobs.filter(j => j.status !== 'daban' && !folders.some(f => f.dir === j.srcDir)).map(j => ({ id: j.id, title: j.title, srcDir: j.srcDir }));
     return { rows, lost, err, perDay: s.kyguiPerDay, today: st.kyguiSent(require('./src/poster').dayKey(Date.now())), sold: jobs.filter(j => j.status === 'daban').length }; },
+  'GET /api/consign/remove': (_, u) => consignRemover.preview(String(u.searchParams.get('dir') || '')),
+  'POST /api/consign/remove': b => consignRemover.remove(b),
   'POST /api/consign/create': b => { const st = poster.store, s = st.settings();
     const f = require('./src/drive').scanConsign(drive.root()).find(x => x.dir === String(b?.dir || ''));
     if (!f) throw new Error('Không thấy thư mục ký gửi này – bấm Quét lại');
@@ -461,9 +491,9 @@ const routes = {
   },
   'POST /api/post/settings': b => { const k = ['postAuto', 'postSpeed', 'postRampStart', 'postRampMax', 'postGroupGapHours', 'postRepostMin', 'postRepostMax', 'postAutoGroupsMax', 'postWindow', 'postSkipDead', 'postBanned', 'postAccounts',
       'postUpOn', 'postUpTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
-      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postKyguiPerDay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
+      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postKyguiPerDay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
-    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150); clamp('postKyguiPerDay', 0, 15);
+    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postReviewPerHour', 1, 60); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150); clamp('postKyguiPerDay', 0, 15);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
     if (b.postWatermark !== undefined) o.postWatermark = watermark.validated(b.postWatermark);
     if (o.postPace !== undefined && !['nhanh', 'vua', 'cham', 'tuy'].includes(o.postPace)) delete o.postPace;

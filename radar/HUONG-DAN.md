@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.9.1 – Đăng bài gọn hơn
+
+- **Chờ lên bài** chỉ còn món còn hàng mà chưa có bài nào đang bật. Món đã lên bài xem ở **Bài đăng**. Các nhãn Đã lên, Đã ẩn, Lâu chưa đăng đã bỏ. Món từng đăng rồi tắt bài tự quay lại, kèm dòng "đã đăng N lượt".
+- Nút **Ẩn** đổi thành **Để sau**, chọn lý do: Giá thấp, Chờ chụp lại hoặc Chờ ghép bộ. Món Để sau nằm ở nhãn riêng, bấm **Đưa lại** để về Cần lên bài. Món đã ẩn trước đây chuyển thành Để sau (Chờ chụp lại), trừ món đang có bài chạy.
+- Đã bỏ nút **Đổi thư mục** trên thẻ món. **Chọn thư mục** vẫn còn cho món chưa có thư mục.
+- **Ký gửi** có nút **Xoá**: ngừng đăng, xoá ảnh tạm và xoá thư mục trên Drive (Google Drive đưa vào Thùng rác, khôi phục trong 30 ngày). Chỉ xoá trong thư mục SGC, lịch sử đăng vẫn giữ trong Báo cáo.
+- **Cài đặt đăng bài**: mỗi nhóm nhận tối đa **3 bài mỗi ngày** (cả 3 acc cộng lại, chỉnh 1 đến 10). Nhóm đã đủ thì bỏ qua trong ngày, không tính là lỗi.
+- **Báo cáo**: danh sách từng lượt gửi gập sẵn, mở bằng **Xem từng lượt gửi** hoặc bấm ô **Cần đối soát**. Thêm mục **Vì sao có lượt chưa rõ** và cờ cho nhóm có hơn 30% lượt chưa rõ.
+- **Đối soát tự động** mỗi acc tối đa 6 lượt mỗi giờ (chỉnh trong Cài đặt), ưu tiên lượt mới. Lượt thử đủ 3 lần sau 72 giờ vẫn chưa rõ, hoặc quá 7 ngày, chuyển sang **Không rõ** và thôi tính là cần đối soát. Nút **Đối soát hết ngay** vẫn dùng như trước.
+
 ## v5.9.0 – Đăng bài → Giá
 
 - Gõ **7m5**, **900k** hoặc **1tr2**. Chọn **Lưu** từng dòng hoặc **Lưu tất cả**. Bấm tên món để xem 5 lần đổi gần nhất. Khung Giá trong **Sửa bài** và **Quản trị web → Sản phẩm** có nút lưu riêng.

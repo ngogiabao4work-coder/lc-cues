@@ -22,7 +22,7 @@ before(async () => {
   fs.mkdirSync(path.join(drive, 'Kho'), { recursive: true });
   fs.mkdirSync(path.join(drive, 'Đã Bán'));
   db.saveSettings({ postWaitDays: 5, postDeadGroups: 6, postAuto:false, driveRoot:drive, notionToken:'', aiKey:'' });
-  const ids = ['live','ten','caption','old','off','pending','empty','late','hidden'];
+  const ids = ['live','ten','caption','old','off','pending','empty','late','hidden','hidehold'];
   db.upsertItems(ids.map(id => ({ id, name: 'Món ' + id, status: 'Còn hàng' })), { replace:true });
   const add = db.db.prepare('INSERT INTO ppost (jobId,itemId,acc,gid,status,link,postedAt,publishedAt,confirmedAt) VALUES (?,?,?,?,?,?,?,?,?)');
   const now = Date.now();
@@ -43,7 +43,7 @@ before(async () => {
   submit('late',1,now-6*day,{publishedAt:recent});
   submit('hidden',1,recent);
   submit('pending',1,recent,{status:'cho_duyet',link:false});
-  db.saveSettings({ postWaitHide:['hidden'] });
+  db.saveSettings({ postWaitHide:['hidden','hidehold'] });
   db.db.close();
   const socket=net.createServer();
   socket.listen(0,'127.0.0.1');
@@ -74,38 +74,59 @@ async function load() {
   return { ...p, row:id=>p.rows.find(r=>r.id===id) };
 }
 
-test('bài có link và đang bật ra khỏi Cần lên bài, kể cả còn thiếu caption hoặc chưa có khách', async () => {
+test('món có bài đang bật không nằm trong Cần lên bài, kể cả khi trước đây bị ẩn', async () => {
   const p=await load();
-  for (const id of ['live','ten','caption']) {
-    assert.equal(p.row(id).live,true, id);
-    assert.equal(p.row(id).liveAt,recent,id);
-    assert.ok(p.filters.live.includes(id),id);
+  for (const id of ['live','ten','caption','old','late','pending']) {
+    assert.equal(p.row(id).hasActive,true, id);
     assert.ok(!p.filters.can.includes(id),id);
   }
+  assert.equal(p.row('live').liveAt,recent);
   assert.equal(p.row('ten').groups,10);
+  assert.equal(p.row('ten').posted,10);
   assert.equal(p.row('ten').buyers,0);
   assert.ok(p.filters.caption.includes('caption'));
-  assert.ok(p.filters.an.includes('hidden'));
-  assert.ok(!p.filters.live.includes('hidden'));
+  assert.equal(p.filters.live,undefined);
+  assert.equal(p.filters.an,undefined);
 });
 
-test('quá số ngày chờ, tắt hết hoặc chưa có cấu hình đều cần lên bài', async () => {
+test('bài hết hạn dữ liệu cũ: món ẩn có bài chạy bị bỏ, món ẩn không có bài thành Để sau Chờ chụp lại', async () => {
   const p=await load();
-  for (const id of ['old','off','empty','pending']) {
-    assert.equal(p.row(id).live,false,id);
+  assert.ok(!p.filters.later.includes('hidden'));     // có bài đang bật nên bỏ khỏi danh sách
+  assert.ok(p.filters.later.includes('hidehold'));
+  assert.equal(p.row('hidehold').later.reason,'Chờ chụp lại');
+  assert.ok(!p.filters.can.includes('hidehold'));
+});
+
+test('tắt hết bài hoặc chưa có bài thì cần lên bài, kèm số lượt đã đăng', async () => {
+  const p=await load();
+  for (const id of ['off','empty']) {
+    assert.equal(p.row(id).hasActive,false,id);
     assert.ok(p.filters.can.includes(id),id);
   }
-  assert.match(p.row('old').why,/^6 ngày chưa đăng$/);
+  assert.equal(p.row('off').posted,1);
   assert.match(p.row('off').why,/tắt/);
 });
 
-test('bài duyệt muộn được tính theo giờ lên và lần tải kế tiếp biết lượt vừa có link', async () => {
+test('Để sau bắt buộc có lý do hợp lệ; Đưa lại trả món về Cần lên bài', async () => {
+  const post=body=>fetch(base+'/api/post/waiting/later',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  assert.equal((await post({itemId:'empty'})).status,400);
+  assert.equal((await post({itemId:'empty',reason:'tuỳ'})).status,400);
+  assert.equal((await post({itemId:'empty',reason:'Giá thấp'})).status,200);
+  let p=await load();
+  assert.ok(p.filters.later.includes('empty'));
+  assert.ok(!p.filters.can.includes('empty'));
+  assert.equal(p.row('empty').later.reason,'Giá thấp');
+  assert.equal((await post({itemId:'empty',back:true})).status,200);
+  p=await load();
+  assert.ok(p.filters.can.includes('empty'));
+  assert.ok(!p.filters.later.includes('empty'));
+});
+
+test('bài duyệt muộn tính theo giờ lên và lần tải sau biết lượt vừa có link', async () => {
   const p=await load();
   assert.equal(p.row('late').liveAt,recent);
-  assert.ok(p.filters.live.includes('late'));
   const db=new DatabaseSync(path.join(dir,'radar.db'));
   try { db.prepare("UPDATE ppost SET status='ok', link='https://www.facebook.com/groups/g0/posts/105' WHERE id=?").run(pendingId); } finally { db.close(); }
   const next=await load();
-  assert.ok(next.filters.live.includes('pending'));
-  assert.ok(!next.filters.can.includes('pending'));
+  assert.equal(next.row('pending').liveAt,recent);
 });

@@ -87,6 +87,10 @@ function publicationReport(store, params, now = Date.now()) {
     byAcc: nameRows(store, s, q(`SELECT acc, ${COUNTS} FROM ppost p WHERE ${postedInRange} GROUP BY acc ORDER BY attempts DESC`)),
     byJob: nameRows(store, s, q(`SELECT p.jobId, MAX(COALESCE(NULLIF(p.title,''),j.title)) title, p.acc, ${COUNTS}
       FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId WHERE ${postedInRange} GROUP BY p.jobId,p.acc ORDER BY attempts DESC LIMIT 60`)),
+    uncertainWhy: nameRows(store, s, q(`SELECT p.acc, COALESCE(NULLIF(substr(p.reason, 1, 90), ''), 'Chưa có lý do') why, COUNT(*) n FROM ppost p
+      WHERE ${postedInRange} AND (${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}) GROUP BY p.acc, why ORDER BY n DESC LIMIT 12`)),
+    weakGroups: q(`SELECT gid, MAX(groupName) name, COUNT(*) attempts, COALESCE(SUM(${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}),0) unclear FROM ppost p WHERE ${postedInRange}
+      GROUP BY gid HAVING attempts >= 5 AND unclear * 10 > attempts * 3 ORDER BY unclear DESC LIMIT 10`),
     commentTotals,
     byDay: q(`SELECT date(p.postedAt / 1000, 'unixepoch', '+7 hours') day, p.acc, ${COUNTS}
       FROM ppost p WHERE ${postedInRange} GROUP BY day, p.acc ORDER BY day`),
