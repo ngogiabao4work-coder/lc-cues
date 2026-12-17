@@ -88,7 +88,7 @@ test('sau 14 ngày chưa xác minh thì chuyển Không rõ và giữ trong báo
   assert.equal(store.expireReviews(now),3);
   assert.equal(store.expireReviews(now),0);
   assert.equal(store.reviewPublications().length,1);
-  assert.equal(x.prepare("SELECT COUNT(*) n FROM logs WHERE msg LIKE 'Đối soát · Chuyển %14 ngày%'").get().n,1);
+  assert.equal(x.prepare("SELECT COUNT(*) n FROM logs WHERE msg LIKE 'Đối soát · Chuyển %quá hạn%'").get().n,1);
   const rep=publicationReport(store,new URLSearchParams('days=30&status=expired'));
   assert.equal(rep.matched,3);
   assert.equal(rep.total.uncertain,1);

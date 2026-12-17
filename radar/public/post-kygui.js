@@ -35,7 +35,7 @@
       ${!j?.caps ? '<ul class="pw-needs" aria-label="Việc còn thiếu"><li>Chưa có caption</li></ul>' : ''}
       ${r.loose ? '<div class="warnline" style="font-size:var(--fs-sm)">Ảnh đang để thẳng trong thư mục loại. Nên tạo thư mục con theo tên cây (vd SGC/Nhảy/Nhảy Mezz…).</div>' : ''}
       <div class="row" style="gap:var(--s-6px);flex-wrap:wrap">${!j ? `<button class="btn pri" data-kgnew="${esc(r.dir)}">Tạo bài</button>`
-        : `<button class="btn" data-kged="${j.id}">Sửa bài</button><button class="btn" ${j.active ? 'data-confirm="Tắt đăng món ký gửi này?"' : ''} data-kgon="${j.id}" data-v="${j.active ? 0 : 1}">${j.active ? 'Tắt đăng' : 'Bật đăng'}</button><button class="btn" data-kgsold="${j.id}" data-t="${esc(r.name)}">Đã bán</button>`}</div></div></article>`;
+        : `<button class="btn" data-kged="${j.id}">Sửa bài</button><button class="btn" ${j.active ? 'data-confirm="Tắt đăng món ký gửi này?"' : ''} data-kgon="${j.id}" data-v="${j.active ? 0 : 1}">${j.active ? 'Tắt đăng' : 'Bật đăng'}</button><button class="btn" data-kgsold="${j.id}" data-t="${esc(r.name)}">Đã bán</button>`}<button class="btn danger" data-kgdel="${esc(r.dir)}" data-t="${esc(r.name)}" title="Xoá món và thư mục ảnh trên Drive">Xoá</button></div></div></article>`;
   }
 
   function draw() {
@@ -46,7 +46,7 @@
         <div style="font-size:var(--fs-md)">Hôm nay đã đăng <b>${KG.today}/${KG.perDay}</b> lượt ký gửi <span class="mut">(mọi acc cộng lại · phần còn lại của lịch là hàng của em)</span></div>
         <label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)">Mỗi ngày tối đa <input id="kg_per" type="number" min="0" max="15" value="${KG.perDay}" style="width:64px"> lượt</label></div>
       ${KG.err ? `<p class="warnline">${esc(KG.err)}</p>` : ''}
-      ${KG.lost.length ? `<p class="warnline">Không còn thấy thư mục của: ${KG.lost.map(l => esc(l.title)).join(', ')} (đổi tên / chuyển chỗ?). Bài vẫn đăng bằng ảnh đã lưu trong app.</p>` : ''}
+      ${KG.lost.length ? `<p class="warnline">Không còn thấy thư mục của: ${KG.lost.map(l => esc(l.title)).join(', ')} (đổi tên / chuyển chỗ?). Bài vẫn đăng bằng ảnh đã lưu trong app. ${KG.lost.map(l => `<button class="btn danger pw-sm" data-kgdel="${esc(l.srcDir)}" data-t="${esc(l.title)}">Xoá ${esc(l.title)}</button>`).join(' ')}</p>` : ''}
       ${KG.rows.length ? `<div class="pw-grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${KG.rows.map(card).join('')}</div>`
         : '<p class="mut">Chưa có món ký gửi. Bỏ ảnh vào thư mục <b>SGC/&lt;loại&gt;/&lt;tên cây&gt;</b> trong Drive rồi bấm Quét thư mục.</p>'}
       ${KG.sold ? `<p class="mut" style="font-size:var(--fs-sm);margin-top:var(--s2)">${KG.sold} món ký gửi đã bán (đã ẩn).</p>` : ''}`;
@@ -55,8 +55,20 @@
     $$('#pw_kg [data-kgnew]').forEach(b => b.onclick = () => act(b, async () => { const r = await api('/api/consign/create', 'POST', { dir: b.dataset.kgnew }); await openEd(r.id); }));
     $$('#pw_kg [data-kged]').forEach(b => b.onclick = () => act(b, () => openEd(+b.dataset.kged)));
     $$('#pw_kg [data-kgon]').forEach(b => b.onclick = () => act(b, async () => { await api('/api/post/job/active', 'POST', { id: +b.dataset.kgon, on: b.dataset.v === '1' }); flash(b.dataset.v === '1' ? 'Đã bật đăng' : 'Đã tắt đăng'); await load(true); }));
+    $$('#pw_kg [data-kgdel]').forEach(b => b.onclick = () => act(b, () => del(b.dataset.kgdel, b.dataset.t)));
     $$('#pw_kg [data-kgsold]').forEach(b => b.onclick = () => { if (!confirm(`“${b.dataset.t}” đã bán? App ngừng đăng / up món này và bỏ nó khỏi danh sách Ký gửi (thư mục ảnh giữ nguyên).`)) return;
       act(b, async () => { await api('/api/post/job/sold', 'POST', { id: +b.dataset.kgsold, sold: true }); flash('Đã ghi bán – món rời khỏi danh sách Ký gửi'); await load(true); }); });
+  }
+  /* v5.7: Xoá món ký gửi = cất bài + xoá ảnh tạm + xoá thư mục trên Drive (vào Thùng rác Drive, khôi phục trong 30 ngày) */
+  async function del(dir, title) {
+    const pv = await api('/api/consign/remove?dir=' + encodeURIComponent(dir), 'GET');
+    const lines = [`Xoá món ký gửi “${title}”?`, '',
+      pv.exists ? (pv.loose ? `• ${pv.photos} ảnh nằm thẳng trong thư mục loại sẽ bị xoá (thư mục con của món khác giữ nguyên)` : `• Thư mục ${dir} (${pv.photos} ảnh) bị xoá trên máy, Google Drive chuyển vào Thùng rác (khôi phục được trong 30 ngày)`) : '• Thư mục không còn trên máy',
+      `• ${pv.jobs.length} bài sẽ ngừng đăng${pv.posts ? ` (lịch sử ${pv.posts} lượt đã đăng vẫn giữ trong Báo cáo)` : ''}`, '', 'Không hoàn tác được trong app.'];
+    if (!confirm(lines.join('\n'))) return;
+    const r = await api('/api/consign/remove', 'POST', { dir, confirm: true });
+    flash(r.ok ? 'Đã xoá món ký gửi ✓' : 'Chưa xoá hết: ' + r.steps.filter(x => !x.ok).map(x => x.label + ' – ' + x.msg).join(' · ') + ' (bấm Xoá lại để thử lại)');
+    await load(true);
   }
   async function act(btn, fn) { if (busy) return; busy = true; try { await ButtonUI.run(btn, fn); } catch (e) { flash('Lỗi: ' + e.message); } finally { busy = false; } }
   async function openEd(id) {

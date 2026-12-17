@@ -62,7 +62,7 @@ const DEFAULT_SETTINGS = {
   postDailyTarget: 0,
   postAccTargets: {},      // v4.3.33: mục tiêu gửi/ngày riêng từng acc { ba: 150, ... }
   postWindow: ['06:00', '23:59'],   // khung giờ được đăng / up / trả lời
-  postUpOn: true, postUpTexts: [],
+  postUpOn: true, postUpTexts: [], postUpPerDay: 5, postUpDays: 3, postUpPricePct: 20, postUpWindow: ['07:00', '23:00'], postUpShare: 0.6, postUpPriceTexts: [], postUpPause: {},
   postReplyOn: true, postReplyTexts: [],
   postNotify: true,
   // v3.6 bảo vệ acc + bình luận đầu + đổi nhẹ ảnh
@@ -70,7 +70,7 @@ const DEFAULT_SETTINGS = {
   postExtraSafe: true, postBusyOn: true, postBusyN: 20, postShuffle: true, postPresence: 2, postImgVary: true, postWatermark: require('./watermark').DEFAULTS,
   postFirstOn: true, postFirstTexts: [], postFirstDelay: [15, 60], postUpDelay: [2, 8], postUpCount: [1, 2], postUpGap: [6, 20], postWinMode: 'an',
   postCmtV2: false, postCmtV3: false, postV43: false, postV431: false,
-  postWaitDays: 5, postDeadGroups: 80, postWaitHide: [],   // v3.7: Chờ lên bài – lâu chưa đăng (ngày) / đăng N nhóm chưa ra khách / món em ẩn
+  postWaitDays: 5, postDeadGroups: 80, postWaitHide: [], postWaitLater: null, postGroupDayMax: 3, postReviewPerHour: 6,   // v3.7: Chờ lên bài – lâu chưa đăng (ngày) / đăng N nhóm chưa ra khách / món em ẩn
   driveRoot: 'G:\\My Drive\\Long\\03_Gay-co', driveScanAt: 0,   // v3.7: thư mục ảnh gậy (Google Drive trên máy) – Kho / Đã Bán
   postV31: false,
   postGroupGapHours: 6,    // 1 acc không đăng 2 bài (2 món khác nhau) vào cùng 1 nhóm trong N giờ

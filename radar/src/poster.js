@@ -30,6 +30,7 @@ const { execFile } = require('child_process');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
 const watermark = require('./watermark');
+const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
@@ -148,6 +149,7 @@ const UNAVAILABLE = /(nội dung này hiện không hiển thị|bạn hiện kh
 const NOT_MEMBER = /^(Tham gia nhóm|Join group|Join Group)$/i;
 const SELL_ONLY = /^(Bán gì đó|Sell something)/i;
 // v4.3.13: mẫu up / bình luận đầu kiểu người thật – ngắn, viết tắt, không đều tay; mỗi dòng là 1 mẫu, dùng được {a|b}
+const UP_PRICE_DEFAULT = ['{giá} nha {ae|mn}, ib e', 'còn nha, e để {giá} {có fix|fix nhẹ}', '{giá mx} thôi {ae|bác}, ib e coi kỹ'];
 const UP_DEFAULT = ['up', 'up nè', '{up|Up} {nha|nhé} ae', 'còn nha ae', 'vẫn còn {ạ|nha}', 'còn hàng {ae|mn} ơi', 'ae cần ib e nha', 'up giúp e {cái|phát}', 'lên', 'up ⬆️', 'còn nha, ib e', 'chưa bán nha {ae|mn}', 'up lên cho ae {coi|tham khảo}', '{còn|vẫn còn} {fix|có fix} nha', 'ai cần ib {nhé|nha}', 'đẩy bài {ae|mn} ơi', 'up {tí|lần} nữa', 'còn {ae|mn} nha, cod toàn quốc', '{hcm|sg} gdtt đc nha ae', 'ib e {nha|nhé}, còn {ạ|nè}']
 /* v3.6: bình luận đầu dưới bài của mình (15–60 phút sau khi đăng). {giá} = giá món trong Notion, viết kiểu Long (1m8, 2m5, 950k) */
 // mẫu cũ (bản ≤ 4.3.12) – cài đặt còn y nguyên mẫu cũ thì coi như chưa sửa → dùng mẫu mới
@@ -226,10 +228,12 @@ class PostStore {
       CREATE TABLE IF NOT EXISTS pcmt (id INTEGER PRIMARY KEY AUTOINCREMENT, postId INTEGER, author TEXT, authorId TEXT DEFAULT '', text TEXT, kind TEXT, buyer INTEGER DEFAULT 0, seenAt INTEGER,
         replyAt INTEGER DEFAULT 0, replied INTEGER DEFAULT 0, replyText TEXT DEFAULT '', handled INTEGER DEFAULT 0, UNIQUE (postId, author, text));
       CREATE TABLE IF NOT EXISTS pgstate (acc TEXT, gid TEXT, state TEXT, until INTEGER, note TEXT DEFAULT '', t INTEGER, PRIMARY KEY (acc, gid));
+      CREATE TABLE IF NOT EXISTS pup (id INTEGER PRIMARY KEY AUTOINCREMENT, postId INTEGER, n INTEGER, at INTEGER, kind TEXT DEFAULT 'up', doneAt INTEGER DEFAULT 0, skipNote TEXT DEFAULT '');
+      CREATE INDEX IF NOT EXISTS pup_post ON pup (postId, doneAt, at);
       CREATE TABLE IF NOT EXISTS pplan (id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, day TEXT, at INTEGER, size INTEGER, status TEXT DEFAULT 'cho', done INTEGER DEFAULT 0, msg TEXT DEFAULT '');
       CREATE TABLE IF NOT EXISTS pact (acc TEXT, kind TEXT, t INTEGER); CREATE INDEX IF NOT EXISTS pact_t ON pact (acc, t);`);
     // v3.1: thêm cột cho món
-    for (const [c, d] of [['wm', "TEXT DEFAULT ''"], ['captions', "TEXT DEFAULT '{}'"], ['groupMode', "TEXT DEFAULT 'list'"], ['timeMode', "TEXT DEFAULT 'manual'"], ['status', "TEXT DEFAULT 'dang'"], ['maxGroups', 'INTEGER DEFAULT 0'], ['soldAt', 'INTEGER DEFAULT 0'], ['firstTexts', "TEXT DEFAULT '[]'"], ['upTexts', "TEXT DEFAULT '[]'"], ['kind', "TEXT DEFAULT ''"], ['srcDir', "TEXT DEFAULT ''"], ['price', 'INTEGER DEFAULT 0'], ['priceUp','INTEGER']])
+    for (const [c, d] of [['wm', "TEXT DEFAULT ''"], ['captions', "TEXT DEFAULT '{}'"], ['groupMode', "TEXT DEFAULT 'list'"], ['timeMode', "TEXT DEFAULT 'manual'"], ['status', "TEXT DEFAULT 'dang'"], ['maxGroups', 'INTEGER DEFAULT 0'], ['soldAt', 'INTEGER DEFAULT 0'], ['firstTexts', "TEXT DEFAULT '[]'"], ['upTexts', "TEXT DEFAULT '[]'"], ['kind', "TEXT DEFAULT ''"], ['srcDir', "TEXT DEFAULT ''"], ['price', 'INTEGER DEFAULT 0'], ['priceUp','INTEGER'], ['members', "TEXT DEFAULT '[]'"], ['collage', "TEXT DEFAULT '{}'"]])
       try { x.exec(`ALTER TABLE pjob ADD COLUMN ${c} ${d}`); } catch { }
     // v3.6: cảnh báo trước lượt + bình luận đầu
     try { x.exec(`ALTER TABLE prun ADD COLUMN warn TEXT DEFAULT ''`); } catch { }
@@ -410,6 +414,12 @@ class PostStore {
       firstOn: s.postFirstOn !== false, firstTexts: Array.isArray(s.postFirstTexts) && s.postFirstTexts.length && ![OLD_FIRST, OLD13_FIRST].includes(JSON.stringify(s.postFirstTexts)) ? s.postFirstTexts : FIRST_DEFAULT,
       firstDelay: firstDelay(s.postFirstDelay),
       upDelay: rangeOf(s.postUpDelay, 1, 48, [2, 8]), upCount: rangeOf(s.postUpCount, 0, 5, [1, 2]), upGap: rangeOf(s.postUpGap, 2, 72, [6, 20]), rampStart: Number(s.postRampStart) || 120, rampMax: Number(s.postRampMax) || 150, ramp: s.postRamp || {},
+      upPerDay: Math.max(0, Math.min(8, Number.isFinite(Number(s.postUpPerDay)) ? Math.round(Number(s.postUpPerDay)) : 5)), upDays: Math.max(1, Math.min(5, Math.round(Number(s.postUpDays)) || 3)),
+      upPricePct: Math.max(0, Math.min(100, Number.isFinite(Number(s.postUpPricePct)) ? Number(s.postUpPricePct) : 20)), upWin: UP.windowOf(s.postUpWindow), upWinTxt: Array.isArray(s.postUpWindow) && s.postUpWindow.length === 2 ? s.postUpWindow : ['07:00', '23:00'],
+      upShare: Math.max(0.1, Math.min(1, Number(s.postUpShare) || 0.6)), upPause: s.postUpPause && typeof s.postUpPause === 'object' ? s.postUpPause : {},
+      upPriceTexts: Array.isArray(s.postUpPriceTexts) && s.postUpPriceTexts.length ? s.postUpPriceTexts : UP_PRICE_DEFAULT,
+      reviewPerHour: Math.max(1, Math.min(60, Number.isFinite(Number(s.postReviewPerHour)) ? Math.round(Number(s.postReviewPerHour)) : 6)),
+      groupDayMax: Math.max(0, Math.min(10, Number.isFinite(Number(s.postGroupDayMax)) ? Math.round(Number(s.postGroupDayMax)) : 3)),   // v5.9.1: tối đa N bài / nhóm / ngày, cả 3 acc cộng lại (0 = không giới hạn)
       gapHours: Number(s.postGroupGapHours) || 6, repostMin: Number(s.postRepostMin) || 24, repostMax: Math.max(Number(s.postRepostMax) || 36, Number(s.postRepostMin) || 24),
       autoGroups: Number(s.postAutoGroupsMax) || 30, dailyTarget: Number(s.postDailyTarget) || 0,
       accTargets: s.postAccTargets && typeof s.postAccTargets === 'object' ? s.postAccTargets : {},   // v4.3.33: mục tiêu gửi/ngày riêng từng acc
@@ -547,7 +557,7 @@ class PostStore {
   jobs() { return this._planCtx?.jobs || this.statement('jobs', `SELECT * FROM pjob WHERE archivedAt = 0 ORDER BY (status = 'daban'), active DESC, updatedAt DESC`).all().map(j => this.dejob(j)); }
   job(id) { const j = this.x.prepare('SELECT * FROM pjob WHERE id = ? AND archivedAt = 0').get(id); return j ? this.dejob(j) : null; }
   dejob(j) { const P = (k, d = '[]') => { try { return JSON.parse(j[k] || d); } catch { return JSON.parse(d); } };
-    return { ...j, wm: P('wm', '{"mode":"inherit","images":{}}'), images: P('images'), lists: P('lists'), times: P('times'), days: P('days'), captions: P('captions', '{}'), firstTexts: P('firstTexts'), upTexts: P('upTexts'), groupMode: j.groupMode || 'list', timeMode: j.timeMode || 'manual', status: j.status || 'dang' }; }
+    return { ...j, wm: P('wm', '{"mode":"inherit","images":{}}'), images: P('images'), lists: P('lists'), times: P('times'), days: P('days'), captions: P('captions', '{}'), firstTexts: P('firstTexts'), upTexts: P('upTexts'), members: P('members'), collage: P('collage', '{}'), groupMode: j.groupMode || 'list', timeMode: j.timeMode || 'manual', status: j.status || 'dang' }; }
   setWatermark(id, input) {
     const job = this.job(id);
     if (!job) throw Object.assign(Error('Không có bài đăng'),{http:400});
@@ -585,7 +595,7 @@ class PostStore {
     if (b.firstTexts !== undefined) this.x.prepare('UPDATE pjob SET firstTexts = ? WHERE id = ?').run(JSON.stringify(clean(b.firstTexts)), id);
     if (b.upTexts !== undefined) this.x.prepare('UPDATE pjob SET upTexts = ? WHERE id = ?').run(JSON.stringify(clean(b.upTexts)), id);
     // v4.3.15: hàng ký gửi (thư mục SGC) – không gắn Notion, giá nhập trong app
-    if (b.kind !== undefined) this.x.prepare('UPDATE pjob SET kind = ? WHERE id = ?').run(b.kind === 'kygui' ? 'kygui' : '', id);
+    if (b.kind !== undefined) this.x.prepare('UPDATE pjob SET kind = ? WHERE id = ?').run(b.kind === 'kygui' ? 'kygui' : b.kind === 'tong' ? 'tong' : '', id);
     if (b.srcDir !== undefined) this.x.prepare('UPDATE pjob SET srcDir = ? WHERE id = ?').run(String(b.srcDir || '').slice(0, 300), id);
     if (b.kind === 'kygui' && b.priceUp) this.x.prepare('UPDATE pjob SET priceUp=? WHERE id=?').run(b.priceUp,id);
     if (b.kind === 'kygui' && b.price !== undefined) this.x.prepare('UPDATE pjob SET price = ? WHERE id = ?').run(Math.max(0, Math.round(Number(b.price) || 0)), id);
@@ -678,15 +688,15 @@ class PostStore {
         AND p.itemId != '' AND p.itemId = j.itemId
       ORDER BY p.firstAt LIMIT ?`).all(acc, now, now - 3 * H, limit);
   }
-  commentText(p, action, s, price) {
+  commentText(p, action, s, price, override = null) {
     const history = this.x.prepare(`SELECT text, t FROM (
       SELECT text, t FROM pact WHERE acc = ? AND kind = ? AND text != '' AND t >= ?
       UNION ALL SELECT firstText, postedAt FROM ppost WHERE acc = ? AND ? = 'first' AND firstText != '' AND postedAt >= ?
     ) ORDER BY t DESC LIMIT 60`).all(p.acc, action, Date.now() - 7 * DAY, p.acc, action, Date.now() - 7 * DAY);
     const samePost = action === 'reply' ? [] : this.x.prepare("SELECT text FROM pact WHERE postId = ? AND kind IN ('first','up')").all(p.id).map(r => r.text);
     if (action !== 'reply' && p.firstText) samePost.push(p.firstText);
-    let templates = s[action + 'Texts'];
-    if (action === 'first' || action === 'up') {   // v4.3.13: món có câu riêng thì dùng câu riêng
+    let templates = override || s[action + 'Texts'];
+    if (!override && (action === 'first' || action === 'up')) {   // v4.3.13: món có câu riêng thì dùng câu riêng
       let own = [];
       try { own = JSON.parse(this.x.prepare(`SELECT ${action}Texts v FROM pjob WHERE id = ?`).get(p.jobId)?.v || '[]'); } catch { }
       if (Array.isArray(own) && own.length) templates = own;
@@ -702,8 +712,13 @@ class PostStore {
         : x.prepare('SELECT replyAt FROM pcmt WHERE id = ?').get(targetId)?.replyAt;
       let row;
       if (action === 'first') row = x.prepare('UPDATE ppost SET firstDone = -1, firstText = ? WHERE id = ? AND firstDone = 0').run(text, p.id);
-      if (action === 'up') row = x.prepare('UPDATE ppost SET ups = ups + 1, nextUpAt = ? WHERE id = ? AND ups < upsMax AND nextUpAt <= ?')
-        .run(now + rnd(...this.settings().upGap) * H, p.id, now);
+      if (action === 'up') {
+        const slot = x.prepare('SELECT id FROM pup WHERE postId = ? AND doneAt = 0 AND at <= ? ORDER BY at LIMIT 1').get(p.id, now);
+        if (slot) { row = x.prepare('UPDATE pup SET doneAt = ? WHERE id = ? AND doneAt = 0').run(now, slot.id); if (row.changes) this.syncUp(p.id); }
+        else if (x.prepare('SELECT 1 FROM pup WHERE postId = ?').get(p.id)) row = { changes: 0 };
+        else row = x.prepare('UPDATE ppost SET ups = ups + 1, nextUpAt = ? WHERE id = ? AND ups < upsMax AND nextUpAt <= ?')
+          .run(now + rnd(...this.settings().upGap) * H, p.id, now);
+      }
       if (action === 'reply') row = x.prepare('UPDATE pcmt SET replied = -1, replyText = ?, replyAt = 0 WHERE id = ? AND postId = ? AND handled = 0 AND replied = 0 AND verified = 1 AND dismissedAt = 0')
         .run(text, targetId, p.id);
       const event = row.changes ? x.prepare('INSERT INTO pact (acc, kind, t, postId, text, scheduledAt) VALUES (?, ?, ?, ?, ?, ?)')
@@ -811,6 +826,13 @@ class PostStore {
     if (this._planCtx) return this._planCtx.lastInGroup.get(acc + '|' + gid) || 0;
     return this.statement('lastInGroup', `SELECT MAX(t) t FROM plog WHERE acc = ? AND gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(acc, gid).t || 0;
   }
+  /* v5.9.1: số bài đã gửi vào nhóm này trong ngày (giờ máy) của mốc `at`, mọi acc cộng lại; sim = bài đã xếp trên lịch chưa chạy */
+  groupDayCount(gid, at = Date.now(), sim = null) {
+    const d0 = new Date(at); d0.setHours(0, 0, 0, 0); const from = d0.getTime(), to = from + DAY;
+    let n = this.statement('groupDay', `SELECT COUNT(*) n FROM plog WHERE gid = ? AND t >= ? AND t < ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid, from, to).n;
+    for (const t of sim?.gd?.get(gid) || []) if (t >= from && t < to) n++;
+    return n;
+  }
   lastInGroupAny(gid) { return this.statement('lastInGroupAny', `SELECT MAX(t) t FROM plog WHERE gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid).t || 0; }
   /* v3.6: giá món (Notion) viết kiểu Long cho {giá} */
   priceOf(j) { return require('./match').priceLong(this.rawPrice(j)); }
@@ -828,10 +850,10 @@ class PostStore {
     return PriceSync.validPrice(price) || this.rawPrice(j);
   }
   upSnapshot(j) { return { dang:this.rawPrice(j), up:this.rawUpPrice(j) }; }
-  upComment(p,s) {
+  upComment(p,s,kind = 'up') {
     const snapshot = this.upSnapshot(this.job(p.jobId));
     const price = require('./match').priceLong(snapshot.up);
-    const text = this.commentText(p,'up',s,price);
+    const text = this.commentText(p,'up',s,price, kind === 'price' && price ? s.upPriceTexts : null);
     return {snapshot,price,text};
   }
   canSendUp(j,snapshot) {
@@ -839,7 +861,114 @@ class PostStore {
       !this.statement('priceCost','SELECT 1 FROM items WHERE cost=? AND cost>0 LIMIT 1').get(snapshot.up);
   }
   /* caption acc này đã điền giá lúc đăng; missing = có {giá} mà món chưa có giá */
-  captionFor(j, acc) { return PriceSync.fillPrice(j.captions[acc] || '', this.rawPrice(j)); }
+  captionFor(j, acc) {
+    const raw = j.kind === 'tong' ? this.fillDs(j.captions[acc] || '', j) : (j.captions[acc] || '');
+    return PriceSync.fillPrice(raw, this.rawPrice(j));
+  }
+  tongMix(now = Date.now()) {
+    const r = this.x.prepare(`SELECT SUM(j.kind = 'tong') tong, SUM(j.kind != 'tong') le FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.status = 'ok' AND p.link != '' AND p.postedAt > ?`).get(now - 7 * DAY);
+    return { tong: r.tong || 0, le: r.le || 0 };
+  }
+  /* ---------- v5.10.0: BÀI TỔNG – nhiều món một bài, ảnh ghép, {ds} = danh sách đánh số ---------- */
+  memberInfo(m) { const r = this.x.prepare('SELECT name, status, price FROM items WHERE id = ?').get(m.itemId); return r || { name: m.itemId, status: '', price: 0 }; }
+  dsLines(j, detail = false) {
+    return (j.members || []).map(m => { const it = this.memberInfo(m), price = PriceSync.validPrice(it.price);
+      return `${m.n}. ${it.name}${price ? ' · ' + (detail ? require('./match').priceLong(price) : PriceSync.priceMx(price)) : ''}`; }).join('\n');
+  }
+  fillDs(text, j) { return String(text).replace(/\{\s*ds\s+chi\s+tiết\s*\}/giu, () => this.dsLines(j, true)).replace(/\{\s*ds\s*\}/giu, () => this.dsLines(j, false)); }
+  soldMembers(j) {
+    return (j.members || []).filter(m => { const it = this.memberInfo(m); return it.status === 'Đã bán' || this.itemStockIssue(m.itemId); });
+  }
+  tongIssue(j) {
+    if (j.status === 'daban') return 'Món đã bán';
+    if (!j.active) return 'Món đang tắt đăng';
+    if (!(j.members || []).length) return 'Bài tổng chưa có món';
+    const bad = this.soldMembers(j)[0];
+    if (!bad) return '';
+    const why = this.itemStockIssue(bad.itemId), sold = this.memberInfo(bad).status === 'Đã bán' || /bán/i.test(why || '');
+    return `Món ${bad.n} (${this.memberInfo(bad).name}) ${sold ? 'đã bán' : String(why || 'không còn đăng được').toLowerCase()}. Sửa bài tổng trước khi đăng tiếp`;
+  }
+  /* các món (itemId) mà một bài đăng mang: bài lẻ = 1 món, bài tổng = các món trong members */
+  jobItems(j) { return j.kind === 'tong' ? (j.members || []).map(m => m.itemId) : (j.itemId ? [j.itemId] : []); }
+  /* bài tổng và bài lẻ của cùng một món không lên cùng nhóm trong cùng ngày */
+  tongClash(j, gid, at = Date.now(), sim = null) {
+    const mine = new Set(this.jobItems(j)); if (!mine.size) return false;
+    const d0 = new Date(at); d0.setHours(0, 0, 0, 0);
+    const jobs = this.x.prepare(`SELECT DISTINCT jobId FROM ppost WHERE gid = ? AND jobId != ? AND postedAt >= ? AND postedAt < ? AND status IN ('ok','cho_duyet','khong_ro')`).all(gid, j.id, d0.getTime(), d0.getTime() + DAY).map(r => r.jobId);
+    for (const id of [...jobs, ...(sim?.gj?.get(gid + '|' + dayKey(at)) || [])]) { const o = this.job(id); if (o && o.id !== j.id && this.jobItems(o).some(i => mine.has(i))) return true; }
+    return false;
+  }
+  collageFiles(members, root) {
+    const files = [], order = [];
+    for (const m of members) for (const rel of m.photos || []) {
+      const abs = path.resolve(root, ...String(rel).split('/'));
+      if (!abs.startsWith(path.resolve(root) + path.sep)) throw Object.assign(new Error('Ảnh nằm ngoài thư mục Drive'), { http: 400 });
+      if (!fs.existsSync(abs)) throw Object.assign(new Error('Không thấy ảnh: ' + rel), { http: 400 });
+      files.push(abs); order.push(m.n);
+    }
+    return { files, order };
+  }
+  collageSig(files, frames) {
+    const h = require('node:crypto').createHash('sha1'); h.update(String(frames));
+    for (const f of files) { let m = 0; try { m = fs.statSync(f).mtimeMs; } catch { } h.update(f + ':' + m); }
+    return h.digest('hex').slice(0, 16);
+  }
+  /* Lưu bài tổng: tạo/cập nhật job, đánh số lại món, ghép lại khung nếu ảnh/số khung đổi (so bằng sig) */
+  async saveTong(b, root) {
+    if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
+    const raw = Array.isArray(b.members) ? b.members : [];
+    if (!raw.length || raw.length > 24) throw Object.assign(new Error('Bài tổng cần 1–24 món'), { http: 400 });
+    const seen = new Set(), members = raw.map((m, i) => {
+      const itemId = String(m.itemId || '');
+      if (!this.x.prepare('SELECT 1 FROM items WHERE id = ?').get(itemId)) throw Object.assign(new Error('Món không có trong kho: ' + itemId), { http: 400 });
+      if (seen.has(itemId)) throw Object.assign(new Error('Một món chỉ được có 1 lần trong bài tổng'), { http: 400 });
+      seen.add(itemId);
+      const photos = (Array.isArray(m.photos) ? m.photos : []).map(String).filter(Boolean).slice(0, 4);
+      if (!photos.length) throw Object.assign(new Error(`Món ${i + 1} chưa chọn ảnh`), { http: 400 });
+      return { itemId, n: i + 1, photos };
+    });
+    const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
+    const { files, order } = this.collageFiles(members, root);
+    const id = this.saveJob({ ...b, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` });
+    this.x.prepare('UPDATE pjob SET members = ? WHERE id = ?').run(JSON.stringify(members), id);
+    await this.buildCollage(id, { files, order, frames, extra: b.extraPhotos, root });
+    return id;
+  }
+  async buildCollage(id, { files, order, frames, extra = [], root, force = false }) {
+    const { makeCollage } = require('./collage');
+    const j = this.job(id), dir = path.join(MEDIA_DIR, String(id));
+    const sig = this.collageSig([...files, ...(extra || []).map(r => path.resolve(root, ...String(r).split('/')))], frames) + ':' + (order || []).join(',');
+    const keepOk = j.collage?.sig === sig && (j.collage.files || []).every(f => fs.existsSync(path.join(dir, f))) && !force;
+    if (keepOk) return { rebuilt: false, files: j.collage.files };
+    const shots = await makeCollage(files, { frames, order, outDir: dir, prefix: 'tong-' + id });
+    for (const f of j.collage?.files || []) if (!shots.some(s => s.file === f)) try { fs.unlinkSync(path.join(dir, f)); } catch { }
+    const names = shots.map(s => s.file), imgs = [...names];
+    for (const rel of (extra || []).slice(0, Math.max(0, 10 - names.length))) {
+      const abs = path.resolve(root, ...String(rel).split('/'));
+      if (!abs.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(abs)) continue;
+      const fn = 'ct-' + path.basename(abs).replace(/[^\w.\-]/g, '_'); fs.copyFileSync(abs, path.join(dir, fn)); imgs.push(fn);
+    }
+    const wm = watermark.jobConfig(j.wm, imgs, true);
+    this.x.prepare('UPDATE pjob SET images = ?, wm = ?, collage = ?, updatedAt = ? WHERE id = ?')
+      .run(JSON.stringify(imgs), JSON.stringify(wm), JSON.stringify({ frames, files: names, builtAt: Date.now(), sig }), Date.now(), id);
+    return { rebuilt: true, files: names };
+  }
+  /* nút "Bỏ món đã bán và ghép lại": chỉ chạy khi Long bấm */
+  async rebuildTong(id, root) {
+    const j = this.job(id); if (!j || j.kind !== 'tong') throw Object.assign(new Error('Không phải bài tổng'), { http: 400 });
+    const sold = new Set(this.soldMembers(j).map(m => m.itemId));
+    const members = (j.members || []).filter(m => !sold.has(m.itemId)).map((m, i) => ({ ...m, n: i + 1 }));
+    if (!members.length) throw Object.assign(new Error('Tất cả món đã bán – xoá bài tổng thay vì ghép lại'), { http: 400 });
+    const { files, order } = this.collageFiles(members, root);
+    this.x.prepare('UPDATE pjob SET members = ? WHERE id = ?').run(JSON.stringify(members), id);
+    await this.buildCollage(id, { files, order, frames: j.collage?.frames || 1, root, force: true });
+    const now = Date.now();
+    // up có giá còn lại trên bài cũ: bỏ (tránh báo giá món đã bán)
+    this.x.prepare(`UPDATE pup SET doneAt = ?, skipNote = 'món đã bán' WHERE doneAt = 0 AND kind = 'price' AND postId IN (SELECT id FROM ppost WHERE jobId = ?)`).run(now, id);
+    for (const r of this.x.prepare('SELECT id FROM ppost WHERE jobId = ?').all(id)) this.syncUp(r.id);
+    this.x.prepare("UPDATE pjob SET active = 1, status = 'dang', note = '', updatedAt = ? WHERE id = ?").run(now, id);
+    return { removed: [...sold], left: members.length };
+  }
   /* v5.1.0: bài đang trên nhóm còn mang giá cũ (không sửa bài cũ trên Facebook, chỉ cảnh báo) */
   stalePricePosts(j, now = Date.now(), price = this.rawPrice(j)) {
     if (!price || j.status === 'daban') return { price, posts: [], change: null };
@@ -884,6 +1013,7 @@ class PostStore {
     if (!j) return 'Cấu hình đăng đã bị xóa';
     if (j.status === 'daban') return 'Món đã bán';
     if (!j.active) return 'Món đang tắt đăng';
+    if (j.kind === 'tong') return this.tongIssue(j);   // v5.10.0: bài tổng dừng khi có món đã bán / tắt
     if (j.kind === 'kygui') return '';   // v4.3.15: ký gửi không có trong Notion – chỉ dừng khi em bấm Đã bán / tắt
     if (!j.itemId) return allowUnlinked ? '' : 'Gắn món trong kho để chạy tự động';
     return this.planValue(this._planCtx?.stock, j.itemId, () => this.itemStockIssue(j.itemId));
@@ -916,6 +1046,85 @@ class PostStore {
       nextUpAt = CASE WHEN nextUpAt = 0 THEN ? ELSE nextUpAt END,
       firstAt = CASE WHEN firstAt = 0 AND firstDone = 0 AND ? THEN ? ELSE firstAt END WHERE id = ?`)
       .run(s.upOn && s.upCount[1] > 0 ? 1 : 0, Math.max(1, rint(s.upCount[0], s.upCount[1])), Math.max(now, p.postedAt + rnd(s.upDelay[0], s.upDelay[1]) * H), s.firstOn && fresh ? 1 : 0, now + rnd(5, 20) * 60e3, id);
+    try { this.planUps(id, s, now); } catch (e) { this.db.log?.('warn', 'Lịch up: ' + e.message); }
+  }
+  /* ---------- v5.9.2: LỊCH UP – mỗi bài N lần/ngày × M ngày, giờ ngẫu nhiên, ≥ 90 phút giữa 2 lần ---------- */
+  syncUp(postId) {
+    this.x.prepare(`UPDATE ppost SET ups = (SELECT COUNT(*) FROM pup WHERE postId = ? AND doneAt > 0), upsMax = (SELECT COUNT(*) FROM pup WHERE postId = ?),
+      nextUpAt = COALESCE((SELECT MIN(at) FROM pup WHERE postId = ? AND doneAt = 0), 0) WHERE id = ?`).run(postId, postId, postId, postId);
+  }
+  planUps(id, s = this.settings(), now = Date.now(), rng = Math.random) {
+    const x = this.x, p = x.prepare('SELECT * FROM ppost WHERE id = ?').get(id);
+    if (!p || p.status !== 'ok' || !p.link || !s.upOn || !(s.upPerDay > 0)) return 0;
+    if (x.prepare('SELECT 1 FROM pup WHERE postId = ?').get(id)) return 0;
+    const posted = p.postedAt || now, endAt = UP.endOf(posted, s.upDays), day0 = UP.startOfDay(now);
+    if (now >= endAt) return 0;
+    const firstPending = p.firstDone === 0 && p.firstAt > 0;
+    const acts = x.prepare("SELECT t FROM pact WHERE postId = ? AND kind IN ('first','up') ORDER BY t").all(id).map(r => r.t);
+    let used = acts.filter(t => t >= day0).length + (firstPending && UP.startOfDay(p.firstAt) === day0 ? 1 : 0);
+    let lastAt = firstPending ? p.firstAt : (acts.at(-1) || 0);
+    const total = s.upPerDay * s.upDays, ps = UP.priceSlots(id, total, s.upPricePct);
+    let n = acts.length + (firstPending ? 1 : 0);
+    const slots = [];
+    for (let guard = 0; guard < total + 5 && n < total; guard++) {
+      const t = UP.nextSlot({ now: Math.max(now, lastAt), window: s.upWin, perDay: s.upPerDay, used, lastAt, endAt, rng, minAfter: firstPending && !slots.length ? p.firstAt + 60 * UP.MIN : 0 });
+      if (!t) break;
+      n++; slots.push({ n, at: t, kind: ps.has(n) ? 'price' : 'up' });
+      used = slots.filter(q => UP.startOfDay(q.at) === UP.startOfDay(t)).length + (UP.startOfDay(t) === day0 ? (acts.filter(a => a >= day0).length + (firstPending && UP.startOfDay(p.firstAt) === day0 ? 1 : 0)) : 0);
+      lastAt = t; now = t;
+    }
+    x.exec('BEGIN');
+    try { for (const q of slots) x.prepare('INSERT INTO pup (postId, n, at, kind) VALUES (?, ?, ?, ?)').run(id, q.n, q.at, q.kind); this.syncUp(id); x.exec('COMMIT'); }
+    catch (e) { x.exec('ROLLBACK'); throw e; }
+    return slots.length;
+  }
+  /* bài còn trong 3 ngày mà chưa có lịch (bản cũ) → lập lịch cho phần thời gian còn lại */
+  migrateUps(s = this.settings(), now = Date.now()) {
+    if (!s.upOn || !(s.upPerDay > 0)) return 0;
+    let c = 0;
+    for (const r of this.x.prepare(`SELECT id FROM ppost WHERE status = 'ok' AND link != '' AND postedAt > ? AND NOT EXISTS (SELECT 1 FROM pup WHERE postId = ppost.id)`).all(UP.endOf(now, 1) - s.upDays * DAY)) c += this.planUps(r.id, s, now) ? 1 : 0;
+    return c;
+  }
+  dueSlot(postId, now = Date.now()) { return this.x.prepare('SELECT * FROM pup WHERE postId = ? AND doneAt = 0 AND at <= ? ORDER BY at LIMIT 1').get(postId, now); }
+  skipUp(postId, note, now = Date.now()) {
+    const slot = this.dueSlot(postId, now); if (!slot) return false;
+    this.x.prepare('UPDATE pup SET doneAt = ?, skipNote = ? WHERE id = ?').run(now, note, slot.id); this.syncUp(postId); return true;
+  }
+  deferUp(postId, ms, now = Date.now()) {
+    const slot = this.dueSlot(postId, now);
+    if (!slot) { this.x.prepare('UPDATE ppost SET nextUpAt = ? WHERE id = ? AND nextUpAt > 0 AND nextUpAt <= ?').run(now + ms, postId, now); return; }
+    this.x.prepare('UPDATE pup SET at = ? WHERE id = ?').run(now + ms, slot.id); this.syncUp(postId);
+  }
+  upBudget(acc, s = this.settings()) { return Math.round(this.limitFor(acc, s) * s.upShare * 2) - this.countToday(acc, 'up'); }
+  upPausedUntil(acc, s = this.settings()) { return Number(s.upPause[acc] || 0); }
+  setUpPause(acc, ms, now = Date.now()) { const s = this.settings(); this.db.saveSettings({ postUpPause: { ...s.upPause, [acc]: now + ms } }); }
+  /* up tới hạn của 1 acc: chọn những lần được gửi, ghi lý do cho những lần bỏ */
+  selectUps(acc, s = this.settings(), now = Date.now(), limit = 2) {
+    const x = this.x;
+    if (this.upPausedUntil(acc, s) > now) return [];
+    const rows = x.prepare(`SELECT p.*, u.at slotAt, u.kind slotKind FROM ppost p JOIN pjob j ON j.id = p.jobId
+      JOIN pup u ON u.id = (SELECT id FROM pup WHERE postId = p.id AND doneAt = 0 AND at <= ? ORDER BY at LIMIT 1)
+      WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ?`).all(now, acc, UP.endOf(now, 1) - s.upDays * DAY);
+    const due = [];
+    for (const p of rows) {
+      if (p.slotAt < now - 4 * H) { this.skipUp(p.id, 'lỡ giờ (app đang tắt)', now); continue; }
+      if (x.prepare('SELECT 1 FROM pcmt WHERE postId = ? AND seenAt >= ? LIMIT 1').get(p.id, now - 2 * H)) { this.skipUp(p.id, 'bài đang tự nổi', now); continue; }
+      const j = this.job(p.jobId);
+      due.push({ ...p, id: p.id, isPrice: p.slotKind === 'price' ? 1 : 0, dayNo: Math.floor((UP.startOfDay(now) - UP.startOfDay(p.postedAt)) / DAY), price: this.priceOf(j) || 0, nextUpAt: p.slotAt });
+    }
+    const left = Math.min(this.upBudget(acc, s), this.commentBudget(acc, s));
+    const keep = UP.pickOrder(due).reverse();   // thứ tự giữ lại: bài cũ / giá cao / up thường trước; up có giá bỏ đầu tiên
+    const allowed = Math.max(0, left);
+    for (const p of keep.slice(allowed)) this.skipUp(p.id, 'hết lượt hôm nay', now);
+    return keep.slice(0, Math.min(allowed, limit));
+  }
+  upToday(acc, now = Date.now()) {
+    const d0 = UP.startOfDay(now), x = this.x;
+    return {
+      done: this.countToday(acc, 'up'),
+      full: x.prepare("SELECT COUNT(*) n FROM pup u JOIN ppost p ON p.id = u.postId WHERE p.acc = ? AND u.doneAt >= ? AND u.skipNote = 'hết lượt hôm nay'").get(acc, d0).n,
+      hot: x.prepare("SELECT COUNT(*) n FROM pup u JOIN ppost p ON p.id = u.postId WHERE p.acc = ? AND u.doneAt >= ? AND u.skipNote = 'bài đang tự nổi'").get(acc, d0).n
+    };
   }
   beginPublication(j, g, acc, text) {
     const now = Date.now();
@@ -986,8 +1195,9 @@ class PostStore {
       attempted7: x.prepare("SELECT COUNT(*) n FROM pact WHERE kind = 'up' AND t > ?").get(now - 7 * DAY).n,
       firstDone7: x.prepare("SELECT COUNT(*) n FROM pact WHERE kind = 'first' AND facebookCommentId != '' AND t > ?").get(now - 7 * DAY).n,
       firstAttempted7: x.prepare("SELECT COUNT(*) n FROM pact WHERE kind = 'first' AND t > ?").get(now - 7 * DAY).n,
-      waiting: x.prepare("SELECT COUNT(*) n FROM ppost WHERE status = 'ok' AND link != '' AND ups < upsMax AND cmts = 0 AND postedAt > ?").get(now - 3 * DAY).n,
-      next: x.prepare("SELECT MIN(nextUpAt) t FROM ppost WHERE status = 'ok' AND link != '' AND ups < upsMax AND cmts = 0 AND postedAt > ? AND nextUpAt > 0").get(now - 3 * DAY).t || 0,
+      waiting: x.prepare("SELECT COUNT(*) n FROM ppost WHERE status = 'ok' AND link != '' AND ups < upsMax AND postedAt > ?").get(now - 3 * DAY).n,
+      next: x.prepare("SELECT MIN(nextUpAt) t FROM ppost WHERE status = 'ok' AND link != '' AND ups < upsMax AND postedAt > ? AND nextUpAt > 0").get(now - 3 * DAY).t || 0,
+      today: Object.fromEntries(['ba', 'gb', 'er'].concat(this.settings().accs.map(a => a.id)).filter((a, i, l) => l.indexOf(a) === i).map(a => [a, this.upToday(a, now)])),
       notes: x.prepare("SELECT title, groupName, upNote FROM ppost WHERE upNote != '' AND postedAt > ? ORDER BY postedAt DESC LIMIT 3").all(now - 3 * DAY)
     };
   }
@@ -1083,13 +1293,21 @@ class PostStore {
   }
   /* v4.3: lượt quá 14 ngày vẫn chưa rõ → Facebook không còn giữ trong "Nội dung của bạn" đủ lâu để đối soát → Không tìm thấy */
   expireReviews(now = Date.now()) {
-    const n = this.x.prepare(`UPDATE ppost SET status = 'het_han', nextReviewAt = 0, reason = 'Không rõ sau 14 ngày chưa xác minh được'
-      WHERE postedAt < ? AND (status IN ('cho_duyet', 'khong_ro', 'gui') OR (status = 'ok' AND COALESCE(link, '') = ''))`).run(now - 14 * DAY).changes;
+    // v5.9.1: thử đủ 3 lần mà sau 72 giờ vẫn chưa rõ, hoặc quá 7 ngày (đối soát nền chỉ kiểm 7 ngày) → hết hạn, thôi tính là cần đối soát
+    const open = `(status IN ('cho_duyet', 'khong_ro', 'gui') OR (status = 'ok' AND COALESCE(link, '') = ''))`;
+    const n = this.x.prepare(`UPDATE ppost SET status = 'het_han', nextReviewAt = 0, reason = CASE WHEN postedAt < ? THEN 'Không rõ sau 7 ngày chưa xác minh được' ELSE 'Đã đối soát 3 lần trong 72 giờ vẫn chưa rõ' END
+      WHERE ${open} AND (postedAt < ? OR (postedAt < ? AND reviewTries >= 3))`).run(now - 7 * DAY, now - 7 * DAY, now - 72 * H).changes;
     if (n) {
       this._ss = null;
-      this.db.log('info','Đối soát · Chuyển '+n+' lượt quá 14 ngày sang Không rõ. Giữ lịch sử gửi.');
+      this.db.log('info','Đối soát · Chuyển '+n+' lượt quá hạn sang Không rõ. Giữ lịch sử gửi.');
     }
     return n;
+  }
+  /* v5.9.1: đối soát nền – mỗi acc tối đa N lượt mỗi giờ (mặc định 6), ưu tiên lượt mới */
+  reviewBudget(acc, s = this.settings(), now = Date.now()) {
+    const cap = s.reviewPerHour;
+    const used = this.x.prepare('SELECT COUNT(*) n FROM ppost WHERE acc = ? AND reviewedAt >= ?').get(acc, now - H).n;
+    return Math.max(0, cap - used);
   }
   reviewGroups(days = 14) {
     return this.x.prepare(`SELECT acc, gid, COUNT(*) n FROM ppost WHERE postedAt > ? AND (status IN ('cho_duyet', 'khong_ro') OR (status = 'ok' AND COALESCE(link, '') = ''))
@@ -1102,7 +1320,7 @@ class PostStore {
   reviewDue(acc, now) {
     return this.x.prepare(`SELECT id FROM ppost WHERE acc = ? AND postedAt > ? AND nextReviewAt <= ?
       AND (status IN ('cho_duyet','khong_ro') OR (status = 'ok' AND link = ''))
-      ORDER BY nextReviewAt, postedAt LIMIT 1`).get(acc, now - 7 * DAY, now);
+      ORDER BY postedAt DESC LIMIT 1`).get(acc, now - 7 * DAY, now);
   }
   recordPublicationReview(p, result) {
     const current = this.x.prepare('SELECT * FROM ppost WHERE id = ?').get(p.id);
@@ -1209,6 +1427,8 @@ class PostStore {
       const last = this.lastPost(j.id, g.gid);
       if (last && now - last < this.repostGap(j, g.gid, last, s)) continue;
       if (now - this.lastInGroup(acc, g.gid) < s.gapHours * H) continue;   // acc vừa đăng món khác vào nhóm này
+      if (s.groupDayMax && this.groupDayCount(g.gid, now, sim) >= s.groupDayMax) continue;   // nhóm đã đủ bài trong ngày
+      if (this.tongClash(j, g.gid, now, sim)) continue;   // v5.10.0: bài tổng và bài lẻ cùng món không lên cùng nhóm trong ngày
       if (sim) {
         if (sim.omitted?.has(j.id + '|' + g.gid)) continue;
         if ((sim.jg.get(j.id + '|' + g.gid) || []).some(t => Math.abs(now - t) < s.repostMin * H)) continue;
@@ -1420,6 +1640,8 @@ class AccountRunner {
       const limit = st.sendLimitReason(acc);
       if (limit) return { status: 'dung', msg: limit };
       if (st.gstate(acc, g.gid)) return { status: 'bo', msg: 'Nhóm đang tạm nghỉ' };
+      if (s.groupDayMax && st.groupDayCount(g.gid, Date.now()) >= s.groupDayMax) return { status: 'bo', msg: `Nhóm đã đủ ${s.groupDayMax} bài hôm nay` };
+      if (st.tongClash(j, g.gid, Date.now())) return { status: 'bo', msg: 'Cùng món đã lên nhóm này hôm nay (bài tổng / bài lẻ)' };
       publicationId = st.beginPublication(current, g, acc, text);
       if (publicationId) return null;
       const changedLimit = st.sendLimitReason(acc);
@@ -1769,7 +1991,9 @@ class AccountRunner {
         AND p.postedAt > ? AND EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer = 1 AND c.verified = 1 AND c.dismissedAt = 0 AND c.handled = 0
           AND c.replied = 0 AND c.replyAt > 0 AND c.replyAt <= ?) LIMIT 3`).all(acc, now - 4 * DAY, now) : [];
     // 4) up tới hạn (chỉ bài chưa ai bình luận)
-    const ups = !firstOnly && s.upOn && inWin && budget > 0 ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.ups < p.upsMax AND p.nextUpAt <= ? AND p.cmts = 0 AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ? ORDER BY p.nextUpAt LIMIT 2`).all(acc, now, now - 3 * DAY) : [];
+    const upWinOk = (() => { const m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= s.upWin[0] && m <= s.upWin[1]; })();
+    const upsNew = !firstOnly && s.upOn && inWin && upWinOk && budget > 0 ? st.selectUps(acc, s, now, 2) : [];
+    const ups = [...upsNew, ...(!firstOnly && s.upOn && inWin && budget > 0 ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.ups < p.upsMax AND p.nextUpAt <= ? AND p.cmts = 0 AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ? AND NOT EXISTS (SELECT 1 FROM pup WHERE postId = p.id) ORDER BY p.nextUpAt LIMIT 2`).all(acc, now, now - 3 * DAY) : [])];
     if (!check.length && !replies.length && !ups.length && !firsts.length) return;
     await this.launch(); const page = this.page;
     for (const p of firsts) {
@@ -1806,7 +2030,7 @@ class AccountRunner {
         await this.saveRootDiagnostics(p, diagnostics);
         if (p.ups < p.upsMax && p.nextUpAt > 0 && p.nextUpAt <= Date.now()) {
           const why = 'Mở bài nhưng chưa nhận ra đúng khung bài trên trang – thử lại sau';
-          x.prepare('UPDATE ppost SET upNote = ?, nextUpAt = ? WHERE id = ?').run(why, Date.now() + rnd(40, 90) * 60e3, p.id);
+          x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(why, p.id); st.deferUp(p.id, rnd(40, 90) * 60e3);
           if (p.upNote !== why) this.log('info', `Up bỏ qua (${p.groupName || p.gid}): ${why}`);
         }
         continue;
@@ -1830,24 +2054,38 @@ class AccountRunner {
         const txt = st.commentText(pp, 'reply', s, price);
         if (txt) await this.sendPublicationComment(pp, 'reply', txt, price, { ...target, rowId: r.id });
       }
-      // up bài: chỉ khi chưa ai bình luận
+      // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
       if (s.upOn && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now()) {
-        // v4.3.1: không up được thì ghi rõ vì sao (trước đây im lặng → tưởng app không up)
-        const why = otherCount || pp.cmts ? 'Đã có người khác bình luận → không cần up' : unread ? 'Chưa đọc chắc được bình luận dưới bài – thử lại sau'
-          : st.commentBudget(acc, st.settings()) <= 0 ? 'Hết lượt bình luận / up hôm nay của acc' : '';
+        const slot = st.dueSlot(pp.id), planned = !!x.prepare('SELECT 1 FROM pup WHERE postId = ? LIMIT 1').get(pp.id);
+        const left = Math.min(planned ? st.upBudget(acc, st.settings()) : 1, st.commentBudget(acc, st.settings()));
+        const why = !planned && (otherCount || pp.cmts) ? 'Đã có người khác bình luận → không cần up' : unread ? 'Chưa đọc chắc được bình luận dưới bài – thử lại sau'
+          : left <= 0 ? 'Hết lượt bình luận / up hôm nay của acc' : planned && st.upPausedUntil(acc, st.settings()) > Date.now() ? 'Up của acc đang tạm nghỉ' : '';
         if (why) {
-          if (otherCount || pp.cmts) x.prepare('UPDATE ppost SET upsMax = ups, upNote = ? WHERE id = ?').run(why, pp.id);
-          else x.prepare('UPDATE ppost SET upNote = ?, nextUpAt = ? WHERE id = ?').run(why, Date.now() + rnd(40, 90) * 60e3, pp.id);
+          if (!planned && (otherCount || pp.cmts)) x.prepare('UPDATE ppost SET upsMax = ups, upNote = ? WHERE id = ?').run(why, pp.id);
+          else if (planned && left <= 0) { st.skipUp(pp.id, 'hết lượt hôm nay'); x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(why, pp.id); }
+          else { x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(why, pp.id); st.deferUp(pp.id, rnd(40, 90) * 60e3); }
           if (pp.upNote !== why) this.log('info', `Up bỏ qua "${pp.title || p.groupName || ''}" (${p.groupName || p.gid}): ${why}`);
+        } else if (planned && x.prepare(`SELECT 1 FROM pact a JOIN ppost q ON q.id = a.postId WHERE a.kind = 'up' AND q.gid = ? AND q.id != ? AND a.t > ? LIMIT 1`).get(pp.gid, pp.id, Date.now() - 10 * 60e3)) {
+          st.deferUp(pp.id, rnd(12, 25) * 60e3);   // không có 2 lần up trong cùng nhóm trong 10 phút
         } else {
-          const {snapshot,price:upPrice,text:txt} = st.upComment(pp,s);
+          const {snapshot,price:upPrice,text:txt} = st.upComment(pp, s, slot?.kind);
           if (txt) {
-            const sent = await this.sendPublicationComment(pp, 'up', txt, upPrice, null, snapshot);
+            // như người thật: lướt bài 2–6 giây rồi mới bình luận
+            await this.page.mouse.wheel(0, Math.round(rnd(150, 500))).catch(() => { });
+            await sleep(rnd(2, 6) * 1000);
+            let sent;
+            try { sent = await this.sendPublicationComment(pp, 'up', txt, upPrice, null, snapshot); }
+            catch (e) {
+              if (e.blocked) { st.setUpPause(acc, 24 * H); this.log('alert', `⏸ Facebook chặn bình luận (${e.message.slice(0, 80)}) → ngưng up của acc 24 giờ`); if (s.notify) toast('⏸ Up tạm dừng 24 giờ', 'Facebook báo bình luận quá nhanh / bị chặn. App ngưng up acc này, vẫn đăng bài bình thường.'); }
+              throw e;
+            }
             const note = !sent.attempted && !st.canSendUp(st.job(pp.jobId),snapshot)
               ? 'Giá vừa đổi hoặc không hợp lệ, kiểm tra lại ở lượt sau'
               : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
-            x.prepare('UPDATE ppost SET upNote = ?, nextUpAt = CASE WHEN ? THEN nextUpAt ELSE ? END WHERE id = ?')
-              .run(note, Number(sent.attempted), Date.now() + rnd(40, 90) * 60e3, pp.id);
+            this.upFails = sent.confirmed ? 0 : (this.upFails || 0) + 1;
+            if (this.upFails >= 3) { this.upFails = 0; st.setUpPause(acc, 6 * H); this.log('alert', '⏸ Up thất bại 3 lần liên tiếp → acc nghỉ up 6 giờ'); }
+            x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(note, pp.id);
+            if (!sent.attempted) st.deferUp(pp.id, rnd(40, 90) * 60e3);
           }
           else x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run('Không có câu up dùng được (kiểm tra câu up / chữ cấm)', pp.id);
         }
@@ -2251,7 +2489,9 @@ class PostEngine {
     return sim;
   }
   reservePlanSlot(sim, acc, task, at) {
-    for (const [map, key] of [[sim.jg, task.jobId + '|' + task.gid], [sim.g, acc + '|' + task.gid]]) {
+    sim.gd ||= new Map(); sim.gj ||= new Map();
+    { const k = task.gid + '|' + dayKey(at); if (!sim.gj.has(k)) sim.gj.set(k, []); sim.gj.get(k).push(task.jobId); }
+    for (const [map, key] of [[sim.jg, task.jobId + '|' + task.gid], [sim.g, acc + '|' + task.gid], [sim.gd, task.gid]]) {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(at);
     }
@@ -2604,7 +2844,7 @@ class PostEngine {
         r.enqueue({ kind: 'maint', id: 0, firstOnly: true });
       }
       if (!r.busy && !r.queue.length && time >= r.nextReview && m >= s.win[0] && m <= s.win[1] && !r.paused()) {
-        const due = st.reviewDue(a.id, time);
+        const due = st.reviewBudget(a.id, s, time) > 0 ? st.reviewDue(a.id, time) : null;
         if (due) r.enqueue({ kind: 'review', id: due.id });
       }
       // Chrome rảnh lâu → đóng cho nhẹ máy
@@ -2877,7 +3117,7 @@ class PostEngine {
     const st = this.store, s = st.settings(), day = dayKey(Date.now());
     return { on: s.on, accs: s.accs.map(a => { const r = this.runners[a.id]; const c = st.capFor(a.id, s);
       return { ...a, browser: !!(r && r.ctx), shown: !!(r && r.ctx && r.winShown), busy: !!(r && r.busy), phase: r ? r.phase : 'Rảnh', cur: r && r.cur, queue: r ? r.queue.filter(q => q.kind !== 'maint').length : 0,
-        today: st.doneToday(a.id), ups: st.countToday(a.id, 'up'), replies: st.countToday(a.id, 'reply'), cap: st.limitFor(a.id, s), target: st.targetOf(a.id, s), capBase: c.base, pausedUntil: Number(s.pausedUntil[a.id] || 0),
+        today: st.doneToday(a.id), ups: st.countToday(a.id, 'up'), upPausedUntil: st.upPausedUntil(a.id, s), replies: st.countToday(a.id, 'reply'), cap: st.limitFor(a.id, s), target: st.targetOf(a.id, s), capBase: c.base, pausedUntil: Number(s.pausedUntil[a.id] || 0),
         plan: st.x.prepare(`SELECT id, at, size, status, done, msg FROM pplan WHERE acc = ? AND day = ? AND hiddenAt = 0 ORDER BY at`).all(a.id, day) }; }) };
   }
 }

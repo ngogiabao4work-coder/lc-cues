@@ -65,6 +65,9 @@
       <div><h3>Theo giờ gửi</h3>${reportBreakdown(r.byHour, a => String(a.hour).padStart(2,'0') + ':00')}</div></div>
       ${r.byJob.length ? `<h3>Theo món và tài khoản</h3>${reportBreakdown(r.byJob, a => (a.title || 'Món #' + a.jobId) + ' · ' + a.accName)}` : ''}
       ${r.beforeSend.length ? `<h3>Lượt dừng trước khi gửi</h3><ul>${r.beforeSend.map(f => `<li>${esc(reason(f.msg))} · ${f.n}</li>`).join('')}</ul>` : ''}`;
+    const whyRows = (r.uncertainWhy || []).map(w => `<li>${esc(w.accName)}: ${esc(reason(w.why))} · <b>${w.n}</b></li>`).join('');
+    const weak = (r.weakGroups || []).map(g => `<li>${esc(g.name || g.gid)}: ${g.unclear}/${g.attempts} lượt chưa rõ (${rate(g.unclear, g.attempts)})</li>`).join('');
+    el('po_reportWhy').innerHTML = whyRows || weak ? `<details class="po-report-section"><summary>Vì sao có lượt chưa rõ</summary>${whyRows ? `<ul>${whyRows}</ul>` : ''}${weak ? `<h3>Nhóm hay không rõ (trên 30%)</h3><ul>${weak}</ul>` : ''}</details>` : '';
     const commentCounts = r.commentTotals || {};
     const totals = Object.entries({first:'Bình luận đầu', up:'Up bài', reply:'Trả lời khách'}).map(([kind, label]) => {
       const count = commentCounts[kind] || { attempted: 0, published: 0 };
@@ -224,6 +227,7 @@
   }
 
   function revealReportTarget(target, focus = target) {
+    const list = el('po_reportList'); if (list && list.contains(target)) list.open = true;
     target.scrollIntoView({ block: 'start' });
     focus.focus({ preventScroll: true });
   }

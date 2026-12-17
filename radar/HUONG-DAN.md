@@ -1,5 +1,36 @@
 # LC Radar – Hướng dẫn
 
+## v5.10.0 – Bài tổng + ghép ảnh
+
+- Tab mới **Đăng bài → 🧩 Bài tổng**. Bấm Tạo bài tổng: chọn món (thứ tự = số trên ảnh), tick ảnh từng món (tối đa 4 ảnh/món), chọn số khung 1–4, bấm Xem trước, viết caption cho từng acc, chọn danh sách nhóm. App không tự gộp món.
+- Ảnh ghép: chia đều ảnh vào các khung theo thứ tự (10 ảnh/3 khung = 4+3+3), mỗi khung JPEG 1080×1350, giữ nguyên tỉ lệ từng ảnh (không cắt, quá cao thì co khung và chừa viền), có số tròn ở góc mỗi ô. Một món 2 ảnh thì cả 2 ảnh cùng số.
+- Caption có ô `{ds}`: danh sách "1. tên · giá mx" theo thứ tự số; `{ds chi tiết}` dùng giá đăng. Có nút "Chèn danh sách {ds}".
+- Logo gắn lúc đăng theo cài đặt logo của bài, nên áp lên cả khung ghép như ảnh lẻ.
+- Có món đã bán / tắt / xoá khỏi kho: bài tổng tự tạm dừng, báo "Món 2 (…) đã bán. Sửa bài tổng trước khi đăng tiếp". Bấm **Bỏ món đã bán và ghép lại** để đánh số lại, ghép lại ảnh và bật lại; các lần up có giá còn lại của bài cũ bị bỏ.
+- Sửa bài: chỉ ghép lại khi món, ảnh nguồn (đổi ngày giờ file) hoặc số khung đổi.
+- Bài tổng dùng chung máy xếp lịch, giới hạn bài/nhóm/ngày và lịch up. Bài tổng và bài lẻ cùng một món không lên cùng nhóm trong cùng ngày. Bài tổng chưa có bình luận đầu tự động (bình luận đầu gắn với một món).
+- Tab Bài tổng hiện "bài tổng / bài lẻ tuần này" để em theo dõi, app không ép tỉ lệ.
+
+## v5.9.2 – Up bài theo lịch
+
+- Mỗi bài có lịch up riêng: mặc định 5 lần/ngày trong 3 ngày đầu, giờ ngẫu nhiên trong 7:00–23:00, hai lần cách nhau ít nhất 90 phút. Bình luận đầu tính là lần up đầu của ngày 1.
+- 20% lần up là up có giá (dùng Giá up của món, không có thì Giá đăng), câu lấy từ ô "Câu up có giá"; không bao giờ có hai lần up giá liền nhau.
+- Bài có người khác bình luận trong 2 giờ qua: bỏ riêng lần up đó, các lần sau vẫn giữ. Trước đây có người bình luận là ngưng up hẳn.
+- Hết lượt trong ngày: bỏ up có giá trước, rồi bài mới, rồi món giá cao; lần bỏ ghi "hết lượt hôm nay" và không dồn sang hôm sau. App tắt lâu quá 4 giờ thì lần lỡ giờ cũng bỏ, không up dồn.
+- Facebook báo bình luận quá nhanh / chặn: acc đó nghỉ up 24 giờ. Up thất bại 3 lần liền: nghỉ up 6 giờ. Điều khiển hiện "Up hôm nay" từng acc.
+- Bài đang chạy dở khi nâng cấp được lập lịch cho phần thời gian còn lại trong 3 ngày.
+- Chưa làm: thích bình luận người khác, trả lời bình luận có sẵn khi up (cần thử riêng cho an toàn).
+
+## v5.9.1 – Đăng bài gọn hơn
+
+- **Chờ lên bài** chỉ còn món còn hàng mà chưa có bài nào đang bật. Món đã lên bài xem ở **Bài đăng**. Các nhãn Đã lên, Đã ẩn, Lâu chưa đăng đã bỏ. Món từng đăng rồi tắt bài tự quay lại, kèm dòng "đã đăng N lượt".
+- Nút **Ẩn** đổi thành **Để sau**, chọn lý do: Giá thấp, Chờ chụp lại hoặc Chờ ghép bộ. Món Để sau nằm ở nhãn riêng, bấm **Đưa lại** để về Cần lên bài. Món đã ẩn trước đây chuyển thành Để sau (Chờ chụp lại), trừ món đang có bài chạy.
+- Đã bỏ nút **Đổi thư mục** trên thẻ món. **Chọn thư mục** vẫn còn cho món chưa có thư mục.
+- **Ký gửi** có nút **Xoá**: ngừng đăng, xoá ảnh tạm và xoá thư mục trên Drive (Google Drive đưa vào Thùng rác, khôi phục trong 30 ngày). Chỉ xoá trong thư mục SGC, lịch sử đăng vẫn giữ trong Báo cáo.
+- **Cài đặt đăng bài**: mỗi nhóm nhận tối đa **3 bài mỗi ngày** (cả 3 acc cộng lại, chỉnh 1 đến 10). Nhóm đã đủ thì bỏ qua trong ngày, không tính là lỗi.
+- **Báo cáo**: danh sách từng lượt gửi gập sẵn, mở bằng **Xem từng lượt gửi** hoặc bấm ô **Cần đối soát**. Thêm mục **Vì sao có lượt chưa rõ** và cờ cho nhóm có hơn 30% lượt chưa rõ.
+- **Đối soát tự động** mỗi acc tối đa 6 lượt mỗi giờ (chỉnh trong Cài đặt), ưu tiên lượt mới. Lượt thử đủ 3 lần sau 72 giờ vẫn chưa rõ, hoặc quá 7 ngày, chuyển sang **Không rõ** và thôi tính là cần đối soát. Nút **Đối soát hết ngay** vẫn dùng như trước.
+
 ## v5.9.0 – Đăng bài → Giá
 
 - Gõ **7m5**, **900k** hoặc **1tr2**. Chọn **Lưu** từng dòng hoặc **Lưu tất cả**. Bấm tên món để xem 5 lần đổi gần nhất. Khung Giá trong **Sửa bài** và **Quản trị web → Sản phẩm** có nút lưu riêng.

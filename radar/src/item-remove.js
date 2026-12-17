@@ -283,9 +283,9 @@ class ItemRemover {
     if (want('post')) step('post', complete ? 'Ghi thông tin bổ sung' : sold ? 'Khóa tồn và ngừng đăng' : 'Ngừng đăng món', () => {
       const jobs = st.jobs().filter(j => j.itemId === itemId && !j.archivedAt);
       const hide = () => {
-        const hidden = new Set(s.postWaitHide || []);
-        hidden.add(itemId);
-        this.db.saveSettings({ postWaitHide: [...hidden] });
+        const later = { ...(this.db.getSettings().postWaitLater || {}) };
+        later[itemId] = { reason: 'Đã xử lý', at: Date.now(), auto: true };   // v5.7: ẩn tạm tới khi Notion đồng bộ
+        this.db.saveSettings({ postWaitLater: later });
       };
       if (sold) {
         const x = this.db.db, now = Date.now();

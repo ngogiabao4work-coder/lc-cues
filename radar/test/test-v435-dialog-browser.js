@@ -38,7 +38,7 @@ before(async () => {
   db.upsertItems(stockRows, { replace:true });
   db.saveSettings({ driveRoot: root, notionToken: 'secret_fixture', notionDb: '1'.repeat(32), notionSource: INVENTORY,
     notionSyncedKey: '1'.repeat(32) + ':' + INVENTORY, notionSyncedSource: INVENTORY,
-    notionSyncAt: Date.now(), postAuto: false, commentBg: false, autoStart: false, aiKey: '', postWaitHide:[other.id] });
+    notionSyncAt: Date.now(), postAuto: false, commentBg: false, autoStart: false, aiKey: '', postWaitLater:{[other.id]:{reason:'Chờ chụp lại',at:Date.now()}} });
   drive.sync();
   drive.setLink(ITEM, folder);
   st.saveJob({ title: stock.name, itemId: ITEM, acc: 'ba', active: true, captions: { ba: 'Ngọn thử' } });

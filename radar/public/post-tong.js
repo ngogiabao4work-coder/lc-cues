@@ -1,0 +1,127 @@
+/* v5.10.0 – Đăng bài → 🧩 Bài tổng: nhiều món một bài, ảnh ghép giữ tỉ lệ, {ds} = danh sách đánh số.
+   Long tự chọn món; app không tự gộp. Bài lẻ vẫn ở "Bài đăng". */
+(() => {
+  let S = null;   // trạng thái hộp thoại
+  const accName = id => (PO.settings.accs.find(a => a.id === id) || {}).name || id || '—';
+  const photoUrl = (dir, f) => `/drive-photo?dir=${encodeURIComponent(dir)}&f=${encodeURIComponent(f)}`;
+  const jobsTong = () => (PO?.jobs || []).filter(j => j.kind === 'tong');
+
+  function list() {
+    const rows = jobsTong(), box = $('#pt_list'); if (!box) return;
+    const mix = PO.mixInfo;
+    $('#pt_mix').textContent = mix ? `Tuần này: ${mix.tong} bài tổng · ${mix.le} bài lẻ` : '';
+    if (!rows.length) { box.innerHTML = '<p class="mut">Chưa có bài tổng. Bấm Tạo bài tổng, chọn các món muốn gộp chung một bài.</p>'; return; }
+    box.innerHTML = `<table><thead><tr><th>Ảnh</th><th>Bài</th><th>Món</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${rows.map(j => {
+      const sold = j.manualIssue && /đã bán/i.test(j.manualIssue) && j.members?.length;
+      const total = j.members?.length || 0, alive = total - (sold ? 1 : 0);
+      const cover = j.images?.[0] ? `/media/${j.id}/${encodeURIComponent(j.images[0])}` : '';
+      const state = sold ? poTag('Tạm dừng', 'ban') : j.active ? poTag('Đang chạy', 'mua') : poTag('Đang tắt', 'khac');
+      return `<tr><td>${cover ? `<img src="${esc(cover)}" alt="" style="width:56px;height:70px;object-fit:cover;border-radius:6px">` : ''}</td>
+        <td><b>${esc(j.title)}</b><div class="mut" style="font-size:var(--fs-sm)">${esc(accName(j.acc))} · ${j.collage?.frames || 1} khung · đăng ${j.posts || 0} lượt · ${j.buyers || 0} bình luận</div></td>
+        <td>${alive}/${total}</td>
+        <td>${state}${j.manualIssue && !j.active ? '' : j.manualIssue ? `<div class="warnline" style="font-size:var(--fs-sm)">${esc(j.manualIssue)}</div>` : ''}</td>
+        <td class="row" style="gap:var(--s-6px);flex-wrap:wrap"><button class="btn" data-pt-edit="${j.id}">Sửa</button>
+          ${sold ? `<button class="btn pri" data-pt-rebuild="${j.id}">Bỏ món đã bán và ghép lại</button>` : `<button class="btn" data-pt-on="${j.id}" data-v="${j.active ? 0 : 1}">${j.active ? 'Tắt' : 'Bật'}</button>`}
+          <button class="btn" data-pt-del="${j.id}" data-confirm="Xoá bài tổng này? Ảnh ghép của bài cũng bị xoá.">Xoá</button></td></tr>`; }).join('')}</tbody></table>`;
+  }
+
+  /* ---------- hộp thoại tạo / sửa ---------- */
+  function open(job) {
+    const members = (job?.members || []).map(m => ({ itemId: m.itemId, photos: m.photos.slice() }));
+    S = { id: job?.id || 0, title: job?.title || '', acc: job?.acc || PO.settings.accs[0]?.id, frames: job?.collage?.frames || 1, members, caps: { ...(job?.captions || {}) },
+      lists: (job?.lists || []).slice(), photosOf: {}, find: '', preview: null };
+    let dlg = $('#pt_dlg');
+    if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'pt_dlg'; dlg.style.cssText = 'max-width:min(1100px,96vw);width:100%;padding:var(--s3)'; document.body.append(dlg); }
+    draw(); dlg.showModal();
+    for (const m of S.members) loadPhotos(m.itemId);
+  }
+  async function loadPhotos(itemId) {
+    if (S.photosOf[itemId]) return;
+    try { S.photosOf[itemId] = await api('/api/post/drive-photos?itemId=' + encodeURIComponent(itemId), 'GET', null, true); } catch { S.photosOf[itemId] = { photos: [], state: 'error' }; }
+    drawMembers();
+  }
+  const nameOf = id => PO.items.find(i => i.id === id)?.name || id;
+  function pickList() {
+    const q = S.find.trim().toLowerCase(), chosen = new Set(S.members.map(m => m.itemId));
+    return PO.items.filter(i => !chosen.has(i.id) && (!q || String(i.name).toLowerCase().includes(q))).slice(0, 60)
+      .map(i => `<button type="button" class="btn" data-pt-add="${esc(i.id)}" style="justify-content:space-between;width:100%;text-align:left">${esc(i.name)}<span class="mut">${i.price ? esc(String(i.price)) : ''}</span></button>`).join('') || '<p class="mut">Không có món phù hợp.</p>';
+  }
+  function drawMembers() {
+    const box = $('#pt_members'); if (!box) return;
+    box.innerHTML = S.members.map((m, i) => {
+      const info = S.photosOf[m.itemId], dir = info?.dir || '';
+      const thumbs = info?.photos?.length ? info.photos.map(f => { const rel = dir + '/' + f, on = m.photos.includes(rel);
+        return `<label style="position:relative;cursor:pointer"><input type="checkbox" data-pt-photo="${i}" value="${esc(rel)}" ${on ? 'checked' : ''} style="position:absolute;left:4px;top:4px;z-index:1"><img src="${esc(photoUrl(dir, f))}" alt="" loading="lazy" style="width:72px;height:90px;object-fit:cover;border-radius:6px;opacity:${on ? 1 : 0.45}"></label>`; }).join('')
+        : `<span class="mut">${info ? 'Món này chưa có ảnh trong Drive' : 'Đang đọc ảnh…'}</span>`;
+      return `<div class="stat" style="margin-bottom:var(--s1)"><div class="row" style="justify-content:space-between;gap:var(--s1)"><b>${i + 1}. ${esc(nameOf(m.itemId))}</b>
+        <span class="row" style="gap:4px"><button type="button" class="btn" data-pt-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Lên">▲</button><button type="button" class="btn" data-pt-mv="${i}" data-d="1" ${i < S.members.length - 1 ? '' : 'disabled'} aria-label="Xuống">▼</button><button type="button" class="btn" data-pt-rm="${i}">Bỏ</button></span></div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${thumbs}</div></div>`; }).join('') || '<p class="mut">Chọn món ở cột bên trái. Thứ tự món = số trên ảnh ghép.</p>';
+  }
+  function draw() {
+    const dlg = $('#pt_dlg'), accs = PO.settings.accs;
+    dlg.innerHTML = `<form method="dialog" id="pt_form" style="display:flex;flex-direction:column;gap:var(--s2)">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">${S.id ? 'Sửa bài tổng' : 'Tạo bài tổng'}</h3><button type="button" class="btn" data-pt-close>Đóng</button></div>
+      <div class="row" style="gap:var(--s2);flex-wrap:wrap"><label class="f" style="flex:1;min-width:220px"><span>Tên bài (chỉ để em dễ nhận)</span><input id="pt_title" value="${esc(S.title)}" placeholder="Ví dụ: Ngọn mộc dưới 3 triệu"></label>
+        <label class="f"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+        <label class="f"><span>Số khung ảnh ghép</span><select id="pt_frames">${[1, 2, 3, 4].map(n => `<option ${n === S.frames ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+      <div style="display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:var(--s2)">
+        <div><b>1. Chọn món</b><input type="search" id="pt_find" placeholder="Tìm món còn hàng" value="${esc(S.find)}" style="width:100%;margin:6px 0"><div id="pt_pick" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:4px">${pickList()}</div></div>
+        <div><b>2. Chọn ảnh cho từng món</b> <span class="mut">(mặc định ảnh đầu, tick thêm tối đa 4)</span><div id="pt_members" style="max-height:340px;overflow:auto;margin-top:6px"></div></div></div>
+      <div><b>3. Ghép ảnh</b> <button type="button" class="btn" data-pt-prev>Xem trước</button> <span class="mut" id="pt_prevmsg">Ảnh giữ nguyên tỉ lệ, không cắt. Logo gắn lúc đăng theo cài đặt logo của bài.</span>
+        <div id="pt_prev" class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px"></div></div>
+      <div><b>4. Caption từng tài khoản</b> <button type="button" class="btn" data-pt-ds>Chèn danh sách {ds}</button> <span class="mut">{ds} = “1. tên · giá mx” theo thứ tự số; {ds chi tiết} dùng giá đăng.</span>
+        ${accs.map(a => `<label class="f" style="margin-top:6px"><span>${esc(a.name)}</span><textarea data-pt-cap="${esc(a.id)}" style="min-height:90px;font-family:inherit">${esc(S.caps[a.id] || '')}</textarea></label>`).join('')}</div>
+      <div><b>Nhóm đăng</b> <span class="mut">(lịch và giờ do app xếp tự động, chung giới hạn bài/nhóm/ngày)</span><div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px">${(PO.lists || []).map(l => `<label><input type="checkbox" data-pt-list="${esc(String(l.id))}" ${S.lists.includes(l.id) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('') || '<span class="mut">Chưa có danh sách nhóm.</span>'}</div></div>
+      <div class="row" style="justify-content:flex-end;gap:var(--s1)"><span class="mut" id="pt_msg" role="status"></span><button type="button" class="btn pri" data-pt-save>Lưu bài tổng</button></div></form>`;
+    drawMembers();
+  }
+  function readForm() {
+    S.title = $('#pt_title').value; S.acc = $('#pt_acc').value; S.frames = +$('#pt_frames').value || 1;
+    for (const t of $$('#pt_dlg [data-pt-cap]')) S.caps[t.dataset.ptCap] = t.value;
+    S.lists = $$('#pt_dlg [data-pt-list]').filter(c => c.checked).map(c => isNaN(c.dataset.ptList) ? c.dataset.ptList : Number(c.dataset.ptList));
+  }
+  async function preview() {
+    readForm();
+    const members = S.members.map(m => ({ itemId: m.itemId, photos: m.photos }));
+    if (!members.length || members.some(m => !m.photos.length)) { $('#pt_prevmsg').textContent = 'Mỗi món cần ít nhất 1 ảnh để xem trước.'; return; }
+    $('#pt_prevmsg').textContent = 'Đang ghép…';
+    try {
+      const r = await api('/api/post/collage/preview', 'POST', { members, frames: S.frames });
+      $('#pt_prev').innerHTML = r.frames.map(f => `<img src="${f.image}" alt="Khung ghép" style="height:300px;border-radius:8px;border:1px solid var(--line)">`).join('');
+      $('#pt_prevmsg').textContent = `${r.frames.length} khung 1080×1350.`;
+    } catch (e) { $('#pt_prevmsg').textContent = e.message; }
+  }
+  async function save() {
+    readForm();
+    const members = S.members.map(m => ({ itemId: m.itemId, photos: m.photos }));
+    if (!members.length) { $('#pt_msg').textContent = 'Chọn ít nhất 1 món.'; return; }
+    if (members.some(m => !m.photos.length)) { $('#pt_msg').textContent = 'Mỗi món cần ít nhất 1 ảnh.'; return; }
+    $('#pt_msg').textContent = 'Đang ghép và lưu…';
+    try {
+      await api('/api/post/job', 'POST', { id: S.id || undefined, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members, frames: S.frames, timeMode: 'auto', groupMode: 'list', active: true });
+      $('#pt_dlg').close(); flash('Đã lưu bài tổng'); await loadPost(); list();
+    } catch (e) { $('#pt_msg').textContent = e.message; }
+  }
+
+  document.addEventListener('click', async ev => {
+    const t = ev.target.closest('button,input'); if (!t) return;
+    const d = t.dataset;
+    if (d.ptNew !== undefined) return open(null);
+    if (d.ptEdit) return open(PO.jobs.find(j => j.id === +d.ptEdit));
+    if (d.ptClose !== undefined) return $('#pt_dlg').close();
+    if (d.ptAdd) { readForm(); S.members.push({ itemId: d.ptAdd, photos: [] }); S.find = $('#pt_find').value; draw(); $('#pt_pick').innerHTML = pickList(); await loadPhotos(d.ptAdd); const m = S.members.at(-1), info = S.photosOf[m.itemId]; if (info?.photos?.length && !m.photos.length) m.photos.push(info.dir + '/' + info.photos[0]); drawMembers(); return; }
+    if (d.ptRm !== undefined) { S.members.splice(+d.ptRm, 1); drawMembers(); $('#pt_pick').innerHTML = pickList(); return; }
+    if (d.ptMv !== undefined) { const i = +d.ptMv, k = i + +d.d; [S.members[i], S.members[k]] = [S.members[k], S.members[i]]; drawMembers(); return; }
+    if (d.ptPhoto !== undefined) { const m = S.members[+d.ptPhoto], rel = t.value; if (t.checked) { if (m.photos.length >= 4) { t.checked = false; return; } m.photos.push(rel); } else m.photos = m.photos.filter(p => p !== rel); drawMembers(); return; }
+    if (d.ptPrev !== undefined) return preview();
+    if (d.ptSave !== undefined) return save();
+    if (d.ptDs !== undefined) { const ta = $$('#pt_dlg [data-pt-cap]')[0]; if (ta) { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + '{ds}'; ta.focus(); } return; }
+    if (d.ptOn) { await api('/api/post/job/active', 'POST', { id: +d.ptOn, on: d.v === '1' }); await loadPost(); list(); return; }
+    if (d.ptDel) { if (!confirm(t.dataset.confirm)) return; await api('/api/post/job/del', 'POST', { id: +d.ptDel }); await loadPost(); list(); return; }
+    if (d.ptRebuild) { if (!confirm('Bỏ món đã bán khỏi bài tổng, đánh số lại, ghép ảnh lại rồi bật đăng lại?')) return; try { const r = await api('/api/post/job/rebuild', 'POST', { id: +d.ptRebuild }); flash(`Đã ghép lại, còn ${r.left} món`); } catch (e) { flash(e.message); } await loadPost(); list(); }
+  });
+  document.addEventListener('input', ev => { if (ev.target.id === 'pt_find' && S) { S.find = ev.target.value; $('#pt_pick').innerHTML = pickList(); } });
+
+  window.ptLoad = () => list();
+  window.ptList = list;
+})();
