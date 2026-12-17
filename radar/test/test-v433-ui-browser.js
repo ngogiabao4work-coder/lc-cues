@@ -20,7 +20,10 @@ let child, base, browser;
 test.before(async () => {
   const db = new DB(), store = new PostStore(db);
   db.saveSettings({postAuto:false,commentBg:false,notionToken:'',aiKey:'',driveRoot:''});
-  db.upsertItems([{id:'ui-stock',name:'Món thử lịch',status:'Còn hàng',price:2000000}],{replace:true});
+  db.upsertItems([
+    {id:'ui-stock',name:'Món thử lịch',status:'Còn hàng',price:2000000},
+    {id:'ui-wait',name:'Món thử chưa có bài',status:'Còn hàng',price:1500000}
+  ],{replace:true});
   const job = store.saveJob({title:'Món thử lịch',itemId:'ui-stock',acc:'ba',captions:{ba:'Bán món thử lịch'},timeMode:'manual',days:[0,1,2,3,4,5,6],times:['18:30']});
   const at = Date.now()-2*60e3;
   db.db.prepare("INSERT INTO prun(jobId,acc,slot,kind,status,createdAt,startedAt,endedAt) VALUES(?,'ba',?,'ngay','xong',?,?,?)").run(job,dayKey(at)+' 18:30',at,at,at+5000);
@@ -578,3 +581,47 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
     assert.deepEqual(writes,[]);
   });
 }
+
+test('màu lịch bám theo loại món ở cả hai giao diện, phiên tự xếp có viền riêng',async t=>{
+  const page=await pageFor(t,{viewport:{width:1450,height:930}});
+  const titles=['Ngọn Revo','Chuôi Peri','Cơ nguyên cây','Phá nhảy','Bao cơ','Phụ kiện'];
+  await page.route('**/api/post/calendar?*', async route=>{
+    const response=await route.fetch(), data=await response.json();
+    if(!data.same){
+      data.events=Array.from({length:21},(_,i)=>{
+        const day=i%7, slot=Math.floor(i/7);
+        const d=new Date(data.from); d.setDate(d.getDate()+day);d.setHours(9+slot*2,day%2*25,0,0);
+        const start=d.getTime(),title=titles[i%titles.length],auto=i%3===1;
+        return {key:'test'+i,type:auto?'phien':'lich',title,acc:'ba',start,end:start+75*60000,
+          n:3,done:0,status:'cho',titles:[title],tasks:[],
+          run:start<Date.now()?{status:'xong',ok:3,pending:0,uncertain:0,fail:0}:null};
+      });
+    }
+    await route.fulfill({response,json:data});
+  });
+  await page.goto(base+'/#post/cal');
+  const events=page.locator('#pc_grid .pc-ev');
+  await events.first().waitFor({timeout:6500});
+  await page.locator('#pc_scroller').evaluate(el=>{el.scrollTop=70;});
+  for (const theme of ['light','dark']) {
+    await page.evaluate(theme=>appTheme.set(theme),theme);
+    await page.waitForTimeout(250);
+    const sample=await events.evaluateAll(nodes=>nodes.map(el=>{
+      const css=getComputedStyle(el);
+      const ctx=document.createElement('canvas').getContext('2d');
+      function luminance(color){
+        ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+        const [r,g,b]=ctx.getImageData(0,0,1,1).data.slice(0,3).reduce((a,c)=>{
+          const f=c/255;a.push(f<=0.04045?f/12.92:((f+0.055)/1.055)**2.4);return a;
+        },[]);
+        return .2126*r+.7152*g+.0722*b;
+      }
+      const bg=luminance(css.backgroundColor), fg=luminance(getComputedStyle(el.querySelector('b')).color);
+      return [css.borderLeftColor,css.borderLeftStyle,(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)];
+    }));
+    assert.equal(new Set(sample.map(r=>r[0])).size,6);
+    assert.ok(sample.some(r=>r[1]==='dashed'));
+    assert.ok(sample.every(r=>r[2]>=4.5),JSON.stringify(sample));
+    if(process.env.LCR_CAL_SHOT) await page.screenshot({path:path.join(process.env.LCR_CAL_SHOT,'calendar-'+theme+'.png'),animations:'disabled'});
+  }
+});

@@ -8,18 +8,42 @@ window.pricePanel = (() => {
   const normalize = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
   const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll');
   const rows = new Map(), edits = new Map(), saving = new Set(), panels = new Map();
-  let bulk = false, loading = 0;
+  const tabs = [$('#pr_active'),$('#pr_idle')];
+  let bulk = false, loading = 0, posting = true, visible = [];
+  function switchTab(i) {
+    posting = i===0;
+    status.textContent='';
+    draw();
+    tabs[i].focus({preventScroll:true});
+  }
+  tabs.forEach((button,i)=>{
+    button.onclick=()=>switchTab(i);
+    button.onkeydown=e=>{
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      switchTab(e.key==='Home'?0:e.key==='End'?1:1-i);
+    };
+  });
 
+  // Giá lẻ như 900.500 phải đọc lại được khi người dùng chỉ sửa cột bên cạnh.
+  const inputPrice = value => value && value < 1e6 && value % 1000 ? String(value) : fmt(value);
   function model(r) {
     if (!edits.has(r.id)) edits.set(r.id,{id:r.id,kg:r.kg,expected:snapshot(r),values:{
-      dang:fmt(r.dang),up:fmt(r.up),web:fmt(r.legacy || r.web)
+      dang:inputPrice(r.dang),up:inputPrice(r.up),web:inputPrice(r.legacy || r.web)
     },legacy:r.legacy});
     return edits.get(r.id);
   }
-  const dirty = edit => edit.legacy || keys(edit).some(k=>edit.values[k].trim()!==fmt(edit.expected[k]));
-  const draftIds = () => [...edits.values()].filter(dirty).map(e=>e.id);
+  const dirty = edit => edit.legacy || keys(edit).some(k=>edit.values[k].trim()!==inputPrice(edit.expected[k]));
+  const draftIds = () => visible.filter(id=>edits.has(id) && dirty(edits.get(id)) && !edits.get(id).conflict);
   function count() {
-    const n = draftIds().filter(id=>!edits.get(id).conflict).length;
+    const n = draftIds().length;
+    for (const [i,button] of tabs.entries()) {
+      const unsaved = [...edits.values()].some(s=>rows.get(s.id)?.posting===(i===0) && dirty(s));
+      button.classList.toggle('pr-draft',unsaved);
+      button.title=unsaved?'Có giá chưa lưu':'';
+    }
+    all.title='Lưu các dòng đang hiển thị';
     all.disabled = bulk || !n || !!saving.size;
     all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả'+(n ? ' ('+n+')' : '');
   }
@@ -97,12 +121,22 @@ window.pricePanel = (() => {
   }
   function draw() {
     const search = normalize($('#pr_find').value.trim()), type = $('#pr_type').value, filter = $('#pr_filter').value;
-    const shown = [...rows.values()].filter(r=>(!type || r.type===type) &&
+    const matches = [...rows.values()].filter(r=>(!type || r.type===type) &&
       normalize(r.code+' '+r.name).includes(search) && (!filter || (filter==='up'?!r.up:!r.kg && !r.web)));
-    $('#pr_count').textContent = shown.length+' món';
+    for (const [i,button] of tabs.entries()) {
+      const selected = posting===(i===0);
+      button.setAttribute('aria-selected',String(selected));
+      button.tabIndex=selected?0:-1;
+      button.querySelector('span').textContent=matches.filter(r=>r.posting===(i===0)).length;
+      if (selected) table.setAttribute('aria-labelledby',button.id);
+    }
+    const shown = matches.filter(r=>r.posting===posting);
+    visible = shown.map(r=>r.id);
+    const empty = search || type || filter ? 'Không có món khớp bộ lọc trong tab này.' :
+      posting ? 'Chưa có món nào bật đăng.' : 'Tất cả món đều đang bật đăng.';
     table.innerHTML = shown.length ? `<div class="pr-row pr-head" aria-hidden="true"><span>Món</span><span>Giá đăng</span>
       <span>Giá up</span><span>Giá web</span><span>Đổi gần nhất</span></div>`+shown.map(r=>form(r,false)).join('') :
-      '<p class="mut">Không có món phù hợp.</p>';
+      '<p class="mut">'+empty+'</p>';
     for (const r of shown) update(r.id,true);
     count();
   }
@@ -112,6 +146,7 @@ window.pricePanel = (() => {
     try {
       const data = await api('/api/prices','GET',null,true);
       if (loading!==seq) return;
+      if (!rows.size && !data.some(r=>r.posting) && data.length) posting=false;
       rows.clear();
       for (const r of data) {
         rows.set(r.id,r);
@@ -201,7 +236,7 @@ window.pricePanel = (() => {
   $('#pr_find').oninput=draw;
   $('#pr_filter').onchange=$('#pr_type').onchange=draw;
   all.onclick=async ()=>{
-    const ids=draftIds().filter(id=>!edits.get(id).conflict);
+    const ids=draftIds();
     bulk=true;count();
     let n=0, processed=0;
     try {

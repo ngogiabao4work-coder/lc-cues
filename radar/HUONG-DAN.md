@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.10.1 – Giá và màu lịch đăng
+
+- **Đăng bài → Giá** có hai tab. **Đang đăng** gồm món có bài bật, cả ký gửi và bài tổng đủ hàng. **Chưa đăng** gồm những món còn lại. Chấm cạnh số món báo tab có giá chưa lưu. Đổi tab vẫn giữ nháp. **Lưu tất cả** chỉ lưu các dòng đang hiển thị.
+- Em có thể đặt giá đăng, giá up và giá web theo ý mình, kể cả khi trùng số với giá thu. Radar vẫn giữ kín cột giá thu. Nếu Notion vừa đổi, chọn giá em muốn giữ.
+- **Lịch đăng** dùng xanh ngọc cho ngọn, xanh lam cho chuôi, tím cho cơ nguyên cây, san hô cho phá hoặc nhảy, vàng đất cho bao và xanh xám cho nhóm khác. Viền trái đứt nét chỉ phiên máy tự xếp.
+
 ## v5.10.0 – Bài tổng + ghép ảnh
 
 - Tab mới **Đăng bài → 🧩 Bài tổng**. Bấm Tạo bài tổng: chọn món (thứ tự = số trên ảnh), tick ảnh từng món (tối đa 4 ảnh/món), chọn số khung 1–4, bấm Xem trước, viết caption cho từng acc, chọn danh sách nhóm. App không tự gộp món.

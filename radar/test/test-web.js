@@ -436,13 +436,21 @@ test('prepareVideo giới hạn thời lượng, lưu lại kết quả và ch�
   assert.ok(calls[0].includes('45') && calls[0].includes('-map_metadata'));
 });
 
-test('catalog cho phép giá web trùng giá đăng, bỏ trống tự tính và chặn giá thu ở cả hai trường hợp',async t=>{
+test('catalog cho phép trùng số trong ô giá bán, vẫn chặn dữ liệu riêng trong nội dung',async t=>{
   const {db,generate,rows,settings,dataDir}=await fixture(t);
   const amount=async()=>JSON.parse(await fs.readFile(path.join((await generate()).dir,'catalog.json'))).products[0].displayPrice;
   db.db.prepare('UPDATE items SET priceWeb=price').run();
   assert.equal(await amount(),3400000);
-  const check=async cost=>assert.rejects(async()=>build({dataDir,config:settings.config(),rows:(await rows()).rows,costs:[cost]}),
-    e=>e.message==='Giá này trùng giá thu, đổi số khác');
+  const check=async number=>{
+    const list=(await rows()).rows;
+    const run=()=>build({dataDir,config:settings.config(),rows:list,privateNumbers:[number]});
+    const output=await run();
+    const product=JSON.parse(await fs.readFile(path.join(output.dir,'catalog.json'))).products[0];
+    assert.equal(product.displayPrice,number);
+    assert.ok(!Object.hasOwn(product,'cost'));
+    list[0].name='Nội bộ '+number;
+    await assert.rejects(run(),/nội bộ/);
+  };
   await check(3400000);
   db.db.prepare('UPDATE items SET priceWeb=NULL').run();
   assert.equal(await amount(),webPrice(3400000));

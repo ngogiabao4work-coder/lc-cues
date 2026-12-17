@@ -272,13 +272,27 @@ test('xung đột có hai lựa chọn, sửa lần nữa khi đang hỏi phải
   assert.equal(fake.writes.length,1);
   assert.equal(read().up,trio.up);
 });
-test('chặn trùng giá thu bất kỳ, kể cả web tự tính, không đưa con số vào lỗi',async t=>{
-  const {save,fake,db} = three(t);
-  for (const k of ['up','web']) await assert.rejects(save({...trio,[k]:COST}),e=>e.message==='Giá này trùng giá thu, đổi số khác');
+test('giá bán do chủ kho chọn, cho phép trùng số nội bộ ở đăng, up, web và ký gửi',async t=>{
+  const {id,save,read,fake,db,store,prices} = three(t);
+  const job = store.saveJob({title:'Mẫu',itemId:id});
+  await save({...trio,up:COST,web:COST});
+  assert.equal(read().up,COST);
+  assert.equal(read().web,COST);
+  const j=store.job(job), snapshot=store.upSnapshot(j);
+  assert.equal(store.canSendUp(j,snapshot),true);
+  await save({dang:COST,up:null,web:null});
+  assert.equal(read().dang,COST);
+  assert.equal(store.canSendUp(j,snapshot),false);
+  assert.equal(store.canSendUp(j,store.upSnapshot(j)),true);
   db.db.prepare("UPDATE items SET cost=? WHERE id='other'").run(webPrice(trio.dang));
-  await assert.rejects(save({...trio,web:null}),/trùng giá thu/);
-  assert.equal(fake.calls,0);
-  await save({...trio,web:trio.dang});
+  await save({...trio,web:null});
+  assert.equal(read().web,null);
+  assert.equal(fake.writes.length,3);
+  const kg=store.saveJob({title:'Ký gửi',kind:'kygui',price:trio.dang});
+  await prices.setItemPrices('kg:'+kg,{dang:COST,up:webPrice(trio.dang)});
+  assert.equal(store.rawUpPrice(store.job(kg)),webPrice(trio.dang));
+  assert.equal(fake.writes.length,3);
+  assert.ok(!Object.hasOwn(read(),'cost'));
 });
 test('chuyển giá web cũ đúng một lần, giữ lại khi Notion lỗi, không đụng cột khác',async t=>{
   const {id,settings,prices,read,fake} = three(t);
@@ -318,4 +332,26 @@ test('giá riêng cho up, kiểm lại cả hai giá trước khi gửi, ký g�
   assert.equal(store.rawUpPrice(store.job(kg)),trio.up);
   await assert.rejects(prices.setItemPrices('kg:'+kg,trio),/Ký gửi/);
   assert.equal(fake.calls,calls);
+});
+
+test('Giá chia hai tab theo bài đang bật, gộp trùng, bỏ lưu trữ và tính cả ký gửi với bài tổng',t=>{
+  const {db,id,store,prices}=three(t);
+  const draft=store.saveJob({title:'Nháp',itemId:id,active:false});
+  const kg=store.saveJob({title:'Ký gửi',kind:'kygui',price:1800000,active:true});
+  const rows=()=>prices.list(), active=()=>rows().filter(r=>r.posting).map(r=>r.id).sort();
+  assert.deepEqual(active(),['kg:'+kg]);
+  const enabled=store.saveJob({title:'Bài lẻ',itemId:id,active:true});
+  assert.deepEqual(active(),[id,'kg:'+kg]);
+  db.db.prepare("UPDATE pjob SET active=1 WHERE id=?").run(draft);
+  assert.equal(rows().filter(r=>r.id===id).length,1);
+  db.db.prepare('UPDATE pjob SET archivedAt=1 WHERE id=?').run(enabled);
+  db.db.prepare("UPDATE pjob SET status='daban' WHERE id=?").run(draft);
+  db.db.prepare('UPDATE pjob SET active=0 WHERE id=?').run(kg);
+  assert.deepEqual(active(),[]);
+  const bundle=store.saveJob({title:'Bài tổng',kind:'tong',active:true});
+  db.db.prepare('UPDATE pjob SET members=? WHERE id=?').run(JSON.stringify([{itemId:id},{itemId:'other'}]),bundle);
+  assert.deepEqual(active(),[id,'other']);
+  db.db.prepare("UPDATE items SET status='Đã bán' WHERE id='other'").run();
+  assert.deepEqual(active(),[]);
+  assert.equal(rows().length,2);
 });
