@@ -146,6 +146,7 @@ const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck
 inventory.saleWorkflow = remover;
 const { ConsignRemover } = require('./src/consign-remove');   // v5.7: xoá món ký gửi + thư mục Drive
 const consignRemover = new ConsignRemover({ db, poster, drive, mediaDir: MEDIA_DIR, inventory });
+try { poster.store.migrateUps(); } catch (e) { db.log('warn', 'Lịch up: ' + e.message); }
 try { waitLater(db.getSettings(), poster.store.jobs().filter(j => j.itemId), true); } catch (e) { db.log('warn', 'Chuyển danh sách Ẩn sang Để sau lỗi: ' + e.message); }
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
 function runSaleSync() {
@@ -490,19 +491,20 @@ const routes = {
     return { days, rows: rows.map(r => ({ ...r, url: /^https:\/\/(?:www\.)?facebook\.com\/groups\//.test(r.link || '') ? (r.facebookCommentId ? r.link.replace(/[?#].*$/, '') + '?comment_id=' + encodeURIComponent(r.facebookCommentId) : r.link) : '' })), total };
   },
   'POST /api/post/settings': b => { const k = ['postAuto', 'postSpeed', 'postRampStart', 'postRampMax', 'postGroupGapHours', 'postRepostMin', 'postRepostMax', 'postAutoGroupsMax', 'postWindow', 'postSkipDead', 'postBanned', 'postAccounts',
-      'postUpOn', 'postUpTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
+      'postUpOn', 'postUpTexts', 'postUpPerDay', 'postUpDays', 'postUpPricePct', 'postUpWindow', 'postUpShare', 'postUpPriceTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
       'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postKyguiPerDay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
-    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postReviewPerHour', 1, 60); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150); clamp('postKyguiPerDay', 0, 15);
+    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, 60); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150); clamp('postKyguiPerDay', 0, 15);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
     if (b.postWatermark !== undefined) o.postWatermark = watermark.validated(b.postWatermark);
     if (o.postPace !== undefined && !['nhanh', 'vua', 'cham', 'tuy'].includes(o.postPace)) delete o.postPace;
-    for (const key of ['postUpTexts', 'postReplyTexts', 'postBanned', 'postFirstTexts']) if (o[key] !== undefined) o[key] = (Array.isArray(o[key]) ? o[key] : String(o[key]).split(key === 'postBanned' ? /\n|,/ : /\r?\n/)).map(x => String(x).trim()).filter(Boolean).slice(0, 60);
+    for (const key of ['postUpTexts', 'postUpPriceTexts', 'postReplyTexts', 'postBanned', 'postFirstTexts']) if (o[key] !== undefined) o[key] = (Array.isArray(o[key]) ? o[key] : String(o[key]).split(key === 'postBanned' ? /\n|,/ : /\r?\n/)).map(x => String(x).trim()).filter(Boolean).slice(0, 60);
     if (o.postFirstDelay !== undefined && !firstDelay(o.postFirstDelay, null)) {
       throw Object.assign(new Error('Chọn khoảng chờ từ 5 đến 120 phút. Mốc đầu phải nhỏ hơn mốc cuối.'), { http: 400 });
     }
     const rng = (k, lo, hi, what) => { const v = o[k]; if (v === undefined) return; if (!Array.isArray(v) || v.length !== 2 || v.some(n => !Number.isInteger(n) || n < lo || n > hi) || v[0] > v[1]) throw Object.assign(new Error(`${what}: nhập số nguyên từ ${lo} đến ${hi}, mốc đầu không lớn hơn mốc cuối.`), { http: 400 }); };
     rng('postUpDelay', 1, 48, 'Up lần đầu sau (giờ)'); rng('postUpCount', 0, 5, 'Số lần up mỗi bài'); rng('postUpGap', 2, 72, 'Các lần up cách nhau (giờ)');
+    if (o.postUpWindow && !(Array.isArray(o.postUpWindow) && o.postUpWindow.length === 2 && o.postUpWindow.every(t => /^\d{1,2}:\d{2}$/.test(t)))) delete o.postUpWindow;
     if (o.postWindow && !(Array.isArray(o.postWindow) && o.postWindow.every(t => /^\d{1,2}:\d{2}$/.test(t)))) delete o.postWindow;
     db.saveSettings(o); if ('driveRoot' in o) inventory.refreshDrive(false);
     if ('postAuto' in o) db.log('info', 'Đăng bài: ' + (o.postAuto ? 'BẬT tự chạy' : 'TẮT tự chạy')); poster.markReplan(); return { ok: true }; },

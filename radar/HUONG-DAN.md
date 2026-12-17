@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.9.2 – Up bài theo lịch
+
+- Mỗi bài có lịch up riêng: mặc định 5 lần/ngày trong 3 ngày đầu, giờ ngẫu nhiên trong 7:00–23:00, hai lần cách nhau ít nhất 90 phút. Bình luận đầu tính là lần up đầu của ngày 1.
+- 20% lần up là up có giá (dùng Giá up của món, không có thì Giá đăng), câu lấy từ ô "Câu up có giá"; không bao giờ có hai lần up giá liền nhau.
+- Bài có người khác bình luận trong 2 giờ qua: bỏ riêng lần up đó, các lần sau vẫn giữ. Trước đây có người bình luận là ngưng up hẳn.
+- Hết lượt trong ngày: bỏ up có giá trước, rồi bài mới, rồi món giá cao; lần bỏ ghi "hết lượt hôm nay" và không dồn sang hôm sau. App tắt lâu quá 4 giờ thì lần lỡ giờ cũng bỏ, không up dồn.
+- Facebook báo bình luận quá nhanh / chặn: acc đó nghỉ up 24 giờ. Up thất bại 3 lần liền: nghỉ up 6 giờ. Điều khiển hiện "Up hôm nay" từng acc.
+- Bài đang chạy dở khi nâng cấp được lập lịch cho phần thời gian còn lại trong 3 ngày.
+- Chưa làm: thích bình luận người khác, trả lời bình luận có sẵn khi up (cần thử riêng cho an toàn).
+
 ## v5.9.1 – Đăng bài gọn hơn
 
 - **Chờ lên bài** chỉ còn món còn hàng mà chưa có bài nào đang bật. Món đã lên bài xem ở **Bài đăng**. Các nhãn Đã lên, Đã ẩn, Lâu chưa đăng đã bỏ. Món từng đăng rồi tắt bài tự quay lại, kèm dòng "đã đăng N lượt".
