@@ -22,7 +22,8 @@ for (const [i,name] of demo.entries()){
  db.db.prepare('INSERT INTO items(id,name,price,status,stt,webSpec) VALUES (?,?,?,?,?,?)').run(String(i+1).repeat(32),name,[3400000,1200000,2200000,10800000,2400000][i],i===4?'Đã bán':'Còn hàng',i+1,JSON.stringify(spec))
 }
 const store=new (require('../src/poster').PostStore)(db);
-store.saveJob({kind:'kygui',title:'Ký gửi mẫu',price:2000000,active:false});
+store.saveJob({kind:'kygui',title:'Ký gửi mẫu',price:2000000,active:true});
+for (const n of [1,3]) store.saveJob({title:'Bài mẫu '+n,itemId:String(n).repeat(32),active:true});
 const source='f'.repeat(32);
 db.saveSettings({notionSyncedSource:source});
 db.db.close()
@@ -219,16 +220,32 @@ async function checkPrices(page,url,snap){
   const box=page.locator('#prices'), rows=box.locator('[data-pr-row]');
   const item=rows.filter({hasText:'Chuôi Mộc'}), kg=rows.filter({hasText:'Ký gửi mẫu'});
   await kg.waitFor();
-  assert.equal(await rows.count(),5);
+  const active=box.getByRole('tab',{name:/Đang đăng/}),idle=box.getByRole('tab',{name:/Chưa đăng/});
+  assert.equal(await box.getByRole('tab').count(),2);
+  assert.equal(await active.getAttribute('aria-selected'),'true');
+  assert.equal(await rows.count(),3);
+  assert.equal(await idle.locator('span').innerText(),'2');
   assert.equal(await kg.locator('[data-pr-key=web]').count(),0);
   assert.equal(await item.locator('[data-pr-key=web]').inputValue(),'3m65');
+  if(process.env.LCR_WEB_SHOT) await page.waitForFunction(()=>!document.querySelector('#flash') || getComputedStyle(document.querySelector('#flash')).opacity==='0');
   await snap('prices-phone');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1366,height:900});
   await snap('prices-desktop');
   await kg.locator('[data-pr-key=up]').fill('900k');
+  await idle.click();
+  assert.equal(await rows.count(),2);
+  assert.equal(await kg.count(),0);
+  assert.equal(await box.locator('#pr_saveAll').isDisabled(),true);
+  const idlePrice=rows.first().locator('[data-pr-key=up]');
+  await idlePrice.fill('1tr2');
+  await idle.press('ArrowLeft');
+  assert.equal(await kg.locator('[data-pr-key=up]').inputValue(),'900k');
+  await active.press('End');
+  assert.equal(await idlePrice.inputValue(),'1tr2');
+  await active.click();
   await box.locator('#pr_filter').selectOption('web');
-  assert.equal(await rows.count(),3);
+  assert.equal(await rows.count(),1);
   await box.locator('#pr_filter').selectOption('');
   await box.locator('#pr_find').fill('chuoi moc');
   assert.equal(await rows.count(),1);
@@ -239,6 +256,10 @@ async function checkPrices(page,url,snap){
   failNext=true;
   await box.locator('#pr_saveAll').click();
   await box.getByText(/Đã lưu 1 \/ 2/).waitFor();
+  await idle.click();
+  assert.equal(await idlePrice.inputValue(),'1tr2');
+  await idlePrice.fill('');
+  await active.click();
   assert.equal(notionPage.properties['Giá bán đề xuất'].number,3400000);
   await item.getByText('Thử lại',{exact:true}).click();
   await item.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
@@ -255,6 +276,15 @@ async function checkPrices(page,url,snap){
   await dialog.getByText('Đã giữ giá Notion').waitFor();
   assert.equal(await item.locator('[data-pr-key=dang]').inputValue(),'8m1');
   await dialog.locator('#pr_close').click();
+  const kgDang=kg.locator('[data-pr-key=dang]'), kgUp=kg.locator('[data-pr-key=up]');
+  await kgDang.fill('900.500');
+  await kg.locator('[data-pr-save]').click();
+  await kg.getByText('Đã lưu giá ký gửi').waitFor();
+  assert.equal(await kgDang.inputValue(),'900500');
+  await kgUp.fill('999');
+  await kg.locator('[data-pr-save]').click();
+  await kg.getByText('Đã lưu giá ký gửi').waitFor();
+  assert.equal(await kgUp.getAttribute('aria-invalid'),'false');
   await page.goto(url+'/#post/wait');
   await page.locator('#pw_list [data-price-id]').first().click();
   await dialog.locator('[data-pr-key=dang]').waitFor();

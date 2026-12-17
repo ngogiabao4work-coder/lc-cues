@@ -98,7 +98,7 @@ async function hashTree(dir) {
   }
   return hash.digest('hex');
 }
-async function build({dataDir, config, rows, privateNumbers = [], costs = [], publishedInput, videoLimit = 150_000_000, encode = prepareVideo}) {
+async function build({dataDir, config, rows, privateNumbers = [], publishedInput, videoLimit = 150_000_000, encode = prepareVideo}) {
   const root = await fs.realpath(config.driveRoot);
   const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
   const site = siteConfig(config.site), catalog = {products:[],sold:[]}, codes = new Set();
@@ -136,9 +136,8 @@ async function build({dataDir, config, rows, privateNumbers = [], costs = [], pu
       clips.push({src:'/v/'+v.video, poster:'/v/'+v.poster});
     }
     const p = publicItem(row,photos,clips);
-    // Chỉ miễn kiểm tra trùng số cho giá đã tính lại, mã băm ảnh và mốc thời gian.
+    // Giá bán do chủ kho quyết định. Vẫn kiểm tra các con số nội bộ trong nội dung tự do.
     guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)});
-    if (p.displayPrice && costs.includes(p.displayPrice)) throw Error('Giá này trùng giá thu, đổi số khác');
     catalog[row.sold ? 'sold' : 'products'].push(p);
   }
   const {files:clipFiles,bytes:videoBytes,removed:omittedVideos} = await limitVideos(catalog.products, vcache, videoLimit);
