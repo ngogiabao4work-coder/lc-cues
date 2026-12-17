@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.7.0 – Logo trên ảnh
+
+- Vào **Đăng bài → Cài đặt → Logo trên ảnh**, bật **Chèn logo khi đăng bài** rồi chọn **Lưu cài đặt**. Ban đầu logo tắt. Dùng logo LC hoặc tải PNG/WebP nền trong, mỗi cạnh từ 200 px, tối đa 2 MB. Radar dùng phần hình của logo với một màu sáng hoặc tối.
+- Chọn vị trí trên lưới, chỉnh kích thước, độ đậm, lề và số ảnh áp dụng. Màu **Tự động** dựa vào nền ở vị trí đặt logo. Xem trước dùng ảnh đầu của một bài, trước khi cắt và xê dịch nhẹ.
+- Khi thêm hoặc sửa bài, mở **Logo**. **Tuỳ chỉnh** bật riêng cho bài kể cả khi cài đặt chung tắt. Chọn ảnh nhỏ để đặt góc riêng hoặc bỏ logo trên ảnh đó. **Áp góc này cho mọi ảnh** thay các lựa chọn riêng, vẫn theo giới hạn số ảnh chung. Lưu bài để giữ thay đổi.
+- Nếu không chèn được, Radar ghi cảnh báo và dùng ảnh chưa chèn. Đánh dấu **Dừng lượt nếu không chèn được logo** để dừng khi gặp lỗi. Ảnh có cạnh ngắn dưới 300 px luôn được bỏ qua.
+- Radar chỉ xử lý bản tạm khi đăng. Ảnh trong máy, Drive, website và video vẫn giữ nguyên.
+
 ## v5.6.2 – Khởi động, kiểm tra kho và vận hành
 
 - Nếu khởi động ẩn thất bại, Radar hiện thông báo và ghi nguyên nhân vào `data\loi-khoi-dong.txt`. Chạy `Chay-LC-Radar.bat` để xem chi tiết.

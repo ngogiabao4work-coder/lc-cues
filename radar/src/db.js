@@ -66,7 +66,7 @@ const DEFAULT_SETTINGS = {
   postNotify: true,
   // v3.6 bảo vệ acc + bình luận đầu + đổi nhẹ ảnh
   postPace: '',            // 'nhanh' | 'vua' | 'cham' | 'tuy' ('' = tự suy từ postSpeed)
-  postExtraSafe: true, postBusyOn: true, postBusyN: 20, postShuffle: true, postPresence: 2, postImgVary: true,
+  postExtraSafe: true, postBusyOn: true, postBusyN: 20, postShuffle: true, postPresence: 2, postImgVary: true, postWatermark: require('./watermark').DEFAULTS,
   postFirstOn: true, postFirstTexts: [], postFirstDelay: [15, 60], postUpDelay: [2, 8], postUpCount: [1, 2], postUpGap: [6, 20], postWinMode: 'an',
   postCmtV2: false, postCmtV3: false, postV43: false, postV431: false,
   postWaitDays: 5, postDeadGroups: 80, postWaitHide: [],   // v3.7: Chờ lên bài – lâu chưa đăng (ngày) / đăng N nhóm chưa ra khách / món em ẩn
