@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { DB, DATA_DIR } = require('./src/db');
+const watermark = require('./src/watermark');
 const { ScannerPool, cleanAccounts } = require('./src/pool');
 const { Viewer } = require('./src/viewer');
 const { startAIWorker, testProviders } = require('./src/ai');
@@ -211,12 +212,12 @@ function send(res, code, body, type = 'application/json; charset=utf-8', extra =
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extra });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
-function readBody(req) {
+function readBody(req, maxBytes=50e6) {
   return new Promise((ok, bad) => {
     // v3.7.1: gom Buffer rồi mới đổi sang chữ (cộng chuỗi từng khúc làm vỡ chữ tiếng Việt nằm giữa 2 khúc); quá 50MB thì báo lỗi thay vì treo
     const parts = []; let n = 0, done = false;
     const fail = e => { if (!done) { done = true; bad(e); } };
-    req.on('data', c => { if (done) return; n += c.length; if (n > 50e6) { fail(Object.assign(new Error('Dữ liệu gửi lên quá lớn (hơn 50MB)'), { http: 413 })); req.resume(); return; } parts.push(c); });
+    req.on('data', c => { if (done) return; n += c.length; if (n > maxBytes) { fail(Object.assign(new Error(maxBytes<50e6?'Logo tối đa 2 MB':'Dữ liệu gửi lên quá lớn (hơn 50MB)'), { http: 413 })); req.resume(); return; } parts.push(c); });
     req.on('end', () => { if (done) return; done = true; const d = Buffer.concat(parts).toString('utf8'); try { ok(d ? JSON.parse(d) : {}); } catch { bad(Object.assign(new Error('Dữ liệu gửi lên không phải JSON hợp lệ'), { http: 400 })); } });
     req.on('error', fail); req.on('aborted', () => fail(new Error('Kết nối bị ngắt giữa chừng')));
   });
@@ -434,6 +435,21 @@ const routes = {
     return drive.state();
   },
   /* ---------- v3.1 📤 Đăng bài ---------- */
+  'GET /api/post/watermark': async () => ({
+    config:poster.store.settings().watermark, logos:await watermark.available()
+  }),
+  'POST /api/post/watermark': b => {
+    const config=watermark.validated({...poster.store.settings().watermark,...(b?.config||b)});
+    db.saveSettings({postWatermark:config});
+    return {ok:true,config};
+  },
+  'POST /api/post/watermark/logo': async b => {
+    const customFile=await watermark.upload(b?.data);
+    return {ok:true,customFile};
+  },
+  'POST /api/post/job/wm': b => ({
+    ok:true,wm:poster.store.setWatermark(positiveId(b?.id,'Mã bài'),b?.wm)
+  }),
   'GET /api/post/badges': () => ({
     newBuyers: newBuyerCount(),
     busy: poster.store.settings().accs.some(a => poster.runners[a.id]?.busy)
@@ -473,6 +489,7 @@ const routes = {
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
     clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150); clamp('postKyguiPerDay', 0, 15);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
+    if (b.postWatermark !== undefined) o.postWatermark = watermark.validated(b.postWatermark);
     if (o.postPace !== undefined && !['nhanh', 'vua', 'cham', 'tuy'].includes(o.postPace)) delete o.postPace;
     for (const key of ['postUpTexts', 'postReplyTexts', 'postBanned', 'postFirstTexts']) if (o[key] !== undefined) o[key] = (Array.isArray(o[key]) ? o[key] : String(o[key]).split(key === 'postBanned' ? /\n|,/ : /\r?\n/)).map(x => String(x).trim()).filter(Boolean).slice(0, 60);
     if (o.postFirstDelay !== undefined && !firstDelay(o.postFirstDelay, null)) {
@@ -487,9 +504,10 @@ const routes = {
   'POST /api/post/job/del': b => { poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/active': b => { poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/sold': b => { poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
-  'POST /api/post/job/copy': b => { const st = poster.store, j = st.job(b.id); const id = st.saveJob({ ...j, id: 0, title: j.title + ' (bản sao)', active: false });
+  'POST /api/post/job/copy': b => { const st = poster.store, j = st.job(b.id); const id = st.saveJob({ ...j, wm:undefined, id: 0, title: j.title + ' (bản sao)', active: false });
     const src = path.join(MEDIA_DIR, String(j.id)), dst = path.join(MEDIA_DIR, String(id));
     if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ? WHERE id = ?').run(JSON.stringify(j.images), id); }
+    st.setWatermark(id,j.wm);
     return { ok: true, id }; },
   'GET /api/post/drive-photos': (_, u) => {
     const itemId = u.searchParams.get('itemId') || '';
@@ -701,6 +719,7 @@ function saveSettings(b) {
   KEYS.forEach(k => { if (s[k] === MASK) delete s[k]; });
   const old = db.getSettings();
   delete s.driveBackupState;
+  delete s.postWatermark; // Chỉ ghi qua API đăng bài có kiểm tra cấu hình logo.
   if ('driveBackupDir' in s) s.driveBackupDir = folder(s.driveBackupDir);
   if ('driveBackupOn' in s) s.driveBackupOn = s.driveBackupOn === true;
   if ((s.driveBackupOn ?? old.driveBackupOn) && !(s.driveBackupDir ?? old.driveBackupDir)) {
@@ -739,6 +758,14 @@ const server = http.createServer(async (req, res) => {
   if (!hostOk(req)) return send(res, 403, 'Host không hợp lệ', 'text/plain; charset=utf-8');
   if (req.method !== 'GET' && req.method !== 'HEAD' && u.pathname.startsWith('/api/') && !originOk(req)) return send(res, 403, { error: 'Request không đến từ giao diện LC Radar' });
   try {
+    const logoRoute=u.pathname.startsWith('/api/post/watermark') || u.pathname==='/api/post/job/wm';
+    const sameOrigin=req.headers.origin==='http://'+req.headers.host;
+    if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
+        req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
+    if (req.method==='GET' && u.pathname==='/api/post/watermark/preview') {
+      const image=await watermark.preview(poster.store,MEDIA_DIR,u.searchParams);
+      return send(res,200,image,'image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin'});
+    }
     if (req.method === 'GET' && (u.pathname === '/api/web/photo' || u.pathname === '/web-preview' || u.pathname.startsWith('/web-preview/'))) return await web.serve(u,res,send);
     if (u.pathname === '/api/export.json') {
       return send(res, 200, JSON.stringify(db.exportAll(), null, 1), 'application/json; charset=utf-8',
@@ -767,7 +794,11 @@ const server = http.createServer(async (req, res) => {
         const stamp = req.method === 'GET' ? revisions.stamp(u, liveView) : null;
         const same = stamp && revisions.current(stamp, u.searchParams.get('v'));
         if (same) return send(res, 200, same);
-        const body = req.method === 'POST' ? await readBody(req) : null;
+        const body = req.method === 'POST' ? await readBody(req,logoRoute ? 3*1024*1024 : undefined) : null;
+        if (!sameOrigin && ((u.pathname==='/api/post/job' && body?.wm!==undefined) ||
+          (u.pathname==='/api/post/settings' && body?.postWatermark!==undefined))) {
+          return send(res,403,{error:'Hãy lưu logo trong Radar'});
+        }
         if (poster.draining && startWork.has(u.pathname)) {
           return send(res, 409, { error: 'Radar đang chờ thoát. Huỷ yêu cầu để nhận việc mới.' });
         }
@@ -815,6 +846,7 @@ server.on('error', async e => {
 server.listen(PORT, '127.0.0.1');
 server.once('listening', () => {
   watchExit();
+  watermark.ensureLogos().catch(()=>db.log('warn','Chưa tạo được logo LC cho ảnh đăng bài'));
   require('./src/post-search').startSearch(db);
   openRadar();
   poster.recoverInterrupted();

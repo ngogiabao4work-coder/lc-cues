@@ -1,0 +1,78 @@
+/* Dùng chung màu, kích thước và viền của Đăng bài. */
+#post #pe_logo {
+  margin-top: 20px;
+  border-block: 1px solid var(--po-hair);
+  padding-block: 14px;
+}
+#post #pe_logo small { color: var(--mut); font-size: var(--fs-sm); font-weight: 400; }
+#post #pe_logo[open] > summary { margin-bottom: 16px; }
+#post .wm-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+  gap: 24px;
+  font-size: var(--fs-md);
+}
+#post .wm :is(.wm-fields,.wm-sample,.wm-adjust,.wm-sliders) {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  align-content: start;
+}
+#post .wm :is(.wm-line,.wm-check) { display: flex; align-items: center; gap: 10px; }
+#post .wm .wm-line { flex-wrap: wrap; align-items: end; }
+#post .wm label { min-width: 0; line-height: 1.45; font-weight: 540; }
+#post .wm label:not(.wm-check) { display: grid; gap: 5px; flex: 1 1 154px; }
+#post .wm :is(input[type="number"], select, .btn) { max-width: 100%; min-height: 38px; margin: 0; }
+#post .wm .wm-line .wm-count { flex: 0 1 82px; }
+#post .wm .mut { line-height: 1.45; font-size: var(--fs-sm); }
+#post .wm [role="switch"] {
+  appearance: none; width: 40px; height: 24px; padding: 3px; border: 0;
+  border-radius: 14px; background: var(--mut); cursor: pointer; margin: 0;
+}
+#post .wm [role="switch"]::before {
+  content: ""; display: block; width: 18px; height: 18px;
+  border-radius: 50%; background: white; box-shadow: var(--po-lift);
+}
+#post .wm [role="switch"]:checked { background: var(--acc); }
+#post .wm [role="switch"]:checked::before { transform: translateX(16px); }
+#post .wm-arrange { display: flex; align-items: center; flex-wrap: wrap; gap: 16px 24px; }
+#post .wm-grid {
+  display: grid; grid-template-columns: repeat(3, 34px); gap: 4px;
+  background: var(--po-track); border-radius: 13px; padding: 4px; margin-top: 6px;
+}
+#post .wm-grid button {
+  display: grid; place-content: center; border-radius: 9px; border: 1px solid var(--po-hair);
+  background: var(--card); height: 34px; padding: 0; cursor: pointer; color: var(--mut);
+}
+#post .wm-grid button::before { content: ""; background: currentColor; width: 7px; height: 7px; border-radius: 50%; }
+#post .wm-grid button:hover { border-color: var(--acc); }
+#post .wm-grid button[aria-pressed="true"] { background: var(--acc); color: var(--card); border-color: var(--acc); }
+#post .wm button:focus-visible, #post .wm input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+#post .wm-sliders { flex: 1 1 145px; }
+#post .wm .wm-range { grid-template-columns: 1fr auto; }
+#post .wm-range output { color: var(--acc); font-weight: 600; }
+#post .wm-range input { width: 100%; margin: 0; grid-column: 1/-1; }
+#post .wm-stage {
+  background: var(--po-track); border-radius: 14px; display: grid; place-items: center;
+  height: clamp(220px, 38vh, 400px); overflow: hidden;
+}
+#post .wm-stage img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+#post .wm-stage span { padding: 20px; text-align: center; }
+#post .wm-stage span:empty { display: none; }
+#post .wm-strip { display: flex; gap: 9px; padding: 4px; overflow-x: auto; }
+#post .wm-strip:empty { display: none; }
+#post .wm-strip button {
+  flex: none; position: relative; border: none; background: var(--po-track); cursor: pointer;
+  padding: 0; border-radius: 10px; width: 64px; height: 64px;
+}
+#post .wm-strip button[aria-pressed="true"] { outline: 2px solid var(--acc); outline-offset: 2px; }
+#post .wm-strip img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+#post .wm-dot::after, #post .wm-muted::after {
+  content: ""; position: absolute; left: var(--x); top: var(--y); transform: translate(-50%,-50%);
+  width: 9px; height: 9px; border-radius: 50%; background: var(--acc); border: 2px solid white;
+}
+#post .wm-muted img { opacity: .45; }
+#post .wm-muted::after { content: "–"; background: var(--ink); color: var(--card); left: 50%; top: 50%; width: 19px; height: 19px; line-height: 17px; }
+@media(max-width: 900px) {
+  #post .wm-body { grid-template-columns: minmax(0,1fr); gap: 18px; }
+}

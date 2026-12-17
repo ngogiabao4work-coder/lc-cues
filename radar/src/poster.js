@@ -29,6 +29,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
+const watermark = require('./watermark');
 const { inPageComments, readComments } = require('./comments');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
@@ -226,7 +227,7 @@ class PostStore {
       CREATE TABLE IF NOT EXISTS pplan (id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, day TEXT, at INTEGER, size INTEGER, status TEXT DEFAULT 'cho', done INTEGER DEFAULT 0, msg TEXT DEFAULT '');
       CREATE TABLE IF NOT EXISTS pact (acc TEXT, kind TEXT, t INTEGER); CREATE INDEX IF NOT EXISTS pact_t ON pact (acc, t);`);
     // v3.1: thêm cột cho món
-    for (const [c, d] of [['captions', "TEXT DEFAULT '{}'"], ['groupMode', "TEXT DEFAULT 'list'"], ['timeMode', "TEXT DEFAULT 'manual'"], ['status', "TEXT DEFAULT 'dang'"], ['maxGroups', 'INTEGER DEFAULT 0'], ['soldAt', 'INTEGER DEFAULT 0'], ['firstTexts', "TEXT DEFAULT '[]'"], ['upTexts', "TEXT DEFAULT '[]'"], ['kind', "TEXT DEFAULT ''"], ['srcDir', "TEXT DEFAULT ''"], ['price', 'INTEGER DEFAULT 0']])
+    for (const [c, d] of [['wm', "TEXT DEFAULT ''"], ['captions', "TEXT DEFAULT '{}'"], ['groupMode', "TEXT DEFAULT 'list'"], ['timeMode', "TEXT DEFAULT 'manual'"], ['status', "TEXT DEFAULT 'dang'"], ['maxGroups', 'INTEGER DEFAULT 0'], ['soldAt', 'INTEGER DEFAULT 0'], ['firstTexts', "TEXT DEFAULT '[]'"], ['upTexts', "TEXT DEFAULT '[]'"], ['kind', "TEXT DEFAULT ''"], ['srcDir', "TEXT DEFAULT ''"], ['price', 'INTEGER DEFAULT 0']])
       try { x.exec(`ALTER TABLE pjob ADD COLUMN ${c} ${d}`); } catch { }
     // v3.6: cảnh báo trước lượt + bình luận đầu
     try { x.exec(`ALTER TABLE prun ADD COLUMN warn TEXT DEFAULT ''`); } catch { }
@@ -403,6 +404,7 @@ class PostStore {
       winMode: ['an', 'nho', 'hien'].includes(s.postWinMode) ? s.postWinMode : 'an',   // v3.6.1: cửa sổ Chrome lúc máy đăng: ẩn ra ngoài màn hình / thu nhỏ / hiện
       extraSafe: s.postExtraSafe !== false, busyOn: s.postBusyOn !== false, busyN: Math.max(5, Number(s.postBusyN) || 20), shuffle: s.postShuffle !== false,
       presence: [0, 1, 2, 3].includes(Number(s.postPresence)) ? Number(s.postPresence) : 2, imgVary: s.postImgVary !== false,
+      watermark: {...watermark.DEFAULTS,...s.postWatermark},
       firstOn: s.postFirstOn !== false, firstTexts: Array.isArray(s.postFirstTexts) && s.postFirstTexts.length && ![OLD_FIRST, OLD13_FIRST].includes(JSON.stringify(s.postFirstTexts)) ? s.postFirstTexts : FIRST_DEFAULT,
       firstDelay: firstDelay(s.postFirstDelay),
       upDelay: rangeOf(s.postUpDelay, 1, 48, [2, 8]), upCount: rangeOf(s.postUpCount, 0, 5, [1, 2]), upGap: rangeOf(s.postUpGap, 2, 72, [6, 20]), rampStart: Number(s.postRampStart) || 120, rampMax: Number(s.postRampMax) || 150, ramp: s.postRamp || {},
@@ -543,22 +545,31 @@ class PostStore {
   jobs() { return this._planCtx?.jobs || this.statement('jobs', `SELECT * FROM pjob WHERE archivedAt = 0 ORDER BY (status = 'daban'), active DESC, updatedAt DESC`).all().map(j => this.dejob(j)); }
   job(id) { const j = this.x.prepare('SELECT * FROM pjob WHERE id = ? AND archivedAt = 0').get(id); return j ? this.dejob(j) : null; }
   dejob(j) { const P = (k, d = '[]') => { try { return JSON.parse(j[k] || d); } catch { return JSON.parse(d); } };
-    return { ...j, images: P('images'), lists: P('lists'), times: P('times'), days: P('days'), captions: P('captions', '{}'), firstTexts: P('firstTexts'), upTexts: P('upTexts'), groupMode: j.groupMode || 'list', timeMode: j.timeMode || 'manual', status: j.status || 'dang' }; }
+    return { ...j, wm: P('wm', '{"mode":"inherit","images":{}}'), images: P('images'), lists: P('lists'), times: P('times'), days: P('days'), captions: P('captions', '{}'), firstTexts: P('firstTexts'), upTexts: P('upTexts'), groupMode: j.groupMode || 'list', timeMode: j.timeMode || 'manual', status: j.status || 'dang' }; }
+  setWatermark(id, input) {
+    const job = this.job(id);
+    if (!job) throw Object.assign(Error('Không có bài đăng'),{http:400});
+    const wm = watermark.jobConfig(input,job.images);
+    this.x.prepare('UPDATE pjob SET wm=?, updatedAt=MAX(COALESCE(updatedAt,0)+1,?) WHERE id=? AND archivedAt=0')
+      .run(JSON.stringify(wm),Date.now(),id);
+    return wm;
+  }
   saveJob(b) {
     const now = Date.now(), J = v => JSON.stringify(v || []);
+    const wm = b.wm===undefined ? null : JSON.stringify(watermark.jobConfig(b.wm,b.id?this.job(b.id)?.images||[]:[]));
     const times = (b.times || []).map(t => String(t).trim()).filter(t => /^\d{1,2}:\d{2}$/.test(t)).map(t => t.padStart(5, '0'));
     const days = (b.days || []).map(Number).filter(d => d >= 0 && d <= 6);
     const caps = {}; for (const [k, v] of Object.entries(b.captions || {})) if (String(v || '').trim()) caps[k] = String(v);
     const vals = [String(b.title || ''), String(b.itemId || ''), String(b.acc || ''), caps[b.acc] || Object.values(caps)[0] || '', JSON.stringify(caps), J(b.lists), J(times), J(days),
       b.active === false ? 0 : 1, String(b.note || ''), b.groupMode === 'auto' ? 'auto' : 'list', b.timeMode === 'auto' ? 'auto' : 'manual', Math.max(0, Math.min(200, Number(b.maxGroups) || 0))];
     if (b.id) {
-      const result = this.x.prepare(`UPDATE pjob SET title = ?, itemId = ?, acc = ?, caption = ?, captions = ?, lists = ?, times = ?, days = ?, active = ?, note = ?, groupMode = ?, timeMode = ?, maxGroups = ?, updatedAt = ? WHERE id = ? AND archivedAt = 0`).run(...vals, now, b.id);
+      const result = this.x.prepare(`UPDATE pjob SET title = ?, itemId = ?, acc = ?, caption = ?, captions = ?, lists = ?, times = ?, days = ?, active = ?, note = ?, groupMode = ?, timeMode = ?, maxGroups = ?, wm = COALESCE(?,wm), updatedAt = MAX(COALESCE(updatedAt,0)+1,?) WHERE id = ? AND archivedAt = 0`).run(...vals, wm, now, b.id);
       if (!result.changes) throw new Error('Món đã xóa khỏi danh sách');
       this.saveJobTexts(b.id, b);
       return b.id;
     }
-    const newId = Number(this.x.prepare(`INSERT INTO pjob (title, itemId, acc, caption, captions, lists, times, days, active, note, groupMode, timeMode, maxGroups, color, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(...vals, Math.floor(Math.random() * 12), now, now).lastInsertRowid);
+    const newId = Number(this.x.prepare(`INSERT INTO pjob (title, itemId, acc, caption, captions, lists, times, days, active, note, groupMode, timeMode, maxGroups, wm, color, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(...vals, wm || '', Math.floor(Math.random() * 12), now, now).lastInsertRowid);
     this.saveJobTexts(newId, b);
     return newId;
   }
@@ -627,7 +638,11 @@ class PostStore {
   }
   setImages(id, list) { const j = this.job(id); const keep = (list || []).filter(f => j.images.includes(f));
     for (const f of j.images) if (!keep.includes(f)) try { fs.unlinkSync(path.join(MEDIA_DIR, String(id), f)); } catch { }
-    this.x.prepare('UPDATE pjob SET images = ?, updatedAt = ? WHERE id = ?').run(JSON.stringify(keep), Date.now(), id); return keep; }
+    const wm = watermark.jobConfig(j.wm,keep,true);
+    this.x.prepare('UPDATE pjob SET images=?, wm=?, updatedAt=MAX(COALESCE(updatedAt,0)+1,?) WHERE id=?')
+      .run(JSON.stringify(keep), JSON.stringify(wm), Date.now(), id);
+    return keep;
+  }
   imagePaths(j) { return j.images.map(f => path.join(MEDIA_DIR, String(j.id), f)).filter(p => fs.existsSync(p)); }
 
   /* ---------- trạng thái nhóm theo acc (chưa vào nhóm / chỉ "Bán gì đó" / đầy bài chờ duyệt…) ---------- */
@@ -1318,6 +1333,37 @@ class AccountRunner {
     return issue;
   }
 
+  async prepareImages(j,acc,s) {
+    const originals=this.st.imagePaths(j), names=originals.map(file=>path.basename(file));
+    // imagePaths bỏ qua tệp không còn trên máy. Bài bắt buộc không được âm thầm gửi thiếu ảnh.
+    if (j.wm?.mode==='custom' && j.wm.required && j.images.some((name,i)=>
+        !names.includes(name) && watermark.resolve(s.watermark,j,name,i))) {
+      throw Object.assign(Error('Thiếu ảnh gốc để chèn logo bắt buộc, đã dừng lượt'),{required:true});
+    }
+    const mark=names.some((name,i)=>watermark.resolve(s.watermark,j,name,i));
+    if (!originals.length || (!mark && !(s.imgVary && this.ctx))) return {imgs:originals,tmp:''};
+    const warn=msg=>this.log('warn',msg);
+    const required=mark && j.wm?.mode==='custom' && j.wm.required;
+    let imgs=originals, tmp='';
+    try {
+      const root=path.join(DATA_DIR,'post-tmp');
+      await fs.promises.mkdir(root,{recursive:true});
+      tmp=await fs.promises.mkdtemp(path.join(root,String(acc).replace(/[^\w-]/g,'_')+'-'));
+      if (s.imgVary && this.ctx) {
+        try { imgs=await varyImages(this.ctx,originals,tmp); }
+        catch { warn('Không đổi nhẹ được ảnh, dùng ảnh gốc để xử lý tiếp.'); }
+      }
+      // Tên tệp sau khi cắt khác tên media. Tra ghi đè bằng tên gốc theo đúng thứ tự tải lên.
+      if (mark) imgs=await watermark.apply(imgs,j,s.watermark,tmp,{names,warn});
+      return {imgs,tmp};
+    } catch (e) {
+      if (tmp) await fs.promises.rm(tmp,{recursive:true,force:true}).catch(()=>{});
+      if (required) throw Object.assign(Error(e.required?e.message:'Không chuẩn bị được logo bắt buộc, đã dừng lượt'),{required:true});
+      warn('Không chuẩn bị được bản sao ảnh, dùng ảnh gốc');
+      return {imgs:originals,tmp:''};
+    }
+  }
+
   /* đăng 1 nhóm (dùng chung cho lượt theo giờ Long chọn + phiên tự xếp) */
   async postOne(j, g, { runId = 0, dry = false, scheduled = false } = {}) {
     const st = this.st, s = st.settings(), acc = this.acc.id;
@@ -1329,10 +1375,14 @@ class AccountRunner {
     if (filled.missing) { const msg = 'Caption có {giá} nhưng món chưa có giá bán trong Kho Notion'; st.log({ ...base, status: 'loi', msg }); return { status: 'loi', msg }; }
     const bad = capIssues(caption, s.banned);
     if (bad.length) { st.log({ ...base, status: 'loi', msg: `Caption acc ${this.acc.name} ${bad.join('; ')} – sửa rồi đăng` }); return { status: 'loi', msg: bad.join('; ') }; }
-    const text = spin(caption); let imgs = st.imagePaths(j), tmp = '';
-    if (s.imgVary && imgs.length && this.ctx) {   // v3.6: mỗi nhóm nhận ảnh hơi khác (cắt nhẹ, sáng/tương phản nhẹ, nhiễu nhỏ, bỏ thông tin máy chụp)
-      tmp = path.join(DATA_DIR, 'post-tmp', `${acc}-${Date.now().toString(36)}`);
-      try { imgs = await varyImages(this.ctx, imgs, tmp); } catch (e) { this.log('warn', 'Không đổi nhẹ được ảnh, dùng ảnh gốc: ' + e.message); imgs = st.imagePaths(j); }
+    const text = spin(caption);
+    let imgs, tmp;
+    try { ({imgs,tmp} = await this.prepareImages(j,acc,s)); }
+    catch (e) {
+      if (!e.required) throw e;
+      st.log({...base,status:'dung',msg:e.message});
+      this.log('warn',e.message);
+      return {status:'dung',msg:e.message};
     }
     let res, publicationId = 0;
     const beforeSubmit = () => {
@@ -1340,6 +1390,8 @@ class AccountRunner {
       const stop = this.postingIssue(current, { scheduled });
       if (stop) return { status: 'dung', msg: stop };
       if (current.updatedAt !== j.updatedAt) return { status: 'dung', msg: 'Cấu hình món vừa đổi, em kiểm tra lại trước khi đăng' };
+      if (imgs.length && JSON.stringify(st.settings().watermark)!==JSON.stringify(s.watermark))
+        return {status:'dung',msg:'Cài đặt logo vừa đổi, hãy kiểm tra ảnh trước khi đăng'};
       if (filled.used && st.rawPrice(current) !== priceUsed) return { status: 'dung', msg: 'Giá món vừa đổi trên Notion, lượt sau đăng giá mới' };
       const limit = st.sendLimitReason(acc);
       if (limit) return { status: 'dung', msg: limit };
