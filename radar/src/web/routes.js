@@ -51,7 +51,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       const amounts = db.db.prepare('SELECT cost, price FROM items').all();
       const publishedInput = auto && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
       const output = await build({dataDir, config, rows:list, publishedInput,
-        privateNumbers:amounts.flatMap(r => [r.cost,r.price]), costs:amounts.map(r => r.cost)});
+        privateNumbers:amounts.flatMap(r => [r.cost,r.price])});
       if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());

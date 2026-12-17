@@ -567,10 +567,7 @@ class PostStore {
     return wm;
   }
   saveJob(b) {
-    if (b.kind === 'kygui' && (b.price != null || b.priceUp != null)) {
-      if (b.id) throw Error('Lưu giá ký gửi trong khung Giá');
-      require('./item-prices').guard(this.x,{dang:Number(b.price)||null,up:Number(b.priceUp)||null},true);
-    }
+    if (b.kind === 'kygui' && b.id && (b.price != null || b.priceUp != null)) throw Error('Lưu giá ký gửi trong khung Giá');
     const now = Date.now(), J = v => JSON.stringify(v || []);
     const wm = b.wm===undefined ? null : JSON.stringify(watermark.jobConfig(b.wm,b.id?this.job(b.id)?.images||[]:[]));
     const times = (b.times || []).map(t => String(t).trim()).filter(t => /^\d{1,2}:\d{2}$/.test(t)).map(t => t.padStart(5, '0'));
@@ -857,8 +854,7 @@ class PostStore {
     return {snapshot,price,text};
   }
   canSendUp(j,snapshot) {
-    return !!j && this.rawPrice(j) === snapshot.dang && this.rawUpPrice(j) === snapshot.up &&
-      !this.statement('priceCost','SELECT 1 FROM items WHERE cost=? AND cost>0 LIMIT 1').get(snapshot.up);
+    return !!j && this.rawPrice(j) === snapshot.dang && this.rawUpPrice(j) === snapshot.up;
   }
   /* caption acc này đã điền giá lúc đăng; missing = có {giá} mà món chưa có giá */
   captionFor(j, acc) {

@@ -747,15 +747,19 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="popane" data-p="prices">
     <div class="card" id="prices">
-      <div class="pr-top"><h2>Giá bán <span class="mut" id="pr_count"></span></h2>
+      <div class="pr-top"><h2>Giá bán</h2>
         <button class="btn pri" type="button" id="pr_saveAll" disabled>Lưu tất cả</button></div>
+      <div class="pr-tabs" role="tablist" aria-label="Trạng thái đăng bài">
+        <button type="button" role="tab" id="pr_active" aria-controls="pr_table" aria-selected="true">Đang đăng <span>0</span></button>
+        <button type="button" role="tab" id="pr_idle" aria-controls="pr_table" aria-selected="false" tabindex="-1">Chưa đăng <span>0</span></button>
+      </div>
       <div class="pr-bar">
         <input type="search" id="pr_find" aria-label="Tìm tên hoặc mã" placeholder="Tìm tên hoặc mã">
         <select id="pr_type" aria-label="Loại"><option value="">Tất cả loại</option></select>
         <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
       </div>
-      <p class="mut">Gõ 7m5, 900k hoặc 1tr2. Để trống giá up để dùng giá đăng, giá web để tính tự động.</p>
-      <div id="pr_table"></div><p id="pr_status" class="mut" role="status"></p>
+      <p class="mut">Nhập 7m5, 900k hoặc 1tr2. Nếu bỏ trống, giá up bằng giá đăng và giá web được tính tự động.</p>
+      <div id="pr_table" role="tabpanel" aria-labelledby="pr_active"></div><p id="pr_status" class="mut" role="status"></p>
     </div>
   </div>
   <div class="popane" data-p="jobs">
@@ -1402,7 +1406,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.9.0';
+const UI_VERSION = '5.11.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3243,7 +3247,7 @@ setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
 const ICON_OF = { '✏️': 'pencil', '✏': 'pencil', '✎': 'pencil', '🗑': 'trash-2', '🗑️': 'trash-2', '✓': 'check', '✔': 'check', '✅': 'circle-check', '⧉': 'copy', '✕': 'x', '❌': 'x', '🧪': 'flask-conical', '🚀': 'send',
   '↩': 'undo-2', '⭐': 'star', '🛠': 'wrench', '🛠️': 'wrench', '🔑': 'key-round', '■': 'square', '▶': 'play', '⬆': 'upload', '⬇': 'download', '📷': 'image-plus', '✨': 'sparkles', '🔀': 'shuffle', '⚙️': 'settings', '⚙': 'settings',
   '📄': 'file-text', '💾': 'save', '🔄': 'refresh-cw', '↻': 'refresh-cw', '⟳': 'refresh-cw', '📋': 'clipboard-list', '🪟': 'app-window', '🚫': 'ban', '⛔': 'octagon-x', '👤': 'user', '📍': 'map-pin', '🔍': 'search', '🔎': 'search',
-  '⏻': 'power', '💬': 'message-circle', '🤖': 'bot', '🕘': 'clock', '📦': 'package', '📈': 'chart-line', '📊': 'chart-column', '👥': 'users', '🏷': 'tag', '🏷️': 'tag', '🌐': 'globe', '🔥': 'flame', '➕': 'plus', '➖': 'minus',
+  '⏻': 'power', '💬': 'message-circle', '🤖': 'bot', '🕘': 'clock', '📦': 'package', '🧩': 'list-tree', '📈': 'chart-line', '📊': 'chart-column', '👥': 'users', '🏷': 'tag', '🏷️': 'tag', '🌐': 'globe', '🔥': 'flame', '➕': 'plus', '➖': 'minus',
   '👍': 'thumbs-up', '🗓': 'calendar-days', '🧲': 'magnet', '🎯': 'radar', '📤': 'send', '🧰': 'wrench', '🗃': 'database', '🎛': 'sliders-horizontal', '⚠': 'triangle-alert', '⚠️': 'triangle-alert', '🏆': 'trophy',
   '🔤': 'tag', '🧺': 'package', '🙋': 'hand', '🌳': 'list-tree', '📝': 'file-text', '🙌': 'hand', '💸': 'tag', '📩': 'message-circle',
   /* v4.3.28 */ '📁': 'folder', '⏳': 'hourglass', '🗂': 'folder-tree', '🗂️': 'folder-tree', '🤝': 'handshake', '🔒': 'lock', '🔓': 'lock-open', '👁': 'eye', '👁️': 'eye', '🙈': 'eye-off', '🧑': 'user', '🛡': 'shield', '🛡️': 'shield', '🖼': 'image', '🖼️': 'image', '🎉': 'party-popper',

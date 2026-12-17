@@ -1,7 +1,6 @@
 'use strict';
 const M = require('./match');
 const { connection } = require('./web/notion');
-const { webPrice } = require('./web/price');
 const { priceVnd } = require('../public/sale-input');
 
 const fields = { dang:'price', up:'priceUp', web:'priceWeb' };
@@ -30,12 +29,6 @@ function parse(input,kg) {
   }
   return out;
 }
-function guard(sql,values,kg) {
-  const up = values.up || values.dang, web = kg ? null : values.web || webPrice(values.dang);
-  if (sql.prepare('SELECT 1 FROM items WHERE cost>0 AND cost IN (?,?) LIMIT 1').get(up,web)) {
-    throw error('Giá này trùng giá thu, đổi số khác');
-  }
-}
 function conflict(snapshot,edited,local=false) {
   return Object.assign(error(local ? 'Giá trong Radar vừa thay đổi' : 'Giá trên Notion vừa thay đổi',409),
     { conflict:{snapshot,edited,local} });
@@ -54,14 +47,25 @@ function createPrices({db,inventory,settings,request}) {
   const history = id => sql.prepare('SELECT oldPrice,newPrice,kind,[by],at FROM item_price_log WHERE itemId=? ORDER BY at DESC,id DESC LIMIT 5').all(id);
   function list() {
     const stock = sql.prepare("SELECT id, name, stt, price, priceUp, priceWeb, webSpec FROM items WHERE status='Còn hàng' ORDER BY stt DESC, name").all().filter(r=>available(r.id));
-    const kg = sql.prepare("SELECT id, title name, price, priceUp, images FROM pjob WHERE kind='kygui' AND archivedAt=0 AND status!='daban' ORDER BY title").all();
+    // Một món có thể nằm trong nhiều bài, kể cả bài tổng. Chỉ đếm món một lần.
+    const posting = new Set();
+    const inStock = new Set(stock.map(row=>row.id));
+    for (const job of sql.prepare("SELECT kind,itemId,members FROM pjob WHERE active=1 AND archivedAt=0 AND status!='daban' AND kind!='kygui'").all()) {
+      if (job.kind !== 'tong') { posting.add(job.itemId); continue; }
+      let members;
+      try { members = JSON.parse(job.members || '[]'); } catch { continue; }
+      if (Array.isArray(members) && members.every(m=>inStock.has(m?.itemId))) {
+        for (const member of members) posting.add(member.itemId);
+      }
+    }
+    const kg = sql.prepare("SELECT id, title name, price, priceUp, images, active FROM pjob WHERE kind='kygui' AND archivedAt=0 AND status!='daban' ORDER BY title").all();
     const latest = sql.prepare('SELECT at FROM item_price_log WHERE itemId=? ORDER BY at DESC,id DESC LIMIT 1');
     return [...stock,...kg].map(row => {
       const consign = typeof row.id === 'number', id = consign ? 'kg:'+row.id : row.id;
       const label = consign ? 'Ký gửi' : JSON.parse(row.webSpec || '{}').type || row.name.split(' ')[0] || 'Khác';
       const image = consign && JSON.parse(row.images || '[]')[0];
       const code = consign ? 'KG'+row.id : row.stt ? String(row.stt).padStart(3,'0') : '—';
-      return { id, name:row.name, type:label, code, kg:consign, ...numbers(row), at:latest.get(id)?.at || 0,
+      return { id, name:row.name, type:label, code, kg:consign, posting:consign ? !!row.active : posting.has(id), ...numbers(row), at:latest.get(id)?.at || 0,
         legacy:!consign && legacy(id) || null, cover:image ? '/media/'+row.id+'/'+encodeURIComponent(image) : '' };
     });
   }
@@ -97,10 +101,8 @@ function createPrices({db,inventory,settings,request}) {
     if (migrate && legacy(id) !== input.web) return; // Một lượt lưu trước đã xử lý giá này.
     const values = parse(input,kg);
     if (expected && !same(expected,known)) {
-      guard(sql,known,kg);
       throw conflict(known,0,true);
     }
-    guard(sql,values,kg);
     if (kg) return commit(id,before,values,'app');
     let result = values, by = 'app';
     const check = page => {
@@ -109,7 +111,6 @@ function createPrices({db,inventory,settings,request}) {
       const edited = Date.parse(page.last_edited_time) || 0;
       const confirmed = ['app','notion'].includes(resolve?.choice) && same(resolve.snapshot,remote) && resolve.edited === edited;
       if (confirmed && resolve.choice === 'notion') {
-        guard(sql,remote,false);
         result = remote;
         by = 'notion';
         return null;
@@ -118,10 +119,8 @@ function createPrices({db,inventory,settings,request}) {
       // So cả giá vì Notion có thể trả cùng mốc thời gian cho hai lần sửa sát nhau.
       const pendingLegacy = legacy(id) && remote.web && remote.web !== values.web;
       if (!confirmed && (resolve || !same(known,remote) || pendingLegacy)) {
-        guard(sql,remote,false);
         throw conflict(remote,edited);
       }
-      guard(sql,values,false);
       return migrate ? {priceWeb:values.web} : {price:values.dang,priceUp:values.up,priceWeb:values.web};
     };
     let saved;
@@ -161,4 +160,4 @@ function createPrices({db,inventory,settings,request}) {
   }
   return { list, detail, setItemPrices, migrateOverrides, history:id=>{get(id);return history(id);}, legacy };
 }
-module.exports = { createPrices, priceLogger, guard };
+module.exports = { createPrices, priceLogger };

@@ -103,18 +103,32 @@
 #post .pc-hd.today .dn { color: var(--ink); }
 #post .pc-hd .ds { min-height: 1.3em; }
 #post .pc-hd .dd { min-height: 30px; line-height: 30px; }
-#post .pc-ev:not(.now,.thu,.gone,.run,.clash) {
-  background: color-mix(in srgb,var(--c) 16%,var(--card)); color: var(--ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--c) 35%,transparent);
+/* Thẻ lịch cùng màu với chú thích. Tách màu loại món và trạng thái phiên. */
+#post .pc-ev {
+  --pc-tint: color-mix(in srgb,var(--c) 18%,var(--card));
+  padding: 2px 5px 2px 6px;
+  line-height: 1.12;
+  border-radius: 6px;
 }
-#post .pc-ev.auto:not(.run,.clash) {
-  background: repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 20%,var(--card)) 0 6px,color-mix(in srgb,var(--c) 12%,var(--card)) 6px 12px);
+#post .pc-ev:not(.miss) {
+  background: var(--pc-tint);
+  color: var(--ink);
+  border-left: 3px solid var(--c);
 }
+#post .pc-ev:not(.miss,.run,.dragging) {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--c) 21%,transparent);
+}
+#post .pc-ev.auto:not(.miss) { border-left-style: dashed; }
+#post .pc-ev:is(.now,.thu):not(.miss) {
+  border: 1px dashed var(--c);
+  background: color-mix(in srgb,var(--c) 8%,var(--card));
+}
+#post .pc-ev.done { --pc-tint: color-mix(in srgb,var(--c) 9%,var(--card)); opacity: 1; }
+#post .pc-ev:not(.miss) b { color: color-mix(in srgb,var(--c) 55%,var(--ink)); }
+#post .pc-ev:not(.miss):hover { --pc-tint: color-mix(in srgb,var(--c) 26%,var(--card)); }
 #post .pc-ev:not(.run,.clash) b::before {
   content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--ac,var(--c)); margin-right:4px;
 }
-#post .pc-ev { padding-block: 1px; line-height: 1.08; }
-#post .pc-ev.done { opacity: .85; }
 #post .pc-side { gap: 12px; }
 #post #pc_tabs { scroll-padding-inline: 4px; }
 #post .pc-box { margin: 0; padding: 16px; }
@@ -125,6 +139,7 @@
 #post .pc-tl { gap: 0; }
 #post .pc-tl li { background: transparent; border: 0; border-radius: 0; padding: 10px 0; gap: 12px; }
 #post .pc-tl li + li { border-top: 1px solid var(--po-hair); }
+#post .pc-tl li .nm { border-left: 3px solid var(--c); padding-left: 7px; }
 #post .pc-tl li:hover { background: var(--card2); }
 
 #post .pc-tl li.run { border-radius: 8px; padding: 10px 8px; }
