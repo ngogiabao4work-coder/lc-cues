@@ -93,6 +93,31 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       }
       return Object.keys(add);
     },
+    async jobExtras(id,ref,expected,next) {
+      const J=require('../job-prices'), name=J.column, url='/v1/pages/'+M.notionId(id);
+      const check=async()=>{
+        const page=await call(url), state=page.properties?.['Trạng Thái'];
+        if(page.archived||page.in_trash||M.notionId(page.parent?.data_source_id)!==source||state&&state[state.type]?.name!=='Còn hàng')
+          throw Error('Món không còn trong Kho');
+        const prop=page.properties?.[name];
+        if(prop && prop.type!=='rich_text')throw Error('Cột Giá phụ Radar phải có kiểu văn bản');
+        const all=J.decode(J.parsePage(prop)), current=all[ref]||[];
+        if(J.eq(current,next))return null;
+        if(!J.eq(current,expected))throw Object.assign(Error('Giá phụ trên Notion vừa đổi. Đồng bộ Kho rồi mở lại bài.'),{http:409});
+        if(next.length)all[ref]=next;else delete all[ref];
+        return Object.keys(all).length?JSON.stringify(all):'';
+      };
+      if(await check()===null)return;
+      const col=(await call(api)).properties[name];
+      if(col && col.type!=='rich_text')throw Error('Cột Giá phụ Radar phải có kiểu văn bản');
+      if(!col)await call(api,'PATCH',{properties:{[name]:{rich_text:{}}}});
+      const content=await check();
+      if(content===null)return;
+      const rich_text=(content.match(/[\s\S]{1,1900}/gu)||[]).map(chunk=>({type:'text',text:{content:chunk}}));
+      await call(url,'PATCH',{properties:{[name]:{rich_text}}});
+      inventory.notionWrites++;
+      if(await check()!==null)throw Error('Chưa xác nhận giá phụ trên Notion');
+    },
     async prices(id, decide) {
       const url = '/v1/pages/' + M.notionId(id);
       const read = async () => {

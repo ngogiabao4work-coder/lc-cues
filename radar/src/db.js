@@ -851,6 +851,9 @@ class DB {
         const priceUp = optional('priceUp'), priceWeb = optional('priceWeb');
         extras.run(priceUp,priceWeb,it.id);
         if (o && status !== 'Đã bán') log(it.id, o, {price,priceUp,priceWeb}, 'notion');
+        if (notion && it.radarExtras!=null && !sold && this.db.prepare("SELECT 1 FROM pragma_table_info('pjob') WHERE name='extraRef'").get()) {
+          if (require('./job-prices').pull(this.db,it.id,it.radarExtras)===false) this.log('warn','Sai định dạng cột Giá phụ Radar, giữ giá phụ trên máy.');
+        }
         if (meta) meta.run(String(it.notionSaleStatus ?? it.status ?? '').trim(), it.soldPrice ?? null, it.saleDate || '',
           JSON.stringify(it.customerIds || []), it.customerPending ? 1 : 0, it.id);
         if (notion) this.db.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify(it.webSpec || {}), it.id);

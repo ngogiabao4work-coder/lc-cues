@@ -148,7 +148,9 @@ test('cảnh báo trong vùng Cảnh báo sẵn có và nút đổi giá gõ tay
   setPrice(2200000);
   let warns = engine.calWarns(store.jobs(), store.settings());
   assert.ok(warns.find(w => w.kind === 'gia' && /2m5 → 2m2/.test(w.text) && /1 bài/.test(w.text)));
-  assert.ok(warns.find(w => w.kind === 'giaxem' && /"2m5"/.test(w.text)), 'giá cũ gõ tay khác giá Kho thì nhắc em xem');
+  assert.ok(warns.find(w => w.kind === 'giaxem' && /"1m8"/.test(w.text)));
+  assert.match(job().captions.ba,/\{giá\}/);
+  db.db.prepare("UPDATE pjob SET captions=? WHERE id=?").run(JSON.stringify({ba:'Ngọn Peri\\nGiá 2m5 nha\\nĐầu cũ bán 1m8'.replaceAll('\\n','\n')}),job().id);
   setPrice(2500000);
   warns = engine.calWarns(store.jobs(), store.settings());
   const tay = warns.find(w => w.kind === 'giatay');
@@ -354,4 +356,75 @@ test('Giá chia hai tab theo bài đang bật, gộp trùng, bỏ lưu trữ và
   db.db.prepare("UPDATE items SET status='Đã bán' WHERE id='other'").run();
   assert.deepEqual(active(),[]);
   assert.equal(rows().length,2);
+});
+
+test('giá phụ theo bài, ô lồng, thiếu giá, ghi lịch sử và nhận lại từ Kho',t=>{
+  const {store,job,db}=fixture(t);
+  const extraPrices=[{key:'Chuôi',price:'5tr2'},{key:'ngọn',price:'950k'}];
+  store.saveJob({...job(),extraPrices,captions:{ba:'{Bộ {giá}, chuôi {giá chuôi mx}|Ngọn {giá ngọn}}'}});
+  const f=store.captionFor(job(),'ba');
+  assert.equal(f.missing,false);
+  assert.match(spin(f.text,()=>0),/^Bộ 2m5, chuôi 5mx/);
+  assert.equal(spin(f.text,()=>.99),'Ngọn 950k');
+  assert.ok(P.fillPrices('{giá foo}',store.priceContext(job())).missing);
+  assert.throws(()=>P.extraPrices([{key:'a|b',price:'1m'}]));
+  assert.equal(db.db.prepare("SELECT newPrice FROM item_price_log WHERE kind='phu:chuôi'").get().newPrice,5200000);
+  db.db.prepare("UPDATE pjob SET extraRef='a'").run();
+  require('../src/job-prices').pull(db.db,'item-a',JSON.stringify({a:[{key:'chuôi',price:5300000}]}));
+  assert.equal(job().extraPrices[0].price,5300000);
+});
+test('Giá phụ Radar tạo riêng một cột, giữ bài khác và từ chối ghi đè khi lệch',async()=>{
+  const J=require('../src/job-prices'),source='a'.repeat(32),id='b'.repeat(32);
+  const schema={},page={parent:{data_source_id:source},properties:{}},writes=[];
+  const api=require('../src/web/notion').connection({getSettings:()=>({notionSyncedSource:source})},{writableScope:()=>source,notionWrites:0},async(_,url,method,body)=>{
+    const table=url.includes('data_sources');
+    if(method==='PATCH'){
+      writes.push(Object.keys(body.properties));
+      if(table)schema[J.column]={type:'rich_text'};
+      else page.properties[J.column]={...body.properties[J.column],type:'rich_text'};
+    }
+    return table?{properties:schema}:page;
+  });
+  const next=[{key:'ngọn',price:1100000}];
+  await api.jobExtras(id,'a',[],next);
+  await api.jobExtras(id,'b',[],next);
+  assert.deepEqual(writes,[[J.column],[J.column],[J.column]]);
+  assert.deepEqual(J.decode(J.parsePage(page.properties[J.column])),{a:next,b:next});
+  await assert.rejects(api.jobExtras(id,'a',[],[]),/vừa đổi/);
+});
+
+test('giá tay đổi lúc lưu, giữ lại khoảng khớp hai giá và nhận giá cũ khi đồng bộ',t=>{
+  const {db,store,setPrice,job}=fixture(t);
+  setPrice(7500000);
+  store.saveJob({...job(),captions:{ba:'Nguyên cây 7m5, chuôi lẻ 5m2'},extraPrices:[{key:'chuôi',price:5200000}]});
+  assert.equal(job().captions.ba,'Nguyên cây {giá}, chuôi lẻ {giá chuôi}');
+  db.db.prepare("UPDATE pjob SET captions=? WHERE id=?").run(JSON.stringify({ba:'Bộ 7mX'}),job().id);
+  setPrice(8200000);
+  assert.equal(job().captions.ba,'Bộ {giá mx}');
+  assert.match(spin(store.captionFor(job(),'ba').text,()=>0),/8mx/);
+  const r=P.convertText('5mx',{main:8200000,up:5400000,extra:job().extraPrices});
+  assert.equal(r.text,'5mx');
+  assert.equal(r.unsure.length,1);
+});
+test('nâng cấp một lần trên 16 bài, 12 tự đổi và 4 chờ xem lại',t=>{
+  const {store,job,db}=fixture(t);
+  for(let i=1;i<16;i++)store.saveJob({...job(),id:0,title:'Mẫu '+i});
+  db.db.prepare("UPDATE pjob SET captions=CASE WHEN id%4=0 THEN ? ELSE ? END").run(JSON.stringify({ba:'3m5'}),JSON.stringify({ba:'2mx'}));
+  db.saveSettings({captionPrice512:false});
+  const updated=new PostStore(db);
+  assert.equal(updated.jobs().filter(j=>j.captions.ba==='{giá mx}').length,12);
+  assert.equal(updated.jobs().filter(j=>updated.priceTextReport(j).unsure.length).length,4);
+});
+
+test('giá gõ tay khác chỉ cảnh báo, ưu tiên giá mới cho lượt up sau giảm',t=>{
+ const {db,store,job,publish}=fixture(t);
+ const id=publish('2m5');
+ const post=db.db.prepare('SELECT * FROM ppost WHERE id=?').get(id);
+ const s={...store.settings(),upTexts:['bình thường'],upPriceTexts:['còn {giá}']};
+ assert.equal(store.upComment(post,s).text,'bình thường');
+ db.db.prepare("UPDATE items SET price=2200000").run();
+ assert.match(store.priceWarning(job(),'Giá 2m5'),/Vẫn gửi/);
+ assert.equal(store.priceWarning(job(),'Giá 2m2'),'');
+ assert.equal(store.upComment(post,s).text,'còn 2m2');
+ assert.equal(store.job(job().id).active,1);
 });

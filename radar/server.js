@@ -278,7 +278,10 @@ function jobCover(job) {
 
 const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND handled = 0 AND dismissedAt = 0 AND verified = 1`).get().n;
 
+const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const routes = {
+  'POST /api/post/fb-preview': b=>fbPreview.preview(b),
+  'POST /api/post/fb-avatar': b=>fbPreview.avatar(b.acc,b.data??null),
   ...web.routes,
   'GET /api/prices': () => {
     const photos = new Map(drive.state().rows.map(r=>[r.id,r]));
@@ -469,7 +472,7 @@ const routes = {
     const jobs = st.jobs().map(j => { const gs = st.groupsOf(j, s); const acc = st.accFor(j, s);
       const lastAt = db.db.prepare(`SELECT MAX(postedAt) t, COUNT(*) n, SUM(buyers) b FROM ppost WHERE jobId = ? AND status = 'ok' AND link != ''`).get(j.id);
       const manualIssue = st.stockIssue(j, true);
-      return { ...j, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
+      return { ...j, priceWarnings:st.priceTextReport(j,s).unsure, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
         manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
         caps: Object.fromEntries(s.accs.map(a => { const c = st.captionFor(j, a.id); return [a.id, { spins: spinCount(c.text), issues: [...capIssues(c.text, s.banned), ...(c.missing ? ['có {giá} nhưng món chưa có giá bán'] : [])] }]; })),
         item: items.find(i => i.id === j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
@@ -508,7 +511,27 @@ const routes = {
     if (o.postWindow && !(Array.isArray(o.postWindow) && o.postWindow.every(t => /^\d{1,2}:\d{2}$/.test(t)))) delete o.postWindow;
     db.saveSettings(o); if ('driveRoot' in o) inventory.refreshDrive(false);
     if ('postAuto' in o) db.log('info', 'Đăng bài: ' + (o.postAuto ? 'BẬT tự chạy' : 'TẮT tự chạy')); poster.markReplan(); return { ok: true }; },
-  'POST /api/post/job': async b => { const id = b && b.kind === 'tong' ? await poster.store.saveTong(b, drive.root()) : poster.store.saveJob(b); poster.replan(); return { ok: true, id }; },
+  'POST /api/post/job': async b => {
+    const st=poster.store, J=require('./src/job-prices'), old=b.id?st.job(b.id):null;
+    if(b.id&&!old)throw Object.assign(Error('Không còn bài'),{http:404});
+    delete b._extraRef;
+    const extra=PriceSync.extraPrices(b.extraPrices??old?.extraPrices);
+    if(old&&b.expectedExtra&&!J.eq(old.extraPrices,b.expectedExtra))throw Object.assign(Error('Giá phụ vừa đổi. Mở lại bài trước khi lưu.'),{http:409});
+    if(b.kind!=='tong' && b.kind!=='kygui' && b.itemId && (extra.length||old?.extraPrices.length)){
+      const same=old?.itemId===b.itemId;
+      const prior=same?old.extraPrices:[];
+      if(!J.eq(extra,prior) || extra.length&&!old?.extraRef){
+        if(!db.db.prepare("SELECT 1 FROM items WHERE id=? AND status='Còn hàng'").get(b.itemId))throw Object.assign(Error('Món không còn hàng'),{http:400});
+        b._extraRef=same&&old.extraRef||require('node:crypto').randomUUID();
+        await require('./src/web/notion').connection(db,inventory).jobExtras(b.itemId,b._extraRef,same&&old.extraRef?prior:[],extra);
+      }
+    }
+    const report={changed:0,details:[],unsure:[]};
+    const id=b.kind==='tong'?await st.saveTong(b,drive.root(),report):st.saveJob(b,report);
+    poster.replan();
+    const saved=st.job(id);
+    return {ok:true,id,report,captions:saved.captions,extraPrices:saved.extraPrices,firstTexts:saved.firstTexts,upTexts:saved.upTexts};
+  },
   'POST /api/post/collage/preview': async b => {
     const root = drive.root(); if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
     const members = (Array.isArray(b && b.members) ? b.members : []).map((m, i) => ({ n: i + 1, photos: m.photos || [] }));
@@ -551,9 +574,22 @@ const routes = {
     // v5.1.0: {giá} / {giá mx} điền theo giá Kho Notion của món đang sửa (hoặc giá ký gửi nhập trong app)
     const job = b.jobId ? st.job(Number(b.jobId)) : null;
     const price = job ? st.rawPrice(job) : st.rawPrice({ kind: b.kind === 'kygui' ? 'kygui' : '', itemId: String(b.itemId || ''), price: b.price });
-    const filled = PriceSync.fillPrice(String(b.caption || ''), price), c = filled.text;
-    return { spins: spinCount(c), issues: [...capIssues(c, s.banned), ...(filled.missing ? ['có {giá} nhưng món chưa có giá bán trong Kho Notion'] : [])],
+    const ctx=st.priceContext(job||{kind:b.kind,itemId:b.itemId,price});
+    if(b.kind==='tong'&&Array.isArray(b.members)){
+      Object.assign(ctx,st.priceContext({kind:'tong',members:b.members.slice(0,24).map((m,i)=>({n:i+1,itemId:String(m.itemId)}))}));
+    }else if(b.extraPrices)ctx.extra=PriceSync.extraPrices(b.extraPrices);
+    if(b.ignoredPrices)ctx.ignored=b.ignoredPrices;
+    const conversion=PriceSync.convertText(String(b.caption||''),ctx);
+    const filled = PriceSync.fillPrices(conversion.text, ctx), c = filled.text;
+    return { conversion, spins: spinCount(c), issues: [...capIssues(c, s.banned), ...(filled.missing ? ['có {giá} nhưng món chưa có giá bán trong Kho Notion'] : [])],
       samples: [spin(c, () => 0), spin(c), spin(c)], price }; },
+  'GET /api/post/price-warnings': () => {
+    const st=poster.store,s=st.settings();
+    return st.jobs().filter(j=>j.active&&j.status!=='daban').flatMap(j=>{
+      const warnings=st.priceTextReport(j,s).unsure;
+      return warnings.length?[{id:j.id,title:j.title,kind:j.kind,priceWarnings:warnings}]:[];
+    });
+  },
   'POST /api/post/price-convert': b => poster.store.convertJobPrices(Number(b.jobId)),
   'POST /api/post/groups': b => { const st = poster.store, s = st.settings(); const j = { id: b.id || 0, title: b.title || '', captions: b.captions || {}, groupMode: b.groupMode, lists: b.lists || [], maxGroups: b.maxGroups };
     const acc = b.acc || 'ba'; const prof = st.itemProfile(j);
@@ -788,6 +824,10 @@ const server = http.createServer(async (req, res) => {
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
     if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
         req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
+    if(req.method==='GET'&&u.pathname==='/api/post/fb-avatar'){
+      const data=await fbPreview.avatar(u.searchParams.get('acc'));
+      return send(res,data?200:404,data||'','image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'no-store'});
+    }
     if (req.method==='GET' && u.pathname==='/api/post/watermark/preview') {
       const image=await watermark.preview(poster.store,MEDIA_DIR,u.searchParams);
       return send(res,200,image,'image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin'});

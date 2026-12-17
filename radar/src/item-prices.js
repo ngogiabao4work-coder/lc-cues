@@ -12,6 +12,8 @@ function priceLogger(sql) {
   const insert = sql.prepare('INSERT INTO item_price_log(itemId,oldPrice,newPrice,at,kind,[by]) VALUES(?,?,?,?,?,?)');
   return (id,before,after,by) => {
     const at = Date.now();
+    if(rounded(before.price)!==rounded(after.price)||rounded(before.priceUp)!==rounded(after.priceUp))
+      require('./job-prices').onChange(sql,id,before);
     for (const [kind,key] of Object.entries(fields)) {
       const a = rounded(before[key]), b = rounded(after[key]);
       if (a !== b) insert.run(id,a,b,at,kind,by);

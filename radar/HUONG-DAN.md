@@ -1,5 +1,17 @@
 # LC Radar – Hướng dẫn
 
+## v5.13.0 – Xem trước bài trong nhóm Facebook
+
+- Mở **Bài đăng → Sửa**, **Chờ lên bài**, bước 4 của **Bài tổng** hoặc **Xem bài** trong lịch. Chọn tài khoản, nhóm, thiết bị, nền sáng hoặc tối. Chọn **Mở to** để đọc theo bề rộng gốc.
+- Xem chữ sau khi điền giá và xoay câu, bình luận đầu, hai mẫu up, ảnh và logo. Bấm ảnh để xem đủ khung. Cài ảnh đại diện trong **Đăng bài → Cài đặt**. Ảnh chỉ lưu trên máy.
+- Khung mô phỏng tại máy, không gửi lên Facebook. Mốc **Xem thêm** chờ đo từ ảnh chụp trên máy tính. Bình luận và vị trí logo có thể thay đổi theo lịch sử gửi và cài đặt lúc đăng.
+
+## v5.12.0 – Giá tự đổi trong caption
+
+- Trong **Bài đăng → Sửa**, thêm giá phụ như chuôi, ngọn. Bài gắn món trong Kho lưu thêm vào cột văn bản **Giá phụ Radar** trên Notion. Radar tách dữ liệu theo mã bài, không thay giá đăng, up hay web. Ký gửi lưu tại máy.
+- Gõ 7m5 hoặc 7mx như thường. Lúc lưu, Radar đổi giá khớp thành ô tự động. Khi giá đổi, Radar dò cả giá cũ. Chỗ tô vàng cần em xem lại. **Giá gõ tay khác giá hiện tại vẫn đăng**, ô chưa có giá vẫn phải bổ sung.
+- Khi giảm giá, lượt up sẵn có được ưu tiên dùng giá mới. Radar không tự sửa bài cũ.
+
 ## v5.11.0 – Thị trường 2 khu, quét rộng hơn
 
 - **Thị trường** chia 2 khu. **👥 Thị trường khách**: cách đếm cũ, chỉ người mua / bán lẻ (bỏ bài của em, Dealer, Black list), có các tab Tổng quan, Cơ hội gom / bán, Xếp hạng model, Cây nhu cầu. **🌐 Thị trường tổng**: mọi bài mua bán gậy Radar thấy, chia lớp bán lẻ, Dealer, của em, Black list, có các tab Tổng quan, Hãng & loại, Model & giá, Người bán.

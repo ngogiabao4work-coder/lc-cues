@@ -501,11 +501,12 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
   test('Đăng bài gọn · tìm, sửa, lọc, mở công cụ và giữ cài đặt ở '+width+'px', async t => {
     const page = await navigationPage(t, {viewport:{width,height:850}, colorScheme:theme});
     await page.route(base + '/api/post/preview', r => r.continue());
+    await page.route(base + '/api/post/fb-preview', r => r.continue());
     await page.route(base + '/api/drive', r => r.fulfill({json:{rows:[{id:'ui-stock',dir:'Kho/087 Món thử lịch'}]}}));
     const writes = [], requests = [];
     page.on('request', r => {
       const path = new URL(r.url()).pathname;
-      if (path.startsWith('/api/post/') && path !== '/api/post/preview' && r.method() !== 'GET') writes.push(path);
+      if (path.startsWith('/api/post/') && !['/api/post/preview','/api/post/fb-preview'].includes(path) && r.method() !== 'GET') writes.push(path);
       requests.push(path);
     });
     await page.goto(base+'/#post/cal');
@@ -624,4 +625,109 @@ test('màu lịch bám theo loại món ở cả hai giao diện, phiên tự x�
     assert.ok(sample.every(r=>r[2]>=4.5),JSON.stringify(sample));
     if(process.env.LCR_CAL_SHOT) await page.screenshot({path:path.join(process.env.LCR_CAL_SHOT,'calendar-'+theme+'.png'),animations:'disabled'});
   }
+});
+
+test('bộ sửa thêm giá phụ, tô vàng, chọn ô giá, tránh đổi nhầm và báo sau lưu',async t=>{
+  const page=await navigationPage(t,{viewport:{width:1440,height:940}});
+  await page.route(base+'/api/post/preview',r=>r.continue());
+  await page.route(base+'/api/post/job',r=>r.continue());
+  await page.route(base+'/api/post/groups',r=>r.continue());
+  const created=await page.request.post(base+'/api/post/job',{data:{kind:'kygui',title:'Ký gửi thử',acc:'ba',price:2000000,active:false}});
+  assert.ok(created.ok());
+  const {id}=await created.json();
+  await page.goto(base+'/#post/jobs');
+  await page.locator('[data-job-row="'+id+'"] [title="Sửa"]').click();
+  await page.locator('#pe_extra_add').click();
+  await page.getByLabel('Tên giá phụ',{exact:true}).fill('chuôi');
+  await page.getByLabel('Giá phụ',{exact:true}).fill('1m2');
+  const cap=page.locator('#pe_cap');
+  await cap.fill('Bộ 2m, chuôi 1m2, giá cũ 8m5');
+  await page.locator('#pe_price_review mark').filter({hasText:'8m5'}).waitFor();
+  await page.locator('#pe_price_review').getByText('Giá đăng',{exact:true}).click();
+  assert.match(await cap.inputValue(),/giá cũ \{giá\}/);
+  await cap.fill('Bộ 2m, chuôi 1m2');
+  await page.locator('#pe_save').click();
+  await page.locator('#pe_price_note:not(:empty)').waitFor();
+  assert.match(await cap.inputValue(),/Bộ \{giá\}, chuôi \{giá chuôi\}/);
+});
+
+test('khung Facebook đổi theo caption trong một giây, máy tính và điện thoại',async t=>{
+  const page=await navigationPage(t,{viewport:{width:1440,height:960}});
+  const post=await page.request.post(base+'/api/post/job',{data:{kind:'kygui',title:'Ngọn mẫu',price:2000000,acc:'ba',captions:{ba:'Còn {giá}',gb:'Bản khác {giá}'},active:false}});
+  const {id}=await post.json();
+  const sample=fs.readFileSync(path.join(__dirname,'../src/web/template/assets/img/og-cover.jpg'),'base64');
+  const uploaded=await page.request.post(base+'/api/post/images',{data:{id,files:Array.from({length:7},(_,i)=>({name:i+'.jpg',data:sample}))}});
+  assert.ok(uploaded.ok());
+  for(const endpoint of ['fb-preview','preview','groups'])await page.route(base+'/api/post/'+endpoint,r=>r.continue());
+  await page.goto(base+'/#post/jobs');
+  await page.locator('[data-job-row="'+id+'"] [title="Sửa"]').click();
+  const box=page.locator('#pe_fb');
+  await box.locator('.fb-card').waitFor();
+  assert.equal(await box.locator('.fb-photos strong').textContent(),'+2');
+  await box.locator('.fb-photos button').last().click();
+  await page.locator('.fb-lightbox [aria-label="Ảnh kế"]').click();
+  await page.locator('.fb-lightbox').getByText('Đóng',{exact:true}).click();
+  await box.locator('[data-fb=acc]').selectOption('gb');
+  await box.locator('.fb-caption').filter({hasText:'Bản khác'}).waitFor();
+  await box.locator('[data-fb=acc]').selectOption('ba');
+  const input=page.locator('#pe_cap');
+  for(const mode of ['desktop','mobile']){
+    await box.locator('select[data-fb=device]').selectOption(mode);
+    const title=mode==='desktop'?'Ngọn thử màu xanh':'Ngọn thử màu tím';
+    const start=Date.now();
+    await input.fill(title+'\n\nRen radial · {giá}\n#bida');
+    await box.locator('.fb-caption').filter({hasText:title}).waitFor({timeout:1000});
+    assert.ok(Date.now()-start<=1000);
+    assert.match(await box.locator('.fb-caption').textContent(),/2m/);
+    assert.equal(await box.locator('.fb-card').getAttribute('data-device'),mode);
+    assert.equal(await box.locator('.fb-link').textContent(),'#bida');
+    if(process.env.LCR_FB_SHOT){
+      await page.setViewportSize({width:1440,height:1650});
+      await box.locator('[data-fb=expand]').click();
+      const panel=page.locator('.fb-expand .fb-pane');
+      await panel.locator('.fb-card').waitFor();
+      const w=await panel.locator('.fb-card').evaluate(e=>e.offsetWidth);
+      assert.equal(w,mode==='desktop'?680:390);
+      await panel.screenshot({path:path.join(process.env.LCR_FB_SHOT,'fb-'+mode+'.png')});
+      await panel.locator('[data-fb=expand]').click();
+      await page.setViewportSize({width:1440,height:960});
+    }
+  }
+  await box.locator('[data-fb=theme]').click();
+  await box.locator('[data-fb=expand]').click();
+  await page.locator('.fb-expand .fb-card').waitFor();
+  await page.locator('.fb-expand [data-fb=expand]').click();
+  await box.locator('.fb-card').waitFor();
+  await page.setViewportSize({width:390,height:830});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  const bad=await page.request.post(base+'/api/post/fb-preview',{data:{acc:'ba',images:['../outside.jpg']}});
+  assert.equal(bad.status(),400);
+});
+
+test('khung dùng chung ở Lịch đăng và Bài tổng, đổi đúng nhóm của lượt đã chọn',async t=>{
+  const page=await navigationPage(t,{viewport:{width:1440,height:980}});
+  await page.route(base+'/api/post/fb-preview',r=>r.continue());
+  await page.route(base+'/api/post/preview',r=>r.continue());
+  const sent=[];
+  page.on('request',r=>{if(r.url().endsWith('/api/post/fb-preview'))sent.push(r.postDataJSON());});
+  await page.route('**/api/post/calendar?*',async route=>{
+    const response=await route.fetch(),data=await response.json();
+    const start=data.from+12*3600000;
+    data.events=[{key:'preview-test',type:'phien',title:'Mẫu lịch',acc:'ba',start,end:start+3600000,n:2,done:0,status:'cho',titles:['Mẫu lịch'],
+      tasks:['501','502'].map(gid=>({gid,name:'Mẫu '+gid,title:'Mẫu lịch',jobId:1,url:''}))}];
+    await route.fulfill({response,json:data});
+  });
+  await page.goto(base+'/#post/cal');
+  await page.locator('#pc_grid .pc-ev').first().click();
+  await page.locator('#pc_fb .fb-card').waitFor();
+  const group=page.locator('#pc_dBody [data-fb-gid="502"]');
+  await Promise.all([page.waitForResponse('**/api/post/fb-preview'),group.click()]);
+  assert.equal(sent.at(-1).gid,'502');
+  assert.equal(sent.at(-1).jobId,1);
+  await page.locator('#pc_dBody [data-op=close]').click();
+  await page.locator('#po_sub [data-p=tong]').click();
+  await page.locator('[data-pt-new]').first().click();
+  await page.locator('#pt_fb .fb-card').waitFor();
+  await page.locator('[data-pt-cap=ba]').fill('Mẫu bài tổng');
+  await page.locator('#pt_fb .fb-caption').filter({hasText:'Mẫu bài tổng'}).waitFor();
 });

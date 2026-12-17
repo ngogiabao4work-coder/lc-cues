@@ -17,7 +17,7 @@
       const cover = j.images?.[0] ? `/media/${j.id}/${encodeURIComponent(j.images[0])}` : '';
       const state = sold ? poTag('Tạm dừng', 'ban') : j.active ? poTag('Đang chạy', 'mua') : poTag('Đang tắt', 'khac');
       return `<tr><td>${cover ? `<img src="${esc(cover)}" alt="" style="width:56px;height:70px;object-fit:cover;border-radius:6px">` : ''}</td>
-        <td><b>${esc(j.title)}</b><div class="mut" style="font-size:var(--fs-sm)">${esc(accName(j.acc))} · ${j.collage?.frames || 1} khung · đăng ${j.posts || 0} lượt · ${j.buyers || 0} bình luận</div></td>
+        <td><b>${esc(j.title)}</b>${captionPrices.badge(j)}<div class="mut" style="font-size:var(--fs-sm)">${esc(accName(j.acc))} · ${j.collage?.frames || 1} khung · đăng ${j.posts || 0} lượt · ${j.buyers || 0} bình luận</div></td>
         <td>${alive}/${total}</td>
         <td>${state}${j.manualIssue && !j.active ? '' : j.manualIssue ? `<div class="warnline" style="font-size:var(--fs-sm)">${esc(j.manualIssue)}</div>` : ''}</td>
         <td class="row" style="gap:var(--s-6px);flex-wrap:wrap"><button class="btn" data-pt-edit="${j.id}">Sửa</button>
@@ -29,7 +29,7 @@
   function open(job) {
     const members = (job?.members || []).map(m => ({ itemId: m.itemId, photos: m.photos.slice() }));
     S = { id: job?.id || 0, title: job?.title || '', acc: job?.acc || PO.settings.accs[0]?.id, frames: job?.collage?.frames || 1, members, caps: { ...(job?.captions || {}) },
-      lists: (job?.lists || []).slice(), photosOf: {}, find: '', preview: null };
+      ignored:[...(job?.ignoredPrices||[])],lists: (job?.lists || []).slice(), photosOf: {}, find: '', preview: null };
     let dlg = $('#pt_dlg');
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'pt_dlg'; dlg.style.cssText = 'max-width:min(1100px,96vw);width:100%;padding:var(--s3)'; document.body.append(dlg); }
     draw(); dlg.showModal();
@@ -38,7 +38,7 @@
   async function loadPhotos(itemId) {
     if (S.photosOf[itemId]) return;
     try { S.photosOf[itemId] = await api('/api/post/drive-photos?itemId=' + encodeURIComponent(itemId), 'GET', null, true); } catch { S.photosOf[itemId] = { photos: [], state: 'error' }; }
-    drawMembers();
+    drawMembers(); S.frame?.edit();
   }
   const nameOf = id => PO.items.find(i => i.id === id)?.name || id;
   function pickList() {
@@ -59,6 +59,7 @@
   }
   function draw() {
     const dlg = $('#pt_dlg'), accs = PO.settings.accs;
+    S.frame?.destroy();
     dlg.innerHTML = `<form method="dialog" id="pt_form" style="display:flex;flex-direction:column;gap:var(--s2)">
       <div class="row" style="justify-content:space-between"><h3 style="margin:0">${S.id ? 'Sửa bài tổng' : 'Tạo bài tổng'}</h3><button type="button" class="btn" data-pt-close>Đóng</button></div>
       <div class="row" style="gap:var(--s2);flex-wrap:wrap"><label class="f" style="flex:1;min-width:220px"><span>Tên bài (chỉ để em dễ nhận)</span><input id="pt_title" value="${esc(S.title)}" placeholder="Ví dụ: Ngọn mộc dưới 3 triệu"></label>
@@ -70,10 +71,30 @@
       <div><b>3. Ghép ảnh</b> <button type="button" class="btn" data-pt-prev>Xem trước</button> <span class="mut" id="pt_prevmsg">Ảnh giữ nguyên tỉ lệ, không cắt. Logo gắn lúc đăng theo cài đặt logo của bài.</span>
         <div id="pt_prev" class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px"></div></div>
       <div><b>4. Caption từng tài khoản</b> <button type="button" class="btn" data-pt-ds>Chèn danh sách {ds}</button> <span class="mut">{ds} = “1. tên · giá mx” theo thứ tự số; {ds chi tiết} dùng giá đăng.</span>
-        ${accs.map(a => `<label class="f" style="margin-top:6px"><span>${esc(a.name)}</span><textarea data-pt-cap="${esc(a.id)}" style="min-height:90px;font-family:inherit">${esc(S.caps[a.id] || '')}</textarea></label>`).join('')}</div>
+        ${accs.map(a => `<label class="f" style="margin-top:6px"><span>${esc(a.name)}</span><div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea data-pt-cap="${esc(a.id)}" style="min-height:90px;font-family:inherit">${esc(S.caps[a.id] || '')}</textarea></div></label><div data-pt-review></div>`).join('')}</div>
+      <div id="pt_fb"></div>
       <div><b>Nhóm đăng</b> <span class="mut">(lịch và giờ do app xếp tự động, chung giới hạn bài/nhóm/ngày)</span><div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px">${(PO.lists || []).map(l => `<label><input type="checkbox" data-pt-list="${esc(String(l.id))}" ${S.lists.includes(l.id) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('') || '<span class="mut">Chưa có danh sách nhóm.</span>'}</div></div>
       <div class="row" style="justify-content:flex-end;gap:var(--s1)"><span class="mut" id="pt_msg" role="status"></span><button type="button" class="btn pri" data-pt-save>Lưu bài tổng</button></div></form>`;
     drawMembers();
+    const frame=fbFrame.init($('#pt_fb'),()=>{
+      readForm();
+      return {jobId:S.id||undefined,kind:'tong',members:S.members,frames:S.frames,captions:S.caps,acc:S.acc,lists:S.lists,groupMode:'list',ignoredPrices:S.ignored};
+    });
+    S.frame=frame;
+    dlg.onclose=()=>frame.destroy();
+    dlg.oninput=e=>{if(!e.target.closest('#pt_fb')&&e.target.id!=='pt_find')frame.edit(e.target.dataset.ptCap||$('#pt_acc').value);};
+    dlg.onclick=e=>{if(e.target.closest('[data-pt-rm],[data-pt-mv],[data-pt-ds]'))frame.edit();};
+    for(const ta of $$('#pt_dlg [data-pt-cap]')){
+      let timer,seq=0;
+      const refresh=async()=>{
+        const n=++seq, current=S;
+        const r=await api('/api/post/preview','POST',{kind:'tong',members:S.members,caption:ta.value,ignoredPrices:S.ignored},true).catch(()=>null);
+        if(!r||current!==S||n!==seq||!ta.isConnected)return;
+        captionPrices.show(ta,ta.closest('label').nextElementSibling,r.conversion?.unsure||[],S.members.map((_,i)=>'món '+(i+1)),refresh,t=>S.ignored.push(t),true);
+      };
+      ta.oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,300);};
+      if(ta.value)refresh();
+    }
   }
   function readForm() {
     S.title = $('#pt_title').value; S.acc = $('#pt_acc').value; S.frames = +$('#pt_frames').value || 1;
@@ -98,8 +119,8 @@
     if (members.some(m => !m.photos.length)) { $('#pt_msg').textContent = 'Mỗi món cần ít nhất 1 ảnh.'; return; }
     $('#pt_msg').textContent = 'Đang ghép và lưu…';
     try {
-      await api('/api/post/job', 'POST', { id: S.id || undefined, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members, frames: S.frames, timeMode: 'auto', groupMode: 'list', active: true });
-      $('#pt_dlg').close(); flash('Đã lưu bài tổng'); await loadPost(); list();
+      const result=await api('/api/post/job', 'POST', {ignoredPrices:S.ignored, id: S.id || undefined, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members, frames: S.frames, timeMode: 'auto', groupMode: 'list', active: true });
+      $('#pt_dlg').close(); flash('Đã lưu bài tổng'+(result.report?.changed?' · Đã đổi '+result.report.changed+' chỗ giá':'')); await loadPost(); list();
     } catch (e) { $('#pt_msg').textContent = e.message; }
   }
 
@@ -123,5 +144,6 @@
   document.addEventListener('input', ev => { if (ev.target.id === 'pt_find' && S) { S.find = ev.target.value; $('#pt_pick').innerHTML = pickList(); } });
 
   window.ptLoad = () => list();
+  window.ptEdit = open;
   window.ptList = list;
 })();

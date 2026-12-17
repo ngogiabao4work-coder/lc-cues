@@ -486,6 +486,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-cal.css">
 <link rel="stylesheet" href="/sale-record.css">
 <link rel="stylesheet" href="/prices.css">
+<link rel="stylesheet" href="/fb-frame.css">
 <link rel="stylesheet" href="/buttons.css">
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/theme-lccues.css">
@@ -542,6 +543,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 .sp-opt span{display:flex;flex-direction:column;gap:2px}.sp-opt small{color:var(--mut);font-size:var(--fs-sm)}
 </style>
 <section id="ctl">
+  <div class="card" id="ctl_price_notes" hidden></div>
   <div class="card ctl-overview" role="group" aria-label="Trạng thái vận hành">
     <p id="ctl_statusMessage" class="ctl-status-message" role="status" hidden>Không đọc được trạng thái mới. Trạng thái hiển thị là lần đọc gần nhất.</p>
     <div class="ctl-item" id="ctl_scanState">
@@ -793,6 +795,8 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f">Tài khoản chính<select id="pe_acc" onchange="poCapTab(this.value)"></select></label>
     </div>
     <div id="pe_prices"></div>
+    <div><div id="pe_extra_rows"></div><button id="pe_extra_add" class="btn" type="button">＋ Thêm giá phụ</button>
+    <small class="mut" id="pe_price_note" role="status"></small></div>
     <div class="po-section-head pe-caption-head">
       <h3>Nội dung bài đăng</h3>
       <details class="po-tools"><summary class="po-disclosure">Cách viết caption</summary>
@@ -814,7 +818,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div class="pe-caption-layout">
       <div>
-        <textarea id="pe_cap" aria-label="Caption của acc đang chọn" style="min-height:230px;font-family:inherit;font-size:var(--fs-md)" oninput="poCapInput()"></textarea>
+        <div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea id="pe_cap" aria-label="Caption của acc đang chọn" style="min-height:230px;font-family:inherit;font-size:var(--fs-md)" oninput="poCapInput()"></textarea></div><div id="pe_price_review"></div>
         <div class="row" style="gap:var(--s-6px);margin-top:var(--s-6px)"><button class="btn" onclick="poSpinHelp()">✨ Mẫu spintax</button><button class="btn" onclick="poCapCopy()" title="Chép caption acc này sang các acc còn trống">⧉ Chép sang acc trống</button><span id="pe_cnt" class="mut"></span></div>
         <div id="pe_ban" style="margin-top:var(--s-6px)"></div>
         <div class="pe-photo-area">
@@ -838,8 +842,7 @@ tr.rsep:hover td{background:var(--warnbg)}
           </div>
         </div>
       </div>
-      <div><div class="row" style="justify-content:space-between;gap:var(--s-6px)"><span class="mut" style="font-size:var(--fs-sm)">Xem trước bài đăng</span><button class="btn btn-sm" onclick="ButtonUI.run(this, () => poPrev(true))">🔀 Trộn lại</button></div>
-        <div id="pe_prev" style="display:grid;gap:var(--s-6px);margin-top:var(--s-6px)"></div></div>
+      <div><div id="pe_fb"></div><div hidden id="pe_prev"></div></div>
     </div>
     <details id="pe_logo" class="po-fold wm" hidden>
       <summary>Logo <small></small></summary>
@@ -995,6 +998,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="popane" data-p="cfg">
     <div class="po-settings">
     <div class="po-section-head"><h2>Cài đặt đăng bài</h2><span id="pc_msg" class="mut" role="status"></span><button class="btn pri" id="po_saveSettings" disabled onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
+    <details class="po-fold" id="fb_avatar_config" ontoggle="if(this.open)fbFrame.avatars()"><summary>Ảnh đại diện trong khung Facebook<small>Chỉ lưu trên máy này</small></summary><div id="fb_avatars"></div></details>
     <details class="po-fold pb" name="po-settings" id="po_cfg" open>
       <summary>Lịch và thông báo<small>Khung giờ, giới hạn, thông báo và trả lời khách</small></summary>
     <div class="grid" style="margin-top:var(--s-10px);grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--s3);font-size:var(--fs-sm)">
@@ -1196,8 +1200,8 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="mk-nav">
     <div class="mk-zone" id="mk_zone" role="tablist" aria-label="Khu thị trường">
-      <button type="button" role="tab" data-z="khach">👥 Thị trường khách<small>người mua / bán lẻ</small></button>
-      <button type="button" role="tab" data-z="tong">🌐 Thị trường tổng<small>mọi bài mua bán gậy</small></button>
+      <button type="button" role="tab" data-ui-icons data-z="khach">👥 Thị trường khách<small>người mua / bán lẻ</small></button>
+      <button type="button" role="tab" data-ui-icons data-z="tong">🌐 Thị trường tổng<small>mọi bài mua bán gậy</small></button>
     </div>
     <div class="mk-tabs" id="mk_tabs" role="tablist"></div>
     <span class="mut" id="mk_status" role="status"></span>
@@ -1406,7 +1410,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.11.0';
+const UI_VERSION = '5.13.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1620,6 +1624,7 @@ async function tick() {
   if (control && tab === 'ctl' && poll === ctlPoll) {
     $('#ctl_statusMessage').hidden = !!s;
     if (s) renderControlStatus(s);
+    window.captionPrices?.control();
   }
   if (!s) return;
   const sc = s.scanner;
@@ -2651,7 +2656,7 @@ function poJobsDraw() {
     const nx = poNext(j);
     return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}"><td><input type="checkbox" title="Bật/tắt" aria-label="Bật đăng ${esc(j.title)}" ${j.active ? 'checked' : ''} ${sold ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
     <td style="max-width:340px"><div class="row" style="gap:var(--s2);flex-wrap:nowrap">${j.images[0] ? `<img alt="" loading="lazy" decoding="async" src="/media/${j.id}/${j.images[0]}" style="width:46px;height:46px;object-fit:cover;border-radius:var(--r-sm)">` : '<div style="width:46px;height:46px;border-radius:var(--r-sm);background:var(--card2);display:grid;place-items:center" data-ui-icons>📝</div>'}
-      <div><b>${esc(j.title || '(chưa đặt tên)')}</b> ${sold ? poTag('ĐÃ BÁN', 'mua') : ''}<div class="mut" style="font-size:var(--fs-sm)">${capDots} ${j.images.length} ảnh${j.item ? ' · ' + svgIco('package') + ' ' + esc(j.item.name) : ''}${j.note && !sold ? ' · <span class="down">' + esc(j.note) + '</span>' : ''}</div>${!sold && j.autoIssue ? `<div class="down">${esc(j.autoIssue)}</div>` : ''}${!sold && j.priceMissing ? '<div class="mut">Cần bổ sung giá bán trong kho</div>' : ''}</div></div></td>
+      <div><b>${esc(j.title || '(chưa đặt tên)')}</b>${captionPrices.badge(j)} ${sold ? poTag('ĐÃ BÁN', 'mua') : ''}<div class="mut" style="font-size:var(--fs-sm)">${capDots} ${j.images.length} ảnh${j.item ? ' · ' + svgIco('package') + ' ' + esc(j.item.name) : ''}${j.note && !sold ? ' · <span class="down">' + esc(j.note) + '</span>' : ''}</div>${!sold && j.autoIssue ? `<div class="down">${esc(j.autoIssue)}</div>` : ''}${!sold && j.priceMissing ? '<div class="mut">Cần bổ sung giá bán trong kho</div>' : ''}</div></div></td>
     <td>${esc(accName(j.acc))}${j.accNow && j.accNow !== j.acc ? `<div class="down" style="font-size:var(--fs-sm)">→ đang dùng ${esc(accName(j.accNow))}</div>` : !j.accNow && !sold ? '<div class="down" style="font-size:var(--fs-sm)">không acc nào đăng được</div>' : ''}</td>
     <td>${j.groupMode === 'auto' ? svgIco('bot') + ' Tự chọn' : svgIco('clipboard-list') + ' ' + (PO.lists.filter(l => j.lists.includes(l.id)).map(l => esc(l.name)).join(', ') || '<span class="down">chưa chọn list</span>')}<div class="mut" style="font-size:var(--fs-sm)">${j.nGroups} nhóm · ${j.due} tới hạn</div></td>
     <td>${j.timeMode === 'auto' ? svgIco('bot') + ' Tự xếp' : (j.times.join(', ') || '—') + `<div class="mut" style="font-size:var(--fs-sm)">${j.days.length === 7 ? 'Mỗi ngày' : DAYO.filter(d => j.days.includes(d)).map(d => DAYN[d]).join(' ') || '—'}${nx ? ' · tới: ' + hm(nx) : ''}</div>`}</td>
@@ -2696,6 +2701,8 @@ async function poNow(id, dry) { const j = PO.jobs.find(x => x.id === id);
 async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nList không có trong app: ${r.missLists.join(', ')} – nhập list đó ở mục List nhóm hoặc chuyển món sang "App tự chọn".` : '')); } catch (e) { } loadPost(); }
 /* ----- trình sửa món ----- */
 function poEdit(id, preset) {
+  const bundle=id&&PO?.jobs?.find(j=>j.id===id&&j.kind==='tong');
+  if(bundle){poSubGo('tong');return window.ptEdit(bundle);}
   if (tab !== 'post' || poSub !== 'jobs') poSubGo('jobs');
   const { item, draft, ...fields } = preset || {};
   const j = id ? PO.jobs.find(x => x.id === id) : { ...{ id: 0, title: '', itemId: '', acc: PO.settings.accs[0]?.id || 'ba', captions: {}, images: [], lists: [], times: ['19:30'], days: [0, 1, 2, 3, 4, 5, 6], active: 0, groupMode: 'auto', timeMode: 'auto', maxGroups: 0 }, ...fields };
@@ -2724,10 +2731,12 @@ function poEdit(id, preset) {
   $('#pe_item').innerHTML = '<option value="">— không gắn —</option>' + items.map(i => `<option value="${esc(i.id)}" ${i.id === j.itemId ? 'selected' : ''}>${esc(i.name)}${i.price ? ' · ' + formatPrice(i.price) : ''}</option>`).join('');
   $('#pe_acc').innerHTML = PO.settings.accs.map(a => `<option value="${a.id}" ${a.id === j.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
   $('#pe_days').innerHTML = DAYO.map(d => `<label class="row" style="gap:var(--s1)"><input type="checkbox" value="${d}" ${j.days.includes(d) ? 'checked' : ''} onchange="poEd.days=$$('#pe_days input:checked').map(i=>+i.value)">${DAYN[d]}</label>`).join('');
+  captionPrices.init(j);
   poCmtFill(j);
   { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
   poResetCaptionNote(); poResetPhotoPicker(); poCapAcc = null; poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
   postLayout.edit(true);
+  fbFrame.editorOpen();
   poPricePanel();
 }
 function poPricePanel() {
@@ -2736,7 +2745,7 @@ function poPricePanel() {
   editor.currentPrice = null;
   pricePanel.mount($('#pe_prices'),editor.status === 'daban' ? '' : key, row=>{
     if (poEd !== editor) return;
-    editor.currentPrice = row;
+    editor.currentPrice = row; fbFrame.edit();
     if (row.kg) editor.price = row.dang;
     poCmtPrev();
   });
@@ -2757,6 +2766,7 @@ function poCmtPayload() {   // giống y mẫu chung → lưu rỗng để sau n
 }
 function poCmtSpin(t) { let s = t; for (let i = 0; i < 50; i++) { const m = s.match(/\{([^{}]*)\}/); if (!m) break; const o = m[1].split('|'); s = s.slice(0, m.index) + o[Math.floor(Math.random() * o.length)] + s.slice(m.index + m[0].length); } return s; }
 function poCmtPrev() {
+  fbFrame.edit();
   const current = poEd?.currentPrice;
   const fallback = poEd?.kind === 'kygui' ? poEd.price : PO.items.find(i => i.id === $('#pe_item')?.value)?.price;
   const dang = current ? current.dang : fallback;
@@ -2873,14 +2883,15 @@ function poCapTab(acc) {
   if (poEd && poCapAcc) poEd.captions[poCapAcc] = $('#pe_cap').value;
   poCapAcc = acc; const main = $('#pe_acc').value;
   $('#pe_capTabs').innerHTML = PO.settings.accs.map(a => { const has = (poEd.captions[a.id] || '').trim(); return `<button class="${a.id === acc ? 'on' : ''}" onclick="poCapTab('${a.id}')">${has ? '●' : '○'} ${esc(a.name)}${a.id === main ? ' (chính)' : ''}</button>`; }).join('');
-  $('#pe_cap').value = poEd.captions[acc] || ''; $('#pe_cap').placeholder = `Caption giọng ${accName(acc)}…`; poPrev(true);
+  $('#pe_cap').value = poEd.captions[acc] || ''; $('#pe_cap').placeholder = `Caption giọng ${accName(acc)}…`; fbFrame.edit(acc); poPrev(true);
 }
 let _pvT = 0;
-function poCapInput() { poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
+function poCapInput() { fbFrame.edit(poCapAcc); poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
   const b = $$('#pe_capTabs button').find(x => x.classList.contains('on')); if (b) b.textContent = b.textContent.replace(/^[●○]/, $('#pe_cap').value.trim() ? '●' : '○'); }
-async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
-  const r = await api('/api/post/preview', 'POST', { caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: editor.price || 0 } : {}) });
+async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { captionPrices.inspect(); $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
+  const r = await api('/api/post/preview', 'POST', { extraPrices:captionPrices.get(),ignoredPrices:editor.ignoredPrices,caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: editor.price || 0 } : {}) },true).catch(e=>({spins:0,issues:[e.message],samples:[]}));
   if (editor !== poEd || acc !== poCapAcc || c !== $('#pe_cap').value) return;
+  captionPrices.inspect(r.conversion);
   $('#pe_cnt').textContent = `${r.spins.toLocaleString('vi')} phiên bản`;
   $('#pe_ban').innerHTML = r.issues.length ? `<div class="alert on" style="margin:0">⚠ ${r.issues.map(esc).join(' · ')}</div>` : '';
   $('#pe_prev').innerHTML = [...new Set(r.samples)].map(x => `<div style="white-space:pre-wrap;font-size:var(--fs-sm);background:var(--card2);border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s2) var(--s-10px)">${esc(x)}</div>`).join(''); }
@@ -2912,6 +2923,7 @@ function poGroupsPrev() { clearTimeout(_gpT); _gpT = setTimeout(async () => {
 function poTimesDraw() { $('#pe_times').innerHTML = poEd.times.sort().map(t => `<button class="danger" data-confirm="Bỏ giờ ${t} khỏi lịch của món này?" onclick="poEd.times=poEd.times.filter(x=>x!=='${t}');poTimesDraw()" title="Bấm để bỏ">${t} ✕</button>`).join('') || '<span class="mut">Chưa có giờ</span>'; }
 function poTimeAdd() { const t = $('#pe_tin').value; if (!t) return; if (!poEd.times.includes(t)) poEd.times.push(t); poTimesDraw(); }
 function poImgsDraw() {
+  fbFrame.edit();
   postLogo.photos(poEd);
   $('#pe_imgs').innerHTML = poEd.images.map((f, i) => `<div style="position:relative"><img src="/media/${poEd.id}/${encodeURIComponent(f)}" alt="" style="display:block;width:78px;height:78px;object-fit:cover;border-radius:var(--r-sm);${i === 0 ? 'outline:2px solid var(--acc)' : ''}">
     <button type="button" class="ic del" data-confirm="Bỏ ảnh này khỏi bài đăng?" aria-label="Bỏ ảnh ${i + 1}" style="position:absolute;top:2px;right:2px;padding:var(--s-1px) var(--s-5px);font-size:var(--fs-xs)" onclick="ButtonUI.run(this, () => poImgRm(${i}))">✕</button>${i ? `<button type="button" class="ic" style="position:absolute;bottom:2px;left:2px;padding:var(--s-1px) var(--s-5px);font-size:var(--fs-xs)" aria-label="Đưa ảnh ${i + 1} lên trước" onclick="ButtonUI.run(this, () => poImgUp(${i}))">◀</button>` : ''}<span style="position:absolute;bottom:3px;right:3px;padding:var(--s-1px) var(--s1);border-radius:var(--r-xs);background:var(--photo-badge-bg);font-size:var(--fs-xs);color:var(--white)">${i ? i + 1 : 'Bìa'}</span></div>`).join('') || '<span class="mut" style="font-size:var(--fs-sm)">Chưa có ảnh</span>'; }
@@ -2981,6 +2993,7 @@ async function poOpenPhotoPicker() {
 }
 
 function poPhotoSelection() {
+  fbFrame.edit();
   const picker = poPhotoPicker;
   if (!picker) return;
   const checks = $$('#pe_photo_list input');
@@ -3136,7 +3149,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   poEd.captions[poCapAcc] = $('#pe_cap').value;
   const acc = $('#pe_acc').value;
   const captions = Object.fromEntries(Object.entries(poEd.captions).map(([account, text]) => [account, CaptionCondition.forPost(account, text)]));
-  const b = { id: poEd.id || 0, title: $('#pe_title').value.trim() || (PO.items.find(i => i.id === $('#pe_item').value) || {}).name || 'Món chưa đặt tên', itemId: $('#pe_item').value, acc, captions,
+  const b = { extraPrices:captionPrices.get(),expectedExtra:editor.extraPrices||[],ignoredPrices:editor.ignoredPrices,id: poEd.id || 0, title: $('#pe_title').value.trim() || (PO.items.find(i => i.id === $('#pe_item').value) || {}).name || 'Món chưa đặt tên', itemId: $('#pe_item').value, acc, captions,
     ...(editor.wm ? {wm:editor.wm} : {}), lists: poEd.lists, times: poEd.times, days: poEd.days, active, groupMode: poEd.groupMode, timeMode: poEd.timeMode, maxGroups: +$('#pe_max').value || 0, ...poCmtPayload(), ...(poEd.kind === 'kygui' ? { kind: 'kygui', srcDir: poEd.srcDir || '', itemId: '' } : {}) };
   if (!quiet && active) {
     const warn = [];
@@ -3162,6 +3175,8 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   }
   editor.id = r.id; editor.itemId = b.itemId; editor.active = active ? 1 : 0;
   if (poEd !== editor) return;
+  editor.extraPrices=r.extraPrices||[];
+  captionPrices.saved(b,r); fbFrame.edit();
   editor.prefilled = null; $('#pe_draft_hint').hidden = true; $('#pe_title').value = b.title;
   poEditorActions();
   if (!quiet) {
@@ -3397,6 +3412,9 @@ document.addEventListener('keydown', e => {
 </dialog>
 <script src="/web-price.js"></script>
 <script src="/prices.js"></script>
+<script src="/caption-prices.js"></script>
+<script src="/fb-frame-calib.js"></script>
+<script src="/fb-frame.js"></script>
 <script src="/web.js"></script>
 <script src="/watermark.js"></script>
 <script src="/post-layout.js"></script>
