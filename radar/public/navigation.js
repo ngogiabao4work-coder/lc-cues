@@ -50,7 +50,7 @@ const navigation = (() => {
     }
     if (hash !== location.hash) history[restoring ? 'replaceState' : 'pushState'](null, '', hash);
     if (link.closest('#navMore')) navMoreSet(true);
-    // Bấm lại trang vẫn làm mới (kể cả tìm qua Ctrl+K), nhưng không ghi thêm lịch sử.
+    // Bấm lại trang vẫn làm mới, nhưng không ghi thêm lịch sử.
     const entering = !current || tab !== next;
     if (current) scrolls.set(current, window.scrollY);
     current = hash;
@@ -113,7 +113,7 @@ const navigation = (() => {
     if (!e.altKey || e.ctrlKey || e.shiftKey || e.metaKey || e.repeat || e.defaultPrevented || e.isComposing) return;
     const digit = /^Digit[1-8]$/.test(e.code) ? e.code.slice(-1) : e.key;
     const link = shortcuts[Number(digit) - 1];
-    if (!link || $('dialog[open], .pc-modal:not([hidden]), #cmdk:not([hidden])') || $('#kbox').offsetWidth) return;
+    if (!link || $('dialog[open], .pc-modal:not([hidden])') || $('#kbox').offsetWidth) return;
     e.preventDefault();
     go(link.dataset.t);
     link.focus({preventScroll: true});

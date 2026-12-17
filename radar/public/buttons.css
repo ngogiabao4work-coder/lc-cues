@@ -39,7 +39,7 @@
   --btn-icon: 18px;
 }
 :where(nav button, .pc-tl [role=button], .ghost, .pw-gh, .quit, .ux, .posub button, [role="tab"], .chips button, .menu button,
-  .cmdk-it, .sales-link, .sales-row, .pw-dir, .pw-link-item, .pw-sale-task) {
+  .sales-link, .sales-row, .pw-dir, .pw-link-item, .pw-sale-task) {
   --btn-variant: ghost;
   --btn-bg: transparent;
   --btn-line: transparent;
@@ -103,12 +103,10 @@ button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua);
 .top .hbtn[aria-pressed="true"] { background: var(--accbg); color: var(--accHi); border-color: transparent; }
 .top .hbtn { white-space: nowrap; }
 :is(button, .btn, [role=button])[hidden] { display: none !important; }
-:where(nav button, .quit, .menu button, .posub button, .chips button, .cmdk-it, .pw-dir, .pw-link-item, .pw-sale-task, .sales-link, .undo .ux, [role=tab]) { min-height: var(--btn-height); }
-:where(.sales-link, .pw-sale-task, .pw-link-item, .cmdk-it):hover { text-decoration: underline; }
+:where(nav button, .quit, .menu button, .posub button, .chips button, .pw-dir, .pw-link-item, .pw-sale-task, .sales-link, .undo .ux, [role=tab]) { min-height: var(--btn-height); }
+:where(.sales-link, .pw-sale-task, .pw-link-item):hover { text-decoration: underline; }
 .undo .ux:hover { color: var(--white); }
 .quit.danger:hover { background: var(--btn-bg); color: var(--btn-ink); }
-.cmdk-it.danger { color: var(--btn-ink); }
-.cmdk-it.danger:is(.on, :hover) { background: var(--btn-bg); }
 .ico { pointer-events: none; }
 :is(.btn, .ic, .bulk button, .qa button, .chips button, .hbtn) .ico { width: var(--btn-icon); height: var(--btn-icon); }
 .pc-ev .ico { width: 1em; height: 1em; vertical-align: -.12em; }
@@ -118,7 +116,7 @@ button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua);
   box-shadow: 0 0 0 2px var(--card);
 }
 :is(aside, .bulk, .undo) button:focus-visible { outline-color: var(--white); box-shadow: 0 0 0 2px var(--side); }
-:is(.posub, .chips, .pc-grid, .menu, .cmdk, [role=tablist]) button:focus-visible { outline-offset: -3px; }
+:is(.posub, .chips, .pc-grid, .menu, [role=tablist]) button:focus-visible { outline-offset: -3px; }
 :is(button, .btn, [role=button]):is(:disabled, [aria-disabled=true]) { opacity: .52; cursor: not-allowed; }
 :is(button, .btn, [role=button])[aria-busy=true] { opacity: .85; cursor: progress; }
 :is(button, .btn, [role=button])[aria-busy=true] > .ico { display: none; }

@@ -157,15 +157,11 @@ for (const [width, height, scheme] of [[1366, 900, 'light'], [390, 844, 'dark']]
     assert.equal(result.overlap, false);
 
     await page.keyboard.press('Tab');
-    for (const sel of ['#nav [data-t="post"]', '#cmdkBtn', '#po_sub [data-p="wait"]', '#pc_prev']) {
+    for (const sel of ['#nav [data-t="post"]', '#po_sub [data-p="wait"]', '#pc_prev']) {
       const b = page.locator(sel);
       await b.focus();
       assert.ok(await b.evaluate(el => el.matches(':focus-visible') && parseFloat(getComputedStyle(el).outlineWidth) >= 2), sel);
     }
-    await page.keyboard.press('Control+k');
-    await page.locator('#ck_list .cmdk-it').first().waitFor({ state: 'visible' });
-    await page.keyboard.press('Escape');
-    await page.locator('#ck_list .cmdk-it').first().waitFor({ state: 'hidden' });
     await page.locator('#navMoreBtn').click();
     await page.locator('#nav [data-t="raw"]').click();
     const label = page.locator('label.btn:has(#g_imp)');
@@ -398,11 +394,6 @@ test('Alt+1…8 theo menu, đúng gợi ý phím và không đổi trang khi có
   }
   for (const key of ['Alt+9', 'Control+Alt+2', 'Alt+Shift+2']) await page.keyboard.press(key);
   await expectPage(page, 'set');
-  await page.keyboard.press('Control+k');
-  await page.locator('#ck_in').waitFor();
-  await page.keyboard.press('Alt+2');
-  await expectPage(page, 'set');
-  await page.keyboard.press('Escape');
   await page.evaluate(() => document.getElementById('sale_record').showModal());
   await page.keyboard.press('Alt+2');
   await expectPage(page, 'set');
@@ -500,232 +491,13 @@ test('liên kết Ký gửi báo được lỗi tải và bấm lại để th�
   assert.equal(await page.evaluate(() => history.length), length);
 });
 
-/* Ctrl+K — đọc kho thử của tệp này. Chặn mọi lượt ghi trừ phản hồi giả của từng ca. */
-async function commandPage(t, width = 1366, theme = 'light') {
-  const page = await navigationPage(t, {viewport:{width, height:width === 1366 ? 900 : 844},
-    colorScheme:theme, isMobile:width !== 1366, hasTouch:width !== 1366, reducedMotion:'reduce'});
-  await page.goto(base + '/#radar');
-  return page;
-}
-async function findCommand(page, text, id) {
-  if (!await page.locator('#cmdk').isVisible()) await page.keyboard.press('Control+k');
-  await page.locator('#ck_in').fill(text);
-  await page.locator('#ck_list .on[data-command="' + id + '"]').waitFor();
-}
-async function chooseCommand(page, text, id) {
-  await findCommand(page, text, id);
-  await page.keyboard.press('Enter');
-}
-async function stockForCommand(page, number = '087') {
-  // Hai POST tính bản xem trước thuần cục bộ của trình sửa, không lưu và không gửi bài.
-  await page.route(base + '/api/post/{preview,groups}', r => r.continue());
-  await page.route('**/api/post/waiting', async route => {
-    const response = await route.fetch(), data = await response.json();
-    const row = data.rows.find(r => r.id === 'ui-stock');
-    row.name = 'Chuôi Peri PS05';
-    row.dir = number ? 'Kho/1. Chuôi/' + number + ' Chuôi Peri PS05' : 'Kho/1. Chuôi/Chuôi Peri PS05';
-    data.rows.push({...row, id:'khac', name:'Chuôi Peri PS05', dir:'Kho/Chuôi/088 Chuôi Peri PS05', jobs:[]});
-    await route.fulfill({response, json:data});
-  });
-}
-
-for (const width of [1366,390]) test('Ctrl+K · tìm không dấu, số thư mục và bảo vệ bản đang sửa ở ' + width + 'px', async t => {
-  const page = await commandPage(t,width,width === 390 ? 'dark' : 'light');
-  await stockForCommand(page);
-  const origin = page.locator('#cmdkBtn');
-  if (width === 390) await origin.tap();
-  else { await origin.focus(); await page.keyboard.press('Control+k'); }
-  const input = page.locator('#ck_in');
-  await input.waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'ck_in');
-  await input.fill('CHUOI peRi');
-  const products = page.locator('#ck_list [data-command=open]');
-  await products.first().waitFor();
-  assert.equal(await products.count(),2);
-  assert.match(await products.nth(0).innerText(), /087/);
-  await page.keyboard.press('ArrowDown');
-  assert.match(await page.locator('#ck_list .on').innerText(), /088/);
-  await page.keyboard.press('ArrowUp');
-  await input.fill('STT 87');
-  assert.equal(await products.count(),1);
-  await page.keyboard.press('Enter');
-  await page.locator('#po_ed').waitFor();
-  await expectPage(page,'post/jobs');
-  assert.equal(await page.locator('#pe_item').inputValue(), 'ui-stock');
-  assert.equal(await page.locator('#pe_title').inputValue(), 'Món thử lịch');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'pe_title');
-  await page.locator('#pe_title').fill('Nội dung chưa lưu');
-  await chooseCommand(page,'mo mon','open');
-  await chooseCommand(page,'087','open');
-  await page.locator('#cmdk').waitFor({state:'hidden'});
-  assert.equal(await page.locator('#pe_title').inputValue(),'Nội dung chưa lưu');
-  let asked = false;
-  page.once('dialog', async d => { asked = true; await d.dismiss(); });
-  await chooseCommand(page,'088','open');
-  await page.waitForFunction(() => !document.querySelector('#ck_in').readOnly);
-  assert.ok(asked);
-  await page.keyboard.press('Escape');
-  assert.equal(await page.locator('#pe_title').inputValue(),'Nội dung chưa lưu');
-});
-
-test('Ctrl+K · thư mục không số chỉ tìm theo tên, Esc hủy tìm chậm và Enter nhanh mở đúng món',async t=>{
-  const page = await commandPage(t);
-  await stockForCommand(page, '');
-  await chooseCommand(page,'mo mon','open');
-  const input = page.locator('#ck_in');
-  await input.fill('001');
-  await page.locator('#ck_status').getByText(/Không tìm thấy món/).waitFor();
-  await input.fill('chuoi');
-  await page.locator('#ck_list .on').waitFor();
-  assert.doesNotMatch(await page.locator('#ck_list .on').innerText(),/STT/);
-  await page.keyboard.press('Escape');
-  const delayed = async route => { await wait(250); await route.fallback(); };
-  await page.route('**/api/post/waiting', delayed);
-  await page.keyboard.press('Control+k');
-  await input.fill('peri');
-  await page.keyboard.press('Enter');
-  await wait(170);
-  await page.keyboard.press('Escape');
-  await wait(370);
-  await expectPage(page,'radar');
-  assert.equal(await page.locator('#cmdk').isVisible(),false);
-  await page.keyboard.press('Control+k');
-  await input.fill('peri');
-  await page.keyboard.press('Enter');
-  await page.locator('#po_ed').waitFor();
-  await expectPage(page,'post/jobs');
-});
-
-test('Ctrl+K · lọc mua, từ 0 giờ, đối soát, màu sắc, mật độ và lịch sử sau F5', async t => {
-  const page = await commandPage(t);
-  await page.clock.setFixedTime(new Date('2026-12-13T15:30:00'));
-  await page.keyboard.press('Alt+8');
-  await chooseCommand(page,'chi can mua','buy');
-  await expectPage(page,'radar');
-  assert.equal(await page.locator('#r_int .on').getAttribute('data-i'), 'MUA');
-  const read = page.waitForRequest(req => req.url().includes('/api/posts?') && +new URL(req.url()).searchParams.get('days') < 1);
-  await chooseCommand(page,'hom nay','today');
-  const params = new URL((await read).url()).searchParams;
-  assert.equal(params.get('pick'),'MUA');
-  assert.ok(Math.abs(Number(params.get('days')) - 15.5 / 24) < .000001);
-  assert.equal(await page.locator('#r_days').inputValue(),'today');
-  assert.equal(await page.locator('#r_days option[value="1"]').innerText(),'24 giờ');
-  await chooseCommand(page,'doi soat','review');
-  await expectPage(page,'post/rep');
-  await page.locator('#po_reviewPanel').waitFor();
-  await chooseCommand(page,'doi sang toi','theme');
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  await chooseCommand(page,'mat do','density');
-  await page.reload();
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  assert.equal(await page.locator('#densBtn').getAttribute('aria-pressed'),'true');
-  await page.keyboard.press('Control+k');
-  assert.equal(await page.locator('#ck_list .on').getAttribute('data-command'),'density');
-  await page.keyboard.press('ArrowDown');
-  assert.equal(await page.locator('#ck_list .on').getAttribute('data-command'),'theme');
-  await page.keyboard.press('Enter');
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
-  await page.emulateMedia({colorScheme:'dark'});
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'light');
-  await chooseCommand(page,'mau theo he thong','system');
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  await page.emulateMedia({colorScheme:'light'});
-  await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
-});
-
-test('Ctrl+K · hỏi trước khi xếp lịch hoặc đổi tự chạy, không gửi lặp, không nhớ lệnh huỷ', async t => {
-  const page = await commandPage(t);
-  const sent = [], questions = [];
-  let auto = true, approve = false;
-  page.on('dialog', async d => { questions.push(d.message()); if (approve) await d.accept(); else await d.dismiss(); });
-  await page.route('**/api/post/state', async route => {
-    const response=await route.fetch(), data=await response.json();
-    if (data.settings) data.settings.on=auto;
-    await route.fulfill({response,json:data});
-  });
-  await page.route('**/api/post/{settings,replan}',async route=>{
-    const body = route.request().postDataJSON();
-    sent.push(body);
-    if ('postAuto' in body) auto=body.postAuto;
-    await wait(130);
-    await route.fulfill({json:{ok:true}});
-  });
-  for (const [key,id] of [['tat tu chay','auto'],['xep lai lich','replan']]) {
-    await chooseCommand(page,key,id);
-    await page.waitForFunction(()=>!document.querySelector('#ck_in').readOnly);
-    await page.keyboard.press('Escape');
-  }
-  assert.deepEqual(sent,[]);
-  assert.match(questions[0],/Tắt tự chạy/);
-  assert.match(questions[1],/Xếp lại lịch/);
+test('Radar xoá lịch sử lệnh cũ, giữ phím mặc định của trình duyệt', async t=>{
+  const page=await navigationPage(t,{viewport:{width:1280,height:800}});
+  await page.addInitScript(()=>localStorage.setItem('lcr_commands_recent','[]'));
+  await page.goto(base+'/#radar');
+  assert.equal(await page.locator('#cmdkBtn,#cmdk').count(),0);
   assert.equal(await page.evaluate(()=>localStorage.getItem('lcr_commands_recent')),null);
-  approve=true;
-  for (const [key,id] of [['tat tu chay','auto'],['bat tu chay','auto'],['xep lai lich','replan']]) {
-    await chooseCommand(page,key,id);
-    await page.keyboard.press('Enter');
-    await page.locator('#cmdk').waitFor({state:'hidden'});
-  }
-  assert.deepEqual(sent,[{postAuto:false},{postAuto:true},{}]);
-  assert.match(questions[3],/Bật tự chạy/);
-});
-
-test('Ctrl+K · tạo thư mục cho món chưa nối, chọn loại bằng phím, hủy không tạo', async t => {
-  const page = await commandPage(t,390,'dark');
-  const sent=[];
-  let linked=false, approve=false;
-  page.on('dialog',async d=>{if(approve) await d.accept(); else await d.dismiss();});
-  await page.route('**/api/post/waiting',async route=>{
-    const response=await route.fetch(), data=await response.json();
-    data.root='Kho thử';
-    data.rows[0].dir=linked?'Kho/Ngọn/012 Món thử lịch':'';
-    await route.fulfill({response,json:data});
-  });
-  await page.route('**/api/drive/create',async route=>{
-    const body=route.request().postDataJSON();sent.push(body);
-    linked=!!body.cat;
-    await route.fulfill({json:linked?{ok:true,created:true,dir:'Kho/Ngọn/012 Món thử lịch'}:{needCat:true,cats:['Chuôi','Ngọn']}});
-  });
-  await chooseCommand(page,'tao thu muc','folder');
-  await chooseCommand(page,'mon thu lich','folder');
-  await page.waitForFunction(()=>!document.querySelector('#ck_in').readOnly);
-  assert.equal(sent.length,0);
-  approve=true;
-  await page.keyboard.press('Enter');
-  await page.getByText('Chọn loại cho Món thử lịch',{exact:true}).waitFor();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Enter');
-  await page.locator('#cmdk').waitFor({state:'hidden'});
-  assert.deepEqual(sent,[{itemId:'ui-stock',cat:''},{itemId:'ui-stock',cat:'Ngọn'}]);
-  await chooseCommand(page,'tao thu muc','folder');
-  await page.locator('#ck_status').getByText(/Không có món/).waitFor();
-  assert.equal(await page.locator('#ck_list [data-command=folder]').count(),0);
-});
-
-test('Ctrl+K · tab trong bảng, trả focus, nội dung dài, lỗi kho và phím mở lại ở 320px',async t=>{
-  const page=await commandPage(t,320,'dark');
-  const button=page.locator('#cmdkBtn');
-  await button.focus();
-  await page.keyboard.press('Control+k');
-  for(const id of ['ck_close','ck_in']) {
-    await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(()=>document.activeElement.id),id);
-  }
-  await page.keyboard.press('Control+k');
-  assert.equal(await page.evaluate(()=>document.activeElement.id),'cmdkBtn');
-  await page.route('**/api/post/waiting',r=>r.fulfill({status:503,json:{error:'Lỗi đọc'}}),{times:1});
-  await chooseCommand(page,'mo mon','open');
-  await page.locator('#ck_status').getByText(/Không đọc được kho/).waitFor();
-  await page.keyboard.press('Enter');
-  await page.locator('#ck_list .on').waitFor();
-  await page.keyboard.press('Escape');
-  await button.tap();
-  const raw='<img src=x onerror=alert(1)>'+'a'.repeat(175);
-  await page.locator('#ck_in').fill(raw);
-  await page.locator('#ck_list .on').waitFor();
-  assert.equal(await page.locator('#ck_list img').count(),0);
-  assert.equal(await page.locator('#ck_list').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
-  await page.keyboard.press('Escape');
-  assert.equal(await page.evaluate(()=>localStorage.getItem('lcr_commands_recent')),null);
+  assert.equal(await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,cancelable:true,bubbles:true}))),true);
 });
 
 for (const [width,theme] of [[1366,'light'],[390,'dark']]) {

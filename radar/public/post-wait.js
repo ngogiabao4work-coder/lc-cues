@@ -26,9 +26,29 @@
       const payload = JSON.stringify(next);
       if (lastPayload !== payload) { PW = next; lastPayload = payload; pwDraw(); }
     } catch (e) { if (!quiet) flash('Lỗi: ' + e.message); }
-    finally { pwBusy = false; if (button) { button.disabled = false; ButtonUI.busy(button, false); button.textContent = label; } }
+    finally { pwBusy = false; window.pwRevealMatch(false); if (button) { button.disabled = false; ButtonUI.busy(button, false); button.textContent = label; } }
   }
   window.pwLoad = pwLoad;
+  let target = '';
+  window.pwOpenMatch = id => {
+    target = id;
+    show('post','wait',id.startsWith('kg:') ? 'kg' : 'mine');
+  };
+  window.pwRevealMatch = kg => {
+    if (!target || target.startsWith('kg:')!==kg) return;
+    const id=target;
+    target='';
+    if (tab!=='post' || poSub!=='wait') return;
+    if (!kg && PW) {
+      const filter=['can','live','an','moi','lau','caption'].find(k=>PW.filters[k]?.includes(id));
+      if (filter) { pwFilter=filter; pwDraw(); }
+    }
+    const card=$$('[data-match-stock]').find(el=>el.dataset.matchStock===id);
+    if (!card) return flash('Món này không còn trong danh sách chờ lên bài.');
+    card.tabIndex=-1;
+    card.focus({preventScroll:true});
+    card.scrollIntoView({block:'center'});
+  };
   setInterval(() => { if (!document.hidden && tab === 'post' && poSub === 'wait') pwLoad(false, true); }, 45000);
 
   function pwBadge(count) {
@@ -251,7 +271,7 @@
     if (noPhotos && (r.nPhotos || cover)) needs.push(r.jobs.length === 1 ? 'Chưa gắn ảnh vào bài' : `${noPhotos} bài chưa gắn ảnh`);
     if (r.captionMissing > 0) needs.push(`Thiếu ${r.captionMissing} caption${r.draft ? ' · có bản nháp' : ''}`);
     const state = r.reason === 'moi' ? r.why : rt;
-    return `<article class="pw-card pw-item-card${r.hidden ? ' hid' : ''}">
+    return `<article data-match-stock="${esc(r.id)}" class="pw-card pw-item-card${r.hidden ? ' hid' : ''}">
       <div class="pw-ph">${pwPhotos(r, cover)}</div>
       <div class="pw-bd">
         <div class="pw-h"><b>${esc(r.name)}</b>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : '<span class="pw-pr pw-missing" title="Điền Giá bán đề xuất trên Notion">Thiếu giá</span>'}</div>

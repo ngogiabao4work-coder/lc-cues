@@ -40,7 +40,7 @@ ok('undoPost bỏ qua id của bài khác', db.undoPost({ postId: m2, status: ''
 ok('undoPost rỗng không lỗi', db.undoPost({}) === 0 && db.undoInfo('').cids.length === 0);
 // --- giao diện: đủ các mảnh v3.8
 const H = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-for (const [nm, s] of [['bi vàng Radar', 'id="rdCnt"'], ['thanh hoàn tác', 'function undoOffer'], ['phím Z', "!== 'z'"], ['ô lệnh Ctrl K', 'function ckOpen'], ['nút Lệnh', 'id="cmdkBtn"'], ['chặn dữ liệu cũ khi tự cập nhật', 'g0 !== rGen'], ['UI_VERSION khớp package', "UI_VERSION = '" + require('../package.json').version + "'"]]) ok('index.html có ' + nm, H.includes(s));
+for (const [nm, s] of [['bi vàng Radar', 'id="rdCnt"'], ['thanh hoàn tác', 'function undoOffer'], ['phím Z', "!== 'z'"], ['chặn dữ liệu cũ khi tự cập nhật', 'g0 !== rGen'], ['UI_VERSION khớp package', "UI_VERSION = '" + require('../package.json').version + "'"]]) ok('index.html có ' + nm, H.includes(s));
 const S = fs.readFileSync(path.join(__dirname, '../server.js'), 'utf8');
 ok('server có route hoàn tác + rdNew', S.includes("'POST /api/comments/post-undo'") && S.includes('_cnt.rdNew'));
 let bad = 0; for (const [nm, v] of checks) { console.log((v ? '✓ ' : '✗ ') + nm); if (!v) bad++; }
