@@ -1,0 +1,51 @@
+.sales-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s3)}
+.sales-field{display:grid;gap:var(--s1);font-size:var(--fs-sm);min-width:0}
+.sales-field[hidden],.sales-actions [hidden]{display:none}
+.sales-field input,.sales-field select,.sales-field textarea{min-width:0;width:100%}
+.sales-field textarea{resize:vertical;min-height:72px}
+.sales-wide{grid-column:1/-1}
+.sales-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s3)}
+.sales-msg{min-height:1.2em;color:var(--mut);overflow-wrap:anywhere}
+.sales-msg[data-error="1"]{color:var(--warn)}
+.sales-meta{color:var(--mut);font-size:var(--fs-sm)}
+#sale_record{width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:auto;background:var(--card);color:var(--ink)}
+#sale_record::backdrop{background:rgba(var(--black-rgb), .55)}
+#sale_record:not([open]),#sale_record [hidden]{display:none}
+#sale_record p{margin:0;overflow-wrap:anywhere}
+#sr_title{font-size:var(--fs-lg);color:var(--ink)}
+#sale_record .sales-actions{margin:var(--s-2px) 0 0}
+#sale_record .sales-fields{align-items:start}
+#sale_record input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+#sale_record input[aria-invalid="true"]{border-color:var(--ban)}
+#sale_record #sr_form_hint{margin-top:var(--s3)}
+.sr_note{margin-top:var(--s-10px)}
+.sr_note[open] summary{margin-bottom:var(--s-6px)}
+.sr_steps{margin:0;border-top:1px solid var(--line)}
+.sr_steps>div{display:grid;grid-template-columns:78px minmax(0,1fr);gap:var(--s2);padding:var(--s-9px) 0;border-bottom:1px solid var(--line)}
+.sr_steps dt{font-weight:650}
+.sr_steps dd{margin:0;overflow-wrap:anywhere}
+.sr_steps dd small:not([hidden]){display:block;margin-top:var(--s-1px);font-size:var(--fs-sm);color:var(--mut)}
+.sr_steps [data-tone="done"] strong{color:var(--mua)}
+.sr_steps [data-tone="waiting"] strong{color:var(--hoi)}
+.sr_steps [data-tone="warning"] strong{color:var(--ban)}
+.sales-field{font-weight:600}
+.sales-field :is(input,textarea){scroll-margin-block:140px 64px}
+.sales-field :is(input,select,textarea,small){font-weight:400;font-family:inherit}
+#sale_record #sr_item{font-weight:650;color:var(--ink);background:var(--card2);border-radius:var(--r2);padding:var(--s-10px) var(--s3)}
+#sale_record .sales-field small{font-size:var(--fs-sm);line-height:var(--lh-body)}
+#sale_record .sales-field [role=alert]{color:var(--ban);font-weight:550}
+#sale_record #sr_price_hint{font-weight:650;color:var(--mua)}
+#sale_record .sales-actions{justify-content:flex-end}
+#sale_record #sr_save{order:1}
+#sale_record #sr_form_hint{border-top:1px solid var(--line);padding-top:var(--s3)}
+#sale_record .sr_note summary{cursor:pointer;color:var(--accHi);font-weight:600}
+@media(max-width:520px){
+  .sales-fields{grid-template-columns:minmax(0,1fr)}
+  #sale_record .sales-actions .btn{min-height:44px}
+  .sr_steps>div{grid-template-columns:66px minmax(0,1fr)}
+  #sale_record .sr_note summary{display:flex;align-items:center;min-height:40px}
+  #sale_record .sr_note summary::before{content:'+';margin-right:var(--s2)}
+  #sale_record .sr_note[open] summary::before{content:'−'}
+  #sale_record #sr_save{flex:1}
+  #sale_record #sr_form_hint{margin-top:var(--s1);padding-top:var(--s2)}
+}

@@ -2,6 +2,7 @@
    Mỗi món nối với 1 thư mục ảnh trong Google Drive (Kho / Đã Bán). Lệch với Notion thì tin thư mục. */
 (function () {
   let PW = null, pwFilter = 'can', pwBusy = false, pwPick = null, lastPayload = '', pwVersion;
+  let openSales = false;
   let CHECK = { items:[], folders:[], count:0 }, checkBusy = false, checkStatus = '';
   const R = { moi: ['Chưa bật bài', 'ban'], lau: ['Lâu chưa đăng', 'hoi'], ok: ['Đã lên', 'mua'] };
   const { formatPrice } = saleInput;
@@ -54,6 +55,8 @@
   function pwBadge(count) {
     const badge = $('#po_saleCnt'), top = $('#po_saleBtn'), today = $('#pc_saleTask');
     top.hidden = today.hidden = !count;
+    $('#ctl_saleWarn').hidden = !count;
+    $('#ctl_saleWarn span').textContent = count + ' món đã bán thiếu thông tin';
     navBadge(badge, count, 'món đã bán thiếu thông tin');
     top.textContent = 'Thiếu thông tin bán · ' + count;
     today.textContent = count + ' món đã bán thiếu thông tin – bổ sung';
@@ -66,6 +69,8 @@
       const next = await api('/api/sales/check', 'GET', null, quiet);
       const changed = JSON.stringify(next) !== JSON.stringify(CHECK);
       CHECK = next;
+      if (openSales && next.count) pwFilter = 'sales';
+      openSales = false;
       pwBadge(next.count);
       const err = $('#pw_saleWarn'), button = $('#pw_saleScan');
       err.textContent = next.warn || '';
@@ -88,6 +93,7 @@
   };
 
   window.pwSaleOpen = async () => {
+    openSales = true;
     show('post', 'wait', 'mine');
     await pwCheckLoad();
     if (CHECK.count) {
@@ -274,7 +280,7 @@
     return `<article data-match-stock="${esc(r.id)}" class="pw-card pw-item-card${r.hidden ? ' hid' : ''}">
       <div class="pw-ph">${pwPhotos(r, cover)}</div>
       <div class="pw-bd">
-        <div class="pw-h"><b>${esc(r.name)}</b>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : '<span class="pw-pr pw-missing" title="Điền Giá bán đề xuất trên Notion">Thiếu giá</span>'}</div>
+        <div class="pw-h"><button type="button" class="pr-name" data-price-id="${esc(r.id)}">${esc(r.name)}</button>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : '<span class="pw-pr pw-missing" title="Điền Giá bán đề xuất trên Notion">Thiếu giá</span>'}</div>
         <div class="pw-why">${poTag(state, rc)}${r.reason === 'lau' ? ` <span class="mut">${esc(r.why)}</span>` : ''}${r.lastAt ? ` <span class="mut">${r.groups} nhóm · ${r.buyers} khách</span>` : ''}${r.shared && r.nPhotos ? ' <span class="mut">Ảnh Drive dùng chung</span>' : ''}</div>
         ${needs.length ? `<ul class="pw-needs" aria-label="Việc còn thiếu">${needs.map(need => `<li>${esc(need)}</li>`).join('')}</ul>` : ''}
         <div class="row pw-act">

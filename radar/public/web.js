@@ -59,13 +59,26 @@ window.webPanel = (() => {
     q('tbody').innerHTML = matches.map(r=>{
       const visible = !r.prefs.hidden && r.code && r.photos.length;
       return `<tr data-id="${safe(r.id)}"><td><div class="wname">${thumb(r,r.photos[0])}<div><b>${safe(r.name)}</b><small>#${safe(r.code||'—')} · ${r.photos.length} ảnh</small></div></div></td>
-        <td>${safe(r.specs.type||'—')}</td><td class="num">${money(r.price)}</td><td class="num"><b>${money(r.displayPrice)}</b>${r.prefs.override?'<small>Gõ đè</small>':''}</td>
+        <td>${safe(r.specs.type||'—')}</td><td class="num">${money(r.price)}</td><td class="num"><b>${money(r.displayPrice)}</b>${r.priceWeb?'<small>Đặt riêng</small>':''}</td>
         <td class="wlack">${r.missing.length?safe(r.missing.join(', ')):'<span class="mut">—</span>'}</td>
         <td><button class="wshow" data-web="toggle" aria-pressed="${!r.prefs.hidden}" title="Bật hoặc ẩn cây này">${r.prefs.hidden?'Đã ẩn':visible?'Đang bật':'Chờ ảnh / mã'}</button></td>
         <td><div class="wa">${btn('edit',editing===r.id?'Đóng':'Sửa') }${btn('copy','Chép link',visible?'':'disabled')}</div></td></tr>
         ${editing===r.id?`<tr><td colspan="7" class="wdetail">${editor(r)}</td></tr>`:''}`;
     }).join('') || '<tr><td colspan="7" class="wempty">Không có cây phù hợp. Kiểm tra Kho hoặc bộ lọc.</td></tr>';
+    if (editing && q('#wprices')) pricePanel.mount(q('#wprices'),editing);
   }
+  window.addEventListener('pricesaved',e=>{
+    const change=e.detail, row=state.rows.find(r=>r.id===change.id);
+    if (!row) return;
+    row.price=change.dang; row.priceWeb=change.web;
+    row.displayPrice=change.web || webPrice(change.dang);
+    if (change.edited) row.updatedAt=change.edited;
+    const tr=qa('tr[data-id]').find(el=>el.dataset.id===change.id);
+    if (tr) {
+      tr.cells[2].textContent=money(row.price);
+      tr.cells[3].innerHTML='<b>'+money(row.displayPrice)+'</b>'+(row.priceWeb?'<small>Đặt riêng</small>':'');
+    }
+  });
   function pictures() {
     const r = draft;
     return r.names.map((n,i)=>`<div class="wpic" draggable="true" data-index="${i}">${thumb(r,n)}
@@ -76,14 +89,13 @@ window.webPanel = (() => {
   const labels = {type:'Loại',brand:'Hãng',joint:'Ren',condition:'Tình trạng %',tipMm:'Đường kính tẩy (mm)',tip:'Đầu tẩy',material:'Chất liệu',size:'Kích cỡ bao'};
   function editor(r) {
     const p = r.specs;
-    return `<form data-form="item"><h3>Thông tin Kho · #${safe(r.code)}</h3><div class="wfields">
-      ${field('name','Tên cây',r.name,'text','required') }${field('price','Giá đề xuất (đ)',r.price,'number','min="1"')}
+    return `<div id="wprices"></div><form data-form="item"><h3>Thông tin Kho · #${safe(r.code)}</h3><div class="wfields">
+      ${field('name','Tên cây',r.name,'text','required') }
       ${Object.entries(labels).map(([k,label])=>field(k,label,p[k],['tipMm','condition'].includes(k)?'number':'text','step="any"')).join('')}
       ${select('spa','Spa',[['','Chưa rõ'],['true','Đã spa'],['false','Chưa spa']],String(p.spa??''))}
       ${check('full','Full cây',p.full)}
       ${area('conditionNote','Mô tả tình trạng',p.conditionNote)}</div>
       <h3>Chỉ trên web</h3><div class="wfields">
-      ${field('override','Giá web gõ đè (đ)',r.prefs.override,'number',`min="1" placeholder="Tự tính · ${money(r.calculated)}"`)}
       ${area('videos','Video Drive thêm (không bắt buộc), mỗi dòng một link hoặc ID',r.prefs.videos.join('\n'))}
       ${check('hidden','Ẩn cây',r.prefs.hidden)}</div>
       <p class="mut">Kéo ảnh hoặc bấm mũi tên để đổi thứ tự. Ảnh đầu tiên đang hiện là ảnh bìa.${r.clips.length?' Video trong thư mục (tự lên web 720p, tối đa 2 video, cần ffmpeg) · '+safe(r.clips.join(', ')):' Muốn có video thì bỏ file mp4/mov vào thư mục của cây, web tự lấy.'}</p>
@@ -92,15 +104,15 @@ window.webPanel = (() => {
   async function saveItem(form) {
     const r = state.rows.find(x=>x.id===editing);
     const inputs = new FormData(form), patch = {};
-    for (const [key,original] of Object.entries({...r.specs,price:r.price,name:r.name})) {
+    for (const [key,original] of Object.entries({...r.specs,name:r.name})) {
       const raw = inputs.get(key)?.trim() || '';
       const v = key==='full' ? inputs.has(key) : key==='spa' ? raw ? raw==='true':null :
-        ['condition','tipMm','price'].includes(key) ? raw ? Number(raw):null : raw;
+        ['condition','tipMm'].includes(key) ? raw ? Number(raw):null : raw;
       if (v !== (key==='full'?!!original:original)) patch[key]=v;
     }
     if (Object.keys(patch).length && !confirm('Ghi các ô vừa sửa vào Kho Notion?')) return;
     const prefs = {order:draft.names,hidden:inputs.has('hidden'),excluded:draft.prefs.excluded,
-      videos:inputs.get('videos').trim().split(/\s+/).filter(Boolean), override:inputs.get('override')?Number(inputs.get('override')):null};
+      videos:inputs.get('videos').trim().split(/\s+/).filter(Boolean)};
     await post('item',{id:r.id,updatedAt:r.updatedAt,patch,prefs});
     editing=''; await load(); flash('Đã lưu cây');
   }
@@ -296,7 +308,7 @@ window.webPanel = (() => {
     q('#wresult').innerHTML=`<h2>Ảnh gửi khách</h2><img class="winvoice" alt="Hóa đơn LC Cues" src="${receipt.image}">
       <div class="wa">${btn('copyImage','Chép ảnh') }${btn('copyText','Chép tin nhắn')}
       <a download="LC-Cues.png" href="${receipt.image}">Tải PNG</a></div>
-      <p class="mut">${safe(receipt.message)}</p>${record?`<p class="up">Đã ghi CSKH.${sold?' Đã tạo đơn, theo dõi đồng bộ ở Khách hàng.':''}</p>`:''}`;
+      <p class="mut">${safe(receipt.message)}</p>${record?`<p class="up">Đã ghi CSKH.${sold?' Đã tạo đơn, kiểm tra đồng bộ ở Điều khiển.':''}</p>`:''}`;
     if (sold) {
       state=await api('/api/web/status');
       form.querySelector('[name=id] option:checked').disabled=true;

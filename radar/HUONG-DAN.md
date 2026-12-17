@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.9.0 – Đăng bài → Giá
+
+- Gõ **7m5**, **900k** hoặc **1tr2**. Chọn **Lưu** từng dòng hoặc **Lưu tất cả**. Bấm tên món để xem 5 lần đổi gần nhất. Khung Giá trong **Sửa bài** và **Quản trị web → Sản phẩm** có nút lưu riêng.
+- **Giá đăng** dùng cho caption và bình luận đầu. Để trống **Giá up** để dùng giá đăng và **Giá web** để tự tính. Ký gửi chỉ lưu hai giá đầu trên máy. Bài đã lên Facebook giữ nguyên.
+- Radar ghi Notion trước và tạo hai cột số khi cần. Nếu giá đã đổi, chọn giá muốn giữ. Nếu lỗi, bấm **Thử lại**. Giá web cũ chuyển khi đồng bộ kho. Web thật nhận giá ở lần đăng web tiếp theo.
+- Đã bỏ tab Khách hàng. Vào **Điều khiển** để đồng bộ kho và mở danh sách món bán thiếu thông tin. **Ghi bán** vẫn ở **Chờ lên bài**.
+
 ## v5.8.0 – Radar và Bình luận
 
 - **Radar → Khớp hàng** lọc bài mua theo hãng và mẫu (A), hãng và loại (B), hoặc loại và ngân sách (C, từ −20% đến +15%). Bấm nhãn để mở món trong **Chờ lên bài**. Khi lọc HCM, riêng mục này tính cả bài chưa rõ khu vực. Dealer và danh sách đen luôn bị loại khỏi Khớp hàng.

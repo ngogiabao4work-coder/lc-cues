@@ -21,7 +21,23 @@ for (const [i,name] of demo.entries()){
  const spec={type,brand:'LC',condition:96,joint:'Radial',spa:false,tip:'Da',size:'2 × 4'}
  db.db.prepare('INSERT INTO items(id,name,price,status,stt,webSpec) VALUES (?,?,?,?,?,?)').run(String(i+1).repeat(32),name,[3400000,1200000,2200000,10800000,2400000][i],i===4?'Đã bán':'Còn hàng',i+1,JSON.stringify(spec))
 }
+const store=new (require('../src/poster').PostStore)(db);
+store.saveJob({kind:'kygui',title:'Ký gửi mẫu',price:2000000,active:false});
+const source='f'.repeat(32);
+db.saveSettings({notionSyncedSource:source});
 db.db.close()
+// Chỉ giả lập giao tiếp Notion, giữ nguyên API HTTP và SQLite ở thư mục thử.
+const notionPage={parent:{data_source_id:source},last_edited_time:'2026-01-01T00:00:00Z',
+  properties:{'Giá bán đề xuất':{type:'number',number:3400000},'Giá up':{type:'number',number:null},'Giá web':{type:'number',number:null}}};
+let failNext=false;
+require('../src/inventory-sync').InventorySync.prototype.writableScope=()=>source;
+require('../src/match').notionRequestPaced=async(_,path,method,body)=>{
+  if(method==='PATCH'){
+    if(failNext){failNext=false;throw Error('Mất mạng giả lập');}
+    for(const [key,value] of Object.entries(body.properties)) notionPage.properties[key]={type:'number',...value};
+  }
+  return structuredClone(notionPage);
+};
 const probe=require('node:net').createServer();probe.listen(0,'127.0.0.1',()=>{process.env.PORT=String(probe.address().port);probe.close(()=>{
 const {server}=require('../server')
 server.once('listening',async()=>{
@@ -93,7 +109,11 @@ async function check(url) {
     await btn('copy').click();
     assert.equal(await page.evaluate(()=>window.copied),'https://lccues.com/p/001/');
     await btn('edit').click();
-    await input('override').fill('3650000');
+    const prices=web.locator('#wprices');
+    await prices.locator('[data-pr-key=web]').fill('3m65');
+    await prices.locator('[data-pr-save]').click();
+    await prices.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
+    assert.equal(notionPage.properties['Giá web'].number,3650000);
     await btn('right').click();
     await snap('web-edit');
     await web.locator('button[type=submit]').click();
@@ -167,6 +187,7 @@ async function check(url) {
     await web.locator('tbody').waitFor();
     assert.ok(await web.locator('table').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));
     await snap('web-phone');
+    await checkPrices(page,url,snap);
     await page.goto(url+'/web-preview/');
     await page.locator('#grid a').first().waitFor();
     assert.equal(await page.title(),'Trang thử LC');
@@ -191,4 +212,53 @@ async function check(url) {
     assert.deepEqual(errors,[]);
     console.log('OK · 9 mục Web, nền kem, GA4 không tải lúc xem trước, giá đè, ảnh bìa, xem trước, link thiếu, PNG và clipboard');
   } finally {await browser.close();}
+}
+
+async function checkPrices(page,url,snap){
+  await page.goto(url+'/#post/prices');
+  const box=page.locator('#prices'), rows=box.locator('[data-pr-row]');
+  const item=rows.filter({hasText:'Chuôi Mộc'}), kg=rows.filter({hasText:'Ký gửi mẫu'});
+  await kg.waitFor();
+  assert.equal(await rows.count(),5);
+  assert.equal(await kg.locator('[data-pr-key=web]').count(),0);
+  assert.equal(await item.locator('[data-pr-key=web]').inputValue(),'3m65');
+  await snap('prices-phone');
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.setViewportSize({width:1366,height:900});
+  await snap('prices-desktop');
+  await kg.locator('[data-pr-key=up]').fill('900k');
+  await box.locator('#pr_filter').selectOption('web');
+  assert.equal(await rows.count(),3);
+  await box.locator('#pr_filter').selectOption('');
+  await box.locator('#pr_find').fill('chuoi moc');
+  assert.equal(await rows.count(),1);
+  await item.locator('[data-pr-key=dang]').fill('7m5');
+  assert.equal(await item.locator('[data-pr-key=up]').getAttribute('placeholder'),'= 7m5');
+  await box.locator('#pr_find').fill('');
+  assert.equal(await kg.locator('[data-pr-key=up]').inputValue(),'900k');
+  failNext=true;
+  await box.locator('#pr_saveAll').click();
+  await box.getByText(/Đã lưu 1 \/ 2/).waitFor();
+  assert.equal(notionPage.properties['Giá bán đề xuất'].number,3400000);
+  await item.getByText('Thử lại',{exact:true}).click();
+  await item.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
+  await item.locator('[data-price-id]').click();
+  const dialog=page.locator('#pr_dialog');
+  await dialog.locator('.pr-log b').first().waitFor();
+  assert.equal(await dialog.locator('.pr-log b').count(),2);
+  await dialog.locator('[data-pr-key=up]').fill('1tr2');
+  notionPage.properties['Giá bán đề xuất'].number=8100000;
+  await dialog.locator('[data-pr-save]').click();
+  await dialog.getByText('Dùng giá vừa nhập').waitFor();
+  await snap('prices-confirm');
+  await dialog.getByText('Giữ giá Notion').click();
+  await dialog.getByText('Đã giữ giá Notion').waitFor();
+  assert.equal(await item.locator('[data-pr-key=dang]').inputValue(),'8m1');
+  await dialog.locator('#pr_close').click();
+  await page.goto(url+'/#post/wait');
+  await page.locator('#pw_list [data-price-id]').first().click();
+  await dialog.locator('[data-pr-key=dang]').waitFor();
+  await dialog.locator('#pr_close').click();
+  await page.goto(url+'/#post/wait/kg');
+  console.log('Bảng giá + hộp thoại + Thử lại + lưu nhiều + xung đột OK');
 }

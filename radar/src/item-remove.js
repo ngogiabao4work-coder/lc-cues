@@ -63,7 +63,7 @@ class ItemRemover {
     if (!Object.hasOwn(REASONS, reason)) throw Object.assign(new Error('Chọn lý do xoá'), { http: 400 });
     if (b.confirm !== true) throw Object.assign(new Error('Thiếu xác nhận'), { http: 400 });
     const it = this.item(itemId); if (!it) throw Object.assign(new Error('Không còn món này trong kho'), { http: 404 });
-    if (this.sales?.activeOrder(itemId)?.recordKey) throw conflict('Món đã ghi bán. Mở đơn trong Khách hàng để xử lý.');
+    if (this.sales?.activeOrder(itemId)?.recordKey) throw conflict('Món đã ghi bán. Vào Bài đăng → Xem đơn bán để kiểm tra.');
     if (this.removing.has(itemId)) throw Object.assign(new Error('Món này đang được xử lý'), { http: 409 });
     this.removing.add(itemId);
     try { return await this.removeSteps(b, it, reason); }
@@ -292,12 +292,12 @@ class ItemRemover {
         x.exec('BEGIN IMMEDIATE');
         try {
           const order = this.sales?.activeOrder(itemId);
-          if (order && !complete) throw new Error('Món đã có đơn trong Khách hàng. Xử lý đơn đã ghi tại đó.');
+          if (order && !complete) throw new Error('Món đã có đơn bán trên Radar.');
           const alreadyLocked = complete && !!x.prepare('SELECT 1 FROM item_sold_local WHERE itemId=?').get(itemId);
           if (complete) this.saleCheck.saveCompletion(itemId, sale);
           if (order) {
             x.exec('COMMIT');
-            return 'Đơn trong Khách hàng đang giữ khóa tồn';
+            return 'Đơn đã ghi trên Radar đang giữ khóa tồn';
           }
           x.prepare(`INSERT INTO item_sold_local (itemId, soldAt, saleDate, price, facebookLink, customerName, saleNote)
             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(itemId) DO UPDATE SET saleDate = excluded.saleDate,

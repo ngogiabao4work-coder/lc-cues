@@ -47,7 +47,7 @@ try {
     if (Object.keys(backup).length) db.log('info', `✂️ Dọn caption mô tả thừa cho ${Object.keys(backup).length} món (giữ dòng tình trạng em điền)`);
   }
 } catch (e) { console.error('[LC Radar] dọn caption', e.message); }
-const { SalesStore, STAGES } = require('./src/sales');
+const { SalesStore } = require('./src/sales');
 const { InventorySync } = require('./src/inventory-sync');
 const { SaleCheck } = require('./src/sale-check');
 const { notionId } = require('./src/match');
@@ -135,7 +135,7 @@ const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck
 inventory.saleWorkflow = remover;
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
 function runSaleSync() {
-  setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Khách hàng.')); });
+  setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Điều khiển.')); });
 }
 function countsCached() {
   if (_cnt && Date.now() - _cntT <= 120000) return _cnt; // 14/12: đếm cả bảng posts mất ~100 ms, chỉ là số tham khảo → 2 phút/lần
@@ -247,9 +247,6 @@ function filterFrom(u) {
   };
 }
 
-function fromOffset(u) {
-  return Math.max(0, Math.min(100000, Math.floor(Number(u.searchParams.get('offset')) || 0)));
-}
 function positiveId(value, label = 'Mã hồ sơ') {
   const n = Number(value);
   if (!Number.isSafeInteger(n) || n <= 0) throw Object.assign(new Error(label + ' không hợp lệ'), { http: 400 });
@@ -268,6 +265,19 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 
 const routes = {
   ...web.routes,
+  'GET /api/prices': () => {
+    const photos = new Map(drive.state().rows.map(r=>[r.id,r]));
+    return web.prices.list().map(row => {
+      const f = photos.get(row.id);
+      if (f?.photos?.[0]) row.cover = '/drive-photo?dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0]);
+      return row;
+    });
+  },
+  'GET /api/prices/item': (_,u) => web.prices.detail(u.searchParams.get('id') || ''),
+  'POST /api/prices': b => {
+    if (!b.expected) throw Object.assign(Error('Tải lại giá trước khi lưu'), {http:400});
+    return web.prices.setItemPrices(b.id,b.prices,{expected:b.expected,resolve:b.resolve});
+  },
   'GET /api/app/version': () => {
     const exit = exits.state();
     return { version: APP_VERSION, boot: BOOT, exit,
@@ -284,39 +294,6 @@ const routes = {
     ...(u.searchParams.get('connect') === '1' ? { choices:saleCheck.availableItems() } : {}) }),
   'POST /api/sales/check/refresh': () => { queueSaleCheck(true); return { ok:true }; },
   'POST /api/sales/check/skip': b => saleCheck.skip(b),
-  'GET /api/sales/inbox': (_, u) => sales.inbox(u.searchParams.get('source'), fromOffset(u)),
-  'GET /api/sales/options': (_, u) => sales.captureOptions(u.searchParams.get('source'), u.searchParams.get('sourceId')),
-  'POST /api/sales/capture': b => sales.capture(b.source, b.sourceId, b.targetId ? positiveId(b.targetId) : 0),
-  'GET /api/sales/leads': (_, u) => {
-    const stage = u.searchParams.get('stage') || 'open';
-    if (![...STAGES, 'open', 'all'].includes(stage)) throw new Error('Bộ lọc giai đoạn không hợp lệ');
-    return sales.list(stage, u.searchParams.get('q'), fromOffset(u));
-  },
-  'GET /api/sales/lead': (_, u) => {
-    const detail = sales.detail(positiveId(u.searchParams.get('id')));
-    if (detail.order) detail.order.notionReady = !!inventory.writableScope();
-    return detail;
-  },
-  'POST /api/sales/lead': b => {
-    const result = sales.save(positiveId(b.id), positiveId(b.revision), b);
-    poster.markReplan();
-    return result;
-  },
-  'POST /api/sales/close': b => {
-    const scope = b.writeNotion === true ? inventory.writableScope() : '';
-    if (b.writeNotion === true && !scope) throw Object.assign(new Error('Đồng bộ kho Notion thành công trước khi yêu cầu ghi Đã bán'), { http: 409 });
-    const order = sales.close(positiveId(b.id), positiveId(b.revision), b.amount, scope);
-    poster.markReplan();
-    return order;
-  },
-  'POST /api/sales/cancel': b => {
-    const order = sales.cancelOrder(positiveId(b.id), positiveId(b.revision), b.reason, entry => {
-      remover.restorePhotos(entry);
-      setImmediate(() => { if (!shuttingDown) inventory.refreshDrive(false); });
-    });
-    poster.markReplan();
-    return order;
-  },
   'POST /api/sales/undo-notion': b => {
     if (b.confirm !== true) throw Object.assign(new Error('Xác nhận hoàn tác đơn trên Notion'), { http: 400 });
     return sales.requestNotionUndo(positiveId(b.id), positiveId(b.revision), b.reason, inventory.writableScope());
@@ -820,7 +797,7 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     // v3.7.1: lỗi do dữ liệu gửi lên có mã riêng (413/400); lỗi khác vẫn trả 400 như cũ để giao diện hiện chữ, nhưng ghi chi tiết ra cửa sổ đen để dễ tìm bug
     if (!e || !e.http) console.error('[LC Radar lỗi]', req.method, u.pathname, (e && e.stack) || e);
-    if (!res.headersSent) send(res, (e && e.http) || 400, { error: (e && e.message) || String(e) }); else res.end();
+    if (!res.headersSent) send(res, (e && e.http) || 400, { error: (e && e.message) || String(e), ...(e?.priceError && e.conflict ? {conflict:e.conflict} : {}) }); else res.end();
   }
 });
 // Mở thêm một cửa sổ chỉ đọc phiên bản. Không yêu cầu tiến trình đang giữ cổng thoát.

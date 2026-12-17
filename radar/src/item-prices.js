@@ -1,0 +1,164 @@
+'use strict';
+const M = require('./match');
+const { connection } = require('./web/notion');
+const { webPrice } = require('./web/price');
+const { priceVnd } = require('../public/sale-input');
+
+const fields = { dang:'price', up:'priceUp', web:'priceWeb' };
+const numbers = row => ({dang:row.price || null, up:row.priceUp || null, web:row.priceWeb || null});
+const same = (a,b) => a && b && Object.keys(fields).every(k => (a[k] ?? null) === (b[k] ?? null));
+const error = (message,http=400) => Object.assign(Error(message),{http,priceError:true});
+const rounded = n => Math.max(0,Math.round(Number(n) || 0));
+function priceLogger(sql) {
+  const insert = sql.prepare('INSERT INTO item_price_log(itemId,oldPrice,newPrice,at,kind,[by]) VALUES(?,?,?,?,?,?)');
+  return (id,before,after,by) => {
+    const at = Date.now();
+    for (const [kind,key] of Object.entries(fields)) {
+      const a = rounded(before[key]), b = rounded(after[key]);
+      if (a !== b) insert.run(id,a,b,at,kind,by);
+    }
+  };
+}
+function parse(input,kg) {
+  if (!input || !Object.hasOwn(input,'up') || !kg && !Object.hasOwn(input,'web')) throw error('Nhập đủ các ô giá');
+  if (kg && input.web != null) throw error('Ký gửi chỉ có giá đăng và giá up');
+  const out = {};
+  for (const key of Object.keys(fields)) {
+    const v = input[key];
+    if (key !== 'dang' && (v == null || v === '')) out[key] = null;
+    else if (!(out[key] = priceVnd(v))) throw error('Kiểm tra giá '+({dang:'đăng',up:'up',web:'web'})[key]);
+  }
+  return out;
+}
+function guard(sql,values,kg) {
+  const up = values.up || values.dang, web = kg ? null : values.web || webPrice(values.dang);
+  if (sql.prepare('SELECT 1 FROM items WHERE cost>0 AND cost IN (?,?) LIMIT 1').get(up,web)) {
+    throw error('Giá này trùng giá thu, đổi số khác');
+  }
+}
+function conflict(snapshot,edited,local=false) {
+  return Object.assign(error(local ? 'Giá trong Radar vừa thay đổi' : 'Giá trên Notion vừa thay đổi',409),
+    { conflict:{snapshot,edited,local} });
+}
+
+function createPrices({db,inventory,settings,request}) {
+  const sql = db.db;
+  const available = id => !db.itemUnavailable?.(id);
+  const get = id => {
+    const kg = /^kg:\d+$/.test(id);
+    const row = kg ? sql.prepare("SELECT id, price, priceUp FROM pjob WHERE id=? AND kind='kygui' AND archivedAt=0 AND status!='daban'").get(Number(id.slice(3)))
+      : sql.prepare("SELECT id, price, priceUp, priceWeb, webSpec FROM items WHERE id=? AND status='Còn hàng'").get(id);
+    if (!row || !kg && !available(id)) throw error('Món không còn trong danh sách đang bán',409);
+    return row;
+  };
+  const history = id => sql.prepare('SELECT oldPrice,newPrice,kind,[by],at FROM item_price_log WHERE itemId=? ORDER BY at DESC,id DESC LIMIT 5').all(id);
+  function list() {
+    const stock = sql.prepare("SELECT id, name, stt, price, priceUp, priceWeb, webSpec FROM items WHERE status='Còn hàng' ORDER BY stt DESC, name").all().filter(r=>available(r.id));
+    const kg = sql.prepare("SELECT id, title name, price, priceUp, images FROM pjob WHERE kind='kygui' AND archivedAt=0 AND status!='daban' ORDER BY title").all();
+    const latest = sql.prepare('SELECT at FROM item_price_log WHERE itemId=? ORDER BY at DESC,id DESC LIMIT 1');
+    return [...stock,...kg].map(row => {
+      const consign = typeof row.id === 'number', id = consign ? 'kg:'+row.id : row.id;
+      const label = consign ? 'Ký gửi' : JSON.parse(row.webSpec || '{}').type || row.name.split(' ')[0] || 'Khác';
+      const image = consign && JSON.parse(row.images || '[]')[0];
+      const code = consign ? 'KG'+row.id : row.stt ? String(row.stt).padStart(3,'0') : '—';
+      return { id, name:row.name, type:label, code, kg:consign, ...numbers(row), at:latest.get(id)?.at || 0,
+        legacy:!consign && legacy(id) || null, cover:image ? '/media/'+row.id+'/'+encodeURIComponent(image) : '' };
+    });
+  }
+
+  // Chỉ bản 5.9 đọc ô cũ. Xoá cùng giao dịch SQLite sau khi Notion xác nhận.
+  const legacy = id => settings?.get('item:'+id,{}).override || null;
+  function commit(id,before,values,by,edited) {
+    const kg = id.startsWith('kg:');
+    const {dang:price,up:priceUp,web:priceWeb} = values;
+    const now = Date.now();
+    sql.exec('BEGIN IMMEDIATE');
+    try {
+      if (kg) {
+        sql.prepare('UPDATE pjob SET price=?,priceUp=?,updatedAt=MAX(updatedAt+1,?) WHERE id=?').run(price,priceUp,now,before.id);
+      } else {
+        const specs = JSON.parse(before.webSpec || '{}');
+        if (edited) specs.updatedAt = edited;
+        sql.prepare('UPDATE items SET price=?,priceUp=?,priceWeb=?,webSpec=?,updatedAt=? WHERE id=?')
+          .run(price,priceUp,priceWeb,JSON.stringify(specs),now,id);
+        if (legacy(id)) {
+          const {override,...rest} = settings.get('item:'+id);
+          settings.set('item:'+id,rest);
+        }
+      }
+      priceLogger(sql)(id,before,{price,priceUp,priceWeb},by);
+      sql.exec('COMMIT');
+    } catch (e) { sql.exec('ROLLBACK'); throw e; }
+    db.invalidateItemCache?.();
+    return { ...values, at:history(id)[0]?.at || 0, edited, by, message:kg ? 'Đã lưu giá ký gửi' : by === 'notion' ? 'Đã giữ giá Notion' : 'Đã lưu lên Notion' };
+  }
+  async function save(id,input,{expected,resolve,migrate}={}) {
+    const kg = id.startsWith('kg:'), before = get(id), known = numbers(before);
+    if (migrate && legacy(id) !== input.web) return; // Một lượt lưu trước đã xử lý giá này.
+    const values = parse(input,kg);
+    if (expected && !same(expected,known)) {
+      guard(sql,known,kg);
+      throw conflict(known,0,true);
+    }
+    guard(sql,values,kg);
+    if (kg) return commit(id,before,values,'app');
+    let result = values, by = 'app';
+    const check = page => {
+      const row = get(id), remote = numbers(M.pagePrices(page));
+      if (!same(numbers(row),known)) throw error('Giá vừa đổi, mở lại món để kiểm tra',409);
+      const edited = Date.parse(page.last_edited_time) || 0;
+      const confirmed = ['app','notion'].includes(resolve?.choice) && same(resolve.snapshot,remote) && resolve.edited === edited;
+      if (confirmed && resolve.choice === 'notion') {
+        guard(sql,remote,false);
+        result = remote;
+        by = 'notion';
+        return null;
+      }
+      if (same(values,remote)) return null; // Thử lại sau khi PATCH thành công nhưng mất phản hồi.
+      // So cả giá vì Notion có thể trả cùng mốc thời gian cho hai lần sửa sát nhau.
+      const pendingLegacy = legacy(id) && remote.web && remote.web !== values.web;
+      if (!confirmed && (resolve || !same(known,remote) || pendingLegacy)) {
+        guard(sql,remote,false);
+        throw conflict(remote,edited);
+      }
+      guard(sql,values,false);
+      return migrate ? {priceWeb:values.web} : {price:values.dang,priceUp:values.up,priceWeb:values.web};
+    };
+    let saved;
+    try {
+      saved = await connection(db,inventory,request).prices(id,check);
+    } catch (e) {
+      if (e.priceError) throw e;
+      throw error('Chưa lưu được lên Notion. Kiểm tra kết nối, quyền sửa Kho và kiểu cột số rồi thử lại.',502);
+    }
+    const current = get(id);
+    if (!same(numbers(current),known) && !same(numbers(current),result)) throw error('Kho vừa đồng bộ, tải lại giá trước khi lưu',409);
+    return commit(id,current,result,by,Date.parse(saved?.last_edited_time) || 0);
+  }
+
+  // Dùng chung một hàng đợi cho bảng, hộp thoại, Quản trị web và chuyển dữ liệu cũ.
+  let tail = Promise.resolve();
+  function setItemPrices(id,values,options) {
+    const next = tail.then(()=>save(String(id),values,options));
+    tail = next.catch(()=>{});
+    return next;
+  }
+  async function migrateOverrides() {
+    if (!settings) return;
+    for (const row of sql.prepare("SELECT id,price,priceUp,priceWeb FROM items WHERE status='Còn hàng'").all()) {
+      const web = legacy(row.id);
+      if (!web || !available(row.id)) continue;
+      const expected = numbers(row);
+      try { await setItemPrices(row.id,{...expected,web},{expected,migrate:true}); }
+      catch { db.log?.('warn','Còn giá web cũ chưa chuyển. Kiểm tra trong Đăng bài → Giá.'); }
+    }
+  }
+  function detail(id) {
+    const row = get(id), kg = id.startsWith('kg:');
+    const {priceMx} = require('./price-sync');
+    return {id,kg,...numbers(row), legacy:!kg && legacy(id) || null, history:history(id),
+      preview:{first:priceMx(row.price),up:priceMx(row.priceUp || row.price)}};
+  }
+  return { list, detail, setItemPrices, migrateOverrides, history:id=>{get(id);return history(id);}, legacy };
+}
+module.exports = { createPrices, priceLogger, guard };

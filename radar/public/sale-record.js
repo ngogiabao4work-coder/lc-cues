@@ -22,7 +22,7 @@
     active = { trigger, saved, key: crypto.randomUUID(), busy: false, timer: null, order: null };
     form.reset();
     form.querySelector('details').open = false;
-    form.hidden = at('steps').hidden = at('lead').hidden = at('photos').hidden = save.hidden = retry.hidden = true;
+    form.hidden = at('steps').hidden = at('photos').hidden = save.hidden = retry.hidden = true;
     save.disabled = retry.disabled = close.disabled = false;
     at('title').textContent = 'Ghi bán';
     dialog.scrollTop = 0;
@@ -99,12 +99,11 @@
     if (order.notionReady === undefined) order = { ...order, notionReady: state.order?.notionReady ?? state.preview?.notionReady };
     state.order = order;
     form.hidden = save.hidden = true;
-    at('steps').hidden = at('lead').hidden = false;
+    at('steps').hidden = false;
     const title = (order.cancelledAt ? 'Đã hoàn tác đơn #' : 'Đã ghi đơn #') + order.id;
     at('title').textContent = title;
     at('item').textContent = [order.itemName, order.buyer, formatPrice(order.amount), formatDate(order.date)].filter(Boolean).join(' · ');
     paintSteps(at('steps'), order);
-    window.salesView?.updateOrder?.(order);
     at('photos').hidden = !order.canLinkPhotos;
     retry.hidden = order.cancelledAt || order.notionState.startsWith('undo_') || !(
       order.driveState === 'blocked' || order.notionState === 'blocked' ||
@@ -246,12 +245,6 @@
     } catch (error) { if (active === state) message(error.message, true); }
     finally { state.busy = at('photos').disabled = false; ButtonUI.busy(at('photos'), false); }
   });
-  at('lead').addEventListener('click', () => {
-    const lead = active?.order?.leadId;
-    if (!lead || active.busy) return;
-    dialog.close();
-    window.salesView?.showOrderLead(lead);
-  });
   close.onclick = () => { if (!active?.busy) dialog.close(); };
   dialog.addEventListener('cancel', event => { if (active?.busy) event.preventDefault(); });
   dialog.addEventListener('close', () => {
@@ -260,7 +253,7 @@
     active = null;
     clearTimeout(state?.timer);
     if (state?.trigger?.isConnected) state.trigger.focus();
-    else if (state) (document.querySelector('#sales.on.sl-open #sl_detail') || document.querySelector('#nav button.on'))?.focus({preventScroll:true});
+    else if (state) document.querySelector('#nav button.on')?.focus({preventScroll:true});
   });
   window.saleRecord = {
     open(itemId, { leadId, trigger, saved } = {}) {

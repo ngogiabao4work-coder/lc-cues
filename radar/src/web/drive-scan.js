@@ -71,7 +71,7 @@ async function inventoryRows(db, settings) {
   const { driveRoot } = settings.config();
   const sql = db.db;
   const folders = await scan(driveRoot);
-  const items = sql.prepare('SELECT id,name,price,status,stt,webSpec,saleDate FROM items ORDER BY stt DESC').all();
+  const items = sql.prepare('SELECT id,name,price,priceWeb,status,stt,webSpec,saleDate FROM items ORDER BY stt DESC').all();
   const links = new Map();
   if (path.resolve(driveRoot) === path.resolve(db.getSettings().driveRoot || '.')) {
     for (const row of sql.prepare('SELECT i.* FROM itemdir i LEFT JOIN drivedirs d ON d.dir=i.dir WHERE i.manual=1 OR d.dir IS NOT NULL').all()) links.set(row.itemId,row);
@@ -91,13 +91,13 @@ async function inventoryRows(db, settings) {
     const photos = ordered.filter(n => !prefs.excluded.includes(n));
     const sold = it.status === 'Đã bán' || !!f?.sold;
     const calculated = sold ? null : webPrice(it.price);
-    const displayPrice = sold ? null : prefs.override ?? calculated;
+    const displayPrice = sold ? null : it.priceWeb || calculated;
     const lack = sold ? [] : missing(data);
     if (!sold && typeMismatch(it.name, data.type)) lack.push('Loại không khớp tên');
     if (!sold && !displayPrice) lack.push('Giá');
     if (!photos.length) lack.push('Ảnh');
     if (!code) lack.push('STT');
-    return { id:it.id, code, name:it.name, price:sold ? null : it.price, sold, specs:data, updatedAt:source.updatedAt || 0,
+    return { id:it.id, code, name:it.name, price:sold ? null : it.price, priceWeb:sold ? null : it.priceWeb, sold, specs:data, updatedAt:source.updatedAt || 0,
       soldAt:Date.parse(it.saleDate) || 0, prefs, names:ordered, photos, dir:f?.dir || '', clips:f?.videos || [],
       calculated, displayPrice, missing:lack };
   });

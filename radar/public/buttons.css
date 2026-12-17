@@ -25,7 +25,7 @@
   --btn-edge: color-mix(in srgb, var(--ink) 30%, var(--line2));
   touch-action: manipulation;
 }
-:is(.ic, .btn-sm, .hbtn, .pw-sm, .sales-link, .undo button, .pw-act .btn, .pc-tl [role=button], .chips button, .bulk button, .menu button) {
+:is(.ic, .btn-sm, .hbtn, .pw-sm, .undo button, .pw-act .btn, .pc-tl [role=button], .chips button, .bulk button, .menu button) {
   --btn-size: sm;
   --btn-height: var(--btn-sm);
   --btn-pad: var(--s-9px);
@@ -39,7 +39,7 @@
   --btn-icon: 18px;
 }
 :where(nav button, .pc-tl [role=button], .ghost, .pw-gh, .quit, .ux, .posub button, [role="tab"], .chips button, .menu button,
-  .sales-link, .sales-row, .pw-dir, .pw-link-item, .pw-sale-task) {
+  .pw-dir, .pw-link-item, .pw-sale-task) {
   --btn-variant: ghost;
   --btn-bg: transparent;
   --btn-line: transparent;
@@ -103,8 +103,8 @@ button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua);
 .top .hbtn[aria-pressed="true"] { background: var(--accbg); color: var(--accHi); border-color: transparent; }
 .top .hbtn { white-space: nowrap; }
 :is(button, .btn, [role=button])[hidden] { display: none !important; }
-:where(nav button, .quit, .menu button, .posub button, .chips button, .pw-dir, .pw-link-item, .pw-sale-task, .sales-link, .undo .ux, [role=tab]) { min-height: var(--btn-height); }
-:where(.sales-link, .pw-sale-task, .pw-link-item):hover { text-decoration: underline; }
+:where(nav button, .quit, .menu button, .posub button, .chips button, .pw-dir, .pw-link-item, .pw-sale-task, .undo .ux, [role=tab]) { min-height: var(--btn-height); }
+:where(.pw-sale-task, .pw-link-item):hover { text-decoration: underline; }
 .undo .ux:hover { color: var(--white); }
 .quit.danger:hover { background: var(--btn-bg); color: var(--btn-ink); }
 .ico { pointer-events: none; }

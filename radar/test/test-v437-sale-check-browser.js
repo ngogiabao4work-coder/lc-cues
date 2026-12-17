@@ -101,6 +101,12 @@ test('chip, thẻ, nhắc trong Hôm nay và thanh Đăng bài ở 1280px và 39
     await p.locator('#po_sub [data-p=cal]').click();
     assert.match(await p.locator('#pc_saleTask').innerText(),/3 món đã bán thiếu thông tin/);
     assert.equal(await p.locator('#po_saleBtn').isVisible(),true);
+    await p.locator('#nav [data-t=ctl]').click();
+    await p.locator('#ctl_syncNow').waitFor();
+    assert.match(await p.locator('#ctl_saleWarn').innerText(),/3 món đã bán thiếu thông tin/);
+    await p.locator('#ctl_saleOpen').click();
+    await p.locator('.pw-sale-card').first().waitFor();
+    assert.equal(new URL(p.url()).hash,'#post/wait');
   }
 });
 

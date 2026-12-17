@@ -30,7 +30,7 @@
     const state = !j ? poTag('Chưa tạo bài', 'khac')
       : poTag(j.active ? 'Đã bật đăng' : 'Bài đang tắt', j.active ? 'mua' : 'khac');
     return `<article data-match-stock="${j?'kg:'+j.id:''}" class="pw-card pw-item-card"><div class="pw-ph">${thumb}</div><div class="pw-bd">
-      <div class="pw-h"><b>${esc(r.name)}</b>${j?.price > 0 ? `<span class="pw-pr">${formatPrice(j.price)}</span>` : '<span class="pw-pr pw-missing">Thiếu giá</span>'}</div>
+      <div class="pw-h">${j ? `<button type="button" class="pr-name" data-price-id="kg:${j.id}">${esc(r.name)}</button>` : `<b>${esc(r.name)}</b>`}${j?.price > 0 ? `<span class="pw-pr">${formatPrice(j.price)}</span>` : '<span class="pw-pr pw-missing">Thiếu giá</span>'}</div>
       <div class="pw-why">${state}<span class="mut">${esc(r.catName)}${j ? ` · ${esc(name(j.acc))} · đã gửi ${r.sent} lượt (${r.live} lên)${r.today ? ' · hôm nay ' + r.today : ''}` : ''}</span></div>
       ${!j?.caps ? '<ul class="pw-needs" aria-label="Việc còn thiếu"><li>Chưa có caption</li></ul>' : ''}
       ${r.loose ? '<div class="warnline" style="font-size:var(--fs-sm)">Ảnh đang để thẳng trong thư mục loại. Nên tạo thư mục con theo tên cây (vd SGC/Nhảy/Nhảy Mezz…).</div>' : ''}

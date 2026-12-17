@@ -330,7 +330,6 @@ async function expectPage(page, path) {
     assert.equal(await page.locator('#post .popane.on').getAttribute('data-p'), sub);
     if (sub === 'wait') assert.equal(await page.locator('#pw_side .on').getAttribute('data-s'), side || 'mine');
   }
-  if (name === 'sales') assert.equal(await page.locator('[data-sales-mode].on').getAttribute('data-sales-mode'), sub);
 }
 
 test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng tab con, không lặp trang', async t => {
@@ -339,7 +338,6 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
     localStorage.setItem('lcr_posub', 'cust');
     localStorage.setItem('lcr_tab', 'raw');
     localStorage.setItem('lcr_pwside', 'mine');
-    localStorage.setItem('lcr_salesmode', 'inbox');
   });
   await page.goto(base + '/#post/rep');
   await expectPage(page, 'post/rep');
@@ -353,17 +351,9 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
   await expectPage(page, 'post/rep');
   await page.goForward();
   await expectPage(page, 'post/wait');
-  await page.locator('#nav [data-t=sales]').click();
-  await page.locator('[data-sales-mode=leads]').click();
-  await page.reload();
-  await expectPage(page, 'sales/leads');
   const length = await page.evaluate(() => history.length);
-  await page.locator('[data-sales-mode=leads]').click();
+  await page.locator('#po_sub [data-p=wait]').click();
   assert.equal(await page.evaluate(() => history.length), length);
-  await page.goBack();
-  await expectPage(page, 'sales/inbox');
-  await page.goBack();
-  await expectPage(page, 'post/wait');
   await page.locator('#po_sub .on').press('End');
   await expectPage(page, 'post/cfg');
   await page.keyboard.press('ArrowLeft');
@@ -373,6 +363,11 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
   await page.evaluate(() => { location.hash = 'post/missing'; });
   await expectPage(page, 'post/cal');
   await page.evaluate(() => { location.hash = 'raw'; });
+  for (const hash of ['sales','sales/inbox','sales/leads']) {
+    await page.goto(base + '/#' + hash);
+    await expectPage(page, 'radar');
+  }
+  await page.goto(base + '/#raw');
   await expectPage(page, 'raw');
   assert.equal(await page.locator('#navMoreBtn').getAttribute('aria-expanded'), 'true');
   await page.evaluate(() => { location.hash = 'not-a-page'; });
@@ -382,8 +377,7 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
 test('Alt+1…8 theo menu, đúng gợi ý phím và không đổi trang khi có hộp thoại', async t => {
   const page = await navigationPage(t);
   await page.goto(base + '/#radar');
-  const expected = ['sales/inbox','radar','cmt','post/cal','mkt','grp','ctl','set'];
-  assert.equal(await page.locator('#nav > button[data-t="web"]').getAttribute('aria-keyshortcuts'), null);
+  const expected = ['radar','cmt','post/cal','web','mkt','grp','ctl','set'];
   for (const [i, path] of expected.entries()) {
     const key = 'Alt+' + (i + 1);
     const b = page.locator('#nav > button[data-t="' + path.split('/')[0] + '"]');
@@ -419,7 +413,7 @@ test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã 
   for (const width of [320,390,700,701,900,1366]) {
     await page.setViewportSize({width,height:844});
     await page.keyboard.press('Alt+8');
-    await page.keyboard.press('Alt+4');
+    await page.keyboard.press('Alt+3');
     await expectPage(page, 'post/lists');
     const metrics = await page.evaluate(() => {
       const box = document.querySelector('aside');

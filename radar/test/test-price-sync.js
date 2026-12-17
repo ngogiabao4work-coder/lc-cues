@@ -174,3 +174,148 @@ test('câu bình luận đầu / up riêng của món gõ giá tay cũng đổi 
   assert.deepEqual(job().firstTexts, ['{giá} nha ae, ib e']);
   assert.deepEqual(job().upTexts, ['up', 'còn nha {giá}']);
 });
+
+const { Settings } = require('../src/web/settings');
+const { createPrices } = require('../src/item-prices');
+const { priceVnd } = require('../public/sale-input');
+const { webPrice } = require('../src/web/price');
+
+function three(t) {
+  const db = new DB(':memory:');
+  t.after(()=>db.db.close());
+  const store = new PostStore(db), settings = new Settings(db);
+  const id = 'a'.repeat(32), source = 'b'.repeat(32);
+  const inventory = {writableScope:()=>source, notionWrites:0};
+  const item = {id,name:'Ngọn mẫu',status:'Còn hàng',price:2200000,stt:7};
+  db.saveSettings({notionSyncedSource:source,notionSyncAt:1});
+  db.upsertItems([item,{...item,id:'other',cost:COST}],{notion:true});
+  const page = {id,parent:{data_source_id:source},last_edited_time:'2026-01-01T00:00:00Z',
+    properties:{'Giá bán đề xuất ':{type:'number',number:item.price}}};
+  const fake = {writes:[],columns:[],page,calls:0};
+  const request = async (_,url,method,body)=>{
+    fake.calls++;
+    if (url.startsWith('/v1/data_sources/')) {
+      if (method === 'PATCH') {
+        fake.columns.push(Object.keys(body.properties));
+        for (const k of Object.keys(body.properties)) page.properties[k]={type:'number',number:null};
+      }
+      return structuredClone(page);
+    }
+    assert.ok(url.endsWith(id));
+    if (method === 'PATCH') {
+      if (fake.fail) throw Error('Lỗi ghi thử '+COST);
+      fake.writes.push(body.properties);
+      for (const [key,val] of Object.entries(body.properties)) page.properties[key]={type:'number',...val};
+      if (fake.lost) throw Error('mất phản hồi');
+    }
+    return structuredClone(page);
+  };
+  const prices = createPrices({db,inventory,settings,request});
+  return {db,id,item,settings,store,prices,fake,page,read:()=>prices.list().find(r=>r.id===id),
+    save:(values,options)=>prices.setItemPrices(id,values,options)};
+}
+const trio = {dang:7500000,up:900000,web:1200000};
+test('ba giá ghi Notion trước, tạo đúng 2 cột số, nhật ký theo từng ô, đồng bộ lại không nhân đôi',async t=>{
+  const {db,id,prices,read,save,fake,item} = three(t);
+  assert.deepEqual(['7m5','900k','1tr2'].map(priceVnd),Object.values(trio));
+  await save({dang:'7m5',up:'900k',web:'1tr2'});
+  assert.deepEqual(fake.columns,[['Giá up','Giá web']]);
+  assert.deepEqual(fake.writes,[{'Giá bán đề xuất ':{number:trio.dang},'Giá up':{number:trio.up},'Giá web':{number:trio.web}}]);
+  for (const k of Object.keys(trio)) assert.equal(read()[k],trio[k]);
+  assert.deepEqual(prices.history(id).map(r=>[r.kind,r.by]),[['web','app'],['up','app'],['dang','app']]);
+  const update = {...item,price:trio.dang,priceUp:trio.up,priceWeb:trio.web};
+  db.upsertItems([update],{notion:true});
+  assert.equal(prices.history(id).length,3);
+  db.upsertItems([{...update,priceWeb:null,priceUp:7600000}],{notion:true});
+  assert.equal(read().web,null);
+  assert.equal(prices.history(id).length,5);
+  assert.equal(prices.history(id)[0].by,'notion');
+  assert.ok(!JSON.stringify(prices.list()).includes(String(COST)));
+});
+test('Notion lỗi, thử lại, mất xác nhận PATCH và xoá hai giá tuỳ chọn', async t=>{
+  const {id,prices,read,save,fake,item} = three(t);
+  fake.fail = true;
+  await assert.rejects(save(trio),e=>e.http===502 && !e.message.includes(String(COST)));
+  assert.equal(read().dang,item.price);
+  assert.equal(prices.history(id).length,0);
+  fake.fail = false;
+  fake.lost = true;
+  await assert.rejects(save(trio),/Notion/);
+  assert.equal(read().dang,item.price);
+  fake.lost = false;
+  await save(trio);
+  assert.equal(fake.writes.length,1);
+  await save({dang:trio.dang,up:null,web:null});
+  assert.equal(fake.writes[1]['Giá up'].number,null);
+  assert.equal(fake.writes[1]['Giá web'].number,null);
+  assert.equal(read().up,null);
+  assert.equal(read().web,null);
+});
+test('xung đột có hai lựa chọn, sửa lần nữa khi đang hỏi phải xác nhận lại',async t=>{
+  const {save,read,fake,page} = three(t);
+  const change = n=>{page.properties['Giá bán đề xuất '].number=n;page.last_edited_time=new Date(n).toISOString();};
+  change(2600000);
+  const ask = await save(trio).catch(e=>e);
+  assert.equal(ask.http,409);
+  assert.equal(ask.conflict.snapshot.dang,2600000);
+  assert.equal(fake.columns.length,0);
+  const resolve = {...ask.conflict,choice:'app'};
+  change(2700000);
+  const newer = await save(trio,{resolve}).catch(e=>e);
+  assert.equal(newer.http,409);
+  await save(trio,{resolve:{...newer.conflict,choice:'notion'}});
+  assert.equal(read().dang,2700000);
+  assert.equal(fake.writes.length,0);
+  change(2800000);
+  const last = await save(trio).catch(e=>e);
+  await save(trio,{resolve:{...last.conflict,choice:'app'}});
+  assert.equal(fake.writes.length,1);
+  assert.equal(read().up,trio.up);
+});
+test('chặn trùng giá thu bất kỳ, kể cả web tự tính, không đưa con số vào lỗi',async t=>{
+  const {save,fake,db} = three(t);
+  for (const k of ['up','web']) await assert.rejects(save({...trio,[k]:COST}),e=>e.message==='Giá này trùng giá thu, đổi số khác');
+  db.db.prepare("UPDATE items SET cost=? WHERE id='other'").run(webPrice(trio.dang));
+  await assert.rejects(save({...trio,web:null}),/trùng giá thu/);
+  assert.equal(fake.calls,0);
+  await save({...trio,web:trio.dang});
+});
+test('chuyển giá web cũ đúng một lần, giữ lại khi Notion lỗi, không đụng cột khác',async t=>{
+  const {id,settings,prices,read,fake} = three(t);
+  settings.set('item:'+id,{hidden:false,override:trio.web});
+  fake.fail=true;
+  await prices.migrateOverrides();
+  assert.equal(read().legacy,trio.web);
+  assert.equal(read().web,null);
+  fake.fail=false;
+  await prices.migrateOverrides();
+  await prices.migrateOverrides();
+  assert.deepEqual(fake.writes,[{'Giá web':{number:trio.web}}]);
+  assert.deepEqual(settings.get('item:'+id),{hidden:false});
+  assert.equal(read().web,trio.web);
+});
+test('giá riêng cho up, kiểm lại cả hai giá trước khi gửi, ký gửi chỉ lưu cục bộ',async t=>{
+  const {id,store,prices,save,fake} = three(t);
+  const job = store.saveJob({title:'Mẫu',itemId:id,captions:{ba:'Chốt {giá}'},firstTexts:['Giá {giá}'],upTexts:['Up {giá}']});
+  const p = {id:1,jobId:job,acc:'ba'}, j = store.job(job), s = store.settings();
+  await save(trio);
+  assert.equal(store.captionFor(j,'ba').text,'Chốt 7m5');
+  assert.equal(store.commentText(p,'first',s,store.priceOf(j)),'Giá 7m5');
+  assert.equal(store.upComment(p,s).text,'Up 900k');
+  const snapshot = store.upSnapshot(j);
+  assert.equal(snapshot.up,900000);
+  assert.equal(store.canSendUp(j,snapshot),true);
+  await save({...trio,up:null});
+  assert.equal(store.rawUpPrice(j),trio.dang);
+  assert.equal(store.upComment(p,s).text,'Up 7m5');
+  store.saveJobTexts(job,{upTexts:['Lên {giá mx}']});
+  assert.match(store.upComment(p,s).text,/^Lên 7/);
+  assert.equal(store.canSendUp(j,snapshot),false);
+  assert.equal(store.stalePricePosts(j).change.newPrice,trio.dang);
+  const calls = fake.calls, kg = store.saveJob({title:'Ký gửi',kind:'kygui',price:2000000});
+  await prices.setItemPrices('kg:'+kg,{dang:trio.dang,up:trio.up});
+  assert.equal(store.rawPrice(store.job(kg)),trio.dang);
+  assert.equal(store.rawUpPrice(store.job(kg)),trio.up);
+  await assert.rejects(prices.setItemPrices('kg:'+kg,trio),/Ký gửi/);
+  assert.equal(fake.calls,calls);
+});

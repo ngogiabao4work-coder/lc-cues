@@ -31,49 +31,13 @@ class Element {
   showModal() { this.open = true; }
 }
 
-test('lọc lịch hẹn qua nhiều trang, bỏ hồ sơ đã đóng và phân nhóm theo giờ trên máy', async () => {
-  const elements = new Map();
-  const el = id => {
-    if (!elements.has(id)) elements.set(id, new Element());
-    return elements.get(id);
-  };
-  const now = new Date(2026, 11, 14, 13).getTime();
-  class Clock extends Date { static now() { return now; } }
-  const before = now - 60 * 60e3, today = now + 60 * 60e3, tomorrow = now + 24 * 60 * 60e3;
-  const row = (id, name, nextAt, stage = 'contacted') => ({ id, name, nextAt, stage });
-  const past = Array.from({ length: 50 }, (_, i) => row(i + 1, 'Quá hẹn mẫu ' + i, before));
-  const rest = [row(51, 'Khách hẹn chiều', today), row(52, 'Khách hẹn mai', tomorrow),
-    row(53, 'Hồ sơ đã chốt', today, 'won'), row(54, 'Chưa đặt lịch', 0)];
-  const requests = [];
-  const api = async url => {
-    if (url === '/api/inventory/sync') return { notion: {}, drive: {} };
-    const parsed = new URL(url, 'http://localhost');
-    assert.equal(parsed.pathname, '/api/sales/leads');
-    const offset = Number(parsed.searchParams.get('offset'));
-    requests.push(offset);
-    return { rows: [...(offset ? rest : past)], more: !offset };
-  };
-  const window = {};
-  vm.runInNewContext(source('sales.js'), {
-    document: { getElementById: el, addEventListener() {} }, window, api, Date: Clock, URLSearchParams,
-    clearTimeout() {}, setInterval() {}, svgIco: () => '', esc: String,
-  });
-  window.salesView.open('leads');
-  await idle();
-  assert.match(el('sl_filters').innerHTML, /Quá hẹn.*Còn hôm nay.*Từ mai/);
-  assert.deepEqual(requests.splice(0), [0]);
-  for (const [key, visible, excluded] of [
-    ['today', 'Khách hẹn chiều', ['Khách hẹn mai', 'Hồ sơ đã chốt', 'Quá hẹn mẫu']],
-    ['later', 'Khách hẹn mai', ['Khách hẹn chiều', 'Hồ sơ đã chốt']],
-    ['late', 'Quá hẹn mẫu', ['Khách hẹn chiều', 'Chưa đặt lịch']],
-  ]) {
-    const button = new Element();
-    button.dataset.agenda = key;
-    await el('sales').emit('click', { target: { closest: () => button } });
-    await idle();
-    assert.deepEqual(requests.splice(0), [0, 50]);
-    assert.ok(el('sl_list').innerHTML.includes(visible));
-    for (const name of excluded) assert.ok(!el('sl_list').innerHTML.includes(name));
+test('bỏ các đường dẫn riêng của trang Khách hàng và giữ Ghi bán', () => {
+  const html = source('index.html');
+  assert.doesNotMatch(html,/data-t="sales"|id="sales"|data-sales-source|sales\.(css|js)|Theo dõi khách/);
+  const server = readFileSync(require.resolve('../server.js'),'utf8');
+  assert.doesNotMatch(server,/\/api\/sales\/(inbox|options|capture|leads?|close|cancel)'/);
+  for (const path of ['record','record/retry','check','check/refresh','check/skip','order-sync','undo-notion','notion-retry']) {
+    assert.ok(server.includes('/api/sales/' + path + "'"));
   }
 });
 

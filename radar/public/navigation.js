@@ -4,14 +4,13 @@
 const navigation = (() => {
   const menu = $('#nav');
   const links = $$('#nav button[data-t]');
-  const shortcuts = $$('#nav > button[data-t]').filter(b => b.dataset.t !== 'web').slice(0, 8);
+  const shortcuts = $$('#nav > button[data-t]').slice(0, 8);
   const postButtons = $$('#po_sub button[data-p]');
   const scrolls = new Map();
   function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
   function save(key, value) { try { localStorage.setItem(key, value); } catch {} }
   const validPost = value => postButtons.some(b => b.dataset.p === value) ? value : 'cal';
   let lastPost = validPost(read('lcr_posub'));
-  let lastSales = read('lcr_salesmode') === 'leads' ? 'leads' : 'inbox';
   let lastSide = read('lcr_pwside') === 'kg' ? 'kg' : 'mine';
   let current = '';
 
@@ -44,9 +43,6 @@ const navigation = (() => {
         if (side) lastSide = side === 'kg' ? 'kg' : 'mine';
         if (lastSide === 'kg') hash += '/kg';
       }
-    } else if (next === 'sales') {
-      lastSales = (sub || lastSales) === 'leads' ? 'leads' : 'inbox';
-      hash += '/' + lastSales;
     }
     if (hash !== location.hash) history[restoring ? 'replaceState' : 'pushState'](null, '', hash);
     if (link.closest('#navMore')) navMoreSet(true);
@@ -75,9 +71,6 @@ const navigation = (() => {
         window.pwSelectSide(lastSide);
       }
       renderPostTab(lastPost);
-    } else if (tab === 'sales') {
-      save('lcr_salesmode', lastSales);
-      window.salesView.open(lastSales);
     } else {
       ({ web: window.webPanel.open, radar: loadRadar, cmt: loadCmt, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: tick })[tab]();
@@ -89,7 +82,7 @@ const navigation = (() => {
   function restore() {
     if (current && current === location.hash) return; // popstate và hashchange có thể cùng chạy
     const [name, sub, side] = location.hash.slice(1).split('/');
-    // Liên kết cũ #post và #sales vẫn dùng tab con đã nhớ trên máy.
+    // Liên kết cũ #post vẫn dùng tab con đã nhớ trên máy.
     go(name || read('lcr_tab'), sub, sub === 'wait' ? side || 'mine' : undefined, true);
   }
 

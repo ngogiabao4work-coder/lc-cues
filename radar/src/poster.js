@@ -89,7 +89,7 @@ function capIssues(text, banned) {
 }
 const bannedIn = (text, words) => capIssues(text, words).filter(x => x.startsWith('có chữ cấm')).map(x => x.match(/"(.+)"/)[1]);
 const commentKey = text => C.lower(text).replace(/[\s\p{P}\uFE0F]+/gu, '');
-const priceSlot = /\{gi[aá]\}/i;
+const priceSlot = /\{\s*gi[aá]\s*(?:mx)?\s*\}/iu;
 
 function chooseComment(templates, { price, banned, history, samePost, random = Math.random }) {
   const recent = new Map();
@@ -99,7 +99,9 @@ function chooseComment(templates, { price, banned, history, samePost, random = M
     !capIssues(t, banned).some(issue => /^(có chữ cấm|ngoặc)/.test(issue)));
   let best = '', bestRank = -1;
   function consider(t, draw) {
-    const text = spin(t.replace(/\{gi[aá]\}/gi, '\u0002'), draw).replace(/\u0002/g, price).trim();
+    const amount = require('../public/sale-input').priceVnd(price);
+    const filled = amount ? PriceSync.fillPrice(t,amount).text : t.replace(/\{gi[aá]\}/gi, price);
+    const text = spin(filled, draw).trim();
     const key = commentKey(text);
     if (!key || used.has(key) || bannedIn(text, banned).length) return;
     const rank = recent.get(key) ?? Infinity;
@@ -227,7 +229,7 @@ class PostStore {
       CREATE TABLE IF NOT EXISTS pplan (id INTEGER PRIMARY KEY AUTOINCREMENT, acc TEXT, day TEXT, at INTEGER, size INTEGER, status TEXT DEFAULT 'cho', done INTEGER DEFAULT 0, msg TEXT DEFAULT '');
       CREATE TABLE IF NOT EXISTS pact (acc TEXT, kind TEXT, t INTEGER); CREATE INDEX IF NOT EXISTS pact_t ON pact (acc, t);`);
     // v3.1: thêm cột cho món
-    for (const [c, d] of [['wm', "TEXT DEFAULT ''"], ['captions', "TEXT DEFAULT '{}'"], ['groupMode', "TEXT DEFAULT 'list'"], ['timeMode', "TEXT DEFAULT 'manual'"], ['status', "TEXT DEFAULT 'dang'"], ['maxGroups', 'INTEGER DEFAULT 0'], ['soldAt', 'INTEGER DEFAULT 0'], ['firstTexts', "TEXT DEFAULT '[]'"], ['upTexts', "TEXT DEFAULT '[]'"], ['kind', "TEXT DEFAULT ''"], ['srcDir', "TEXT DEFAULT ''"], ['price', 'INTEGER DEFAULT 0']])
+    for (const [c, d] of [['wm', "TEXT DEFAULT ''"], ['captions', "TEXT DEFAULT '{}'"], ['groupMode', "TEXT DEFAULT 'list'"], ['timeMode', "TEXT DEFAULT 'manual'"], ['status', "TEXT DEFAULT 'dang'"], ['maxGroups', 'INTEGER DEFAULT 0'], ['soldAt', 'INTEGER DEFAULT 0'], ['firstTexts', "TEXT DEFAULT '[]'"], ['upTexts', "TEXT DEFAULT '[]'"], ['kind', "TEXT DEFAULT ''"], ['srcDir', "TEXT DEFAULT ''"], ['price', 'INTEGER DEFAULT 0'], ['priceUp','INTEGER']])
       try { x.exec(`ALTER TABLE pjob ADD COLUMN ${c} ${d}`); } catch { }
     // v3.6: cảnh báo trước lượt + bình luận đầu
     try { x.exec(`ALTER TABLE prun ADD COLUMN warn TEXT DEFAULT ''`); } catch { }
@@ -555,6 +557,10 @@ class PostStore {
     return wm;
   }
   saveJob(b) {
+    if (b.kind === 'kygui' && (b.price != null || b.priceUp != null)) {
+      if (b.id) throw Error('Lưu giá ký gửi trong khung Giá');
+      require('./item-prices').guard(this.x,{dang:Number(b.price)||null,up:Number(b.priceUp)||null},true);
+    }
     const now = Date.now(), J = v => JSON.stringify(v || []);
     const wm = b.wm===undefined ? null : JSON.stringify(watermark.jobConfig(b.wm,b.id?this.job(b.id)?.images||[]:[]));
     const times = (b.times || []).map(t => String(t).trim()).filter(t => /^\d{1,2}:\d{2}$/.test(t)).map(t => t.padStart(5, '0'));
@@ -581,7 +587,8 @@ class PostStore {
     // v4.3.15: hàng ký gửi (thư mục SGC) – không gắn Notion, giá nhập trong app
     if (b.kind !== undefined) this.x.prepare('UPDATE pjob SET kind = ? WHERE id = ?').run(b.kind === 'kygui' ? 'kygui' : '', id);
     if (b.srcDir !== undefined) this.x.prepare('UPDATE pjob SET srcDir = ? WHERE id = ?').run(String(b.srcDir || '').slice(0, 300), id);
-    if (b.price !== undefined) this.x.prepare('UPDATE pjob SET price = ? WHERE id = ?').run(Math.max(0, Math.round(Number(b.price) || 0)), id);
+    if (b.kind === 'kygui' && b.priceUp) this.x.prepare('UPDATE pjob SET priceUp=? WHERE id=?').run(b.priceUp,id);
+    if (b.kind === 'kygui' && b.price !== undefined) this.x.prepare('UPDATE pjob SET price = ? WHERE id = ?').run(Math.max(0, Math.round(Number(b.price) || 0)), id);
     this._kg = null;
   }
   /* v4.3.15: món ký gửi */
@@ -814,13 +821,30 @@ class PostStore {
     if (!j.itemId) return 0;
     return PriceSync.validPrice(this.statement('itemPrice', 'SELECT price FROM items WHERE id = ?').get(j.itemId)?.price);
   }
+  rawUpPrice(j) {
+    if (!j) return 0;
+    const price = j.kind === 'kygui' ? j.priceUp : j.itemId &&
+      this.statement('itemPriceUp','SELECT priceUp FROM items WHERE id=?').get(j.itemId)?.priceUp;
+    return PriceSync.validPrice(price) || this.rawPrice(j);
+  }
+  upSnapshot(j) { return { dang:this.rawPrice(j), up:this.rawUpPrice(j) }; }
+  upComment(p,s) {
+    const snapshot = this.upSnapshot(this.job(p.jobId));
+    const price = require('./match').priceLong(snapshot.up);
+    const text = this.commentText(p,'up',s,price);
+    return {snapshot,price,text};
+  }
+  canSendUp(j,snapshot) {
+    return !!j && this.rawPrice(j) === snapshot.dang && this.rawUpPrice(j) === snapshot.up &&
+      !this.statement('priceCost','SELECT 1 FROM items WHERE cost=? AND cost>0 LIMIT 1').get(snapshot.up);
+  }
   /* caption acc này đã điền giá lúc đăng; missing = có {giá} mà món chưa có giá */
   captionFor(j, acc) { return PriceSync.fillPrice(j.captions[acc] || '', this.rawPrice(j)); }
   /* v5.1.0: bài đang trên nhóm còn mang giá cũ (không sửa bài cũ trên Facebook, chỉ cảnh báo) */
   stalePricePosts(j, now = Date.now(), price = this.rawPrice(j)) {
     if (!price || j.status === 'daban') return { price, posts: [], change: null };
     const change = j.kind === 'kygui' || !j.itemId ? null
-      : this.statement('lastPriceChange', 'SELECT oldPrice, newPrice, at FROM item_price_log WHERE itemId = ? ORDER BY at DESC, id DESC LIMIT 1').get(j.itemId) || null;
+      : this.statement('lastPriceChange', "SELECT oldPrice, newPrice, at FROM item_price_log WHERE itemId = ? AND kind='dang' ORDER BY at DESC, id DESC LIMIT 1").get(j.itemId) || null;
     const rows = this.statement('livePricedPosts', `SELECT id, gid, groupName, postedAt, priceAt, text FROM ppost WHERE jobId = ? AND status = 'ok' AND link != '' AND postedAt >= ?`)
       .all(j.id, now - PriceSync.STALE_DAYS * DAY);
     return { price, change, posts: rows.filter(p => PriceSync.postCarriesOldPrice(p, price, change?.at || 0)) };
@@ -1642,13 +1666,14 @@ class AccountRunner {
     } catch (err) { this.log('warn', 'Lưu chẩn đoán khung bài: ' + err.message); }
   }
 
-  async sendPublicationComment(p, action, text, price, target = null) {
+  async sendPublicationComment(p, action, text, price, target = null, snapshot = null) {
     const st = this.st;
     const before = await this.page.evaluate(inPageComments, p.link).catch(() => null);
     if (!before?.confirmed) return { attempted: false, confirmed: false };
     const reply = target && before.comments.find(c => c.id === target.id);
     if (target && !reply) return { attempted: false, confirmed: false };
-    const allowed = () => this.commentAllowed(p, action, target?.rowId) && st.priceOf(st.job(p.jobId)) === price;
+    const allowed = () => this.commentAllowed(p, action, target?.rowId) &&
+      (action === 'up' ? st.canSendUp(st.job(p.jobId),snapshot) : st.priceOf(st.job(p.jobId)) === price);
     let eventId = 0;
     await commentOnPost(this.page, text, reply, allowed, () => {
       if (st.commentBudget(p.acc, st.settings()) <= 0) return false;
@@ -1815,10 +1840,12 @@ class AccountRunner {
           else x.prepare('UPDATE ppost SET upNote = ?, nextUpAt = ? WHERE id = ?').run(why, Date.now() + rnd(40, 90) * 60e3, pp.id);
           if (pp.upNote !== why) this.log('info', `Up bỏ qua "${pp.title || p.groupName || ''}" (${p.groupName || p.gid}): ${why}`);
         } else {
-          const txt = st.commentText(pp, 'up', s, price);
+          const {snapshot,price:upPrice,text:txt} = st.upComment(pp,s);
           if (txt) {
-            const sent = await this.sendPublicationComment(pp, 'up', txt, price);
-            const note = sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
+            const sent = await this.sendPublicationComment(pp, 'up', txt, upPrice, null, snapshot);
+            const note = !sent.attempted && !st.canSendUp(st.job(pp.jobId),snapshot)
+              ? 'Giá vừa đổi hoặc không hợp lệ, kiểm tra lại ở lượt sau'
+              : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
             x.prepare('UPDATE ppost SET upNote = ?, nextUpAt = CASE WHEN ? THEN nextUpAt ELSE ? END WHERE id = ?')
               .run(note, Number(sent.attempted), Date.now() + rnd(40, 90) * 60e3, pp.id);
           }
