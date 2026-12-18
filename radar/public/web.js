@@ -295,20 +295,26 @@ window.webPanel = (() => {
       <div class="wfields">${field('buyer','Tên khách','','text','required maxlength="80"') }${field('price','Giá chốt (đ)',items[0]?.price,'number','min="1" max="1000000000" required')}
       ${field('contact','Liên hệ trên ảnh','','text','maxlength="120"') }${field('facebookLink','Link Facebook khách','','text','placeholder="facebook.com/…"')}
       ${field('date','Ngày chốt',new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()),'date','required')}</div>
+      <div class="wfields">${select('template','Mẫu hóa đơn',[['bien-nhan','Biên nhận'],['the-san-pham','Thẻ sản phẩm (có ảnh cây)'],['chuan','Hóa đơn chuẩn'],['','Đơn giản (cũ)']],billPref('template','bien-nhan'))}
+      ${select('payMode','Thanh toán',[['ck','Chuyển khoản đủ'],['coc','Đặt cọc, còn lại COD'],['cod','COD toàn bộ'],['tm','Tiền mặt']],billPref('payMode','ck'))}
+      ${field('deposit','Đã cọc (đ)','','number','min="0" max="1000000000" placeholder="chỉ khi đặt cọc"') }${field('ship','Phí ship (đ)','','number','min="0" max="10000000" placeholder="0"')}</div>
       <p class="mut">Nếu để trống liên hệ, ảnh sẽ dùng link Facebook. ${state.config.qr?'Đã có QR.':'Chưa chọn QR.'} ${state.config.returns?'Đã có câu đổi trả.':'Chưa nhập câu đổi trả.'}</p>
-      <div class="wa">${check('record','Ghi khách và giá vào CSKH',false)}${check('sold','Chuyển cây sang Đã bán',false)}</div>
+      <div class="wa">${check('hidePrice','Che giá trên ảnh',billPref('hidePrice','')==='1')}${check('record','Ghi khách và giá vào CSKH',false)}${check('sold','Chuyển cây sang Đã bán',false)}</div>
       <div class="wa wend">${save('Xuất ảnh PNG')}</div></form>
       <div class="card" id="wresult"><h2>Ảnh gửi khách</h2><p class="mut">Xuất ảnh để kiểm tra trước khi chép vào tin nhắn.</p></div></div>${receiptForm()}`;
   }
+  // v5.14.0: nhớ mẫu, hình thức thanh toán, che giá lần trước
+  function billPref(k,d) { try { return localStorage.getItem('lcr_bill_'+k) ?? d; } catch { return d; } }
   async function exportBill(form) {
     const f = new FormData(form), record=f.has('record'),sold=f.has('sold');
+    try { localStorage.setItem('lcr_bill_template',f.get('template')||''); localStorage.setItem('lcr_bill_payMode',f.get('payMode')||'ck'); localStorage.setItem('lcr_bill_hidePrice',f.has('hidePrice')?'1':''); } catch {}
     if (record && !confirm(sold?'Ghi CSKH và chốt bán cây này? Radar sẽ đồng bộ đơn với Notion và Drive.':'Ghi khách và giá chốt vào CSKH?')) return;
-    receipt = await post('invoice',{...Object.fromEntries(f),record,sold,confirm:record});
+    receipt = await post('invoice',{...Object.fromEntries(f),hidePrice:f.has('hidePrice'),record,sold,confirm:record});
     dirty=false;
     q('#wresult').innerHTML=`<h2>Ảnh gửi khách</h2><img class="winvoice" alt="Hóa đơn LC Cues" src="${receipt.image}">
       <div class="wa">${btn('copyImage','Chép ảnh') }${btn('copyText','Chép tin nhắn')}
       <a download="LC-Cues.png" href="${receipt.image}">Tải PNG</a></div>
-      <p class="mut">${safe(receipt.message)}</p>${record?`<p class="up">Đã ghi CSKH.${sold?' Đã tạo đơn, kiểm tra đồng bộ ở Điều khiển.':''}</p>`:''}`;
+      <p class="mut">${safe(receipt.message)}</p>${receipt.note?`<p class="warn">${safe(receipt.note)}</p>`:''}${record?`<p class="up">Đã ghi CSKH.${sold?' Đã tạo đơn, kiểm tra đồng bộ ở Điều khiển.':''}</p>`:''}`;
     if (sold) {
       state=await api('/api/web/status');
       form.querySelector('[name=id] option:checked').disabled=true;

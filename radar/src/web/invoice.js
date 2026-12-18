@@ -13,7 +13,7 @@ function wrap(s,n) {
   }
   return lines;
 }
-async function invoice(row, b, config) {
+async function invoiceSimple(row, b, config) {
   const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
   const buyer = trim(b.buyer,80), price = priceVnd(b.price), facebookLink = trim(b.facebookLink,300);
   const contact = trim(b.contact || facebookLink,120);
@@ -54,4 +54,58 @@ async function invoice(row, b, config) {
   const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+', giá chốt '+amount+'. '+thanks;
   return {sale, image:'data:image/png;base64,'+png.toString('base64'), message};
 }
-module.exports = { invoice };
+
+/* v5.14.0: 3 mẫu mới (Biên nhận · Thẻ sản phẩm · Hóa đơn chuẩn), che giá, cọc / ship / COD.
+   Vẽ bằng Chrome không giao diện; Chrome lỗi thì dùng mẫu đơn giản cũ và báo lại. */
+const H = require('./invoice-html');
+let logos = null;
+async function logoPair() {
+  if (logos) return logos;
+  const file = path.join(__dirname,'template/assets/img/logo-41-dark.png');
+  const dark = await sharp(file).resize(420,324,{fit:'contain',background:{r:0,g:0,b:0,alpha:0}}).png().toBuffer();
+  const alpha = await sharp(dark).extractChannel('alpha').toBuffer();
+  const light = await sharp({create:{width:420,height:324,channels:3,background:'#FFFCF5'}}).joinChannel(alpha).png().toBuffer();
+  logos = { dark:'data:image/png;base64,'+dark.toString('base64'), light:'data:image/png;base64,'+light.toString('base64') };
+  return logos;
+}
+async function photoOf(row, config) {
+  try {
+    if (!row.photos?.length || !row.dir || !config.driveRoot) return '';
+    const root = path.resolve(config.driveRoot), file = path.resolve(root, row.dir, row.photos[0]);
+    if (!file.startsWith(root + path.sep)) return '';
+    const buf = await sharp(file).rotate().resize(1080,620,{fit:'cover'}).jpeg({quality:84}).toBuffer();
+    return 'data:image/jpeg;base64,'+buf.toString('base64');
+  } catch { return ''; }
+}
+const zaloText = z => /^\d{10}$/.test(z || '') ? z.slice(0,4)+' '+z.slice(4,7)+' '+z.slice(7) : (z || '');
+function specLine(s = {}) {
+  return [s.type, s.condition ? 'Tình trạng '+s.condition+'%' : '', s.joint ? 'Ren '+s.joint : '', s.tipMm ? 'Tẩy '+s.tipMm+' mm' : ''].filter(Boolean);
+}
+async function invoice(row, b, config, opts = {}) {
+  const template = H.TEMPLATES[b.template] ? b.template : '';
+  if (!template) return invoiceSimple(row, b, config);
+  const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
+  const buyer = trim(b.buyer,80), price = priceVnd(b.price), facebookLink = trim(b.facebookLink,300);
+  const contact = trim(b.contact || facebookLink,120);
+  if (!row.code || !buyer || !price || !validSaleDate(date) || !contact) throw Error('Kiểm tra mã cây, ngày, tên khách, liên hệ và giá chốt');
+  const ship = b.ship === '' || b.ship == null ? 0 : priceVnd(b.ship), deposit = b.deposit === '' || b.deposit == null ? 0 : priceVnd(b.deposit);
+  if ((b.ship && !ship && Number(b.ship) !== 0) || (b.deposit && !deposit && Number(b.deposit) !== 0)) throw Error('Kiểm tra phí ship và tiền cọc');
+  const pay = H.payment({ price, ship, deposit, mode: b.payMode || 'ck' });
+  const hidePrice = b.hidePrice === true || b.hidePrice === 'on' || b.hidePrice === '1';
+  const sale = {date, buyer, price, facebookLink, itemId:row.id};
+  const when = date.split('-').reverse().join('/');
+  const logo = await logoPair(), contactCfg = config.site?.contact || {};
+  const data = { code:row.code, name:trim(row.name,130), specs:specLine(row.specs), buyer, contact:contact.replace(/^https?:\/\/(www\.)?/i,''), date:when, no:'LC-'+date.slice(2).replace(/-/g,'')+'-'+row.code,
+    pay, hidePrice, returns:trim(config.returns,380), qr:config.qr || '', photo: template === 'the-san-pham' ? await photoOf(row, config) : '',
+    logoDark:logo.dark, logoLight:logo.light, zalo:zaloText(contactCfg.zalo), area:trim(contactCfg.area,60) };
+  let png, note = '';
+  try { png = await (opts.render || H.renderPng)(H.page(template, data), { channel: opts.channel }); }
+  catch (e) {
+    const old = await invoiceSimple(row, b, config);
+    return { ...old, note: 'Chưa mở được Chrome để vẽ mẫu mới, tạm dùng mẫu đơn giản. ' + (e.message || '') };
+  }
+  const tail = hidePrice ? pay.status + '.' : pay.left > 0 ? (pay.paid ? 'Đã cọc '+H.money(pay.paid)+', còn lại '+H.money(pay.left)+' thu COD khi nhận hàng.' : 'Thu COD '+H.money(pay.left)+' khi nhận hàng.') : 'Đã thanh toán đủ '+H.money(pay.total)+'.';
+  const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+(hidePrice ? '. ' : ', giá chốt '+H.money(price)+'. ')+tail+' Cảm ơn bác đã ủng hộ LC Cues.';
+  return { sale, image:'data:image/png;base64,'+png.toString('base64'), message, note, pay };
+}
+module.exports = { invoice, invoiceSimple };
