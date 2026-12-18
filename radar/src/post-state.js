@@ -1,0 +1,47 @@
+'use strict';
+const { spinCount, capIssues } = require('./poster');
+const cache = new WeakMap();
+
+function readPostState(poster, newBuyerCount, revision) {
+  const st = poster.store;
+  // Giá Kho và tên các món trong bài tổng cũng thay đổi nội dung, dù updatedAt không đổi.
+  if (revision == null || cache.get(st)?.revision !== revision) {
+    cache.set(st, { revision, entries: new Map() });
+  }
+  const { entries } = cache.get(st);
+  return st.withPlanContext(() => {
+    const s = st.settings();
+    const items = st.statement('stateItems', `SELECT id, name, status, price FROM items WHERE status != 'Đã bán'
+      AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=items.id AND o.cancelledAt=0)
+      ORDER BY name`).all();
+    const saleOrders = new Map(st.statement('stateOrders', "SELECT itemId,id FROM sales_order WHERE cancelledAt=0 AND recordKey!=''").all().map(row => [row.itemId, row.id]));
+    const itemById = new Map(items.map(r => [r.id, r]));
+    const totals = new Map(st.statement('stateTotals', `SELECT jobId, MAX(postedAt) t, COUNT(*) n, SUM(buyers) b
+      FROM ppost WHERE status='ok' AND link!='' GROUP BY jobId`).all().map(r => [r.jobId,r]));
+    const jobs = st.jobs().map(j => { const gs = st.groupsOf(j, s); const acc = st.accFor(j, s);
+      const lastAt = totals.get(j.id) || {};
+      let cached = entries.get(j.id);
+      if (!cached || cached.updatedAt !== j.updatedAt) {
+        const caps = Object.fromEntries(s.accs.map(a => {
+          const c = st.captionFor(j, a.id);
+          return [a.id, { spins: spinCount(c.text), issues: [...capIssues(c.text, s.banned),
+            ...(c.missing ? ['có {giá} nhưng món chưa có giá bán'] : [])] }];
+        }));
+        cached = { updatedAt: j.updatedAt, caps, warnings: st.priceTextReport(j,s).unsure };
+        entries.set(j.id, cached);
+      }
+      const manualIssue = st.stockIssue(j, true);
+      return { ...j, priceWarnings: cached.warnings, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
+        manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
+        caps: cached.caps,
+        item: itemById.get(j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
+    const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
+      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer = 1 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY c.seenAt DESC, c.id DESC LIMIT 60`);
+    const cust = buyerRows.all(1);
+    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), conflicts: st.conflicts(s), items, runs: st.runs(40), customers: cust,
+      unverifiedCustomers: buyerRows.all(0),
+      newBuyers: newBuyerCount(),
+      reviewCount: st.reviewPublications(1)[0]?.total || 0, mixInfo: st.tongMix(), upInfo: st.upSummary(), hourWeights: st.hourWeights() };
+  });
+}
+module.exports = { readPostState };

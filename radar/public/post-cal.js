@@ -82,11 +82,13 @@
       if (!PO) await loadPost(true);
       const from = monday().getTime();
       const current = CAL?.from === from && (!CAL.daily?.refreshAt || CAL.daily.refreshAt > Date.now());
-      const url = versionedPath('/api/post/calendar?from=' + from, current ? CAL.v : undefined);
+      const prior = current ? CAL : null;
+      const keys = prior?.parts?.map(p => p.key).join(',') || '';
+      const url = versionedPath('/api/post/calendar?from=' + from + '&parts=' + encodeURIComponent(keys), prior?.v);
       const next = await api(url, 'GET', null, quiet);
       if (from !== monday().getTime()) return;
       if (next.same) { renderStats(); return; }
-      CAL = next;
+      CAL = mergeCalendarDays(prior, next);
       pcRender(!!quiet);
       const dialog = $('#pc_dlg'), focused = document.activeElement;
       if (pcOpenKey && !dialog.hidden && !(dialog.contains(focused) && (quiet || focused.matches('input,textarea,select')))) {
@@ -400,7 +402,7 @@
       ${st.txt ? `<dt>Tình trạng</dt><dd style="color:${st.c}">${esc(st.txt)}${e.run && e.run.msg ? ` <span class="mut" style="font-weight:400">– ${esc(e.run.msg)}</span>` : e.msg ? ` <span class="mut" style="font-weight:400">– ${esc(e.msg)}</span>` : ''}</dd>` : ''}
       ${e.type === 'lich' && j ? `<dt>Lặp</dt><dd>${j.days.length === 7 ? 'Mỗi ngày' : [1, 2, 3, 4, 5, 6, 0].filter(x => j.days.includes(x)).map(x => DN[x]).join(' ')} lúc ${j.times.join(', ')}</dd>` : ''}</dl>`;
     if (e.run && e.run.warn && e.run.warn.length) h += `<div class="pc-warnbox"><b>⚠ Kiểm tra trước lượt (vẫn đăng):</b><ul>${e.run.warn.map(w => `<li>${esc(w)}</li>`).join('')}</ul></div>`;
-    if (L && L.cur) h += `<div class="pc-next live"><div>Đang ở nhóm <b class="t">${L.cur.i}/${L.cur.n}</b>${L.cur.group ? ' · <b>' + esc(L.cur.group) + '</b>' : ''}${L.cur.title && e.type === 'phien' ? ' – món ' + esc(L.cur.title) : ''}</div><div class="pc-prog"><i style="width:${Math.round(L.cur.i / Math.max(1, L.cur.n) * 100)}%"></i></div><div class="mut" style="font-size:var(--fs-sm)">${esc(L.phase || '')}</div></div>`;
+    if (L && L.cur) h += `<div class="pc-next live"><div>Đang ở nhóm <b class="t">${L.cur.i}/${L.cur.n}</b>${L.cur.group ? ' · <b>' + esc(L.cur.group) + '</b>' : ''}${L.cur.title && e.type === 'phien' ? ' – món ' + esc(L.cur.title) : ''}</div><div class="pc-prog"><i style="width:${Math.round(L.cur.i / Math.max(1, L.cur.n) * 100)}%"></i></div><div class="mut" style="font-size:var(--fs-sm)">${postPhase(L)}</div></div>`;
     // phiên tự xếp: danh sách món → nhóm (bỏ được từng nhóm khi chưa chạy)
     let logRows = null; if (e.run && e.run.id) { try { logRows = (await api('/api/post/log?run=' + e.run.id)).rows; } catch { logRows = []; } }
     if (e.type === 'phien') {

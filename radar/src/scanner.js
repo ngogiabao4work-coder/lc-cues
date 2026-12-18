@@ -1,4 +1,5 @@
 'use strict';
+const { timedJob } = require('./perf');
 /* LC Radar – bộ quét Facebook bằng Playwright.
    - Mở Chrome với profile RIÊNG (thư mục data/profile) → đăng nhập tài khoản phụ 1 lần, lần sau tự nhớ.
    - Tự cuộn, tự bấm "Xem thêm".
@@ -486,57 +487,59 @@ class Scanner {
         }
       }
       const posts = items.length ? await page.evaluate(inPageRead, { lids: items.map(x => x.lid), MSG_SEL }).catch(() => []) : [];
-      for (const p of posts) {
-        if (this.stopFlag) break;
-        if (!p.text || p.text.trim().length < (p.images ? 3 : 8)) continue;   // v5.11.0: bài chủ yếu là ảnh ("pass", "còn") vẫn lấy
-        // lấy link
-        let pid = null, gid = src.groupId, how = '', url = '';
-        for (const h of p.hrefs) { const r = C.postIdFromHref(h); if (r && (!pid || r.how === 'link')) { pid = r.postId; how = r.how; url = r.url || ''; if (r.groupId) gid = gid || r.groupId; if (r.how === 'link') break; } }
-        if (!gid) gid = C.groupIdFromHref(p.groupHref);
-        // gói dữ liệu Facebook: link + người đăng + giờ đăng chính xác (cả bài ẩn danh, bài không có ảnh)
-        const g = this.gql.match(p.text);
-        if (g && g.ad) continue; // bài quảng cáo (được tài trợ) → bỏ
-        if (g) {
-          if (!pid) { pid = g.postId; how = 'gql'; url = g.url || ''; }
-          if (!gid && g.groupId) gid = g.groupId;
-          if (g.authorId && !p.authorId) p.authorId = g.authorId;
-          if (g.author && (!p.author || g.anon || C.isAnonName(p.author) || C.cleanAuthor(p.author, p.text) === '')) p.author = g.author;
-          if (g.anon) p.anon = true;
-        }
-        if (!pid && p.fiber) { pid = p.fiber.postId; how = 'react'; const r2 = C.postIdFromHref(p.fiber.url); if (r2 && r2.groupId) gid = gid || r2.groupId; if (r2 && r2.url) url = r2.url;
-          if (!p.author && p.fiber.actor) p.author = p.fiber.actor; if (!p.authorId && p.fiber.actorId) p.authorId = p.fiber.actorId; }
-        if (!pid && this.gql.size === 0) { // dự phòng cuối (khi chưa đọc được gói dữ liệu nào): rê chuột GIẢ LẬP vào mốc giờ
-          const loc = page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).first();
-          if (await loc.count().catch(() => 0)) {
-            await loc.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => { });
-            await loc.focus({ timeout: 1500 }).catch(() => { });
-            await loc.hover({ timeout: 2500, force: true }).catch(() => { });
-            await page.waitForTimeout(rnd(400, 800));
-            let href = await loc.getAttribute('href').catch(() => '') || '';
-            if (!href || href === '#') { await page.waitForTimeout(600); href = await loc.getAttribute('href').catch(() => '') || ''; }
-            const abs = href.startsWith('/') ? 'https://www.facebook.com' + href : href;
-            const r = C.postIdFromHref(abs);
-            if (r) { pid = r.postId; how = 'hover'; if (r.groupId) gid = gid || r.groupId; }
-            await page.mouse.move(rnd(300, 900), rnd(200, 700)).catch(() => { });
+      await timedJob(this.db, 'scanner.page', async () => {
+        for (const p of posts) {
+          if (this.stopFlag) break;
+          if (!p.text || p.text.trim().length < (p.images ? 3 : 8)) continue;   // v5.11.0: bài chủ yếu là ảnh ("pass", "còn") vẫn lấy
+          // lấy link
+          let pid = null, gid = src.groupId, how = '', url = '';
+          for (const h of p.hrefs) { const r = C.postIdFromHref(h); if (r && (!pid || r.how === 'link')) { pid = r.postId; how = r.how; url = r.url || ''; if (r.groupId) gid = gid || r.groupId; if (r.how === 'link') break; } }
+          if (!gid) gid = C.groupIdFromHref(p.groupHref);
+          // gói dữ liệu Facebook: link + người đăng + giờ đăng chính xác (cả bài ẩn danh, bài không có ảnh)
+          const g = this.gql.match(p.text);
+          if (g && g.ad) continue; // bài quảng cáo (được tài trợ) → bỏ
+          if (g) {
+            if (!pid) { pid = g.postId; how = 'gql'; url = g.url || ''; }
+            if (!gid && g.groupId) gid = g.groupId;
+            if (g.authorId && !p.authorId) p.authorId = g.authorId;
+            if (g.author && (!p.author || g.anon || C.isAnonName(p.author) || C.cleanAuthor(p.author, p.text) === '')) p.author = g.author;
+            if (g.anon) p.anon = true;
           }
+          if (!pid && p.fiber) { pid = p.fiber.postId; how = 'react'; const r2 = C.postIdFromHref(p.fiber.url); if (r2 && r2.groupId) gid = gid || r2.groupId; if (r2 && r2.url) url = r2.url;
+            if (!p.author && p.fiber.actor) p.author = p.fiber.actor; if (!p.authorId && p.fiber.actorId) p.authorId = p.fiber.actorId; }
+          if (!pid && this.gql.size === 0) { // dự phòng cuối (khi chưa đọc được gói dữ liệu nào): rê chuột GIẢ LẬP vào mốc giờ
+            const loc = page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).first();
+            if (await loc.count().catch(() => 0)) {
+              await loc.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => { });
+              await loc.focus({ timeout: 1500 }).catch(() => { });
+              await loc.hover({ timeout: 2500, force: true }).catch(() => { });
+              await page.waitForTimeout(rnd(400, 800));
+              let href = await loc.getAttribute('href').catch(() => '') || '';
+              if (!href || href === '#') { await page.waitForTimeout(600); href = await loc.getAttribute('href').catch(() => '') || ''; }
+              const abs = href.startsWith('/') ? 'https://www.facebook.com' + href : href;
+              const r = C.postIdFromHref(abs);
+              if (r) { pid = r.postId; how = 'hover'; if (r.groupId) gid = gid || r.groupId; }
+              await page.mouse.move(rnd(300, 900), rnd(200, 700)).catch(() => { });
+            }
+          }
+          const link = C.buildLink(gid, pid) || url; // bài trang cá nhân: không có nhóm → dùng link gốc
+          const id = pid ? `${gid || 'x'}_${pid}` : 'h_' + C.hash(p.author + '|' + C.strip(p.text).slice(0, 300));
+          const postedApprox = (g && g.createdAt) || C.parseRelTime(p.timeText);
+          read++; this.status.session.read++;
+          if (postedApprox && postedApprox < cutoff) { old++; if (s.mode === 'groups' && old >= 5) break; continue; } else old = 0;
+          const r = this.db.savePost({
+            id, link, linkHow: how, groupId: gid || '', groupName: src.groupId ? src.name : '', author: p.author, authorId: p.authorId, anon: !!p.anon, text: p.text,
+            images: p.images, thumb: p.thumb, capturedAt: Date.now(), postedApprox, timeText: p.timeText, cut: p.cut, cmts: p.cmts, origin: src.home ? 'canhan' : 'nhom'
+          }, s);
+          this.status.session[r] = (this.status.session[r] || 0) + 1;
+          try { this.db.accStat(this.acc && this.acc.id, r, this.db._lastIntent); } catch { }
+          if (link) { const k = { anh: 'linkAnh', link: 'linkAnh', gql: 'linkGql', react: 'linkFiber', hover: 'linkHover' }[how]; if (k) this.status.session[k] = (this.status.session[k] || 0) + 1; }
+          else if (r === 'new' || r === 'dup') { this.pending.push({ id, text: p.text, gid }); if (this.pending.length > 300) this.pending.shift(); }
+          if (!link) { this.status.session.noLink++; if (!(await page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).count().catch(() => 0))) this.status.session.noTime = (this.status.session.noTime || 0) + 1; }
+          if (r === 'known') known++; else { known = 0; found++; }
         }
-        const link = C.buildLink(gid, pid) || url; // bài trang cá nhân: không có nhóm → dùng link gốc
-        const id = pid ? `${gid || 'x'}_${pid}` : 'h_' + C.hash(p.author + '|' + C.strip(p.text).slice(0, 300));
-        const postedApprox = (g && g.createdAt) || C.parseRelTime(p.timeText);
-        read++; this.status.session.read++;
-        if (postedApprox && postedApprox < cutoff) { old++; if (s.mode === 'groups' && old >= 5) break; continue; } else old = 0;
-        const r = this.db.savePost({
-          id, link, linkHow: how, groupId: gid || '', groupName: src.groupId ? src.name : '', author: p.author, authorId: p.authorId, anon: !!p.anon, text: p.text,
-          images: p.images, thumb: p.thumb, capturedAt: Date.now(), postedApprox, timeText: p.timeText, cut: p.cut, cmts: p.cmts, origin: src.home ? 'canhan' : 'nhom'
-        }, s);
-        this.status.session[r] = (this.status.session[r] || 0) + 1;
-        try { this.db.accStat(this.acc && this.acc.id, r, this.db._lastIntent); } catch { }
-        if (link) { const k = { anh: 'linkAnh', link: 'linkAnh', gql: 'linkGql', react: 'linkFiber', hover: 'linkHover' }[how]; if (k) this.status.session[k] = (this.status.session[k] || 0) + 1; }
-        else if (r === 'new' || r === 'dup') { this.pending.push({ id, text: p.text, gid }); if (this.pending.length > 300) this.pending.shift(); }
-        if (!link) { this.status.session.noLink++; if (!(await page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).count().catch(() => 0))) this.status.session.noTime = (this.status.session.noTime || 0) + 1; }
-        if (r === 'known') known++; else { known = 0; found++; }
-      }
-      this.fillPending();
+        this.fillPending();
+      });
       if (s.mode === 'groups' && old >= 5) { this.log('info', `${src.name}: đã tới bài cũ hơn ${s.daysBack} ngày`); break; }
       if (known >= knownLimit) { this.log('info', `${src.name}: gặp ${known} bài đã có liên tiếp → tới chỗ quét lần trước`); break; }
       if (read >= s.maxPostsPerSource) { this.log('info', `${src.name}: đủ ${s.maxPostsPerSource} bài`); break; }

@@ -184,6 +184,10 @@ class DB {
         WHERE own = 0 AND dupOf IS NULL AND intent NOT IN ('OFF','SKIP');
       CREATE INDEX IF NOT EXISTS ix_posts_twin_cover ON posts(authorId, author, capturedAt)
         WHERE authorId != '' AND COALESCE(anon,0) = 0;
+      CREATE INDEX IF NOT EXISTS ix_posts_sale_group ON posts(groupId, capturedAt, intent)
+        WHERE groupId != '' AND own = 0 AND dupOf IS NULL;
+      CREATE INDEX IF NOT EXISTS ix_posts_score_author ON posts(groupId,akey)
+        WHERE dupOf IS NULL AND intent IN ('MUA','BAN') AND groupId != '';
       CREATE INDEX IF NOT EXISTS ix_posts_sell_time ON posts(postedApprox) WHERE intent = 'BAN' AND own = 0;`);
     // v1.8: so trùng nhanh hơn (tìm bài cùng sản phẩm trong 3 ngày) + thống kê từng tài khoản quét theo ngày
     this.db.exec('CREATE INDEX IF NOT EXISTS ix_posts_prod ON posts(product, capturedAt)');

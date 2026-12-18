@@ -71,7 +71,16 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       return result;
     } catch (e) { log({message:safeMessage(e),error:true,auto}); throw e; }
   });
-  const timer = scheduler(settings, () => generate({publish:true,auto:true}));
+  const timer = scheduler(settings, () => generate({publish:true,auto:true}), Date.now, db);
+  // Dò ffmpeg một lần ở nền. Hai lần mở Tổng quan cùng lúc dùng chung tiến trình.
+  let encoderProbe;
+  function encoder() {
+    return encoderProbe ||= Promise.resolve().then(() => findEncoder()).finally(() => { encoderProbe = null; });
+  }
+  function start() {
+    encoder().catch(() => {});
+    timer.start();
+  }
   // Không gọi Notion/Drive và không gửi dữ liệu ảnh khi mở Tổng quan.
   async function overview() {
     const {qr,...config} = settings.config();
@@ -86,7 +95,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
           videos:p.videos.length,missing:missing(p).length + (p.displayPrice ? 0 : 1)}))
       };
     } catch { /* Chưa dựng trên máy này. */ }
-    return {config,snapshot,needsEncoder:!(await findEncoder()),published:settings.get('published',null),log:settings.get('log',[]),
+    return {config,snapshot,needsEncoder:!(await encoder()),published:settings.get('published',null),log:settings.get('log',[]),
       connected:!!inventory.writableScope() && !inventory.notions.error,busy};
   }
   const routes = {
@@ -199,6 +208,6 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
     if (u.pathname.startsWith('/web-preview/p/')) bytes = bytes.toString().replaceAll('/#p-', '/web-preview/#p-');
     return send(res,200,bytes,mime[path.extname(file).toLowerCase()],{'X-Content-Type-Options':'nosniff'});
   }
-  return {routes,serve,prices,start:timer.start,stop:timer.stop};
+  return {routes,serve,prices,start,stop:timer.stop};
 }
 module.exports = { createWeb };

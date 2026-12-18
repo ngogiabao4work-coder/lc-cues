@@ -1,4 +1,5 @@
 'use strict';
+const { timedJob } = require('../perf');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { hashTree } = require('./build');
@@ -22,7 +23,7 @@ async function deploy(result, settings, run = promisify(execFile)) {
   return 'Đã đăng lên lccues.com';
 }
 
-function scheduler(settings, update, now = Date.now) {
+function scheduler(settings, update, now = Date.now, db = {}) {
   let timer, running = false;
   async function tick() {
     if (running || !settings.get('config')?.auto) return;
@@ -33,7 +34,7 @@ function scheduler(settings, update, now = Date.now) {
     try { await update(); } finally { running = false; }
   }
   return { tick, start() {
-    const pulse = () => tick().catch(() => {}); // Lỗi đã ghi trong nhật ký Web.
+    const pulse = () => timedJob(db,'deploy.pulse',tick).catch(() => {}); // Lỗi đã ghi trong nhật ký Web.
     if (!timer) { timer = setInterval(pulse, 10000); timer.unref(); pulse(); }
   }, stop() { clearInterval(timer); timer = null; } };
 }

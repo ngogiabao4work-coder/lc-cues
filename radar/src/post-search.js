@@ -1,40 +1,62 @@
 'use strict';
 const {strip} = require('./core');
 
-// Chỉ nằm trong kết nối SQLite của Radar, không đi theo bản sao DB.
-// Dùng bảng thay đổi nhỏ để ghi bài không phụ thuộc vào FTS và có thể rollback.
+const { timedJob } = require('./perf');
+
+// Chỉ mục và mốc tiến độ cùng giao dịch. Trigger bền vững bắt cả thay đổi giữa hai lần mở.
 class PostSearch {
   constructor(x) {
     this.x=x;
-    this.after=0;
     this.ready=false;
     x.function('radar_text',(text,author,product)=>strip(text+' '+author+' '+product));
-    x.exec("CREATE VIRTUAL TABLE temp.radar_search USING fts5(body,content='',contentless_delete=1,tokenize='trigram case_sensitive 1')");
-    x.exec('CREATE TEMP TABLE radar_dirty(id INTEGER PRIMARY KEY)');
+    x.exec(`
+      CREATE VIRTUAL TABLE IF NOT EXISTS main.radar_search USING fts5(body,content='',contentless_delete=1,tokenize='trigram case_sensitive 1');
+      CREATE TABLE IF NOT EXISTS radar_dirty(id INTEGER PRIMARY KEY);
+      CREATE TABLE IF NOT EXISTS radar_search_meta(id INTEGER PRIMARY KEY CHECK(id=1),after INTEGER NOT NULL,n INTEGER NOT NULL);
+      INSERT OR IGNORE INTO radar_search_meta VALUES(1,0,0);`);
     for (const [op,ref] of [['INSERT','NEW'],['DELETE','OLD'],['UPDATE OF text, author, product','NEW']]) {
-      x.exec('CREATE TEMP TRIGGER radar_dirty_'+ref+op[0]+' AFTER '+op+' ON main.posts BEGIN '+
+      x.exec('CREATE TRIGGER IF NOT EXISTS radar_dirty_'+ref+op[0]+' AFTER '+op+' ON main.posts BEGIN '+
         'INSERT INTO radar_dirty(id) VALUES('+ref+'.rowid) ON CONFLICT DO NOTHING; END');
     }
-    this.add=x.prepare('INSERT INTO radar_search(rowid,body) SELECT rowid,radar_text(text,author,product) FROM posts WHERE rowid>? ORDER BY rowid LIMIT ?');
-    this.next=x.prepare('SELECT max(r) n FROM (SELECT rowid r FROM posts WHERE rowid>? ORDER BY rowid LIMIT ?)');
+    this.meta=x.prepare('SELECT after,n FROM radar_search_meta WHERE id=1');
+    this.add=x.prepare('INSERT INTO radar_search(rowid,body) SELECT rowid,radar_text(text,author,product) FROM posts WHERE rowid>? AND rowid<=? ORDER BY rowid');
+    this.next=x.prepare('SELECT max(r) last FROM (SELECT rowid r FROM posts WHERE rowid>? ORDER BY rowid LIMIT ?)');
+    this.advance=x.prepare('UPDATE radar_search_meta SET after=?,n=n+? WHERE id=1');
     this.changed=x.prepare('SELECT 1 FROM radar_dirty LIMIT 1');
+    this.after=this.meta.get().after;
+  }
+  atomic(fn) {
+    this.x.exec('SAVEPOINT sync_search');
+    try {
+      fn();
+      this.x.exec('RELEASE sync_search');
+    } catch (e) { this.x.exec('ROLLBACK TO sync_search; RELEASE sync_search'); throw e; }
   }
   step(n=160) {
     if (this.ready) return true;
-    const end=this.next.get(this.after,n).n;
-    if (end==null) return this.ready=true;
-    this.add.run(this.after,n);
+    const from=this.meta.get().after;
+    const end=this.next.get(from,n).last;
+    if (end==null) {
+      this.refresh();
+      this.after=this.meta.get().after;
+      return this.ready=true;
+    }
+    this.atomic(()=>{
+      const added=this.add.run(from,end).changes;
+      this.advance.run(end,added);
+      // Đoạn vừa dựng đã bao gồm các thay đổi mới nhất.
+      this.x.prepare('DELETE FROM radar_dirty WHERE id>? AND id<=?').run(from,end);
+    });
     this.after=end;
     return false;
   }
   refresh() {
     if (!this.changed.get()) return;
-    this.x.exec('SAVEPOINT sync_search');
-    try {
-      this.x.exec('DELETE FROM radar_search WHERE rowid IN (SELECT id FROM radar_dirty);'+
-        'INSERT INTO radar_search(rowid,body) SELECT rowid,radar_text(text,author,product) FROM posts WHERE rowid IN (SELECT id FROM radar_dirty);'+
-        'DELETE FROM radar_dirty; RELEASE sync_search');
-    } catch (e) { this.x.exec('ROLLBACK TO sync_search; RELEASE sync_search'); throw e; }
+    this.atomic(()=>this.x.exec(`
+      DELETE FROM radar_search WHERE rowid IN (SELECT id FROM radar_dirty);
+      INSERT INTO radar_search(rowid,body) SELECT rowid,radar_text(text,author,product) FROM posts WHERE rowid IN (SELECT id FROM radar_dirty);
+      UPDATE radar_search_meta SET after=MAX(after,COALESCE((SELECT MAX(rowid) FROM posts),0)),n=(SELECT COUNT(*) FROM posts) WHERE id=1;
+      DELETE FROM radar_dirty;`));
   }
   match(q,keywords) {
     if (!this.ready) return '';
@@ -54,10 +76,16 @@ class PostSearch {
   }
 }
 function startSearch(db) {
+  const start = performance.now();
   const next=()=>{
     try {
       if (!db.search) db.search=new PostSearch(db.db);
-      if (!db.search.step()) setTimeout(next,25).unref();
+      const began = performance.now();
+      if (!timedJob(db, 'post-search.step', () => db.search.step(120))) {
+        const pause = Math.min(300, Math.max(60, (performance.now() - began) * 2));
+        setTimeout(next,pause).unref();
+      }
+      else db.log('info', 'Chỉ mục tìm kiếm: '+db.search.meta.get().n+' bài · '+Math.round(performance.now()-start)+' ms');
     } catch {
       db.search=null;
       try { db.log('warn','Chưa tạo được chỉ mục tìm kiếm, dùng bộ lọc cũ.'); } catch {}
