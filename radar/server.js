@@ -557,12 +557,14 @@ const routes = {
     const job = b.jobId ? st.job(Number(b.jobId)) : null;
     const price = job ? st.rawPrice(job) : st.rawPrice({ kind: b.kind === 'kygui' ? 'kygui' : '', itemId: String(b.itemId || ''), price: b.price });
     const ctx=st.priceContext(job||{kind:b.kind,itemId:b.itemId,price});
+    let bundle;
     if(b.kind==='tong'&&Array.isArray(b.members)){
-      Object.assign(ctx,st.priceContext({kind:'tong',members:b.members.slice(0,24).map((m,i)=>({n:i+1,itemId:String(m.itemId)}))}));
+      bundle={kind:'tong',members:b.members.slice(0,24).map((m,i)=>({n:i+1,itemId:String(m.itemId)}))};
+      Object.assign(ctx,st.priceContext(bundle));
     }else if(b.extraPrices)ctx.extra=PriceSync.extraPrices(b.extraPrices);
     if(b.ignoredPrices)ctx.ignored=b.ignoredPrices;
     const conversion=PriceSync.convertText(String(b.caption||''),ctx);
-    const filled = PriceSync.fillPrices(conversion.text, ctx), c = filled.text;
+    const filled = PriceSync.fillPrices(bundle ? st.fillDs(conversion.text, bundle) : conversion.text, ctx), c = filled.text;
     return { conversion, spins: spinCount(c), issues: [...capIssues(c, s.banned), ...(filled.missing ? ['có {giá} nhưng món chưa có giá bán trong Kho Notion'] : [])],
       samples: [spin(c, () => 0), spin(c), spin(c)], price }; },
   'GET /api/post/price-warnings': () => {

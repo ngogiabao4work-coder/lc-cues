@@ -492,6 +492,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
+<link rel="stylesheet" href="/random-caption.css">
 <link rel="stylesheet" href="/consign.css">
 <link rel="stylesheet" href="/watermark.css">
 </head>
@@ -773,6 +774,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="po-section-head">
       <h2>Bài đăng</h2>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_find" placeholder="Tìm tên hoặc mã kho" aria-label="Tìm tên món hoặc mã kho" autocomplete="off"></label>
+      <button class="btn" type="button" id="po_random" aria-haspopup="dialog" onclick="poEdit();captionMaker.openSingle()">Random caption</button>
       <button class="btn pri" id="po_new" onclick="poEdit()">➕ Tạo bài</button>
     </div>
     <div class="po-library-bar">
@@ -810,6 +812,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <p class="mut" id="pe_draft_hint" role="status" hidden></p>
     <div class="row" style="flex-wrap:wrap;gap:var(--s2)">
       <div class="chips" id="pe_capTabs"></div>
+      <button type="button" class="btn" id="pe_random" aria-haspopup="dialog" onclick="captionMaker.openSingle()">Random caption</button>
       <button type="button" class="btn" id="pe_note_load" onclick="poLoadCaptionNote()" aria-controls="pe_note" aria-expanded="false" disabled>Nạp caption từ Drive</button>
     </div>
     <div class="caption-note" id="pe_note" hidden>
@@ -3198,6 +3201,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
     if (poEd === editor) poEditorActions();
   }
   editor.id = r.id; editor.itemId = b.itemId; editor.active = active ? 1 : 0;
+  captionMaker.saved(editor, r.id, b.itemId);
   if (poEd !== editor) return;
   editor.extraPrices=r.extraPrices||[];
   captionPrices.saved(b,r); fbFrame.edit();
@@ -3435,6 +3439,50 @@ document.addEventListener('keydown', e => {
   <div class="pr-top"><h2 id="pr_title"></h2><button type="button" class="btn" id="pr_close">Đóng</button></div>
   <div id="pr_item"></div>
 </dialog>
+<dialog id="rc_dialog" aria-labelledby="rc_heading">
+  <header>
+    <div><h2 id="rc_heading">Random caption</h2><span class="mut" id="rc_target" data-keep-text></span></div>
+    <button type="button" class="btn ghost" id="rc_close" aria-label="Đóng Random caption">Đóng</button>
+  </header>
+  <div class="rc-body">
+    <div id="rc_fields">
+      <h3>Thông tin cơ bản</h3>
+      <label class="f"><span id="rc_name_label">Tên đăng bán</span><input id="rc_name" maxlength="140" autocomplete="off"></label>
+      <div id="rc_specs">
+        <label class="f">Ngọn<input id="rc_shaft" placeholder="Ví dụ 12.5 mm" maxlength="90"></label>
+        <label class="f">Ren<input id="rc_pin" placeholder="Ví dụ Radial" maxlength="60"></label>
+        <label class="f rc-wide">Tình trạng<input id="rc_condition" placeholder="Ví dụ có một vết xước nhỏ" maxlength="180"></label>
+        <label class="f rc-wide">Đi kèm<input id="rc_included" placeholder="Ví dụ bao và bảo vệ ren" maxlength="140"></label>
+      </div>
+      <label class="f">Ghi thêm<input id="rc_extra" placeholder="Ví dụ nơi xem gậy" maxlength="220"></label>
+      <label class="f" id="rc_linked">Giá trong bài<select id="rc_price">
+        <option value="mx">Giấu số lẻ</option><option value="exact">Ghi đúng giá đăng</option><option value="none">Không ghi giá</option>
+      </select></label>
+      <label class="f" id="rc_custom">Giá bán (tùy chọn)<input id="rc_manual" placeholder="Ví dụ 2m5 hoặc 950k" maxlength="20"></label>
+    </div>
+    <div class="rc-sample">
+      <div class="rc-tools">
+        <div class="rc-switch" role="group" aria-label="Kiểu xem caption">
+          <button type="button" id="rc_plain" aria-pressed="true">Xem trước</button>
+          <button type="button" id="rc_syntax" aria-pressed="false">Syntax</button>
+        </div>
+        <button type="button" id="rc_copy" class="btn btn-sm ghost">Sao chép</button>
+      </div>
+      <div id="rc_preview" data-keep-text aria-live="polite" aria-atomic="true"></div>
+      <small class="mut" id="rc_hint"></small>
+    </div>
+  </div>
+  <footer>
+    <button type="button" class="btn ghost" id="rc_undo" hidden>Khôi phục caption cũ</button>
+    <button type="button" id="rc_random" class="btn">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c6 0 8 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.5-1.4 5-3.4m4-5.2C15.5 7.4 17 6 19 6h2m-3-3 3 3-3 3"/></svg>
+      Random
+    </button>
+    <button type="button" id="rc_use" class="btn pri">Dùng caption</button>
+  </footer>
+</dialog>
+<script src="/random-caption.js"></script>
+<script src="/random-caption-ui.js"></script>
 <script src="/web-price.js"></script>
 <script src="/prices.js"></script>
 <script src="/caption-prices.js"></script>

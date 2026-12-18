@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.17.0 – Random caption
+
+- Mở **Đăng bài → Bài đăng → Random caption** để viết nhanh. Khi sửa bài lẻ hoặc ký gửi, chọn tài khoản rồi bấm **Random caption** cạnh ô soạn. Bài tổng có nút riêng tại từng tài khoản.
+- Điền tên và các thông tin muốn đăng. Xem trước đổi ngay khi gõ. Bấm **Random** để đổi cách viết, **Syntax** để xem cú pháp, **Sao chép** để lấy bản đang xem.
+- **Dùng caption** hoặc **Thay caption** chèn bản có cú pháp vào đúng ô đang chọn. Mở lại để khôi phục bản trước nếu chưa sửa tay. Nhớ lưu bài. Trình duyệt này nhớ các ô cơ bản sau khi lưu.
+- Món đã gắn kho và ký gửi dùng giá đăng qua `{giá}` hoặc `{giá mx}`. Bài tổng dùng `{ds}` hoặc `{ds chi tiết}`. Bài chưa gắn kho có thể nhập giá tay, giá này không tự cập nhật.
+
 ## v5.16.0 – Ký gửi trong Đăng bài
 
 - Trong thư mục ảnh, đặt Ký Gửi / Người gửi / Món / ảnh. Có thể thêm một cấp loại trước tên món. Mở **Đăng bài → Ký gửi** để đồng bộ, nhập giá bán và số tiền hoàn về, rồi tạo bài và bật đăng. Món mới luôn ở dạng nháp. Không cần Notion.
