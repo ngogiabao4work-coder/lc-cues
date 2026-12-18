@@ -25,6 +25,7 @@ const items = [
   { id: 'curated', name: 'Nhảy Peri để bán', status: 'Còn hàng', price: 2700000 },
   { id: 'empty', name: 'Nhảy chưa có ảnh', status: 'Còn hàng', price: 2300000 },
   { id: 'unlinked', name: 'Ngọn chưa nối', status: 'Còn hàng', price: 1800000 },
+  { id: 'rc-item', name: 'Ngọn carbon thử', status: 'Còn hàng', price: 1800000 },
   { id: 'mobile', name: 'Nhảy thử trên màn nhỏ', status: 'Còn hàng', price: 2500000 },
   { id: 'saved', name: 'Bao ảnh lưu trong app', status: 'Còn hàng', price: 850000 },
   { id: 'no-price', name: 'Bao nâu chưa nhập giá', status: 'Còn hàng', price: 0 }
@@ -315,4 +316,129 @@ test('Ký gửi → nhập giá, soạn bài, bán và đối soát trên màn h
   await dlg.locator('[name=alias]').fill('Đối tác mới');
   await dlg.locator('[type=submit]').click();
   await panel.getByText('Đối tác mới',{exact:true}).waitFor();
+});
+
+test('Random caption cập nhật ngay, giữ cú pháp đúng tài khoản, hỗ trợ hoàn tác và lưu nháp', async t => {
+  const page = await open(t);
+  await page.locator('[data-new="rc-item"]').click();
+  const cap = page.locator('#pe_cap'), preview = page.locator('#rc_preview');
+  await cap.fill('Nội dung tự viết');
+  await page.locator('#pe_random').click();
+  assert.equal(await page.locator('#rc_name').inputValue(), 'Ngọn carbon thử');
+  await page.locator('#rc_price').selectOption('exact');
+  await preview.getByText(/1m8/).waitFor();
+  let newRequests = 0;
+  page.on('request', req => { if (req.url().endsWith('/api/post/preview') && req.postDataJSON().caption === '{giá}') newRequests++; });
+  await page.locator('#rc_condition').fill('Xước ở đuôi');
+  await page.locator('#rc_pin').fill('Radial');
+  assert.match(await preview.innerText(), /Xước ở đuôi/);
+  const before = await preview.innerText();
+  await page.locator('#rc_pin').fill('Wavy');
+  assert.equal(await preview.innerText(), before.replace('Radial', 'Wavy'));
+  const shots = process.env.LCR_UI2_SCREENSHOTS;
+  if (shots) await page.locator('#rc_dialog').screenshot({ path: path.join(shots, 'random.png') });
+  await page.locator('#rc_random').click();
+  assert.notEqual(await preview.innerText(), before.replace('Radial', 'Wavy'));
+  await page.locator('#rc_syntax').click();
+  assert.match(await preview.innerText(), /\{giá\}/);
+  assert.equal(newRequests, 0);
+  assert.equal(await cap.inputValue(), 'Nội dung tự viết');
+  await page.keyboard.press('Escape');
+  assert.equal(await cap.inputValue(), 'Nội dung tự viết');
+  await page.locator('#pe_random').click();
+  await page.locator('#rc_use').click();
+  assert.match(await cap.inputValue(), /Wavy/);
+  await page.locator('#pe_random').click();
+  await page.locator('#rc_undo').click();
+  assert.equal(await cap.inputValue(), 'Nội dung tự viết');
+  await page.locator('#pe_capTabs button').nth(1).click();
+  await page.locator('#pe_random').click();
+  await page.locator('#rc_use').click();
+  const written = await cap.inputValue();
+  assert.match(written, /\{giá\}/);
+  await page.locator('#pe_capTabs button').first().click();
+  assert.equal(await cap.inputValue(), 'Nội dung tự viết');
+  await page.locator('#pe_save').click();
+  await page.locator('#pe_msg').getByText(/Đã lưu nháp/).waitFor();
+  const job = (await jobs()).find(j => j.itemId === 'rc-item');
+  assert.equal(job.active, 0);
+  assert.equal(job.captions.gb, written);
+  await page.evaluate(id => poEdit(id), job.id);
+  await page.locator('#pe_random').click();
+  assert.equal(await page.locator('#rc_pin').inputValue(), 'Wavy');
+  await page.locator('#rc_close').click();
+  await page.locator('#pe_item').selectOption('no-price');
+  await page.locator('#pe_random').click();
+  assert.equal(await page.locator('#rc_pin').inputValue(), '');
+  assert.equal(await page.locator('#rc_price').inputValue(), 'none');
+  assert.doesNotMatch(await preview.innerText(), /1m8|Wavy/);
+});
+
+test('Random nhanh trên màn hẹp và ký gửi không lấy tiêu đề nội bộ', async t => {
+  const page = await open(t, 390);
+  await page.locator('#po_sub [data-p=jobs]').click();
+  await page.locator('#po_random').click();
+  assert.ok(await page.locator('#rc_use').isDisabled());
+  await page.locator('#rc_name').fill('Gậy thử');
+  await page.locator('#rc_manual').fill('2m5');
+  assert.match(await page.locator('#rc_preview').innerText(), /2m5/);
+  assert.ok(await page.locator('#rc_dialog .rc-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await page.locator('#rc_use').click();
+  assert.match(await page.locator('#pe_cap').inputValue(), /2m5/);
+  assert.equal(await page.locator('#pe_title').inputValue(), 'Gậy thử');
+  await page.evaluate(id => poEdit(id), consignId);
+  await page.locator('#pe_random').click();
+  assert.equal(await page.locator('#rc_name').inputValue(), '');
+  assert.ok(await page.locator('#rc_manual').isHidden());
+  await page.locator('#rc_name').fill('Ngọn mẫu');
+  await page.locator('#rc_syntax').click();
+  assert.doesNotMatch(await page.locator('#rc_preview').innerText(), /K03|SGC|Ký gửi|giá/);
+});
+
+test('Random bài tổng xem đúng danh sách và chèn riêng cho tài khoản được chọn', async t => {
+  const page = await open(t);
+  await page.locator('#po_sub [data-p=tong]').click();
+  await page.locator('[data-pt-new]').click();
+  await page.locator('[data-pt-add=curated]').click();
+  await page.locator('[data-pt-add=mobile]').click();
+  await page.locator('[data-pt-random=gb]').click();
+  await page.locator('#rc_price').selectOption('exact');
+  await page.locator('#rc_preview').getByText(/2\. Nhảy thử trên màn nhỏ · 2m5/).waitFor();
+  await page.locator('#rc_use').click();
+  assert.match(await page.locator('[data-pt-cap=gb]').inputValue(), /\{ds chi tiết\}/);
+  assert.equal(await page.locator('[data-pt-cap=ba]').inputValue(), '');
+});
+
+test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ đang xem', async t => {
+  const page = await open(t);
+  await page.locator('#po_sub [data-p=jobs]').click();
+  await page.locator('#po_new').click();
+  await page.locator('#pe_item').selectOption('mobile');
+  const pending = Promise.withResolvers(), release = Promise.withResolvers();
+  await page.route('**/api/post/preview', async route => {
+    if (route.request().postDataJSON().caption !== '{giá mx}') return route.continue();
+    pending.resolve();
+    await release.promise;
+    await route.continue();
+  });
+  await page.locator('#pe_random').click();
+  await pending.promise;
+  await page.locator('#rc_price').selectOption('exact');
+  const preview = page.locator('#rc_preview');
+  await preview.getByText(/2m5/).waitFor();
+  const done = page.waitForResponse(r => r.url().endsWith('/api/post/preview') && r.request().postDataJSON().caption === '{giá mx}');
+  release.resolve();
+  await done;
+  await page.locator('#rc_extra').fill('<b>Chỉ là chữ</b>');
+  assert.equal(await preview.locator('b').count(), 0);
+  assert.match(await preview.innerText(), /2m5/);
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: { writeText: async text => { window.testCopy = text; } }
+  }));
+  for (const view of ['plain','syntax']) {
+    await page.locator('#rc_' + view).click();
+    await page.locator('#rc_copy').click();
+    assert.equal(await page.evaluate(() => window.testCopy), await preview.innerText());
+  }
+  assert.equal(await page.locator('#pe_cap').inputValue(), '');
 });

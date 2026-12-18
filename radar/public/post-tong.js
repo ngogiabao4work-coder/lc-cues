@@ -71,7 +71,7 @@
       <div><b>3. Ghép ảnh</b> <button type="button" class="btn" data-pt-prev>Xem trước</button> <span class="mut" id="pt_prevmsg">Ảnh giữ nguyên tỉ lệ, không cắt. Logo gắn lúc đăng theo cài đặt logo của bài.</span>
         <div id="pt_prev" class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px"></div></div>
       <div><b>4. Caption từng tài khoản</b> <button type="button" class="btn" data-pt-ds>Chèn danh sách {ds}</button> <span class="mut">{ds} = “1. tên · giá mx” theo thứ tự số; {ds chi tiết} dùng giá đăng.</span>
-        ${accs.map(a => `<label class="f" style="margin-top:6px"><span>${esc(a.name)}</span><div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea data-pt-cap="${esc(a.id)}" style="min-height:90px;font-family:inherit">${esc(S.caps[a.id] || '')}</textarea></div></label><div data-pt-review></div>`).join('')}</div>
+        ${accs.map(a => `<div class="row" style="margin:8px 0 4px;gap:10px"><span>${esc(a.name)}</span><button type="button" class="btn btn-sm" data-pt-random="${esc(a.id)}" aria-haspopup="dialog">Random caption</button></div><div class="f"><div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea aria-label="Caption ${esc(a.name)}" data-pt-cap="${esc(a.id)}" style="min-height:90px;font-family:inherit">${esc(S.caps[a.id] || '')}</textarea></div></div><div data-pt-review></div>`).join('')}</div>
       <div id="pt_fb"></div>
       <div><b>Nhóm đăng</b> <span class="mut">(lịch và giờ do app xếp tự động, chung giới hạn bài/nhóm/ngày)</span><div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px">${(PO.lists || []).map(l => `<label><input type="checkbox" data-pt-list="${esc(String(l.id))}" ${S.lists.includes(l.id) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('') || '<span class="mut">Chưa có danh sách nhóm.</span>'}</div></div>
       <div class="row" style="justify-content:flex-end;gap:var(--s1)"><span class="mut" id="pt_msg" role="status"></span><button type="button" class="btn pri" data-pt-save>Lưu bài tổng</button></div></form>`;
@@ -90,7 +90,7 @@
         const n=++seq, current=S;
         const r=await api('/api/post/preview','POST',{kind:'tong',members:S.members,caption:ta.value,ignoredPrices:S.ignored},true).catch(()=>null);
         if(!r||current!==S||n!==seq||!ta.isConnected)return;
-        captionPrices.show(ta,ta.closest('label').nextElementSibling,r.conversion?.unsure||[],S.members.map((_,i)=>'món '+(i+1)),refresh,t=>S.ignored.push(t),true);
+        captionPrices.show(ta,ta.closest('.f').nextElementSibling,r.conversion?.unsure||[],S.members.map((_,i)=>'món '+(i+1)),refresh,t=>S.ignored.push(t),true);
       };
       ta.oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,300);};
       if(ta.value)refresh();
@@ -120,6 +120,7 @@
     $('#pt_msg').textContent = 'Đang ghép và lưu…';
     try {
       const result=await api('/api/post/job', 'POST', {ignoredPrices:S.ignored, id: S.id || undefined, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members, frames: S.frames, timeMode: 'auto', groupMode: 'list', active: true });
+      captionMaker.saved(S, result.id, 'tong');
       $('#pt_dlg').close(); flash('Đã lưu bài tổng'+(result.report?.changed?' · Đã đổi '+result.report.changed+' chỗ giá':'')); await loadPost(); list();
     } catch (e) { $('#pt_msg').textContent = e.message; }
   }
@@ -130,6 +131,10 @@
     if (d.ptNew !== undefined) return open(null);
     if (d.ptEdit) return open(PO.jobs.find(j => j.id === +d.ptEdit));
     if (d.ptClose !== undefined) return $('#pt_dlg').close();
+    if (d.ptRandom !== undefined) {
+      const target = $$('#pt_dlg [data-pt-cap]').find(el => el.dataset.ptCap === d.ptRandom);
+      return captionMaker.openBundle(S, d.ptRandom, target);
+    }
     if (d.ptAdd) { readForm(); S.members.push({ itemId: d.ptAdd, photos: [] }); S.find = $('#pt_find').value; draw(); $('#pt_pick').innerHTML = pickList(); await loadPhotos(d.ptAdd); const m = S.members.at(-1), info = S.photosOf[m.itemId]; if (info?.photos?.length && !m.photos.length) m.photos.push(info.dir + '/' + info.photos[0]); drawMembers(); return; }
     if (d.ptRm !== undefined) { S.members.splice(+d.ptRm, 1); drawMembers(); $('#pt_pick').innerHTML = pickList(); return; }
     if (d.ptMv !== undefined) { const i = +d.ptMv, k = i + +d.d; [S.members[i], S.members[k]] = [S.members[k], S.members[i]]; drawMembers(); return; }
