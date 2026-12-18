@@ -4,6 +4,11 @@ const assert = require('node:assert/strict');
 const { DatabaseSync } = require('node:sqlite');
 const { createAppExit, sourceOf, recentExits } = require('../src/app-exit');
 
+test('giao diện và máy chủ cùng phiên bản để không báo cập nhật nhầm', () => {
+  const html = require('node:fs').readFileSync(require.resolve('../public/index.html'), 'utf8');
+  assert.equal(html.match(/const UI_VERSION\s*=\s*['"]([^'"]+)['"]/u)?.[1], require('../package.json').version);
+});
+
 function setup(t) {
   let clock = Date.now();
   const sqlite = new DatabaseSync(':memory:');
