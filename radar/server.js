@@ -185,7 +185,7 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   web.stop();
   inventory.stop();
   timing.close();
-  // Mốc này chỉ giới hạn khâu dọn dẹp sau khi toàn bộ máy đăng đã rảnh.
+  // Chỉ giới hạn khâu dọn dẹp sau khi máy đăng đã rảnh hoặc bàn giao xong.
   setTimeout(() => process.exit(code), 15000).unref();
   try { scanner.stop(); } catch { }
   for (const sc of scanner.all()) { try { await sc.closeBrowser(); } catch { } }
@@ -849,6 +849,9 @@ const server = http.createServer(async (req, res) => {
         if (!sameOrigin && ((u.pathname==='/api/post/job' && body?.wm!==undefined) ||
           (u.pathname==='/api/post/settings' && body?.postWatermark!==undefined))) {
           return send(res,403,{error:'Hãy lưu logo trong Radar'});
+        }
+        if (shuttingDown && req.method === 'POST' && u.pathname.startsWith('/api/post/')) {
+          return send(res, 409, { error: 'Radar đang đóng. Thử lại khi mở xong.' });
         }
         if (poster.draining && startWork.has(u.pathname)) {
           return send(res, 409, { error: 'Radar đang chờ thoát. Huỷ yêu cầu để nhận việc mới.' });

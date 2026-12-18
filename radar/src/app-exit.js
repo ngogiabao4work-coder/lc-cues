@@ -1,6 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
+const handoff = require('./update-resume');
 const PREFIX = '[Vòng đời app] ';
 const pageNames = {
   radar: 'Radar', post: 'Đăng bài', ctl: 'Điều khiển', web: 'Quản trị web',
@@ -47,12 +48,12 @@ function createAppExit({poster, db, shutdown, version, now = Date.now}) {
       if (runner.busy || runner.work || runner.cur) active++;
       queued += runner.queue?.length || 0;
     }
-    return {active, queued};
+    return {active, queued, parked:Object.values(poster.runners).filter(r => r.updatePoint).length};
   }
   function state() {
-    const {active,queued} = counts();
+    const {active,queued,parked} = counts();
     const busy = active + queued > 0;
-    return {active, queued, busy, pending: pending && {
+    return {active, queued, busy, ...(poster.updating ? { parked } : {}), pending: pending && {
       id: pending.id, action:pending.action, requestedAt:pending.at, closing:pending.closing
     }};
   }
@@ -64,11 +65,13 @@ function createAppExit({poster, db, shutdown, version, now = Date.now}) {
     }
     const id = randomUUID().slice(0, 8);
     pending = {id, action, source, at:now(), closing:false};
-    // Chỉ ngăn nhận việc mới. Hàng đợi hiện có tiếp tục chạy đến hết.
+    // Tắt thường chạy hết hàng đợi. Khởi động lại giữ hàng đợi để bàn giao.
     poster.draining = true;
+    poster.updating = action === 'restart' && !!poster.store;
     const view = state();
     record('Yêu cầu ' + label(action) + ' #' + id + ' · ' + source + ' · ' +
-      view.active + ' đang chạy, ' + view.queued + ' đang chờ' + (view.busy ? ' · chờ hoàn tất' : ''));
+      view.active + ' đang chạy, ' + view.queued + ' đang chờ' +
+      (poster.updating ? ' · chờ điểm dừng an toàn' : view.busy ? ' · chờ hoàn tất' : ''));
     return {ok:true, ...view};
   }
   function cancel(id, source) {
@@ -78,13 +81,25 @@ function createAppExit({poster, db, shutdown, version, now = Date.now}) {
     record('Đã huỷ yêu cầu ' + label(pending.action) + ' #' + pending.id + ' · ' + source);
     pending = null;
     poster.draining = false;
+    if (poster.updating) handoff.cancel(poster);
     return {ok:true, ...state()};
   }
   function poll() {
-    if (!pending || pending.closing || now() - pending.at < 350 || state().busy) return;
+    if (!pending || pending.closing || now() - pending.at < 350) return;
+    let detail = 'đã hết việc đăng';
+    if (poster.updating) {
+      if (!handoff.ready(poster)) return;
+      try {
+        detail = 'đã lưu ' + handoff.save(poster) + ' việc để tiếp tục';
+      } catch {
+        record('Không lưu được điểm tiếp tục, giữ Radar đang chạy');
+        cancel(pending.id, 'Lỗi ghi dữ liệu cập nhật');
+        return;
+      }
+    } else if (state().busy) return;
     // Không có await giữa lần kiểm tra cuối và khoá thoát. Không giới hạn thời gian chờ.
     pending.closing = true;
-    record('Bắt đầu ' + label(pending.action) + ' #' + pending.id + ' · ' + pending.source + ' · đã hết việc đăng');
+    record('Bắt đầu ' + label(pending.action) + ' #' + pending.id + ' · ' + pending.source + ' · ' + detail);
     shutdown(pending.action === 'restart' ? 75 : 0);
   }
   return {request, cancel, state, poll, record};

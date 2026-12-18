@@ -54,6 +54,11 @@
     const verb = pending.action === 'restart' ? 'khởi động lại' : 'tắt Radar';
     if (pending.closing || !state.busy) return show('Đang ' + verb + '…');
     const id = pending.id;
+    if (pending.action === 'restart' && state.parked != null) {
+      return show('Cập nhật Radar · Đã tạm dừng ' + state.parked + '/' + state.active +
+        ' việc, giữ ' + state.queued + ' việc chờ. Radar tự chạy tiếp sau khi mở lại.',
+        'Huỷ cập nhật', e => send('/api/app/cancel-exit', {...source(e), id}));
+    }
     show('Chờ ' + state.active + ' việc đang chạy và ' + state.queued + ' việc trong hàng đợi trước khi ' + verb + '.',
       'Huỷ yêu cầu', e => send('/api/app/cancel-exit', {...source(e), id}));
   }

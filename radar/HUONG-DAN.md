@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.18.0 – Tự chạy tiếp phiên đăng sau cập nhật
+
+- Khi cập nhật, Radar dừng nhận việc mới. Lượt đang gửi được ghi kết quả trước khi Radar lưu tiến độ và hàng đợi từng tài khoản. Có thể bấm **Huỷ cập nhật** trước khi Radar đóng.
+- Mở lại, Radar tự tiếp tục từ nhóm kế tiếp, giữ thứ tự và thời gian nghỉ còn lại. Lượt chờ duyệt hoặc chưa rõ kết quả vẫn dành cho đối soát. Món đã bán, bị sửa hoặc nhóm không còn đủ điều kiện sẽ được ghi lý do dừng hoặc bỏ qua.
+- **Tắt app** vẫn chờ hết việc. **Dừng lượt** huỷ phần còn lại. Để tự chạy tiếp, hãy dùng bộ cập nhật của Radar. Tắt cưỡng bức hoặc mất điện có thể làm mất điểm dừng.
+
 ## v5.17.0 – Random caption
 
 - Mở **Đăng bài → Bài đăng → Random caption** để viết nhanh. Khi sửa bài lẻ hoặc ký gửi, chọn tài khoản rồi bấm **Random caption** cạnh ô soạn. Bài tổng có nút riêng tại từng tài khoản.
