@@ -7,7 +7,7 @@ const { invoice } = require('../src/web/invoice');
 const chrome = process.env.LCR_CHROME && fs.existsSync(process.env.LCR_CHROME);
 const row = { id: 'x1', code: '095', name: 'Ngọn P20s tẩy zan', specs: { type: 'Ngọn', condition: 98, joint: 'Uniloc' }, photos: [], dir: '' };
 const base = { buyer: 'Anh Minh', price: '2500000', facebookLink: 'https://facebook.com/minh', date: '2026-12-18' };
-const cfg = { returns: 'Đổi trong 3 ngày nếu không đúng mô tả.', qr: '', site: { contact: { zalo: '0919448763', area: 'Thủ Đức – Dĩ An' } } };
+const cfg = { returns: 'Đổi trong 3 ngày nếu không đúng mô tả.', qr: '', site: { contact: { zalo: '0123456789', area: 'Thủ Đức – Dĩ An' } } };
 
 test('thanh toán: chuyển khoản đủ, đặt cọc + COD, COD toàn bộ, có ship', () => {
   assert.deepEqual(['total', 'paid', 'left'].map(k => H.payment({ price: 2.5e6, mode: 'ck' })[k]), [2.5e6, 2.5e6, 0]);
