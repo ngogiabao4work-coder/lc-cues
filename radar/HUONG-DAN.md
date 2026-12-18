@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.14.0 – Hóa đơn 3 mẫu, cọc / COD, che giá
+
+- **Quản trị web → Hóa đơn** có ô **Mẫu hóa đơn**: Biên nhận, Thẻ sản phẩm (có ảnh đầu tiên của cây), Hóa đơn chuẩn, hoặc Đơn giản (mẫu cũ). App nhớ mẫu em chọn lần trước.
+- Ô **Thanh toán**: Chuyển khoản đủ, Đặt cọc còn lại COD, COD toàn bộ, Tiền mặt. Thêm ô **Đã cọc** và **Phí ship**. Hóa đơn hiện giá chốt, phí ship, tổng đơn, đã cọc, và khối nổi bật "Còn lại thu COD" hoặc "Đã thanh toán đủ". Tin nhắn gửi khách cũng ghi rõ cọc bao nhiêu, còn thu bao nhiêu.
+- **Che giá trên ảnh**: ảnh không có số tiền nào, chỉ ghi trạng thái (ví dụ "Đã cọc · còn thu COD khi nhận hàng"). CSKH vẫn ghi giá thật.
+- QR chỉ hiện khi còn tiền phải chuyển và không che giá.
+- Mẫu mới được vẽ bằng Chrome trên máy. Nếu chưa mở được Chrome, app tạm dùng mẫu đơn giản và báo lại ngay dưới ảnh.
+
 ## v5.13.0 – Xem trước bài trong nhóm Facebook
 
 - Mở **Bài đăng → Sửa**, **Chờ lên bài**, bước 4 của **Bài tổng** hoặc **Xem bài** trong lịch. Chọn tài khoản, nhóm, thiết bị, nền sáng hoặc tối. Chọn **Mở to** để đọc theo bề rộng gốc.
