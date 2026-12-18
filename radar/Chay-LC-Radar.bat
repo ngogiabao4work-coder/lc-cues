@@ -9,6 +9,8 @@ set "LCR_FAILURE=Khong tim thay Node.js"
 where /q node || goto loi
 set "LCR_FAILURE=Can Node.js 22.13 tro len co node:sqlite"
 node -e "require('node:sqlite')" >nul 2>nul || goto loi
+rem v5.14.1: Radar dang chay ngam thi chi mo lai giao dien, khong chuan bi thu vien (tranh npm ci khi file dang bi giu)
+node scripts\mo-neu-dang-chay.js 2>nul && exit /b 0
 set "LCR_FAILURE=Chuan bi thu vien that bai. Kiem tra mang va chay Cai-dat.bat"
 node scripts\package-radar.js prepare || goto loi
 rem v4.3.34: app tu mo trinh duyet khi da san sang; ma 75 = tu khoi dong lai de cap nhat

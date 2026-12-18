@@ -898,7 +898,7 @@ server.on('error', async e => {
   if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
   try {
     const res = await fetch('http://127.0.0.1:' + PORT + '/api/app/version',
-      { signal: AbortSignal.timeout(1500), redirect: 'error' });
+      { signal: AbortSignal.timeout(5000), redirect: 'error' });
     const v = await res.json();
     if (res.ok && Number.isFinite(v.boot) && typeof v.version === 'string' && 'restarting' in v) {
       console.log('LC Radar đang chạy. Mở lại giao diện hiện tại.');

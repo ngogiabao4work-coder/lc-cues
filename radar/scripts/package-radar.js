@@ -16,15 +16,50 @@ function installProductionDependencies(cwd) {
   }
 }
 
+// Dấu vân tay lock bỏ qua số phiên bản của chính Radar: mỗi lần nâng phiên bản không cần npm ci lại.
+function lockFingerprint(lock) {
+  const sha = text => createHash('sha256').update(text).digest('hex');
+  try {
+    const json = JSON.parse(lock);
+    delete json.version;
+    if (json.packages && json.packages['']) {
+      json.packages[''] = { ...json.packages[''] };
+      delete json.packages[''].version;
+    }
+    return sha(JSON.stringify(json));
+  } catch {
+    return sha(lock);
+  }
+}
+
+// node_modules đã đúng từng phiên bản trong lock (gói dev và gói tuỳ chọn không có trên máy thì bỏ qua).
+function matchesLock(radar, lock) {
+  let json;
+  try { json = JSON.parse(lock); } catch { return false; }
+  const entries = Object.entries(json.packages || {}).filter(([key, info]) => key.startsWith('node_modules/') && !info.dev && !info.link);
+  if (!entries.length) return false;
+  return entries.every(([key, info]) => {
+    const file = path.join(radar, key, 'package.json');
+    if (!fs.existsSync(file)) return !!(info.optional || info.devOptional);
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')).version === info.version; } catch { return false; }
+  });
+}
+
 function ensureDependencies(radar, force, install) {
   const lock = fs.readFileSync(path.join(radar, 'package-lock.json'));
-  const hash = createHash('sha256').update(lock).digest('hex');
+  const hash = lockFingerprint(lock);
   const modules = path.join(radar, 'node_modules');
   const stamp = path.join(modules, '.lc-radar-lock');
   const manifest = JSON.parse(fs.readFileSync(path.join(radar, 'package.json'), 'utf8'));
   const installed = () => Object.keys(manifest.dependencies || {}).every(name =>
     fs.existsSync(path.join(modules, name, 'package.json')));
   if (!force && fs.existsSync(stamp) && fs.readFileSync(stamp, 'utf8') === hash && installed()) return;
+  // Thư viện trên máy đã khớp lock (ví dụ chỉ đổi số phiên bản): ghi lại dấu, không xoá node_modules
+  // trong lúc một Radar khác có thể đang chạy và giữ tệp của sharp.
+  if (!force && installed() && matchesLock(radar, lock)) {
+    fs.writeFileSync(stamp, hash);
+    return;
+  }
 
   // Chỉ lưu dấu vân tay sau khi cài xong, để lần chạy kế tiếp thử lại nếu npm ci lỗi.
   fs.rmSync(stamp, { force: true });
@@ -68,4 +103,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { runPackage };
+module.exports = { lockFingerprint, matchesLock, runPackage };

@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.14.1 – Bấm icon khi Radar đang chạy ngầm
+
+- Bấm icon LC Radar trên desktop lúc Radar đã chạy: giờ chỉ mở lại giao diện, không chuẩn bị thư viện và không chạy máy chủ thứ hai.
+- Cập nhật chỉ đổi số phiên bản thì không chạy `npm ci` nữa. Trước đây `npm ci` xoá `node_modules` trong lúc Radar cũ còn giữ tệp, làm icon báo lỗi "Chuan bi thu vien that bai" hoặc "May chu LC Radar dung voi ma 1".
+- Chờ Radar đang chạy trả lời tối đa 5 giây (trước là 1,5 giây), lúc Radar bận đăng bài không còn báo "cổng đang bận" nhầm.
+
 ## v5.14.0 – Hóa đơn 3 mẫu, cọc / COD, che giá
 
 - **Quản trị web → Hóa đơn** có ô **Mẫu hóa đơn**: Biên nhận, Thẻ sản phẩm (có ảnh đầu tiên của cây), Hóa đơn chuẩn, hoặc Đơn giản (mẫu cũ). App nhớ mẫu em chọn lần trước.
