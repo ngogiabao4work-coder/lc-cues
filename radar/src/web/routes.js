@@ -159,7 +159,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
     },
     'POST /api/web/invoice': exclusive(async b => {
       const row = await find(b.id);
-      const {sale,image,message} = await invoice(row,b,settings.config());
+      const {sale,image,message,note} = await invoice(row,b,settings.config(),{channel:db.getSettings().browserChannel});
       let order;
       if (b.record === true) {
         if (b.confirm !== true || row.sold) throw Error('Kiểm tra trạng thái cây và xác nhận ghi khách');
@@ -171,7 +171,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
           } catch (e) { throw Error('Đã ghi CSKH, chưa ghi bán. '+safeMessage(e)); }
         }
       }
-      return {image,message,recorded:b.record === true,orderId:order?.id};
+      return {image,message,note:note || '',recorded:b.record === true,orderId:order?.id};
     })
   };
   async function serve(u,res,send) {
