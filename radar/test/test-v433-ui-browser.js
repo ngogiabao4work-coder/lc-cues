@@ -597,6 +597,8 @@ test('màu lịch bám theo loại món ở cả hai giao diện, phiên tự x�
           n:3,done:0,status:'cho',titles:[title],tasks:[],
           run:start<Date.now()?{status:'xong',ok:3,pending:0,uncertain:0,fail:0}:null};
       });
+      // Từ 5.15, chỉ mục từng ngày phải được tính lại cho 21 sự kiện giả lập.
+      Object.assign(data,require('../src/calendar-days').calendarDays(data,''));
     }
     await route.fulfill({response,json:data});
   });

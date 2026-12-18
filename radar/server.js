@@ -15,7 +15,7 @@ const scanner = new ScannerPool(db);
 const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
 const { publicationReport, notionPostingDates, itemStats } = require('./src/post-report');
 const poster = new PostEngine(db, { recover: false });
-const { DriveLink, photoPath, drivePhotoFile, postFolderPhotos } = require('./src/drive');
+const { DriveLink, drivePhotoFile, postFolderPhotos } = require('./src/drive');
 const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
@@ -151,6 +151,7 @@ const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck
 inventory.saleWorkflow = remover;
 const { ConsignRemover } = require('./src/consign-remove');   // v5.7: xoá món ký gửi + thư mục Drive
 const consignRemover = new ConsignRemover({ db, poster, drive, mediaDir: MEDIA_DIR, inventory });
+const consign = new (require('./src/consign').Consign)({poster,drive,mediaDir:MEDIA_DIR,dataDir:DATA_DIR});
 try { poster.store.migrateUps(); } catch (e) { db.log('warn', 'Lịch up: ' + e.message); }
 try { waitLater(db.getSettings(), poster.store.jobs().filter(j => j.itemId), true); } catch (e) { db.log('warn', 'Chuyển danh sách Ẩn sang Để sau lỗi: ' + e.message); }
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
@@ -408,29 +409,22 @@ const routes = {
     db.saveSettings({ postWaitLater: later });
     return { ok: true };
   },
-  /* v4.3.15: hàng ký gửi (thư mục SGC) – không gắn Notion */
-  'GET /api/consign': () => { const st = poster.store, s = st.settings(), root = drive.root();
-    let folders = []; let err = ''; try { folders = require('./src/drive').scanConsign(root); } catch (e) { err = e.message; }
-    const jobs = st.jobs().filter(j => j.kind === 'kygui');
-    const stat = db.db.prepare(`SELECT COUNT(*) n, SUM(status = 'ok' AND link != '') live, MAX(postedAt) last, SUM(postedAt >= ?) today FROM ppost WHERE jobId = ? AND status NOT IN ('loi', 'bo', 'chua_vao', 'dung', 'thu')`);
-    const d0 = new Date(); d0.setHours(0, 0, 0, 0);
-    const rows = folders.map(f => { const j = jobs.find(x => x.srcDir === f.dir); const t = j ? stat.get(d0.getTime(), j.id) : null;
-      return { ...f, photos: f.photos.slice(0, 4), nPhotos: f.photos.length, job: j ? { id: j.id, title: j.title, active: !!j.active, sold: j.status === 'daban', acc: j.acc, price: j.price || 0, cover: jobCover(j), caps: Object.keys(j.captions || {}).filter(k => String(j.captions[k] || '').trim()).length } : null,
-        sent: t?.n || 0, live: t?.live || 0, last: t?.last || 0, today: t?.today || 0 }; }).filter(r => !r.job?.sold);
-    const lost = jobs.filter(j => j.status !== 'daban' && !folders.some(f => f.dir === j.srcDir)).map(j => ({ id: j.id, title: j.title, srcDir: j.srcDir }));
-    return { rows, lost, err, perDay: s.kyguiPerDay, today: st.kyguiSent(require('./src/poster').dayKey(Date.now())), sold: jobs.filter(j => j.status === 'daban').length }; },
+  'GET /api/consign': async () => {
+    if(!consign.scanned || Date.now()-consign.scanned>60000) await consign.sync();
+    return consign.view();
+  },
+  'POST /api/consign/sync': async () => {
+    await consign.sync();
+    await consign.saveBackup();
+    return consign.view();
+  },
+  'POST /api/consign/change': b => consign.change(b),
+  'POST /api/consign/create': b => consign.create(b.id),
   'GET /api/consign/remove': (_, u) => consignRemover.preview(String(u.searchParams.get('dir') || '')),
-  'POST /api/consign/remove': b => consignRemover.remove(b),
-  'POST /api/consign/create': b => { const st = poster.store, s = st.settings();
-    const f = require('./src/drive').scanConsign(drive.root()).find(x => x.dir === String(b?.dir || ''));
-    if (!f) throw new Error('Không thấy thư mục ký gửi này – bấm Quét lại');
-    const had = st.jobs().find(j => j.kind === 'kygui' && j.srcDir === f.dir && j.status !== 'daban'); if (had) return { ok: true, id: had.id };
-    const id = st.saveJob({ title: f.name, itemId: '', acc: s.accs[0]?.id || 'ba', captions: {}, lists: [], times: [], days: [0, 1, 2, 3, 4, 5, 6], active: false, groupMode: 'auto', timeMode: 'auto', kind: 'kygui', srcDir: f.dir, price: 0 });
-    const dst = path.join(MEDIA_DIR, String(id)); fs.mkdirSync(dst, { recursive: true }); const imgs = [];
-    for (const name of f.photos.slice(0, 30)) { try { fs.copyFileSync(photoPath(drive.root(), f.dir, name), path.join(dst, name)); imgs.push(name); } catch { } }
-    st.x.prepare('UPDATE pjob SET images = ? WHERE id = ?').run(JSON.stringify(imgs), id);
-    db.log('info', `🤝 Tạo bài ký gửi "${f.name}" (${imgs.length} ảnh từ ${f.dir})`);
-    return { ok: true, id }; },
+  'POST /api/consign/remove': b => {
+    if(db.db.prepare('SELECT 1 FROM kg_item WHERE dir=?').get(b.dir)) throw Error('Chọn Trả chủ trong Ký gửi để giữ ảnh và lịch sử.');
+    return consignRemover.remove(b);
+  },
   /* v4.3.17: sắp xếp lại thư mục Drive (xem trước → làm → hoàn tác) */
   'GET /api/drive/reorg': () => { const p = drive.reorgPlan(); const noStt = !db.db.prepare('SELECT 1 FROM items WHERE stt > 0 LIMIT 1').get();
     return { ops: p.ops, notes: p.notes, noStt, logs: drive.reorgLogs(DATA_DIR).slice(0, 5) }; },
@@ -482,9 +476,9 @@ const routes = {
   },
   'POST /api/post/settings': b => { const k = ['postAuto', 'postSpeed', 'postRampStart', 'postRampMax', 'postGroupGapHours', 'postRepostMin', 'postRepostMax', 'postAutoGroupsMax', 'postWindow', 'postSkipDead', 'postBanned', 'postAccounts',
       'postUpOn', 'postUpTexts', 'postUpPerDay', 'postUpDays', 'postUpPricePct', 'postUpWindow', 'postUpShare', 'postUpPriceTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
-      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postKyguiPerDay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
+      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
-    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, 60); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150); clamp('postKyguiPerDay', 0, 15);
+    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, 60); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
     if (b.postWatermark !== undefined) o.postWatermark = watermark.validated(b.postWatermark);
     if (o.postPace !== undefined && !['nhanh', 'vua', 'cham', 'tuy'].includes(o.postPace)) delete o.postPace;
@@ -501,6 +495,7 @@ const routes = {
   'POST /api/post/job': async b => {
     const st=poster.store, J=require('./src/job-prices'), old=b.id?st.job(b.id):null;
     if(b.id&&!old)throw Object.assign(Error('Không còn bài'),{http:404});
+    if(old) consign.guard(old.id,'edit',b);
     delete b._extraRef;
     const extra=PriceSync.extraPrices(b.extraPrices??old?.extraPrices);
     if(old&&b.expectedExtra&&!J.eq(old.extraPrices,b.expectedExtra))throw Object.assign(Error('Giá phụ vừa đổi. Mở lại bài trước khi lưu.'),{http:409});
@@ -528,10 +523,10 @@ const routes = {
     return { ok: true, frames: shots.map(f => ({ image: 'data:image/jpeg;base64,' + f.buf.toString('base64'), cells: f.cells.map(c => ({ n: c.n, x: c.x, y: c.y, w: c.w, h: c.h })) })) };
   },
   'POST /api/post/job/rebuild': async b => { const r = await poster.store.rebuildTong(positiveId(b && b.id, 'Mã bài'), drive.root()); poster.replan(); return { ok: true, ...r }; },
-  'POST /api/post/job/del': b => { poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
-  'POST /api/post/job/active': b => { poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
-  'POST /api/post/job/sold': b => { poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
-  'POST /api/post/job/copy': b => { const st = poster.store, j = st.job(b.id); const id = st.saveJob({ ...j, wm:undefined, id: 0, title: j.title + ' (bản sao)', active: false });
+  'POST /api/post/job/del': b => { consign.guard(b.id,'del',b); poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/job/active': b => { consign.guard(b.id,'active',b); poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/job/sold': b => { consign.guard(b.id,'sold',b); poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
+  'POST /api/post/job/copy': b => { consign.guard(b.id,'copy',b); const st = poster.store, j = st.job(b.id); const id = st.saveJob({ ...j, wm:undefined, id: 0, title: j.title + ' (bản sao)', active: false });
     const src = path.join(MEDIA_DIR, String(j.id)), dst = path.join(MEDIA_DIR, String(id));
     if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ? WHERE id = ?').run(JSON.stringify(j.images), id); }
     st.setWatermark(id,j.wm);
@@ -908,6 +903,7 @@ server.once('listening', () => {
   }, 120e3).unref();
   openRadar();
   poster.recoverInterrupted();
+  consign.start();
   web.start();
   inventory.start();
   saleCheck.scan();
