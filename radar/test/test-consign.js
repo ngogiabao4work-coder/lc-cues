@@ -2,7 +2,8 @@
 const {test,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const data=fs.mkdtempSync(path.join(os.tmpdir(),'kg516-'));
+// Windows CI có thể trả tên 8.3 (RUNNER~1). Cấu hình sao lưu luôn dùng đường dẫn thực.
+const data=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'kg516-'));
 process.env.LCR_DATA_DIR=data;
 process.env.LCR_TEST='1';
 const {DB}=require('../src/db');
