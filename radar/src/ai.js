@@ -1,4 +1,5 @@
 'use strict';
+const { timedJob } = require('./perf');
 /* Hỏi Gemini (bản miễn phí) cho những bài luật từ khoá chưa chắc. Cần API key lấy ở https://aistudio.google.com/apikey */
 const INTENTS = ['MUA', 'BAN', 'HOI_DAP', 'KHAC', 'SKIP', 'OFF'];
 
@@ -151,18 +152,26 @@ async function testProviders(db, state) {
 
 /* Chạy nền: mỗi aiDelaySeconds giây xử lý 1 bài.
    Bên nào báo hết lượt (429) → nghỉ bên đó 15 phút, dùng bên tiếp theo. Key sai / model sai → nghỉ bên đó 1 giờ (bấm 🧪 Thử key để chạy lại ngay). */
-function startAIWorker(db) {
+function startAIWorker(db, revisions = {}, every = setInterval) {
+  let emptyUntil = 0, emptyVer, emptyMin;
   let busy = false, lastCall = 0;
   const state = { lastError: '', done: 0, by: {}, active: [], paused: {}, prov: {} };
-  setInterval(async () => {
+  every(() => timedJob(db, 'ai.worker', async () => {
     const s = db.getSettings();
     const ready = PROVIDERS.filter(p => p.key(s));
     state.active = ready.map(p => p.name + (Date.now() < (state.paused[p.id] || 0) ? ' (đang nghỉ)' : ''));
     const usable = ready.filter(p => Date.now() >= (state.paused[p.id] || 0));
     if (busy || !usable.length) return;
     if (Date.now() - lastCall < s.aiDelaySeconds * 1000) return;
+    if (emptyVer === revisions.postsVer && emptyMin === s.aiMinConfidence && Date.now() < emptyUntil) return;
     const [post] = db.needAI(s.aiMinConfidence, 1);
-    if (!post) return;
+    if (!post) {
+      emptyUntil = Date.now() + 60000;
+      emptyVer = revisions.postsVer;
+      emptyMin = s.aiMinConfidence;
+      return;
+    }
+    emptyUntil = 0;
     busy = true; lastCall = Date.now();
     try {
       for (const pv of usable) {
@@ -186,7 +195,7 @@ function startAIWorker(db) {
         }
       }
     } finally { busy = false; }
-  }, 1000);
+  }), 1000);
   return state;
 }
 module.exports = { classifyAI, startAIWorker, testProviders, explain, prompt, PROVIDERS, parseOut };

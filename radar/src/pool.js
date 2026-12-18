@@ -1,4 +1,5 @@
 'use strict';
+const { timedJob } = require('./perf');
 /* v1.7 – Nhiều tài khoản quét cùng lúc.
    Mỗi tài khoản Facebook = 1 Scanner riêng (1 cửa sổ Chrome, 1 thư mục đăng nhập, chế độ / tốc độ riêng).
    Tất cả ghi chung vào 1 kho SQLite → luật phân loại, gộp trùng, Dealer, AI dùng chung như cũ. */
@@ -33,7 +34,7 @@ class ScannerPool {
   constructor(db) {
     this.db = db; this.map = new Map(); this.sync();
     // v1.8: mỗi phút cộng 1 phút chạy cho acc đang quét (để tính bài / giờ và chấm điểm)
-    this.timer = setInterval(() => {
+    this.timer = setInterval(() => timedJob(db, 'pool.minute', () => {
       let any = false;
       for (const sc of this.map.values()) if (sc.status.running) { any = true; try { this.db.accStat(sc.acc.id, 'min'); } catch { } }
       // v2.0: vòng chấm điểm nhóm – app quét đủ 6 tiếng (tính theo đồng hồ, lúc có ít nhất 1 acc đang quét) thì tự chấm lại
@@ -42,7 +43,7 @@ class ScannerPool {
         if (m >= (Number(st.scoreEveryMinutes) || 360)) this.db.scoreSnapshot('vòng ' + ((st.scoreRounds || 0) + 1) + ', sau ' + Math.round(m / 60) + ' giờ quét');
         else this.db.saveSettings({ scoreScanMin: m });
       } catch { }
-    }, 60e3);
+    }), 60e3);
     if (this.timer.unref) this.timer.unref();
   }
   accounts() { return cleanAccounts(this.db.getSettings().accounts); }

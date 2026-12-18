@@ -13,4 +13,20 @@ function backup(db, keep = 7) {
   return { ok: true, file: path.basename(f), size: fs.statSync(f).size, kept: Math.min(files.length, keep) };
 }
 function lastBackup() { const n = list().pop(); if (!n) return null; try { return { file: n, at: fs.statSync(path.join(DIR, n)).mtimeMs }; } catch { return null; } }
-module.exports = { backup, lastBackup, BACKUP_DIR: DIR };
+// Luôn kiểm tra lại tuổi bản sao, kể cả khi người dùng vừa sao lưu tay trong lúc chờ.
+function scheduleBackup({ latest = lastBackup, busy, run, now = Date.now, later = setTimeout }) {
+  const hour = 3600e3, minAge = 20 * hour;
+  const wait = (delay, since) => later(() => check(since), delay).unref?.();
+  function check(since) {
+    const at = now(), previous = latest();
+    if (previous && at - previous.at < minAge) {
+      return wait(Math.min(24 * hour, previous.at + 24 * hour - at));
+    }
+    since ??= at;
+    if (busy() && at - since < 30 * 60e3) return wait(60e3, since);
+    run();
+    wait(24 * hour);
+  }
+  wait(60e3);
+}
+module.exports = { backup, lastBackup, scheduleBackup, BACKUP_DIR: DIR };

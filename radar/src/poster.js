@@ -1,4 +1,5 @@
 'use strict';
+const { timedJob } = require('./perf');
 const PriceSync = require('./price-sync');
 const JP = require('./job-prices');
 /* =====================================================================
@@ -392,7 +393,7 @@ class PostStore {
       lastInGroup: latest('planLastInGroup', `SELECT acc owner, gid, MAX(t) t FROM plog
         WHERE status IN ('ok','cho_duyet','khong_ro') GROUP BY acc, gid`),
       gstate: new Map(this.statement('planGstate', 'SELECT * FROM pgstate WHERE until > ?').all(now).map(r => [r.acc + '|' + r.gid,r])),
-      unresolved: new Set(), groups: new Map(), stock: new Map(), countToday: new Map(),
+      unresolved: new Set(), groups: new Map(), eligibility: new Map(), stock: new Map(), countToday: new Map(),
       items: new Map(this.statement('planItems', 'SELECT id, status FROM items').all().map(r => [r.id,r]))
     };
     for (const r of this.statement('planUnresolved', `SELECT gid, jobId, itemId FROM ppost WHERE postedAt > ?
@@ -400,8 +401,42 @@ class PostStore {
       ctx.unresolved.add(r.gid + '|' + r.jobId);
       if (r.itemId) ctx.unresolved.add(r.gid + '|item:' + r.itemId);
     }
+    // Ảnh chụp chỉ sống trong một lượt đọc / xếp lịch. Bài lưu trữ không có trong jobs.
+    ctx.itemsOf = new Map(ctx.jobs.map(j => [j.id, new Set(this.jobItems(j))]));
+    ctx.postedDay = new Map();
+    ctx.plogDay = new Map();
+    ctx.day = new Map();
+    const from = new Date(now).setHours(0, 0, 0, 0);
+    this.loadPlanDays(ctx, from);
     this._planCtx = ctx;
     try { return work(); } finally { this._planCtx = null; }
+  }
+  loadPlanDays(ctx, from) {
+    // Lịch sử chỉ cần khi người dùng xem ngày cũ. Nạp bù phần chưa có, không tính trùng.
+    const until = ctx.from ?? Number.MAX_SAFE_INTEGER;
+    for (const r of this.statement('planPostedDay', `SELECT DISTINCT gid,jobId,postedAt FROM ppost
+      WHERE postedAt>=? AND postedAt<? AND status IN ('ok','cho_duyet','khong_ro')`).all(from, until)) {
+      const key = r.gid + '|' + dayKey(r.postedAt);
+      if (!ctx.postedDay.has(key)) ctx.postedDay.set(key, new Set());
+      ctx.postedDay.get(key).add(r.jobId);
+    }
+    for (const r of this.statement('planLogDay', `SELECT gid,date(t/1000,'unixepoch','localtime') d,COUNT(*) n
+      FROM plog WHERE t>=? AND t<? AND status IN ('ok','cho_duyet','khong_ro') GROUP BY gid,d`).all(from, until)) {
+      ctx.plogDay.set(r.gid + '|' + r.d, r.n);
+    }
+    ctx.from = from;
+  }
+  planDayInfo(at) {
+    const ctx = this._planCtx;
+    const ts = +at;
+    if (ctx?.day.has(ts)) return ctx.day.get(ts);
+    const d = new Date(ts), key = dayKey(d), from = d.setHours(0,0,0,0);
+    const info = { from, key, regular: d.setDate(d.getDate()+1) === from + DAY };
+    if (ctx) {
+      if (from < ctx.from) this.loadPlanDays(ctx, from);
+      ctx.day.set(ts, info);
+    }
+    return info;
   }
   planValue(cache, key, read) {
     if (!cache) return read();
@@ -444,11 +479,14 @@ class PostStore {
 
   /* ---------- list nhóm ---------- */
   lists() {
+    if (this._planCtx?.lists) return this._planCtx.lists;
     const score = this.scores();
-    return this.x.prepare('SELECT * FROM plist ORDER BY name').all().map(l => {
-      const gs = this.x.prepare('SELECT * FROM plist_groups WHERE listId = ? ORDER BY pos').all(l.id).map(g => ({ ...g, ...(score.get(g.gid) || { score: null, dead: false }) }));
+    const lists = this.statement('planLists', 'SELECT * FROM plist ORDER BY name').all().map(l => {
+      const gs = this.statement('planListGroups', 'SELECT * FROM plist_groups WHERE listId = ? ORDER BY pos').all(l.id).map(g => ({ ...g, ...(score.get(g.gid) || { score: null, dead: false }) }));
       return { ...l, groups: gs, n: gs.length, dead: gs.filter(g => g.dead).length };
     });
+    if (this._planCtx) this._planCtx.lists = lists;
+    return lists;
   }
   scores() {   // 14/12 (Mít): Đăng bài gọi hàm này mỗi lần tải trang (quét 7 nghìn dòng điểm) → nhớ 60 giây, chấm điểm mới hoặc loại nhóm thì tính lại ngay
     let key = '';
@@ -858,8 +896,9 @@ class PostStore {
   }
   /* v5.9.1: số bài đã gửi vào nhóm này trong ngày (giờ máy) của mốc `at`, mọi acc cộng lại; sim = bài đã xếp trên lịch chưa chạy */
   groupDayCount(gid, at = Date.now(), sim = null) {
-    const d0 = new Date(at); d0.setHours(0, 0, 0, 0); const from = d0.getTime(), to = from + DAY;
-    let n = this.statement('groupDay', `SELECT COUNT(*) n FROM plog WHERE gid = ? AND t >= ? AND t < ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid, from, to).n;
+    const { from, key, regular } = this.planDayInfo(at), to = from + DAY;
+    let n = this._planCtx && regular ? (this._planCtx.plogDay.get(gid + '|' + key) || 0)
+      : this.statement('groupDay', `SELECT COUNT(*) n FROM plog WHERE gid = ? AND t >= ? AND t < ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid, from, to).n;
     for (const t of sim?.gd?.get(gid) || []) if (t >= from && t < to) n++;
     return n;
   }
@@ -932,10 +971,24 @@ class PostStore {
   jobItems(j) { return j.kind === 'tong' ? (j.members || []).map(m => m.itemId) : (j.itemId ? [j.itemId] : []); }
   /* bài tổng và bài lẻ của cùng một món không lên cùng nhóm trong cùng ngày */
   tongClash(j, gid, at = Date.now(), sim = null) {
-    const mine = new Set(this.jobItems(j)); if (!mine.size) return false;
-    const d0 = new Date(at); d0.setHours(0, 0, 0, 0);
-    const jobs = this.x.prepare(`SELECT DISTINCT jobId FROM ppost WHERE gid = ? AND jobId != ? AND postedAt >= ? AND postedAt < ? AND status IN ('ok','cho_duyet','khong_ro')`).all(gid, j.id, d0.getTime(), d0.getTime() + DAY).map(r => r.jobId);
-    for (const id of [...jobs, ...(sim?.gj?.get(gid + '|' + dayKey(at)) || [])]) { const o = this.job(id); if (o && o.id !== j.id && this.jobItems(o).some(i => mine.has(i))) return true; }
+    const ctx = this._planCtx;
+    const mine = ctx?.itemsOf.get(j.id) || new Set(this.jobItems(j));
+    if (!mine.size) return false;
+    const { from, key, regular } = this.planDayInfo(at);
+    const k = gid + '|' + key;
+    // Ngày đổi giờ mùa hè vẫn dùng cửa sổ đúng 24 giờ như trước.
+    const ids = ctx && regular ? ctx.postedDay.get(k) :
+      this.statement('tongClash', `SELECT DISTINCT jobId FROM ppost WHERE gid=? AND jobId!=?
+        AND postedAt>=? AND postedAt<? AND status IN ('ok','cho_duyet','khong_ro')`)
+        .all(gid, j.id, from, from + DAY).map(r => r.jobId);
+    for (const source of [ids, sim?.gj?.get(k)]) {
+      if (!source) continue;
+      for (const id of source) {
+        if (id === j.id) continue;
+        const items = ctx ? ctx.itemsOf.get(id) : this.jobItems(this.job(id) || {});
+        if (items) for (const item of items) if (mine.has(item)) return true;
+      }
+    }
     return false;
   }
   collageFiles(members, root) {
@@ -1471,11 +1524,23 @@ class PostStore {
   /* sim (khi xếp lịch trước): các (món, nhóm) đã xếp vào phiên khác chưa chạy → coi như đã đăng lúc đó */
   dueGroups(j, acc, s = this.settings(), now = Date.now(), sim = null) {
     const out = [];
-    for (const g of this.groupsOf(j, s)) {
-      if (this.gstate(acc, g.gid) || this.unresolved(j, g.gid)) continue;
-      const last = this.lastPost(j.id, g.gid);
-      if (last && now - last < this.repostGap(j, g.gid, last, s)) continue;
-      if (now - this.lastInGroup(acc, g.gid) < s.gapHours * H) continue;   // acc vừa đăng món khác vào nhóm này
+    // Chỉ nhớ phần cố định trong lượt xếp. Tính lại giới hạn và các chỗ đã giữ ở từng phiên.
+    const cache = this._planCtx?.settings === s ? this._planCtx.eligibility : null;
+    const candidates = cache ? this.planValue(cache, j.id + '|' + acc, () => {
+      const rows = [];
+      for (const g of this.groupsOf(j, s)) {
+        if (this.unresolved(j, g.gid)) continue;
+        const last = this.lastPost(j.id, g.gid);
+        rows.push({ g, last, gap: last && this.repostGap(j, g.gid, last, s), inGroup: this.lastInGroup(acc, g.gid) });
+      }
+      return rows;
+    }) : this.groupsOf(j, s);
+    for (const row of candidates) {
+      const g = cache ? row.g : row;
+      if (this.gstate(acc, g.gid) || (!cache && this.unresolved(j, g.gid))) continue;
+      const last = cache ? row.last : this.lastPost(j.id, g.gid);
+      if (last && now - last < (cache ? row.gap : this.repostGap(j, g.gid, last, s))) continue;
+      if (now - (cache ? row.inGroup : this.lastInGroup(acc, g.gid)) < s.gapHours * H) continue;
       if (s.groupDayMax && this.groupDayCount(g.gid, now, sim) >= s.groupDayMax) continue;   // nhóm đã đủ bài trong ngày
       if (this.tongClash(j, g.gid, now, sim)) continue;   // v5.10.0: bài tổng và bài lẻ cùng món không lên cùng nhóm trong ngày
       if (sim) {
@@ -1771,7 +1836,13 @@ class AccountRunner {
       this.phase = `Lướt bảng tin trước nhóm ${i + 2}/${total} (${label})`;
       await browseFeed(this.page, ms, halted).catch(e => { if (e.blocked) throw e; });
     }
-    while (Date.now() < until && !halted()) { this.phase = `Nghỉ ${Math.ceil((until - Date.now()) / 60e3)} phút trước nhóm ${i + 2}/${total} (${label})${why}`; await sleep(Math.min(2000, Math.max(50, until - Date.now()))); }
+    this.restUntil = until;
+    try {
+      while (Date.now() < until && !halted()) {
+        this.phase = `Nghỉ ${Math.ceil((until - Date.now()) / 60e3)} phút trước nhóm ${i + 2}/${total} (${label})${why}`;
+        await sleep(Math.min(2000, Math.max(50, until - Date.now())));
+      }
+    } finally { this.restUntil = 0; }
   }
 
   /* lượt theo giờ Long chọn / Đăng ngay / Chạy thử */
@@ -2522,7 +2593,7 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
 class PostEngine {
   constructor(db, { recover = true } = {}) {
     this.db = db; this.store = new PostStore(db); this.runners = {};
-    this.timer = setInterval(() => this.tick().catch(e => db.log('warn', 'Lịch đăng: ' + e.message)), 30000); this.timer.unref?.();
+    this.timer = setInterval(() => timedJob(db, 'poster.tick', () => this.tick()).catch(e => db.log('warn', 'Lịch đăng: ' + e.message)), 30000); this.timer.unref?.();
     if (recover) this.recoverInterrupted();
   }
   recoverInterrupted() {
@@ -2954,7 +3025,7 @@ class PostEngine {
     }
     // đang chạy: món / nhóm / tiến độ từng acc
     const live = {};
-    for (const a of s.accs) { const rr = this.runners[a.id]; live[a.id] = { busy: !!(rr && rr.busy), phase: rr ? rr.phase : 'Rảnh', cur: rr && rr.cur ? { ...rr.cur } : null, queue: rr ? rr.queue.filter(q => q.kind !== 'maint').length : 0 }; }
+    for (const a of s.accs) { const rr = this.runners[a.id]; live[a.id] = { busy: !!(rr && rr.busy), phase: rr ? rr.phase : 'Rảnh', restUntil: rr?.restUntil || undefined, cur: rr && rr.cur ? { ...rr.cur } : null, queue: rr ? rr.queue.filter(q => q.kind !== 'maint').length : 0 }; }
     // mức tối đa / ngày từng acc (cho ô "còn trống")
     const caps = {};
     for (const a of s.accs) caps[a.id] = Array.from({ length: days }, (_, k) => { const t = from + k * DAY + 12 * H; return t < now - DAY ? null : st.limitFor(a.id, s, t); });
@@ -3171,7 +3242,7 @@ class PostEngine {
   status() {
     const st = this.store, s = st.settings(), day = dayKey(Date.now());
     return { on: s.on, accs: s.accs.map(a => { const r = this.runners[a.id]; const c = st.capFor(a.id, s);
-      return { ...a, browser: !!(r && r.ctx), shown: !!(r && r.ctx && r.winShown), busy: !!(r && r.busy), phase: r ? r.phase : 'Rảnh', cur: r && r.cur, queue: r ? r.queue.filter(q => q.kind !== 'maint').length : 0,
+      return { ...a, browser: !!(r && r.ctx), shown: !!(r && r.ctx && r.winShown), busy: !!(r && r.busy), phase: r ? r.phase : 'Rảnh', restUntil: r?.restUntil || undefined, cur: r && r.cur, queue: r ? r.queue.filter(q => q.kind !== 'maint').length : 0,
         today: st.doneToday(a.id), ups: st.countToday(a.id, 'up'), upPausedUntil: st.upPausedUntil(a.id, s), replies: st.countToday(a.id, 'reply'), cap: st.limitFor(a.id, s), target: st.targetOf(a.id, s), capBase: c.base, pausedUntil: Number(s.pausedUntil[a.id] || 0),
         plan: st.x.prepare(`SELECT id, at, size, status, done, msg FROM pplan WHERE acc = ? AND day = ? AND hiddenAt = 0 ORDER BY at`).all(a.id, day) }; }) };
   }

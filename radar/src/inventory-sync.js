@@ -1,4 +1,5 @@
 'use strict';
+const { timedJob } = require('./perf');
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -271,7 +272,8 @@ class InventorySync {
     if (this.timer) this.pulse().catch(err => this.db.log('warn', 'Đồng bộ kho: ' + shortError(err)));
   }
 
-  async pulse() {
+  pulse() { return timedJob(this.db, 'inventory.pulse', () => this.runPulse()); }
+  async runPulse() {
     if (this.closed) return;
     this.saleWorkflow?.pushDriveOrder();
     if (this.running) return;

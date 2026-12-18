@@ -10,7 +10,7 @@ const pairs = new Map([
 class ViewRevisions {
   constructor(x) {
     this.seq = Date.now() * 1000;
-    this.postsVer = this.planVer = this.waitVer = this.scoreVer = this.skipVer = this.seq;
+    this.postsVer = this.planVer = this.waitVer = this.scoreVer = this.captionVer = this.skipVer = this.seq;
     this.views = new Map();
     this.stats = new Map();
     x.function('lcr_view_changed', { varargs: true }, (...keys) => {
@@ -20,10 +20,10 @@ class ViewRevisions {
     });
     const tables = {
       posts: ['postsVer'], authors: ['postsVer'],
-      pplan: ['planVer'], prun: ['planVer'], ppost: ['planVer','waitVer'], pjob: ['postsVer','planVer','waitVer'],
+      pplan: ['planVer'], prun: ['planVer'], ppost: ['planVer','waitVer'], pjob: ['postsVer','planVer','waitVer','captionVer'],
       pact: ['planVer'], pcmt: ['planVer'], plog: ['planVer'], pgstate: ['planVer'],
       plist: ['planVer'], plist_groups: ['planVer'], groups: ['planVer','scoreVer'], groupscores: ['planVer','scoreVer'], groupstats: ['scoreVer'],
-      items: ['postsVer','planVer','waitVer'], sales_order: ['postsVer','planVer','waitVer'], sales_lead: ['planVer','waitVer'],
+      items: ['postsVer','planVer','waitVer','captionVer'], sales_order: ['postsVer','planVer','waitVer'], sales_lead: ['planVer','waitVer'],
       drivedirs: ['postsVer','waitVer'], itemdir: ['postsVer','waitVer'], settings: ['postsVer','planVer','waitVer']
     };
     for (const [table, keys] of Object.entries(tables)) {
@@ -32,14 +32,23 @@ class ViewRevisions {
         let conditions = [];
         let change = "SELECT lcr_view_changed(" + keys.map(k => "'" + k + "'").join(',') + ");";
         if (table === 'items' && op === 'UPDATE') {
-          conditions.push(['id','name','status','price','url','keys','keysMine'].map(k => 'OLD.' + k + ' IS NOT NEW.' + k).join(' OR '));
+          conditions.push(['id','name','status','price','priceUp','url','keys','keysMine'].map(k => 'OLD.' + k + ' IS NOT NEW.' + k).join(' OR '));
+        }
+        if (table === 'posts') {
+          // Điểm top 3 tác giả phụ thuộc cả bài mua / bán, nhưng không phụ thuộc mọi lần sửa bài.
+          const eligible = ref => ref+".dupOf IS NULL AND "+ref+".intent IN ('MUA','BAN') AND "+ref+".groupId != ''";
+          const affected = op === 'UPDATE'
+            ? "((" + eligible('OLD') + ") OR (" + eligible('NEW') + ")) AND (" +
+              ['groupId','akey','intent','dupOf'].map(k => 'OLD.'+k+' IS NOT NEW.'+k).join(' OR ') + ")"
+            : eligible(row);
+          change += "SELECT lcr_view_changed('scoreVer') WHERE "+affected+";";
         }
         if (table === 'settings') {
           if (op === 'UPDATE') conditions.push('OLD.v IS NOT NEW.v');
           change = "SELECT lcr_view_changed('skipVer') WHERE " + row + ".k GLOB 'skip*';" +
             "SELECT lcr_view_changed('scoreVer') WHERE " + row + ".k GLOB 'score*' OR " + row + ".k='lastScoreAt';" +
             "SELECT lcr_view_changed('postsVer') WHERE " + row + ".k IN ('dealerMin','dealerDays','mktMinBan','mktResetAt','taxonomy');" +
-            "SELECT lcr_view_changed('planVer','waitVer') WHERE " + row + ".k GLOB 'post*' OR " + row + ".k IN ('browserChannel','driveRoot');" +
+            "SELECT lcr_view_changed('planVer','waitVer','captionVer') WHERE " + row + ".k GLOB 'post*' OR " + row + ".k IN ('browserChannel','driveRoot');" +
             "SELECT lcr_view_changed('waitVer') WHERE " + row + ".k IN ('driveScanAt','driveScanErr');";
         }
         if (table === 'items') {
@@ -63,6 +72,7 @@ class ViewRevisions {
     if (!scope) return null;
     const params = new URLSearchParams(u.searchParams);
     params.delete('v');
+    if (u.pathname === '/api/post/calendar') params.delete('parts');
     params.sort();
     const day = new Date().toDateString();
     return { key: u.pathname + '?' + params, scope, rev: this[scope],
@@ -83,6 +93,13 @@ class ViewRevisions {
     this.views.set(stamp.key, { v, rev: readRev, live: stamp.live, until });
     if (this.views.size > 120) this.views.delete(this.views.keys().next().value);
     return { ...data, v };
+  }
+  scores(read) {
+    const day = new Date().toDateString(), saved = this.savedScores;
+    if (saved && saved.day === day && saved.rev === this.scoreVer && saved.until > Date.now()) return saved.data;
+    const data = read();
+    this.savedScores = { day, rev: this.scoreVer, until: Date.now() + RANGE, data };
+    return data;
   }
   market(key, read) {
     const row = this.stats.get(key);
@@ -105,6 +122,45 @@ function recordDelay(probe, target = createHistogram()) {
   return target;
 }
 
+// Giữ nguyên trả về đồng bộ / Promise và lỗi của công việc được đo.
+function jobTiming(log, now = () => performance.now()) {
+  const jobs = new Map(), windowMs = 30 * MINUTE;
+  function trim(job, time) {
+    while (job.samples.length && job.samples[0].at <= time - windowMs) job.samples.shift();
+  }
+  function timed(name, fn) {
+    const start = now();
+    const finish = () => {
+      const at = now(), elapsed = at - start;
+      if (elapsed <= 200) return;
+      if (!jobs.has(name)) jobs.set(name, { samples: [], warned: -Infinity });
+      const job = jobs.get(name), ms = Math.round(elapsed);
+      trim(job, at);
+      job.samples.push({ at, ms });
+      if (at - job.warned >= 10 * MINUTE) {
+        job.warned = at;
+        try { log('warn', 'Chậm nền: ' + name + ' ' + ms + ' ms'); } catch { /* đã đóng DB */ }
+      }
+    };
+    let result;
+    try { result = fn(); } catch (e) { finish(); throw e; }
+    if (typeof result?.then === 'function') return Promise.resolve(result).finally(finish);
+    finish();
+    return result;
+  }
+  function slowJobs() {
+    const at = now(), rows = [];
+    for (const [name, job] of jobs) {
+      trim(job, at);
+      if (job.samples.length) rows.push({ name, count: job.samples.length,
+        max: job.samples.reduce((m,r) => Math.max(m,r.ms), 0) });
+    }
+    return rows.sort((a,b) => b.max-a.max).slice(0,5);
+  }
+  return { timed, slowJobs };
+}
+function timedJob(db, name, fn) { return db?.timed ? db.timed(name,fn) : fn(); }
+
 function serverTiming(log) {
   const probe = monitorEventLoopDelay({ resolution: 20 });
   probe.enable();
@@ -118,6 +174,7 @@ function serverTiming(log) {
   }, 10000);
   timer.unref();
   return {
+    ...jobTiming(log),
     status() {
       const now = performance.now(), total = createHistogram();
       for (const { now: end, bucket } of history) if (end > now - RANGE) total.add(bucket);
@@ -135,4 +192,4 @@ function serverTiming(log) {
   };
 }
 
-module.exports = { ViewRevisions, serverTiming };
+module.exports = { ViewRevisions, serverTiming, jobTiming, timedJob };

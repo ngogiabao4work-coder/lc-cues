@@ -568,6 +568,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <h2>Cấu hình quét</h2>
     <div class="mut" id="ctl_backup"></div>
     <div class="mut" id="ctl_lag" style="font-size:var(--fs-sm)">Độ trễ server · đang đo</div>
+    <div class="mut" id="ctl_slow" style="font-size:var(--fs-sm)"></div>
     <h3 style="margin-top:0">Chế độ quét</h3>
     <div class="scan-preset" id="sp_box" role="radiogroup" aria-label="Chế độ quét">
       <label class="sp-opt"><input type="radio" name="sp" value="san"><span><b>Săn khách</b><small>Chỉ vào nhóm đến hạn, nhóm nhiều bài mới đi trước, gặp 5 bài cũ là sang nhóm khác. Mục tiêu: tỉ lệ bài mới / lượt đọc cao nhất. Mọi acc vào từng nhóm, tốc độ 5.</small></span></label>
@@ -1440,6 +1441,19 @@ async function api(url, method = 'GET', body, quiet) {
     apiErrMsg = m; apiErrAt = Date.now(); throw Object.assign(new Error(m),{conflict:j.conflict}); }
   return j;
 }
+function postPhase(r) {
+  const text = esc(r.phase || '');
+  if (!r.restUntil) return text;
+  return text.replace(/^Nghỉ [0-9]+ phút /, () =>
+    'Nghỉ <span data-rest-until="' + Number(r.restUntil) + '">' + restMinutes(r.restUntil) + '</span> phút ');
+}
+function restMinutes(until) { return Math.max(0, Math.ceil((until - Date.now()) / 60000)); }
+function refreshRestMinutes() {
+  for (const label of document.querySelectorAll('[data-rest-until]')) {
+    const minutes = String(restMinutes(Number(label.dataset.restUntil)));
+    if (label.textContent !== minutes) label.textContent = minutes;
+  }
+}
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
@@ -1635,6 +1649,8 @@ async function tick() {
     (bk?.at ? 'Lần chép gần nhất ' + new Date(bk.at).toLocaleString('vi-VN') : 'Đang chờ bản sao đầu tiên') +
     (bk?.error ? ' · Chép thất bại, kiểm tra thư mục Drive' : ''));
   $('#ctl_lag').textContent = s.lag?.p99 ? 'Độ trễ server 5 phút · p99 ' + s.lag.p99 + ' ms · cao nhất ' + s.lag.max + ' ms' : 'Độ trễ server · đang đo';
+  $('#ctl_slow').textContent = 'Việc nền chậm trong 30 phút · ' + ((s.slowJobs || [])
+    .map(r => r.name + ' ×' + r.count + ' (cao nhất ' + r.max + ' ms)').join(' · ') || 'chưa ghi nhận');
   if (!accDrawn && s.settings.accounts) drawAccRows(s.settings.accounts);
   if (tab === 'ctl') loadScores();
   if (tab === 'ctl') drawAccStatus(sc.accounts);
@@ -1656,7 +1672,11 @@ async function tick() {
   if (tab === 'set') drawProv(s.ai, s.settings);
 }
 // v3.7.2: cửa sổ bị ẩn / thu nhỏ thì nghỉ làm mới; mở lại là cập nhật ngay
-setInterval(() => { if (!document.hidden && !statusPending) tick(); }, 2500); tick();
+setInterval(() => {
+  if (document.hidden) return;
+  refreshRestMinutes();
+  if (!statusPending) tick();
+}, 2500); tick();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   tick(); agoTick();
@@ -2563,7 +2583,7 @@ function poAccs() {
   $('#po_accs').innerHTML = PO.accs.map(a => { const paused = a.pausedUntil > Date.now();
     const plan = a.plan.length ? a.plan.map(p => `<span title="${esc(p.msg || '')}" style="display:inline-block;font-size:var(--fs-xs);padding:var(--s-2px) var(--s-7px);border-radius:calc(var(--r-sm) - var(--r-step));margin:var(--s-2px) var(--s-3px) 0 0;background:${p.status === 'xong' ? 'var(--muabg)' : p.status === 'dang' ? 'var(--accbg)' : p.status === 'bo' ? 'var(--khacbg)' : 'var(--card)'};border:1px solid var(--line)">${hhmm(p.at)} · ${p.status === 'xong' ? p.done : p.size} ${PLAN_ST[p.status] || ''}</span>`).join('') : '<span class="mut" style="font-size:var(--fs-sm)">Chưa có phiên tự xếp hôm nay</span>';
     return `<div class="stat" style="display:flex;flex-direction:column;gap:var(--s-6px)"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="mut" title="Số nhóm tối đa hôm nay (tự tăng mỗi tuần không bị cảnh báo; nền ${a.capBase})">${a.today}/${a.cap} nhóm · ${a.ups} lượt thử up · ${a.replies} lượt thử trả lời</span></div>
-      <div style="font-size:var(--fs-sm);min-height:34px">${paused ? `<span class="down">⛔ Nghỉ tới ${hm(a.pausedUntil)} (Facebook cảnh báo) – món tự chuyển sang acc khác</span>` : a.busy ? '<i class="dot on"></i>' + esc(a.phase) + (a.cur ? ` <span class="mut">(${a.cur.i}/${a.cur.n})</span>` : '') : '<span class="mut">' + esc(a.phase) + '</span>'}${a.queue ? ` <span class="mut">· ${a.queue} lượt đang chờ</span>` : ''}</div>
+      <div style="font-size:var(--fs-sm);min-height:34px">${paused ? `<span class="down">⛔ Nghỉ tới ${hm(a.pausedUntil)} (Facebook cảnh báo) – món tự chuyển sang acc khác</span>` : a.busy ? '<i class="dot on"></i>' + postPhase(a) + (a.cur ? ` <span class="mut">(${a.cur.i}/${a.cur.n})</span>` : '') : '<span class="mut">' + postPhase(a) + '</span>'}${a.queue ? ` <span class="mut">· ${a.queue} lượt đang chờ</span>` : ''}</div>
       ${(() => { const u = PO.upInfo?.today?.[a.id]; if (!u) return ''; const pause = a.upPausedUntil > Date.now() ? ` · <span class="down">⏸ Up nghỉ tới ${hm(a.upPausedUntil)}</span>` : ''; return `<div class="mut" style="font-size:var(--fs-xs)">Up hôm nay: ${u.done} đã làm · ${u.full} bỏ vì hết lượt · ${u.hot} bỏ vì bài tự nổi${pause}</div>`; })()}
       <div class="row" style="gap:var(--s-6px)">${a.browser ? `${a.shown ? `<button class="btn" data-task="poWin:${a.id},0" onclick="ButtonUI.run(this, () => poWin('${a.id}',0))" title="Cất cửa sổ Chrome của acc này đi (vẫn chạy bình thường)">🙈 Ẩn cửa sổ</button>` : `<button class="btn" data-task="poWin:${a.id},1" onclick="ButtonUI.run(this, () => poWin('${a.id}',1))" title="Đưa cửa sổ Chrome của acc này ra giữa màn hình để xem máy đang làm gì">👁 Xem cửa sổ</button>`}<button class="btn" data-task="poAcc:close,${a.id}" onclick="ButtonUI.run(this, () => poAcc('close','${a.id}'))" ${a.busy ? 'disabled' : ''}>Đóng Chrome</button>` : `<button class="btn" data-task="poAcc:login,${a.id}" onclick="ButtonUI.run(this, () => poAcc('login','${a.id}'))">🔑 Mở Chrome / đăng nhập</button>`}
       ${a.busy || a.queue ? `<button class="btn stop" data-confirm="Dừng đăng bài trên tài khoản này?" data-task="poAcc:stop,${a.id}" onclick="ButtonUI.run(this, () => poAcc('stop','${a.id}'))">■ Dừng</button>` : ''}${paused ? `<button class="btn danger" onclick="if(confirm('Bỏ tạm nghỉ? Chỉ nên làm khi em đã vào Facebook kiểm tra acc bình thường.'))ButtonUI.run(this, () => poAcc('unpause','${a.id}'))">Bỏ tạm nghỉ</button>` : ''}</div></div>`; }).join('');
@@ -3398,6 +3418,7 @@ document.addEventListener('keydown', e => {
     <button class="btn" id="sr_close" type="button">Đóng</button>
   </div>
 </dialog>
+<script src="/calendar-days.js"></script>
 <script src="/post-cal.js"></script>
 <script src="/sale-record.js"></script>
 <script src="/post-wait.js"></script>

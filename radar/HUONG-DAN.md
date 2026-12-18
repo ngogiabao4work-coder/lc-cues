@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.15.0 – Giảm giật khi mở Radar và xếp lịch
+
+- Xếp lịch và mở tab Đăng bài dùng chung dữ liệu từng lượt. Giữ nguyên hạn mức và thời gian chờ của các nick.
+- Lịch tuần chỉ tải lại sự kiện của ngày có thay đổi. Thời gian nghỉ giữa hai nhóm được đếm ngay trên màn hình.
+- Chỉ mục tìm kiếm được lưu để mở lại nhanh hơn. Lần đầu Radar vẫn tìm theo cách cũ trong lúc dựng chỉ mục.
+- Radar chờ lúc rảnh để sao lưu. Dòng “Việc nền chậm” trong Điều khiển cho biết 5 việc lâu nhất vượt 200 ms trong 30 phút gần đây, gồm cả thời gian chờ mạng.
+
 ## v5.14.1 – Bấm icon khi Radar đang chạy ngầm
 
 - Bấm icon LC Radar trên desktop lúc Radar đã chạy: giờ chỉ mở lại giao diện, không chuẩn bị thư viện và không chạy máy chủ thứ hai.

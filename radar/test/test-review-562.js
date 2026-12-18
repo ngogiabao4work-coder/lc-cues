@@ -38,7 +38,9 @@ test('FTS5 trùng bộ lọc cũ, kể cả đồng giờ, dấu, cập nhật, 
   compare({q:'peri',pick:['MUA','BAN']});
   x.exec("BEGIN; DELETE FROM posts; ROLLBACK");
   compare({q:'Mua mới'});
-  assert.equal(x.prepare("SELECT count(*) n FROM main.sqlite_master WHERE name LIKE 'radar_search%'").get().n,0);
+  // v5.15: chỉ mục được dùng lại khi mở Radar, kể cả sau khi đồng bộ trong giao dịch bị huỷ.
+  assert.equal(x.prepare('SELECT n FROM main.radar_search_meta').get().n, x.prepare('SELECT count(*) n FROM posts').get().n);
+  assert.equal(x.prepare('SELECT count(*) n FROM main.radar_dirty').get().n,0);
 });
 test('bộ nhớ tạm hết hiệu lực khi dữ liệu hoặc bộ lọc thay đổi', t=>{
   const {db,x}=fixture(t);
