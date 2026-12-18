@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.16.0 – Ký gửi trong Đăng bài
+
+- Trong thư mục ảnh, đặt Ký Gửi / Người gửi / Món / ảnh. Có thể thêm một cấp loại trước tên món. Mở **Đăng bài → Ký gửi** để đồng bộ, nhập giá bán và số tiền hoàn về, rồi tạo bài và bật đăng. Món mới luôn ở dạng nháp. Không cần Notion.
+- Lịch dành 1/8 tổng lượt gửi chung các tài khoản cho ký gửi, chuyển phần lẻ qua ngày. Nếu không đủ hàng hoặc nhóm phù hợp, ưu tiên hàng nhà. Khi gửi thật, lượt ký gửi vượt tỷ lệ sẽ bị bỏ qua.
+- **Người gửi** lưu liên hệ riêng. Trong Chi tiết, **Đã bán** ghi giá chốt và dừng đăng. **Trả chủ** dừng đăng, giữ ảnh và không ghi nợ. **Đối soát → Ghi đã trả** chỉ ghi nhận sau khi đã chuyển tiền.
+- Dữ liệu nằm trong SQLite. Để bật sao lưu, cấu hình data/kg-private.json riêng trên máy (xem docs/KY-GUI-516.md). Tránh chia sẻ thư mục sao lưu với người gửi.
+
 ## v5.15.0 – Giảm giật khi mở Radar và xếp lịch
 
 - Xếp lịch và mở tab Đăng bài dùng chung dữ liệu từng lượt. Giữ nguyên hạn mức và thời gian chờ của các nick.

@@ -43,6 +43,9 @@ before(async () => {
   write(decoy, 'Ảnh nhầm món.png');
   write(mobileFolder, 'Bìa món.png');
   write(consign, 'Ký gửi.png');
+  const kg='Ký Gửi/Nguồn thử/Mẫu mới hoàn về 2tr';
+  fs.mkdirSync(absolute(kg),{recursive:true});
+  write(kg,'Ảnh thử.png');
   const db = new DB(), drive = new DriveLink(db), store = new PostStore(db);
   db.saveSettings({ driveRoot: root, notionToken: '', aiKey: '', postAuto: false, commentBg: false, autoStart: false });
   db.upsertItems(items, { replace: true });
@@ -274,3 +277,42 @@ for (const width of [1280, 390]) {
     }
   });
 }
+test('Ký gửi → nhập giá, soạn bài, bán và đối soát trên màn hình nhỏ',async t=>{
+  const page=await open(t);
+  await page.locator('#po_sub [data-p=kg]').click();
+  const panel=page.locator('#kg_home');
+  const row=panel.locator('.kg-product').filter({hasText:'Mẫu mới'});
+  assert.equal(await row.locator('.kg-main b').innerText(),'Mẫu mới');
+  if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT});
+  await page.setViewportSize({width:390,height:820});
+  assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  await page.setViewportSize({width:1280,height:900});
+  await row.getByText('Chi tiết').click();
+  const dlg=page.locator('.kg-dialog');
+  await dlg.locator('[name=price]').fill('2tr5');
+  await dlg.locator('[data-kg=suggest]').click();
+  assert.equal(await dlg.locator('[name=due]').inputValue(),'2000000');
+  await dlg.locator('[type=submit]').click();
+  await dlg.waitFor({state:'hidden'});
+  await row.getByText('Tạo bài').click();
+  await page.locator('#pe_title').waitFor();
+  const j=(await jobs()).find(i=>i.title==='Mẫu mới');
+  assert.equal(j.price,2500000);
+  assert.equal(j.images.length,1);
+  assert.ok(!j.active);
+  await page.locator('#po_sub [data-p=kg]').click();
+  await row.getByText('Chi tiết').click();
+  page.on('dialog',d=>d.type()==='prompt'?d.accept('2tr4'):d.accept());
+  await dlg.locator('[data-kg=sell]').click();
+  await panel.getByText('Ghi đã trả').waitFor();
+  assert.equal((await jobs()).find(i=>i.id===j.id).status,'daban');
+  await page.setViewportSize({width:390,height:820});
+  await panel.getByText('Ghi đã trả').click();
+  await panel.getByText(/Đã trả \d/).waitFor();
+  assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  await panel.getByText('Người gửi',{exact:true}).first().click();
+  await panel.locator('[data-kg=owner]').first().click();
+  await dlg.locator('[name=alias]').fill('Đối tác mới');
+  await dlg.locator('[type=submit]').click();
+  await panel.getByText('Đối tác mới',{exact:true}).waitFor();
+});

@@ -492,6 +492,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
+<link rel="stylesheet" href="/consign.css">
 <link rel="stylesheet" href="/watermark.css">
 </head>
 <body>
@@ -656,6 +657,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="posub" id="po_sub" role="tablist">
       <button data-p="cal" class="on">🗓 Lịch đăng</button>
       <button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button>
+      <button data-p="kg">Ký gửi</button>
       <button data-p="prices">Giá</button>
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
@@ -748,6 +750,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
 
   </div>
+  <div class="popane" data-p="kg"><div class="card" id="kg_home"></div></div>
   <div class="popane" data-p="prices">
     <div class="card" id="prices">
       <div class="pr-top"><h2>Giá bán</h2>
@@ -1411,7 +1414,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.13.0';
+const UI_VERSION = '5.16.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2475,6 +2478,7 @@ function renderPostTab(p) {
   if (PO) postLayout.show(p);
   if (p === 'cal') pcLoad();
   if (p === 'wait') pwLoad();
+  if (p === 'kg') window.kgOpen();
   if (p === 'tong') window.ptList?.();
   if (p === 'prices') pricePanel.open();
   if (p === 'rep') { poReview(); poReport(); }
@@ -2659,7 +2663,7 @@ function poNext(j) { if (j.timeMode !== 'manual' || !j.active || !j.times.length
 let poJobAcc = (() => { try { return localStorage.getItem('lcr_jobacc') || ''; } catch { return ''; } })();
 function poJobTab(a) { poJobAcc = a; try { localStorage.setItem('lcr_jobacc', a); } catch { } poJobs(); $('#po_jobTabs .on')?.focus({preventScroll:true}); }
 function poJobs() {
-  const jobsAll = PO.jobs; PO = { ...PO, jobs: jobsAll.filter(j => j.kind !== 'tong') };
+  const jobsAll = PO.jobs; PO = { ...PO, jobs: jobsAll.filter(j => j.kind !== 'tong' && (j.kind !== 'kygui' || !j.srcDir)) };
   try { return poJobsDraw(); } finally { PO = { ...PO, jobs: jobsAll }; }
 }
 function poJobsDraw() {

@@ -15,7 +15,7 @@ async function scan(root) {
   for (const group of [kho || '', ...top.filter(name => ['da ban','sgc'].includes(norm(name)))]) {
     const sold = norm(group) === 'da ban', consigned = norm(group) === 'sgc';
     for (const category of await dirs(group)) {
-      if (!group && ['da ban','sgc'].includes(norm(category))) continue;
+      if (!group && ['da ban','sgc','ky gui','ki gui'].includes(norm(category))) continue;
       const type = category.replace(/^\d+\s*[.)-]\s*/, '');
       const base = path.posix.join(group, category);
       const children = await dirs(base);

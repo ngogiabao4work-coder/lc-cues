@@ -1,0 +1,37 @@
+.pw-kgmode :is(#pw_chips,#pw_saleWarn,#pw_warn,#pw_list,#pw_hint){display:none!important}
+.kg-panel,.kg-dialog form{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.kg-line,.kg-filters,.kg-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.kg-line{justify-content:space-between}
+.kg-panel h2,.kg-dialog h3{margin:0}
+.kg-panel :is(.chips,.kg-buttons){width:fit-content}
+.kg-panel small,.kg-dialog small{display:block;color:var(--mut);font-size:var(--fs-sm);line-height:1.55;overflow-wrap:anywhere}
+.kg-filters :is(input,select){min-width:0;width:auto;max-width:100%;min-height:37px;border-radius:10px}
+.kg-filters input{flex:1 0 160px}
+.kg-product,.kg-row{border-top:1px solid var(--po-hair);padding:15px 0}
+#post .kg-panel .kg-product{display:grid;grid-template-columns:56px minmax(130px,1fr) minmax(110px,auto) minmax(190px,auto);align-items:center;gap:16px;background:transparent;border:0;border-top:1px solid var(--po-hair);padding:14px 0;border-radius:0}
+.kg-product img,.kg-nophoto{display:block;width:56px;height:68px;object-fit:cover;border-radius:9px}
+.kg-nophoto{background:var(--bg);display:grid;place-content:center;font-size:12px;text-align:center;color:var(--mut)}
+.kg-main{flex:1;min-width:0;overflow-wrap:anywhere}
+.kg-main b{display:block;margin-bottom:3px}
+.kg-money{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kg-buttons{gap:6px;justify-content:flex-end;justify-self:end}
+.kg-totals{padding:16px 0 22px}
+.kg-totals b{font-size:1.2em}
+.kg-dialog{width:min(500px,94vw);border:1px solid var(--line);border-radius:20px;padding:22px;background:var(--card);color:var(--ink);max-height:90vh;overflow:auto}
+.kg-dialog::backdrop{background:#1d191444;backdrop-filter:blur(3px)}
+.kg-dialog label{display:grid;gap:6px;font-size:var(--fs-sm);flex:1 1 155px;min-width:0}
+.kg-dialog :is(input,textarea){width:100%;min-width:0}
+.kg-dialog [role=alert]{color:var(--ban);margin:0}
+.kg-dialog [role=alert]:empty{display:none}
+@media(max-width:1000px){
+ #post .kg-panel .kg-product{grid-template-columns:52px minmax(0,1fr) auto;gap:10px}
+ .kg-product .kg-buttons{grid-column:2/-1}
+}
+@media(max-width:600px){
+ #post .kg-panel .kg-product{grid-template-columns:50px minmax(0,1fr)}
+ .kg-product .kg-money,.kg-product .kg-buttons{grid-column:1/-1;justify-self:start;text-align:left}
+ .kg-money small{display:inline;margin-left:10px}
+ .kg-row .kg-main{flex-basis:100%}
+ .kg-buttons{justify-content:start}
+ .kg-panel .chips{max-width:100%;flex-wrap:wrap}
+}

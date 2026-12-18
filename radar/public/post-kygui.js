@@ -1,101 +1,3 @@
-/* v4.3.15 – Chờ lên bài → 🤝 Ký gửi: hàng bán giùm trong thư mục SGC (không gắn Notion).
-   Mỗi thư mục SGC/<loại>/<món> = 1 món. Tạo bài → nhập giá + caption trong màn sửa món. Đã bán → món rời khỏi danh sách. */
-(() => {
-  let side = 'mine', KG = null, busy = false;
-  const { formatPrice } = saleInput;
-  const name = id => ((typeof PO !== 'undefined' && PO?.settings?.accs) || []).find(a => a.id === id)?.name || id || '—';
-
-  function setSide(s) {
-    side = s;
-    $$('#pw_side button').forEach(b => {
-      b.classList.toggle('on', b.dataset.s === s);
-      b.setAttribute('aria-pressed', String(b.dataset.s === s));
-    });
-    const kg = s === 'kg';
-    $('#pw_root').classList.toggle('pw-kgmode', kg);
-    $('#pw_kg').hidden = !kg;
-  }
-
-  window.pwSelectSide = setSide;
-
-  async function load(quiet) {
-    try { KG = await api('/api/consign', 'GET', null, quiet); draw(); window.pwRevealMatch(true); }
-    catch (e) { if (!quiet) $('#pw_kg').innerHTML = `<p class="mut">Không tải được hàng ký gửi. Bấm lại Ký gửi để thử lại. (${esc(e.message)})</p>`; }
-  }
-
-  function card(r) {
-    const j = r.job;
-    const cover = r.photos[0] ? `/drive-photo?dir=${encodeURIComponent(r.dir)}&f=${encodeURIComponent(r.photos[0])}` : j?.cover;
-    const thumb = cover ? `<img src="${esc(cover)}" alt="" loading="lazy">` : '<div class="noph">Thư mục chưa có ảnh</div>';
-    const state = !j ? poTag('Chưa tạo bài', 'khac')
-      : poTag(j.active ? 'Đã bật đăng' : 'Bài đang tắt', j.active ? 'mua' : 'khac');
-    return `<article data-match-stock="${j?'kg:'+j.id:''}" class="pw-card pw-item-card"><div class="pw-ph">${thumb}</div><div class="pw-bd">
-      <div class="pw-h">${j ? `<button type="button" class="pr-name" data-price-id="kg:${j.id}">${esc(r.name)}</button>` : `<b>${esc(r.name)}</b>`}${j?.price > 0 ? `<span class="pw-pr">${formatPrice(j.price)}</span>` : '<span class="pw-pr pw-missing">Thiếu giá</span>'}</div>
-      <div class="pw-why">${state}<span class="mut">${esc(r.catName)}${j ? ` · ${esc(name(j.acc))} · đã gửi ${r.sent} lượt (${r.live} lên)${r.today ? ' · hôm nay ' + r.today : ''}` : ''}</span></div>
-      ${!j?.caps ? '<ul class="pw-needs" aria-label="Việc còn thiếu"><li>Chưa có caption</li></ul>' : ''}
-      ${r.loose ? '<div class="warnline" style="font-size:var(--fs-sm)">Ảnh đang để thẳng trong thư mục loại. Nên tạo thư mục con theo tên cây (vd SGC/Nhảy/Nhảy Mezz…).</div>' : ''}
-      <div class="row" style="gap:var(--s-6px);flex-wrap:wrap">${!j ? `<button class="btn pri" data-kgnew="${esc(r.dir)}">Tạo bài</button>`
-        : `<button class="btn" data-kged="${j.id}">Sửa bài</button><button class="btn" ${j.active ? 'data-confirm="Tắt đăng món ký gửi này?"' : ''} data-kgon="${j.id}" data-v="${j.active ? 0 : 1}">${j.active ? 'Tắt đăng' : 'Bật đăng'}</button><button class="btn" data-kgsold="${j.id}" data-t="${esc(r.name)}">Đã bán</button>`}<button class="btn danger" data-kgdel="${esc(r.dir)}" data-t="${esc(r.name)}" title="Xoá món và thư mục ảnh trên Drive">Xoá</button></div></div></article>`;
-  }
-
-  function draw() {
-    if (!KG) return;
-    navBadge($('#pw_kgN'), KG.rows.length, 'món ký gửi');
-    $('#pw_kg').innerHTML = `
-      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:var(--s2);margin:var(--s2) 0 var(--s-10px)">
-        <div style="font-size:var(--fs-md)">Hôm nay đã đăng <b>${KG.today}/${KG.perDay}</b> lượt ký gửi <span class="mut">(mọi acc cộng lại · phần còn lại của lịch là hàng của em)</span></div>
-        <label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)">Mỗi ngày tối đa <input id="kg_per" type="number" min="0" max="15" value="${KG.perDay}" style="width:64px"> lượt</label></div>
-      ${KG.err ? `<p class="warnline">${esc(KG.err)}</p>` : ''}
-      ${KG.lost.length ? `<p class="warnline">Không còn thấy thư mục của: ${KG.lost.map(l => esc(l.title)).join(', ')} (đổi tên / chuyển chỗ?). Bài vẫn đăng bằng ảnh đã lưu trong app. ${KG.lost.map(l => `<button class="btn danger pw-sm" data-kgdel="${esc(l.srcDir)}" data-t="${esc(l.title)}">Xoá ${esc(l.title)}</button>`).join(' ')}</p>` : ''}
-      ${KG.rows.length ? `<div class="pw-grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${KG.rows.map(card).join('')}</div>`
-        : '<p class="mut">Chưa có món ký gửi. Bỏ ảnh vào thư mục <b>SGC/&lt;loại&gt;/&lt;tên cây&gt;</b> trong Drive rồi bấm Quét thư mục.</p>'}
-      ${KG.sold ? `<p class="mut" style="font-size:var(--fs-sm);margin-top:var(--s2)">${KG.sold} món ký gửi đã bán (đã ẩn).</p>` : ''}`;
-    const per = $('#kg_per');
-    per.onchange = async () => { try { await api('/api/post/settings', 'POST', { postKyguiPerDay: Math.max(0, Math.min(15, +per.value || 0)) }); flash('Đã lưu: tối đa ' + Math.max(0, Math.min(15, +per.value || 0)) + ' lượt ký gửi / ngày'); await load(true); } catch (e) { flash('Lỗi: ' + e.message); } };
-    $$('#pw_kg [data-kgnew]').forEach(b => b.onclick = () => act(b, async () => { const r = await api('/api/consign/create', 'POST', { dir: b.dataset.kgnew }); await openEd(r.id); }));
-    $$('#pw_kg [data-kged]').forEach(b => b.onclick = () => act(b, () => openEd(+b.dataset.kged)));
-    $$('#pw_kg [data-kgon]').forEach(b => b.onclick = () => act(b, async () => { await api('/api/post/job/active', 'POST', { id: +b.dataset.kgon, on: b.dataset.v === '1' }); flash(b.dataset.v === '1' ? 'Đã bật đăng' : 'Đã tắt đăng'); await load(true); }));
-    $$('#pw_kg [data-kgdel]').forEach(b => b.onclick = () => act(b, () => del(b.dataset.kgdel, b.dataset.t)));
-    $$('#pw_kg [data-kgsold]').forEach(b => b.onclick = () => { if (!confirm(`“${b.dataset.t}” đã bán? App ngừng đăng / up món này và bỏ nó khỏi danh sách Ký gửi (thư mục ảnh giữ nguyên).`)) return;
-      act(b, async () => { await api('/api/post/job/sold', 'POST', { id: +b.dataset.kgsold, sold: true }); flash('Đã ghi bán – món rời khỏi danh sách Ký gửi'); await load(true); }); });
-  }
-  /* v5.7: Xoá món ký gửi = cất bài + xoá ảnh tạm + xoá thư mục trên Drive (vào Thùng rác Drive, khôi phục trong 30 ngày) */
-  async function del(dir, title) {
-    const pv = await api('/api/consign/remove?dir=' + encodeURIComponent(dir), 'GET');
-    const lines = [`Xoá món ký gửi “${title}”?`, '',
-      pv.exists ? (pv.loose ? `• ${pv.photos} ảnh nằm thẳng trong thư mục loại sẽ bị xoá (thư mục con của món khác giữ nguyên)` : `• Thư mục ${dir} (${pv.photos} ảnh) bị xoá trên máy, Google Drive chuyển vào Thùng rác (khôi phục được trong 30 ngày)`) : '• Thư mục không còn trên máy',
-      `• ${pv.jobs.length} bài sẽ ngừng đăng${pv.posts ? ` (lịch sử ${pv.posts} lượt đã đăng vẫn giữ trong Báo cáo)` : ''}`, '', 'Không hoàn tác được trong app.'];
-    if (!confirm(lines.join('\n'))) return;
-    const r = await api('/api/consign/remove', 'POST', { dir, confirm: true });
-    flash(r.ok ? 'Đã xoá món ký gửi ✓' : 'Chưa xoá hết: ' + r.steps.filter(x => !x.ok).map(x => x.label + ' – ' + x.msg).join(' · ') + ' (bấm Xoá lại để thử lại)');
-    await load(true);
-  }
-  async function act(btn, fn) { if (busy) return; busy = true; try { await ButtonUI.run(btn, fn); } catch (e) { flash('Lỗi: ' + e.message); } finally { busy = false; } }
-  async function openEd(id) {
-    await loadPost();
-    if (!PO.jobs.some(j => j.id === id)) return flash('Chưa tải được bài này, thử lại');
-    poEdit(id);
-  }
-
-  const css = document.createElement('style');
-  css.textContent = '.pw-kgmode #pw_chips,.pw-kgmode #pw_saleWarn,.pw-kgmode #pw_warn,.pw-kgmode #pw_list,.pw-kgmode #pw_hint{display:none!important}';
-  document.head.appendChild(css);
-  function init() {
-    const bar = $('#pw_side'); if (!bar) return;
-    $$('#pw_side button').forEach(b => b.onclick = () => show('post', 'wait', b.dataset.s));
-    setSide(side);
-    // tải nhẹ số món để hiện trên nút
-    if (side !== 'kg') load(true);
-  }
-  window.pwKgReload = () => side === 'kg' && load(true);
-  const orig = window.pwLoad;   // mở lại Chờ lên bài / tải lại → tải luôn phần Ký gửi
-  if (orig) window.pwLoad = (source, quiet) => {
-    if (side === 'kg') load(quiet);
-    return orig(source, quiet);
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-})();
-
 /* v4.3.17: 🗂 Sắp xếp thư mục Drive – xem trước danh sách đổi tên, bấm làm, hoàn tác được */
 (() => {
   const dlg = () => $('#pw_dlg'), body = () => $('#pw_dBody');
@@ -130,4 +32,193 @@
   }
   const init = () => { const b = $('#pw_reorg'); if (b) b.onclick = ButtonUI.action(open); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+// Dùng lại màn hình cho liên kết cũ #post/wait/kg và kết quả Khớp hàng.
+(() => {
+  const panel=document.createElement('div');
+  panel.className='kg-panel';
+  const dlg=document.createElement('dialog');
+  dlg.className='kg-dialog';
+  document.body.append(dlg);
+  const cash=n=>n==null?'—':Number(n).toLocaleString('vi-VN')+' đ';
+  const time=t=>t?new Date(t).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—';
+  const sum=(rows,key)=>rows.reduce((n,r)=>n+(r[key]||0),0);
+  const profit=r=>r.state==='sold' && r.final && r.due ? r.final-r.due : null;
+  const pending=r=>r.state==='sold' && !r.paidAt;
+  let data,seq=0,mode='items',owner='',query='',status='',busy=false;
+  const alias=name=>data.owners.find(o=>o.name===name)?.alias || name;
+  const btn=(action,id,text,pri=false)=>`<button type="button" class="btn${pri?' pri':''}" data-kg="${action}" data-id="${esc(id)}">${text}</button>`;
+  const meta=r=>`<small>${esc(r.code)} · ${esc(alias(r.owner))}</small>`;
+  const summary=rows=>{
+    const sold=rows.filter(r=>r.state==='sold');
+    return {sold:sold.length,open:rows.filter(r=>r.state==='open').length,
+      debt:sum(sold.filter(pending),'due'),profit:sold.reduce((n,r)=>n+(profit(r)||0),0)};
+  };
+  function draw() {
+    const {rows,owners}=data;
+    const nav=[['items','Sản phẩm'],['owners','Người gửi'],['ledger','Đối soát']];
+    const filters=[['','Còn hàng'],['active','Đang đăng'],['wait','Chờ đăng'],['sold','Đã bán'],['returned','Đã trả chủ']];
+    panel.innerHTML=`<div class="kg-line"><h2>Ký gửi</h2>${btn('sync','','Đồng bộ Drive')}</div>
+      <div class="kg-line"><div class="chips">${nav.map(([id,title])=>`<button type="button" data-kg="tab" data-id="${id}" class="${mode===id?'on':''}" aria-pressed="${mode===id}">${title}</button>`).join('')}</div>
+      <small id="kg_per">Ký gửi hôm nay <b>${data.today}/${data.total}</b> lượt gửi · Mục tiêu 1/8</small></div>
+      ${data.err?`<p class="warnline">${esc(data.err)}</p>`:''}
+      ${mode==='owners'?'':`<div class="kg-filters">
+        <input type="search" aria-label="Tìm ký gửi" placeholder="Tìm tên hoặc mã KG" value="${esc(query)}">
+        <select aria-label="Người gửi"><option value="">Tất cả người gửi</option>${owners.map(o=>`<option value="${esc(o.name)}" ${owner===o.name?'selected':''}>${esc(o.alias||o.name)}</option>`).join('')}</select>
+        ${mode==='items'?`<select aria-label="Trạng thái">${filters.map(([v,t])=>`<option value="${v}" ${v===status?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>`}
+      <div class="kg-content"></div>
+      <div class="kg-line kg-foot"><small>Quét Drive · ${time(data.at)}</small><small>${esc(data.backup.err||('Kiểm tra sao lưu riêng · '+time(data.backup.at)))}</small></div>`;
+    const input=panel.querySelector('input');
+    if(input) {
+      input.oninput=()=>{query=input.value;content();};
+      const [people,states]=panel.querySelectorAll('select');
+      people.onchange=()=>{owner=people.value;content();};
+      if(states)states.onchange=()=>{status=states.value;content();};
+    }
+    content();
+  }
+  function content() {
+    const rows=data.rows.filter(r=>(!owner||r.owner===owner) && (r.code+' '+r.name+' '+alias(r.owner)).toLowerCase().includes(query.toLowerCase().trim()));
+    const box=panel.querySelector('.kg-content');
+    let html='';
+    if(mode==='items') {
+      const list=rows.filter(r=>status==='active'?r.state==='open'&&r.job?.active:status==='wait'?r.state==='open'&&!r.job?.active:r.state===(status||'open'));
+      html=list.map(r=>{
+        const j=r.job;
+        const badge=r.state==='returned'?'Đã trả chủ':r.state==='sold'?'Đã bán':j?.active?'Đang đăng':[!r.price&&'Thiếu giá bán',!j?.caps&&'Chưa có caption'].filter(Boolean).join(' · ')||'Đang tắt';
+        const src=r.photos.length?'/drive-photo?dir='+encodeURIComponent(r.dir)+'&f='+encodeURIComponent(r.photos[0]):'';
+        return `<article class="kg-product pw-card pw-item-card" data-match-stock="${j?'kg:'+j.id:''}">
+          ${src?`<img loading="lazy" alt="" src="${esc(src)}">`:'<span class="kg-nophoto">Chưa có ảnh</span>'}
+          <div class="kg-main"><b>${esc(r.name)}</b>${meta(r)}
+          <small>${r.missing?'Mất liên kết Drive':r.nPhotos+' ảnh'} · ${badge} · ${r.today} lượt hôm nay</small></div>
+          <div class="kg-money"><b>${cash(r.price||null)}</b><small>Hoàn về ${cash(r.due)}</small></div>
+          <div class="kg-buttons">${r.state==='open'?btn('edit',r.id,'Chi tiết')+
+            (j?`<button type="button" class="btn" data-kg="compose" data-id="${r.id}" data-kged="${j.id}">Sửa bài</button>`:
+            r.nPhotos?btn('compose',r.id,'Tạo bài',true):'')+
+            (j?.active?btn('active',r.id,'Tạm dừng'):j?.caps&&j.images&&r.price?btn('active',r.id,'Bật đăng',true):'')
+            :r.state==='sold'?btn('tab','ledger','Đối soát'):`<small>${time(r.closedAt)}</small>`}</div>
+        </article>`;
+      }).join('');
+    } else if(mode==='owners') {
+      html=data.owners.map(o=>{
+        const info=summary(data.rows.filter(r=>r.owner===o.name));
+        return `<div class="kg-line kg-row"><div class="kg-main"><b>${esc(o.alias||o.name)}</b><small>${esc(o.contact||o.name)} · ${info.open} còn hàng · ${info.sold} đã bán</small></div>
+          <div class="kg-money"><b>${cash(info.debt)}</b><small>Cần trả chủ</small></div>
+          <div class="kg-buttons">${btn('owner',o.name,'Thông tin')}${btn('view',o.name,'Xem hàng')}${btn('debt',o.name,'Đối soát')}</div></div>`;
+      }).join('');
+    } else {
+      const sold=rows.filter(r=>r.state==='sold').sort((a,b)=>Number(!!a.paidAt)-Number(!!b.paidAt)||b.closedAt-a.closedAt);
+      const info=summary(sold);
+      if(sold.length)html=`<div class="kg-line kg-totals"><div><small>Chưa thanh toán</small><b>${cash(info.debt)}</b></div><div><small>Đã trả chủ</small><b>${cash(sum(sold.filter(r=>r.paidAt),'due'))}</b></div><div><small>Lãi gộp</small><b>${cash(info.profit)}</b></div></div>`+
+        sold.map(r=>`<div class="kg-line kg-row"><div class="kg-main"><b>${esc(r.name)}</b>${meta(r)}<small>Bán ${time(r.closedAt)} · ${cash(r.final)} · Lãi ${cash(profit(r))}</small></div>
+        <div class="kg-money"><b>${cash(r.due)}</b><small>${r.paidAt?'Đã trả '+time(r.paidAt):'Cần trả chủ'}</small></div>
+        ${pending(r)&&r.due?btn('paid',r.id,'Ghi đã trả'):''}</div>`).join('');
+    }
+    box.innerHTML=html||`<p class="mut">${mode==='ledger'?'Chưa có giao dịch bán phù hợp.':!data.rows.length?'Đặt ảnh trong Ký Gửi / Người gửi / Tên món rồi chọn Đồng bộ Drive.':'Không có kết quả phù hợp.'}</p>`;
+  }
+  function detail(r,o) {
+    const input=(field,title,value='')=>`<label>${title}<input name="${field}" value="${esc(value??'')}" maxlength="160"></label>`;
+    dlg.innerHTML=`<form><div class="kg-line"><h3>${esc(o?o.name:r.code+' · '+alias(r.owner))}</h3>${btn('close','','Đóng')}</div>
+      ${o?input('alias','Tên hiển thị',o.alias)+input('contact','Liên hệ',o.contact):
+      input('name','Tên sản phẩm',r.name)+`<div class="kg-line">${input('price','Giá đăng bán',r.price||'')}${input('due','Hoàn về chủ',r.due||'')}</div>
+      <small id="kg_margin"></small>
+      ${!r.due && r.suggested?btn('suggest','','Dùng gợi ý hoàn về '+cash(r.suggested)):''}
+      <small>${esc(r.dir)} · Lần gửi gần nhất ${time(r.last)}</small>`}
+      <label>Ghi chú riêng<textarea name="note" rows="2" maxlength="1000">${esc((o||r).note)}</textarea></label>
+      <div class="kg-line">${o?'':btn('return',r.id,'Trả chủ')+btn('sell',r.id,'Đã bán')}<button type="submit" class="btn pri">Lưu</button></div>
+      <p role="alert"></p></form>`;
+    const form=dlg.querySelector('form');
+    if(r){
+      const margin=()=>{
+        const a=saleInput.priceVnd(form.elements.price.value),b=saleInput.priceVnd(form.elements.due.value);
+        $('#kg_margin').textContent=a&&b?'Lãi dự kiến '+cash(a-b):'Nhập tiền theo đồng hoặc viết 2tr5, 950k.';
+      };
+      form.oninput=margin; margin();
+      const suggest=dlg.querySelector('[data-kg=suggest]');
+      if(suggest)suggest.onclick=()=>{form.elements.due.value=r.suggested;margin();};
+      const closeItem=async action=>{
+        if(!form.reportValidity())return;
+        const values=Object.fromEntries(new FormData(form));
+        if(action==='sell'&&!saleInput.priceVnd(values.due))throw Error('Cần giá hoàn về trước khi bán.');
+        const final=action==='sell'?prompt('Giá bán thực tế (đồng)',values.price):null;
+        if(action==='sell'&&final===null)return;
+        if(action==='sell'&&!saleInput.priceVnd(final))throw Error('Giá bán thực tế không hợp lệ.');
+        if(!confirm(action==='sell'?'Ghi bán '+r.code+' với giá '+cash(saleInput.priceVnd(final))+' và ngừng đăng? Cần trả chủ '+cash(saleInput.priceVnd(values.due))+'.':'Trả '+r.code+' cho chủ và ngừng đăng? Ảnh và lịch sử vẫn giữ nguyên.'))return;
+        await change(r,action,{...values,final});
+      };
+      for(const action of ['sell','return'])dlg.querySelector('[data-kg='+action+']').onclick=()=>run(()=>closeItem(action));
+    }
+    dlg.querySelector('[data-kg=close]').onclick=()=>dlg.close();
+    form.onsubmit=e=>{e.preventDefault();run(()=>change(o||r,o?'owner':'edit',Object.fromEntries(new FormData(form))));};
+    dlg.showModal();
+  }
+  async function change(row,action,extra={}) {
+    await api('/api/consign/change','POST',{action,id:row.id,owner:row.name,rev:row.rev,expected:row.price,updatedAt:row.job?.updatedAt,...extra},true);
+    dlg.close();
+    if(action==='sell') {mode='ledger';query='';}
+    flash('Đã lưu');
+    await load();
+  }
+  async function run(fn) {
+    if(busy)return;
+    busy=true;
+    try {await fn();} catch(e) {
+      if(dlg.open)dlg.querySelector('[role=alert]').textContent=e.message;
+      else flash(e.message,5000,true);
+    } finally {busy=false;}
+  }
+  panel.onclick=e=>{
+    const b=e.target.closest('button[data-kg]');
+    if(!b)return;
+    const {kg,id}=b.dataset;
+    const row=data.rows.find(r=>r.id===+id);
+    run(async()=>{
+      if(kg==='tab'||kg==='view'||kg==='debt'){
+        mode=kg==='tab'?id:kg==='view'?'items':'ledger';
+        query=status='';owner=kg==='tab'?'':id; draw();
+      }else if(kg==='sync')await ButtonUI.run(b,()=>load(true));
+      else if(kg==='edit')detail(row);
+      else if(kg==='owner')detail(null,data.owners.find(o=>o.name===id));
+      else if(kg==='compose'){
+        const job=row.job||await ButtonUI.run(b,()=>api('/api/consign/create','POST',{id:row.id},true));
+        await loadPost(); poEdit(job.id);
+      }else if(kg==='active'){
+        await api('/api/post/job/active','POST',{id:row.job.id,on:!row.job.active},true);
+        await load();
+      }else if(kg==='paid'&&confirm('Xác nhận em đã trả '+cash(row.due)+' cho '+alias(row.owner)+' · '+row.code+'? Chỉ ghi sổ, không chuyển tiền.')){
+        await change(row,'paid');
+      }
+    });
+  };
+  async function load(sync=false) {
+    const token=++seq;
+    const box=poSub==='wait'?$('#pw_kg'):$('#kg_home');
+    if(panel.parentElement!==box){box.append(panel);panel.innerHTML='<p class="mut">Đang đọc ký gửi…</p>';}
+    try {
+      const result=await api(sync?'/api/consign/sync':'/api/consign',sync?'POST':'GET',sync?{}:null,true);
+      if(token!==seq)return;
+      data=result;
+      navBadge($('#pw_kgN'),data.rows.filter(r=>r.state==='open').length,'món ký gửi');
+      draw();
+      window.pwRevealMatch(true);
+    }catch(e){if(token===seq)panel.innerHTML='<p class="mut">Không tải được. Bấm lại Ký gửi để thử lại. '+esc(e.message)+'</p>';}
+  }
+  window.kgOpen=()=>load();
+  window.pwSelectSide=side=>{
+    for(const b of $$('#pw_side button')) {
+      b.classList.toggle('on',b.dataset.s===side);
+      b.setAttribute('aria-pressed',String(b.dataset.s===side));
+    }
+    $('#pw_root').classList.toggle('pw-kgmode',side==='kg');
+    $('#pw_kg').hidden=side!=='kg';
+    if(side==='kg'){mode='items';owner=query=status='';}
+  };
+  for(const b of $$('#pw_side button'))b.onclick=()=>show('post','wait',b.dataset.s);
+  window.pwKgReload=()=>!$('#pw_kg').hidden && load();
+  const orig=window.pwLoad;
+  window.pwLoad=(source,quiet)=>{
+    if(!$('#pw_kg').hidden)load();
+    return orig(source,quiet);
+  };
 })();

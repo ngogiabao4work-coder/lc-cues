@@ -1,4 +1,5 @@
 'use strict';
+const consignMix = require('./consign-mix');
 const { timedJob } = require('./perf');
 const PriceSync = require('./price-sync');
 const JP = require('./job-prices');
@@ -473,7 +474,7 @@ class PostStore {
       replyOn: s.postReplyOn !== false, replyTexts: Array.isArray(s.postReplyTexts) && s.postReplyTexts.length ? s.postReplyTexts : REPLY_DEFAULT,
       notify: s.postNotify !== false, ownAuthors: s.ownAuthors || [],
       peakFocus: s.postPeakFocus !== false,   // v4.3.22: dồn lượt vào giờ đông (Radar) – tắt thì xếp kín từ đầu khung giờ để được nhiều lượt nhất
-      kyguiPerDay: Math.max(0, Math.min(15, Number.isFinite(Number(s.postKyguiPerDay)) ? Math.round(Number(s.postKyguiPerDay)) : 10)) };   // v4.3.15: lượt ký gửi / ngày (mọi acc cộng lại)
+      consignShare: 8 };
   }
   accName(id, s = this.settings()) { return (s.accs.find(a => a.id === id) || { name: id }).name; }
 
@@ -666,15 +667,17 @@ class PostStore {
     if (b.kind === 'kygui' && b.price !== undefined) this.x.prepare('UPDATE pjob SET price = ? WHERE id = ?').run(Math.max(0, Math.round(Number(b.price) || 0)), id);
     this._kg = null;
   }
-  /* v4.3.15: món ký gửi */
-  isKygui(jobId) {
-    if (!this._kg || Date.now() - this._kg.t > 30e3) this._kg = { t: Date.now(), ids: new Set(this.x.prepare("SELECT id FROM pjob WHERE kind = 'kygui'").all().map(r => r.id)) };
-    return this._kg.ids.has(jobId);
+  consignHistory() {
+    if (this._planCtx?.kgHistory) return this._planCtx.kgHistory;
+    const stats = consignMix.history(this.x, new Date().setHours(0,0,0,0));
+    if (this._planCtx) this._planCtx.kgHistory = stats;
+    return stats;
   }
-  kyguiSent(day) {   // lượt gửi ký gửi đã làm trong ngày (mọi acc)
-    const d0 = new Date(day + 'T00:00:00').getTime();
-    return this.x.prepare(`SELECT COUNT(*) n FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE j.kind = 'kygui' AND p.postedAt >= ? AND p.postedAt < ?
-      AND p.status NOT IN ('loi', 'bo', 'chua_vao', 'dung', 'thu')`).get(d0, d0 + DAY).n;
+  consignDir(jobId) {
+    const ctx = this._planCtx;
+    if (!ctx) return this.statement('consignDir',"SELECT srcDir FROM pjob WHERE id=? AND kind='kygui'").get(jobId)?.srcDir;
+    ctx.kgDirs ||= new Map(ctx.jobs.filter(j => j.kind==='kygui').map(j=>[j.id,j.srcDir]));
+    return ctx.kgDirs.get(jobId);
   }
   setJobActive(id, on, note = '') { this.x.prepare('UPDATE pjob SET active = ?, note = ?, updatedAt = ? WHERE id = ?').run(on ? 1 : 0, note, Date.now(), id); }
   setSold(id, sold) { this.x.prepare(`UPDATE pjob SET status = ?, active = ?, soldAt = ?, note = ?, updatedAt = ? WHERE id = ?`).run(sold ? 'daban' : 'dang', sold ? 0 : 1, sold ? Date.now() : 0, sold ? 'Đã bán' : '', Date.now(), id); }
@@ -1232,7 +1235,8 @@ class PostStore {
     const now = Date.now();
     this.x.exec('BEGIN IMMEDIATE');
     try {
-      if (this.sendBudget(acc) <= 0 || this.unresolved(j, g.gid)) {
+      if (this.sendBudget(acc) <= 0 || this.unresolved(j, g.gid) ||
+          (j.kind==='kygui' && !consignMix.room(this.consignHistory()))) {
         this.x.exec('ROLLBACK');
         return 0;
       }
@@ -1572,16 +1576,14 @@ class PostStore {
       if (this.accFor(j, s) !== acc) continue;
       for (const g of this.dueGroups(j, acc, s, now, sim)) tasks.push({ j, g, pri: (g.val || 0) + (g.last ? Math.min(10, (now - g.last) / DAY) : 12) + this.livePenalty(g.gid, rates) + Math.random() * 3 });
     }
-    // mỗi nhóm chỉ 1 món mỗi lượt (đỡ dồn nhiều bài vào 1 nhóm)
-    const seen = new Set();
-    const out = tasks.sort((a, b) => b.pri - a.pri).filter(t => !seen.has(t.g.gid) && seen.add(t.g.gid));
-    // v4.3.15: ký gửi chỉ được tối đa s.kyguiPerDay lượt / ngày cho mọi acc (đã gửi + đã xếp trên lịch); phần còn lại là hàng của em
-    if (!out.some(t => t.j.kind === 'kygui')) return out;
-    const day = dayKey(now);
-    let left = s.kyguiPerDay - this.kyguiSent(day) - (sim?.kg?.get(day) || 0);
-    return out.filter(t => t.j.kind !== 'kygui' || left-- > 0);
+    tasks.sort((a,b)=>b.pri-a.pri);
+    // Chọn sau khi tính hạn mức, tránh để món ký gửi lấy mất chỗ hàng nhà cùng nhóm.
+    if (tasks.some(t=>t.j.kind==='kygui')) {
+      return consignMix.mix(tasks,this.consignHistory(),sim?.mix,dayKey(now),dayKey(Date.now()),sim?.budget);
+    }
+    const seen=new Set();
+    return tasks.filter(t=>!seen.has(t.g.gid) && seen.add(t.g.gid));
   }
-
   /* ---------- cảnh báo lịch (giờ do Long chọn): chỉ trong cùng 1 acc ---------- */
   conflicts(s = this.settings()) {
     const jobs = this.jobs().filter(j => j.active && j.timeMode === 'manual'), out = [];
@@ -1760,6 +1762,8 @@ class AccountRunner {
       if (st.gstate(acc, g.gid)) return { status: 'bo', msg: 'Nhóm đang tạm nghỉ' };
       if (s.groupDayMax && st.groupDayCount(g.gid, Date.now()) >= s.groupDayMax) return { status: 'bo', msg: `Nhóm đã đủ ${s.groupDayMax} bài hôm nay` };
       if (st.tongClash(j, g.gid, Date.now())) return { status: 'bo', msg: 'Cùng món đã lên nhóm này hôm nay (bài tổng / bài lẻ)' };
+      if (current.kind==='kygui' && !consignMix.room(st.consignHistory()))
+        return { status:'bo', msg:'Đã đủ tỷ lệ ký gửi 1/8 trên tất cả tài khoản' };
       publicationId = st.beginPublication(current, g, acc, text);
       if (publicationId) return null;
       const changedLimit = st.sendLimitReason(acc);
@@ -1916,7 +1920,10 @@ class AccountRunner {
       tasks = tasks.slice(0, Math.max(0, left));
     } else tasks = st.dueTasks(acc, s).slice(0, Math.max(0, Math.min(pl.size, left)));
     if (!tasks.length) return upd({ status: 'xong', msg: left <= 0 ? st.sendLimitReason(acc) : skipped ? `${skipped} nhóm không còn hợp lệ (món tắt / đổi list / vừa đăng)` : 'Không có nhóm nào tới hạn' });
-    if (s.shuffle) tasks = shuffle(tasks);
+    if (s.shuffle) {
+      const own=shuffle(tasks.filter(t=>t.j.kind!=='kygui'));
+      tasks=tasks.map(t=>t.j.kind==='kygui'?t:own.pop());
+    }
     upd({ status: 'dang', msg: skipped ? `Bỏ ${skipped} nhóm không còn hợp lệ` : '' });
     try { await this.launch(); } catch (e) { return upd({ status: 'loi', msg: e.message }); }
     const runId = Number(x.prepare(`INSERT INTO prun (jobId, acc, slot, kind, status, total, createdAt, startedAt) VALUES (0, ?, ?, 'tu', 'dang', ?, ?, ?)`).run(acc, 'phiên ' + hm(new Date(pl.at).getHours() * 60 + new Date(pl.at).getMinutes()), tasks.length, Date.now(), Date.now()).lastInsertRowid);
@@ -1929,6 +1936,17 @@ class AccountRunner {
     let halted = '';
     for (let i = 0; i < tasks.length; i++) {
       if (this.stopFlag || !st.settings().on) { halted = this.stopFlag ? 'Em đã dừng lượt' : 'Đã tắt tự chạy'; break; }
+      // Tài khoản khác có thể đang gửi chậm hơn lịch. Dùng lượt hàng nhà
+      // đã chốt trong cùng phiên trước khi kiểm tra lại suất ký gửi.
+      if(tasks[i].j.kind==='kygui' && !consignMix.room(st.consignHistory())){
+        const next=tasks.findIndex((t,k)=>k>i && t.j.kind!=='kygui');
+        if(next>i) [tasks[i],tasks[next]]=[tasks[next],tasks[i]];
+        else {
+          st.log({runId,jobId:tasks[i].j.id,acc,...tasks[i].g,status:'bo',msg:'Chưa đủ lượt hàng nhà cho tỷ lệ ký gửi 1/8'});
+          skipped++;
+          continue;
+        }
+      }
       const { j, g } = tasks[i];
       const jj = st.job(j.id);
       const issue = st.stockIssue(jj);
@@ -2607,21 +2625,21 @@ class PostEngine {
   /* các (món, nhóm) đã xếp trong phiên chưa chạy (mọi acc) → để xếp phiên sau không trùng */
   simFrom(skipIds = []) {
     const sim = { jg: new Map(), g: new Map() };
-    for (const p of this.store.x.prepare(`SELECT id, acc, at, tasks FROM pplan WHERE status IN ('cho', 'dang') AND userDel = 0`).all()) {
+    for (const p of this.store.x.prepare(`SELECT id, acc, at, tasks, done FROM pplan WHERE status IN ('cho', 'dang') AND userDel = 0 AND hiddenAt = 0`).all()) {
       if (skipIds.includes(p.id)) continue;
       let ts = []; try { ts = JSON.parse(p.tasks || '[]'); } catch { }
-      for (const t of ts) this.reservePlanSlot(sim, p.acc, t, p.at);
+      for (let i=0;i<ts.length;i++) this.reservePlanSlot(sim, p.acc, ts[i], p.at, i<(p.done||0));
     }
     return sim;
   }
-  reservePlanSlot(sim, acc, task, at) {
+  reservePlanSlot(sim, acc, task, at, counted=false) {
     sim.gd ||= new Map(); sim.gj ||= new Map();
     { const k = task.gid + '|' + dayKey(at); if (!sim.gj.has(k)) sim.gj.set(k, []); sim.gj.get(k).push(task.jobId); }
     for (const [map, key] of [[sim.jg, task.jobId + '|' + task.gid], [sim.g, acc + '|' + task.gid], [sim.gd, task.gid]]) {
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(at);
     }
-    if (this.store.isKygui(task.jobId)) { const k = dayKey(at); sim.kg = sim.kg || new Map(); sim.kg.set(k, (sim.kg.get(k) || 0) + 1); }
+    if (!counted) consignMix.reserve(sim,dayKey(at),at,task.jobId,this.store.consignDir(task.jobId));
   }
   *manualSlots(date, s, now, jobs, occupied) {
     const st = this.store, day = dayKey(date);
@@ -2766,6 +2784,18 @@ class PostEngine {
     const cap = st.limitFor(acc, s, d0.getTime() + 12 * H);
     let N = Math.min(cap - used, s.dailyTarget ? s.dailyTarget - reserved : Infinity, limit);
     if (N <= 0) return [];
+    // Tài khoản ít hàng nhà dễ dùng hết nhóm ngay buổi sáng. Rải các
+    // phiên còn xếp được ra cả ngày để chia chỗ ký gửi cùng tài khoản khác.
+    const assigned=st.jobs().filter(j=>j.timeMode==='auto' && !st.stockIssue(j) && st.accFor(j,s)===acc);
+    let spreadConsign=false;
+    if(assigned.some(j=>j.kind==='kygui')) {
+      const known=this.simFrom();
+      const own=assigned.filter(j=>j.kind!=='kygui').reduce((n,j)=>n+st.dueGroups(j,acc,s,+d0+to*60000,known).length,0);
+      if(own>0 && own*8/7<N) {
+        N=Math.ceil(own*8/7);
+        spreadConsign=true;
+      }
+    }
     // bỏ những phút bận (giờ em chọn + phiên giữ lại) khỏi chỗ được bốc
     const busy = this.busyOf(acc, d0, s, keep.filter(p => !p.userDel));
     const sizes = []; for (const r of oldRows) { if (N <= 0) break; const k = Math.min(N, r.size || rint(6, 10)); sizes.push(k); N -= k; }   // giữ cỡ phiên cũ
@@ -2788,9 +2818,14 @@ class PostEngine {
     const quant = f => { const goal = f * tot; let lo = 0, hi = cum.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < goal) lo = mid + 1; else hi = mid; } return mins[lo]; };
     const spread = sizes.map((_, i) => Math.round(quant((i + 0.5) / sizes.length) + rint(-12, 12)));
     const starts = (!s.peakFocus ? (tight ? sizes.map(() => fromP) : sizes.map(() => draw())) : spread).map((m, i) => i < oldMin.length ? oldMin[i] : Math.max(mins[0] ?? fromP, Math.min(to, m))).sort((a, b) => a - b);
+    if(spreadConsign && starts.length>1) {
+      const end=to-Math.ceil(estRun(sizes.at(-1),s,used,cap));
+      for(let i=0;i<starts.length;i++) starts[i]=Math.round(fromP+(end-fromP)*i/(starts.length-1));
+    }
     const oldExact = new Map(oldAt.map(t => { const d = new Date(t); return [d.getHours() * 60 + d.getMinutes(), t]; }));
     let doneSoFar = used;
     const sim = this.simFrom();
+    sim.budget = sizes.reduce((a,b)=>a+b,0);
     sim.omitted = new Set();
     for (const p of keep.filter(p => p.userDel)) {
       let tasks = []; try { tasks = JSON.parse(p.tasks || '[]'); } catch { }
@@ -2813,6 +2848,7 @@ class PostEngine {
       const want = Math.min(queued, sizes[i] + Math.min(2, carry));
       const tasks = st.dueTasks(acc, s, t.getTime(), sim).slice(0, want).map(({ j, g }) => ({ jobId: j.id, title: j.title, gid: g.gid, url: g.url, name: g.name || '' }));
       while (tasks.length && (at + estRun(tasks.length, s, doneSoFar, cap) >= s.win[1] || busy.some(([a, b]) => at + estRun(tasks.length, s, doneSoFar, cap) >= a - 10 && at < b + 10))) tasks.pop();
+      sim.budget -= tasks.length;
       carry = queued - tasks.length;
       if (!tasks.length) continue;
       for (const tk of tasks) this.reservePlanSlot(sim, acc, tk, t.getTime());
@@ -2853,7 +2889,7 @@ class PostEngine {
     });
   }
   /* fresh = true: Long bấm Xếp lại hoặc lưu mục tiêu để bốc giờ mới. */
-  replan(acc, { fresh = false } = {}) {
+  replan(acc, { fresh = false, preserveVolume = false } = {}) {
     const result = this.planning(() => {
       if (acc) return this.planAhead(acc, { fresh });
       const st = this.store, s = st.settings(), now = new Date(), last = new Date(now);
@@ -2867,7 +2903,10 @@ class PostEngine {
           .run(dayKey(now), dayKey(last), now.getTime());
         for (let k = 0; k < PLAN_DAYS; k++) {
           const date = new Date(now); date.setDate(date.getDate() + k); date.setHours(0, 0, 0, 0);
-          this.planAccounts(date, s);
+          // Nâng cấp chỉ chia lại số lượt chưa chạy. Không cộng lượt ký gửi lên lịch có sẵn.
+          const previous=s.accs.flatMap(a=>prevAt.get(a.id+'|'+dayKey(date))||[]);
+          const maxNew=preserveVolume && previous.length ? previous.reduce((n,p)=>n+p.size,0) : Infinity;
+          this.planAccounts(date, s, maxNew);
         }
         return this.planReport(now);
       } finally { this._prev = null; }
@@ -2877,21 +2916,35 @@ class PostEngine {
     return result;
   }
   /* v4.3: chia mục tiêu chung cho các acc theo việc tới hạn: acc ít việc xếp trước, phần dư chảy sang acc nhiều việc */
-  planAccounts(date, s = this.store.settings()) {
+  planAccounts(date, s = this.store.settings(), maxNew=Infinity) {
+    this.allocateAccounts(date,s,maxNew);
+    consignMix.balance(this,dayKey(date),dayKey(Date.now()),s);
+  }
+  allocateAccounts(date,s,maxNew) {
     const st = this.store, mid = new Date(date); mid.setHours(12, 0, 0, 0);
     const live = s.accs.filter(a => !st.paused(a.id, s) || Number(s.pausedUntil[a.id]) < mid.getTime() + 12 * H);
     const sim = this.simFrom();
     const due = new Map(live.map(a => [a.id, st.dueTasks(a.id, s, mid.getTime(), sim).length]));
-    const order = live.slice().sort((a, b) => due.get(a.id) - due.get(b.id));
+    // Giữ chỗ cho tài khoản có ký gửi trước khi các nhóm chung đạt trần.
+    const eligible=st.jobs().filter(j=>j.timeMode==='auto' && !st.stockIssue(j));
+    const kg = new Set(eligible.filter(j=>j.kind==='kygui').map(j=>st.accFor(j,s)));
+    const own = new Set(eligible.filter(j=>j.kind!=='kygui').map(j=>st.accFor(j,s)));
+    // Tài khoản chỉ có hàng ký gửi cần đợi có ngân sách từ lượt hàng nhà.
+    const rank = a=>kg.has(a.id) ? (own.has(a.id)?-1:1) : 0;
+    const order = live.slice().sort((a,b)=>rank(a)-rank(b) || due.get(a.id)-due.get(b.id));
     const po = a => ({ fresh: !this._prev, prev: this._prev ? this._prev.get(a + '|' + dayKey(date)) || [] : null });
-    if (!s.dailyTarget) { for (const a of order) this.planDay(a.id, date, Infinity, po(a.id)); return; }
+    const allocate=(a,limit)=>{
+      const plan=this.planDay(a,date,Math.min(limit,maxNew),po(a));
+      if(Number.isFinite(maxNew))maxNew-=plan.reduce((n,p)=>n+p.size,0);
+    };
+    if (!s.dailyTarget) { for (const a of order) allocate(a.id,Infinity); return; }
     const day = dayKey(date), isToday = day === dayKey(new Date()), manual = this.manualDemand(date, s);
     const load = acc => (this.plannedSends(day).find(p => p.acc === acc)?.n || 0) + (manual.get(acc) || 0) + (isToday ? st.doneToday(acc) : 0);
     for (let i = 0; i < order.length; i++) {
       // phần chia đều tính cả việc acc đã có (phiên khoá, giờ em chọn, đã gửi) → acc đã nhiều việc nhận ít hơn
       const rest = order.slice(i), pool = Math.max(0, s.dailyTarget - this.dayTotal(date)) + rest.reduce((n, a) => n + load(a.id), 0);
       const share = Math.max(0, Math.ceil(pool / rest.length) - load(order[i].id));
-      this.planDay(order[i].id, date, share, po(order[i].id));
+      allocate(order[i].id,share);
     }
   }
   dayTotal(date) {
@@ -2941,6 +2994,15 @@ class PostEngine {
     }
     // 2) giờ tự xếp: mỗi acc có kế hoạch cho hôm nay
     this.flushReplan(Date.now(), s);
+    if(st.jobs().some(j=>j.kind==='kygui' && j.active && j.timeMode==='auto')){
+      for(let k=0;k<PLAN_DAYS;k++){
+        const date=new Date(now);
+        date.setDate(date.getDate()+k);
+        date.setHours(0,0,0,0);
+        if(!x.prepare('SELECT 1 FROM pplan WHERE day=? LIMIT 1').get(dayKey(date)))
+          this.planning(()=>this.planAccounts(date,s),false);
+      }
+    }
     for (const a of s.accs) {
       for (let k = 0; k < PLAN_DAYS; k++) {   // ngày nào chưa xếp thì xếp (sang ngày mới tự có thêm ngày thứ 3)
         const t = new Date(now); t.setDate(now.getDate() + k); if (k) t.setHours(0, 0, 0, 0);
@@ -3177,19 +3239,20 @@ class PostEngine {
     st.x.prepare('UPDATE pjob SET times = ?, days = ?, timeMode = ?, updatedAt = ? WHERE id = ?').run(JSON.stringify(times), JSON.stringify(days), 'manual', Date.now(), j.id);
     this.markReplan(); return st.job(j.id);
   }
-  markReplan(acc, { radar = false } = {}) {
+  markReplan(acc, { radar = false, preserveVolume = false } = {}) {
     const now = Date.now();
     const dueSoon = radar && this.store.statement('planDueSoon', `SELECT 1 FROM pplan
       WHERE status = 'cho' AND hiddenAt = 0 AND userDel = 0 AND at BETWEEN ? AND ? LIMIT 1`).get(now, now + 15 * 60e3);
     const readyAt = now + (radar && !dueSoon ? 120e3 : 0);
     const pending = this._pendingReplan ||= { readyAt, accounts: new Set() };
+    if (preserveVolume) pending.preserveVolume=true;
     pending.readyAt = Math.min(readyAt, pending.readyAt);
     for (const id of acc ? [acc] : this.store.settings().accs.map(a => a.id)) pending.accounts.add(id);
   }
   flushReplan(now = Date.now(), s = this.store.settings()) {
     const pending = this._pendingReplan;
     if (!pending || now < Math.max(pending.readyAt, (this._lastReplan || 0) + 120e3)) return false;
-    if (s.dailyTarget) this.replan();
+    if (s.dailyTarget || this.store.jobs().some(j=>j.active && j.kind==='kygui')) this.replan(undefined,{preserveVolume:pending.preserveVolume});
     else {
       this.planning(() => {
         for (const a of s.accs) if (pending.accounts.has(a.id)) this.planAhead(a.id);
