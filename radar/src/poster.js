@@ -1,5 +1,6 @@
 'use strict';
 const consignMix = require('./consign-mix');
+const handoff = require('./update-resume');
 const { timedJob } = require('./perf');
 const PriceSync = require('./price-sync');
 const JP = require('./job-prices');
@@ -216,7 +217,8 @@ $x=$t.GetElementsByTagName('text');$x.Item(0).AppendChild($t.CreateTextNode($env
 class PostStore {
   constructor(db) {
     this.db = db; this._stmt = Object.create(null); const x = db.db;
-    x.exec(`CREATE TABLE IF NOT EXISTS plist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, note TEXT DEFAULT '', createdAt INTEGER);
+    x.exec(`CREATE TABLE IF NOT EXISTS pupdate_work (acc TEXT, pos INTEGER, kind TEXT, ref TEXT, runId INTEGER, planId INTEGER, payload TEXT NOT NULL, PRIMARY KEY(acc,pos));
+      CREATE TABLE IF NOT EXISTS plist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, note TEXT DEFAULT '', createdAt INTEGER);
       CREATE TABLE IF NOT EXISTS plist_groups (listId INTEGER, gid TEXT, url TEXT, name TEXT DEFAULT '', pos INTEGER DEFAULT 0, PRIMARY KEY (listId, gid));
       CREATE TABLE IF NOT EXISTS pjob (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, itemId TEXT DEFAULT '', acc TEXT, caption TEXT, images TEXT DEFAULT '[]', lists TEXT DEFAULT '[]',
         times TEXT DEFAULT '[]', days TEXT DEFAULT '[]', active INTEGER DEFAULT 1, note TEXT DEFAULT '', color INTEGER DEFAULT 0, createdAt INTEGER, updatedAt INTEGER);
@@ -1471,7 +1473,7 @@ class PostStore {
     const left = this.limitFor(acc, s) - this.doneToday(acc); if (groups.length > left) w.push(`Chỉ còn đăng được ${Math.max(0, left)}/${groups.length} nhóm vì đã gần đủ mức hôm nay`);
     return w;
   }
-  log(r) { this.x.prepare('INSERT INTO plog (runId, jobId, acc, gid, url, name, status, msg, text, t, publicationId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(r.runId || 0, r.jobId, r.acc, r.gid, r.url, r.name || '', r.status, r.msg || '', String(r.text || '').slice(0, 2000), Date.now(), r.publicationId || 0); }
+  log(r) { this.x.prepare('INSERT INTO plog (runId, jobId, acc, gid, url, name, status, msg, text, t, publicationId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(r.runId || 0, r.jobId, r.acc, r.gid, r.url || '', r.name || '', r.status, r.msg || '', String(r.text || '').slice(0, 2000), Date.now(), r.publicationId || 0); }
   runs(limit = 60) { return this.x.prepare(`SELECT r.*, j.title FROM prun r LEFT JOIN pjob j ON j.id = r.jobId
     WHERE r.hiddenAt = 0 OR r.startedAt > 0 ORDER BY r.id DESC LIMIT ?`).all(limit); }
   runLog(runId) {
@@ -1526,7 +1528,7 @@ class PostStore {
   /* nhóm nào của món này tới hạn đăng (lại) */
   repostGap(j, gid, last, s) { return (s.repostMin + hrand(j.id + gid + last) * (s.repostMax - s.repostMin)) * H; }
   /* sim (khi xếp lịch trước): các (món, nhóm) đã xếp vào phiên khác chưa chạy → coi như đã đăng lúc đó */
-  dueGroups(j, acc, s = this.settings(), now = Date.now(), sim = null) {
+  dueGroups(j, acc, s = this.settings(), now = Date.now(), sim = null, onlyGid = null) {
     const out = [];
     // Chỉ nhớ phần cố định trong lượt xếp. Tính lại giới hạn và các chỗ đã giữ ở từng phiên.
     const cache = this._planCtx?.settings === s ? this._planCtx.eligibility : null;
@@ -1541,6 +1543,7 @@ class PostStore {
     }) : this.groupsOf(j, s);
     for (const row of candidates) {
       const g = cache ? row.g : row;
+      if (onlyGid && g.gid !== onlyGid) continue;
       if (this.gstate(acc, g.gid) || (!cache && this.unresolved(j, g.gid))) continue;
       const last = cache ? row.last : this.lastPost(j.id, g.gid);
       if (last && now - last < (cache ? row.gap : this.repostGap(j, g.gid, last, s))) continue;
@@ -1669,10 +1672,10 @@ class AccountRunner {
   paused() { return this.st.paused(this.acc.id); }
   enqueue(item) { if (!this.queue.some(q => q.kind === item.kind && q.id === item.id)) this.queue.push(item); this.pump(); }
   async pump() {
-    if (this.busy) return; const it = this.queue.shift(); if (!it) return;
+    if (this.busy || this.eng.updating) return; const it = this.queue.shift(); if (!it) return;
     this.busy = true;
     this.work = it;
-    try { if (it.kind === 'run') await this.execRun(it.id); else if (it.kind === 'plan') await this.execPlan(it.id); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
+    try { if (it.kind === 'run') await this.execRun(it.id, it.resume); else if (it.kind === 'plan') await this.execPlan(it.id, it.resume); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
     catch (e) { if (e.blocked) this.onBlocked(e.message); else this.log('warn', 'Lỗi: ' + e.message); }
     finally { this.busy = false; this.work = null; this.stopFlag = false; this.cur = null; this.phase = 'Rảnh'; this.lastUse = Date.now(); setTimeout(() => this.pump(), 1000); }
   }
@@ -1826,7 +1829,7 @@ class AccountRunner {
     st.log({ ...base, ...res, text, publicationId });
     return res;
   }
-  async gapBetween(i, total, label, halted = () => this.stopFlag) {
+  async gapBetween(i, total, label, halted = () => this.stopFlag, snapshot) {
     const s = this.st.settings(), acc = this.acc.id;
     const g = gapPlan(s, this.st.doneToday(acc), this.st.limitFor(acc, s));
     let wait = g.mean * Math.exp((Math.random() - 0.5) * 0.9);        // phân phối lệch, không bao giờ 2 khoảng giống nhau
@@ -1835,45 +1838,79 @@ class AccountRunner {
     if (g.minGap) wait = Math.max(wait, g.minGap);                     // ngày đăng nhiều: luôn cách ≥ 3–8 phút
     const until = Date.now() + wait, why = g.mult > 1.05 ? ` · giãn ×${g.mult.toFixed(1)} vì hôm nay đã đăng nhiều` : '';
     // lướt tự nhiên giữa 2 nhóm (mức Vừa / Nhiều): dành 1 phần thời gian chờ để lướt bảng tin như người thật
-    if (s.presence >= 2 && wait > 100e3 && this.page && !halted()) {
+    if (s.presence >= 2 && wait > 100e3 && this.page && !halted() && !this.eng.updating) {
       const ms = Math.min(wait * (s.presence === 3 ? 0.5 : 0.3), s.presence === 3 ? 180e3 : 75e3);
       this.phase = `Lướt bảng tin trước nhóm ${i + 2}/${total} (${label})`;
-      await browseFeed(this.page, ms, halted).catch(e => { if (e.blocked) throw e; });
+      await browseFeed(this.page, ms, () => this.eng.updating || halted()).catch(e => { if (e.blocked) throw e; });
     }
+    return this.waitGap(until, i + 1, total, label, halted, snapshot, why);
+  }
+  async waitGap(until, next, total, label, halted, snapshot, why = '') {
     this.restUntil = until;
     try {
       while (Date.now() < until && !halted()) {
-        this.phase = `Nghỉ ${Math.ceil((until - Date.now()) / 60e3)} phút trước nhóm ${i + 2}/${total} (${label})${why}`;
+        if (this.eng.updating && snapshot) {
+          await handoff.park(this, () => snapshot(next, until));
+          continue;
+        }
+        this.phase = `Nghỉ ${Math.ceil((until - Date.now()) / 60e3)} phút trước nhóm ${next + 1}/${total} (${label})${why}`;
         await sleep(Math.min(2000, Math.max(50, until - Date.now())));
       }
     } finally { this.restUntil = 0; }
   }
 
   /* lượt theo giờ Long chọn / Đăng ngay / Chạy thử */
-  async execRun(runId) {
+  async execRun(runId, resume) {
     const st = this.st, x = st.x, s = st.settings();
-    const run = x.prepare('SELECT * FROM prun WHERE id = ?').get(runId); if (!run || run.status !== 'cho') return;
+    const run = x.prepare('SELECT * FROM prun WHERE id = ?').get(runId);
+    if (!run || run.acc !== this.acc.id || run.hiddenAt || run.status !== (resume ? 'dang' : 'cho')) return;
     const j = st.job(run.jobId); const upd = o => { const k = Object.keys(o); x.prepare(`UPDATE prun SET ${k.map(c => c + ' = ?').join(', ')} WHERE id = ?`).run(...k.map(c => o[c]), runId); };
     const dry = run.kind === 'thu';
     const scheduled = run.kind === 'lich';
     const options = { runId, dry, scheduled };
     const initialIssue = this.postingIssue(j, options);
     if (initialIssue) return upd({ status: 'bo', msg: initialIssue, endedAt: Date.now() });
-    let groups = dry ? st.groupsOf(j, s).filter(g => !st.gstate(this.acc.id, g.gid)).slice(0, 1) : st.dueGroups(j, this.acc.id, s);
-    if (!dry && s.shuffle) groups = shuffle(groups);   // v3.6: tắt xáo thì đăng theo thứ tự nhóm ra khách nhiều nhất trước
-    const warn = st.preflight(j, this.acc.id, groups, s); if (warn.length) { upd({ warn: JSON.stringify(warn) }); this.log('warn', `Kiểm tra trước "${j.title}": ` + warn.join(' · ')); }
-    if (!dry) groups = groups.slice(0, st.sendBudget(this.acc.id, s));
-    upd({ status: 'dang', total: groups.length, startedAt: Date.now(), msg: groups.length ? '' : 'Không có nhóm nào tới hạn (cùng món cùng nhóm cách 48–72 giờ) hoặc đã đủ số nhóm hôm nay' });
-    this.cur = { runId, jobId: j.id, title: j.title, i: 0, n: groups.length, dry };
-    let ok = 0, pend = 0, uncertain = 0, fail = 0, streak = 0;
+    const start = resume?.next || 0;
+    let groups;
+    if (resume) {
+      if (resume.tasks.some(t => t.jobId !== j.id || t.updatedAt !== j.updatedAt))
+        return upd({status:'dung', msg:'Cấu hình món đã đổi trong lúc cập nhật, cần kiểm tra lại', endedAt:Date.now()});
+      groups = resume.tasks;
+      this._brk = resume.brk;
+    } else {
+      groups = dry ? st.groupsOf(j, s).filter(g => !st.gstate(this.acc.id, g.gid)).slice(0, 1) : st.dueGroups(j, this.acc.id, s);
+      if (!dry && s.shuffle) groups = shuffle(groups);
+      const warn = st.preflight(j, this.acc.id, groups, s); if (warn.length) { upd({ warn: JSON.stringify(warn) }); this.log('warn', `Kiểm tra trước "${j.title}": ` + warn.join(' · ')); }
+      if (!dry) groups = groups.slice(0, st.sendBudget(this.acc.id, s));
+      upd({ status: 'dang', total: groups.length, startedAt: Date.now(), msg: groups.length ? '' : 'Không có nhóm nào tới hạn (cùng món cùng nhóm cách 48–72 giờ) hoặc đã đủ số nhóm hôm nay' });
+    }
+    this.cur = { runId, jobId: j.id, title: j.title, i: start, n: groups.length, dry };
+    let { ok, pending:pend, uncertain, fail } = run;
+    let streak = resume?.streak || 0;
+    const snapshot = (next, until = 0) => ({ runId, next, until, streak, brk:this._brk,
+      tasks: groups.map(g => ({ jobId:j.id, updatedAt:j.updatedAt, gid:g.gid })) });
+    const stopped = () => !!this.postingIssue(st.job(j.id), options);
+    if (resume?.until) await this.waitGap(resume.until, start, groups.length, j.title, stopped, snapshot);
     let halted = '';
-    if (groups.length) { try { await this.launch(); } catch (e) { return upd({ status: 'loi', msg: e.message, endedAt: Date.now() }); } }
-    for (let i = 0; i < groups.length; i++) {
+    let launched = false;
+    for (let i = start; i < groups.length; i++) {
+      if (this.eng.updating) await handoff.park(this, () => snapshot(i));
+      if (!launched && !stopped()) {
+        try { await this.launch(); launched = true; } catch (e) { return upd({ status: 'loi', msg: e.message, endedAt: Date.now() }); }
+      }
+      if (this.eng.updating) await handoff.park(this, () => snapshot(i));
       const current = st.job(j.id);
       halted = this.postingIssue(current, options);
       if (halted) break;
       if (current.updatedAt !== j.updatedAt) { halted = 'Cấu hình món vừa đổi, em kiểm tra lại trước khi đăng'; break; }
-      const g = groups[i]; this.cur.i = i + 1; this.cur.group = g.name || g.gid;
+      const g = resume ? (dry ? st.groupsOf(current).find(g => g.gid === groups[i].gid)
+        : st.dueGroups(current, this.acc.id, st.settings(), Date.now(), null, groups[i].gid)[0]) : groups[i];
+      if (!g || (resume && st.x.prepare('SELECT 1 FROM plog WHERE runId=? AND jobId=? AND gid=?').get(runId, j.id, g.gid))) {
+        st.log({runId,jobId:j.id,acc:this.acc.id,gid:groups[i].gid,status:'bo',msg:'Nhóm không còn đủ điều kiện hoặc lượt đã có nhật ký'});
+        upd({fail:++fail});
+        continue;
+      }
+      this.cur.i = i + 1; this.cur.group = g.name || g.gid;
       this.phase = `${dry ? 'Chạy thử' : 'Đăng'} "${j.title}" – nhóm ${i + 1}/${groups.length}: ${g.name || g.gid}`;
       let res;
       try { res = await this.postOne(current, g, options); }
@@ -1890,7 +1927,7 @@ class AccountRunner {
       upd({ ok, pending: pend, uncertain, fail });
       if (streak >= 3) { halted = 'Hỏng 3 nhóm liên tiếp, xem ảnh chụp lỗi'; break; }
       if (i < groups.length - 1 && !dry) {
-        try { await this.gapBetween(i, groups.length, `"${j.title}"`, () => !!this.postingIssue(st.job(j.id), options)); }
+        try { await this.gapBetween(i, groups.length, `"${j.title}"`, stopped, snapshot); }
         catch (e) { upd({ status: e.blocked ? 'chan' : 'loi', msg: e.message, endedAt: Date.now() }); throw e; }
       }
     }
@@ -1900,15 +1937,25 @@ class AccountRunner {
   }
 
   /* phiên tự xếp: tới giờ thì lấy các (món, nhóm) tới hạn, ưu tiên nhóm ra khách, đăng tối đa `size` nhóm */
-  async execPlan(planId) {
+  async execPlan(planId, resume) {
     const st = this.st, x = st.x, s = st.settings(), acc = this.acc.id;
-    const pl = x.prepare('SELECT * FROM pplan WHERE id = ?').get(planId); if (!pl || pl.status !== 'cho' || pl.userDel || pl.hiddenAt) return;
+    const pl = x.prepare('SELECT * FROM pplan WHERE id = ?').get(planId);
+    if (!pl || pl.acc !== acc || pl.status !== (resume ? 'dang' : 'cho') || pl.userDel || pl.hiddenAt) return;
+    const prior = resume && x.prepare("SELECT * FROM prun WHERE id=? AND acc=? AND status='dang'").get(pl.runId, acc);
+    if (resume && (!prior || prior.id !== resume.runId)) return;
     const upd = o => { const k = Object.keys(o); x.prepare(`UPDATE pplan SET ${k.map(c => c + ' = ?').join(', ')} WHERE id = ?`).run(...k.map(c => o[c]), planId); };
-    if (!s.on || this.stopFlag || this.paused()) return upd({ status: 'bo', msg: !s.on ? 'Đã tắt tự chạy' : this.stopFlag ? 'Em đã dừng lượt' : 'Tài khoản đang tạm nghỉ' });
+    if (!s.on || this.stopFlag || this.paused()) {
+      const msg = !s.on ? 'Đã tắt tự chạy' : this.stopFlag ? 'Em đã dừng lượt' : 'Tài khoản đang tạm nghỉ';
+      if (prior) x.prepare("UPDATE prun SET status='dung', msg=?, endedAt=? WHERE id=?").run(msg,Date.now(),prior.id);
+      return upd({ status: 'bo', msg });
+    }
     const left = st.sendBudget(acc, s);
     let planned = []; try { planned = JSON.parse(pl.tasks || '[]'); } catch { }
-    let tasks, skipped = 0;
-    if (planned.length) {   // v3.4: đăng đúng món → nhóm đã chốt trên lịch, kiểm lại lần cuối
+    let tasks, skipped = resume?.skipped || 0;
+    if (resume) {
+      this._brk = resume.brk;
+      tasks = resume.tasks.map(t => ({ j:{ id:t.jobId, updatedAt:t.updatedAt, kind:t.kind }, g:{gid:t.gid} }));
+    } else if (planned.length) {   // v3.4: đăng đúng món → nhóm đã chốt trên lịch, kiểm lại lần cuối
       tasks = [];
       for (const t of planned) {
         const j = st.job(t.jobId);
@@ -1920,21 +1967,36 @@ class AccountRunner {
       tasks = tasks.slice(0, Math.max(0, left));
     } else tasks = st.dueTasks(acc, s).slice(0, Math.max(0, Math.min(pl.size, left)));
     if (!tasks.length) return upd({ status: 'xong', msg: left <= 0 ? st.sendLimitReason(acc) : skipped ? `${skipped} nhóm không còn hợp lệ (món tắt / đổi list / vừa đăng)` : 'Không có nhóm nào tới hạn' });
-    if (s.shuffle) {
+    if (!resume && s.shuffle) {
       const own=shuffle(tasks.filter(t=>t.j.kind!=='kygui'));
       tasks=tasks.map(t=>t.j.kind==='kygui'?t:own.pop());
     }
-    upd({ status: 'dang', msg: skipped ? `Bỏ ${skipped} nhóm không còn hợp lệ` : '' });
-    try { await this.launch(); } catch (e) { return upd({ status: 'loi', msg: e.message }); }
-    const runId = Number(x.prepare(`INSERT INTO prun (jobId, acc, slot, kind, status, total, createdAt, startedAt) VALUES (0, ?, ?, 'tu', 'dang', ?, ?, ?)`).run(acc, 'phiên ' + hm(new Date(pl.at).getHours() * 60 + new Date(pl.at).getMinutes()), tasks.length, Date.now(), Date.now()).lastInsertRowid);
+    if (!resume) upd({ status: 'dang', msg: skipped ? `Bỏ ${skipped} nhóm không còn hợp lệ` : '' });
+    const runId = prior?.id || Number(x.prepare(`INSERT INTO prun (jobId, acc, slot, kind, status, total, createdAt, startedAt) VALUES (0, ?, ?, 'tu', 'dang', ?, ?, ?)`).run(acc, 'phiên ' + hm(new Date(pl.at).getHours() * 60 + new Date(pl.at).getMinutes()), tasks.length, Date.now(), Date.now()).lastInsertRowid);
     const ur = o => { const k = Object.keys(o); x.prepare(`UPDATE prun SET ${k.map(c => c + ' = ?').join(', ')} WHERE id = ?`).run(...k.map(c => o[c]), runId); };
     upd({ runId });
-    { const w = []; for (const jid of [...new Set(tasks.map(t => t.j.id))]) { const jj = tasks.find(t => t.j.id === jid).j; w.push(...st.preflight(jj, acc, tasks.filter(t => t.j.id === jid).map(t => t.g), s).map(m => `"${jj.title}": ${m}`)); }
+    if (!resume) { const w = []; for (const jid of [...new Set(tasks.map(t => t.j.id))]) { const jj = tasks.find(t => t.j.id === jid).j; w.push(...st.preflight(jj, acc, tasks.filter(t => t.j.id === jid).map(t => t.g), s).map(m => `"${jj.title}": ${m}`)); }
       if (w.length) { ur({ warn: JSON.stringify(w) }); this.log('warn', 'Kiểm tra trước phiên tự xếp: ' + w.join(' · ')); } }
-    this.cur = { runId, planId, title: 'Phiên tự xếp', i: 0, n: tasks.length };
-    let done = 0, ok = 0, pend = 0, uncertain = 0, fail = 0, streak = 0;
-    let halted = '';
-    for (let i = 0; i < tasks.length; i++) {
+    const start = resume?.next || 0;
+    this.cur = { runId, planId, title: 'Phiên tự xếp', i: start, n: tasks.length };
+    let done = prior ? pl.done : 0, ok = prior?.ok || 0, pend = prior?.pending || 0;
+    let uncertain = prior?.uncertain || 0, fail = prior?.fail || 0, streak = resume?.streak || 0;
+    const snapshot = (next, until = 0) => ({ runId, next, until, streak, skipped, brk:this._brk,
+      tasks: tasks.map(({j,g}) => ({ jobId:j.id, kind:j.kind, updatedAt:j.updatedAt, gid:g.gid })) });
+    const stopped = () => this.stopFlag || !st.settings().on || this.paused();
+    if (resume?.until) await this.waitGap(resume.until, start, tasks.length, 'phiên tự xếp', stopped, snapshot);
+    let halted = '', launched = false;
+    for (let i = start; i < tasks.length; i++) {
+      if (this.eng.updating) await handoff.park(this, () => snapshot(i));
+      if (!launched && !stopped()) {
+        try { await this.launch(); launched = true; }
+        catch (e) {
+          ur({ status:'loi', msg:e.message, endedAt:Date.now() });
+          return upd({ status:'loi', msg:e.message });
+        }
+      }
+      if (this.eng.updating) await handoff.park(this, () => snapshot(i));
+      if (this.paused()) { halted = 'Tài khoản đang tạm nghỉ'; break; }
       if (this.stopFlag || !st.settings().on) { halted = this.stopFlag ? 'Em đã dừng lượt' : 'Đã tắt tự chạy'; break; }
       // Tài khoản khác có thể đang gửi chậm hơn lịch. Dùng lượt hàng nhà
       // đã chốt trong cùng phiên trước khi kiểm tra lại suất ký gửi.
@@ -1947,13 +2009,23 @@ class AccountRunner {
           continue;
         }
       }
-      const { j, g } = tasks[i];
+      const { j } = tasks[i];
+      let { g } = tasks[i];
       const jj = st.job(j.id);
       const issue = st.stockIssue(jj);
       if (issue || jj.updatedAt !== j.updatedAt) {
         st.log({ runId, jobId: j.id, acc, ...g, status: 'bo', msg: issue || 'Cấu hình món vừa đổi' });
         skipped++;
         continue;
+      }
+      if (resume) {
+        const eligible = st.accFor(jj) === acc && st.dueGroups(jj, acc, st.settings(), Date.now(), null, g.gid)[0];
+        if (!eligible || x.prepare('SELECT 1 FROM plog WHERE runId=? AND jobId=? AND gid=?').get(runId, j.id, g.gid)) {
+          st.log({runId,jobId:j.id,acc,gid:g.gid,status:'bo',msg:'Nhóm không còn đủ điều kiện hoặc lượt đã có nhật ký'});
+          skipped++;
+          continue;
+        }
+        g = eligible;
       }
       this.cur.i = i + 1; this.cur.title = jj.title; this.cur.group = g.name || g.gid; this.phase = `Phiên tự xếp – "${jj.title}" → ${g.name || g.gid} (${i + 1}/${tasks.length})`;
       try {
@@ -1968,7 +2040,7 @@ class AccountRunner {
         upd({ done });
         ur({ ok, pending: pend, uncertain, fail });
         if (streak >= 3) { halted = 'Hỏng 3 nhóm liên tiếp, xem ảnh chụp lỗi'; break; }
-        if (i < tasks.length - 1) await this.gapBetween(i, tasks.length, 'phiên tự xếp', () => this.stopFlag || !st.settings().on);
+        if (i < tasks.length - 1) await this.gapBetween(i, tasks.length, 'phiên tự xếp', stopped, snapshot);
       } catch (e) {
         upd({ status: 'bo', done, msg: e.message });
         ur({ status: e.blocked ? 'chan' : 'loi', uncertain: uncertain + Number(!!e.publicationUncertain), endedAt: Date.now(), msg: e.message });
@@ -2141,7 +2213,7 @@ class AccountRunner {
     if (!check.length && !replies.length && !ups.length && !firsts.length) return;
     await this.launch(); const page = this.page;
     for (const p of firsts) {
-      if (this.stopFlag || st.commentBudget(acc, st.settings()) <= 0) break;
+      if (this.eng.updating || this.stopFlag || st.commentBudget(acc, st.settings()) <= 0) break;
       const j = st.job(p.jobId);
       const defer = () => x.prepare('UPDATE ppost SET firstAt = ? WHERE id = ? AND firstDone = 0').run(Date.now() + 5 * 60e3, p.id);
       if (st.stockIssue(j)) { defer(); continue; }
@@ -2159,7 +2231,7 @@ class AccountRunner {
     const posts = new Map();
     for (const p of [...check, ...replies, ...ups]) posts.set(p.id, p);
     for (const p of posts.values()) {
-      if (this.stopFlag) break;
+      if (this.eng.updating || this.stopFlag) break;
       this.phase = 'Xem bài: ' + (p.groupName || p.gid);
       if (!await this.openPublication(p)) {
         x.prepare("UPDATE ppost SET nextCheckAt = ? WHERE id = ? AND status = 'ok'").run(now + 30 * 60e3, p.id);
@@ -2192,13 +2264,14 @@ class AccountRunner {
       // trả lời khách tới hạn trên bài này
       for (const r of x.prepare(`SELECT id FROM pcmt WHERE postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0
         AND handled = 0 AND replied = 0 AND replyAt > 0 AND replyAt <= ?`).all(p.id, Date.now())) {
-        if (!s.replyOn || st.commentBudget(acc, st.settings()) <= 0) break;
+        if (this.eng.updating || !s.replyOn || st.commentBudget(acc, st.settings()) <= 0) break;
         const target = visible.get(r.id);
         if (!target) continue;
         const txt = st.commentText(pp, 'reply', s, price);
         if (txt) await this.sendPublicationComment(pp, 'reply', txt, price, { ...target, rowId: r.id });
       }
       // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
+      if (this.eng.updating) break;
       if (s.upOn && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now()) {
         const slot = st.dueSlot(pp.id), planned = !!x.prepare('SELECT 1 FROM pup WHERE postId = ? LIMIT 1').get(pp.id);
         const left = Math.min(planned ? st.upBudget(acc, st.settings()) : 1, st.commentBudget(acc, st.settings()));
@@ -2615,10 +2688,9 @@ class PostEngine {
     if (recover) this.recoverInterrupted();
   }
   recoverInterrupted() {
-    const x = this.store.x;
-    x.prepare(`UPDATE prun SET status = 'dung', msg = 'App tắt giữa chừng', endedAt = ? WHERE status IN ('dang', 'cho')`).run(Date.now());
-    x.prepare(`UPDATE pplan SET status = 'bo', msg = 'App tắt giữa chừng' WHERE status = 'dang'`).run();
-    x.exec("UPDATE ppost SET status = 'khong_ro' WHERE status = 'gui' OR (status = 'ok' AND COALESCE(link, '') = '')");
+    if (this._recovered) return;
+    handoff.restore(this);
+    this._recovered = true;
   }
   runner(accId) { const acc = this.store.settings().accs.find(a => a.id === accId); if (!acc) throw new Error('Không có acc ' + accId); return (this.runners[accId] ||= new AccountRunner(this, acc)); }
 
@@ -3010,6 +3082,7 @@ class PostEngine {
       }
       if (m < s.win[0] - 30) continue;
       for (const p of x.prepare(`SELECT * FROM pplan WHERE acc = ? AND day = ? AND status = 'cho' AND userDel = 0 AND hiddenAt = 0 AND at <= ?`).all(a.id, day, now.getTime())) {
+        if (this.runners[a.id]?.queue.some(q => q.kind === 'plan' && q.id === p.id)) continue;
         if (now - p.at > s.lateMin * 60e3) { x.prepare(`UPDATE pplan SET status = 'bo', msg = 'Quá giờ' WHERE id = ?`).run(p.id); continue; }
         this.runner(a.id).enqueue({ kind: 'plan', id: p.id });
       }
@@ -3283,7 +3356,7 @@ class PostEngine {
         if (entry.kind === 'plan') stopPlan.run(entry.id);
       }
       r.queue = [];
-      if (r.busy) { r.stopFlag = true; r.phase = 'Đang dừng lượt'; }
+      if (r.busy) { r.stopFlag = true; r.updatePoint?.release(); r.phase = 'Đang dừng lượt'; }
     }
   }
   activity() {
