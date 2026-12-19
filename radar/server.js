@@ -199,6 +199,7 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
+  try { await needs.close(); } catch { }
   try { await marketReader.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
   process.exit(code);
@@ -305,7 +306,11 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
+const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const routes = {
+  'GET /api/needs/summary': () => needs.run('summary'),
+  'GET /api/needs/counts': () => needs.run('counts'),
+  'POST /api/needs': body => needs.run(body.action,body),
   'GET /api/home': (_, u) => dashboard(u.searchParams),
   'POST /api/perf/active': () => ({ ok:true }),
   'POST /api/perf/report': async body=>{
@@ -868,6 +873,9 @@ const server = http.createServer(async (req, res) => {
   try {
     const logoRoute=u.pathname.startsWith('/api/post/watermark') || u.pathname==='/api/post/job/wm';
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
+    if (u.pathname.startsWith('/api/needs') && ((req.method==='POST' && !sameOrigin) ||
+        (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
+      return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
     if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
         req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
     if(req.method==='GET'&&u.pathname==='/api/post/insight-cover'){
@@ -968,6 +976,7 @@ server.on('error', async e => {
 });
 server.listen(PORT, '127.0.0.1');
 server.once('listening', () => {
+  needs.listen();
   watchExit();
   watermark.ensureLogos().catch(()=>db.log('warn','Chưa tạo được logo LC cho ảnh đăng bài'));
   require('./src/post-search').startSearch(db,meter.active);

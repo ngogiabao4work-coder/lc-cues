@@ -92,10 +92,13 @@ window.homePanel = (() => {
       <div class="hm-foot"><span>Ký gửi · ${k.orders} đơn</span><b>${money(k.amount)}</b>
       <span>Chênh lệch ${k.orders && k.orders===k.missing?'chưa rõ':money(k.gross)}${k.missing?' (thiếu giá '+k.missing+' đơn)':''}</span></div>`;
   }
-  function tasks({posting,stock,kg,tasks,systems}) {
+  function tasks({posting,stock,kg,tasks,systems,needs={}}) {
     const rows = [
       [posting.uncertain,'review','Lượt chưa rõ kết quả','circle-alert'],
       [tasks.buyers,'cust','Bình luận hỏi mua mới','message-circle'],
+      [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
+      [needs.new,'needNew','Khách khớp hàng mới','magnet'],
+      [needs.drop,'needDrop','Khách khớp giá vừa giảm','tag'],
       [tasks.review,'check','Món cần kiểm tra bán','clipboard-list'],
       [kg.unpaid,'kg','Món chưa trả tiền chủ','handshake'],
       [stock.missingPrice,'prices','Món thiếu giá bán','tag'],
@@ -208,7 +211,18 @@ window.homePanel = (() => {
       if (!response.ok) throw Error();
       const result = await response.json();
       if (loading!==request || tab!=='home') return;
+      result.needs=data?.needs;
       data = result;
+      // Tải độc lập để việc dựng danh sách lần đầu không giữ Trang chủ.
+      api('/api/needs/summary','GET',null,true).then(counts=>{
+        if(tab==='home' && data===result) { data.needs=counts; paint(); }
+      }).catch(()=>{
+        if(tab==='home' && data===result) {
+          data.needs={};
+          paint();
+          error('Chưa đọc được lịch nhắc khách. Các số liệu khác vẫn dùng được.');
+        }
+      });
       dates.elements.from.max = dates.elements.to.max = data.range.today;
       paint();
       q('#hmStamp').textContent = 'Cập nhật '+time(data.at);
@@ -271,6 +285,9 @@ window.homePanel = (() => {
       case 'check': return window.pwSaleOpen();
       case 'review': return window.poGoReview();
       case 'match': radarIntent('MATCH'); return show('radar');
+      case 'needDue': return window.needPanel.open('due');
+      case 'needNew': return window.needPanel.open('newStock');
+      case 'needDrop': return window.needPanel.open('drop');
       case 'wait': return show('post','wait','mine');
       case 'web': case 'ctl': return show(action);
       case 'invoice':
@@ -300,5 +317,6 @@ window.homePanel = (() => {
     if (document.hidden) clearTimeout(timer);
     else if (tab==='home' && !loading) refresh(true);
   });
+  window.addEventListener('needschanged',()=>{if(tab==='home')refresh();});
   return {open:()=>refresh(),close};
 })();

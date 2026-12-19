@@ -84,7 +84,8 @@ window.pricePanel = (() => {
       <input type="text" autocomplete="off" maxlength="18" spellcheck="false" aria-label="${labels[k]}${inline?'':' · '+esc(r.name)}" data-pr-key="${k}"></label>`).join('');
     const item = inline ? '' : `<div class="pr-product">${r.cover?`<img alt="" loading="lazy" src="${esc(r.cover)}">`:'<span class="pr-blank" aria-hidden="true"></span>'}
       <div><button class="pr-name" data-price-id="${esc(r.id)}" type="button">${esc(r.name)}</button>
-      <small>${esc(r.code)} · ${esc(r.type)}</small></div></div>`;
+      <small>${esc(r.code)} · ${esc(r.type)}</small>
+      <button type="button" data-nd-item="${esc(r.id)}" hidden aria-haspopup="dialog"></button></div></div>`;
     return `<div class="pr-row ${inline?'pr-inline':''}" data-pr-row="${esc(r.id)}">
       ${item}${fields}${r.kg && !inline?'<span class="mut pr-na">—</span>':''}
       ${inline?'':`<time class="mut" data-pr-time>${time(r.at)}</time>`}
@@ -142,6 +143,7 @@ window.pricePanel = (() => {
       for (const node of table.lastElementChild.children) {
         const id=node.dataset.prRow, r=rows.get(id);
         model(r);
+        window.needPanel?.count(node,id);
         const img=node.querySelector('img');
         if (img && img.getAttribute('src')!==r.cover) img.src=r.cover;
         const label=node.querySelector('time'), value=time(r.at);
@@ -152,6 +154,7 @@ window.pricePanel = (() => {
     count();
   }
   async function open() {
+    window.needPanel?.refreshCounts();
     const seq = ++loading;
     status.textContent='Đang cập nhật…';
     try {
