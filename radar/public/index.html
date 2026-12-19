@@ -573,6 +573,11 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="mut" id="ctl_backup"></div>
     <div class="mut" id="ctl_lag" style="font-size:var(--fs-sm)">Độ trễ server · đang đo</div>
     <div class="mut" id="ctl_slow" style="font-size:var(--fs-sm)"></div>
+    <div class="row" style="flex-wrap:wrap;margin:8px 0">
+      <button type="button" class="btn" id="lagCapture">Báo lag vừa xảy ra</button>
+      <span id="lagInfo" class="mut" role="status">Lưu 60 giây số đo gần nhất trên máy.</span>
+      <a id="lagDownload" download="Radar-lag.json" hidden>Tải số đo</a>
+    </div>
     <h3 style="margin-top:0">Chế độ quét</h3>
     <div class="scan-preset" id="sp_box" role="radiogroup" aria-label="Chế độ quét">
       <label class="sp-opt"><input type="radio" name="sp" value="san"><span><b>Săn khách</b><small>Chỉ vào nhóm đến hạn, nhóm nhiều bài mới đi trước, gặp 5 bài cũ là sang nhóm khác. Mục tiêu: tỉ lệ bài mới / lượt đọc cao nhất. Mọi acc vào từng nhóm, tốc độ 5.</small></span></label>
@@ -787,6 +792,7 @@ tr.rsep:hover td{background:var(--warnbg)}
         <option value="off">Đang tắt</option><option value="sold">Đã bán</option>
       </select>
     </div>
+    <small class="mut" id="po_age" hidden></small>
     <div id="po_jobs"></div>
     <p class="po-empty" id="po_empty" role="status" hidden>Không có bài phù hợp. Thử đổi tên, tài khoản hoặc trạng thái.</p>
     <div class="po-import"><label class="btn" role="button" tabindex="0" title="File 'Xuất file sao lưu' của web lc-cues">⬆ Nhập bản sao lưu<input type="file" accept=".json" style="display:none" onchange="poImportLc(this.files[0]);this.value=''"></label></div>
@@ -1430,7 +1436,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.19.0';
+const UI_VERSION = '5.20.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1453,12 +1459,47 @@ const ago = t => { const m = (Date.now() - t) / 60e3; return m < 1 ? 'vừa xong
 // v3.7.2: lỗi hiện thành thanh báo đỏ ở dưới (không bật hộp thoại chặn màn hình); cùng 1 lỗi lặp lại trong 10 giây chỉ báo 1 lần.
 // quiet = vòng tự làm mới chạy ngầm → không báo.
 let apiErrMsg = '', apiErrAt = 0;
+const pendingReads = new Map();
 async function api(url, method = 'GET', body, quiet) {
+  if (method !== 'GET') pendingReads.clear();
+  if (method !== 'GET' || !/^\/api\/(?:stats|trend|skip|prices|posts|post\/(?:state|report|calendar))(?:\?|$)/.test(url)) {
+    return requestJSON(url,method,body,quiet);
+  }
+  const key = !!quiet + ':' + url;
+  if (pendingReads.has(key)) return structuredClone(await pendingReads.get(key));
+  const work = requestJSON(url,method,body,quiet);
+  pendingReads.set(key,work);
+  try { return await work; }
+  finally { if (pendingReads.get(key) === work) pendingReads.delete(key); }
+}
+async function requestJSON(url, method, body, quiet) {
   const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({})); if (!r.ok) { const m = j.error || ('Lỗi máy chủ (' + r.status + ')');
     if (!quiet && (m !== apiErrMsg || Date.now() - apiErrAt > 10000)) flash('⚠ ' + m, 6000, true);
     apiErrMsg = m; apiErrAt = Date.now(); throw Object.assign(new Error(m),{conflict:j.conflict}); }
   return j;
+}
+// Chỉ giữ dấu vết trên dòng còn gắn vào bảng. Không thay ô đang gõ khi tải lại.
+function syncRows(parent, rows, id, signature, markup, attr) {
+  const old = new Map(Array.from(parent.children, el => [el.dataset[attr], el]));
+  const keys = new Set(rows.map(r => String(id(r))));
+  for (const [key,el] of old) if (!keys.has(key)) el.remove();
+  let next = parent.firstElementChild;
+  for (const row of rows) {
+    const key = String(id(row)), stamp = signature(row);
+    let el = old.get(key);
+    if (!el || el.renderStamp !== stamp) {
+      const template = document.createElement('template');
+      template.innerHTML = markup(row,stamp);
+      const fresh = template.content.firstElementChild;
+      fresh.renderStamp = stamp;
+      if (el === next) next = fresh;
+      if (el) el.replaceWith(fresh);
+      el = fresh;
+    }
+    if (el !== next) parent.insertBefore(el,next);
+    next = el.nextElementSibling;
+  }
 }
 function postPhase(r) {
   const text = esc(r.phase || '');
@@ -2087,7 +2128,7 @@ async function loadMkt() {
   const s = await api('/api/stats?' + new URLSearchParams({ days: $('#m_days').value, ptype: mType, region: mHcm ? 'HCM' : '' }));
   if (request !== marketRequest || tab !== 'mkt' || !marketNote.isConnected) return;
   marketNote.innerHTML = `Chỉ đếm bài <b>CẦN MUA</b> / <b>ĐANG BÁN</b>, tính cả bài em đã cho vào thùng rác (vẫn là nhu cầu thật). Đã bỏ: ${s.hidden.dealer} bài của Dealer, ${s.hidden.noise || 0} bài không thuộc thị trường gậy pool (tìm đối/kèo, cơ líp / 3C, bàn – quần áo), ${s.hidden.black} bài black list, ${s.hidden.review} bài "Cần xem lại", bài của LC Cues và bài không liên quan. ${s.noBrand} bài không ghi hãng chỉ được đếm ở tổng. <b>% cần mua</b> là tỷ trọng bài tìm mua trong dữ liệu Radar.`;
-  loadTrend().catch(() => { $('#d_note').textContent = 'Chưa tải được xu hướng. Đổi bộ lọc hoặc mở lại mục Thị trường để thử lại.'; });
+  loadTrend(request).catch(() => { if (request === marketRequest && tab === 'mkt') $('#d_note').textContent = 'Chưa tải được xu hướng. Đổi bộ lọc hoặc mở lại mục Thị trường để thử lại.'; });
   market2.load();
   lastTree = s.tree; drawTree();
   const words = $('#m_new');
@@ -2110,9 +2151,11 @@ function spark(arr) {
 const { formatPrice } = saleInput;
 const mktRow = m => `<tr><td class="nm"><b>${esc(m.model)}</b><span>${esc(m.brand)}</span></td><td class="num big">${m.MUA}<div class="mut" style="font-size:var(--fs-xs)">người tìm</div></td><td class="num">${m.BAN}<div class="mut" style="font-size:var(--fs-xs)">bài bán</div></td>
   <td class="num">${m.priceBan ? formatPrice(m.priceBan) : '–'}<div class="mut" style="font-size:var(--fs-xs)">giá rao</div></td>${m.stock && m.stock.length ? `<td><span class="tag" title="${esc(m.stock.join(' · '))}">kho ${m.stock.length}</span></td>` : '<td></td>'}</tr>`;
-async function loadTrend() {
+async function loadTrend(request) {
   const dDays = Math.max(1, Math.min(45, Number($('#m_days').value) || 30));
-  const t = lastTrend = await api('/api/trend?' + new URLSearchParams({ days: dDays, region: mHcm ? 'HCM' : '', ptype: mType }));
+  const t = await api('/api/trend?' + new URLSearchParams({ days: dDays, region: mHcm ? 'HCM' : '', ptype: mType }));
+  if (request !== marketRequest || tab !== 'mkt') return;
+  lastTrend = t;
   const k = t.kpi, p = t.prev, ok = t.prevComplete;
   $('#d_note').textContent = ok ? `So với ${dDays} ngày trước đó` : `App mới có dữ liệu ${t.dataDays} ngày – chưa đủ để so với kỳ trước (cần ${dDays * 2} ngày).`;
   $('#d_kpi').innerHTML = kstat(k.MUA, 'bài cần mua', delta(k.MUA, p.MUA, ok)) + kstat(k.BAN, 'bài đang bán', delta(k.BAN, p.BAN, ok))
@@ -2247,8 +2290,12 @@ async function grpRemoveBelow() {
 
 // ===== TOOLS: HÀNG KHÔNG BÁN (v2.5: đọc kỹ nội dung) =====
 let skData = null, skF = 'all', skHF = ''; const skOn = new Map(); const skCat = new Set(); let skDirty = false, skPrevT = 0;
+let toolsRequest = 0;
 async function loadTools() {
-  const d = skData = await api('/api/skip'); skOn.clear(); skCat.clear(); skDirty = false;
+  const seq = ++toolsRequest, edit = skPrevT;
+  const d = await api('/api/skip');
+  if (seq !== toolsRequest || tab !== 'tools' || edit !== skPrevT) return;
+  skData = d; skOn.clear(); skCat.clear(); skDirty = false;
   for (const x of d.list) skOn.set(x.brand + '|' + (x.model || ''), x);
   for (const c of d.cats || []) skCat.add(c);
   $('#sk_bud').checked = d.budgetOn; $('#sk_max').value = String(d.budgetMax || 1500000);
@@ -2550,6 +2597,12 @@ async function readPost() {
   $('#po_conf').innerHTML = false && PO.conflicts.length ? `<div class="alert on" style="flex-direction:column;align-items:flex-start;gap:var(--s1)"><span>⚠️ Giờ em chọn bị chồng trong cùng acc (bài sau phải chờ bài trước):</span>${[...new Set(PO.conflicts.map(c => `${DAYN[c.day]} · ${accName(c.acc)}: ${c.msg}`))].map(x => `<span style="font-weight:500">• ${esc(x)}</span>`).join('')}</div>` : '';
   poBuyerBadges();
   postRenderedVersion = next.v;
+  updateJobsAge();
+}
+function updateJobsAge() {
+  const age = $('#po_age'), at = PO?.calculatedAt;
+  age.hidden = !at || Date.now()-at < 60000;
+  if (!age.hidden) age.textContent = 'Danh sách tính lúc ' + new Date(at).toLocaleTimeString('vi-VN');
 }
 function poBuyerBadges(nb = PO.newBuyers, busy = PO.accs.some(a => a.busy)) {
   if (!(tab === 'post' && poSub === 'cal')) $('#nav button[data-t="post"]').classList.toggle('pc-live', busy);
@@ -2688,10 +2741,16 @@ function poJobsDraw() {
   if (poJobAcc && !PO.settings.accs.some(a => a.id === poJobAcc)) poJobAcc = '';
   const tabs = [{ id: '', name: 'Tất cả' }, ...PO.settings.accs].map(a => { const list = PO.jobs.filter(j => !a.id || j.acc === a.id), on = list.filter(j => j.active && live(j)).length;
     return `<button type="button" class="${poJobAcc === a.id ? 'on' : ''}" data-keep-text aria-pressed="${poJobAcc === a.id}" onclick="poJobTab('${a.id}')" title="${on} món đang bật / ${list.length} món">${esc(a.name)} <span class="mut" style="font-size:var(--fs-sm)">${on}/${list.length}</span></button>`; }).join('');
-  $('#po_jobTabs').innerHTML = tabs;
+  const strip = $('#po_jobTabs');
+  if (!strip.childElementCount || strip.renderStamp !== tabs) {
+    strip.innerHTML = tabs;
+    strip.renderStamp = tabs;
+  }
   const shown = PO.jobs.filter(j => !poJobAcc || j.acc === poJobAcc);
   if (!shown.length) { $('#po_jobs').innerHTML = '<p class="mut">Tài khoản này chưa có bài đăng.</p>'; postLayout.filterJobs(); return; }
-  $('#po_jobs').innerHTML = `<table><thead><tr><th>Bật</th><th>Món</th><th>Tài khoản</th><th>Nhóm</th><th>Lịch</th><th>Kết quả</th><th>Thao tác</th></tr></thead><tbody>${shown.map(j => { const sold = j.status === 'daban' || j.saleOrderId;
+  const box = $('#po_jobs');
+  if (!box.querySelector('tbody')) box.innerHTML = `<table><thead><tr><th>Bật</th><th>Món</th><th>Tài khoản</th><th>Nhóm</th><th>Lịch</th><th>Kết quả</th><th>Thao tác</th></tr></thead><tbody></tbody></table>`;
+  syncRows(box.querySelector('tbody'),shown,j=>j.id,j => { const sold = j.status === 'daban' || j.saleOrderId;
     const capDots = PO.settings.accs.map(a => { const c = j.caps[a.id]; const has = c.spins > 1 || (j.captions[a.id] || '').trim(); return `<span title="${esc(a.name)}: ${has ? c.spins.toLocaleString('vi') + ' bản' + (c.issues.length ? ' · ' + c.issues.join('; ') : '') : 'chưa có caption'}" style="display:inline-block;width:9px;height:9px;border-radius:var(--r-circle);margin-right:var(--s-3px);background:${!has ? 'var(--line)' : c.issues.length ? 'var(--warn)' : 'var(--mua)'}"></span>`; }).join('');
     const nx = poNext(j);
     return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}"><td><input type="checkbox" title="Bật/tắt" aria-label="Bật đăng ${esc(j.title)}" ${j.active ? 'checked' : ''} ${sold ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
@@ -2709,7 +2768,7 @@ function poJobsDraw() {
         <button class="btn" title="Chạy thử 1 nhóm bằng acc chính: mở khung, gõ chữ, gắn ảnh, KHÔNG bấm Đăng" data-task="poNow:${j.id},true" onclick="ButtonUI.run(this, () => poNow(${j.id},true))">Chạy thử 1 nhóm</button> <button class="btn ok" title="Đăng ngay các nhóm tới hạn" data-task="poNow:${j.id},false" onclick="ButtonUI.run(this, () => poNow(${j.id},false))" ${sold || j.manualIssue || !j.due ? 'disabled' : ''}>Đăng ngay</button>
         <button class="btn" title="Sao chép" data-task="poCopy:${j.id}" onclick="ButtonUI.run(this, () => poCopy(${j.id}))">Sao chép</button> <button class="btn del" title="Xoá" data-task="poDel:${j.id}" onclick="ButtonUI.run(this, () => poDel(${j.id}))">Xoá bài</button>
       </div>
-    </div></td></tr>`; }).join('')}</tbody></table>`;
+    </div></td></tr>`; }, (_,html)=>html, 'jobRow');
   postLayout.filterJobs();
 }
 async function poActive(id, on) { await api('/api/post/job/active', 'POST', { id, on }); loadPost(); }
@@ -2822,7 +2881,7 @@ function poCmtPrev() {
   }
   $('#pe_cmtState').textContent = custom ? '· đang dùng câu riêng' : '· đang dùng mẫu chung';
 }
-function poEdClose() { postLogo.close(); $('#po_ed').style.display = 'none'; poEd = null; poResetCaptionNote(); poResetPhotoPicker(); postLayout.edit(false); }
+function poEdClose() { clearTimeout(_pvT); postLogo.close(); $('#po_ed').style.display = 'none'; poEd = null; poResetCaptionNote(); poResetPhotoPicker(); postLayout.edit(false); }
 function poItemPick() { poPricePanel(); setTimeout(() => window.poCmtPrev && poEd && poCmtPrev());
   poResetCaptionNote(); poResetPhotoPicker();
   const itemId = $('#pe_item').value;
@@ -2928,7 +2987,7 @@ function poCapTab(acc) {
 let _pvT = 0;
 function poCapInput() { fbFrame.edit(poCapAcc); poEd.captions[poCapAcc] = $('#pe_cap').value; clearTimeout(_pvT); _pvT = setTimeout(() => poPrev(true), 300);
   const b = $$('#pe_capTabs button').find(x => x.classList.contains('on')); if (b) b.textContent = b.textContent.replace(/^[●○]/, $('#pe_cap').value.trim() ? '●' : '○'); }
-async function poPrev() { const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { captionPrices.inspect(); $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
+async function poPrev() { if (!poEd) return; const editor = poEd, acc = poCapAcc; const c = $('#pe_cap').value; if (!c.trim()) { captionPrices.inspect(); $('#pe_prev').innerHTML = '<div class="mut" style="font-size:var(--fs-sm)">Chưa có caption cho acc này. Acc này chỉ đăng món này khi có caption.</div>'; $('#pe_cnt').textContent = ''; $('#pe_ban').innerHTML = ''; return; }
   const r = await api('/api/post/preview', 'POST', { extraPrices:captionPrices.get(),ignoredPrices:editor.ignoredPrices,caption: CaptionCondition.forPost(acc, c), itemId: $('#pe_item') ? $('#pe_item').value : '', ...(editor.kind === 'kygui' ? { kind: 'kygui', price: editor.price || 0 } : {}) },true).catch(e=>({spins:0,issues:[e.message],samples:[]}));
   if (editor !== poEd || acc !== poCapAcc || c !== $('#pe_cap').value) return;
   captionPrices.inspect(r.conversion);
@@ -3294,6 +3353,7 @@ async function refreshPostBadges(partial) {
   } finally { badgesLoading = false; }
 }
 setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
+  if (!document.hidden && tab === 'post' && poSub === 'jobs') updateJobsAge();
   if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : 60000)) refreshPostBadges(false).catch(() => {}); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   if (!poEd && !typing && !poCfgTouched && !$('#po_jobs .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
@@ -3522,6 +3582,7 @@ document.addEventListener('keydown', e => {
   </form>
 </dialog>
 <script src="/post-recovery.js"></script>
+<script src="/lag.js"></script>
 <script src="/app-exit.js"></script>
 <script src="/navigation.js"></script>
 </body>

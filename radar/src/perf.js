@@ -10,16 +10,16 @@ const pairs = new Map([
 class ViewRevisions {
   constructor(x) {
     this.seq = Date.now() * 1000;
-    this.postsVer = this.planVer = this.waitVer = this.scoreVer = this.captionVer = this.skipVer = this.seq;
+    this.marketVer = this.scanVer = this.postsVer = this.planVer = this.waitVer = this.scoreVer = this.captionVer = this.skipVer = this.seq;
     this.views = new Map();
     this.stats = new Map();
     x.function('lcr_view_changed', { varargs: true }, (...keys) => {
       for (const key of keys) this[key] = ++this.seq;
-      if (keys.includes('postsVer')) this.stats.clear();
+      if (keys.includes('marketVer')) this.stats.clear();
       return null;
     });
     const tables = {
-      posts: ['postsVer'], authors: ['postsVer'],
+      posts: ['postsVer'], authors: ['postsVer'], accstats: ['scanVer'],
       pplan: ['planVer'], prun: ['planVer'], ppost: ['planVer','waitVer'], pjob: ['postsVer','planVer','waitVer','captionVer'],
       pact: ['planVer'], pcmt: ['planVer'], plog: ['planVer'], pgstate: ['planVer'],
       plist: ['planVer'], plist_groups: ['planVer'], groups: ['planVer','scoreVer'], groupscores: ['planVer','scoreVer'], groupstats: ['scoreVer'],
@@ -30,11 +30,18 @@ class ViewRevisions {
       for (const op of ['INSERT','UPDATE','DELETE']) {
         const row = op === 'DELETE' ? 'OLD' : 'NEW';
         let conditions = [];
-        let change = "SELECT lcr_view_changed(" + keys.map(k => "'" + k + "'").join(',') + ");";
+        const tags = keys.includes('postsVer') && table !== 'posts' ? [...keys,'marketVer'] : keys;
+        let change = "SELECT lcr_view_changed(" + tags.map(k => "'" + k + "'").join(',') + ");";
         if (table === 'items' && op === 'UPDATE') {
           conditions.push(['id','name','status','price','priceUp','url','keys','keysMine'].map(k => 'OLD.' + k + ' IS NOT NEW.' + k).join(' OR '));
         }
         if (table === 'posts') {
+          // Lượt nhìn thấy lại vẫn cập nhật Radar. Chỉ tính lại thống kê nếu dữ liệu khác đổi.
+          const relevant = op !== 'UPDATE' ? '1' : x.prepare('PRAGMA table_info(posts)').all()
+            .filter(c => !['seen','groupsSeen'].includes(c.name))
+            .map(c => { const col = '"' + c.name.replaceAll('"','""') + '"'; return 'OLD.'+col+' IS NOT NEW.'+col; })
+            .join(' OR ');
+          change += "SELECT lcr_view_changed('marketVer') WHERE " + relevant + ";";
           // Điểm top 3 tác giả phụ thuộc cả bài mua / bán, nhưng không phụ thuộc mọi lần sửa bài.
           const eligible = ref => ref+".dupOf IS NULL AND "+ref+".intent IN ('MUA','BAN') AND "+ref+".groupId != ''";
           const affected = op === 'UPDATE'
@@ -47,7 +54,7 @@ class ViewRevisions {
           if (op === 'UPDATE') conditions.push('OLD.v IS NOT NEW.v');
           change = "SELECT lcr_view_changed('skipVer') WHERE " + row + ".k GLOB 'skip*';" +
             "SELECT lcr_view_changed('scoreVer') WHERE " + row + ".k GLOB 'score*' OR " + row + ".k='lastScoreAt';" +
-            "SELECT lcr_view_changed('postsVer') WHERE " + row + ".k IN ('dealerMin','dealerDays','mktMinBan','mktResetAt','taxonomy');" +
+            "SELECT lcr_view_changed('postsVer','marketVer') WHERE " + row + ".k IN ('dealerMin','dealerDays','mktMinBan','mktResetAt','taxonomy');" +
             "SELECT lcr_view_changed('planVer','waitVer','captionVer') WHERE " + row + ".k GLOB 'post*' OR " + row + ".k IN ('browserChannel','driveRoot');" +
             "SELECT lcr_view_changed('waitVer') WHERE " + row + ".k IN ('driveScanAt','driveScanErr');";
         }
@@ -103,10 +110,13 @@ class ViewRevisions {
   }
   market(key, read) {
     const row = this.stats.get(key);
-    if (row && row.rev === this.postsVer && row.until > Date.now()) return row.data;
+    if (row && row.rev === this.marketVer && row.until > Date.now()) return row.data;
     const data = read();
     this.stats.delete(key);
-    this.stats.set(key, { rev: this.postsVer, until: Date.now() + MINUTE, data });
+    this.stats.set(key, { rev: this.marketVer, until: Date.now() + MINUTE, data });
+    if (data instanceof Promise) data.catch(() => {
+      if (this.stats.get(key)?.data === data) this.stats.delete(key);
+    });
     if (this.stats.size > 40) this.stats.delete(this.stats.keys().next().value);
     return data;
   }
@@ -123,15 +133,18 @@ function recordDelay(probe, target = createHistogram()) {
 }
 
 // Giữ nguyên trả về đồng bộ / Promise và lỗi của công việc được đo.
-function jobTiming(log, now = () => performance.now()) {
+function jobTiming(log, now = () => performance.now(), meter) {
   const jobs = new Map(), windowMs = 30 * MINUTE;
   function trim(job, time) {
     while (job.samples.length && job.samples[0].at <= time - windowMs) job.samples.shift();
   }
   function timed(name, fn) {
+    const done = meter?.begin?.(name);
     const start = now();
     const finish = () => {
+      done?.();
       const at = now(), elapsed = at - start;
+      if (elapsed>=5) meter?.job(name,elapsed);
       if (elapsed <= 200) return;
       if (!jobs.has(name)) jobs.set(name, { samples: [], warned: -Infinity });
       const job = jobs.get(name), ms = Math.round(elapsed);
@@ -161,7 +174,7 @@ function jobTiming(log, now = () => performance.now()) {
 }
 function timedJob(db, name, fn) { return db?.timed ? db.timed(name,fn) : fn(); }
 
-function serverTiming(log) {
+function serverTiming(log, meter) {
   const probe = monitorEventLoopDelay({ resolution: 20 });
   probe.enable();
   const history = [], slow = new Map();
@@ -174,7 +187,7 @@ function serverTiming(log) {
   }, 10000);
   timer.unref();
   return {
-    ...jobTiming(log),
+    ...jobTiming(log, undefined, meter),
     status() {
       const now = performance.now(), total = createHistogram();
       for (const { now: end, bucket } of history) if (end > now - RANGE) total.add(bucket);
@@ -184,12 +197,19 @@ function serverTiming(log) {
     },
     route(key, start) {
       const now = performance.now(), elapsed = now - start;
+      meter?.api(key,elapsed);
       if (elapsed <= 200 || (slow.has(key) && now - slow.get(key) < 10 * MINUTE)) return;
       slow.set(key, now);
       log('warn', 'Chậm: ' + key + ' ' + Math.round(elapsed) + ' ms');
     },
-    close() { clearInterval(timer); probe.disable(); }
+    close() { clearInterval(timer); probe.disable(); meter?.close(); }
   };
 }
 
-module.exports = { ViewRevisions, serverTiming, jobTiming, timedJob };
+// Chỉ dùng cho công việc bảo trì. Không chờ người dùng ngừng thao tác vô hạn.
+function whenQuiet(active, run, remaining = 8000, later = setTimeout) {
+  if (remaining <= 0 || !active()) return run();
+  const delay = Math.min(400,remaining);
+  later(() => whenQuiet(active,run,remaining-delay,later),delay).unref?.();
+}
+module.exports = { ViewRevisions, serverTiming, jobTiming, timedJob, whenQuiet };

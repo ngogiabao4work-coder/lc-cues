@@ -398,7 +398,7 @@ class PostStore {
         WHERE status IN ('ok','cho_duyet','khong_ro') GROUP BY acc, gid`),
       gstate: new Map(this.statement('planGstate', 'SELECT * FROM pgstate WHERE until > ?').all(now).map(r => [r.acc + '|' + r.gid,r])),
       unresolved: new Set(), groups: new Map(), eligibility: new Map(), stock: new Map(), countToday: new Map(),
-      items: new Map(this.statement('planItems', 'SELECT id, status FROM items').all().map(r => [r.id,r]))
+      items: new Map(this.statement('planItems', 'SELECT id, status, price, priceUp FROM items').all().map(r => [r.id,r]))
     };
     for (const r of this.statement('planUnresolved', `SELECT gid, jobId, itemId FROM ppost WHERE postedAt > ?
       AND (status IN ('gui','cho_duyet','khong_ro') OR (status = 'ok' AND COALESCE(link,'') = ''))`).all(now - 7 * DAY)) {
@@ -637,7 +637,10 @@ class PostStore {
       return id;
     }catch(e){this.x.exec('ROLLBACK TO saveJob; RELEASE saveJob');throw e;}
   }
-  priceContext(j) { return JP.context(this.x,j); }
+  priceContext(j) {
+    const item = j.kind !== 'kygui' && this._planCtx?.items.get(j.itemId);
+    return JP.context(this.x,j,item);
+  }
   saveJobData(b) {
     if (b.kind === 'kygui' && b.id && (b.price != null || b.priceUp != null)) throw Error('Lưu giá ký gửi trong khung Giá');
     const now = Date.now(), J = v => JSON.stringify(v || []);
@@ -916,12 +919,15 @@ class PostStore {
     if (!j) return 0;
     if (j.kind === 'kygui') return PriceSync.validPrice(j.price);
     if (!j.itemId) return 0;
-    return PriceSync.validPrice(this.statement('itemPrice', 'SELECT price FROM items WHERE id = ?').get(j.itemId)?.price);
+    const row = this._planCtx ? this._planCtx.items.get(j.itemId)
+      : this.statement('itemPrice', 'SELECT price FROM items WHERE id = ?').get(j.itemId);
+    return PriceSync.validPrice(row?.price);
   }
   rawUpPrice(j) {
     if (!j) return 0;
     const price = j.kind === 'kygui' ? j.priceUp : j.itemId &&
-      this.statement('itemPriceUp','SELECT priceUp FROM items WHERE id=?').get(j.itemId)?.priceUp;
+      (this._planCtx ? this._planCtx.items.get(j.itemId)
+        : this.statement('itemPriceUp','SELECT priceUp FROM items WHERE id=?').get(j.itemId))?.priceUp;
     return PriceSync.validPrice(price) || this.rawPrice(j);
   }
   upSnapshot(j) { return { dang:this.rawPrice(j), up:this.rawUpPrice(j) }; }
