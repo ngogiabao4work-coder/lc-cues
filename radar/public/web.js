@@ -463,7 +463,11 @@ window.webPanel = (() => {
       if (f.dataset.form==='invoice') await exportBill(f);
     });
   });
-  return {open() {
+  return {selectInvoices() {
+    if (dirty || busy) return false;
+    page = 3;
+    return true;
+  }, open() {
     if (dirty || busy) return;
     editing='';
     if(!state.config) root.innerHTML='<div class="card" role="status">Đang mở quản trị website…</div>';

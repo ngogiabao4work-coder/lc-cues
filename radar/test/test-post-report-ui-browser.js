@@ -98,6 +98,9 @@ for (const width of [1280, 390]) {
     assert.equal(await page.locator('#po_reportLive').innerText(), '3');
     assert.equal(await page.locator('#po_reportPending').innerText(), '2');
     assert.match(await page.locator('#po_reportMeta').innerText(), /4 bài từng lên/);
+    // Danh sách nằm trong mục thu gọn. Mở trước khi kiểm tra phần chữ và kích thước.
+    const list = page.locator('#po_reportList');
+    if (!await list.evaluate(el => el.open)) await list.locator(':scope > summary').click();
     assert.equal(await matching.innerText(), '40 lượt');
     assert.equal((await ids()).length, 30);
     const layout = await page.locator('#po_reportReview').evaluate(button => {

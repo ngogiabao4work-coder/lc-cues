@@ -1,0 +1,125 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const os = require('node:os'), path = require('node:path'), fs = require('node:fs');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(),'lc-home-'));
+process.env.LCR_DATA_DIR=dir;
+process.env.LCR_TEST='1';
+const {DB} = require('../src/db');
+const {PostStore,dayKey} = require('../src/poster');
+const {SalesStore} = require('../src/sales');
+const {Consign} = require('../src/consign');
+const {createDashboard,period} = require('../src/dashboard');
+const {seed} = require('./dashboard-fixture');
+const now = new Date(2026,11,19,10,0).getTime();
+const params = s => new URLSearchParams(s);
+test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+
+function fixture(t,withData=true) {
+  const db = new DB(':memory:');
+  t.after(()=>db.db.close());
+  const poster={store:new PostStore(db), activity:()=>({active:2,queued:1})};
+  new (require('../src/drive').DriveLink)(db);
+  new SalesStore(db,{});
+  new Consign({poster});
+  db.db.exec(`CREATE TABLE web_settings(k TEXT PRIMARY KEY, v TEXT);
+    INSERT INTO web_settings VALUES('published','{"at":123,"hash":"PRIVATE_HASH"}')`);
+  if(withData) seed(db,now);
+  const inventory = {status:()=>({drive:{configured:true,error:'PRIVATE_PATH'},notion:{configured:true,customerUrl:'PRIVATE_URL',backlog:3}})};
+  const read = createDashboard({db,poster,inventory,scanner:{status:{running:true}},saleCheck:{count:()=>4},newBuyerCount:()=>3});
+  return {sql:db.db, home:(p='',at=now)=>read(params(p),at)};
+}
+
+test('Ngày trên máy, kỳ so sánh cùng độ dài, đầu năm và năm nhuận',()=>{
+  const first = new Date(2024,0,1,0,0).getTime();
+  assert.deepEqual(period(params('period=month'),first),{today:'2024-01-01',from:'2024-01-01',to:'2024-01-01',
+    days:1,prevFrom:'2023-12-31',prevTo:'2023-12-31',chartFrom:'2023-12-26'});
+  const feb = period(params('period=lastMonth'),new Date(2024,2,20).getTime());
+  assert.equal(feb.days,29);
+  assert.equal(feb.to,'2024-02-29');
+  assert.equal(period(params('period=days30'),now).days,30);
+  assert.equal(period(params('period=week'),now).from,'2026-12-13');
+  for(const input of ['period=invalid','period=custom','period=custom&from=2026-02-29&to=2026-03-01',
+    'period=custom&from=2025-01-01&to=2026-11-30','period=custom&from=2026-12-18&to=2026-12-17',
+    'period=custom&from=2026-12-19&to=2026-12-20']) assert.throws(()=>period(params(input),now),{http:400});
+});
+test('Không nhân đôi đơn hoặc cộng đơn hủy. Ngày bán ưu tiên hơn thời điểm nhập',t=>{
+  const {home,sql} = fixture(t);
+  const d = home();
+  assert.deepEqual(d.current,{amount:8700000,orders:2,cost:6900000,gross:1800000,priced:2,missing:0,unpriced:0});
+  assert.equal(d.previous.amount,3500000);
+  assert.equal(d.series.length,7);
+  assert.equal(d.series.at(-1).orders,2);
+  assert.equal(home('period=week').current.orders,8);
+  assert.equal(d.stock.available,19);
+  assert.equal(d.stock.missingPrice,2);
+  assert.equal(d.stock.capital,46500000);
+  sql.exec("DELETE FROM item_sold_local WHERE itemId='2'");
+  assert.equal(home().current.orders,3);
+  assert.equal(home('period=yesterday').current.orders,0);
+});
+test('Loại thư mục Đã Bán, giữ vốn món cọc và tách số có thể bán',t=>{
+  const {sql,home} = fixture(t);
+  sql.exec("INSERT INTO itemdir(itemId,dir) VALUES('k1','ban'); INSERT INTO drivedirs(dir,place) VALUES('ban','ban'); UPDATE sales_lead SET itemId='k3',stage='deposit' WHERE id=9");
+  const stock=home().stock;
+  assert.equal(stock.available,18);
+  assert.equal(stock.held,1);
+  assert.equal(stock.capital,44000000);
+  assert.equal(stock.missingPrice,1);
+});
+test('Giữ đơn cũ, loại khoản thiếu vốn khỏi lãi, ghi nhận lỗ và liệt kê đúng chi tiết',t=>{
+  const {sql,home} = fixture(t);
+  sql.prepare('INSERT INTO item_sold_local(itemId,soldAt,saleDate,price) VALUES(?,?,?,?)').run('legacy',now,dayKey(now),700000);
+  sql.exec("UPDATE items SET cost=5600000 WHERE id='1'");
+  const d=home();
+  assert.equal(d.current.gross,700000);
+  assert.equal(d.current.missing,1);
+  assert.equal(d.current.amount,9400000);
+  assert.equal(home('detail=1').rows.length,3);
+  assert.equal(home('detail=1&page=1').rows.length,0);
+  sql.exec("UPDATE items SET cost=NULL WHERE id='8'");
+  assert.equal(home().current.gross,-200000);
+  assert.equal(home().current.missing,2);
+});
+test('Tách doanh số ký gửi, khoản còn phải trả và chênh lệch theo ngày',t=>{
+  const {sql,home} = fixture(t);
+  assert.deepEqual({...home().consign},{orders:1,amount:3600000,gross:400000,missing:0});
+  assert.deepEqual({...home('period=yesterday').kg},{available:1,unpaid:1,owed:3200000,unknown:0});
+  assert.equal(home('period=week').consign.gross,650000);
+  sql.exec("UPDATE kg_item SET due=NULL WHERE dir='a'");
+  assert.equal(home().kg.unknown,1);
+  assert.equal(home().consign.missing,1);
+  assert.equal(home().consign.gross,0);
+});
+test('Vận hành đếm theo ngày hiện tại và pact, loại lượt up và ngày khác',t=>{
+  const {sql,home} = fixture(t);
+  const tomorrow = new Date(2026,11,20).getTime();
+  sql.prepare("INSERT INTO pact(acc,kind,t) VALUES('A','up',?),('A','post',?),('A','post',?)").run(now,tomorrow,tomorrow-1);
+  const d = home('period=yesterday');
+  assert.equal(d.posting.sent,33);
+  assert.equal(d.posting.accounts[0].target,24);
+  assert.equal(d.posting.accounts[0].sent,19);
+  assert.equal(d.posting.activity.queued,1);
+  assert.equal(d.posting.live,29);
+  assert.equal(d.posting.pending,2);
+  assert.equal(d.posting.uncertain,1);
+  assert.equal(d.systems.published,123);
+  assert.equal(d.systems.drive.error,true);
+  assert.equal(home('',tomorrow).posting.sent,1);
+});
+test('Chỉ đọc dữ liệu tổng hợp, loại tên khách, link, ghi chú, đường dẫn và cấu hình',t=>{
+  const {sql,home} = fixture(t);
+  sql.exec('PRAGMA query_only=ON');
+  for(const query of ['','detail=1','period=month','period=custom&from=2026-11-01&to=2026-12-01'])
+    assert.doesNotMatch(JSON.stringify(home(query)),/PRIVATE_/);
+});
+test('Kho trống và lịch sử xuất bản lỗi không chặn Trang chủ',t=>{
+  const {sql,home}=fixture(t,false);
+  sql.exec("UPDATE web_settings SET v='?'");
+  const d=home();
+  assert.equal(d.systems.published,0);
+  assert.equal(d.current.orders,0);
+  assert.equal(d.stock.capital,0);
+  assert.equal(d.kg.owed,0);
+  assert.equal(d.series.every(r=>r.amount===0),true);
+});

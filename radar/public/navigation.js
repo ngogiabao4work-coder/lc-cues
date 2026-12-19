@@ -4,7 +4,7 @@
 const navigation = (() => {
   const menu = $('#nav');
   const links = $$('#nav button[data-t]');
-  const shortcuts = $$('#nav > button[data-t]').slice(0, 8);
+  const shortcuts = $$('#nav > button[data-t]').filter(b => b.dataset.t !== 'home').slice(0, 8);
   const postButtons = $$('#po_sub button[data-p]');
   const scrolls = new Map();
   function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -50,6 +50,7 @@ const navigation = (() => {
     const entering = !current || tab !== next;
     if (current) scrolls.set(current, window.scrollY);
     current = hash;
+    if (tab === 'home' && next !== 'home') window.homePanel.close();
     tab = next;
     save('lcr_tab', tab);
     for (const b of links) {
@@ -72,7 +73,7 @@ const navigation = (() => {
       }
       renderPostTab(lastPost);
     } else {
-      ({ web: window.webPanel.open, radar: loadRadar, cmt: loadCmt, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
+      ({ home: window.homePanel.open, web: window.webPanel.open, radar: loadRadar, cmt: loadCmt, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: tick })[tab]();
     }
     window.scrollTo({top: scrolls.get(hash) || 0, behavior: 'instant'});
@@ -83,7 +84,7 @@ const navigation = (() => {
     if (current && current === location.hash) return; // popstate và hashchange có thể cùng chạy
     const [name, sub, side] = location.hash.slice(1).split('/');
     // Liên kết cũ #post vẫn dùng tab con đã nhớ trên máy.
-    go(name || read('lcr_tab'), sub, sub === 'wait' ? side || 'mine' : undefined, true);
+    go(name || 'home', sub, sub === 'wait' ? side || 'mine' : undefined, true);
   }
 
   menu.setAttribute('aria-label', 'Điều hướng chính');
