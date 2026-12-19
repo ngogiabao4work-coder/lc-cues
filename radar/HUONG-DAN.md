@@ -6,6 +6,13 @@
 - Doanh số tính theo đơn đã ghi trong Radar, bỏ đơn hủy. Lãi gộp tạm tính dùng giá vốn hiện có, chỉ cộng đơn đủ giá bán và vốn. Hàng ký gửi tính riêng. Vốn tồn, tiền còn phải trả chủ và việc cần làm luôn theo hiện tại.
 - Chọn **Tùy chỉnh** để ẩn hoặc đổi thứ tự các mục trên trình duyệt này. **Alt+1** vẫn mở Radar và **Alt+3** mở Đăng bài.
 
+## v5.20.0 – Giảm khựng khi dùng Radar
+
+- Nếu vừa bị khựng, mở **Điều khiển → Báo lag vừa xảy ra** trong vòng một phút. Radar lưu số đo gần nhất tại `data/lag-last.json`. Bấm **Tải số đo** để giữ một bản riêng trước lần báo tiếp theo.
+- Báo cáo chỉ giữ thời điểm, loại thao tác, tên chức năng và số đo. Nội dung gõ, ảnh và tham số đường dẫn không được ghi vào báo cáo. Tệp nằm trên máy, em tự chọn có chia sẻ hay không.
+- Bảng Giá giữ ô đang sửa khi làm mới. Đăng bài cập nhật tiến độ riêng. Thị trường và Tools dùng chung một luồng đọc khi cần tính lại. Lần đầu có thể lâu hơn và tốn thêm RAM. Luồng này nghỉ sau 45 giây không cần tính thêm.
+- Nếu gặp lỗi với luồng đọc, đặt biến môi trường `LCR_REPORT_WORKER=0` trước khi mở Radar để dùng cách đọc cũ. Lịch đăng, khôi phục phiên và đối soát vẫn hoạt động như trước.
+
 ## v5.19.0 – Khôi phục khi mất điện, tạm dừng và hẹn giờ
 
 - **Đăng bài → Lịch đăng** hiện các phiên đang chạy. Chọn **Tạm dừng** cho một tài khoản hoặc tất cả. Hẹn 15, 30, 60 phút, chọn thời điểm trong 24 giờ tới hoặc chờ đến khi em bấm **Tiếp tục**. Nếu đã bấm gửi, Radar ghi kết quả rồi nghỉ.

@@ -442,3 +442,51 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
   }
   assert.equal(await page.locator('#pe_cap').inputValue(), '');
 });
+
+test('tải trùng chỉ đọc một lần, giữ ô giá và con trỏ, báo lag không gửi bản nháp',async t=>{
+  const page=await open(t);
+  await page.locator('#po_sub [data-p="prices"]').click();
+  const field=page.locator('#pr_table [data-pr-key="dang"]').first();
+  await field.fill('3m999');
+  const handle=await field.elementHandle();
+  await handle.evaluate(el=>el.setSelectionRange(1,3));
+  let reads=0;
+  page.on('request',req=>{ if (new URL(req.url()).pathname==='/api/prices') reads++; });
+  await page.evaluate(()=>Promise.all([pricePanel.open(),pricePanel.open()]));
+  assert.equal(reads,1);
+  assert.deepEqual(await handle.evaluate(el=>[el.isConnected,el===document.activeElement,el.value,el.selectionStart,el.selectionEnd]),[true,true,'3m999',1,3]);
+  await page.locator('#nav [data-t="ctl"]').click();
+  await page.locator('#lagCapture').click();
+  await page.locator('#lagDownload').waitFor();
+  const report=JSON.parse(fs.readFileSync(path.join(data,'lag-last.json'),'utf8'));
+  assert.ok(report.ui.length && report.api.length);
+  assert.doesNotMatch(JSON.stringify(report),/3m999|[?]|curated/);
+});
+
+test('ảnh Drive đổi cùng tên được đọc lại',async t=>{
+  const page=await open(t);
+  const url='/drive-photo?'+new URLSearchParams({dir:exact,f:first});
+  const photo=()=>page.evaluate(async url=>{
+    const res=await fetch(url);
+    return btoa(String.fromCharCode(...new Uint8Array(await res.arrayBuffer())));
+  },url);
+  try {
+    write(exact,first,png);
+    assert.equal(await photo(),png);
+    write(exact,first,png2);
+    assert.equal(await photo(),png2);
+  } finally {write(exact,first,png);}
+});
+
+test('đóng ngay sau khi gõ không chạy lại xem trước caption của bài đã đóng',async t=>{
+  const page=await open(t);
+  await page.locator('#po_sub [data-p="jobs"]').click();
+  await page.locator('[data-job-row] button[title="Sửa"]').first().click();
+  await page.evaluate(()=>{
+    document.querySelector('#pe_cap').value='bản thử {giá}';
+    poCapInput();
+    poEdClose();
+  });
+  await wait(400);
+  assert.equal(await page.evaluate(()=>poEd),null);
+});

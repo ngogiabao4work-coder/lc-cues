@@ -140,7 +140,10 @@ const UNK = { type: '(chưa rõ loại)', model: '(chưa rõ model)', ngon: 'Ng�
 class DB {
   constructor(file = path.join(DATA_DIR, 'radar.db')) {
     this.db = new DatabaseSync(file);
+    // Lần mở thứ hai có thể gặp khoá ghi ngắn của tiến trình đầu trong lúc khởi tạo.
+    const previousTimeout = this.db.prepare('PRAGMA busy_timeout').get().timeout;
     this.db.exec(`
+      PRAGMA busy_timeout = 750;
       PRAGMA journal_mode = WAL;
       PRAGMA journal_size_limit = 67108864;
       -- 14/12 (Mít): WAL + NORMAL vẫn an toàn (mất điện chỉ mất vài giây ghi cuối, không hỏng file) nhưng bớt fsync mỗi lần quét ghi bài trên Windows;
@@ -305,6 +308,7 @@ class DB {
       this.saveSettings({ schema: 30, scanPreset: this.getSettings().scanPreset || '' });
       this.log('info', `v5.11.0 · đưa lại ${back} nhóm bị loại oan (vẫn có ≥ ${Math.round(REL_MIN * 100)}% bài mua bán gậy)`);
     }
+    this.db.exec('PRAGMA busy_timeout = ' + previousTimeout);
   }
   /* v5.11.0: tỉ lệ hữu ích hôm nay = bài mới (lần đầu thấy, liên quan) / lượt đọc, cả acc và từng acc */
   scanYield(day = dayKey(Date.now())) {
@@ -743,24 +747,53 @@ class DB {
   /* v1.8: dọn kho – xoá bài TRÙNG và bài ẨN (không liên quan / shop thu mua) cũ hơn cleanDays ngày.
      Giữ: bài MUA/BÁN gốc (Thị trường, Xu hướng vẫn đủ số), bài Dealer, thùng rác, Kho tiềm năng, bài em tự sửa nhãn. */
   cleanup(force = false) {
+    const steps = this.cleanupSteps(force);
+    let step;
+    do { step = steps.next(); } while (!step.done);
+    return step.value;
+  }
+  async cleanupAsync(force = false, pause = () => new Promise(resolve => setImmediate(resolve))) {
+    if (this._cleaning) return this._cleaning;
+    const run = async () => {
+      const steps = this.cleanupSteps(force);
+      for (;;) {
+        const step = steps.next();
+        if (step.done) return step.value;
+        await pause();
+      }
+    };
+    this._cleaning = run();
+    try { return await this._cleaning; } finally { this._cleaning = null; }
+  }
+  *cleanupSteps(force) {
     const s = this.getSettings();
     const days = Number(s.cleanDays) || 0;
     if (!days) return 0;
     const last = this.db.prepare('SELECT MAX(t) t FROM cleanlog').get().t || 0;
     if (!force && Date.now() - last < 6 * 3600e3) return 0;
     const cut = Date.now() - days * 86400e3;
-    // v1.9.1: bài trùng (đã gộp vào bài gốc) chỉ giữ tối đa 7 ngày
-    const r = this.db.prepare(`DELETE FROM posts WHERE capturedAt < ? AND COALESCE(status, '') = '' AND source != 'em_sua'
-      AND (dupOf IS NOT NULL OR intent IN ('OFF','SKIP'))`).run(Math.max(cut, Date.now() - 7 * 86400e3));
-    // v1.9.1: bài rác (không liên quan / bỏ) chỉ giữ junkDays ngày (mặc định 3) – đủ để em xem lại ở Kho gốc
     const jd = Number(s.junkDays ?? 3);
-    const r2 = jd > 0 ? this.db.prepare(`DELETE FROM posts WHERE capturedAt < ? AND COALESCE(status, '') = '' AND source != 'em_sua' AND intent IN ('OFF','SKIP')`).run(Date.now() - jd * 86400e3) : { changes: 0 };
-    const n = (Number(r.changes) || 0) + (Number(r2.changes) || 0);
+    const dupCut = Math.max(cut, Date.now() - 7 * 86400e3);
+    const junkCut = jd > 0 ? Math.max(dupCut, Date.now() - jd * 86400e3) : dupCut;
+    // Khoá ghi chỉ trong từng lô. Chặn trên cố định, không chạy đuổi theo bài mới.
+    const range = this.db.prepare('SELECT MIN(rowid) lo, MAX(rowid) hi FROM posts').get();
+    const lastRow = this.db.prepare('SELECT MAX(rowid) id FROM (SELECT rowid FROM posts WHERE rowid BETWEEN ? AND ? ORDER BY rowid LIMIT 240)');
+    const del = this.db.prepare(`DELETE FROM posts WHERE rowid BETWEEN ? AND ? AND COALESCE(status, '') = '' AND source != 'em_sua'
+      AND ((capturedAt < ? AND dupOf IS NOT NULL) OR (capturedAt < ? AND intent IN ('OFF','SKIP')))`);
+    let n = 0, first = range.lo;
+    while (first != null && first <= range.hi) {
+      const end = lastRow.get(first, range.hi).id;
+      if (end == null) break;
+      n += Number(del.run(first, end, dupCut, junkCut).changes);
+      first = end + 1;
+      yield;
+    }
     this.db.prepare('DELETE FROM accstats WHERE day < ?').run(dayKey(Date.now() - 90 * 86400e3));
     this.db.prepare('INSERT INTO cleanlog(t, n, why) VALUES(?,?,?)').run(Date.now(), n, `bài trùng cũ hơn ${days} ngày, bài rác cũ hơn ${jd} ngày`);
     if (n) { this._sh = null; this._di = null; this.log('info', `Dọn kho: xoá ${n} bài (trùng cũ hơn ${days} ngày, rác cũ hơn ${jd} ngày)`); }
-    if (n > 5000) { try { this.db.exec('VACUUM'); } catch { } } // thu nhỏ file kho
-    try { this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch { }  // v1.9.1: thu nhỏ file nhật ký (radar.db-wal)
+    // Chỉ thu nhỏ toàn tệp khi dọn thủ công. Nền không chờ độc giả nhả WAL.
+    if (force && n > 5000) { try { this.db.exec('VACUUM'); } catch { } }
+    try { this.db.exec('PRAGMA wal_checkpoint(PASSIVE)'); } catch { }
     return n;
   }
   cleanInfo() {
