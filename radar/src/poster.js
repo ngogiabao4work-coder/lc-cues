@@ -260,9 +260,12 @@ class PostStore {
         throw e;
       }
     }
+    x.exec('CREATE INDEX IF NOT EXISTS ppost_by_item_time ON ppost(itemId,postedAt)');
     x.exec('CREATE INDEX IF NOT EXISTS ppost_review ON ppost (gid, status, itemId)');
     for (const [c, d] of [['firstAt', 'INTEGER DEFAULT 0'], ['firstDone', 'INTEGER DEFAULT 0'], ['firstText', "TEXT DEFAULT ''"]]) try { x.exec(`ALTER TABLE ppost ADD COLUMN ${c} ${d}`); } catch { }
     // v5.1.0: giá bán lúc đăng (VND) để biết bài nào còn mang giá cũ sau khi em đổi giá trên Notion
+    if (!x.prepare("SELECT 1 FROM pragma_table_info('ppost') WHERE name='coverInfo'").get())
+      x.exec("ALTER TABLE ppost ADD COLUMN coverInfo TEXT NOT NULL DEFAULT ''");
     try { x.exec('ALTER TABLE ppost ADD COLUMN priceAt INTEGER NOT NULL DEFAULT 0'); } catch { }
     // v3.4: phiên tự xếp chốt trước món → nhóm (Long duyệt trên lịch), khoá / bỏ / dời được
     for (const [c, d] of [['tasks', "TEXT DEFAULT '[]'"], ['locked', 'INTEGER DEFAULT 0'], ['runId', 'INTEGER DEFAULT 0'], ['userDel', 'INTEGER DEFAULT 0']])
@@ -1240,7 +1243,7 @@ class PostStore {
       hot: x.prepare("SELECT COUNT(*) n FROM pup u JOIN ppost p ON p.id = u.postId WHERE p.acc = ? AND u.doneAt >= ? AND u.skipNote = 'bài đang tự nổi'").get(acc, d0).n
     };
   }
-  beginPublication(j, g, acc, text, onSending) {
+  beginPublication(j, g, acc, text, onSending, coverInfo = '') {
     const now = Date.now();
     this.x.exec('BEGIN IMMEDIATE');
     try {
@@ -1249,8 +1252,8 @@ class PostStore {
         this.x.exec('ROLLBACK');
         return 0;
       }
-      const id = Number(this.x.prepare(`INSERT INTO ppost (jobId, itemId, acc, gid, groupName, status, text, postedAt, hour, title, nextReviewAt, priceAt)
-        VALUES (?, ?, ?, ?, ?, 'gui', ?, ?, ?, ?, ?, ?)`).run(j.id, j.itemId, acc, g.gid, g.name || '', text.slice(0, 10000), now, new Date(now).getHours(), j.title || '', now + H, this.rawPrice(j)).lastInsertRowid);
+      const id = Number(this.x.prepare(`INSERT INTO ppost (jobId, itemId, acc, gid, groupName, status, text, postedAt, hour, title, nextReviewAt, priceAt, coverInfo)
+        VALUES (?, ?, ?, ?, ?, 'gui', ?, ?, ?, ?, ?, ?, ?)`).run(j.id, j.itemId, acc, g.gid, g.name || '', text.slice(0, 10000), now, new Date(now).getHours(), j.title || '', now + H, this.rawPrice(j),coverInfo).lastInsertRowid);
       this.act(acc, 'post');
       onSending?.(id);
       this.x.exec('COMMIT');
@@ -1720,8 +1723,9 @@ class AccountRunner {
     return issue;
   }
 
-  async prepareImages(j,acc,s) {
+  async prepareImages(j,acc,s,recordCover) {
     const originals=this.st.imagePaths(j), names=originals.map(file=>path.basename(file));
+    if(recordCover)void require('./insight-cover').describe(originals).then(recordCover);
     // imagePaths bỏ qua tệp không còn trên máy. Bài bắt buộc không được âm thầm gửi thiếu ảnh.
     if (j.wm?.mode==='custom' && j.wm.required && j.images.some((name,i)=>
         !names.includes(name) && watermark.resolve(s.watermark,j,name,i))) {
@@ -1765,7 +1769,9 @@ class AccountRunner {
     const text = spin(caption);
     const ctxBefore=JSON.stringify(st.priceContext(j));
     let imgs, tmp;
-    try { ({imgs,tmp} = await this.prepareImages(j,acc,s)); }
+    // Không đợi đọc ảnh thống kê. Thiếu dữ liệu khi bắt đầu gửi thì để trống.
+    let coverInfo='';
+    try { ({imgs,tmp} = await this.prepareImages(j,acc,s,dry?null:info=>{coverInfo=info;})); }
     catch (e) {
       if (!e.required) throw e;
       st.log({...base,status:'dung',msg:e.message});
@@ -1793,8 +1799,8 @@ class AccountRunner {
       if (current.kind==='kygui' && !consignMix.room(st.consignHistory()))
         return { status:'bo', msg:'Đã đủ tỷ lệ ký gửi 1/8 trên tất cả tài khoản' };
       publicationId = this.eng.recovery
-        ? durable(st.x,()=>st.beginPublication(current,g,acc,text,id=>this.eng.recovery.sending(this,id)))
-        : st.beginPublication(current,g,acc,text);
+        ? durable(st.x,()=>st.beginPublication(current,g,acc,text,id=>this.eng.recovery.sending(this,id),coverInfo))
+        : st.beginPublication(current,g,acc,text,undefined,coverInfo);
       if (publicationId) return null;
       const changedLimit = st.sendLimitReason(acc);
       return changedLimit ? { status: 'dung', msg: changedLimit } : { status: 'bo', msg: 'Còn lượt gửi của món này trong nhóm cần đối soát' };

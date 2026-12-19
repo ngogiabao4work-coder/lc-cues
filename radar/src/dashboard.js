@@ -72,11 +72,16 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')) held,
     COUNT(*) FILTER (WHERE COALESCE(i.cost,0)<=0) missingCost,
     COUNT(*) FILTER (WHERE COALESCE(i.price,0)<=0) missingPrice,
-    COALESCE(SUM(i.price) FILTER (WHERE i.price>0),0) listed
-    FROM items i WHERE i.status='Còn hàng'
+    COALESCE(SUM(i.price) FILTER (WHERE i.price>0),0) listed,
+    COUNT(*) FILTER (WHERE e.entered IS NULL) undated,
+    COUNT(*) FILTER (WHERE e.entered<?) older30,
+    COALESCE(SUM(i.cost) FILTER (WHERE e.entered<? AND i.cost>0),0) capital30,
+    COUNT(*) FILTER (WHERE e.entered<?) older60,
+    COALESCE(SUM(i.cost) FILTER (WHERE e.entered<? AND i.cost>0),0) capital60
+    FROM items i LEFT JOIN item_entry e ON e.ref='i:'||i.id WHERE i.status='Còn hàng'
     AND NOT EXISTS (SELECT 1 FROM itemdir m JOIN drivedirs d ON d.dir=m.dir WHERE m.itemId=i.id AND d.place='ban')
     AND NOT EXISTS (SELECT 1 FROM item_sold_local l WHERE l.itemId=i.id)
-    AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id AND o.cancelledAt=0)`).get();
+    AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id AND o.cancelledAt=0)`).get(offset(today,-30),offset(today,-30),offset(today,-60),offset(today,-60));
   const kg = sql.prepare(`SELECT COUNT(*) FILTER (WHERE state='open') available,
     COUNT(*) FILTER (WHERE state='sold' AND COALESCE(paidAt,0)=0 AND due>0) unpaid,
     COALESCE(SUM(due) FILTER (WHERE state='sold' AND COALESCE(paidAt,0)=0 AND due>0),0) owed,

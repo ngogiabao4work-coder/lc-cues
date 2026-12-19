@@ -221,6 +221,7 @@ class DB {
     // v5.1.0: lịch sử đổi giá bán (Kho Notion → items.price) để biết bài nào đang mang giá cũ. Chỉ giá bán, không bao giờ giá thu.
     this.db.exec(`CREATE TABLE IF NOT EXISTS item_price_log (id INTEGER PRIMARY KEY AUTOINCREMENT, itemId TEXT NOT NULL, oldPrice INTEGER NOT NULL DEFAULT 0, newPrice INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS item_price_log_item ON item_price_log (itemId, at)`);
+    this.db.exec('CREATE TABLE IF NOT EXISTS item_entry(ref TEXT PRIMARY KEY, entered TEXT NOT NULL)');
     const logColumns = new Set(this.db.prepare('PRAGMA table_info(item_price_log)').all().map(c => c.name));
     if (!logColumns.has('kind')) this.db.exec("ALTER TABLE item_price_log ADD COLUMN kind TEXT NOT NULL DEFAULT 'dang'");
     if (!logColumns.has('by')) this.db.exec("ALTER TABLE item_price_log ADD COLUMN [by] TEXT NOT NULL DEFAULT 'notion'");

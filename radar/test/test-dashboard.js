@@ -123,3 +123,10 @@ test('Kho trống và lịch sử xuất bản lỗi không chặn Trang chủ',
   assert.equal(d.kg.owed,0);
   assert.equal(d.series.every(r=>r.amount===0),true);
 });
+
+test('vốn tồn theo ngày nhập thật, ngưỡng lồng nhau, không tính đã bán hoặc ký gửi',t=>{
+  const {sql,home}=fixture(t);
+  sql.exec("INSERT INTO item_entry VALUES('i:k1','2026-11-19'),('i:k2','2026-11-18'),('i:k3','2026-10-01'),('i:1','2026-10-01'),('k:1','2026-10-01')");
+  const s=home().stock;
+  assert.deepEqual([s.older30,s.older60,s.capital30,s.capital60,s.undated],[2,1,5000000,2500000,16]);
+});

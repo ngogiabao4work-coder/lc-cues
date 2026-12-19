@@ -493,6 +493,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
 <link rel="stylesheet" href="/dashboard.css">
+<link rel="stylesheet" href="/item-insights.css">
 <link rel="stylesheet" href="/post-recovery.css">
 <link rel="stylesheet" href="/random-caption.css">
 <link rel="stylesheet" href="/consign.css">
@@ -680,6 +681,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
       <button data-p="cust">💬 Khách hỏi<span class="cnt" id="po_subCust" hidden></span></button>
+      <button data-p="insights">Hiệu quả</button>
       <button data-p="rep">📈 Báo cáo</button>
       <button data-p="lists">👥 Nhóm</button>
       <button data-p="cfg">⚙️ Cài đặt</button>
@@ -943,6 +945,27 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   </details>
 
+  </div>
+  <div class="popane" data-p="insights" id="insights">
+    <div class="card ie-panel">
+      <div class="ie-top"><div><h2>Hiệu quả từng cây</h2><small class="mut" id="ie_stamp" role="status"></small></div>
+        <div class="ie-controls"><select id="ie_days" aria-label="Thời gian gửi bài"><option value="7">7 ngày qua</option><option value="14">14 ngày qua</option><option selected value="30">30 ngày qua</option><option value="90">90 ngày qua</option><option value="0">Tất cả thời gian</option></select>
+        <button class="btn" id="ie_refresh">Làm mới</button></div></div>
+      <div class="ie-filters">
+        <input type="search" id="ie_find" placeholder="Tìm tên hoặc mã cây" aria-label="Tìm tên hoặc mã cây">
+        <select id="ie_kind" aria-label="Loại hàng"><option value="">Hàng nhà và ký gửi</option><option value="own">Hàng nhà</option><option value="kg">Ký gửi</option><option value="bundle">Bài tổng riêng</option></select>
+        <select id="ie_state" aria-label="Trạng thái"><option value="available">Đang bán</option><option value="held">Giữ cọc</option><option value="sold">Đã bán</option><option value="returned">Đã trả chủ</option><option value="">Tất cả trạng thái</option></select>
+        <select id="ie_focus" aria-label="Lọc theo đánh giá"><option value="">Mọi đánh giá</option><option value="priority">Ưu tiên xử lý</option><option value="check">Cần xem lại</option><option value="promote">Có tiềm năng</option><option value="follow">Nhiều khách hỏi</option><option value="wait">Chưa đủ dữ liệu</option><option value="undated">Thiếu ngày nhập</option></select>
+        <select id="ie_sort" aria-label="Sắp xếp"><option value="age">Tồn lâu nhất</option><option value="buyers">Nhiều khách hỏi</option><option value="live">Nhiều bài lên</option><option value="last">Đăng gần đây</option></select>
+      </div>
+      <div id="ie_list"></div>
+      <div class="ie-top"><small class="mut" id="ie_count"></small><div class="ie-controls"><button class="btn" id="ie_prev">Trước</button><button class="btn" id="ie_next">Sau</button></div></div>
+      <p class="mut ie-note">Tính theo ngày gửi, gộp tất cả tài khoản. Khách hỏi được đếm một lần theo mã người bình luận trên bài đã lên có link. Lượt hỏi thiếu mã ghi riêng. Chưa gồm tin nhắn riêng.</p>
+    </div>
+    <dialog id="ie_detail" aria-labelledby="ie_title">
+      <div class="ie-top"><h2 id="ie_title">Chi tiết</h2><button class="btn" id="ie_close">Đóng</button></div>
+      <div id="ie_content"></div>
+    </dialog>
   </div>
   <div class="popane" data-p="rep">
   <div class="card">
@@ -1446,7 +1469,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.21.0';
+const UI_VERSION = '5.22.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2554,6 +2577,7 @@ function renderPostTab(p) {
   if (p === 'kg') window.kgOpen();
   if (p === 'tong') window.ptList?.();
   if (p === 'prices') pricePanel.open();
+  if (p === 'insights') itemInsights.open();
   if (p === 'rep') { poReview(); poReport(); }
   if (p === 'cust' && $('#po_activity').open) poMy();
 }
@@ -3594,6 +3618,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-recovery.js"></script>
 <script src="/lag.js"></script>
 <script src="/app-exit.js"></script>
+<script src="/item-insights.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/navigation.js"></script>
 </body>

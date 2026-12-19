@@ -4,6 +4,7 @@ const {DatabaseSync}=require('node:sqlite');
 const {DB}=require('./db');
 
 function compute(db,kind,args) {
+  if (kind==='insights') return require('./item-insights').report(db.db,args[0],Date.now(),db.cdict());
   if (kind==='trend') return db.trend(...args);
   if (kind==='stats') return db.stats(...args);
   if (kind==='market2') return require('./market').market(db,args[0]);
@@ -19,7 +20,7 @@ function compute(db,kind,args) {
 if (!isMainThread && workerData?.marketFile) {
   // Không chạy constructor DB (khởi tạo, nâng cấp, ghi dữ liệu) ở luồng đọc.
   const x=new DatabaseSync(workerData.marketFile,{readOnly:true});
-  x.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=1000');
+  x.exec('PRAGMA cache_size=-24000; PRAGMA temp_store=MEMORY; PRAGMA query_only=ON; PRAGMA busy_timeout=1000');
   const meter=require('./lag').lagMeter();
   meter.close();
   meter.observe(x);
@@ -90,11 +91,11 @@ function marketReader(db,revisions,{meter,idleMs=45000,spawn=file=>new Worker(__
       } catch { void stop(true); }
     });
   }
-  const version=kind=>[revisions.marketVer,kind==='skip'?revisions.skipVer:0,kind==='market2'?revisions.scanVer:0].join('/');
+  const version=kind=>kind==='insights'?[revisions.planVer,revisions.waitVer,revisions.insightVer,new Date().toDateString()].join('/'):[revisions.marketVer,kind==='skip'?revisions.skipVer:0,kind==='market2'?revisions.scanVer:0].join('/');
   async function run(kind,args) {
     for (let i=0;i<2 && !disabled && !closed;i++) {
       // dealerSet có thể ghi nhãn. Việc này và xác nhận hàng còn bán luôn ở luồng chính.
-      const dealers=kind==='skip'?null:db.dealerSet();
+      const dealers=kind==='skip'||kind==='insights'?null:db.dealerSet();
       const stock=kind==='trend'?db.itemsInStock().map(({name})=>({name})):null;
       const stamp=version(kind);
       try {
@@ -106,8 +107,18 @@ function marketReader(db,revisions,{meter,idleMs=45000,spawn=file=>new Worker(__
     // Dữ liệu liên tục thay đổi hoặc worker lỗi. Đọc nhất quán bằng đường cũ.
     return compute(db,kind,args);
   }
+  const insights=new Map();
   function read(kind,args=[]) {
-    const key=JSON.stringify([kind,args,version(kind)]);
+    const key=JSON.stringify([kind,kind==='insights'?[args[0].days,args[0].key]:args,version(kind)]);
+    if (kind==='insights') {
+      const old=insights.get(key);
+      if(old && old.until>Date.now() && !args[0].refresh) return old.promise;
+      const promise=run(kind,args);
+      insights.set(key,{promise,until:Date.now()+30000});
+      if(insights.size>10) insights.delete(insights.keys().next().value);
+      promise.catch(()=>{if(insights.get(key)?.promise===promise)insights.delete(key);});
+      return promise;
+    }
     return revisions.market(key,()=>db.timed?db.timed(kind==='skip'?'tools.read':'market.read',()=>run(kind,args)):run(kind,args));
   }
   return {read,close(){closed=true;return stop(false);},get running(){return !!worker;}};

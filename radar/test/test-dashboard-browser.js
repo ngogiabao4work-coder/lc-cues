@@ -21,6 +21,7 @@ test.before(async()=>{
   new SalesStore(db,{});
   new Consign({poster:{store}});
   seed(db);
+  db.db.exec("UPDATE ppost SET itemId='k11',text='Caption thử <b>mẫu</b>',groupName='Nhóm thử',gid='group',priceAt=1200000 WHERE id IN(2,3)");
   db.db.exec("UPDATE sales_order SET itemName='<img src=x onerror=alert(1)>' WHERE id=1");
   db.db.close();
   const socket=net.createServer();
@@ -54,7 +55,7 @@ async function open(t,width=1280) {
   page.setDefaultTimeout(6000);
   await page.route('**/*',r=>{
     const req=r.request(), url=new URL(req.url());
-    const preview=req.method()==='POST' && ['/api/post/groups','/api/post/fb-preview'].includes(url.pathname);
+    const preview=req.method()==='POST' && ['/api/post/groups','/api/post/fb-preview','/api/post/entry-date'].includes(url.pathname);
     return url.origin===base && (req.method()==='GET' || preview) ? r.continue() : r.abort();
   });
   await page.addInitScript(()=>localStorage.setItem('lcr_tab','post'));
@@ -142,4 +143,41 @@ test('Lỗi đọc giữ kết quả cũ, thử lại được, rời trang khô
   await p.locator('#nav [data-t=ctl]').click();
   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   assert.equal(requests,2);
+});
+
+test('Hiệu quả · giữ lọc và lưu ngày thật trên máy, màn hẹp không tràn',async t=>{
+  const p=await open(t,390);
+  await p.goto(base+'/#post/insights');
+  await p.locator('#ie_find').fill('co mau 10');
+  const row=p.locator('#ie_list button').first();
+  await row.click();
+  await p.locator('#ie_date').fill('2025-01-01');
+  await p.locator('#ie_form button').click();
+  await p.getByText('Đã lưu ngày nhập trên máy.').waitFor();
+  await p.locator('#ie_close').click();
+  assert.equal(await p.locator('#ie_find').inputValue(),'co mau 10');
+  assert.equal(await p.locator('#ie_list button').count(),1);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await row.click();
+  assert.equal(await p.locator('#ie_date').inputValue(),'2025-01-01');
+});
+
+test('từ Kho vào Hiệu quả, xem các bảng so sánh và lọc tại chỗ',async t=>{
+  const p=await open(t);
+  let n=0;
+  p.on('request',req=>{if(new URL(req.url()).pathname==='/api/post/insights')n++;});
+  await action(p,'insights');
+  await p.locator('#ie_list button').first().waitFor();
+  await p.fill('#ie_find','co mau 11');
+  await p.locator('#ie_list button').first().click();
+  const captions=p.locator('[data-section=captions]');
+  await captions.locator('summary').click();
+  assert.match(await captions.innerText(),/Caption thử <b>mẫu<\/b>/);
+  assert.equal(await p.locator('.ie-part').count(),5);
+  await p.locator('[data-section=covers] summary').click();
+  assert.match(await p.locator('[data-section=covers]').innerText(),/Chưa ghi nhận ảnh/);
+  await p.keyboard.press('Escape');
+  await p.locator('#ie_focus').selectOption('wait');
+  assert.equal(n,2);
+  assert.equal(await p.locator('#ie_list button').count(),1);
 });

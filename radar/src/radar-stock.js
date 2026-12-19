@@ -109,4 +109,4 @@ class StockIndex {
     }
   }
 }
-module.exports={StockIndex,matches};
+module.exports={StockIndex,matches,prepare};

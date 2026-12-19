@@ -155,6 +155,10 @@ inventory.saleWorkflow = remover;
 const { ConsignRemover } = require('./src/consign-remove');   // v5.7: xoá món ký gửi + thư mục Drive
 const consignRemover = new ConsignRemover({ db, poster, drive, mediaDir: MEDIA_DIR, inventory });
 const consign = new (require('./src/consign').Consign)({poster,drive,mediaDir:MEDIA_DIR,dataDir:DATA_DIR});
+for (const table of ['kg_item','item_entry','item_price_log','item_sold_local']) {
+  for (const op of ['INSERT','UPDATE','DELETE']) db.db.exec(`CREATE TEMP TRIGGER insight_${table}_${op}
+    AFTER ${op} ON main.${table} BEGIN SELECT lcr_view_changed('insightVer'); END`);
+}
 try { poster.store.migrateUps(); } catch (e) { db.log('warn', 'Lịch up: ' + e.message); }
 try { waitLater(db.getSettings(), poster.store.jobs().filter(j => j.itemId), true); } catch (e) { db.log('warn', 'Chuyển danh sách Ẩn sang Để sau lỗi: ' + e.message); }
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
@@ -680,6 +684,12 @@ const routes = {
   'POST /api/post/review/all': () => ({ ok: true, bulk: poster.reviewAll() }),
   'POST /api/post/review/skip': b => { if (!b || b.confirm !== true) throw Object.assign(new Error('Thiếu xác nhận'), { http: 400 }); const n = poster.store.skipReviews(); poster.markReplan(); db.log('info', `Đăng bài: em bỏ qua đối soát ${n} lượt`); return { ok: true, n }; },
   'GET /api/post/report': (_, u) => publicationReport(poster.store, u.searchParams),
+  'GET /api/post/insights': (_,u) => {
+    const days=Number(u.searchParams.get('days')??30), key=u.searchParams.get('key')||'';
+    if (![0,7,14,30,90].includes(days)||key.length>150) throw Object.assign(Error('Bộ lọc không hợp lệ'),{http:400});
+    return marketReader.read('insights',[{days,key,refresh:u.searchParams.get('fresh')==='1'}]);
+  },
+  'POST /api/post/entry-date': b=>require('./src/item-insights').saveDate(db.db,b||{}),
   'GET /api/post/itemstats': (_, u) => itemStats(poster.store, u.searchParams.get('acc')),
   'POST /api/post/import-lccues': b => { const st = poster.store; const o = typeof b.json === 'string' ? JSON.parse(b.json) : b.json; const posts = (o && o.posts) || [];
     const lists = st.lists(); const ln = n => String(n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
@@ -860,6 +870,10 @@ const server = http.createServer(async (req, res) => {
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
     if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
         req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
+    if(req.method==='GET'&&u.pathname==='/api/post/insight-cover'){
+      const data=await require('./src/insight-cover').preview(db.db,MEDIA_DIR,Number(u.searchParams.get('id')));
+      return send(res,data?200:404,data||'','image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin'});
+    }
     if(req.method==='GET'&&u.pathname==='/api/post/fb-avatar'){
       const data=await fbPreview.avatar(u.searchParams.get('acc'));
       return send(res,data?200:404,data||'','image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'no-store'});
@@ -899,7 +913,7 @@ const server = http.createServer(async (req, res) => {
         if (u.pathname.startsWith('/api/perf/') && !sameOrigin) return send(res,403,{error:'Chỉ ghi trong Radar'});
         const body = req.method === 'POST' ? await readBody(req,u.pathname==='/api/perf/report'?32000:logoRoute ? 3*1024*1024 : undefined) : null;
         if (req.method==='POST' && sameOrigin) meter.touch();
-        if (u.pathname==='/api/post/recovery' && req.method==='POST' && !sameOrigin)
+        if (['/api/post/entry-date','/api/post/recovery'].includes(u.pathname) && req.method==='POST' && !sameOrigin)
           return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
         if (!sameOrigin && ((u.pathname==='/api/post/job' && body?.wm!==undefined) ||
           (u.pathname==='/api/post/settings' && body?.postWatermark!==undefined))) {
