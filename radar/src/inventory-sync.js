@@ -164,14 +164,22 @@ class InventorySync {
           this.notions.nextAt = 0;
           throw Object.assign(new Error('Cấu hình Notion vừa đổi, app sẽ đồng bộ lại'), { changed: true });
         }
+        this.driveImport?.rememberLinks();
         const n = this.db.upsertItems(result.items, { replace: true, notion: true });
         this.db.saveSettings({ notionSyncAt: Date.now(), notionSyncedKey: config.key, notionSyncedSource: result.sourceId,
           notionCustomerSource: result.customerSource || '', notionCustomerDb: result.customerDb || '', notionIncomplete: result.incomplete || 0 });
         this.notions = { error: '', nextAt: Date.now() + NOTION_INTERVAL, backoff: false, failures: 0 };
+        const importRoot = this.drive.root();
+        this.lastDriveImportScope = '';
         const scanned = await this.backgroundDrive();
         if (this.closed || writes !== this.notionWrites) return null;
         const current = this.db.getSettings();
         if (current.notionToken !== s.notionToken || notionConfig(current)?.key !== config.key) return null;
+        if (this.driveImport && scanned !== null && importRoot === this.drive.root()) {
+          this.lastDriveImportScope = this.driveImport.scope();
+          this.driveImport.reconcile();
+          this.driveImport.rememberLinks();
+        }
         try { if (scanned !== null && this.drive.autoCreate?.()) await this.backgroundDrive(); } catch (e) { this.db.log('warn', 'Tự tạo thư mục Drive: ' + e.message); }   // v4.3.14
         if (this.closed || writes !== this.notionWrites) return null;
         await this.migratePrices?.();
@@ -292,7 +300,8 @@ class InventorySync {
       if (Date.now() >= this.nextDrive || (this.watcher && path.resolve(this.watchRoot) !== path.resolve(this.drive.root()))) await this.backgroundDrive();
       if (this.closed || !this.db.getSettings().notionToken) return;
       if (Date.now() >= this.notions.nextAt) {
-        try { await this.refreshNotion({ manual: false }); } catch { }
+        const refreshed = await this.refreshNotion({ manual: false });
+        if (refreshed && !this.closed) await this.driveImport?.auto();
       }
       if (!this.closed) await this.pushOne();
     } finally { this.running = false; }

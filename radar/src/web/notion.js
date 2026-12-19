@@ -161,14 +161,22 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       await call(url,'PATCH',{properties});
       inventory.notionWrites++;
     },
-    async create(folder) {
+    async create(folder, beforeWrite) {
       const cols = (await call(api)).properties, name = require('../drive').stripNum(folder.name).trim();
       const dup = await call(api+'/query','POST',{filter:{property:'Tên',title:{equals:name}},page_size:1});
-      if (dup.results.length) throw Error('Kho đã có tên này, kiểm tra nối ảnh');
+      if (dup.results.length || dup.has_more) throw Error('Kho đã có tên này, kiểm tra nối ảnh');
+      if (beforeWrite && (cols.STT?.type !== 'unique_id' || cols['Tên']?.type !== 'title' ||
+          !['status','select'].includes(cols['Trạng Thái']?.type) || name !== folder.name)) {
+        throw Error('Kiểm tra cột STT, Tên và Trạng Thái trên Kho.');
+      }
       const properties = patchFor(cols, folder.type ? {name, type:folder.type} : {name});
       properties['Trạng Thái'] = property(cols['Trạng Thái'], 'Còn hàng');
+      if (beforeWrite) await beforeWrite();
       const page = await call('/v1/pages','POST',{parent:parent(source), properties});
       inventory.notionWrites++;
+      if (beforeWrite && (page.in_trash || page.archived || M.notionId(page.parent?.data_source_id)!==source)) {
+        throw Error('Chưa xác nhận được nguồn của trang vừa tạo.');
+      }
       return M.notionId(page.id);
     },
     async customer(sale) {

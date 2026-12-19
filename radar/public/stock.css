@@ -21,3 +21,28 @@
   #stockRows .stockActions button{white-space:normal}
   #stock .stockToolbar select{min-width:0;flex:1}
 }
+
+#stockImportBtn[aria-expanded=true] { color:var(--ok); background:var(--muabg); border-color:transparent }
+#stockImport {
+  padding:var(--s3) var(--s4); margin-bottom:var(--s3); background:var(--card2);
+  border:1px solid var(--line); border-radius:var(--r); overflow-wrap:anywhere;
+}
+#stockImport .row { justify-content:space-between }
+#stockImport label { display:flex; gap:var(--s2); align-items:center; cursor:pointer; font-weight:600 }
+#stockImport p, #stockImportNotice, #stockImportList { font-size:var(--fs-sm); line-height:1.5 }
+#stockImport p { margin:var(--s1) 0 var(--s2) }
+#stockImportNotice { font-weight:590 }
+#stockImportList article {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:var(--s3); border-top:1px solid var(--line); margin-top:var(--s2); padding-top:var(--s2);
+}
+#stockImportList strong { font-size:var(--fs-md) }
+#stockImportList ul { margin:var(--s1) 0 0; padding-left:var(--s5) }
+#stockImportList summary { cursor:pointer; color:var(--acc); font-weight:570; margin-top:var(--s2) }
+.stockImportWhy { margin-top:var(--s1) }
+.stockImportWhy b { color:var(--score-mid-ink) }
+@media(max-width:740px) {
+  #stockImportList article { grid-template-columns:minmax(0,1fr); gap:var(--s2) }
+  #stockImportList .stockActions { grid-column:1; justify-content:flex-start }
+  #stockStatus { flex-basis:100% }
+}

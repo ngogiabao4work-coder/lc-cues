@@ -162,6 +162,8 @@ for (const table of ['kg_item','item_entry','item_price_log','item_sold_local'])
 }
 try { poster.store.migrateUps(); } catch (e) { db.log('warn', 'Lịch up: ' + e.message); }
 try { waitLater(db.getSettings(), poster.store.jobs().filter(j => j.itemId), true); } catch (e) { db.log('warn', 'Chuyển danh sách Ẩn sang Để sau lỗi: ' + e.message); }
+const { DriveImport } = require('./src/drive-import');
+inventory.driveImport = new DriveImport(inventory);
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
 function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Điều khiển.')); });
@@ -316,6 +318,8 @@ const routes = {
     const report = await marketReader.read('insights',[{days:30,key:''}]);
     return require('./src/stock').margins(db.db, report.rows);
   },
+  'GET /api/stock/import': () => inventory.driveImport.view(),
+  'POST /api/stock/import': body => inventory.driveImport.act(body),
   'GET /api/stock': () => require('./src/stock').overview(db.db, consign.folders),
   'POST /api/stock/share': body => require('./src/stock').confirmShare(db.db, consign.folders, body),
   'GET /api/home': (_, u) => dashboard(u.searchParams),
@@ -966,7 +970,7 @@ const server = http.createServer(async (req, res) => {
         if (u.pathname.startsWith('/api/perf/') && !sameOrigin) return send(res,403,{error:'Chỉ ghi trong Radar'});
         const body = req.method === 'POST' ? await readBody(req,u.pathname==='/api/perf/report'?32000:logoRoute ? 3*1024*1024 : undefined) : null;
         if (req.method==='POST' && sameOrigin) meter.touch();
-        if (['/api/post/entry-date','/api/post/recovery'].includes(u.pathname) && req.method==='POST' && !sameOrigin)
+        if (['/api/post/entry-date','/api/post/recovery','/api/stock/import','/api/web/create'].includes(u.pathname) && req.method==='POST' && !sameOrigin)
           return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
         if (!sameOrigin && ((u.pathname==='/api/post/job' && body?.wm!==undefined) ||
           (u.pathname==='/api/post/settings' && body?.postWatermark!==undefined))) {
