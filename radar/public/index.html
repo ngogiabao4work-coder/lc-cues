@@ -488,6 +488,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/prices.css">
 <link rel="stylesheet" href="/fb-frame.css">
 <link rel="stylesheet" href="/buttons.css">
+<link rel="stylesheet" href="/stock.css">
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
@@ -517,6 +518,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="cmt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg></span>Bình luận</button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
+    <button data-t="stock"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg></span>Kho hàng</button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
     <div class="grp">Phân tích</div>
     <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
@@ -635,6 +637,20 @@ tr.rsep:hover td{background:var(--warnbg)}
 </section>
 
 <!-- RADAR -->
+<section id="stock">
+  <div class="card">
+    <div class="row stockToolbar">
+      <input type="search" id="stockFind" placeholder="Tên, mã hoặc thư mục" aria-label="Tìm trong kho">
+      <select id="stockGroup" aria-label="Loại kho"><option value="">Tất cả nguồn</option><option value="own">Hàng nhà</option><option value="kg">Ký gửi</option></select>
+      <select id="stockFilter" aria-label="Tình trạng"><option value="">Mọi tình trạng</option><option value="available">Còn hàng</option><option value="check">Cần kiểm tra</option><option value="held">Giữ cọc</option><option value="sold">Đã bán</option><option value="returned">Đã trả chủ</option></select>
+      <button type="button" class="btn" id="stockReload">Làm mới</button>
+    </div>
+    <div class="row stockToolbar"><span id="stockStatus" class="mut" role="status"></span>
+      <button class="btn" id="stockPrev">Trước</button><button class="btn" id="stockNext">Sau</button>
+    </div>
+    <div id="stockRows"></div>
+  </div>
+</section>
 <section id="home">
   <details class="help"><summary>Đọc số liệu trên Trang chủ</summary>
     <p>Bộ lọc ngày áp dụng cho đơn hàng nhà và ký gửi đã bán. Radar so sánh với số ngày liền trước. Chọn một cột trên biểu đồ để xem từng đơn.</p>
@@ -1471,7 +1487,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.23.0';
+const UI_VERSION = '5.23.1';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1552,7 +1568,7 @@ function refreshRestMinutes() {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { home: ['Trang chủ', 'Kinh doanh và vận hành'], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { stock:['Kho hàng','Hàng nhà và ký gửi'], home: ['Trang chủ', 'Kinh doanh và vận hành'], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', 'Cái gì đang được tìm nhiều · cây Hãng → Loại → Model'], cmt: ['Bình luận', 'Khách hỏi mua dưới các bài bán – khách tiềm năng'],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', 'AI, cây sản phẩm, nhóm'] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
@@ -3623,6 +3639,7 @@ document.addEventListener('keydown', e => {
 <script src="/item-insights.js"></script>
 <script src="/needs.js"></script>
 <script src="/dashboard.js"></script>
+<script src="/stock.js"></script>
 <script src="/navigation.js"></script>
 </body>
 </html>

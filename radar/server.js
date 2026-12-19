@@ -311,6 +311,8 @@ const routes = {
   'GET /api/needs/summary': () => needs.run('summary'),
   'GET /api/needs/counts': () => needs.run('counts'),
   'POST /api/needs': body => needs.run(body.action,body),
+  'GET /api/stock': () => require('./src/stock').overview(db.db, consign.folders),
+  'POST /api/stock/share': body => require('./src/stock').confirmShare(db.db, consign.folders, body),
   'GET /api/home': (_, u) => dashboard(u.searchParams),
   'POST /api/perf/active': () => ({ ok:true }),
   'POST /api/perf/report': async body=>{
@@ -873,7 +875,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const logoRoute=u.pathname.startsWith('/api/post/watermark') || u.pathname==='/api/post/job/wm';
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
-    if (u.pathname.startsWith('/api/needs') && ((req.method==='POST' && !sameOrigin) ||
+    if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock')) && ((req.method==='POST' && !sameOrigin) ||
         (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
       return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
     if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||

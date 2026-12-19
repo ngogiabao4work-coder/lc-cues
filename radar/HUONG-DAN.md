@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.1 – Kho hàng
+
+Chọn Kho hàng để tìm mã, xem giá, ảnh và bài của hàng nhà hoặc ký gửi. Lọc Cần kiểm tra để xem các nguồn lệch nhau. Xác nhận dùng chung áp dụng cho đúng thư mục và nhóm mã đang thấy.
+
 ## v5.23.0 – Ghi nhớ nhu cầu khách
 
 - Mở **Radar → Đã ghi nhớ** để tìm và lọc nhu cầu. Radar tự tổng hợp các bài tìm mua hợp lệ trong **30 ngày** theo ngày bài đăng, hoặc ngày quét nếu thiếu ngày đăng. Bài đã bỏ, bài trùng, bài của mình, tài khoản bị chặn và Dealer đã đánh dấu được loại khỏi danh sách tự động.

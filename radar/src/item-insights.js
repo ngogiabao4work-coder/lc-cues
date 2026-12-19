@@ -116,7 +116,7 @@ function report(x,{days=30,key=''}={},now=Date.now(),dict) {
     WHERE itemId=? AND kind IN ('dang','web','up') ORDER BY at DESC,id DESC LIMIT 100`).all(selected[0].priceKey):[];
   return {at:now,today:day(now),row:rows[0],prices,details:compare.finish()};
 }
-module.exports={report,saveDate,day};
+module.exports={report,saveDate,day,inventory};
 
 // Chỉ đếm mức A (hãng và model/từ khóa khớp) của Khớp hàng, không tính gần giá.
 function demand(x,rows,now,dict){

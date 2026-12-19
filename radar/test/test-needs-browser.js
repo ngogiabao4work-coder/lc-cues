@@ -129,3 +129,18 @@ test('Giảm giá mở từ Trang chủ, xem một lần, số khách trong Giá
   child.send('sold');await once(child,'message',{signal:AbortSignal.timeout(3000)});
   assert.deepEqual(await (await fetch(base+'/api/needs/counts')).json(),{});
 });
+
+test('Kho hàng mở từ menu, lọc theo mã và xem thiếu ảnh trên màn hình hẹp',async t=>{
+  const p=await open(t,'#home',390);
+  await p.locator('#nav [data-t=stock]').click();
+  const card=p.locator('#stockRows article').first();
+  await card.waitFor();
+  assert.match(await card.innerText(),/Mezz EC9/);
+  await p.fill('#stockFind','không có');
+  assert.equal(await p.locator('#stockRows article').count(),0);
+  await p.fill('#stockFind','123');
+  assert.match(await card.innerText(),/123/);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const res=await fetch(base+'/api/stock/share',{method:'POST',headers:{Origin:'https://example.invalid'},body:'{}'});
+  assert.equal(res.status,403);
+});

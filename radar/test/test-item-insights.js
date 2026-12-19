@@ -124,3 +124,26 @@ test('worker cho kết quả như đường đọc trực tiếp, gộp yêu c�
     assert.equal((await read()).row.sends,2);
   }finally{await reader.close();}
 });
+
+test('Kho liên kết hàng nhà, ký gửi, bài và ảnh. Xác nhận chỉ dùng đúng nhóm mã',t=>{
+  const {x}=fixture(t);
+  const stock=require('../src/stock');
+  x.exec(`INSERT INTO drivedirs(dir,place,photos) VALUES('ảnh mẫu','kho','["mẫu.png"]');
+    INSERT INTO itemdir(itemId,dir,manual) VALUES('a','ảnh mẫu',1),('b','ảnh mẫu',1);
+    UPDATE pjob SET itemId='a' WHERE id=1;`);
+  const kg=new Map([['PRIVATE_DIR',{photos:['sample.jpg']}]]);
+  const list=()=>stock.overview(x,kg);
+  const a=list().find(r=>r.key==='i:a');
+  assert.equal(a.jobs[0].id,1);
+  assert.ok(a.cover.startsWith('/drive-photo?'));
+  assert.ok(a.alerts.includes('Trùng thư mục ảnh'));
+  assert.ok(list().some(r=>r.kind==='kg' && r.photos===1 && r.jobs[0].id===4));
+  assert.ok(!JSON.stringify(list()).includes('PRIVATE_OWNER'));
+  stock.confirmShare(x,kg,{...a,confirmed:true});
+  assert.equal(list().filter(r=>r.confirmed).length,2);
+  stock.confirmShare(x,kg,{...a,confirmed:false});
+  assert.equal(list().filter(r=>r.confirmed).length,0);
+  x.exec("UPDATE drivedirs SET place='ban'; DELETE FROM itemdir WHERE itemId='b'");
+  assert.ok(list().find(r=>r.key==='i:a').alerts.some(m=>m.includes('Kho còn hàng')));
+  assert.throws(()=>stock.confirmShare(x,kg,{...a,confirmed:true}),/vừa đổi/);
+});
