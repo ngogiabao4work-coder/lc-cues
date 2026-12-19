@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.22.0 – Hiệu quả từng cây
+
+- **Đăng bài → Hiệu quả** gộp bài của mọi tài khoản theo từng mã kho. Chọn kỳ theo ngày gửi, tìm mã hoặc tên, lọc hàng nhà, ký gửi, bài tổng hoặc tình trạng. Bài tổng được tính riêng.
+- Chọn một dòng để nhập ngày vào kho, xem ngày đăng đầu, ngày bán, giá và lịch sử đổi giá. Ngày nhập lưu riêng trên máy. Để trống nếu chưa rõ. **Trang chủ → Kho và ký gửi** tổng hợp vốn hàng nhà trên 30 ngày và phần trên 60 ngày theo ngày đã nhập, kể cả hàng giữ cọc. Món thiếu giá vốn không cộng tiền.
+- Khách hỏi chỉ tính người có mã trên bài còn link và bình luận hỏi mua đã xác minh, không gồm tin nhắn riêng. Đánh giá chỉ để tham khảo. Lọc **Ưu tiên xử lý** để xem cây cần xem lại có giá đăng từ 10 triệu hoặc tồn trên 30 ngày. Radar không tự đổi giá hay lịch.
+- Mở chi tiết để so sánh nhóm, tài khoản, caption, ảnh đầu và giá lúc đăng. Ảnh chỉ ghi nhận từ phiên bản này, trước khi chèn logo. Tỷ lệ hỏi phụ thuộc cả nhóm và thời điểm đăng. Chọn **Làm mới** để cập nhật ngay.
+
 ## v5.21.0 – Trang chủ
 
 - Mở Radar để xem **Trang chủ**. Chọn kỳ bán hàng, bấm vào cột biểu đồ hoặc **Xem đơn** để kiểm tra từng món. Khi chọn một ngày, biểu đồ hiện 7 ngày kết thúc vào ngày đó.

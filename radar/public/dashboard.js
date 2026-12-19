@@ -123,6 +123,9 @@ window.homePanel = (() => {
     return `<div class="hm-head"><h2>Kho và ký gửi</h2>${link('wait','Chờ lên bài')}</div>
       ${row('Có thể bán',(s.available-s.held)+' món')}
       ${row('Vốn tồn kho',s.available && s.missingCost===s.available?'Chưa rõ':money(s.capital))}
+      ${row('Trên 30 ngày · '+s.older30+' món',money(s.capital30))}
+      ${row('Trong đó trên 60 ngày · '+s.older60+' món',money(s.capital60))}
+      <div class="hm-row">${link('insights','Hiệu quả từng cây')}<small>${s.undated?s.undated+' món chưa rõ ngày nhập':'Theo ngày nhập kho'}</small></div>
       ${row('Giá bán niêm yết',s.available && s.missingPrice===s.available?'Chưa rõ':money(s.listed))}
       ${s.held || s.missingCost || s.missingPrice?`<small>${[s.held && 'Gồm '+s.held+' món giữ cọc', s.missingCost && s.missingCost+' món thiếu vốn', s.missingPrice && s.missingPrice+' món thiếu giá bán'].filter(Boolean).join(' · ')}</small>`:''}
       <div class="hm-sep">${row('Đang ký gửi',k.available+' món')}</div>
