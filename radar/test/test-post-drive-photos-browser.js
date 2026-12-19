@@ -386,6 +386,11 @@ test('Random nhanh trên màn hẹp và ký gửi không lấy tiêu đề nội
   await page.locator('#rc_use').click();
   assert.match(await page.locator('#pe_cap').inputValue(), /2m5/);
   assert.equal(await page.locator('#pe_title').inputValue(), 'Gậy thử');
+  page.once('dialog', d => d.dismiss());
+  assert.equal(await page.evaluate(id => poEdit(id), consignId),false);
+  assert.equal(await page.locator('#pe_title').inputValue(), 'Gậy thử');
+  assert.match(await page.locator('#pe_cap').inputValue(), /2m5/);
+  page.once('dialog', d => d.accept());
   await page.evaluate(id => poEdit(id), consignId);
   await page.locator('#pe_random').click();
   assert.equal(await page.locator('#rc_name').inputValue(), '');

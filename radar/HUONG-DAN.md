@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.24.0 – Đăng bài gọn hơn và Hỏi Radar
+
+Đăng bài → Lịch đăng, Khách hỏi, Kho hàng, Tạo bài hoặc Soạn tiếp. Mở Nâng cao để xem Hiệu quả bán hàng và Báo cáo vận hành. Về lịch giữ bài đang soạn. Radar hỏi trước khi thay nháp. Khi ghép ảnh lỗi, bài tổng giữ phiên bản đã lưu.
+
+Chọn Hỏi Radar cạnh Hướng dẫn và nhập câu như “Hãng nào lãi nhất tháng này?” hoặc “Đơn nào đang chờ COD?”. Trợ lý đọc số liệu tại máy, có thể mở đơn và bài nguồn. Sổ dòng tiền phản ánh hiện tại. Khoản hoàn chờ đồng bộ được loại khỏi tiền còn thu.
+
 ## v5.23.7 – Đối chiếu nguồn và doanh số theo ngày chốt
 
 Đơn nhập bù tính theo ngày bán. Đơn cũ và ký gửi chưa có mã gắn nguồn được liệt kê riêng. Bài mất liên kết vẫn giữ nguồn đã chọn. Khi Hostinger mất phản hồi, Radar sẽ thử tải đầy đủ ở lần xuất bản kế tiếp.

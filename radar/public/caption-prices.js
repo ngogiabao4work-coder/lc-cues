@@ -100,7 +100,7 @@ window.captionPrices=(()=>{
     await loadPost(true);
     const j=PO.jobs.find(j=>j.id===Number(btn.dataset.fixPrice));if(!j)return;
     if(j.kind==='tong'){poSubGo('tong');return window.ptEdit(j);}
-    poEdit(j.id);
+    if (!poEdit(j.id)) return;
     const [kind,key]=(j.priceWarnings?.[0]?.field||'cap:'+j.acc).split(':');
     if(kind==='cap')poCapTab(key);
     const el=kind==='cap'?field:$('#pe_'+kind);

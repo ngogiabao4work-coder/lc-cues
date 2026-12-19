@@ -1,9 +1,11 @@
 'use strict';
 const assert = require('node:assert/strict');
-const { test, before } = require('node:test');
+const { test, before, after } = require('node:test');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const sharp = require('sharp');
+const collage = require('../src/collage');
 const tmp = fs.realpathSync(os.tmpdir());
+process.env.LCR_DB = '';
 process.env.LCR_DATA_DIR = fs.mkdtempSync(path.join(tmp, 'lc-tong-'));
 const { DB } = require('../src/db');
 const { PostStore } = require('../src/poster');
@@ -21,7 +23,22 @@ before(async () => {
     for (const f of ['a', 'b']) await sharp({ create: { width: i % 2 ? 600 : 800, height: i % 2 ? 800 : 600, channels: 3, background: { r: 40 * i, g: 100, b: 150 } } }).jpeg().toFile(path.join(root, 'Kho', String(i), f + '.jpg'));
   }
 });
-const S = () => st.settings();
+after(() => {
+  x.close();
+  for (const dir of [root, path.dirname(MEDIA)]) {
+    assert.equal(path.dirname(dir), tmp);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function snapshot(id) {
+  const dir = path.join(MEDIA, String(id));
+  return {
+    job: st.job(id),
+    directories: fs.readdirSync(MEDIA).sort(),
+    files: fs.readdirSync(dir).sort().map(name => [name, fs.readFileSync(path.join(dir, name))]),
+  };
+}
 
 test('tạo bài tổng 4 món, 7 ảnh, 2 khung → 2 ảnh 1080×1350, số 1–4 đúng thứ tự, {ds} ra 4 dòng tên + giá mập mờ', async () => {
   tongId = await st.saveTong({ title: 'Ngọn JF', acc: 'ba', captions: { ba: 'Ngọn JF mới về:\n{ds}\nib e' }, members: members(), frames: 2 }, root);
@@ -50,17 +67,89 @@ test('ảnh nguồn không đổi → không ghép lại; đổi mtime → sig k
   assert.notEqual(after.sig, before.sig); assert.ok(after.builtAt > before.builtAt);
 });
 
+test('ghép lỗi giữa các khung: giữ nguyên bài, ảnh và logo cũ, không tạo bài dở dang', async t => {
+  const first = st.job(tongId).images[0];
+  st.setWatermark(tongId, { mode: 'custom', pos: 'tl', images: { [first]: 'off' } });
+  const prior = snapshot(tongId), count = st.jobs().length;
+  const draft = { title: 'Bản sửa', members: members().slice(1), frames: 2, active: false, wm: { mode: 'off' } };
+  t.mock.method(collage, 'makeCollage', async (files, { outDir, prefix }) => {
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, prefix + '-1.jpg'), 'khung đầu');
+    throw Error('Lỗi khung sau');
+  });
+  await assert.rejects(st.saveTong({ ...draft, id: tongId }, root), /Lỗi khung sau/);
+  await assert.rejects(st.saveTong(draft, root), /Lỗi khung sau/);
+  assert.equal(st.jobs().length, count);
+  assert.deepEqual(snapshot(tongId), prior);
+});
+
+test('đang ghép: chặn lưu trùng và giữ chỉnh sửa đồng thời kể cả khi updatedAt chưa đổi', async () => {
+  const prior = snapshot(tongId);
+  const draft = { id: tongId, title: 'Bản sửa', members: members().slice(1), frames: 1 };
+  const pending = st.saveTong(draft, root);
+  await assert.rejects(st.saveTong(draft, root), e => e.http === 409 && /đang được lưu/.test(e.message));
+  x.prepare("UPDATE pjob SET title = 'Tiêu đề mới' WHERE id = ?").run(tongId);
+  await assert.rejects(pending, e => e.http === 409 && /vừa thay đổi/.test(e.message));
+  prior.job.title = 'Tiêu đề mới';
+  assert.deepEqual(snapshot(tongId), prior);
+  await assert.rejects(st.saveTong({ ...draft, updatedAt: prior.job.updatedAt - 1 }, root), e => e.http === 409);
+});
+
+test('món vừa bán trong lúc ghép chặn lưu bài đang bật', async () => {
+  const prior = snapshot(tongId);
+  const pending = st.saveTong({ id: tongId, members: members().slice(1), frames: 1 }, root);
+  x.prepare("UPDATE items SET status = 'Đã bán' WHERE id = 'it4'").run();
+  try {
+    await assert.rejects(pending, e => e.http === 409);
+    assert.deepEqual(snapshot(tongId), prior);
+    assert.match(st.stockIssue(st.job(tongId)), /đã bán/);
+  } finally {
+    x.prepare("UPDATE items SET status = 'Còn hàng' WHERE id = 'it4'").run();
+  }
+});
+
+test('ghép lại trả về thiếu tệp: giữ bài cũ và dọn ảnh tạm', async t => {
+  const prior = snapshot(tongId);
+  t.mock.method(collage, 'makeCollage', async (files, { outDir, prefix }) => {
+    fs.mkdirSync(outDir, { recursive: true });
+    fs.writeFileSync(path.join(outDir, prefix + '-1.jpg'), 'khung đầu');
+    return [{ file: prefix + '-1.jpg' }, { file: prefix + '-2.jpg' }];
+  });
+  await assert.rejects(st.rebuildTong(tongId, root), /chưa đủ số khung/);
+  assert.deepEqual(snapshot(tongId), prior);
+});
+
 test('bán món số 2 → bài tạm dừng có thông báo; "Bỏ món đã bán và ghép lại" → còn 3 món, đánh số 1–3, bật lại, bỏ up có giá', async () => {
   const pid = Number(x.prepare("INSERT INTO ppost (jobId, acc, gid, status, link, postedAt) VALUES (?, 'ba', 'g1', 'ok', 'https://www.facebook.com/groups/1/posts/2', ?)").run(tongId, Date.now() - 3600e3).lastInsertRowid);
   x.prepare("INSERT INTO pup (postId, n, at, kind) VALUES (?, 3, ?, 'price'), (?, 4, ?, 'up')").run(pid, Date.now() + 3600e3, pid, Date.now() + 7200e3); st.syncUp(pid);
   x.prepare("UPDATE items SET status = 'Đã bán' WHERE id = 'it2'").run();
   const issue = st.stockIssue(st.job(tongId));
   assert.match(issue, /Món 2 \(Ngọn JF2\) đã bán\. Sửa bài tổng trước khi đăng tiếp/);
+  st.setJobActive(tongId, false, 'Chờ ghép');
+  const prior = snapshot(tongId);
+  const pending = st.rebuildTong(tongId, root);
+  x.prepare("UPDATE items SET status = 'Đã bán' WHERE id = 'it3'").run();
+  await assert.rejects(pending, e => e.http === 409);
+  assert.deepEqual(snapshot(tongId), prior);
+  x.prepare("UPDATE items SET status = 'Còn hàng' WHERE id = 'it3'").run();
+
+  // Lỗi cuối giao dịch, sau khi đã chuyển đủ ảnh và sửa lịch up.
+  x.exec("CREATE TEMP TRIGGER failCollage BEFORE UPDATE OF collage ON pjob BEGIN SELECT RAISE(ABORT, 'Lỗi ghi ảnh'); END");
+  try {
+    await assert.rejects(st.rebuildTong(tongId, root), /Lỗi ghi ảnh/);
+    assert.deepEqual(snapshot(tongId), prior);
+    assert.equal(x.prepare('SELECT COUNT(*) n FROM pup WHERE postId = ? AND doneAt = 0').get(pid).n, 2);
+  } finally {
+    x.exec('DROP TRIGGER failCollage');
+  }
   const r = await st.rebuildTong(tongId, root);
   assert.equal(r.left, 3);
   const j = st.job(tongId);
   assert.deepEqual(j.members.map(m => [m.itemId, m.n]), [['it1', 1], ['it3', 2], ['it4', 3]]);
   assert.equal(st.stockIssue(j), ''); assert.equal(j.active, 1);
+  assert.equal(j.wm.pos, 'tl');
+  assert.deepEqual(j.wm.images, { [j.images[0]]: 'off' });
+  assert.deepEqual(fs.readdirSync(path.join(MEDIA, String(tongId))).sort(), j.images.slice().sort());
   assert.equal(st.dsLines(j).split('\n').length, 3);
   const slots = x.prepare('SELECT kind, skipNote FROM pup WHERE postId = ? ORDER BY n').all(pid);
   assert.equal(slots[0].skipNote, 'món đã bán'); assert.equal(slots[1].skipNote, '');

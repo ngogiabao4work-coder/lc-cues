@@ -181,6 +181,10 @@
       else if(kg==='edit')detail(row);
       else if(kg==='owner')detail(null,data.owners.find(o=>o.name===id));
       else if(kg==='compose'){
+        if (!row.job && poEd) {
+          if (!poLeaveDraft()) return;
+          poEdClose();
+        }
         const job=row.job||await ButtonUI.run(b,()=>api('/api/consign/create','POST',{id:row.id},true));
         await loadPost(); poEdit(job.id);
       }else if(kg==='active'){

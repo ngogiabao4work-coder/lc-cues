@@ -7,6 +7,7 @@
   const date = value => value ? new Date(value).toLocaleDateString('vi-VN') : '';
   const channel = {facebook:'Facebook',zalo:'Zalo',store:'Cửa hàng'};
   const delivery = {new:'Chưa giao',shipping:'Đang giao',delivered:'Đã giao',returned:'Đã hoàn hàng',cancelled:'Đã hủy'};
+  const waitingForSync = 'Đã hoàn đơn · Chờ đồng bộ Notion';
   const labels = {all:'Tất cả giao dịch',received:'Đã nhận (gồm cọc)',deposit:'Trong đó, cọc đang giữ',
     pending:'Chờ thu COD',owed:'Cần trả chủ',paidOwner:'Đã trả chủ',expense:'Chi phí',capital:'Vốn tồn',
     unknown:'Chưa đối chiếu',shipping:'Đang giao',delivered:'Đã giao',returned:'Đã hoàn hoặc hủy'};
@@ -23,7 +24,8 @@
   }
   function paint(box,order) {
     const p = order.payment;
-    const identity = [order.id,p.revision,order.canCancel,order.notionState,order.cancelledAt,p.trade?.status].join('/');
+    const identity = [order.id,p.revision,order.canCancel,order.notionState,order.cancelledAt,
+      p.trade?.status,p.trade?.price,p.trade?.resaleProfit].join('/');
     if (box.firstElementChild && box.dataset.key===identity) return;
     const previous = box.querySelector('.sf-bill');
     const receipt = el('receipt');
@@ -31,17 +33,23 @@
     box.dataset.payment=order.id+'/'+p.revision;
     box.dataset.key=identity;
     const undo = order.notionState.startsWith('undo_');
-    const cancelled = !!order.cancelledAt;
-    const state = undo ? 'Đang hoàn đơn' : delivery[p.delivery];
+    const active = !order.cancelledAt && !undo;
+    const state = undo ? waitingForSync : delivery[p.delivery];
     const paid = p.receivedAt ? 'Đã nhận đủ' : p.method==='cod' ? 'Chờ COD' : 'Chưa đối chiếu';
-    const info = [channel[p.channel],p.contact,state,!cancelled && paid].filter(Boolean);
-    const summary = [order.deposit && 'Đã cọc '+cash(order.deposit),p.ship && 'Phí giao '+cash(p.ship),
-      'Đã nhận '+cash(p.received),'Còn thu '+cash(p.left),p.expense && 'Chi phí '+cash(p.expense)];
+    const info = [channel[p.channel],p.contact,state,active && paid].filter(Boolean);
+    const summary = active ? [order.deposit && 'Đã cọc '+cash(order.deposit),p.ship && 'Phí giao '+cash(p.ship),
+      'Đã nhận '+cash(p.received),'Còn thu '+cash(p.left)] : [];
+    if (p.expense) summary.push('Chi phí '+cash(p.expense));
     const t = p.trade;
-    const trade = t && !cancelled ? `<p>Cây đổi · ${esc(t.name)} · ${cash(t.value)} · Khách bù ${cash(t.difference)}</p>
-      <p>Lãi đã ghi nhận ${cash(t.realized)} · ${t.status==='Đã bán'?'Cây đổi đã bán':'Lãi dự kiến bán lại '+cash(t.expected)}</p>` : '';
-    let controls = '';
-    if (!cancelled && !undo) {
+    let trade = '', controls = '';
+    if (active && t) {
+      const resale = t.status==='Đã bán'
+        ? 'Cây đổi đã bán '+cash(t.price)+' · Lãi bán lại '+cash(t.resaleProfit)
+        : 'Giá đăng '+cash(t.price)+' · Lãi dự kiến bán lại '+cash(t.expected);
+      trade = `<p>Cây đổi · ${esc(t.name)} · ${cash(t.value)} · Khách bù ${cash(t.difference)}</p>
+        <p>Lãi đơn gốc ${cash(t.realized)} · ${resale}</p>`;
+    }
+    if (active) {
       const canUndo = order.canCancel || order.notionState==='sent';
       controls = `<div class="row">${actions(p)}${canUndo ? btn('return',p.delivery==='new'?'Hủy đơn':'Hoàn hàng') : ''}</div>`;
       if (order.unified) controls += `<div class="row sf-bill">
@@ -145,9 +153,10 @@
       if (r.ref.startsWith('o:')) buttons=btn('order','Xem đơn');
     } else {
       title=reference(r.ref)+' · '+(r.name || r.itemId);
-      const active = !r.cancelledAt;
+      const active = !r.reversed;
       const paid = r.receivedAt ? 'Đã nhận đủ' : r.method==='cod' ? 'Chờ COD '+cash(r.remaining) : 'Chưa đối chiếu';
-      const status = active ? delivery[r.delivery] : r.delivery==='returned' ? 'Đã hoàn hàng' : 'Đã hủy';
+      const status = active ? delivery[r.delivery] : !r.cancelledAt ? waitingForSync :
+        r.delivery==='returned' ? 'Đã hoàn hàng' : 'Đã hủy';
       const lines = [date(r.at),status,'Giá '+cash(r.price),active && paid,active && (r.held && r.held===r.received?'Đã nhận cọc ':'Đã nhận ')+cash(r.received),
         active && r.held && r.received!==r.held && 'Trong đó cọc '+cash(r.held),r.owner,r.owed && 'Nợ chủ '+cash(r.owed),
         r.paidOwner && 'Đã trả chủ '+cash(r.paidOwner)];

@@ -318,6 +318,7 @@ class Needs {
       case 'careDue':
         this.customers??=new (require('./customers').Customers)(this);
         return this.customers.run(action,b,now);
+      case 'ask':return require('./assistant').answer(this,b,now);
       case 'hunt':
       case 'huntSeen':
       case 'offers':

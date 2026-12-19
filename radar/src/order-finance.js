@@ -92,22 +92,42 @@ function finishUndo(x, orderId) {
     delivery=CASE WHEN delivery='new' THEN 'cancelled' ELSE 'returned' END WHERE ref=?`).run('o:'+orderId);
 }
 
+// Giá mới làm mất hiệu lực xác nhận đang mở. Khoản đã nhận phải giữ nguyên.
+function reviseLocalPrice(x, itemId) {
+  if (!x.prepare("SELECT 1 FROM sqlite_schema WHERE name='sales_payment'").get()) return;
+  const edit = x.prepare(`INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery)
+    VALUES(?,'facebook','','unknown',0,'new') ON CONFLICT(ref) DO UPDATE SET
+    revision=sales_payment.revision+1 WHERE sales_payment.receivedAt=0`).run('l:'+itemId);
+  if (!edit.changes) reject('Đã xác nhận thu tiền. Giữ nguyên giá bán khi bổ sung thông tin.',409);
+}
+
 function details(x, order) {
   const ref = 'o:'+order.id;
   const p = x.prepare('SELECT * FROM sales_payment WHERE ref=?').get(ref);
-  const trade = x.prepare(`SELECT t.itemId,t.name,t.value,t.resale,t.originalCost,i.status FROM sales_trade t
+  // resale là giá lúc chốt để đối chiếu khi gửi lại đơn. Giá hiện tại lấy từ Kho.
+  const trade = x.prepare(`SELECT t.itemId,t.name,t.value,t.resale,t.originalCost,i.status,i.price FROM sales_trade t
     LEFT JOIN items i ON i.id=t.itemId WHERE t.orderId=?`).get(order.id);
-  const expense = x.prepare('SELECT COALESCE(SUM(amount),0) n FROM sales_expense WHERE ref=?').get(ref).n;
+  const expenses = x.prepare('SELECT COALESCE(SUM(amount),0) n FROM sales_expense WHERE ref=?');
+  const expense = expenses.get(ref).n;
   const due = order.amount - (trade?.value || 0) + (p?.ship || 0);
-  const received = order.cancelledAt ? 0 : p?.receivedAt ? due : order.deposit;
+  const reversed = order.cancelledAt || order.notionState.startsWith('undo_');
+  const received = reversed ? 0 : p?.receivedAt ? due : order.deposit;
+  let resaleProfit = null;
+  if (!reversed && trade?.status === 'Đã bán') {
+    const sale = x.prepare('SELECT orderId,price FROM item_sold_local WHERE itemId=?').get(trade.itemId);
+    if (sale?.price > 0) {
+      const saleRef = sale.orderId ? 'o:'+sale.orderId : 'l:'+trade.itemId;
+      resaleProfit = sale.price - trade.value - expenses.get(saleRef).n;
+    }
+  }
   return {
     ref, channel:p?.channel || 'facebook', contact:p?.contact || '', method:p?.method || 'unknown',
     ship:p?.ship || 0, revision:p?.revision || 0, receivedAt:p?.receivedAt || 0, received,
     delivery:order.cancelledAt ? (p?.delivery === 'returned' ? 'returned' : 'cancelled') : p?.delivery || 'new',
-    left:order.cancelledAt ? 0 : Math.max(0,due-received), expense,
-    trade:trade && { ...trade, difference:order.amount-trade.value,
-      realized:order.cancelledAt ? 0 : trade.originalCost > 0 ? order.amount-trade.originalCost-expense : null,
-      expected:trade.status === 'Còn hàng' && trade.resale ? trade.resale-trade.value : null }
+    left:reversed ? 0 : Math.max(0,due-received), expense,
+    trade:trade && { ...trade, difference:order.amount-trade.value, resaleProfit,
+      realized:reversed ? 0 : trade.originalCost > 0 ? order.amount-trade.originalCost-expense : null,
+      expected:!reversed && trade.status === 'Còn hàng' && trade.price ? trade.price-trade.value : null }
   };
 }
 
@@ -133,13 +153,14 @@ const FLOW = `WITH sources AS (
 ), orders AS (
   SELECT s.*,COALESCE(p.method,'unknown') method,COALESCE(p.revision,0) revision,
     COALESCE(p.delivery,'new') delivery,COALESCE(p.receivedAt,0) receivedAt,
+    (s.cancelledAt>0 OR s.notionState GLOB 'undo_*') reversed,
     CASE WHEN s.orderId IS NOT NULL THEN s.deposit ELSE COALESCE(p.deposit,s.deposit) END held,
     COALESCE(p.ship,0) ship,
     COALESCE(s.price,0)-s.trade+COALESCE(p.ship,0) due
     FROM sources s LEFT JOIN sales_payment p ON p.ref=s.ref
 ), entries AS (
-  SELECT *,CASE WHEN cancelledAt>0 THEN 0 WHEN receivedAt>0 THEN due ELSE held END received,
-    CASE WHEN cancelledAt=0 AND receivedAt=0 THEN MAX(0,due-held) ELSE 0 END remaining
+  SELECT *,CASE WHEN reversed THEN 0 WHEN receivedAt>0 THEN due ELSE held END received,
+    CASE WHEN NOT reversed AND receivedAt=0 THEN MAX(0,due-held) ELSE 0 END remaining
     FROM orders
 ) `;
 const CAPITAL = ` FROM items i WHERE i.status='Còn hàng'
@@ -154,10 +175,10 @@ function pendingCount(x) {
 
 function report(x, filter = 'all', offset = 0) {
   const filters = {
-    all:'1', received:'received>0', deposit:'held>0 AND cancelledAt=0 AND receivedAt=0',
-    pending:PENDING, unknown:"receivedAt=0 AND method='unknown' AND cancelledAt=0 AND ref NOT LIKE 'h:%'",
-    owed:'owed>0', paidOwner:'paidOwner>0', returned:'cancelledAt>0',
-    shipping:"delivery='shipping' AND cancelledAt=0", delivered:"delivery='delivered' AND cancelledAt=0",
+    all:'1', received:'received>0', deposit:'held>0 AND NOT reversed AND receivedAt=0',
+    pending:PENDING, unknown:"receivedAt=0 AND method='unknown' AND NOT reversed AND ref NOT LIKE 'h:%'",
+    owed:'owed>0', paidOwner:'paidOwner>0', returned:'reversed',
+    shipping:"delivery='shipping' AND NOT reversed", delivered:"delivery='delivered' AND NOT reversed",
     expense:'', capital:''
   };
   if (!Object.hasOwn(filters,filter) || !Number.isSafeInteger(offset) || offset<0) reject('Bộ lọc không hợp lệ.');
@@ -196,7 +217,7 @@ function change(sales, b) {
   const x = sales.x, ref = text(b.ref);
   return sales.transaction(() => {
     const row = x.prepare(FLOW+'SELECT * FROM entries WHERE ref=?').get(ref);
-    if (!row || ref.startsWith('h:') || row.cancelledAt || row.notionState.startsWith('undo_')) reject('Đơn đã thay đổi hoặc đang hoàn tác.',409);
+    if (!row || ref.startsWith('h:') || row.reversed) reject('Đơn đã thay đổi hoặc đang hoàn tác.',409);
     if (row.revision!==b.revision) reject('Đơn vừa được cập nhật. Mở lại để kiểm tra.',409);
     const at = Date.now();
     if (b.action==='return' && ref.startsWith('k:') && b.confirm===true && text(b.reason)) {
@@ -224,4 +245,4 @@ function change(sales, b) {
   });
 }
 
-module.exports = { schema, terms, record, reserveUndo, finishUndo, details, pendingCount, report, change };
+module.exports = { schema, terms, record, reserveUndo, finishUndo, reviseLocalPrice, details, pendingCount, report, change };

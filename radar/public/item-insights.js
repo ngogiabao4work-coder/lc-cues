@@ -2,6 +2,8 @@
 const itemInsights=(()=>{
   const el=id=>document.querySelector('#ie_'+id);
   const dialog=el('detail'),limit=25;
+  // Có thể mở chi tiết từ Hỏi Radar khi thẻ Đăng bài đang ẩn.
+  document.body.appendChild(dialog);
   const money=v=>v>0?Number(v).toLocaleString('vi-VN')+' ₫':'—';
   const date=v=>v?(typeof v==='string'?v.split('-').reverse().join('/'):new Date(v).toLocaleDateString('vi-VN')):'—';
   const age=r=>r.age==null?'—':r.age+' ngày';
@@ -237,5 +239,5 @@ const itemInsights=(()=>{
   el('refresh').onclick=()=>open(true);
   for(const k of ['kind','sort','state','find','focus'])el(k).oninput=()=>{page=0;render();};
   for(const k of ['prev','next'])el(k).onclick=()=>{page+=k==='next'?1:-1;render();el('find').scrollIntoView({block:'nearest'});};
-  return {open};
+  return {open,detail};
 })();

@@ -240,11 +240,14 @@ window.needPanel=(()=>{
     }
   });
   document.getElementById('ndOpen').onclick=()=>open();
+  function openRecord(query) {
+    filter='active';term='';item='';offset=0;changed=false;
+    return edit(query);
+  }
   document.getElementById('r_body').addEventListener('click',e=>{
     const b=e.target.closest('[data-nd-post]');
     if(!b)return;
-    filter='active';term='';item='';offset=0;changed=false;
-    void edit({postId:b.closest('[data-id]').dataset.id});
+    void openRecord({postId:b.closest('[data-id]').dataset.id});
   });
 
   function count(node,id) {
@@ -271,5 +274,5 @@ window.needPanel=(()=>{
   for(const event of ['pricesaved','needschanged'])window.addEventListener(event,()=>{
     if(tab==='post'&&poSub==='prices')void refreshCounts();
   });
-  return {open,count,refreshCounts};
+  return {open,count,refreshCounts,openRecord:id=>openRecord({id})};
 })();

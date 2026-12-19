@@ -1021,9 +1021,13 @@ class PostStore {
     for (const f of files) { let m = 0; try { m = fs.statSync(f).mtimeMs; } catch { } h.update(f + ':' + m); }
     return h.digest('hex').slice(0, 16);
   }
-  /* Lưu bài tổng: tạo/cập nhật job, đánh số lại món, ghép lại khung nếu ảnh/số khung đổi (so bằng sig) */
+  /* Chỉ lưu bài tổng khi đã có đủ ảnh của đúng danh sách món. */
   async saveTong(b, root, report) {
     if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
+    const previous = b.id ? this.job(b.id) : null;
+    if (b.id && (previous?.kind !== 'tong' || (b.updatedAt != null && b.updatedAt !== previous.updatedAt))) {
+      throw Object.assign(new Error('Bài tổng vừa thay đổi. Mở lại bài trước khi lưu.'), { http: 409 });
+    }
     const raw = Array.isArray(b.members) ? b.members : [];
     if (!raw.length || raw.length > 24) throw Object.assign(new Error('Bài tổng cần 1–24 món'), { http: 400 });
     const seen = new Set(), members = raw.map((m, i) => {
@@ -1036,30 +1040,101 @@ class PostStore {
       return { itemId, n: i + 1, photos };
     });
     const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
-    const { files, order } = this.collageFiles(members, root);
-    const id = this.saveJob({ ...b, members, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` },report);
-    this.x.prepare('UPDATE pjob SET members = ? WHERE id = ?').run(JSON.stringify(members), id);
-    await this.buildCollage(id, { files, order, frames, extra: b.extraPhotos, root });
-    return id;
+    const draft = { ...b, id: previous?.id, members, frames, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` };
+    const key = previous?.id ?? JSON.stringify(draft);
+    return this.buildCollage(previous, { members, root, frames, extra: b.extraPhotos, key }, () => {
+      if (members.some(m => this.itemStockIssue(m.itemId))) {
+        throw Object.assign(new Error('Có món không còn đăng được. Kiểm tra lại bài tổng.'), { http: 409 });
+      }
+      return this.saveJob(draft, report);
+    });
   }
-  async buildCollage(id, { files, order, frames, extra = [], root, force = false }) {
-    const { makeCollage } = require('./collage');
-    const j = this.job(id), dir = path.join(MEDIA_DIR, String(id));
-    const sig = this.collageSig([...files, ...(extra || []).map(r => path.resolve(root, ...String(r).split('/')))], frames) + ':' + (order || []).join(',');
-    const keepOk = j.collage?.sig === sig && (j.collage.files || []).every(f => fs.existsSync(path.join(dir, f))) && !force;
-    if (keepOk) return { rebuilt: false, files: j.collage.files };
-    const shots = await makeCollage(files, { frames, order, outDir: dir, prefix: 'tong-' + id });
-    for (const f of j.collage?.files || []) if (!shots.some(s => s.file === f)) try { fs.unlinkSync(path.join(dir, f)); } catch { }
-    const names = shots.map(s => s.file), imgs = [...names];
-    for (const rel of (extra || []).slice(0, Math.max(0, 10 - names.length))) {
-      const abs = path.resolve(root, ...String(rel).split('/'));
-      if (!abs.startsWith(path.resolve(root) + path.sep) || !fs.existsSync(abs)) continue;
-      const fn = 'ct-' + path.basename(abs).replace(/[^\w.\-]/g, '_'); fs.copyFileSync(abs, path.join(dir, fn)); imgs.push(fn);
+  async buildCollage(previous, { members, root, frames, extra, key = previous?.id, force = false }, save) {
+    const { files, order } = this.collageFiles(members, root);
+    const count = Math.min(frames, files.length);
+    const extraPhotos = (Array.isArray(extra) ? extra : []).slice(0, 10 - count);
+    const { files: extras } = this.collageFiles([{ photos: extraPhotos }], root);
+    const signature = () => this.collageSig([...files, ...extras], frames) + ':' + order.join(',');
+    const sig = signature(), prior = previous?.collage;
+    const cached = !force && prior?.sig === sig && JP.eq(previous.members, members)
+      && prior.files?.length === count && prior.files.every((f, i) => previous.images[i] === f)
+      && previous.images.length >= count + extras.length
+      && previous.images.every(f => watermark.validName(f) && fs.existsSync(path.join(MEDIA_DIR, String(previous.id), f)));
+
+    this._savingTong ||= new Set();
+    if (this._savingTong.has(key)) throw Object.assign(new Error('Bài tổng đang được lưu.'), { http: 409 });
+    this._savingTong.add(key);
+    let stage, id, dir, createdDir;
+    const moved = [], images = [], names = [];
+    try {
+      if (!cached) {
+        // Tên mới cho từng lượt ghép để lỗi giữa chừng không ghi đè ảnh bài đang dùng.
+        const token = require('node:crypto').randomUUID();
+        stage = path.join(MEDIA_DIR, '.tong-' + token);
+        const prefix = 'tong-' + token;
+        const shots = await require('./collage').makeCollage(files, { frames, order, outDir: stage, prefix });
+        // Chỉ nhận đúng các tệp của lượt này, kể cả khi bộ ghép trả về thiếu hoặc lặp khung.
+        if (shots.length !== count) throw new Error('Ghép ảnh chưa đủ số khung');
+        for (let i = 0; i < count; i++) {
+          const name = `${prefix}-${i + 1}.jpg`;
+          if (shots[i]?.file !== name || !fs.statSync(path.join(stage, name), { throwIfNoEntry: false })?.size) {
+            throw new Error('Ghép ảnh chưa đủ số khung');
+          }
+          names.push(name);
+        }
+        images.push(...names);
+        for (const [i, src] of extras.entries()) {
+          const name = 'ct-' + token + '-' + i + path.extname(src);
+          if (!watermark.validName(name)) throw Object.assign(new Error('Ảnh chi tiết không hợp lệ'), { http: 400 });
+          fs.copyFileSync(src, path.join(stage, name));
+          images.push(name);
+        }
+      }
+
+      this.x.exec('BEGIN IMMEDIATE');
+      try {
+        // So cả updatedAt, danh sách món và các thay đổi xảy ra trong cùng mili giây.
+        if (previous && !JP.eq(previous, this.job(previous.id))) {
+          throw Object.assign(new Error('Bài tổng vừa thay đổi. Mở lại bài trước khi lưu.'), { http: 409 });
+        }
+        if (signature() !== sig) throw Object.assign(new Error('Ảnh nguồn vừa thay đổi. Ghép lại để lưu.'), { http: 409 });
+        id = save();
+        if (!cached) {
+          dir = path.join(MEDIA_DIR, String(id));
+          createdDir = fs.mkdirSync(dir, { recursive: true });
+          for (const name of images) {
+            const dest = path.join(dir, name);
+            fs.renameSync(path.join(stage, name), dest);
+            moved.push(dest);
+          }
+          const wm = this.job(id).wm, positions = {};
+          for (const [i, name] of names.entries()) {
+            const pos = wm.images?.[prior?.files?.[i]];
+            if (pos) positions[name] = pos;
+          }
+          const collage = { frames, files: names, builtAt: Date.now(), sig };
+          this.x.prepare('UPDATE pjob SET images = ?, wm = ?, collage = ? WHERE id = ?')
+            .run(JSON.stringify(images), JSON.stringify({ ...wm, images: positions }), JSON.stringify(collage), id);
+        }
+        this.x.exec('COMMIT');
+      } catch (error) {
+        this.x.exec('ROLLBACK');
+        for (const file of moved) try { fs.unlinkSync(file); } catch { }
+        if (createdDir) try { fs.rmdirSync(dir); } catch { }
+        throw error;
+      }
+      if (!cached && previous) {
+        for (const name of previous.images) {
+          if (watermark.validName(name) && (prior?.files?.includes(name) || name.startsWith('ct-'))) {
+            try { fs.unlinkSync(path.join(dir, name)); } catch { }
+          }
+        }
+      }
+      return id;
+    } finally {
+      this._savingTong.delete(key);
+      if (stage) try { fs.rmSync(stage, { recursive: true, force: true }); } catch { }
     }
-    const wm = watermark.jobConfig(j.wm, imgs, true);
-    this.x.prepare('UPDATE pjob SET images = ?, wm = ?, collage = ?, updatedAt = ? WHERE id = ?')
-      .run(JSON.stringify(imgs), JSON.stringify(wm), JSON.stringify({ frames, files: names, builtAt: Date.now(), sig }), Date.now(), id);
-    return { rebuilt: true, files: names };
   }
   /* nút "Bỏ món đã bán và ghép lại": chỉ chạy khi Long bấm */
   async rebuildTong(id, root) {
@@ -1067,14 +1142,19 @@ class PostStore {
     const sold = new Set(this.soldMembers(j).map(m => m.itemId));
     const members = (j.members || []).filter(m => !sold.has(m.itemId)).map((m, i) => ({ ...m, n: i + 1 }));
     if (!members.length) throw Object.assign(new Error('Tất cả món đã bán – xoá bài tổng thay vì ghép lại'), { http: 400 });
-    const { files, order } = this.collageFiles(members, root);
-    this.x.prepare('UPDATE pjob SET members = ? WHERE id = ?').run(JSON.stringify(members), id);
-    await this.buildCollage(id, { files, order, frames: j.collage?.frames || 1, root, force: true });
-    const now = Date.now();
-    // up có giá còn lại trên bài cũ: bỏ (tránh báo giá món đã bán)
-    this.x.prepare(`UPDATE pup SET doneAt = ?, skipNote = 'món đã bán' WHERE doneAt = 0 AND kind = 'price' AND postId IN (SELECT id FROM ppost WHERE jobId = ?)`).run(now, id);
-    for (const r of this.x.prepare('SELECT id FROM ppost WHERE jobId = ?').all(id)) this.syncUp(r.id);
-    this.x.prepare("UPDATE pjob SET active = 1, status = 'dang', note = '', updatedAt = ? WHERE id = ?").run(now, id);
+    if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
+    await this.buildCollage(j, { members, root, frames: j.collage?.frames || 1, force: true }, () => {
+      if (!JP.eq([...sold], this.soldMembers(j).map(m => m.itemId))) {
+        throw Object.assign(new Error('Danh sách món đã đổi. Mở lại bài tổng để kiểm tra.'), { http: 409 });
+      }
+      const now = Date.now();
+      // up có giá còn lại trên bài cũ: bỏ (tránh báo giá món đã bán)
+      this.x.prepare(`UPDATE pup SET doneAt = ?, skipNote = 'món đã bán' WHERE doneAt = 0 AND kind = 'price' AND postId IN (SELECT id FROM ppost WHERE jobId = ?)`).run(now, j.id);
+      for (const r of this.x.prepare('SELECT id FROM ppost WHERE jobId = ?').all(j.id)) this.syncUp(r.id);
+      this.x.prepare("UPDATE pjob SET members = ?, active = 1, status = 'dang', note = '', updatedAt = MAX(COALESCE(updatedAt,0)+1,?) WHERE id = ?")
+        .run(JSON.stringify(members), now, j.id);
+      return j.id;
+    });
     return { removed: [...sold], left: members.length };
   }
   /* v5.1.0: bài đang trên nhóm còn mang giá cũ (không sửa bài cũ trên Facebook, chỉ cảnh báo) */
@@ -2980,14 +3060,24 @@ class PostEngine {
     const ins = x.prepare(`INSERT INTO pplan (acc, day, at, size, tasks) VALUES (?, ?, ?, ?, ?)`);
     const plan = []; let free = mins[0] ?? fromP, carry = 0;
     for (let i = 0; i < sizes.length; i++) {
-      const remainingMinutes = minutesLeft[i];
-      let at = Math.max(free, Math.min(starts[i], s.peakFocus ? Math.max(starts[i] - 90, to - remainingMinutes) : to - remainingMinutes));   // v4.3.22: chỉ kéo sớm tối đa 90 phút so với giờ đông đã chọn
+      const earliest = s.peakFocus ? Math.max(free, starts[i] - 90) : free;
+      let at = Math.max(earliest, Math.min(starts[i], to - minutesLeft[i]));
       const queued = sizes[i] + carry;
       const length = estRun(sizes[i], s, doneSoFar, cap);
-      let overlaps = busy.filter(([a, b]) => at + length >= a - 10 && at < b + 10);
+      const overlapsAt = start => busy.filter(([a, b]) => start + length >= a - 10 && start < b + 10);
+      let overlaps = overlapsAt(at);
+      // Thử lùi vừa đủ trước giờ bận để tránh đẩy mất phiên sau. Chừa cả phút
+      // chạm mốc đệm vì giờ bắt đầu còn được cộng thêm 0–59 giây.
+      let earlier = at;
+      while (overlaps.length && earlier >= earliest) {
+        earlier = Math.min(...overlaps.map(([a]) => a - 10 - length - 1));
+        overlaps = overlapsAt(earlier);
+      }
+      if (earlier >= earliest) at = earlier;
+      else overlaps = overlapsAt(at);
       while (overlaps.length) {
         at = Math.max(...overlaps.map(([, b]) => b + 10));
-        overlaps = busy.filter(([a, b]) => at + length >= a - 10 && at < b + 10);
+        overlaps = overlapsAt(at);
       }
       if (at > to) break;
       const t = oldExact.has(at) ? new Date(oldExact.get(at)) : new Date(d0); if (!oldExact.has(at)) t.setHours(Math.floor(at / 60), at % 60, rint(0, 59), 0);

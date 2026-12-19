@@ -494,6 +494,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
 <link rel="stylesheet" href="/dashboard.css">
+<link rel="stylesheet" href="/assistant.css">
 <link rel="stylesheet" href="/item-insights.css">
 <link rel="stylesheet" href="/needs.css">
 <link rel="stylesheet" href="/customers.css">
@@ -696,16 +697,23 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="po-shell">
     <div class="posub" id="po_sub" role="tablist">
       <button data-p="cal" class="on">🗓 Lịch đăng</button>
+      <button data-p="cust">💬 Khách hỏi<span class="cnt" id="po_subCust" hidden></span></button>
       <button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button>
-      <button data-p="kg">Ký gửi</button>
-      <button data-p="prices">Giá</button>
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
-      <button data-p="cust">💬 Khách hỏi<span class="cnt" id="po_subCust" hidden></span></button>
-      <button data-p="insights">Hiệu quả</button>
-      <button data-p="rep">📈 Báo cáo</button>
-      <button data-p="lists">👥 Nhóm</button>
-      <button data-p="cfg">⚙️ Cài đặt</button>
+      <button data-p="kg">Ký gửi</button>
+      <button data-p="prices">Giá</button>
+      <div id="po_advanced">
+        <button data-p="insights">📊 Hiệu quả bán hàng</button>
+        <button data-p="rep">📈 Báo cáo vận hành</button>
+        <button data-p="lists">👥 Nhóm đăng bài</button>
+        <button data-p="cfg">⚙️ Cài đặt đăng bài</button>
+      </div>
+    </div>
+    <div class="po-shortcuts">
+      <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Hiệu quả bán hàng, báo cáo vận hành, nhóm và cài đặt">Nâng cao</button>
+      <a href="#stock" class="btn">📁 Kho hàng</a>
+      <button type="button" class="btn pri" id="po_quickCreate" disabled>➕ <span>Tạo bài</span></button>
     </div>
     <details id="po_controlsDetails">
     <summary id="po_controlsSummary">
@@ -819,7 +827,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <h2>Bài đăng</h2>
       <button type="button" class="btn" onclick="saleFinance.open()" aria-haspopup="dialog">Đơn và dòng tiền</button>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_find" placeholder="Tìm tên hoặc mã kho" aria-label="Tìm tên món hoặc mã kho" autocomplete="off"></label>
-      <button class="btn" type="button" id="po_random" aria-haspopup="dialog" onclick="poEdit();captionMaker.openSingle()">Random caption</button>
+      <button class="btn" type="button" id="po_random" aria-haspopup="dialog" onclick="if(poEdit()) captionMaker.openSingle()">Random caption</button>
       <button class="btn pri" id="po_new" onclick="poEdit()">➕ Tạo bài</button>
     </div>
     <div class="po-library-bar">
@@ -838,7 +846,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="card" id="po_ed" style="display:none">
     <div class="row pe-editor-head">
       <div class="row" style="gap:var(--s2)"><h2 id="po_edT" tabindex="-1">Tạo bài</h2><span class="mut pe-editor-state" id="pe_editorState"></span></div>
-      <div class="row" style="gap:var(--s-6px)"><button class="btn" onclick="poEdClose();poSubGo('cal')">🗓 Về lịch</button><button class="btn" onclick="poEdClose()">Đóng</button></div>
+      <div class="row" style="gap:var(--s-6px)"><button class="btn" onclick="poSubGo('cal')">🗓 Về lịch</button><button class="btn" onclick="if(poLeaveDraft()) poEdClose()">Đóng</button></div>
     </div>
     <div class="pe-basics">
       <label class="f">Tên món (chỉ em thấy)<input id="pe_title" placeholder="vd: Ngọn Revo 12.9"></label>
@@ -1498,7 +1506,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.23.7';
+const UI_VERSION = '5.24.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2864,13 +2872,36 @@ async function poNow(id, dry) { const j = PO.jobs.find(x => x.id === id);
   try { await api('/api/post/now', 'POST', { id, dry }); flash(dry ? 'Chạy thử: Chrome mở nhóm đầu tiên, gõ chữ + gắn ảnh rồi đóng, không đăng' : 'Đã xếp lượt đăng'); } catch (e) { } loadPost(); }
 async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nList không có trong app: ${r.missLists.join(', ')} – nhập list đó ở mục List nhóm hoặc chuyển món sang "App tự chọn".` : '')); } catch (e) { } loadPost(); }
 /* ----- trình sửa món ----- */
+// Chỉ so sánh khi đổi bài hoặc lưu. Ảnh được lưu riêng ngay khi chọn.
+function poDraftState() {
+  const captions = {...poEd.captions, [poCapAcc]:$('#pe_cap').value};
+  return JSON.stringify({
+    title:$('#pe_title').value, item:$('#pe_item').value, acc:$('#pe_acc').value,
+    captions:Object.entries(captions).filter(([,text])=>text).sort(),
+    lists:poEd.lists, times:poEd.times, days:poEd.days, mode:poEd.timeMode,
+    group:poEd.groupMode, max:$('#pe_max').value, extra:captionPrices.get(),
+    first:$('#pe_first').value, up:$('#pe_up').value, watermark:poEd.wm
+  });
+}
+function poLeaveDraft() {
+  if (!poEd) return true;
+  if (poEd.pendingSave || poEd.uploadingImages || poPhotoPicker?.busy) {
+    flash('Đợi lưu bài và ảnh xong rồi thử lại.');
+    return false;
+  }
+  return poEd.savedState === poDraftState() || confirm('Bỏ thay đổi chưa lưu của bài đang soạn?');
+}
 function poEdit(id, preset) {
   const bundle=id&&PO?.jobs?.find(j=>j.id===id&&j.kind==='tong');
   if(bundle){poSubGo('tong');return window.ptEdit(bundle);}
-  if (tab !== 'post' || poSub !== 'jobs') poSubGo('jobs');
+  if (id && poEd?.id===id && poEd.savedState!==poDraftState()) {
+    poSubGo('jobs');
+    return true;
+  }
   const { item, draft, ...fields } = preset || {};
   const j = id ? PO.jobs.find(x => x.id === id) : { ...{ id: 0, title: '', itemId: '', acc: PO.settings.accs[0]?.id || 'ba', captions: {}, images: [], lists: [], times: ['19:30'], days: [0, 1, 2, 3, 4, 5, 6], active: 0, groupMode: 'auto', timeMode: 'auto', maxGroups: 0 }, ...fields };
-  if (!j) return;
+  if (!j || !poLeaveDraft()) return false;
+  if (tab !== 'post' || poSub !== 'jobs') poSubGo('jobs');
   poEd = JSON.parse(JSON.stringify(j)); poEd.captions = poEd.captions || {};
   for (const [account, text] of Object.entries(poEd.captions)) {
     poEd.captions[account] = CaptionCondition.withSlot(account, text);
@@ -2902,6 +2933,8 @@ function poEdit(id, preset) {
   postLayout.edit(true);
   fbFrame.editorOpen();
   poPricePanel();
+  poEd.savedState = poDraftState();
+  return true;
 }
 function poPricePanel() {
   const editor = poEd;
@@ -3323,6 +3356,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
     if (warn.length && !confirm((editor.active ? 'Lưu thay đổi dù còn thiếu?' : 'Bật đăng dù còn thiếu?') + '\n• ' + warn.join('\n• '))) return;
   }
   const wasActive = !!editor.active;
+  const submitted = poDraftState(), submittedTitle = $('#pe_title').value;
   editor.pendingSave = api('/api/post/job', 'POST', b);
   poEditorActions();
   if (!quiet) $('#pe_msg').textContent = 'Đang lưu…';
@@ -3340,9 +3374,12 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   editor.id = r.id; editor.itemId = b.itemId; editor.active = active ? 1 : 0;
   captionMaker.saved(editor, r.id, b.itemId);
   if (poEd !== editor) return;
+  const unchanged = submitted === poDraftState();
   editor.extraPrices=r.extraPrices||[];
   captionPrices.saved(b,r); fbFrame.edit();
-  editor.prefilled = null; $('#pe_draft_hint').hidden = true; $('#pe_title').value = b.title;
+  editor.prefilled = null; $('#pe_draft_hint').hidden = true;
+  if ($('#pe_title').value === submittedTitle) $('#pe_title').value = b.title;
+  editor.savedState = unchanged ? poDraftState() : submitted;
   poEditorActions();
   if (!quiet) {
     const message = active ? (wasActive ? 'Đã lưu thay đổi' : 'Đã lưu và bật đăng') : wasActive ? 'Đã lưu nháp và tắt đăng' : 'Đã lưu nháp';
@@ -3684,6 +3721,7 @@ document.addEventListener('keydown', e => {
 <script src="/needs.js"></script>
 <script src="/customers.js"></script>
 <script src="/dashboard.js"></script>
+<script src="/assistant.js"></script>
 <script src="/stock.js"></script>
 <script src="/navigation.js"></script>
 </body>

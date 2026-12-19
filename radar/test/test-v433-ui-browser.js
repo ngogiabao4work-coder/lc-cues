@@ -436,6 +436,81 @@ test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã 
   }
 });
 
+test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng bàn phím và giữ thẻ khi tải lại', async t => {
+  const page = await navigationPage(t);
+  await page.goto(base + '/#post/cal');
+  await page.waitForFunction(() => !!PO);
+  const more = page.locator('#po_moreTabs');
+  const advanced = page.locator('#po_advanced');
+  for (const width of [1366,390,320]) {
+    await page.setViewportSize({width,height:844});
+    const layout = await page.evaluate(() => {
+      postLayout.status({...PO, settings:{...PO.settings,on:true}, accs:PO.accs.map(a=>({...a,busy:true}))});
+      navBadge($('#po_subCust'), 101, 'khách mới hỏi dưới bài đăng');
+      navBadge($('#po_subWait'), 102, 'món chờ lên bài');
+      const tabs = $('#po_sub'), right = tabs.getBoundingClientRect().right;
+      return {
+        first: [...tabs.querySelectorAll('button')].filter(b=>b.offsetWidth && b.getBoundingClientRect().right <= right + 1)
+          .map(b=>b.dataset.p),
+        fits: document.documentElement.scrollWidth <= innerWidth,
+        status: $('#po_status').textContent
+      };
+    });
+    assert.equal(layout.fits,true);
+    assert.deepEqual(layout.first.slice(0,2), ['cal','cust']);
+    if (width === 1366) {
+      assert.equal(layout.first.length,7);
+      assert.match(layout.status,/3 đang chạy/);
+    }
+    assert.equal(await advanced.locator('button:visible').count(),0);
+    await more.press('Enter');
+    assert.equal(await advanced.locator('button:visible').count(),4);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'po_tab_insights');
+    await page.keyboard.press('Escape');
+    assert.equal(await more.getAttribute('aria-expanded'),'false');
+    assert.equal(await more.evaluate(el=>document.activeElement===el),true);
+  }
+  await more.click();
+  await advanced.getByRole('tab',{name:'Hiệu quả bán hàng'}).click();
+  await expectPage(page,'post/insights');
+  await more.click();
+  await advanced.getByRole('tab',{name:'Báo cáo vận hành'}).click();
+  await page.reload();
+  await expectPage(page,'post/rep');
+  assert.equal(await advanced.locator('button:visible').count(),1);
+  await page.locator('#po_tab_rep').press('Home');
+  await expectPage(page,'post/cal');
+});
+
+test('Lối tắt Kho hàng và Tạo bài giữ bộ lọc kho và bài đang soạn', async t => {
+  const page = await navigationPage(t, {viewport:{width:390,height:844}});
+  await page.route(base + '/api/post/groups', r => r.continue());
+  await page.route(base + '/api/post/preview', r => r.continue());
+  await page.route(base + '/api/post/fb-preview', r => r.continue());
+  await page.goto(base + '/#post/cal');
+  const stock = page.locator('.po-shortcuts a[href="#stock"]');
+  const create = page.locator('#po_quickCreate');
+  await stock.click();
+  await expectPage(page,'stock');
+  await page.locator('#stockFind').fill('Món thử');
+  await page.locator('#stockGroup').selectOption('own');
+  await page.keyboard.press('Alt+3');
+  await expectPage(page,'post/cal');
+  await create.click();
+  await page.locator('#pe_title').fill('Nháp thử');
+  await page.locator('#po_tab_cust').click();
+  await expectPage(page,'post/cust');
+  await stock.click();
+  assert.equal(await page.locator('#stockFind').inputValue(),'Món thử');
+  assert.equal(await page.locator('#stockGroup').inputValue(),'own');
+  await page.goBack();
+  await expectPage(page,'post/cust');
+  assert.match(await create.innerText(),/Soạn tiếp/);
+  await create.click();
+  await expectPage(page,'post/jobs');
+  assert.equal(await page.locator('#pe_title').inputValue(),'Nháp thử');
+});
+
 test('huy hiệu 0, 99, 100 và hai số lớn đồng thời, không rút gọn số gốc', async t => {
   const page = await navigationPage(t);
   await page.goto(base + '/#post/cal');
@@ -511,7 +586,11 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
     });
     await page.goto(base+'/#post/cal');
     await page.locator('#pc_tabs button').first().waitFor();
-    const go = pane => page.locator('#po_sub [data-p='+pane+']').click();
+    const go = async pane => {
+      const button = page.locator('#po_sub [data-p='+pane+']');
+      if (['lists','cfg','rep'].includes(pane)) await page.locator('#po_moreTabs').click();
+      await button.click();
+    };
     const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url());
     assert.equal(await page.locator('#po_accs .stat, #po_jobs tr, #po_lists .po-list').count(), 0);
     await page.locator('#po_controlsSummary').click();

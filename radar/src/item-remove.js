@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const M = require('./match');
 const { leadFacebook } = require('./sales');
+const { reviseLocalPrice } = require('./order-finance');
 const { priceVnd, facebookProfile, validSaleDate } = require('../public/sale-input');
 const safeError = error => String(error.message || error).replace(/(?:ntn_|secret_)[A-Za-z0-9_-]+/g, '••••').slice(0, 240);
 const conflict = message => Object.assign(new Error(message), { http: 409, status: 409 });
@@ -148,7 +149,9 @@ class ItemRemover {
   }
 
   async syncRecordedNotion(order, sale, canWrite) {
-    const result = await this.syncNotionSale(order.itemId, { ...sale, protectExisting: true }, { expectedScope: order.notionScope, canWrite });
+    const result = await this.syncNotionSale(order.itemId, {
+      ...sale, protectExisting: true, notionWriteUncertain: !!order.notionWriteUncertain
+    }, { expectedScope: order.notionScope, canWrite });
     this.saleCheck?.confirmNotion(order.itemId, sale, result);
   }
 
@@ -293,12 +296,14 @@ class ItemRemover {
         try {
           const order = this.sales?.activeOrder(itemId);
           if (order && !complete) throw new Error('Món đã có đơn bán trên Radar.');
-          const alreadyLocked = complete && !!x.prepare('SELECT 1 FROM item_sold_local WHERE itemId=?').get(itemId);
+          const local = x.prepare('SELECT orderId,price FROM item_sold_local WHERE itemId=?').get(itemId);
+          const alreadyLocked = complete && !!local;
           if (complete) this.saleCheck.saveCompletion(itemId, sale);
           if (order) {
             x.exec('COMMIT');
             return 'Đơn đã ghi trên Radar đang giữ khóa tồn';
           }
+          if (local?.orderId === 0 && local.price !== sale.price) reviseLocalPrice(x,itemId);
           x.prepare(`INSERT INTO item_sold_local (itemId, soldAt, saleDate, price, facebookLink, customerName, saleNote)
             VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(itemId) DO UPDATE SET saleDate = excluded.saleDate,
             price = excluded.price, customerName = excluded.customerName, saleNote = excluded.saleNote,

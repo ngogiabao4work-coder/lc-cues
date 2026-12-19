@@ -190,19 +190,32 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
   return { items: out, sourceId, incomplete, customerSource, customerDb };
 }
 
-async function changeNotionStock(token, itemId, expectedSource, from, to, canWrite, request) {
+async function changeNotionStock(token, itemId, expectedSource, from, to, canWrite, request, expectedSale) {
   const sourceId = notionId(expectedSource), pagePath = '/v1/pages/' + notionId(itemId);
+  // Khi hoàn đơn, đọc món sau schema để đối chiếu sát lúc trả tồn.
+  const sourcePath = '/v1/data_sources/' + sourceId;
+  const schema = expectedSale ? await request(token, sourcePath) : null;
   const page = await request(token, pagePath);
   if (page.in_trash || page.archived || !page.parent?.data_source_id || notionId(page.parent.data_source_id) !== sourceId) {
     throw Object.assign(new Error('Món đã chuyển khỏi nguồn kho đã xác nhận'), { status: 409 });
   }
   const prop = 'Trạng Thái', field = page.properties?.[prop], current = pv(page, prop);
+  if (expectedSale) {
+    const conflict = () => Object.assign(new Error('Thông tin bán trên Notion khác với đơn cần hoàn tác. Kiểm tra lại giá, ngày bán và khách hàng.'), { status: 409 });
+    if (!saleDetailsMatch(page, expectedSale) || (expectedSale.facebookLink && !expectedSale.notionCustomerId)) throw conflict();
+    if (expectedSale.notionCustomerId) {
+      const property = page.properties[SALE_RELATION];
+      if (property?.type !== 'relation' || !Array.isArray(property.relation)) throw conflict();
+      const relations = await readSaleRelations(token, pagePath, property, request);
+      if (!relations.has(notionId(expectedSale.notionCustomerId))) throw conflict();
+    }
+  }
   if (current === to) return;
   if (current !== from || !['status', 'select'].includes(field?.type)) {
     throw Object.assign(new Error('Trạng thái Notion đã đổi. Kiểm tra món trước khi ghi ' + to + '.'), { status: 409 });
   }
-  const schema = await request(token, '/v1/data_sources/' + sourceId);
-  if (!schema.properties?.[prop]?.[field.type]?.options?.some(option => option.name === to)) {
+  const source = schema || await request(token, sourcePath);
+  if (!source.properties?.[prop]?.[field.type]?.options?.some(option => option.name === to)) {
     throw Object.assign(new Error('Kho Notion thiếu tùy chọn ' + to + ' trong cột Trạng Thái'), { status: 400 });
   }
   if (!canWrite()) throw Object.assign(new Error('Cấu hình Notion vừa đổi. Kiểm tra kết nối rồi thử lại.'), { status: 409 });
@@ -214,8 +227,8 @@ function notionMarkSold(token, itemId, expectedSource, canWrite = () => true, re
   return changeNotionStock(token, itemId, expectedSource, 'Còn hàng', 'Đã bán', canWrite, request);
 }
 
-function notionRestoreStock(token, itemId, expectedSource, canWrite = () => true, request = notionRequest) {
-  return changeNotionStock(token, itemId, expectedSource, 'Đã bán', 'Còn hàng', canWrite, request);
+function notionRestoreStock(token, itemId, expectedSource, canWrite = () => true, request = notionRequest, expectedSale) {
+  return changeNotionStock(token, itemId, expectedSource, 'Đã bán', 'Còn hàng', canWrite, request, expectedSale);
 }
 
 // loại hàng nhắc trong bài: nếu bài có nói loại (ngọn / chuôi / phá / nhảy / bao) thì phải trùng loại của món
@@ -321,6 +334,10 @@ async function findSaleCustomer(token, sourceId, link, cachedId, request) {
   return { customer: null, duplicate: false };
 }
 
+function saleDetailsMatch(page, sale) {
+  return pv(page, SALE_PRICE) === sale.price && page.properties?.[SALE_DATE]?.date?.start === sale.date;
+}
+
 async function notionSellItem(token, itemId, expectedSource, sale, request = notionRequest) {
   const { price, date, buyer, facebookLink, customerId, selectedCustomerId, complete, protectExisting,
     saveCustomer = () => {}, canWrite = () => true } = sale;
@@ -340,15 +357,20 @@ async function notionSellItem(token, itemId, expectedSource, sale, request = not
     const statusType = item.properties?.[SALE_STATUS]?.type;
     if (!['select','status'].includes(statusType)) throw new Error('Kiểm tra cột Trạng Thái của món.');
     requireNotionColumns(item.properties,{ [SALE_PRICE]:'number', [SALE_DATE]:'date' },'Trang món Notion');
-    const matches = page => pv(page,SALE_STATUS)==='Đã bán' && pv(page,SALE_PRICE)===price &&
-      page.properties[SALE_DATE]?.date?.start===date;
-    if (!matches(item)) {
-      if (pv(item,SALE_STATUS)!=='Còn hàng') throw Object.assign(new Error('Notion đã có giao dịch khác.'),{status:409});
-      await write(pagePath,'PATCH',{properties:{
+    const matches = page => pv(page, SALE_STATUS) === 'Đã bán' && saleDetailsMatch(page, sale);
+    // Không có mã khách để phân biệt hai đơn cùng giá, cùng ngày.
+    if (matches(item) && (!protectExisting || sale.notionWriteUncertain)) return { localCustomer:true };
+    if (pv(item,SALE_STATUS)!=='Còn hàng') throw Object.assign(new Error('Notion đã có giao dịch khác.'),{status:409});
+    try {
+      await write(pagePath, 'PATCH', { properties: {
         [SALE_STATUS]:{[statusType]:{name:'Đã bán'}}, [SALE_PRICE]:{number:price}, [SALE_DATE]:{date:{start:date}}
-      }});
-      if (!matches(await readItem())) throw new Error('Chưa xác nhận được giá và ngày bán trên Notion.');
+      } });
+    } catch (error) {
+      // Chỉ xét lỗi của PATCH. Lỗi đọc lại sau PATCH vẫn cần đối chiếu khi thử lại.
+      if (error.status >= 400 && error.status < 500 && error.status !== 408) error.notionWriteRejected = true;
+      throw error;
     }
+    if (!matches(await readItem())) throw new Error('Chưa xác nhận được giá và ngày bán trên Notion.');
     return { localCustomer:true };
   }
   const { customerSource, statusType, limit } = await notionSaleSchema(token, sourceId, request);
@@ -356,8 +378,7 @@ async function notionSellItem(token, itemId, expectedSource, sale, request = not
   requireNotionColumns(item.properties, columns, 'Trang món Notion');
   const previous = await readSaleRelations(token, pagePath, item.properties[SALE_RELATION], request);
   let { customer, duplicate } = await findSaleCustomer(token, customerSource, facebookLink, customerId, request);
-  const sameSale = (page, relations, id) => pv(page, SALE_STATUS) === 'Đã bán' && pv(page, SALE_PRICE) === price &&
-    page.properties[SALE_DATE]?.date?.start === date && relations.has(id);
+  const sameSale = (page, relations, id) => pv(page, SALE_STATUS) === 'Đã bán' && saleDetailsMatch(page, sale) && relations.has(id);
   const guardSale = (page, relations, id) => {
     if (protectExisting && pv(page, SALE_STATUS) !== 'Còn hàng' && !sameSale(page, relations, id)) {
       throw Object.assign(new Error('Món trên Notion đã đổi trạng thái hoặc có thông tin bán khác. Kiểm tra trang món trước khi thử lại.'), { status: 409 });

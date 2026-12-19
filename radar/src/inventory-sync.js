@@ -40,7 +40,8 @@ class InventorySync {
     if (this.timer) return;
     this.closed = false;
     this.db.db.exec(`UPDATE sales_order SET notionState = CASE WHEN notionState='writing' THEN 'queued' ELSE 'undo_queued' END,
-      notionWriteUncertain = 1 WHERE cancelledAt=0 AND notionState IN ('writing','undo_writing')`);
+      notionWriteUncertain = CASE WHEN recordKey != '' THEN notionWriteUncertain ELSE 1 END
+      WHERE cancelledAt=0 AND notionState IN ('writing','undo_writing')`);
     this.timer = setInterval(() => this.pulse().catch(err => this.db.log('warn', 'Đồng bộ kho: ' + shortError(err))), 5000);
     this.timer.unref?.();
     this.pulse().catch(err => this.db.log('warn', 'Đồng bộ kho: ' + shortError(err)));
@@ -216,25 +217,33 @@ class InventorySync {
     const writing = undo ? 'undo_writing' : 'writing';
     const claimed = x.prepare('UPDATE sales_order SET notionState=? WHERE id=? AND notionState=? AND cancelledAt=0').run(writing, order.id, order.notionState);
     if (!claimed.changes) return;
-    const recorded = !undo && this.saleWorkflow && this.sales.recordedSale(order);
-    let attempted = false;
+    let recorded, attempted = false;
     try {
-      if (recorded && !order.notionScope) {
+      recorded = order.recordKey ? this.sales.recordedSale(order) : null;
+      if (order.recordKey && (!recorded || !this.saleWorkflow)) {
+        throw Object.assign(new Error('Thiếu thông tin đơn bán để đối chiếu Notion.'), { status: 409 });
+      }
+      if (!undo && recorded && !order.notionScope) {
         x.prepare('UPDATE sales_order SET notionScope=? WHERE id=?').run(scope, order.id);
         order.notionScope = scope;
       }
       if (order.notionScope !== scope) throw Object.assign(new Error('Cấu hình nguồn kho đã đổi kể từ lúc chốt'), { status: 409 });
-      const s = this.db.getSettings(), write = undo ? this.markAvailable : this.markSold;
+      const s = this.db.getSettings();
       const canWrite = () => {
         const latest = this.db.getSettings();
         const ready = !this.closed && latest.notionToken === s.notionToken && this.writableScope(latest) === order.notionScope;
+        // Khởi động lại khi mới đọc Notion chưa phải là đã gửi yêu cầu ghi.
+        if (ready && recorded && !attempted) {
+          x.prepare('UPDATE sales_order SET notionWriteUncertain=1 WHERE id=?').run(order.id);
+        }
         attempted ||= ready;
         return ready;
       };
-      if (recorded) await this.saleWorkflow.syncRecordedNotion(order, recorded, canWrite);
-      else await write(s.notionToken, order.itemId, s.notionSyncedSource, canWrite);
+      if (undo) await this.markAvailable(s.notionToken, order.itemId, s.notionSyncedSource, canWrite, undefined, recorded);
+      else if (recorded) await this.saleWorkflow.syncRecordedNotion(order, recorded, canWrite);
+      else await this.markSold(s.notionToken, order.itemId, s.notionSyncedSource, canWrite);
       if (this.closed) return;
-      if (!recorded) this.notionWrites++;
+      if (undo || !recorded) this.notionWrites++;
       if (undo) {
         this.sales.finishNotionUndo(order.id, this.saleWorkflow && (entry => this.saleWorkflow.restorePhotos(entry)));
         this.afterUndo?.(order);
@@ -245,7 +254,8 @@ class InventorySync {
     } catch (err) {
       if (this.closed) return;
       const retry = !err.status || [408, 429].includes(err.status) || err.status >= 500;
-      const uncertain = order.notionWriteUncertain || (attempted && (!!recorded || !err.status || err.status === 408 || err.status >= 500));
+      const uncertain = order.notionWriteUncertain || (attempted && !err.notionWriteRejected &&
+        (!!recorded || !err.status || err.status === 408 || err.status >= 500));
       const tries = order.notionTries + 1, message = shortError(err);
       const next = retry ? Date.now() + delayFor(tries, err) : 0;
       const state = retry ? order.notionState : undo ? 'undo_blocked' : 'blocked';

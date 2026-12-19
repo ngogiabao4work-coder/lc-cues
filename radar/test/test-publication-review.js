@@ -165,6 +165,37 @@ test('lịch tự xếp giữ phiên khóa rồi chia phần còn lại trong m�
   assert.ok(engine.plannedSends(day).reduce((sum, row) => sum + row.n, 0) <= store.capFor('ba', store.settings(), next.getTime()).cap + store.capFor('gb', store.settings(), next.getTime()).cap);
 });
 
+for (const peakFocus of [false, true]) {
+  test(`xếp sớm trước phiên khóa để đủ 19 lượt khi ${peakFocus ? 'bật' : 'tắt'} ưu tiên giờ đông`, t => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 8, 9).getTime() });
+    t.mock.method(Math, 'random', () => 0.5);
+    const { db, x, engine, store } = fixture(t);
+    db.saveSettings({ postWindow: ['18:00', '22:00'], postSpeed: 25, postDailyTarget: 19, postPeakFocus: peakFocus });
+    store.capFor = () => ({ cap: 80 });
+    const job = store.jobs()[0];
+    const groups = Array.from({ length: 19 }, (_, i) => ({ gid: 'nhom' + i, name: 'Nhóm ' + i }));
+    store.groupsOf = () => groups;
+    const next = new Date(2026, 11, 9);
+    const at = (h, m) => new Date(next).setHours(h, m, 0, 0);
+    const day = dayKey(next);
+    const add = x.prepare("INSERT INTO pplan(acc,day,at,size,status,locked,tasks) VALUES('ba',?,?,?,'cho',?,?)");
+    const locked = JSON.stringify(groups.slice(0, 3).map(g => ({ ...g, jobId: job.id, title: job.title })));
+    add.run(day, at(20, 0), 8, 0, '[]');
+    add.run(day, at(20, 50), 3, 1, locked);
+    add.run(day, at(21, 15), 8, 0, '[]');
+
+    const plan = engine.planDay('ba', next);
+    assert.deepEqual(plan.map(p => p.size), [8, 8]);
+    assert.ok(plan[0].at >= 18 * 60 + 30 && plan[0].at + 40 < 20 * 60 + 40);
+    assert.equal(plan[1].at, 21 * 60 + 15);
+    const rows = x.prepare("SELECT at, locked, tasks FROM pplan WHERE day=? AND status='cho' ORDER BY at").all(day);
+    assert.equal(rows[1].locked, 1);
+    assert.equal(rows[1].at, at(20, 50));
+    assert.equal(rows[1].tasks, locked);
+    assert.equal(new Set(rows.flatMap(row => JSON.parse(row.tasks).map(task => task.gid))).size, 19);
+  });
+}
+
 function verifyCapacity(t, seed) {
   const { db, x, engine, store, makeJob } = fixture(t);
   const accounts = ['ba', 'gb', 'er'].map(id => ({ id, name: id }));

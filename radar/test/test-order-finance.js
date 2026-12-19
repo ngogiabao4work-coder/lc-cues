@@ -15,10 +15,12 @@ const {DriveLink} = require('../src/drive');
 const {PostStore} = require('../src/poster');
 const {Consign} = require('../src/consign');
 const {ItemRemover} = require('../src/item-remove');
+const {SaleCheck} = require('../src/sale-check');
+const {createPrices} = require('../src/item-prices');
 const {mockNotionSale,ITEM,INVENTORY,RELATION,CSKH} = require('./notion-sale-fixture');
 const {notionSellItem} = require('../src/match');
 const {orderInvoice} = require('../src/web/invoice');
-const {report,change} = require('../src/order-finance');
+const {report,change,pendingCount} = require('../src/order-finance');
 const stock = {id:ITEM,name:'Ngọn mẫu',cost:2800000,price:4000000,status:'Còn hàng',stt:14};
 function fixture(t) {
   const db = new DB(':memory:'), x=db.db;
@@ -38,6 +40,112 @@ function fixture(t) {
   };
   return {db,x,sales,remover,body,consign,totals,update};
 }
+test('đơn cũ đổi giá phải xác nhận lại, đã thu tiền chỉ được bổ sung thông tin cùng giá', async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-19T00:00:00Z')});
+  const {db,x,sales,remover,totals,body}=fixture(t);
+  const check=new SaleCheck({db,inventory:remover.inventory});
+  remover.saleCheck=check;
+  check.scan();
+  const edit=(price,extra={})=>remover.remove({itemId:ITEM,reason:'ban',confirm:true,
+    price,facebookLink:'https://www.facebook.com/khach.mau',date:body.date,...extra});
+  assert.ok((await edit('3m')).ok);
+  const receive=({ref,revision})=>change(sales,{action:'receive',ref,revision,confirm:true});
+  const stale=report(x,'unknown').rows[0];
+  assert.ok((await edit('4m')).ok);
+  assert.throws(()=>receive(stale),/vừa được cập nhật/);
+  receive(report(x,'unknown').rows[0]);
+  assert.equal(totals().received,4000000);
+  const rejected=await edit('5m2');
+  assert.equal(rejected.ok,false);
+  assert.match(rejected.steps[0].msg,/Đã xác nhận thu tiền/);
+  assert.equal(totals().received,4000000);
+  assert.equal(remover.item(ITEM).price,4000000);
+  const complete=price=>edit(price,{complete:true,only:['post'],note:'Bổ sung'});
+  assert.equal((await complete('5m2')).ok,false);
+  assert.equal(check.completion(ITEM),null);
+  assert.ok((await complete('4m')).ok);
+  assert.equal(check.completion(ITEM).price,4000000);
+  assert.equal(x.prepare('SELECT saleNote FROM item_sold_local WHERE itemId=?').get(ITEM).saleNote,'Bổ sung');
+  assert.equal(totals().received,4000000);
+});
+test('đã hoàn tiền, chờ Notion thì bỏ thu, cọc, COD và lãi đổi, vẫn khóa cả hai cây', t=>{
+  for (const method of ['cod','ck','unknown']) {
+    const {x,sales,db,body,totals,update}=fixture(t);
+    const order=sales.recordSale({...body,method,tradeName:'Ngọn đổi',tradeValue:'1m2',resale:'2m'},INVENTORY);
+    const shipped=update(order,'ship');
+    const latest=update(shipped,'expense',{amount:'40k',note:'Phí giao',requestId:randomUUID()});
+    assert.equal(totals().received,method==='ck'?2830000:500000);
+    assert.equal(totals().capital,1200000);
+    assert.equal(pendingCount(x),method==='cod'?1:0);
+    const state=x.prepare('UPDATE sales_order SET notionState=? WHERE id=?');
+    state.run('sent',order.id);
+    sales.requestNotionUndo(order.leadId,1,'Đã trả tiền',INVENTORY);
+    for (const status of ['undo_queued','undo_blocked','undo_writing']) {
+      if (status!=='undo_queued') state.run(status,order.id);
+      const {payment}=sales.orderSync(order.id);
+      assert.equal(payment.received,0);
+      assert.equal(payment.left,0);
+      assert.equal(payment.trade.realized,0);
+      assert.equal(payment.trade.expected,null);
+      assert.equal(payment.trade.status,'Chờ hoàn đổi');
+      assert.equal(totals().net,-40000);
+      assert.equal(totals().deposit,0);
+      assert.equal(totals().pending,0);
+      assert.equal(totals().capital,0);
+      assert.equal(pendingCount(x),0);
+      assert.equal(report(x,'returned').rows[0].notionState,status);
+      for (const filter of ['received','deposit','pending','unknown','shipping','capital']) {
+        assert.equal(report(x,filter).rows.length,0);
+      }
+      assert.equal(db.itemsInStock().length,0);
+      assert.throws(()=>update(latest,'receive',{confirm:true}),/đang hoàn tác/);
+    }
+    sales.finishNotionUndo(order.id,()=>{});
+    assert.equal(totals().capital,stock.cost);
+    assert.equal(totals().net,-40000);
+    assert.equal(db.itemsInStock()[0].id,ITEM);
+  }
+});
+test('giá cây nhận đổi lưu tại máy, tính lại lãi và giữ đúng giá khi hoàn bán lại', async t=>{
+  const {db,sales,remover,body,totals,update}=fixture(t);
+  const swap={...body,tradeName:'Chuôi nhận đổi',tradeValue:'1m2',resale:'2m'};
+  const order=sales.recordSale(swap);
+  const id=order.payment.trade.itemId;
+  const trade=()=>sales.orderSync(order.id).payment.trade;
+  const offline=()=>assert.fail('Cây nhận đổi phải lưu tại máy');
+  const prices=createPrices({db,inventory:{writableScope:offline},request:offline});
+  const original=prices.detail(id);
+  const values={dang:'2m5',up:'2m3',web:'2m7'};
+  const saved=await prices.setItemPrices(id,values,{expected:original});
+  assert.match(saved.message,/trên máy/);
+  assert.equal(prices.list().find(r=>r.id===id).dang,2500000);
+  assert.deepEqual(prices.history(id).map(r=>[r.kind,r.oldPrice,r.newPrice,r.by]),
+    [['web',0,2700000,'app'],['up',0,2300000,'app'],['dang',2000000,2500000,'app']]);
+  await assert.rejects(prices.setItemPrices(id,values,{expected:original}),e=>e.conflict?.local===true);
+  assert.equal(remover.recordPreview(id).price,2500000);
+  assert.equal(trade().price,2500000);
+  assert.equal(trade().expected,1300000);
+  assert.equal(trade().resaleProfit,null);
+  update(order,'expense',{amount:'40k',note:'Giao đơn gốc',requestId:randomUUID()});
+  assert.equal(trade().realized,1160000);
+  assert.equal(sales.recordSale(swap).id,order.id);
+  assert.equal(totals().capital,1200000);
+  const sold=sales.recordSale({...body,itemId:id,method:'tm',price:'2m4',deposit:0,ship:0,recordKey:randomUUID()});
+  assert.equal(sold.notionState,'none');
+  assert.equal(trade().price,2400000);
+  assert.equal(trade().expected,null);
+  assert.equal(trade().resaleProfit,1200000);
+  update(sold,'expense',{amount:'50k',note:'Giao cây đổi',requestId:randomUUID()});
+  assert.equal(trade().resaleProfit,1150000);
+  assert.equal(trade().realized,1160000);
+  await assert.rejects(prices.setItemPrices(id,values),/không còn/);
+  sales.cancelOrder(sold.leadId,1,'Hoàn bán lại',()=>{});
+  assert.equal(trade().resaleProfit,null);
+  assert.equal(trade().realized,1160000);
+  assert.equal(trade().price,2500000);
+  assert.equal(trade().expected,1300000);
+  assert.equal(prices.history(id).length,3);
+});
 test('cọc và COD cộng đúng một lần, nhận sau khi giao, giữ chi phí khi hoàn', t=>{
   const {sales,x,body,totals,update}=fixture(t);
   const order=sales.recordSale(body);

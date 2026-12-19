@@ -230,7 +230,7 @@
     $$('#pc_grid .pc-col').forEach(c => c.onclick = ev => { if (ev.target !== c && !ev.target.classList.contains('pc-off')) return; const k = +c.dataset.k;
       if (dayStart(k).getTime() + DAY <= Date.now()) return flash('Ngày đã qua – bấm vào ngày hôm nay hoặc sau đó');
       const r = c.getBoundingClientRect(); let m = R0 + (ev.clientY - r.top) / hh * 60; m = Math.max(0, Math.min(R1 - 5, Math.round(m / 15) * 15)); let d = dayStart(k); if (m >= 1440) { m -= 1440; d = dayStart(k + 1); }
-      poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(m)], days: [d.getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id });
+      if (!poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(m)], days: [d.getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id })) return;
       flash(`Món mới đăng lúc ${fmt(m)} ${DL[d.getDay()]} – điền caption, ảnh, list rồi Lưu`); });
   }
   function pcScrollTo(m) { const [R0] = range(); $('#pc_scroller').scrollTop = Math.max(0, (m - R0) / 60 * HH()); }

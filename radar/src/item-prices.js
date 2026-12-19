@@ -96,7 +96,10 @@ function createPrices({db,inventory,settings,request}) {
       sql.exec('COMMIT');
     } catch (e) { sql.exec('ROLLBACK'); throw e; }
     db.invalidateItemCache?.();
-    return { ...values, at:history(id)[0]?.at || 0, edited, by, message:kg ? 'Đã lưu giá ký gửi' : by === 'notion' ? 'Đã giữ giá Notion' : 'Đã lưu lên Notion' };
+    let message = by === 'notion' ? 'Đã giữ giá Notion' : 'Đã lưu lên Notion';
+    if (kg) message = 'Đã lưu giá ký gửi';
+    if (id.startsWith('trade:')) message = 'Đã lưu giá cây nhận đổi trên máy';
+    return { ...values, at:history(id)[0]?.at || 0, edited, by, message };
   }
   async function save(id,input,{expected,resolve,migrate}={}) {
     const kg = id.startsWith('kg:'), before = get(id), known = numbers(before);
@@ -105,7 +108,7 @@ function createPrices({db,inventory,settings,request}) {
     if (expected && !same(expected,known)) {
       throw conflict(known,0,true);
     }
-    if (kg) return commit(id,before,values,'app');
+    if (kg || id.startsWith('trade:')) return commit(id,before,values,'app');
     let result = values, by = 'app';
     const check = page => {
       const row = get(id), remote = numbers(M.pagePrices(page));
