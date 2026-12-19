@@ -1,0 +1,94 @@
+.ms-panel {
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+  line-height:1.5;
+  color:var(--ink);
+}
+.ms-panel [hidden] {display:none!important}
+.ms-panel .ms-line,.ms-panel .ms-customer {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 14px;
+}
+.ms-panel .ms-tools {margin:0}
+.ms-panel .ms-tools input {flex:1 1 200px;max-width:370px}
+.ms-panel :is(input,select) {
+  min-height:35px;
+  min-width:0;
+  max-width:100%;
+  background:var(--card);
+  color:inherit;
+  border:1px solid var(--line2);
+  border-radius:8px;
+  font:inherit;
+  padding:7px 10px;
+}
+.ms-panel .ms-hint,.ms-panel .ms-text,.ms-panel dt,.ms-panel .ms-line span,.ms-panel .ms-customer div span {
+  font-size:13px;
+  line-height:1.55;
+  color:var(--mut);
+}
+.ms-panel .ms-entry {
+  border-top:1px solid var(--line);
+  padding-block:15px;
+}
+.ms-panel .ms-entry b {font-size:16px}
+.ms-panel .ms-entry .ms-line+.ms-line {margin-top:6px}
+.ms-panel .ms-line>:is(.btn,a):last-child,.ms-panel .ms-customer strong {margin-left:auto}
+.ms-panel .ms-tools .btn {margin-left:0}
+.ms-panel p {margin:7px 0 12px}
+.ms-panel .ms-line .ms-warning,.ms-panel .ms-warning {color:var(--warn)}
+.ms-panel .ms-positive {color:var(--ok)}
+.ms-panel .ms-text {
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.ms-panel a,.ms-panel .ms-plain {
+  display:inline-flex;
+  gap:4px;
+  align-items:center;
+  color:var(--t-ngon,var(--ok));
+  font-weight:600;
+  text-decoration:none;
+}
+.ms-panel .ms-plain {
+  font:inherit;
+  font-weight:600;
+  border:0;
+  padding:0;
+  background:none;
+  text-align:left;
+  cursor:pointer;
+}
+.ms-panel :is(a,.ms-plain):hover {text-decoration:underline;text-underline-offset:3px}
+.ms-panel a .ico {width:13px;height:13px}
+.ms-panel details {margin-top:10px}
+.ms-panel summary {color:var(--mut);cursor:pointer;font-size:13px;margin:0 0 6px}
+.ms-panel .ms-customers {margin-block:10px;background:var(--card2);padding-inline:12px;border-radius:10px}
+.ms-panel .ms-customer {padding-block:10px}
+.ms-panel .ms-customer div {flex:1 1 230px}
+.ms-panel .ms-customer+.ms-customer {border-top:1px solid var(--line)}
+.ms-panel dl {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:12px 0 0}
+.ms-panel dd {font-size:15px;margin:2px 0 0;font-weight:600}
+.ms-panel .ms-calculator {
+  background:var(--card2);
+  border-radius:12px;
+  margin-block:16px;
+  padding:12px 15px;
+}
+.ms-panel .ms-calculator label {display:grid;gap:4px;min-width:0;flex:1 1 130px;font-size:13px}
+.ms-panel .ms-calculator .ms-line {margin-top:9px}
+.ms-panel output {flex:1 1 200px;font-weight:600}
+.ms-panel .ms-page {justify-content:space-between;padding-top:14px;border-top:1px solid var(--line)}
+@media(max-width:620px){
+  #ndDialog .nd-head [data-nd=hunt] {order:2}
+  #ndDialog .nd-head:has([data-nd=hunt]) .btn {padding-inline:8px}
+  #ndDialog .nd-head:has([data-nd=hunt]) .btn .ico {display:none}
+  .ms-panel .ms-customer div {flex-basis:100%}
+  .ms-panel dl {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ms-panel .ms-line {gap:6px 8px}
+  .ms-panel .ms-tools input {flex-basis:100%}
+}

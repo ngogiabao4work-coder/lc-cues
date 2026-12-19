@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.2 – Săn hàng và phân tích thị trường
+
+Radar → Đã ghi nhớ → Săn hàng ghép bài bán gần đây với nhu cầu còn hiệu lực. Trong Thị trường, đối chiếu giá rao, giá chốt và vốn theo mẫu, hãng hoặc tầm giá. Mở bài nguồn để kiểm tra trước khi quyết định.
+
 ## v5.23.1 – Kho hàng
 
 Chọn Kho hàng để tìm mã, xem giá, ảnh và bài của hàng nhà hoặc ký gửi. Lọc Cần kiểm tra để xem các nguồn lệch nhau. Xác nhận dùng chung áp dụng cho đúng thư mục và nhóm mã đang thấy.

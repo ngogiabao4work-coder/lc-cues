@@ -88,7 +88,7 @@ window.needPanel=(()=>{
   }
   function list() {
     dirty=false;editing=null;
-    header('Đã ghi nhớ',button('stats','Thống kê','chart-column')+button('add','Thêm khách','plus'));
+    header('Đã ghi nhớ',button('hunt','Săn hàng','search')+button('stats','Thống kê','chart-column')+button('add','Thêm khách','plus'));
     q('#ndBody').innerHTML=`<div class="nd-controls">
       <input type="search" id="ndQuery" value="${esc(term)}" placeholder="Tìm khách, hãng, model…" aria-label="Tìm nhu cầu">
       <select id="ndFilter" aria-label="Lọc nhu cầu">${opts(views,filter)}</select>
@@ -218,6 +218,11 @@ window.needPanel=(()=>{
       case 'close':return dismiss();
       case 'back':if(leave())list();return;
       case 'stats':return stats();
+      case 'hunt':
+        clearTimeout(timer);
+        ++seq;
+        header('Săn hàng theo nhu cầu',button('back','Quay lại','chevron-left'));
+        return marketDesk.hunt(q('#ndBody'));
       case 'prev':offset=Math.max(0,offset-20);return load();
       case 'next':offset+=20;return load();
       case 'add':return edit();

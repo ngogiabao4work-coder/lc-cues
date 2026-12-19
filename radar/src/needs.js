@@ -177,6 +177,7 @@ class Needs {
   }
 
   sync(changes=[],now=Date.now()) {
+    if(this.market && now-this.market.at>=60000)this.market=null;
     const full=!this.started||changes.includes('*');
     const changedStock=full||changes.includes('stock');
     if(!changes.length && this.started && now<this.nextExpiry)return;
@@ -305,6 +306,13 @@ class Needs {
 
   run(action,b={},now=Date.now()) {
     switch(action) {
+      case 'hunt':
+      case 'huntSeen':
+      case 'offers':
+      case 'valuation':
+      case 'capital':
+        this.market??=new (require('./market-sourcing').MarketSourcing)(this);
+        return this.market.read(action,b,now);
       case 'summary':return this.summary(now);
       case 'counts':return this.counts();
       case 'stats':return this.stats();

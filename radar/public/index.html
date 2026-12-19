@@ -496,6 +496,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/item-insights.css">
 <link rel="stylesheet" href="/needs.css">
+<link rel="stylesheet" href="/market-sourcing.css">
 <link rel="stylesheet" href="/post-recovery.css">
 <link rel="stylesheet" href="/random-caption.css">
 <link rel="stylesheet" href="/consign.css">
@@ -1307,6 +1308,9 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <details class="card help"><summary>Từ lạ hay gặp (chữ có số chưa có trong cây → vào Cài đặt thêm vào)</summary><div id="m_new" class="mut" style="margin-top:var(--s2)"></div></details>
   </div>
+  <div class="mkp" data-z="khach" data-k="offers" hidden></div>
+  <div class="mkp" data-z="khach" data-k="valuation" hidden></div>
+  <div class="mkp" data-z="khach" data-k="capital" hidden></div>
   <div class="mkp viz-root" data-z="tong" data-k="tq" hidden><div id="mk_tong_tq"></div></div>
   <div class="mkp viz-root" data-z="tong" data-k="hang" hidden><div id="mk_tong_hang"></div></div>
   <div class="mkp viz-root" data-z="tong" data-k="model" hidden><div id="mk_tong_model"></div></div>
@@ -1487,7 +1491,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.23.1';
+const UI_VERSION = '5.23.2';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3558,6 +3562,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-kygui.js"></script>
 <script src="/post-tong.js"></script>
 <script src="/mini-chart.js"></script>
+<script src="/market-sourcing.js"></script>
 <script src="/market2.js"></script>
 <script>market2.init();</script>
 <dialog class="card" id="pr_dialog" aria-labelledby="pr_title">

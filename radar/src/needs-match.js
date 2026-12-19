@@ -122,4 +122,4 @@ function validate(b,base,now) {
   return result;
 }
 
-module.exports={DAY,clean,fold,code,invalid,safeLink,active,states,budget,product,wanted,rank,guess,validate};
+module.exports={DAY,clean,fold,code,invalid,safeLink,active,states,budget,modelName,product,wanted,rank,guess,validate};

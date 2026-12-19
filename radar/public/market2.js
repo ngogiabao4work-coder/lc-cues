@@ -3,7 +3,8 @@
    Mỗi khu có tab nhỏ; biểu đồ có nút đổi kiểu (MiniChart). Bộ lọc thời gian / HCM / loại dùng chung với phần cũ. */
 const market2 = (() => {
   const TABS = {
-    khach: [['tq', 'Tổng quan'], ['co', 'Cơ hội gom / bán'], ['xh', 'Xếp hạng model'], ['cay', 'Cây nhu cầu']],
+    khach: [['tq', 'Tổng quan'], ['co', 'Cơ hội gom / bán'], ['xh', 'Xếp hạng model'], ['cay', 'Cây nhu cầu'],
+      ['offers', 'Rao giá thấp'], ['valuation', 'Định giá thu mua'], ['capital', 'Hiệu suất vốn']],
     tong: [['tq', 'Tổng quan'], ['hang', 'Hãng & loại'], ['model', 'Model & giá'], ['nguoi', 'Người bán']]
   };
   const LAYER_SLOT = { le: 1, dealer: 2, em: 3, black: 4 };
@@ -90,6 +91,7 @@ const market2 = (() => {
 
   async function load() {
     const id = ++req;
+    marketDesk.open(zone,sub[zone]);
     const f = window.mkFilter ? window.mkFilter() : {};
     const p = new URLSearchParams({ zone, days: $('#m_days').value, ptype: f.ptype || '', region: f.region || '' });
     $('#mk_status').textContent = 'Đang tính…';
@@ -104,7 +106,14 @@ const market2 = (() => {
 
   function init() {
     $('#mk_zone').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.z === zone) return; zone = b.dataset.z; save(); drawTabs(); load(); });
-    $('#mk_tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; sub[zone] = b.dataset.k; save(); drawTabs(); });
+    $('#mk_tabs').addEventListener('click', e => {
+      const b=e.target.closest('button');
+      if(!b)return;
+      sub[zone]=b.dataset.k;
+      save();
+      drawTabs();
+      marketDesk.open(zone,sub[zone]);
+    });
     drawTabs();
   }
   return { init, load, get zone() { return zone; } };
