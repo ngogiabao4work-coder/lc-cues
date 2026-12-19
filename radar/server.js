@@ -59,6 +59,7 @@ try {
   }
 } catch (e) { console.error('[LC Radar] dọn caption', e.message); }
 const { SalesStore } = require('./src/sales');
+const orderFinance = require('./src/order-finance');
 const { InventorySync } = require('./src/inventory-sync');
 const { SaleCheck } = require('./src/sale-check');
 const { notionId } = require('./src/match');
@@ -199,6 +200,7 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
+  try { await needs.close(); } catch { }
   try { await marketReader.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
   process.exit(code);
@@ -305,7 +307,17 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
+const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const routes = {
+  'GET /api/needs/summary': () => needs.run('summary'),
+  'GET /api/needs/counts': () => needs.run('counts'),
+  'POST /api/needs': body => needs.run(body.action,body),
+  'GET /api/stock/margins': async () => {
+    const report = await marketReader.read('insights',[{days:30,key:''}]);
+    return require('./src/stock').margins(db.db, report.rows);
+  },
+  'GET /api/stock': () => require('./src/stock').overview(db.db, consign.folders),
+  'POST /api/stock/share': body => require('./src/stock').confirmShare(db.db, consign.folders, body),
   'GET /api/home': (_, u) => dashboard(u.searchParams),
   'POST /api/perf/active': () => ({ ok:true }),
   'POST /api/perf/report': async body=>{
@@ -342,6 +354,32 @@ const routes = {
   'POST /api/app/quit': handleExit,
   'POST /api/quit': handleExit,
   'GET /api/inventory/sync': () => inventory.status(),
+  'GET /api/sales/finance': (_,u) => orderFinance.report(db.db,u.searchParams.get('filter') || 'all',Number(u.searchParams.get('offset'))),
+  'POST /api/sales/finance': b => {
+    const result = orderFinance.change(sales,b);
+    if (b.action==='return') {
+      db.invalidateItemCache();
+      poster.markReplan();
+      consign.queueBackup();
+    }
+    return result;
+  },
+  'POST /api/sales/return': b => {
+    const order = sales.orderSync(positiveId(b.id,'Mã đơn'));
+    if (b.confirm!==true || order.payment.revision!==b.revision || order.cancelledAt) {
+      throw Object.assign(new Error('Kiểm tra lại đơn trước khi hoàn hàng.'),{http:409});
+    }
+    const lead = sales.lead(order.leadId);
+    if (order.notionState==='sent') {
+      sales.requestNotionUndo(lead.id,lead.revision,b.reason,inventory.writableScope());
+      runSaleSync();
+    } else {
+      sales.cancelOrder(lead.id,lead.revision,b.reason,entry=>remover.restorePhotos(entry));
+      inventory.refreshDrive(false);
+      poster.markReplan();
+    }
+    return sales.orderSync(order.id);
+  },
   'GET /api/sales/check': (_, u) => ({ ...saleCheck.list(), checking:checkingSales,
     ...(u.searchParams.get('connect') === '1' ? { choices:saleCheck.availableItems() } : {}) }),
   'POST /api/sales/check/refresh': () => { queueSaleCheck(true); return { ok:true }; },
@@ -550,7 +588,18 @@ const routes = {
     const shots = await require('./src/collage').makeCollage(files, { frames: b.frames, order, scale: 0.5 });
     return { ok: true, frames: shots.map(f => ({ image: 'data:image/jpeg;base64,' + f.buf.toString('base64'), cells: f.cells.map(c => ({ n: c.n, x: c.x, y: c.y, w: c.w, h: c.h })) })) };
   },
-  'POST /api/post/job/rebuild': async b => { const r = await poster.store.rebuildTong(positiveId(b && b.id, 'Mã bài'), drive.root()); poster.replan(); return { ok: true, ...r }; },
+  'POST /api/post/job/rebuild': async b => {
+    const id=positiveId(b && b.id,'Mã bài'), st=poster.store;
+    if (b.sold) {
+      const job=st.job(id);
+      if (!job || JSON.stringify(st.soldMembers(job).map(m=>m.itemId))!==JSON.stringify(b.sold)) {
+        throw Object.assign(Error('Danh sách món đã đổi. Mở lại bài tổng để kiểm tra.'),{http:409});
+      }
+    }
+    const r=await st.rebuildTong(id,drive.root());
+    poster.replan();
+    return {ok:true,...r};
+  },
   'POST /api/post/job/del': b => { consign.guard(b.id,'del',b); poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/active': b => { consign.guard(b.id,'active',b); poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/sold': b => { consign.guard(b.id,'sold',b); poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
@@ -684,10 +733,11 @@ const routes = {
   'POST /api/post/review/all': () => ({ ok: true, bulk: poster.reviewAll() }),
   'POST /api/post/review/skip': b => { if (!b || b.confirm !== true) throw Object.assign(new Error('Thiếu xác nhận'), { http: 400 }); const n = poster.store.skipReviews(); poster.markReplan(); db.log('info', `Đăng bài: em bỏ qua đối soát ${n} lượt`); return { ok: true, n }; },
   'GET /api/post/report': (_, u) => publicationReport(poster.store, u.searchParams),
+  ...require('./src/post-outcomes').routes(db.db),
   'GET /api/post/insights': (_,u) => {
     const days=Number(u.searchParams.get('days')??30), key=u.searchParams.get('key')||'';
     if (![0,7,14,30,90].includes(days)||key.length>150) throw Object.assign(Error('Bộ lọc không hợp lệ'),{http:400});
-    return marketReader.read('insights',[{days,key,refresh:u.searchParams.get('fresh')==='1'}]);
+    return marketReader.read('insights',[{days,key,refresh:key==='outcomes'||u.searchParams.get('fresh')==='1'}]);
   },
   'POST /api/post/entry-date': b=>require('./src/item-insights').saveDate(db.db,b||{}),
   'GET /api/post/itemstats': (_, u) => itemStats(poster.store, u.searchParams.get('acc')),
@@ -868,6 +918,9 @@ const server = http.createServer(async (req, res) => {
   try {
     const logoRoute=u.pathname.startsWith('/api/post/watermark') || u.pathname==='/api/post/job/wm';
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
+    if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock')) && ((req.method==='POST' && !sameOrigin) ||
+        (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
+      return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
     if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
         req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
     if(req.method==='GET'&&u.pathname==='/api/post/insight-cover'){
@@ -968,6 +1021,7 @@ server.on('error', async e => {
 });
 server.listen(PORT, '127.0.0.1');
 server.once('listening', () => {
+  needs.listen();
   watchExit();
   watermark.ensureLogos().catch(()=>db.log('warn','Chưa tạo được logo LC cho ảnh đăng bài'));
   require('./src/post-search').startSearch(db,meter.active);

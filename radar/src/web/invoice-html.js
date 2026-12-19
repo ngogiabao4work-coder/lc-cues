@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const TEMPLATES = { 'bien-nhan': 'Biên nhận', 'the-san-pham': 'Thẻ sản phẩm', 'chuan': 'Hóa đơn chuẩn' };
-const PAY = { ck: 'Chuyển khoản đủ', coc: 'Đặt cọc, còn lại COD', cod: 'COD toàn bộ', tm: 'Tiền mặt' };
+const PAY = { ck: 'Chuyển khoản đủ', coc: 'Đặt cọc, còn lại COD', cod: 'COD toàn bộ', tm: 'Tiền mặt', received:'Đã nhận đủ', settled:'Đã nhận COD' };
 const ASSETS = path.join(__dirname, 'template', 'assets');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => Number(n || 0).toLocaleString('vi-VN') + ' đ';
@@ -21,25 +21,30 @@ function fonts() {
 const dataUrl = (buf, type = 'image/png') => 'data:' + type + ';base64,' + buf.toString('base64');
 
 /* tiền: tổng = giá + ship; đã trả theo hình thức; còn lại = tổng − đã trả */
-function payment({ price, ship = 0, deposit = 0, mode = 'ck' }) {
-  if (!PAY[mode]) throw Error('Chọn hình thức thanh toán');
+function payment({ price, ship = 0, deposit = 0, mode = 'ck', trade = 0 }) {
+  if (!Object.hasOwn(PAY,mode)) throw Error('Chọn hình thức thanh toán');
   ship = Math.max(0, Math.round(Number(ship) || 0)); deposit = Math.max(0, Math.round(Number(deposit) || 0));
-  const total = price + ship;
+  if (!Number.isSafeInteger(trade) || trade<0 || trade>price) throw Error('Kiểm tra giá nhận đổi');
+  const total = price + ship - trade;
   if (mode === 'coc' && !(deposit > 0)) throw Error('Nhập số tiền khách đã cọc');
   if (deposit > total) throw Error('Tiền cọc lớn hơn tổng đơn');
   const paid = mode === 'coc' ? deposit : mode === 'cod' ? 0 : total;
   const left = total - paid;
   const status = left <= 0 ? 'Đã thanh toán đủ' : paid > 0 ? 'Đã cọc · còn thu COD khi nhận hàng' : 'Thu COD khi nhận hàng';
-  return { mode, modeName: PAY[mode], price, ship, total, paid, left, status };
+  return { mode, modeName: PAY[mode], price, ship, total, paid, left, status, trade, deposit };
 }
 
 /* các dòng tiền dùng chung cho cả 3 mẫu */
 function moneyRows(p) {
   const rows = [['Giá chốt', money(p.price)]];
   if (p.ship) rows.push(['Phí ship', money(p.ship)]);
-  if (p.ship) rows.push(['Tổng đơn', money(p.total)]);
+  if (p.trade) rows.push(['Cây nhận đổi', '− ' + money(p.trade)]);
+  if (p.ship || p.trade) rows.push([p.trade ? 'Tiền bù' : 'Tổng đơn', money(p.total)]);
   if (p.mode === 'coc') rows.push(['Đã cọc', '− ' + money(p.paid)]);
-  else if (p.paid > 0) rows.push(['Đã thanh toán', money(p.paid)]);
+  else if (p.deposit > 0 && p.paid>=p.deposit) {
+    rows.push(['Đã cọc', money(p.deposit)]);
+    if (p.paid>p.deposit) rows.push(['Thu sau cọc', money(p.paid-p.deposit)]);
+  } else if (p.paid > 0) rows.push(['Đã thanh toán', money(p.paid)]);
   return rows;
 }
 function big(p) {   // ô nổi bật cuối: còn phải thu hay đã đủ

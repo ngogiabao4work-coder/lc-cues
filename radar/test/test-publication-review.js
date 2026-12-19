@@ -165,8 +165,39 @@ test('lịch tự xếp giữ phiên khóa rồi chia phần còn lại trong m�
   assert.ok(engine.plannedSends(day).reduce((sum, row) => sum + row.n, 0) <= store.capFor('ba', store.settings(), next.getTime()).cap + store.capFor('gb', store.settings(), next.getTime()).cap);
 });
 
-test('xếp được 200 lượt khi giới hạn và số nhóm đủ cho mục tiêu', t => {
-  const { db, engine, store, makeJob } = fixture(t);
+for (const peakFocus of [false, true]) {
+  test(`xếp sớm trước phiên khóa để đủ 19 lượt khi ${peakFocus ? 'bật' : 'tắt'} ưu tiên giờ đông`, t => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 8, 9).getTime() });
+    t.mock.method(Math, 'random', () => 0.5);
+    const { db, x, engine, store } = fixture(t);
+    db.saveSettings({ postWindow: ['18:00', '22:00'], postSpeed: 25, postDailyTarget: 19, postPeakFocus: peakFocus });
+    store.capFor = () => ({ cap: 80 });
+    const job = store.jobs()[0];
+    const groups = Array.from({ length: 19 }, (_, i) => ({ gid: 'nhom' + i, name: 'Nhóm ' + i }));
+    store.groupsOf = () => groups;
+    const next = new Date(2026, 11, 9);
+    const at = (h, m) => new Date(next).setHours(h, m, 0, 0);
+    const day = dayKey(next);
+    const add = x.prepare("INSERT INTO pplan(acc,day,at,size,status,locked,tasks) VALUES('ba',?,?,?,'cho',?,?)");
+    const locked = JSON.stringify(groups.slice(0, 3).map(g => ({ ...g, jobId: job.id, title: job.title })));
+    add.run(day, at(20, 0), 8, 0, '[]');
+    add.run(day, at(20, 50), 3, 1, locked);
+    add.run(day, at(21, 15), 8, 0, '[]');
+
+    const plan = engine.planDay('ba', next);
+    assert.deepEqual(plan.map(p => p.size), [8, 8]);
+    assert.ok(plan[0].at >= 18 * 60 + 30 && plan[0].at + 40 < 20 * 60 + 40);
+    assert.equal(plan[1].at, 21 * 60 + 15);
+    const rows = x.prepare("SELECT at, locked, tasks FROM pplan WHERE day=? AND status='cho' ORDER BY at").all(day);
+    assert.equal(rows[1].locked, 1);
+    assert.equal(rows[1].at, at(20, 50));
+    assert.equal(rows[1].tasks, locked);
+    assert.equal(new Set(rows.flatMap(row => JSON.parse(row.tasks).map(task => task.gid))).size, 19);
+  });
+}
+
+function verifyCapacity(t, seed) {
+  const { db, x, engine, store, makeJob } = fixture(t);
   const accounts = ['ba', 'gb', 'er'].map(id => ({ id, name: id }));
   db.saveSettings({ postDailyTarget: 200, postAccounts: accounts, postPeakFocus: false });   // đo sức chứa tối đa
   store.capFor = () => ({ cap: 80 });
@@ -181,4 +212,51 @@ test('xếp được 200 lượt khi giới hạn và số nhóm đủ cho mục
   const planned = engine.plannedSends(dayKey(next));
   assert.equal(planned.reduce((sum, row) => sum + row.n, 0), 200);
   assert.ok(planned.every(row => row.n <= 80));
+
+  const actual = new Set();
+  for (const row of x.prepare("SELECT size, tasks FROM pplan WHERE day=? AND status='cho'").all(dayKey(next))) {
+    const tasks = JSON.parse(row.tasks);
+    assert.equal(tasks.length, row.size);
+    for (const task of tasks) {
+      assert.ok(!actual.has(task.gid), 'Nhóm lặp, seed ' + seed);
+      actual.add(task.gid);
+    }
+  }
+  assert.equal(actual.size, 200);
+}
+
+test('xếp được 200 lượt khi giới hạn và số nhóm đủ cho mục tiêu', t => {
+  const orig = Math.random;
+  for (let seed = 1; seed <= 150; seed++) {
+    let n = seed;
+    const cleanup = [];
+    try {
+      Math.random = () => ((n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296);
+      verifyCapacity({ after(fn) { cleanup.push(fn); } }, seed);
+    } catch (error) {
+      throw new Error('Sai lịch ở seed ' + seed, { cause: error });
+    } finally {
+      Math.random = orig;
+      for (const fn of cleanup) fn();
+    }
+  }
+});
+
+for (const [nGroups, cap, window, expected, reason] of [
+  [2, 80, ['00:00', '23:59'], 2, /hết nhóm/],
+  [20, 5, ['00:00', '23:59'], 5, /đủ mức/],
+  [20, 80, ['12:00', '12:25'], 0, /khung giờ/]
+]) test('báo thiếu theo nguyên nhân ' + reason.source, t => {
+  const { db, engine, store } = fixture(t);
+  db.saveSettings({ postDailyTarget: 20, postWindow: window, postPeakFocus: false });
+  store.capFor = () => ({ cap });
+  store.groupsOf = () => Array.from({length:nGroups}, (_, i) => ({gid:'nhom'+i, name:'Mẫu '+i}));
+  const next = new Date();
+  next.setDate(next.getDate()+1);
+  next.setHours(0,0,0,0);
+  engine.planDay('ba', next);
+  const report = engine.planReport(next);
+  assert.equal(report.planned, expected);
+  assert.equal(report.short, 20-expected);
+  assert.match(report.reasons.join(' '), reason);
 });

@@ -4,8 +4,13 @@
 const navigation = (() => {
   const menu = $('#nav');
   const links = $$('#nav button[data-t]');
-  const shortcuts = $$('#nav > button[data-t]').filter(b => b.dataset.t !== 'home').slice(0, 8);
+  const shortcuts = $$('#nav > button[data-t]').filter(b => !['home','stock'].includes(b.dataset.t)).slice(0, 8);
   const postButtons = $$('#po_sub button[data-p]');
+  const moreTabs = $('#po_moreTabs');
+  function expandPostTabs(open) {
+    $('#po_sub').classList.toggle('po-expanded', open);
+    moreTabs.setAttribute('aria-expanded', String(open));
+  }
   const scrolls = new Map();
   function read(key) { try { return localStorage.getItem(key); } catch { return null; } }
   function save(key, value) { try { localStorage.setItem(key, value); } catch {} }
@@ -49,7 +54,9 @@ const navigation = (() => {
     // Bấm lại trang vẫn làm mới, nhưng không ghi thêm lịch sử.
     const entering = !current || tab !== next;
     if (current) scrolls.set(current, window.scrollY);
+    if (current === '#post/prices' && hash !== current) window.pricePanel?.mask();
     current = hash;
+    if (moreTabs.getAttribute('aria-expanded') === 'true') expandPostTabs(false);
     if (tab === 'home' && next !== 'home') window.homePanel.close();
     tab = next;
     save('lcr_tab', tab);
@@ -73,7 +80,7 @@ const navigation = (() => {
       }
       renderPostTab(lastPost);
     } else {
-      ({ home: window.homePanel.open, web: window.webPanel.open, radar: loadRadar, cmt: loadCmt, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
+      ({ home: window.homePanel.open, stock: window.stockPanel.open, web: window.webPanel.open, radar: loadRadar, cmt: loadCmt, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: tick })[tab]();
     }
     window.scrollTo({top: scrolls.get(hash) || 0, behavior: 'instant'});
@@ -114,6 +121,18 @@ const navigation = (() => {
   });
 
   $('#po_sub').setAttribute('aria-label', 'Đăng bài');
+  moreTabs.addEventListener('click', e => {
+    const open = moreTabs.getAttribute('aria-expanded') === 'false';
+    expandPostTabs(open);
+    if (open && !e.detail) $('#po_advanced button').focus({preventScroll:true});
+    if (!open) revealActive();
+  });
+  $('#po_advanced').addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || moreTabs.getAttribute('aria-expanded') !== 'true') return;
+    expandPostTabs(false);
+    moreTabs.focus({preventScroll:true});
+    revealActive();
+  });
   postButtons.forEach((b, i) => {
     const pane = $$('#post .popane').find(p => p.dataset.p === b.dataset.p);
     b.id = 'po_tab_' + b.dataset.p;
@@ -129,8 +148,9 @@ const navigation = (() => {
       const target = { ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
       if (target === undefined) return;
       e.preventDefault();
-      postButtons[target].focus({preventScroll: true});
+      // Một thẻ nâng cao chỉ hiện sau khi được chọn, kể cả khi đi thẳng bằng End.
       postButtons[target].click();
+      postButtons[target].focus({preventScroll: true});
     };
   });
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';

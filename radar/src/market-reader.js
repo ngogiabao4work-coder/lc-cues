@@ -100,6 +100,9 @@ function marketReader(db,revisions,{meter,idleMs=45000,spawn=file=>new Worker(__
       const stamp=version(kind);
       try {
         const result=await ask({kind,args,dealers,stock});
+        // Các báo cáo mở theo yêu cầu dùng một ảnh chụp nhất quán trong giao dịch đọc.
+        // Lượt đăng đang chạy có thể đổi planVer liên tục, tránh tính lại trên luồng chính.
+        if (kind==='insights' && ['outcomes','caption:single','caption:bundle','bundle-options'].includes(args[0].key)) return result;
         if (version(kind)===stamp) return result;
       } catch (err) { if (!disabled || closed) throw err; }
     }

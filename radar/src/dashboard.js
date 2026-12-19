@@ -1,5 +1,7 @@
 'use strict';
 
+const { pendingCount } = require('./order-finance');
+
 // Ngày lịch theo máy, cùng múi giờ với Lịch đăng. Tính khoảng bằng ngày UTC
 // để không mất một ngày khi thời gian tiết kiệm ánh sáng thay đổi.
 const DAY = 86400000;
@@ -35,24 +37,29 @@ const SALES = `WITH sold AS (
   SELECT COALESCE(NULLIF(l.saleDate,''), date(o.at/1000,'unixepoch','localtime')) AS d,
          o.amount AS amount, i.cost AS cost, o.itemName AS name
     FROM sales_order o LEFT JOIN item_sold_local l ON l.itemId=o.itemId AND l.orderId=o.id
-    LEFT JOIN items i ON i.id=o.itemId WHERE o.cancelledAt=0
+    LEFT JOIN items i ON i.id=o.itemId WHERE o.cancelledAt=0 AND o.notionState NOT LIKE 'undo_%'
   UNION ALL
   SELECT l.saleDate, l.price, i.cost, i.name FROM item_sold_local l LEFT JOIN items i ON i.id=l.itemId
     WHERE l.orderId=0 AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=l.itemId AND o.cancelledAt=0)
 ) `;
 const empty = () => ({orders:0, amount:0, cost:0, gross:0, priced:0, missing:0, unpriced:0});
 function sales(sql, range) {
-  const {chartFrom,prevFrom,from,to} = range;
+  const {chartFrom,prevFrom,from,to,today} = range;
+  const month = today.slice(0,8) + '01';
+  // Dùng chung một lượt đọc cả khi đang xem một kỳ trong quá khứ.
+  let monthAmount = 0;
   const data = sql.prepare(SALES + `SELECT d,COUNT(*) orders, SUM(COALESCE(amount,0)) amount,
     SUM(CASE WHEN cost>0 AND amount>0 THEN cost ELSE 0 END) cost,
     SUM(CASE WHEN cost>0 AND amount>0 THEN amount-cost ELSE 0 END) gross,
     COUNT(*) FILTER (WHERE cost>0 AND amount>0) priced,
     COUNT(*) FILTER (WHERE COALESCE(cost,0)<=0) missing,
     COUNT(*) FILTER (WHERE COALESCE(amount,0)<=0) unpriced
-    FROM sold WHERE d BETWEEN ? AND ? GROUP BY d`).all(chartFrom < prevFrom ? chartFrom : prevFrom,to);
+    FROM sold WHERE d BETWEEN ? AND ? OR d BETWEEN ? AND ? GROUP BY d`)
+    .all(chartFrom < prevFrom ? chartFrom : prevFrom,to,month,today);
   const current = empty(), previous = empty(), byDay = new Map();
   for (const row of data) {
-    if (row.d >= prevFrom) {
+    if (row.d >= month) monthAmount += row.amount;
+    if (row.d >= prevFrom && row.d <= to) {
       const totals = row.d < from ? previous : current;
       for (const k of Object.keys(totals)) totals[k] += row[k];
     }
@@ -63,7 +70,7 @@ function sales(sql, range) {
     const r = byDay.get(d);
     series.push({date:d, amount:r?.amount || 0, orders:r?.orders || 0});
   }
-  return {current, previous, series};
+  return {current, previous, series, monthAmount};
 }
 
 function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today, now) {
@@ -105,7 +112,7 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
   try { published = Number(JSON.parse(sql.prepare("SELECT v FROM web_settings WHERE k='published'").get()?.v || 'null')?.at) || 0; }
   catch { /* Bản ghi cũ hỏng không được làm mất số liệu bán hàng. */ }
   const systems = {notion:sync(notion), drive:sync(drive), scanning:!!scanner.status.running, published};
-  const tasks = {buyers:newBuyerCount(), review:saleCheck.count(), backlog:notion.backlog || 0};
+  const tasks = {pending:pendingCount(sql), buyers:newBuyerCount(), review:saleCheck.count(), backlog:notion.backlog || 0};
   return {stock,kg,posting,systems,tasks};
 }
 

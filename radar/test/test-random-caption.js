@@ -6,6 +6,18 @@ const { spin, spinCount, capIssues } = require('../src/poster');
 const prices = require('../src/price-sync');
 const condition = require('../public/caption-condition');
 
+test('Nhận diện bố cục theo mẫu đã bung, không chép lại dữ liệu của cây cũ',()=>{
+  for(const bundle of [false,true]) for(let layout=0;layout<6;layout++) {
+    const raw=rc.build({name:'Mẫu thử',extra:'Ghi chú',price:'mx'},layout,bundle);
+    for(const value of [0,.95]) {
+      const caption=spin(raw.replace('{giá mx}','2mx').replace('{ds}','1. Cây A\n2. Cây B'),()=>value);
+      assert.equal(rc.identify(caption,bundle),layout);
+      assert.equal(rc.identify(caption,!bundle),-1);
+    }
+  }
+  assert.equal(rc.identify('Tự viết'),-1);
+});
+
 test('Random đi hết sáu bố cục, không lặp liên tiếp dù nguồn ngẫu nhiên cố định', () => {
   for (const bundle of [false, true]) {
     for (const draw of [0, .6, .999]) {

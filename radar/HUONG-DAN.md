@@ -1,5 +1,51 @@
 # LC Radar – Hướng dẫn
 
+## v5.24.0 – Đăng bài gọn hơn và Hỏi Radar
+
+Đăng bài → Lịch đăng, Khách hỏi, Kho hàng, Tạo bài hoặc Soạn tiếp. Mở Nâng cao để xem Hiệu quả bán hàng và Báo cáo vận hành. Về lịch giữ bài đang soạn. Radar hỏi trước khi thay nháp. Khi ghép ảnh lỗi, bài tổng giữ phiên bản đã lưu.
+
+Chọn Hỏi Radar cạnh Hướng dẫn và nhập câu như “Hãng nào lãi nhất tháng này?” hoặc “Đơn nào đang chờ COD?”. Trợ lý đọc số liệu tại máy, có thể mở đơn và bài nguồn. Sổ dòng tiền phản ánh hiện tại. Khoản hoàn chờ đồng bộ được loại khỏi tiền còn thu.
+
+## v5.23.7 – Đối chiếu nguồn và doanh số theo ngày chốt
+
+Đơn nhập bù tính theo ngày bán. Đơn cũ và ký gửi chưa có mã gắn nguồn được liệt kê riêng. Bài mất liên kết vẫn giữ nguồn đã chọn. Khi Hostinger mất phản hồi, Radar sẽ thử tải đầy đủ ở lần xuất bản kế tiếp.
+
+## v5.23.6 – Hồ sơ khách và lịch chăm sóc
+
+Mở Hồ sơ khách từ Radar, Bình luận hoặc Khách hỏi để xem từng nguồn và đơn đã chốt. Trong đơn, chọn hẹn xác nhận giao hàng, hỏi trải nghiệm hoặc gợi ý phụ kiện. Chỉnh giờ và lời nhắn rồi lưu. Lịch đến hạn hiện trên Trang chủ. Em tự chọn lúc sao chép và gửi.
+
+## v5.23.5 – Việc cần xử lý và mục tiêu tháng
+
+Trang chủ ưu tiên khách đến hẹn, việc cần kiểm tra, COD và hàng khớp. Bấm để mở sổ hoặc danh sách lọc sẵn. Chọn Đặt mục tiêu tháng trong Hàng nhà để theo dõi doanh số tháng hiện tại trên trình duyệt này. Kho hàng ưu tiên món còn bán và cho ghi bán cây nhận đổi.
+
+## v5.23.4 – Trang so sánh, nguồn đơn và nội dung đăng
+
+Quản trị web → Sản phẩm để tạo trang so sánh, có hiệu lực ở lần xuất bản tiếp theo. Hiệu quả → Từ bài đăng đến đơn chốt để gắn nguồn và nhập số liệu web. Random caption và Bài tổng có gợi ý để chọn trước khi đăng.
+
+## v5.23.3 – Đơn hàng, COD, đổi bù và vốn
+
+Ghi bán với nguồn khách, cọc, giao hàng, phí và cây đổi bù. Xem trạng thái thu tiền, chi phí và nợ ký gửi. Trong Giá, chọn Xem vốn và lãi để tính theo số vừa nhập. Khi rời bảng, Radar tự che lại.
+
+## v5.23.2 – Săn hàng và phân tích thị trường
+
+Radar → Đã ghi nhớ → Săn hàng ghép bài bán gần đây với nhu cầu còn hiệu lực. Trong Thị trường, đối chiếu giá rao, giá chốt và vốn theo mẫu, hãng hoặc tầm giá. Mở bài nguồn để kiểm tra trước khi quyết định.
+
+## v5.23.1 – Kho hàng
+
+Chọn Kho hàng để tìm mã, xem giá, ảnh và bài của hàng nhà hoặc ký gửi. Lọc Cần kiểm tra để xem các nguồn lệch nhau. Xác nhận dùng chung áp dụng cho đúng thư mục và nhóm mã đang thấy.
+
+## v5.23.0 – Ghi nhớ nhu cầu khách
+
+- Mở **Radar → Đã ghi nhớ** để tìm và lọc nhu cầu. Radar tự tổng hợp các bài tìm mua hợp lệ trong **30 ngày** theo ngày bài đăng, hoặc ngày quét nếu thiếu ngày đăng. Bài đã bỏ, bài trùng, bài của mình, tài khoản bị chặn và Dealer đã đánh dấu được loại khỏi danh sách tự động.
+- Bấm **Ghi nhớ** trên bài để kiểm tra thông tin, sửa ngân sách rồi lưu ưu tiên. Dùng **Thêm khách** cho Zalo, Messenger hoặc khách tại cửa hàng. Mặc định giữ 90 ngày từ lần lưu, có thể chọn giữ đến khi xóa. Giá nhập theo đồng hoặc viết như 8tr, 8m5, 900k. Không rõ thì để trống.
+- Trạng thái gồm **Chưa liên hệ, Đã nhắn, Chờ hàng, Đã mua, Hết nhu cầu**. Chọn **Hẹn lại** sau 1, 3 hoặc 7 ngày. Đóng nhu cầu sẽ ngừng nhắc. Nút **Đã nhắn** ghi nhận thao tác của em. Radar không đọc tin nhắn riêng, không tự nhắn và không tự ghi bán.
+- **Trang chủ → Cần xử lý** nhắc liên hệ đến hạn, hàng mới hoặc món vừa giảm vào ngân sách khớp cao. Kho ban đầu làm mốc. Không báo lặp cùng cặp nhu cầu và món trong 90 ngày. Chọn **Đã xem** để bỏ thông báo. Trong **Đăng bài → Giá**, bấm số khách dưới tên món để xem cả ba mức khớp, kể cả tham khảo.
+- **Đã ghi nhớ → Thống kê** cho xem các mẫu còn người tìm và số khách chưa có món khớp cao. Chỉ lưu phần ghi nhớ trên máy, không đưa lên Notion hoặc website. Xóa nhu cầu không xóa bài gốc trên Radar.
+
+## v5.22.1 – Xếp lịch đủ thời gian nghỉ
+
+Lịch tự xếp tính trước từng khoảng nghỉ giữa các phiên. Khi thiếu lượt, xem lý do theo tài khoản trong kết quả xếp lại.
+
 ## v5.22.0 – Hiệu quả từng cây
 
 - **Đăng bài → Hiệu quả** gộp bài của mọi tài khoản theo từng mã kho. Chọn kỳ theo ngày gửi, tìm mã hoặc tên, lọc hàng nhà, ký gửi, bài tổng hoặc tình trạng. Bài tổng được tính riêng.

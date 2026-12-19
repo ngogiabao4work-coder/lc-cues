@@ -442,6 +442,13 @@ function enableAnalytics(id){
   tag('js',new Date());
   tag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false});
   document.head.appendChild(script);
+  document.addEventListener('click', event => {
+    const contact = event.target.closest('a.js-mess,#i-mess,#bar-mess,a[href^="https://zalo.me/"]');
+    if (contact) tag('event','contact_click',{
+      method:contact.hostname==='zalo.me'?'zalo':'messenger',
+      ...(cur ? {item_id:cur.code} : {})
+    });
+  });
   let last;
   const view = () => {
     const item = ALL.find(p => p.code === itemCode());

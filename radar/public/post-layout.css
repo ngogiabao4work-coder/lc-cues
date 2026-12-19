@@ -25,17 +25,24 @@
 #post :where(.po-controls, .pc-box, .po-list, .pw-bd, .po-fold, #po_reviewPanel) { overflow-wrap: anywhere; }
 #post .po-shell {
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  gap: 12px 16px;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  gap: 8px 12px;
   align-items: center;
   margin-bottom: 20px;
 }
+#post .po-shortcuts { display: flex; align-items: center; gap: 6px; }
+#post .po-shortcuts .btn { padding-inline: 10px; white-space: nowrap; }
+#post #po_moreTabs { background: transparent; border-color: transparent; }
+#post #po_moreTabs:is(:hover,[aria-expanded=true]) { background: var(--po-track); }
+#post #po_moreTabs[aria-expanded=true]::after { transform: rotate(225deg); margin-block: 3px 0; }
+#po_sub:has([data-p="jobs"].on) + .po-shortcuts #po_quickCreate { display: none; }
 #po_controlsDetails { display: contents; }
 #po_controlsDetails::details-content, .po-controls, #post #po_saleBtn { grid-column: 1/-1; }
 #post #po_saleBtn { margin: 0; justify-self: start; }
 #post #po_controlsSummary {
-  list-style: none; display: flex; align-items: center; justify-content: flex-end; gap: 12px;
+  list-style: none; display: flex; align-items: flex-end; flex-direction: column-reverse; gap: 2px;
   padding: 4px 0; min-height: 40px; margin: 0; font-size: var(--fs-md); border-radius: 8px;
+  line-height: 1.3; text-align: right;
 }
 #po_status { font-size: var(--fs-sm); font-weight: 500; color: var(--mut); }
 #po_status::before {
@@ -68,6 +75,16 @@
 #post #po_sub button.on { background: var(--card); color: var(--ink); font-weight: 680; box-shadow: var(--po-lift); }
 #post #po_sub .ico { width: 16px; height: 16px; }
 #post #po_sub .cnt { background: var(--ink); color: var(--card); min-width: 18px; height: 18px; }
+/* Khi thu gọn, luôn giữ thẻ đang chọn, kể cả khi mở bằng liên kết hoặc phím tắt. */
+#po_advanced { display: contents; }
+#po_sub:not(.po-expanded) #po_advanced button:not(.on) { display: none; }
+#post #po_sub.po-expanded { flex-wrap: wrap; width: 100%; }
+#po_sub.po-expanded #po_advanced {
+  flex-basis: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px;
+  margin-top: 2px; padding-top: 4px; border-top: 1px solid var(--po-hair);
+}
+#post #po_advanced button { justify-content: center; }
+#post #po_sub.po-expanded #po_advanced button { white-space: normal; }
 
 /* Lịch tuần. Cùng một dòng cho ngày, tiến độ và lệnh tạo lịch. */
 #post .pc-summary {
@@ -276,18 +293,26 @@
   #post #po_jobs input::after { transition: transform .18s ease-out; }
   #post #po_jobs input { transition: background-color .18s ease-out; }
 }
-@media (max-width: 1400px) {
-  #post #po_sub button { padding-inline: 10px; }
+@media (max-width: 1580px) {
+  #post #po_sub button { padding-inline: 8px; }
   #post #po_sub button .ico { display: none; }
+}
+@media (max-width: 1400px) {
   #post .pc-main { grid-template-columns: minmax(0,1fr) 268px; }
+  #post .po-shortcuts .ico { display: none; }
+}
+@media (max-width: 1320px) {
+  #post .po-shell { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  #post #po_controlsSummary {
+    grid-column: 1/-1; flex-direction: row; align-items: center; text-align: left;
+    justify-content: space-between; gap: 8px; min-height: 32px;
+  }
+  #post #po_sub { width: 100%; min-width: 0; }
+  #post #po_sub button { flex: 1 0 auto; justify-content: center; }
 }
 @media (max-width: 1220px) {
   #post .pc-main { grid-template-columns: minmax(0,1fr); }
   #post .pc-side { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); align-items: start; }
-  #post .po-shell { grid-template-columns: minmax(0,1fr); gap: 8px; }
-  #post #po_controlsSummary { justify-content: space-between; min-height: 32px; }
-  #post #po_sub { width: 100%; min-width: 0; }
-  #post #po_sub button { flex: 1 0 auto; justify-content: center; }
   #post .pc-summary { flex-wrap: wrap; gap: 12px; }
   #post .pc-summary-head { display: flex; }
   #post .pc-stats { flex-basis: 100%; order: 2; }
@@ -313,8 +338,12 @@
 @media (max-width: 900px) {
   #post .po-settings .po-section-head { top: calc(var(--nav-height) + 59px); }
 }
-@media (max-width: 740px) {
+@media (max-width: 830px), (min-width: 901px) and (max-width: 1120px) {
   #post .po-shell { grid-template-columns: minmax(0,1fr); margin-bottom: 12px; }
+  #post .po-shortcuts .btn { flex: 1; padding-inline: 4px; }
+  #po_sub.po-expanded #po_advanced { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 740px) {
   #post #po_jobTabs { width:100%; display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   #post .po-section-head { gap: 8px 12px; }
   #post .po-section-head .po-find { order: 3; flex: 1 0 100%; }

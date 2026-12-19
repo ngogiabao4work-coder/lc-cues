@@ -58,7 +58,8 @@ before(async () => {
     "const fake = mockNotionSale();",
     "const stocks = " + JSON.stringify(stockRows) + ";",
     "fake.makeStock(stocks[1].id);",
-    "const {notionSaleSchema, notionSellItem, fetchNotionCustomer} = M;",
+    "const {notionSaleSchema, notionSellItem, fetchNotionCustomer, notionRestoreStock} = M;",
+    "M.notionRestoreStock = (t,i,s,guard) => notionRestoreStock(t,i,s,guard,fake.request);",
     "M.notionSaleSchema = (t, s) => notionSaleSchema(t, s, fake.request);",
     "M.notionSellItem = (t, i, s, o) => notionSellItem(t, i, s, o, fake.request);",
     "M.fetchNotionCustomer = (t, i, s) => fetchNotionCustomer(t, i, s, fake.request);",
@@ -107,13 +108,17 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
   for (const width of [1280, 390]) {
     const page = await pageAt(t, width), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const live = page.locator('#pw_chips [data-k=live]');
-    await live.waitFor({ timeout: 5000 });
-    assert.match(await live.innerText(), /Đã lên\s+·\s+1/);
-    await live.click();
+    // Bản 5.7 gộp hàng đã có bài vào Thiếu caption nếu chưa đủ ba tài khoản.
+    const caption = page.locator('#pw_chips [data-k=caption]');
+    await caption.waitFor({ timeout: 5000 });
+    assert.match(await caption.innerText(), /Thiếu caption\s+2/);
+    const waiting = await (await page.request.get(base+'/api/post/waiting')).json();
+    assert.deepEqual(waiting.rows.filter(r=>r.live).map(r=>r.id),[published.id]);
+    await caption.click();
     assert.match(await page.locator('#pw_list').innerText(), /Chuôi thử đã lên/);
     await page.locator('#pw_chips [data-k=can]').click();
     assert.doesNotMatch(await page.locator('#pw_list').innerText(), /Chuôi thử đã lên/);
+    await caption.click();
     const card = page.locator('.pw-card').filter({ hasText: stock.name });
     await card.getByRole('button', { name:'Xoá', exact:true }).click();
     await page.locator('#pw_rm').waitFor();
@@ -162,6 +167,7 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
 test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử riêng bước Notion', async t => {
   await schema(true);
   const page = await pageAt(t, 1280), sent = [];
+  await page.locator('#pw_chips [data-k=caption]').click();
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().startsWith(base + '/api/sales/record')) sent.push(request.postDataJSON());
   });
@@ -212,4 +218,48 @@ test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử r
     for (const table of ['sales_event','sales_source']) assert.equal(x.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,0);
     assert.equal(row.orderId, sent[1].id);
   } finally { x.close(); }
+});
+
+test('ghi bán Zalo, xuất hóa đơn từ đơn đã bán, đối chiếu COD và hoàn', async t => {
+  const page = await pageAt(t,1280), errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(10000);
+  await page.locator('#pw_chips [data-k=later]').click();
+  await page.locator('[data-record-sale="'+other.id+'"]').click();
+  const sale=page.locator('#sale_record');
+  await sale.locator('[name=channel]').selectOption('zalo');
+  assert.ok(await sale.locator('[name=facebookLink]').isHidden());
+  await sale.locator('[name=buyer]').fill('Khách thử Zalo');
+  await sale.locator('[name=contact]').fill('zalo-mau');
+  await sale.locator('[name=deposit]').fill('500k');
+  await sale.getByText('Phí giao và đổi bù').click();
+  await sale.locator('[name=tradeName]').fill('Ngọn mẫu đổi');
+  await sale.locator('[name=tradeValue]').fill('1m');
+  await sale.locator('[name=resale]').fill('1m2');
+  assert.match(await sale.locator('#sr_balance').innerText(),/3.100.000/);
+  await sale.locator('#sr_save').click();
+  await sale.locator('#sr_notion').getByText('Đã xác nhận',{exact:true}).waitFor();
+  const action = key=>sale.locator('[data-finance="'+key+'"]').click();
+  await action('invoice');
+  await sale.locator('#sf_receipt img').waitFor({timeout:25000});
+  assert.match(await sale.locator('#sf_receipt').innerText(),/3\.100\.000 đ thu COD/);
+  await sale.locator('[name=hidePrice]').check();
+  assert.equal(await sale.locator('#sf_receipt img').count(),0);
+  await action('ship');
+  await action('deliver');
+  await sale.locator('#sr_finance b').getByText(/Đã giao/).waitFor();
+  page.on('dialog',d=>d.accept(d.type()==='prompt'?'Hoàn đơn mẫu':undefined));
+  await action('receive');
+  await sale.getByText(/Đã nhận đủ/).waitFor();
+  await sale.locator('#sr_close').click();
+  await page.locator('#pw_root').getByText('Đơn và dòng tiền').click();
+  const book=page.locator('#sale_finance');
+  await book.locator('[data-filter=received]').click();
+  await book.locator('article').filter({hasText:other.name}).getByText('Xem đơn').click();
+  await action('return');
+  await sale.getByText(/Đã hoàn tác đơn/).waitFor({timeout:18000});
+  await sale.locator('#sr_close').click();
+  await book.locator('#sf_filter').selectOption('returned');
+  await book.getByText(/Đã hoàn hàng/).waitFor();
+  assert.deepEqual(errors,[]);
 });

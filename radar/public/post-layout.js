@@ -24,9 +24,17 @@ const postLayout = (() => {
   }
   const controls = $('#po_controlsDetails');
   const jobs = $('#po_jobs');
+  const create = $('#po_quickCreate');
+  create.addEventListener('click', () => {
+    if (poEd) {
+      poSubGo('jobs');
+      $('#po_edT').focus({preventScroll:true});
+    } else poEdit();
+  });
   let backTo = null;
   let jobIndex = new Map(), groupIndex = new Map();
   function status(data) {
+    create.disabled = false;
     const running = data.accs.filter(a => a.busy).length;
     const paused = data.accs.filter(a => a.pausedUntil > Date.now()).length;
     const on = data.settings.on;
@@ -55,6 +63,7 @@ const postLayout = (() => {
   }
   function edit(open) {
     const library = $('#po_library');
+    create.querySelector('span').textContent = open ? 'Soạn tiếp' : 'Tạo bài';
     if (open) {
       if (library.contains(document.activeElement)) {
         backTo = document.activeElement.closest('[data-job-row]')?.dataset.jobRow || 'new';

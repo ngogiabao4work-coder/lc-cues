@@ -72,10 +72,13 @@ function finish({people,last,asked,...m}) {
   return {...m,buyers:people.size};
 }
 function report(x,{days=30,key=''}={},now=Date.now(),dict) {
+  const from=days?new Date(new Date(now).setHours(0,0,0,0)).setDate(new Date(now).getDate()-days+1):0;
+  if (key==='outcomes') return require('./post-outcomes').outcomes(x,from,now,day,breakdown(true));
+  if (key==='caption:single' || key==='caption:bundle') return captionSuggestion(x,from,now,key==='caption:bundle');
+  if (key==='bundle-options') return bundleOptions(x,dict);
   const all=inventory(x,now), selected=key?all.filter(r=>r.key===key):all;
   if(key&&!selected.length) return {missing:true};
   const map=new Map(selected.map(r=>[r.key,metric()]));
-  const from=days?new Date(new Date(now).setHours(0,0,0,0)).setDate(new Date(now).getDate()-days+1):0;
   // Không duyệt cả lịch sử cho một cây. Tách món kho khỏi bài tổng và ký gửi.
   const jobs=new Map(selected.filter(r=>r.job).map(r=>[r.job,r.key]));
   const history=new Map();
@@ -116,7 +119,54 @@ function report(x,{days=30,key=''}={},now=Date.now(),dict) {
     WHERE itemId=? AND kind IN ('dang','web','up') ORDER BY at DESC,id DESC LIMIT 100`).all(selected[0].priceKey):[];
   return {at:now,today:day(now),row:rows[0],prices,details:compare.finish()};
 }
-module.exports={report,saveDate,day};
+module.exports={report,saveDate,day,inventory,valid};
+
+function captionSuggestion(x,from,now,bundle) {
+  const {identify}=require('../public/random-caption');
+  const samples=new Map();
+  const query=x.prepare(`SELECT p.id,p.text,1 live,c.id comment,c.authorId
+    FROM ppost p LEFT JOIN pcmt c ON c.postId=p.id AND c.buyer=1 AND c.verified=1 AND c.dismissedAt=0
+    WHERE ${LIVE} AND p.postedAt BETWEEN ? AND ? ORDER BY p.postedAt,p.id`);
+  let last,layout;
+  for(const p of query.iterate(from,now)) {
+    if(last!==p.id) {
+      last=p.id;
+      layout=identify(p.text,bundle);
+    }
+    if(layout<0)continue;
+    if(!samples.has(layout))samples.set(layout,{...metric(),layout});
+    count(samples.get(layout),p);
+  }
+  const eligible=Array.from(samples.values(),finish).filter(r=>r.live>=5 && r.buyers>=2 && r.engaged>=2);
+  eligible.sort((a,b)=>b.engaged/b.live-a.engaged/a.live || b.buyers-a.buyers || b.live-a.live);
+  return {suggestion:eligible[0]||null};
+}
+
+function bundleOptions(x,dict) {
+  const {extractProduct}=require('./core');
+  const brands=new Map(),bands=new Map();
+  const add=(map,label,id)=>{
+    if(!map.has(label))map.set(label,[]);
+    map.get(label).push(id);
+  };
+  const rows=x.prepare(`SELECT i.id,i.name,i.price,i.webSpec FROM items i WHERE i.status='Còn hàng'
+    AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id AND o.cancelledAt=0)
+    AND NOT EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')
+    AND NOT EXISTS (SELECT 1 FROM itemdir m JOIN drivedirs d ON d.dir=m.dir WHERE m.itemId=i.id AND d.place='ban')
+    ORDER BY i.price,i.name`);
+  for(const r of rows.iterate()) {
+    let brand;
+    try {brand=JSON.parse(r.webSpec||'{}')?.brand;} catch { /* Dữ liệu cũ chỉ có tên. */ }
+    if(typeof brand!=='string' || !brand.trim())brand=dict && extractProduct(r.name,dict).brand;
+    if(brand)add(brands,brand.trim(),r.id);
+    if(r.price>0) {
+      const label=r.price<2e6?'Dưới 2 triệu':r.price<5e6?'2 đến dưới 5 triệu':r.price<1e7?'5 đến dưới 10 triệu':'Từ 10 triệu';
+      add(bands,label,r.id);
+    }
+  }
+  const options=map=>Array.from(map,([label,ids])=>({label,ids})).filter(g=>g.ids.length>1);
+  return {groups:[...options(brands).sort((a,b)=>a.label.localeCompare(b.label,'vi')),...options(bands)]};
+}
 
 // Chỉ đếm mức A (hãng và model/từ khóa khớp) của Khớp hàng, không tính gần giá.
 function demand(x,rows,now,dict){
@@ -159,7 +209,8 @@ function assess(r){
 }
 module.exports.assess=assess;
 
-function breakdown(){
+function breakdown(withOrders=false){
+  const currency=new Intl.NumberFormat('vi-VN');
   const sections={groups:new Map(),accounts:new Map(),captions:new Map(),covers:new Map(),prices:new Map()};
   let last,active;
   function bucket(section,k,label,p,photo=false){
@@ -169,11 +220,11 @@ function breakdown(){
     if(photo)row.photo=p.id;
     return row;
   }
-  function add(p){
+  function add(p,ordersOnly=false){
     if(last!==p.id){
       last=p.id;
       let cover;
-      try{cover=JSON.parse(p.coverInfo);}catch{}
+      if(p.coverInfo)try{cover=JSON.parse(p.coverInfo);}catch{}
       const text=(p.text||'').replace(/\s+/g,' ').trim();
       active=[
         bucket('groups',p.gid||p.groupName,p.groupName||p.gid||'Chưa rõ nhóm',p),
@@ -181,14 +232,20 @@ function breakdown(){
         bucket('captions',text,text.slice(0,600)+(text.length>600?'…':'')||'Thiếu nội dung',p),
         bucket('covers',cover?.id?cover.id+'/'+cover.n:cover?.n===0?'none':'unknown',
           cover?.id?'Ảnh đầu · '+cover.n+' ảnh · '+cover.id.slice(0,6):cover?.n===0?'Không ảnh':'Chưa ghi nhận ảnh',p,!!cover?.id),
-        bucket('prices',p.priceAt||0,p.priceAt>0?p.priceAt.toLocaleString('vi-VN')+' ₫':'Chưa rõ giá lúc đăng',p)
+        bucket('prices',p.priceAt||0,p.priceAt>0?currency.format(p.priceAt)+' ₫':'Chưa rõ giá lúc đăng',p)
       ];
+      if(withOrders) for(const row of active) row.orders=(row.orders||0)+p.orders;
     }
-    for(const m of active)count(m,p);
+    if(!ordersOnly) for(const m of active)count(m,p);
   }
   return {add,finish:()=>Object.fromEntries(Object.entries(sections).map(([key,map])=>{
     const list=Array.from(map.values(),finish);
     list.sort((a,b)=>b.buyers-a.buyers||b.engaged-a.engaged||b.live-a.live||b.sends-a.sends);
+    if(withOrders) {
+      const inquiries=list.filter(row=>row.buyers||row.unknown).slice(0,30);
+      const sales=list.filter(row=>row.orders).sort((a,b)=>b.orders-a.orders).slice(0,30);
+      return [key,{total:list.length,rows:[...new Set([...sales,...inquiries,...list.slice(0,30)])]}];
+    }
     return [key,{total:list.length,rows:list.slice(0,30)}];
   }))};
 }

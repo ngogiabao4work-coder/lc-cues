@@ -181,6 +181,10 @@
       else if(kg==='edit')detail(row);
       else if(kg==='owner')detail(null,data.owners.find(o=>o.name===id));
       else if(kg==='compose'){
+        if (!row.job && poEd) {
+          if (!poLeaveDraft()) return;
+          poEdClose();
+        }
         const job=row.job||await ButtonUI.run(b,()=>api('/api/consign/create','POST',{id:row.id},true));
         await loadPost(); poEdit(job.id);
       }else if(kg==='active'){
@@ -205,6 +209,12 @@
     }catch(e){if(token===seq)panel.innerHTML='<p class="mut">Không tải được. Bấm lại Ký gửi để thử lại. '+esc(e.message)+'</p>';}
   }
   window.kgOpen=()=>load();
+  window.kgLedger=selectedOwner=>{
+    mode='ledger';
+    owner=selectedOwner;
+    query=status='';
+    show('post','kg');
+  };
   window.pwSelectSide=side=>{
     for(const b of $$('#pw_side button')) {
       b.classList.toggle('on',b.dataset.s===side);

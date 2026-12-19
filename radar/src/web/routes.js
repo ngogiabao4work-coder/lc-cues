@@ -6,8 +6,9 @@ const { inventoryRows } = require('./drive-scan');
 const { drivePhotoFile } = require('../drive');
 const { connection } = require('./notion');
 const { build } = require('./build');
+const { comparisons } = require('./comparisons');
 const { deploy, scheduler } = require('./deploy');
-const { invoice } = require('./invoice');
+const { invoice, orderInvoice } = require('./invoice');
 const { missing } = require('./validate');
 const { ffmpegPath } = require('./video');
 const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secret_)[\w-]+/g,'•••').slice(0,280);
@@ -16,6 +17,7 @@ const mime = {'.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; 
 
 function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, findEncoder = ffmpegPath}) {
   const settings = new Settings(db);
+  const links = comparisons(settings);
   const prices = require('../item-prices').createPrices({db,inventory,settings,request});
   inventory.migratePrices = prices.migrateOverrides;
   const thumbnail = require('./thumbnails').thumbnails();
@@ -49,9 +51,12 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       const config = settings.config(), {rows:list} = await rows();
       if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Đăng bài → Giá để kiểm tra.');
       const amounts = db.db.prepare('SELECT cost, price FROM items').all();
-      const publishedInput = auto && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
-      const output = await build({dataDir, config, rows:list, publishedInput,
-        privateNumbers:amounts.flatMap(r => [r.cost,r.price])});
+      const privateNumbers = amounts.flatMap(r => [r.cost,r.price]);
+      if (db.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kg_item'").get()) {
+        for (const r of db.db.prepare('SELECT DISTINCT due FROM kg_item WHERE due>0').iterate()) privateNumbers.push(r.due);
+      }
+      const publishedInput = auto && !settings.get('uploadPending') && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
+      const output = await build({dataDir, config, rows:list, publishedInput, comparisons:links.read(), privateNumbers});
       if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());
@@ -63,6 +68,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
         if (message === 'Đã đăng lên lccues.com') duration = ' · ' + ((Date.now()-start)/1000).toFixed(1) + ' giây';
         if (publish) published = {input:output.input, hash:output.hash};
       }
+      if (publish) links.published();
       const { count,sold,skipped } = output;
       if (output.videoBytes) message += ' · ' + (output.videoBytes/1e6).toFixed(1) + ' MB video';
       if (output.omittedVideos.length) message += ' · Bỏ video vượt 150 MB của mã ' + output.omittedVideos.join(', ');
@@ -117,10 +123,12 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
         config.hasQr = !!config.qr;
         delete config.qr;
       }
-      return { ...state, config, published:settings.get('published',null), log:settings.get('log',[]),
+      return { ...state, config, comparisons:links.read(), published:settings.get('published',null), log:settings.get('log',[]),
         connected:!!inventory.writableScope() && !inventory.notions.error, busy };
     },
     'POST /api/web/refresh': exclusive(async () => { await refresh(); return {ok:true}; }),
+    'POST /api/web/compare': exclusive(async b => links.create(b.ids, (await rows()).rows)),
+    'POST /api/web/compare/revoke': exclusive(b => links.revoke(b.token)),
     'POST /api/web/config': exclusive(b => {
       const saved = settings.save(b);
       if (b.compact === true) {
@@ -166,19 +174,29 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       if (b.confirm !== true) throw Error('Cần xác nhận đăng lên lccues.com');
       return generate({publish:true});
     },
+    'POST /api/sales/invoice': exclusive(b => orderInvoice(remover,b,settings.config(),{channel:db.getSettings().browserChannel})),
     'POST /api/web/invoice': exclusive(async b => {
       const row = await find(b.id);
-      const {sale,image,message,note} = await invoice(row,b,settings.config(),{channel:db.getSettings().browserChannel});
+      const options = {channel:db.getSettings().browserChannel};
+      const config = settings.config();
+      const {sale,image,message,note} = await invoice(row,b,config,options);
       let order;
       if (b.record === true) {
         if (b.confirm !== true || row.sold) throw Error('Kiểm tra trạng thái cây và xác nhận ghi khách');
         await notion().customer(sale);
         if (b.sold === true) {
           try {
-            order = remover.record({...sale,recordKey:randomUUID(),confirm:true});
+            const method = b.payMode==='coc' ? 'cod' : b.payMode;
+            order = remover.record({...sale,method,deposit:b.payMode==='coc' ? b.deposit : 0,
+              ship:b.ship, recordKey:randomUUID(),confirm:true});
             runSaleSync();
           } catch (e) { throw Error('Đã ghi CSKH, chưa ghi bán. '+safeMessage(e)); }
         }
+      }
+      // Lúc chốt, Radar có thể nhận thêm khoản cọc đã lưu trong hồ sơ khách.
+      if (order?.payment && order.deposit && b.payMode==='cod') {
+        const receipt = await orderInvoice(remover,{...b,id:order.id,revision:order.payment.revision},config,options);
+        return {...receipt,recorded:true,orderId:order.id};
       }
       return {image,message,note:note || '',recorded:b.record === true,orderId:order?.id};
     })
@@ -193,7 +211,8 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       file = await drivePhotoFile(settings.config().driveRoot,u.searchParams.get('dir') || '',u.searchParams.get('f') || '');
     } else {
       const relative = u.pathname.slice('/web-preview/'.length) || 'index.html';
-      if (!/^(index\.html|sitemap\.xml|robots\.txt|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css)|p\/K?\d+\/(?:index\.html)?)$/.test(relative)) return fail();
+      if (!/^(index\.html|sitemap\.xml|robots\.txt|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css)|(?:p\/K?\d+|so-sanh\/[a-f0-9]{32})\/(?:index\.html)?)$/.test(relative)) return fail();
+      if (relative.startsWith('so-sanh/') && !links.read().some(l => !l.revoked && l.token === relative.split('/')[1])) return fail();
       const root = await fs.realpath(path.join(dataDir,'web-dist')).catch(() => '');
       if (!root) return fail();
       file = await fs.realpath(path.join(root,relative, relative.endsWith('/') ? 'index.html' : '')).catch(() => '');

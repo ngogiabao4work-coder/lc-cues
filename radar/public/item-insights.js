@@ -2,6 +2,8 @@
 const itemInsights=(()=>{
   const el=id=>document.querySelector('#ie_'+id);
   const dialog=el('detail'),limit=25;
+  // Có thể mở chi tiết từ Hỏi Radar khi thẻ Đăng bài đang ẩn.
+  document.body.appendChild(dialog);
   const money=v=>v>0?Number(v).toLocaleString('vi-VN')+' ₫':'—';
   const date=v=>v?(typeof v==='string'?v.split('-').reverse().join('/'):new Date(v).toLocaleDateString('vi-VN')):'—';
   const age=r=>r.age==null?'—':r.age+' ngày';
@@ -41,8 +43,8 @@ const itemInsights=(()=>{
       if(id===seq){data=[];render();el('stamp').textContent='Chưa tải được. Bấm Làm mới để thử lại.';}
     }finally{if(id===seq)el('refresh').disabled=false;}
   }
+  const sections={groups:'Nhóm',accounts:'Tài khoản',captions:'Caption đã gửi',covers:'Ảnh bìa gốc',prices:'Giá lúc đăng'};
   function comparisons(d){
-    const sections={groups:'Nhóm',accounts:'Tài khoản',captions:'Caption đã gửi',covers:'Ảnh bìa gốc',prices:'Giá lúc đăng'};
     const pct=v=>v.live?Math.round(v.engaged*100/v.live)+'%':'—';
     if(!d.row.sends)return '<p class="mut">Chưa có lượt gửi để so sánh trong kỳ.</p>';
     return '<h3>So sánh hiệu quả</h3><p class="mut ie-note">Tỷ lệ hỏi là phần trăm bài đã lên có bình luận hỏi mua. Một người có thể hỏi ở nhiều nhóm. Dưới 5 bài chỉ nên tham khảo.</p>'+
@@ -107,6 +109,129 @@ const itemInsights=(()=>{
     }catch{if(id===detailSeq)el('content').textContent='Chưa tải được chi tiết. Đóng và mở lại để thử.';}
   }
   el('content').addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.hidden=true;},true);
+  function outcomeRows(rows,key) {
+    return rows.map(v=>`<div class="ie-variant">
+      ${v.photo?'<img loading="lazy" alt="Ảnh gốc" width="62" height="62" src="/api/post/insight-cover?id='+v.photo+'">':''}
+      <div><b>${esc(key==='accounts'&&PO?accName(v.label):v.label)}</b>
+        <small>${v.live} bài · ${v.buyers} khách · ${v.asks} lượt hỏi</small></div><strong>${v.orders} đơn</strong></div>`).join('')
+      || '<p class="mut">Chưa có dữ liệu.</p>';
+  }
+  function outcomeSummary({orders,details,web,today,from}){
+    const count=source=>orders.filter(o=>o.source===source).length;
+    const groups=details.groups.rows;
+    const inquiries=groups.filter(g=>g.buyers>0).sort((a,b)=>b.buyers-a.buyers).slice(0,30);
+    const sold=groups.filter(g=>g.orders>0).sort((a,b)=>b.orders-a.orders).slice(0,30);
+    const webTotal=field=>{
+      const known=web.filter(r=>r[field]!=null);
+      return known.length?known.reduce((sum,r)=>sum+r[field],0).toLocaleString('vi-VN')+' · '+known.length+' ngày':'Chưa có số liệu';
+    };
+    return `<h3>${orders.length} đơn đã xác nhận · ${esc(el('days').selectedOptions[0].textContent)}</h3>
+      <p>${count('post')} từ bài đăng · ${count('web')} từ web · ${count('other')} nguồn khác · <b>${count('unknown')} chưa rõ</b></p>
+      <details class="ie-part" id="ie_sources"><summary>Kiểm tra và gắn nguồn từng đơn</summary>
+        <small>Radar nhận nguồn khi hồ sơ chỉ có bình luận mua đã xác minh trên cùng một bài của cây trước khi chốt. Bạn có thể chỉnh nguồn khi đã đối chiếu.</small>
+        <p><select id="ie_sourceFilter" aria-label="Lọc nguồn đơn"><option value="unknown">Chưa rõ nguồn</option><option value="">Tất cả đơn</option>
+          <option value="post">Bài đăng</option><option value="web">Web</option><option value="other">Nguồn khác</option></select></p>
+        <div id="ie_orders"></div></details>
+      <h3>Website</h3><div class="ie-info"><div><small>Lượt xem cây</small><b>${webTotal('views')}</b></div>
+        <div><small>Bấm liên hệ</small><b>${webTotal('contacts')}</b></div><div><small>Đơn từ web</small><b>${count('web')}</b></div></div>
+      <details class="ie-part" id="ie_web"><summary>Nhập số lượt theo ngày từ Google Analytics</summary>
+        <small>Ghi tổng sự kiện view_item và contact_click trong ngày. Để trống nếu thiếu số liệu. Nhập lại cùng ngày sẽ thay số cũ.</small>
+        <form id="ie_traffic" class="ie-controls">
+          <label>Ngày <input type="date" name="day" min="${from||'2000-01-01'}" max="${today}" value="${today}" required></label>
+          <label>Lượt xem <input type="number" min="0" max="1000000000" name="views"></label>
+          <label>Bấm liên hệ <input type="number" min="0" max="1000000000" name="contacts"></label>
+          <button class="btn" type="submit">Lưu ngày</button></form></details>
+      <h3>So sánh nguồn</h3>
+      <small>Bài và lượt hỏi tính theo ngày đăng. Đơn tính theo ngày chốt, kể cả từ bài cũ. Mỗi nhóm đếm một khách một lần theo mã. Mỗi mục hiện tối đa 30 kết quả.</small>
+      <details class="ie-part"><summary>Nhóm tìm được khách</summary>${outcomeRows(inquiries,'groups')}</details>
+      <details class="ie-part"><summary>Nhóm bán được hàng</summary>${outcomeRows(sold,'groups')}</details>
+      ${Object.entries(sections).filter(([key])=>key!=='groups').map(([key,label])=>
+        `<details class="ie-part"><summary>${label}</summary>${outcomeRows(details[key].rows.slice(0,30),key)}</details>`).join('')}`;
+  }
+  function orderList(orders,filter,start) {
+    const rows=orders.filter(o=>!filter || o.source===filter);
+    if(start>=rows.length)start=Math.max(0,start-limit);
+    const box=el('orders');
+    box.innerHTML=rows.slice(start,start+limit).map(o=>{
+      const source=o.source==='post'?`Bài #${o.postId} · ${o.group||'Chưa rõ nhóm'}${o.auto?' · Theo hồ sơ':''}`
+        :({unknown:'Chưa rõ',web:'Website',other:'Nguồn khác'})[o.source];
+      if (o.kind) return `<div class="ie-line"><div><b>${esc(o.kind)} · ${esc(o.name||'Món đã bán')}</b>
+        <small>${date(o.at)} · Chưa có mã đơn để gắn nguồn</small></div></div>`;
+      return `<div class="ie-line"><div><b>#${o.id} · ${esc(o.name)}</b><small>${date(o.at)} · ${esc(source)}</small></div>
+        <button class="btn" data-order="${o.id}">Chọn nguồn</button></div>`;
+    }).join('')||'<p class="mut">Chưa có đơn phù hợp.</p>';
+    if(rows.length>limit)box.insertAdjacentHTML('beforeend',`<button class="btn" data-page="-1" ${start?'':'disabled'}>Trước</button>
+      <button class="btn" data-page="1" ${start+limit<rows.length?'':'disabled'}>Sau</button>`);
+    box.onclick=async e=>{
+      const b=e.target.closest('button');
+      if(!b)return;
+      if(b.dataset.page)return orderList(orders,filter,start+Number(b.dataset.page)*limit);
+      const o=rows.find(r=>r.id===Number(b.dataset.order));
+      if(!o)return;
+      b.disabled=true;
+      try {
+        const options=await api('/api/post/order-options?id='+o.id,'GET',null,true);
+        if(!b.isConnected)return;
+        const form=document.createElement('form');
+        form.className='ie-controls';
+        form.innerHTML=`<select aria-label="Nguồn đơn" name="source" required><option value="">Chọn nguồn…</option>
+          <option value="web">Website</option><option value="other">Nguồn khác</option><option value="unknown">Chưa rõ</option>
+          <option value="auto">Theo hồ sơ</option>${options.map(p=>`<option value="${p.id}">Bài #${p.id} · ${date(p.postedAt)} · ${esc(p.groupName||p.gid||'—')} · ${esc(PO?accName(p.acc):p.acc||'—')} · ${esc(p.caption||'')}</option>`).join('')}</select>
+          <button class="btn pri" type="submit">Xác nhận</button>`;
+        form.onsubmit=async event=>{
+          event.preventDefault();
+          const choice=form.elements.source.value;
+          const submit=form.querySelector('button');
+          submit.disabled=true;
+          try {
+            await api('/api/post/order-source','POST',{id:o.id,source:Number(choice)?'post':choice,postId:Number(choice)||0,revision:o.revision},true);
+            if(form.isConnected && dialog.open) await outcomes({filter,start});
+          } catch(err){flash(err.message,5000,true);submit.disabled=false;}
+        };
+        b.replaceWith(form);
+      } catch(err){flash(err.message,5000,true);b.disabled=false;}
+    };
+  }
+  async function outcomes(reopen={}) {
+    const id=++detailSeq;
+    el('title').textContent='Từ bài đăng đến đơn chốt';
+    el('content').textContent='Đang đối chiếu đơn…';
+    if(!dialog.open)dialog.showModal();
+    try {
+      const data=await api(url()+'&key=outcomes','GET',null,true);
+      if(id!==detailSeq || !dialog.open)return;
+      el('content').innerHTML=outcomeSummary(data);
+      const filter=el('sourceFilter');
+      filter.value=reopen.filter??(data.orders.some(o=>o.source==='unknown')?'unknown':'');
+      el('sources').open=reopen.filter!==undefined;
+      orderList(data.orders,filter.value,reopen.start||0);
+      filter.onchange=()=>orderList(data.orders,filter.value,0);
+      const form=el('traffic'),fields=form.elements;
+      el('web').open=!!reopen.day;
+      fields.day.value=reopen.day||data.today;
+      const record=()=>data.web.find(r=>r.day===fields.day.value);
+      fields.day.onchange=()=>{
+        const old=record();
+        fields.views.value=old?.views??'';
+        fields.contacts.value=old?.contacts??'';
+      };
+      fields.day.onchange();
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        const value=el=>el.value===''?null:el.valueAsNumber;
+        const day=fields.day.value;
+        const submit=form.querySelector('button');
+        submit.disabled=true;
+        try {
+          await api('/api/post/web-day','POST',{day,views:value(fields.views),contacts:value(fields.contacts),revision:record()?.revision||0},true);
+          if(dialog.open && id===detailSeq)await outcomes({day});
+        } catch(err){flash(err.message,5000,true);submit.disabled=false;}
+      };
+    } catch(err) {
+      if(id===detailSeq)el('content').textContent=err.message;
+    }
+  }
+  el('outcomes').onclick=()=>outcomes();
   el('close').onclick=()=>dialog.close();
   dialog.onclose=()=>{detailSeq++;el('content').replaceChildren();};
   el('list').onclick=e=>{const row=e.target.closest('[data-key]');if(row)void detail(row.dataset.key);};
@@ -114,5 +239,5 @@ const itemInsights=(()=>{
   el('refresh').onclick=()=>open(true);
   for(const k of ['kind','sort','state','find','focus'])el(k).oninput=()=>{page=0;render();};
   for(const k of ['prev','next'])el(k).onclick=()=>{page+=k==='next'?1:-1;render();el('find').scrollIntoView({block:'nearest'});};
-  return {open};
+  return {open,detail};
 })();

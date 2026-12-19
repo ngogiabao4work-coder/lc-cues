@@ -42,6 +42,7 @@
 }
 #rc_preview.rc-empty { color: var(--mut); }
 #rc_hint { border-top: 1px solid var(--line); padding-top: 12px; }
+#rc_results:not(:empty) { display:block;margin-top:6px;line-height:1.5 }
 #rc_dialog #rc_undo { margin-right: auto; }
 #rc_dialog :is(#rc_random, #rc_use) { min-width: 120px; border-radius: 10px; }
 #post :is(#pe_random, #po_random) { color: var(--acc); }

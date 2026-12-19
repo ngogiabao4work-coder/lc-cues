@@ -71,7 +71,11 @@ async function inventoryRows(db, settings) {
   const { driveRoot } = settings.config();
   const sql = db.db;
   const folders = await scan(driveRoot);
-  const items = sql.prepare('SELECT id,name,price,priceWeb,status,stt,webSpec,saleDate FROM items ORDER BY stt DESC').all();
+  const items = sql.prepare("SELECT id,name,price,priceWeb,status,stt,webSpec,saleDate FROM items WHERE id NOT LIKE 'trade:%' ORDER BY stt DESC").all();
+  const soldIds = new Set();
+  if (sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sales_order'").get()) {
+    for (const order of sql.prepare('SELECT itemId FROM sales_order WHERE cancelledAt=0').iterate()) soldIds.add(order.itemId);
+  }
   const links = new Map();
   if (path.resolve(driveRoot) === path.resolve(db.getSettings().driveRoot || '.')) {
     for (const row of sql.prepare('SELECT i.* FROM itemdir i LEFT JOIN drivedirs d ON d.dir=i.dir WHERE i.manual=1 OR d.dir IS NOT NULL').all()) links.set(row.itemId,row);
@@ -89,7 +93,7 @@ async function inventoryRows(db, settings) {
     const prefs = preferences(settings.get('item:'+it.id));
     const names = f?.photos || [], ordered = [...new Set([...prefs.order.filter(n => names.includes(n)), ...names])];
     const photos = ordered.filter(n => !prefs.excluded.includes(n));
-    const sold = it.status === 'Đã bán' || !!f?.sold;
+    const sold = it.status === 'Đã bán' || !!f?.sold || soldIds.has(it.id);
     const calculated = sold ? null : webPrice(it.price);
     const displayPrice = sold ? null : it.priceWeb || calculated;
     const lack = sold ? [] : missing(data);

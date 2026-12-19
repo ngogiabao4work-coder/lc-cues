@@ -21,7 +21,9 @@
     if (dialog.open) return null;
     active = { trigger, saved, key: crypto.randomUUID(), busy: false, timer: null, order: null };
     form.reset();
-    form.querySelector('details').open = false;
+    form.querySelectorAll('details').forEach(detail => { detail.open=false; });
+    at('finance').hidden = true;
+    at('finance').innerHTML = '';
     form.hidden = at('steps').hidden = at('photos').hidden = save.hidden = retry.hidden = true;
     save.disabled = retry.disabled = close.disabled = false;
     at('title').textContent = 'Ghi bán';
@@ -42,14 +44,34 @@
     }
     if (!fields.price.value) at('price_hint').textContent = 'Ví dụ 1m8 hoặc 950k';
     at('item').textContent = preview.itemName + (preview.deposit ? ' · Đã cọc ' + formatPrice(preview.deposit) : '');
-    at('form_hint').textContent = 'App sẽ ngừng đăng món, ghi giao dịch lên Notion và chuyển ảnh sang Đã Bán.' +
-      (!preview.notionReady || !preview.photoReady ? ' Em có thể xem lại các bước đồng bộ trong đơn.' : '');
+    if (fields.deposit) {
+      fields.deposit.value=preview.deposit || '';
+      fields.deposit.readOnly=!!preview.deposit;
+    }
+    updatePayment();
     form.hidden = save.hidden = false;
     close.textContent = 'Hủy';
     message();
     const missing = required.find(key => !fields[key].value || fields[key].getAttribute('aria-invalid') === 'true');
     fields[missing || 'price'].focus({ preventScroll:true });
     dialog.scrollTop = 0;
+  }
+
+  function updatePayment() {
+    const preview = active.preview;
+    const channel = fields.channel?.value || 'facebook', facebook = channel==='facebook';
+    at('link').hidden=!facebook;
+    at('contact').hidden=facebook;
+    at('contact_label').textContent=channel==='store' ? 'Liên hệ trên hóa đơn (tùy chọn)' : 'Số hoặc tài khoản Zalo';
+    at('form_hint').textContent = preview.itemId.startsWith('trade:') ? 'Ghi bán cây nhận đổi và ngừng đăng trên máy.' :
+      'Ngừng đăng món, đồng bộ kho và chuyển ảnh sang Đã Bán.' + (facebook ? '' : ' Thông tin khách lưu trên máy.');
+    const value = key => saleInput.priceVnd(fields[key]?.value) || 0;
+    const price = value('price'), trade = value('tradeValue');
+    const due = price - trade + value('ship') - (value('deposit') || preview.deposit || 0);
+    const label = fields.method?.value==='cod' ? 'Còn thu COD' : 'Thu sau cọc';
+    const cash = n => n.toLocaleString('vi-VN')+' đ';
+    at('balance').textContent = !price ? '' : due<0 || trade>price ? 'Kiểm tra giá đổi và tiền cọc.' :
+      (trade ? 'Khách bù '+cash(price-trade)+' · ' : '') + label+' '+cash(due);
   }
 
   const stepNames = { stock: 'Tồn kho', notion: 'Notion', drive: 'Drive' };
@@ -62,7 +84,8 @@
       queued: order.notionError ? ['Chờ thử lại', 'warning']
         : [order.notionReady === false ? 'Chờ kết nối kho' : 'Chờ ghi giao dịch', 'waiting'],
       writing: ['Đang ghi giao dịch', 'waiting'], blocked: ['Cần xử lý', 'warning'],
-      sent: ['Đã xác nhận', 'done', order.unified ? 'Giá, ngày bán và khách' : 'Trạng thái Đã bán'],
+      sent: ['Đã xác nhận', 'done', order.unified ?
+        (order.payment?.channel==='facebook' ? 'Giá, ngày bán và khách' : 'Giá và ngày bán · Khách lưu tại máy') : 'Trạng thái Đã bán'],
       undo_queued: ['Chờ hoàn tác', order.notionError ? 'warning' : 'waiting'], undo_writing: ['Đang hoàn tác', 'waiting'],
       undo_blocked: ['Cần xử lý hoàn tác', 'warning'], cancelled: ['Đã hoàn tác', 'done']
     };
@@ -104,6 +127,8 @@
     at('title').textContent = title;
     at('item').textContent = [order.itemName, order.buyer, formatPrice(order.amount), formatDate(order.date)].filter(Boolean).join(' · ');
     paintSteps(at('steps'), order);
+    at('finance').hidden = false;
+    window.saleFinance.paint(at('finance'),order);
     at('photos').hidden = !order.canLinkPhotos;
     retry.hidden = order.cancelledAt || order.notionState.startsWith('undo_') || !(
       order.driveState === 'blocked' || order.notionState === 'blocked' ||
@@ -124,7 +149,8 @@
       if (state.busy || document.hidden) return queueRefresh(state);
       try {
         const next = await api(orderPath + state.order.id, 'GET', null, true);
-        if (active !== state || state.busy) return;
+        if (active !== state) return;
+        if (state.busy) return queueRefresh(state);
         if (JSON.stringify(next) !== JSON.stringify(state.order) || !at('msg').hidden) showOrder(state, next);
         else queueRefresh(state);
       } catch (error) {
@@ -156,7 +182,7 @@
       if (!amount) return 'Nhập giá lớn hơn 0, tối đa 1 tỷ. Ví dụ 1m8.';
       if (amount < preview.deposit) return 'Giá bán phải từ ' + formatPrice(preview.deposit) + ' vì khách đã cọc.';
     }
-    if (name === 'facebookLink') {
+    if (name === 'facebookLink' && (!fields.channel || fields.channel.value==='facebook')) {
       const profile = saleInput.facebookProfile(value);
       if (!profile) return 'Nhập link trang cá nhân hoặc link Messenger có mã số.';
       if (preview.leadId && preview.facebookLink && profile.url !== preview.facebookLink) {
@@ -175,8 +201,13 @@
   }
   function checkField(event) {
     const key = event.target.name;
-    if (!active?.preview || active.order || active.busy || !required.includes(key)) return;
-    showFieldError(key, fieldError(key));
+    if (!active?.preview || active.order || active.busy) return;
+    updatePayment();
+    if (key==='channel') {
+      showFieldError('facebookLink','');
+      if (event.type==='change' && fields.contact) fields.contact.value='';
+    }
+    if (required.includes(key)) showFieldError(key, fieldError(key));
   }
   form.addEventListener('input', event => {
     if (at('msg').dataset.error === '1') message();
@@ -188,7 +219,8 @@
     event.preventDefault();
     const state = active;
     if (!state?.preview || state.busy || state.order) return;
-    const { buyer, date, facebookLink, note } = Object.fromEntries(new FormData(form));
+    const { buyer, date, facebookLink, note, channel='facebook', contact, method, deposit, ship, tradeName, tradeValue, resale } =
+      Object.fromEntries(new FormData(form));
     let first;
     for (const key of required) {
       const error = fieldError(key);
@@ -196,14 +228,21 @@
       if (error && !first) first = fields[key];
     }
     if (first) { first.focus(); return; }
+    if (channel==='zalo' && !contact.trim()) {
+      message('Nhập số hoặc tài khoản Zalo của khách.',true);
+      fields.contact.focus();
+      return;
+    }
     const amount = saleInput.priceVnd(fields.price.value), customer = saleInput.facebookProfile(facebookLink);
     const { itemId, leadId, revision } = state.preview;
     state.busy = save.disabled = close.disabled = true; ButtonUI.busy(save, true);
     form.querySelectorAll('input').forEach(input => { input.readOnly = true; });
+    form.querySelectorAll('select').forEach(select => { select.disabled=true; });
     message('Đang ghi bán…');
     try {
       const order = await api('/api/sales/record', 'POST', {
-        itemId, leadId, revision, buyer, price: amount, date, facebookLink: customer.url, note, recordKey: state.key, confirm: true
+        itemId, leadId, revision, buyer, price: amount, date, facebookLink: channel==='facebook' ? customer.url : '', note,
+        channel,contact,method,deposit,ship,tradeName,tradeValue,resale,recordKey: state.key, confirm: true
       }, true);
       if (active !== state) return;
       showOrder(state, order);
@@ -218,6 +257,29 @@
     finally {
       state.busy = save.disabled = close.disabled = false; ButtonUI.busy(save, false);
       form.querySelectorAll('input').forEach(input => { input.readOnly = false; });
+      if (fields.deposit) fields.deposit.readOnly=!!state.preview.deposit;
+      form.querySelectorAll('select').forEach(select => { select.disabled=false; });
+    }
+  });
+
+  at('finance').addEventListener('click', async event => {
+    const button = event.target.closest('button[data-finance]');
+    const state = active;
+    if (!button || !state?.order || state.busy) return;
+    state.busy = close.disabled = true;
+    ButtonUI.busy(button,true);
+    message();
+    try {
+      const changed = await window.saleFinance.act(button,state.order);
+      if (changed) {
+        const order = await api(orderPath+state.order.id,'GET',null,true);
+        if (active===state) showOrder(state,order);
+        Promise.resolve().then(()=>state.saved?.(order)).catch(()=>{});
+      }
+    } catch(error) { message(error.message,true); }
+    finally {
+      state.busy = close.disabled = false;
+      ButtonUI.busy(button,false);
     }
   });
 

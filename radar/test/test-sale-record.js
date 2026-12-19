@@ -52,7 +52,7 @@ function fixture(t, { persistent = false } = {}) {
   function open() {
     const db = new DB(dbPath), drive = new DriveLink(db), sales = new SalesStore(db, drive), st = new PostStore(db);
     const inventory = new InventorySync(db, drive, {
-      sales, markAvailable: (token, id, scope, guard) => M.notionRestoreStock(token, id, scope, guard, request),
+      sales, markAvailable: (token, id, scope, guard, _, sale) => M.notionRestoreStock(token, id, scope, guard, request, sale),
       fetchInventory: async () => ({ sourceId:INVENTORY, items:[item] })
     });
     st.dirSold = id => drive.dirSold(id);
@@ -270,6 +270,87 @@ test('trang Notion có giao dịch khác giữ nguyên và báo bước chưa gh
   assert.equal(f.patches().length, 0);
   assert.equal(remote['Giá Bán'].number, 2500000);
   assert.equal(f.local().status, 'Đã bán');
+});
+
+test('Zalo và cửa hàng chặn đơn Notion trùng giá và ngày có trước lần gửi đầu tiên', async t => {
+  for (const channel of ['zalo', 'store']) {
+    const f = fixture(t);
+    const order = f.remover.record({ ...f.body, channel, contact:'zalo-mau', price:'4m' });
+    const remote = f.mock.pages[ITEM].properties;
+    remote['Trạng Thái'].select.name = 'Đã bán';
+    remote['Giá Bán'].number = 4000000;
+    remote['Ngày Bán'].date = { start:date };
+    await f.inventory.pushOne();
+    assert.equal(f.sales.orderSync(order.id).notionState, 'blocked');
+    assert.equal(f.sales.orderSync(order.id).notionWriteUncertain, 0);
+    f.remover.retryRecord(order.id);
+    await f.inventory.pushOne();
+    assert.equal(f.sales.orderSync(order.id).notionState, 'blocked');
+    assert.equal(f.patches().length, 0);
+  }
+});
+
+test('Notion từ chối ghi tại quầy rồi có người bán cùng giá và ngày thì vẫn chặn khi thử lại', async t => {
+  const f = fixture(t);
+  const order = f.remover.record({ ...f.body, channel:'store' });
+  f.fail = (request, ...args) => {
+    if (args[2] === 'PATCH') throw Object.assign(new Error('Từ chối ghi'), { status:403 });
+    return request(...args);
+  };
+  await f.inventory.pushOne();
+  assert.equal(f.sales.orderSync(order.id).notionWriteUncertain, 0);
+  f.fail = null;
+  const remote = f.mock.pages[ITEM].properties;
+  remote['Trạng Thái'].select.name = 'Đã bán';
+  remote['Giá Bán'].number = 3800000;
+  remote['Ngày Bán'].date = { start:date };
+  f.remover.retryRecord(order.id);
+  await f.inventory.pushOne();
+  assert.equal(f.sales.orderSync(order.id).notionState, 'blocked');
+  assert.equal(f.patches().length, 0);
+});
+
+test('đơn Zalo mất phản hồi sau khi ghi được xác nhận lại, không ghi hai lần', async t => {
+  const f = fixture(t, { persistent:true });
+  const order = f.remover.record({ ...f.body, channel:'zalo', contact:'zalo-mau' });
+  f.fail = (request, ...args) => {
+    const response = request(...args);
+    if (args[2] === 'PATCH') throw new Error('Mất kết nối');
+    return response;
+  };
+  await f.inventory.pushOne();
+  assert.equal(f.sales.orderSync(order.id).notionWriteUncertain, 1);
+  f.reopen();
+  f.fail = null;
+  f.remover.retryRecord(order.id);
+  await f.inventory.pushOne();
+  assert.equal(f.sales.orderSync(order.id).notionState, 'sent');
+  assert.equal(f.patches().length, 1);
+});
+
+test('hoàn tác dừng trước khi trả tồn và ảnh nếu giá, ngày hoặc khách trên Notion đã đổi', async t => {
+  for (const [channel, field, value] of [
+    ['store', 'Giá Bán', { number:5300000 }],
+    ['zalo', 'Ngày Bán', { date:{ start:'2026-12-11' } }],
+    ['facebook', RELATION, { relation:[{ id:otherId }] }]
+  ]) {
+    const f = fixture(t);
+    const order = f.remover.record({ ...f.body, channel, contact:'zalo-mau', price:'4m' });
+    f.remover.pushDriveOrder();
+    await f.inventory.pushOne();
+    const lead = f.sales.lead(order.leadId);
+    f.sales.requestNotionUndo(lead.id, lead.revision, 'Trả hàng', f.inventory.writableScope());
+    const remote = f.mock.pages[ITEM].properties;
+    Object.assign(remote[field], value);
+    await f.inventory.pushOne();
+    const blocked = f.sales.orderSync(order.id);
+    assert.equal(blocked.notionState, 'undo_blocked', field);
+    assert.equal(blocked.cancelledAt, 0);
+    assert.equal(f.patches().length, 1);
+    assert.equal(remote['Trạng Thái'].select.name, 'Đã bán');
+    assert.equal(f.local().status, 'Đã bán');
+    assert.ok(fs.existsSync(f.dest));
+  }
 });
 
 test('hoàn tác trước khi gửi Notion và sau khi Notion xác nhận đều khôi phục giá tồn và ảnh', async t => {

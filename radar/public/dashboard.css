@@ -61,8 +61,15 @@
 .hm-bar:last-child span:last-child { color:var(--ink); font-weight:700 }
 .hm-foot { border-top:1px solid var(--line); padding-top:13px; margin-top:auto; gap:6px 12px }
 .hm-foot b { color:var(--ink) }
+#homeRoot .hm-sales > [data-home=goal] { align-self:flex-start; margin-top:8px }
+.hm-goal { margin-top:10px; font-size:13px }
+.hm-goal progress { display:block }
+#homeRoot .hm-goal .hm-row { margin:0; padding:0; border:0; gap:2px 8px }
+#homeRoot .hm-goal button { min-height:30px }
+#homeRoot #hmGoal { display:block; margin-top:8px; width:100%; padding:12px; font-size:18px; cursor:text }
+#hmGoalForm .hm-primary { margin-left:auto }
 .hm-taskList { margin-bottom:16px; flex:1 }
-#homeRoot .hm-task { display:flex; width:100%; text-align:left; padding:13px 0; border:none; border-radius:0; background:none; gap:10px; min-height:48px }
+#homeRoot .hm-task { display:flex; width:100%; text-align:left; padding:10px 0; border:none; border-radius:0; background:none; gap:10px; min-height:44px }
 #homeRoot .hm-task+.hm-task { border-top:1px solid var(--line) }
 .hm-task span { flex:1 }
 .hm-task .ico,.hm-clear .ico { color:var(--mut) }
@@ -76,9 +83,9 @@
 .hm-sep { margin-top:12px; padding-top:10px; border-top:1px solid var(--line) }
 .hm-account { display:grid; grid-template-columns:1fr 1.6fr minmax(56px,auto); align-items:center; gap:15px; padding:9px 0; font-size:13px }
 .hm-account :last-child { text-align:right }
-.hm-account progress { width:100%; height:7px; border:none; border-radius:10px; background:var(--card2); accent-color:var(--hm-accent) }
-.hm-account progress::-webkit-progress-bar { background:var(--card2); border-radius:10px }
-.hm-account progress::-webkit-progress-value { background:var(--hm-accent); border-radius:10px }
+:is(.hm-account,.hm-goal) progress { width:100%; height:7px; border:none; border-radius:10px; background:var(--card2); accent-color:var(--hm-accent) }
+:is(.hm-account,.hm-goal) progress::-webkit-progress-bar { background:var(--card2); border-radius:10px }
+:is(.hm-account,.hm-goal) progress::-webkit-progress-value { background:var(--hm-accent); border-radius:10px }
 .hm-account:has(+.hm-foot) { padding-bottom:18px }
 .hm-systems { display:flex; flex-wrap:wrap; margin:20px 0; gap:10px; justify-content:space-between }
 #homeRoot .hm-systems button { display:grid; gap:5px; text-align:left; background:none; border:none; padding:8px 6px; font-size:13px }
