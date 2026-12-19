@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.25.0 – Từ Drive vào Kho Notion và lccues.com
+
+Mở **Kho hàng → Drive → Notion** và bật tự tạo. Đặt ảnh JPG, PNG hoặc WebP trong **Kho / loại / tên sản phẩm**. Dùng tên có thể đăng công khai. Radar chờ hai lần đồng bộ ổn định, nhập từng món rõ ràng vào đúng Kho, lấy STT do Notion cấp và nối lại thư mục ảnh. Khi đổi gốc Drive hoặc nguồn Kho, kiểm tra và bật lại ở nguồn mới.
+
+Món gần giống cần duyệt. Với món đã có, dùng chức năng nối thư mục vào mã cũ. Tên trùng, mã cũ, thông tin riêng và ảnh thiếu sẽ được báo để kiểm tra. Nếu mất phản hồi khi tạo, đối chiếu Notion trước khi thao tác tiếp.
+
+Giá và thông số chỉnh trong Kho hoặc Radar. Web dùng lịch tự đăng hiện có khi bật, món thiếu giá hiện Hỏi giá. Thay đổi tên thư mục hoặc xóa ảnh không phải lệnh xóa món trên Notion.
+
 ## v5.24.0 – Đăng bài gọn hơn và Hỏi Radar
 
 Đăng bài → Lịch đăng, Khách hỏi, Kho hàng, Tạo bài hoặc Soạn tiếp. Mở Nâng cao để xem Hiệu quả bán hàng và Báo cáo vận hành. Về lịch giữ bài đang soạn. Radar hỏi trước khi thay nháp. Khi ghép ảnh lỗi, bài tổng giữ phiên bản đã lưu.

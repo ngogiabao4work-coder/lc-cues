@@ -164,6 +164,13 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       await refresh();
       const folder = (await rows()).orphan.find(f => f.dir === b.dir);
       if (!folder) throw Error('Thư mục không còn trong danh sách chưa nối');
+      const importer = inventory.driveImport;
+      if (importer && folder.dir.startsWith('Kho/') && path.resolve(settings.config().driveRoot) === path.resolve(inventory.drive.root())) {
+        const row = importer.view().rows.find(r => r.dir === folder.dir);
+        if (!row?.canCreate || row.kind === 'review') throw Error('Vào Kho hàng → Drive → Notion để đối chiếu thư mục này.');
+        await importer.act({ action:'create', dir:folder.dir, revision:row.revision });
+        return {ok:true};
+      }
       const id = await notion().create(folder);
       settings.set('folder:'+id,{root:settings.config().driveRoot,dir:folder.dir});
       await refresh();
