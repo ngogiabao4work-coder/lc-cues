@@ -492,6 +492,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
+<link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/post-recovery.css">
 <link rel="stylesheet" href="/random-caption.css">
 <link rel="stylesheet" href="/consign.css">
@@ -510,6 +511,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script>document.getElementById('themeBtn').addEventListener('click',()=>appTheme.set(document.documentElement.dataset.theme==='dark'?'light':'dark'));</script>
   <nav id="nav">
     <div class="grp">Bán hàng</div>
+    <button data-t="home"><span class="i"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg></span>Trang chủ</button>
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="cmt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg></span>Bình luận</button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
@@ -626,6 +628,14 @@ tr.rsep:hover td{background:var(--warnbg)}
 </section>
 
 <!-- RADAR -->
+<section id="home">
+  <details class="help"><summary>Đọc số liệu trên Trang chủ</summary>
+    <p>Bộ lọc ngày áp dụng cho đơn hàng nhà và ký gửi đã bán. Radar so sánh với số ngày liền trước. Chọn một cột trên biểu đồ để xem từng đơn.</p>
+    <p>Doanh số là tổng giá bán đã ghi trong Radar, không phải tiền thực thu. Lãi gộp tạm tính lấy giá bán trừ giá vốn hiện có trong kho, chưa trừ chi phí. Đơn thiếu giá bán hoặc giá vốn được loại khỏi phép tính lãi.</p>
+    <p>Với hàng ký gửi, chênh lệch là giá bán trừ tiền trả chủ. Kho, khoản nợ chủ và việc cần xử lý luôn theo hiện tại. Lượt gửi hôm nay tính như Lịch đăng, kể cả bài còn chờ duyệt.</p>
+  </details>
+  <div id="homeRoot"></div>
+</section>
 <section id="radar">
   <div class="card flt">
     <div class="row">
@@ -1430,7 +1440,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.19.0';
+const UI_VERSION = '5.21.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1476,7 +1486,7 @@ function refreshRestMinutes() {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { home: ['Trang chủ', 'Kinh doanh và vận hành'], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', 'Cái gì đang được tìm nhiều · cây Hãng → Loại → Model'], cmt: ['Bình luận', 'Khách hỏi mua dưới các bài bán – khách tiềm năng'],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', 'AI, cây sản phẩm, nhóm'] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
@@ -3523,6 +3533,7 @@ document.addEventListener('keydown', e => {
 </dialog>
 <script src="/post-recovery.js"></script>
 <script src="/app-exit.js"></script>
+<script src="/dashboard.js"></script>
 <script src="/navigation.js"></script>
 </body>
 </html>

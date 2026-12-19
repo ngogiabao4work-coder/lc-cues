@@ -1,0 +1,121 @@
+/* Trang chủ dùng cùng bảng màu với các màn hình Radar. */
+#homeRoot {
+  --hm-accent:var(--t-ngon,var(--ok));
+  --hm-pad:clamp(16px,1.65vw,26px);
+  container-type:inline-size;
+  font-size:14px;
+  font-variant-numeric:tabular-nums;
+  color:var(--ink);
+}
+#homeRoot :is(button,select,input) {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  font:inherit; font-weight:550; line-height:1.25; min-height:36px; padding:7px 12px;
+  background:var(--card); border:1px solid var(--line2); color:inherit; border-radius:9px; cursor:pointer;
+}
+#homeRoot :is(button,select):hover:not(:disabled) { background:var(--card2); border-color:var(--mut) }
+#homeRoot :focus-visible { outline:2px solid var(--hm-accent); outline-offset:2px }
+#homeRoot :disabled { opacity:.45; cursor:default }
+#homeRoot button.hm-primary { background:var(--ink); color:var(--card); border-color:var(--ink) }
+#homeRoot button.hm-primary:hover:not(:disabled) { background:var(--hm-accent); color:var(--card) }
+#homeRoot [hidden] { display:none }
+.hm-tools,#hmDates,.hm-head,.hm-row,.hm-foot,.hm-sort,.hm-sort label {
+  display:flex; align-items:center; gap:10px;
+}
+.hm-tools,#hmDates { flex-wrap:wrap; margin-bottom:18px }
+#homeRoot .hm-period { position:relative; display:flex }
+#homeRoot .hm-period .ico { position:absolute; top:10px; left:12px; pointer-events:none }
+#homeRoot .hm-period select { padding-left:36px; min-width:156px }
+#hmStamp { margin-right:auto }
+#homeRoot [data-home=reload], #homeRoot [data-home=close] { width:36px; padding:0 }
+#hmDates label { display:flex; gap:8px; align-items:center }
+#hmError { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:12px; margin-bottom:14px; color:var(--warn); background:var(--warnbg) }
+.hm-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:18px }
+.hm-box { min-width:0; display:flex; flex-direction:column; padding:var(--hm-pad); background:var(--card); border:1px solid var(--line); border-radius:16px; container-type:inline-size }
+.hm-box:last-child:nth-child(odd) { grid-column:1/-1 }
+#homeRoot h2 { margin:0; font-size:19px; font-weight:680; line-height:1.3; letter-spacing:-.02em; color:var(--ink) }
+.hm-head,.hm-row,.hm-foot { justify-content:space-between; flex-wrap:wrap }
+.hm-head { margin-bottom:15px }
+#homeRoot button.hm-link { padding:0; gap:3px; min-height:26px; font-size:13px; color:var(--hm-accent); border:0; background:transparent }
+#homeRoot button.hm-link:hover:not(:disabled) { background:none; text-decoration:underline; text-underline-offset:4px }
+#hmStamp,.hm-caption,#homeRoot small,.hm-foot,.hm-chartTitle,.hm-empty,.hm-clear,.hm-account small,.hm-systems span,#hmDialog p { font-size:13px; color:var(--mut); line-height:1.5 }
+.hm-totals { display:flex; flex-wrap:wrap; justify-content:space-between; gap:14px; margin:3px 0 10px }
+.hm-totals>div { display:grid; gap:3px; color:var(--mut); font-size:13px }
+.hm-totals strong { color:var(--ink); font-size:clamp(20px,4.65cqi,31px); font-weight:670; letter-spacing:-.035em; line-height:1.35 }
+#homeRoot .hm-positive { color:var(--ok) }
+#homeRoot .hm-negative { color:var(--ban) }
+#homeRoot .hm-chartTitle { margin:20px 0 14px; padding-top:15px; border-top:1px solid var(--line) }
+.hm-switch { display:flex; background:var(--card2); padding:3px; border-radius:9px }
+#homeRoot .hm-switch button { border:none; font-size:12px; min-height:27px; padding:5px 10px; border-radius:7px; background:none }
+#homeRoot .hm-switch button[aria-pressed=true] { color:var(--ink); background:var(--card); box-shadow:0 1px 4px rgba(35,34,22,.13) }
+.hm-plot,.hm-empty { min-height:136px; flex:1; margin-bottom:16px; font-size:12px; color:var(--mut) }
+.hm-empty { display:grid; place-items:center; font-size:14px; text-align:center; min-height:88px }
+.hm-plot,.hm-bars { display:flex; gap:8px }
+.hm-bars { flex:1; gap:0; border-top:1px dashed var(--line2); background:linear-gradient(var(--line),var(--line)) left calc(50% - 12px)/100% 1px no-repeat }
+.hm-scale { display:flex; flex-direction:column; justify-content:space-between; text-align:right; margin:-7px 0 15px }
+#homeRoot button.hm-bar { position:relative; padding:0; border:0; border-radius:3px; display:grid; align-items:stretch; grid-template-rows:1fr 18px; gap:6px; flex:1; min-width:0; background:none; grid-template-columns:100%; font-weight:500 }
+.hm-bar span:last-child { white-space:nowrap; justify-self:center; font-size:11px; letter-spacing:-.015em }
+#homeRoot button.hm-bar:hover { background:var(--item-row-hover) }
+.hm-column { display:flex; justify-content:center; align-items:end; border-bottom:1px solid var(--line2) }
+.hm-column i { width:60%; max-width:48px; border-radius:5px 5px 0 0; background:color-mix(in srgb,var(--hm-accent) 64%,var(--card)) }
+.hm-bar:last-child i,.hm-bar:hover i,.hm-bar:focus-visible i { background:var(--hm-accent) }
+.hm-bar:last-child span:last-child { color:var(--ink); font-weight:700 }
+.hm-foot { border-top:1px solid var(--line); padding-top:13px; margin-top:auto; gap:6px 12px }
+.hm-foot b { color:var(--ink) }
+.hm-taskList { margin-bottom:16px; flex:1 }
+#homeRoot .hm-task { display:flex; width:100%; text-align:left; padding:13px 0; border:none; border-radius:0; background:none; gap:10px; min-height:48px }
+#homeRoot .hm-task+.hm-task { border-top:1px solid var(--line) }
+.hm-task span { flex:1 }
+.hm-task .ico,.hm-clear .ico { color:var(--mut) }
+.hm-task[data-home=review] :is(b,.ico:first-child) { color:var(--ban) }
+.hm-task b { font-size:16px }
+.hm-clear { display:flex; gap:8px; align-items:center; padding:8px 0; font-size:14px }
+.hm-quick { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+#homeRoot .hm-quick button { min-height:40px; font-size:13px; justify-content:start; padding:7px 10px; gap:9px }
+.hm-row { min-height:34px; gap:4px 10px }
+.hm-row span,.hm-account span { color:var(--mut); overflow-wrap:anywhere }
+.hm-sep { margin-top:12px; padding-top:10px; border-top:1px solid var(--line) }
+.hm-account { display:grid; grid-template-columns:1fr 1.6fr minmax(56px,auto); align-items:center; gap:15px; padding:9px 0; font-size:13px }
+.hm-account :last-child { text-align:right }
+.hm-account progress { width:100%; height:7px; border:none; border-radius:10px; background:var(--card2); accent-color:var(--hm-accent) }
+.hm-account progress::-webkit-progress-bar { background:var(--card2); border-radius:10px }
+.hm-account progress::-webkit-progress-value { background:var(--hm-accent); border-radius:10px }
+.hm-account:has(+.hm-foot) { padding-bottom:18px }
+.hm-systems { display:flex; flex-wrap:wrap; margin:20px 0; gap:10px; justify-content:space-between }
+#homeRoot .hm-systems button { display:grid; gap:5px; text-align:left; background:none; border:none; padding:8px 6px; font-size:13px }
+.hm-systems span { font-size:12px; font-weight:400 }
+#hmDialog { margin:auto; padding:24px; background:var(--card); color:var(--ink); border:1px solid var(--line2); border-radius:16px; width:min(485px,94vw); max-height:85dvh; box-shadow:0 14px 55px #0002; overflow:auto; scrollbar-color:var(--line2) var(--card) }
+#hmDialog::backdrop { background:var(--command-backdrop) }
+#hmDialog .hm-foot { margin-top:14px }
+.hm-sort { padding:7px 0 }
+.hm-sort label { flex:1; cursor:pointer }
+#hmDialog input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:var(--hm-accent); padding:0; margin:0 }
+#hmDialog [data-home=down] .ico { transform:rotate(180deg) }
+.hm-detail .hm-row { padding:10px 0; border-top:1px solid var(--line); flex-wrap:nowrap }
+.hm-detail .hm-row div { text-align:right; flex:none }
+.hm-detail small { display:block }
+@media (prefers-reduced-motion:no-preference) {
+  #hmDialog[open] { animation:hm-enter .23s cubic-bezier(.16,1,.3,1) }
+  @keyframes hm-enter { from { opacity:.8; transform:translateY(8px); box-shadow:0 5px 16px #0001 } }
+}
+@container (max-width:815px) {
+  .hm-grid { grid-template-columns:1fr; gap:14px }
+}
+@container (max-width:545px) {
+  #hmStamp { order:2; margin-left:auto; margin-right:0 }
+  #homeRoot [data-home=create] { order:1 }
+  .hm-tools::after { content:""; flex-basis:100%; height:0 }
+  .hm-systems { display:grid; grid-template-columns:1fr 1fr }
+  #homeRoot .hm-systems button { justify-content:start }
+  .hm-tools { gap:7px; margin-bottom:12px }
+  #homeRoot .hm-period { flex:1 }
+  #homeRoot .hm-period select { width:100% }
+  #homeRoot .hm-totals { gap:12px }
+  .hm-plot { flex-direction:column; gap:3px; min-height:146px }
+  .hm-scale { margin:0; text-align:left; font-size:11px }
+  .hm-scale span:last-child { display:none }
+}
+@container (max-width:365px) {
+  #homeRoot .hm-quick button { padding:6px; gap:5px; font-size:12px }
+  .hm-account { gap:8px }
+  .hm-bar span:last-child { font-size:10px }
+}

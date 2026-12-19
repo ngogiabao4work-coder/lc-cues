@@ -296,7 +296,9 @@ function jobCover(job) {
 const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND handled = 0 AND dismissedAt = 0 AND verified = 1`).get().n;
 
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
+const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
 const routes = {
+  'GET /api/home': (_, u) => dashboard(u.searchParams),
   'POST /api/post/fb-preview': b=>fbPreview.preview(b),
   'POST /api/post/fb-avatar': b=>fbPreview.avatar(b.acc,b.data??null),
   ...web.routes,

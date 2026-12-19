@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.21.0 – Trang chủ
+
+- Mở Radar để xem **Trang chủ**. Chọn kỳ bán hàng, bấm vào cột biểu đồ hoặc **Xem đơn** để kiểm tra từng món. Khi chọn một ngày, biểu đồ hiện 7 ngày kết thúc vào ngày đó.
+- Doanh số tính theo đơn đã ghi trong Radar, bỏ đơn hủy. Lãi gộp tạm tính dùng giá vốn hiện có, chỉ cộng đơn đủ giá bán và vốn. Hàng ký gửi tính riêng. Vốn tồn, tiền còn phải trả chủ và việc cần làm luôn theo hiện tại.
+- Chọn **Tùy chỉnh** để ẩn hoặc đổi thứ tự các mục trên trình duyệt này. **Alt+1** vẫn mở Radar và **Alt+3** mở Đăng bài.
+
 ## v5.19.0 – Khôi phục khi mất điện, tạm dừng và hẹn giờ
 
 - **Đăng bài → Lịch đăng** hiện các phiên đang chạy. Chọn **Tạm dừng** cho một tài khoản hoặc tất cả. Hẹn 15, 30, 60 phút, chọn thời điểm trong 24 giờ tới hoặc chờ đến khi em bấm **Tiếp tục**. Nếu đã bấm gửi, Radar ghi kết quả rồi nghỉ.
