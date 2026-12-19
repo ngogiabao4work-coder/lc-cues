@@ -496,6 +496,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/item-insights.css">
 <link rel="stylesheet" href="/needs.css">
+<link rel="stylesheet" href="/customers.css">
 <link rel="stylesheet" href="/market-sourcing.css">
 <link rel="stylesheet" href="/post-recovery.css">
 <link rel="stylesheet" href="/random-caption.css">
@@ -674,6 +675,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-i="" class="on">Tổng <span class="n" data-n=""></span></button><button data-i="MUA">Mua <span class="n" data-n="MUA"></span></button><button data-i="BAN">Bán <span class="n" data-n="BAN"></span></button><button data-i="HOI_DAP,KHAC">Khác <span class="n" data-n="HOI_DAP,KHAC"></span></button>
       <button data-i="MATCH">Khớp hàng <span class="n" data-n="MATCH"></span></button>
       <button type="button" id="ndOpen" aria-haspopup="dialog">Đã ghi nhớ</button>
+      <button type="button" id="customerOpen" aria-haspopup="dialog">Hồ sơ khách<span id="customerDue" hidden></span></button>
     </div><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/viewer','POST').then(()=>flash('Đã mở cửa sổ xem bài – kéo nó sang nửa màn hình kia, đăng nhập Facebook 1 lần')))" title="Mở sẵn cửa sổ Chrome để xem bài (đăng nhập Facebook 1 lần, kéo sang nửa màn hình kia)">🪟 Mở cửa sổ xem bài</button></div><div class="keys"><b>Phím tắt:</b> <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển thanh vàng</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>T</kbd> mở bài kế sang cửa sổ xem bài (không đổi chỗ)</span><span><kbd>E</kbd> Dealer</span><span><kbd>R</kbd> thùng rác</span><span title="Thêm mẫu của bài đang chọn vào Hàng không bán (tab Tools) – Shift+K: cả hãng"><kbd>K</kbd> không bán mẫu này</span><span class="mut">· E/R xong tự chọn bài kế, bấm T để mở · lưu Kho tiềm năng: bấm nút ✓</span></div>
 
     <details class="help"><summary>Cách dùng</summary>Đọc từng bài: <b>✓</b> = đã nhắn khách · <b>🗑</b> = không hợp → thùng rác. Tích nhiều ô rồi xử lý một lần cũng được. Đã ẩn bài của Dealer, black list, giải đấu, bàn, phụ kiện, dịch vụ, cơ CLB. Bài có dấu <b>⚠</b> là bài luật <b>chưa chắc</b> (chưa tính vào Thị trường): bấm nhãn để sửa hoặc xác nhận. <b>Khác</b> = hỏi đáp, khoe, trao đổi…</details>
@@ -1496,7 +1498,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.23.5';
+const UI_VERSION = '5.23.6';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1918,7 +1920,7 @@ function rRowHtml(r) {
       ${question}${r.product || r.region ? `<div class="r-product">${prodOf(r)}</div>` : ''}
       <div class="r-meta"><div>${badge(r)}</div><div data-t="${+(r.postedApprox || r.capturedAt || 0)}">${postedAt(r)}${hotTag(r)}</div><div class="r-author">${who(r)}</div></div>
     </div><div class="source-actions">
-      <div class="source-links">${linkOf(r)}${r.intent==='MUA' && !r.dealer && !r.black ? '<button type="button" class="btn nd-remember" data-nd-post aria-haspopup="dialog">Ghi nhớ</button>' : ''}</div>
+      <div class="source-links">${linkOf(r)}${r.intent==='MUA' && !r.dealer && !r.black ? '<button type="button" class="btn nd-remember" data-nd-post aria-haspopup="dialog">Ghi nhớ</button><button type="button" class="btn btn-sm" data-customer="radar" aria-haspopup="dialog">Hồ sơ</button>' : ''}</div>
       <div class="source-review">${dealerBtn(r)} <button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn khách (xem lại ở Kho gốc → Đã nhắn)" data-act="xong">✓</button>
       <button class="ic del" aria-label="Bỏ bài" title="Không hợp → thùng rác" data-act="xoa">🗑</button></div>
     </div></div></td></tr>`;
@@ -2284,6 +2286,7 @@ async function loadCmt(rowsOnly=false) {
     h += list.map(r => `<tr data-cid="${esc(r.id)}" data-id="${esc(pid)}" data-grp="${esc(pid)}" data-k="${esc(r.akey)}" data-n="${esc(r.cAuthor)}" data-link="${esc(r.link || '')}" data-st="${esc(r.status || '')}"><td><div class="source-row">
       <div class="source-text"><div class="c-question">${esc(r.text || 'Chưa đọc được nội dung bình luận')}</div>
         <div class="c-meta"><strong>${esc(r.cAuthor || 'Khách chưa rõ tên')}</strong>${r.dealer ? '<span class="tag">Dealer</span>' : ''}${r.kind === 'THO' ? '<span class="tag">THỢ</span>' : ''}
+        ${r.kind==='MUA' && !r.dealer && r.status!=='xoa' ? '<button type="button" class="btn btn-sm" data-customer="comment" aria-haspopup="dialog">Hồ sơ</button>' : ''}
         ${r.cTime ? `<span>${esc(r.cTime)}</span>` : `<span data-ago="${+r.capturedAt}">${ago(r.capturedAt)}</span>`}</div>
       </div><div class="source-actions">
         <div class="source-review"><button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn người này" data-ca="xong">✓</button>
@@ -2766,6 +2769,7 @@ function poCustTable(rows) {
     ${c.verified ? `<td>${c.replied === 1 ? poTag('Đã trả lời', 'mua') : c.replied === -1 ? poTag('Chưa xác nhận gửi', 'hoi') : c.replyAt ? poTag('Sẽ trả lời ' + hhmm(c.replyAt), 'hoi') : c.handled ? poTag('Đã xem', 'khac') : ''}</td>` : ''}
     <td><div class="row" style="gap:var(--s-6px);justify-content:flex-end">
       ${/^https:\/\/(?:(?:www|m|web)\.)?facebook\.com\/groups\//i.test(c.link || '') ? `<a class="btn" href="${esc(c.link)}" target="_blank" rel="noopener">Mở bài gốc</a>` : ''}
+      ${c.verified ? `<button type="button" class="btn btn-sm" data-customer="publication" data-source-id="${esc(c.id)}" aria-haspopup="dialog">Hồ sơ</button>` : ''}
       ${c.verified && !c.handled ? `<button type="button" class="btn" data-task="poCustOk:${c.id}" onclick="ButtonUI.run(this, () => poCustOk(${c.id}))">Đã xem</button>` : ''}
       <button type="button" class="btn danger" title="Xóa khỏi danh sách khách của app" data-task="poCustDismiss:${c.id}" onclick="ButtonUI.run(this, () => poCustDismiss(${c.id}))">Xóa</button>
     </div></td></tr>`).join('')}</tbody></table></div>`;
@@ -3678,6 +3682,7 @@ document.addEventListener('keydown', e => {
 <script src="/app-exit.js"></script>
 <script src="/item-insights.js"></script>
 <script src="/needs.js"></script>
+<script src="/customers.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/stock.js"></script>
 <script src="/navigation.js"></script>

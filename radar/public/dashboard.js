@@ -152,6 +152,7 @@ window.homePanel = (() => {
     const rows = [
       [posting.uncertain,'review','Lượt chưa rõ kết quả','circle-alert'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
+      [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
       [tasks.buyers,'cust','Bình luận hỏi mua mới','message-circle'],
       [tasks.pending,'pending','Đơn chờ thu COD','package'],
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],
@@ -347,6 +348,7 @@ window.homePanel = (() => {
       case 'check': return window.pwSaleOpen();
       case 'review': return window.poGoReview();
       case 'match': radarIntent('MATCH'); return show('radar');
+      case 'careDue': return window.customerDesk.open('due');
       case 'needDue': return window.needPanel.open('due');
       case 'needNew': return window.needPanel.open('newStock');
       case 'needDrop': return window.needPanel.open('drop');

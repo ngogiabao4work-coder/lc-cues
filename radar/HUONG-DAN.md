@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.6 – Hồ sơ khách và lịch chăm sóc
+
+Mở Hồ sơ khách từ Radar, Bình luận hoặc Khách hỏi để xem từng nguồn và đơn đã chốt. Trong đơn, chọn hẹn xác nhận giao hàng, hỏi trải nghiệm hoặc gợi ý phụ kiện. Chỉnh giờ và lời nhắn rồi lưu. Lịch đến hạn hiện trên Trang chủ. Em tự chọn lúc sao chép và gửi.
+
 ## v5.23.5 – Việc cần xử lý và mục tiêu tháng
 
 Trang chủ ưu tiên khách đến hẹn, việc cần kiểm tra, COD và hàng khớp. Bấm để mở sổ hoặc danh sách lọc sẵn. Chọn Đặt mục tiêu tháng trong Hàng nhà để theo dõi doanh số tháng hiện tại trên trình duyệt này. Kho hàng ưu tiên món còn bán và cho ghi bán cây nhận đổi.

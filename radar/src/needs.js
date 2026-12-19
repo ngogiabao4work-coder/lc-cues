@@ -179,6 +179,7 @@ class Needs {
   sync(changes=[],now=Date.now()) {
     if(this.market && now-this.market.at>=60000)this.market=null;
     this.market?.invalidate(changes);
+    if(this.customers?.directory && now-this.customers.at>=60000)this.customers=null;
     const full=!this.started||changes.includes('*');
     const changedStock=full||changes.includes('stock');
     if(!changes.length && this.started && now<this.nextExpiry)return;
@@ -245,7 +246,7 @@ class Needs {
   }
 
   view(r,alerts,item='',filter='') {
-    const {wanted,search,person,akey,sentAt,matches,...data}=r;
+    const {wanted,search,person,akey,sentAt,matches,contactSources,...data}=r;
     const flags=alerts.get(r.id);
     const results=[...matches].filter(([k])=>!item||k===item)
       .filter(([k])=>!['newStock','drop'].includes(filter)||flags?.get(k)===(filter==='drop'?'drop':'new'))
@@ -288,6 +289,10 @@ class Needs {
     } else {
       const {search,wanted,matches,...base}=r||{id,source:'Cửa hàng',status:'new',at:now,min:0,max:0};
       v=validate(b,base,now);
+      // Đổi nguồn sau này không làm đổi kênh của lần đánh dấu trước.
+      if(v.lastContact===now && v.history?.[0]===now) {
+        v.contactSources=[{at:now,channel:v.source},...(base.contactSources||[])].slice(0,20);
+      }
       v.pinned=!r || !!b.pin || r.pinned || !!b.remind;
       v.rev=(r?.rev||0)+1;
       v.updated=now;
@@ -307,6 +312,12 @@ class Needs {
 
   run(action,b={},now=Date.now()) {
     switch(action) {
+      case 'customers':
+      case 'profile':
+      case 'care':
+      case 'careDue':
+        this.customers??=new (require('./customers').Customers)(this);
+        return this.customers.run(action,b,now);
       case 'hunt':
       case 'huntSeen':
       case 'offers':
@@ -314,7 +325,12 @@ class Needs {
       case 'capital':
         this.market??=new (require('./market-sourcing').MarketSourcing)(this);
         return this.market.read(action,b,now);
-      case 'summary':return this.summary(now);
+      case 'summary': {
+        const counts=this.summary(now);
+        const {count}=this.run('careDue',{},now);
+        if(count) counts.care=count;
+        return counts;
+      }
       case 'counts':return this.counts();
       case 'stats':return this.stats();
       case 'list':return this.list(b,now);
