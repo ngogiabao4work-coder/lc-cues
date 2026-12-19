@@ -95,7 +95,10 @@ test('chip, thẻ, nhắc trong Hôm nay và thanh Đăng bài ở 1280px và 39
     assert.match(text.join(' '),/Thiếu giá bán/);
     assert.match(text.join(' '),/Khách chưa có link Facebook/);
     assert.match(text.join(' '),/Thư mục đã bán chưa nối món Notion/);
-    assert.match(await p.locator('#pw_chips [data-k=sales]').innerText(),/Thiếu thông tin bán\s+·\s+3/);
+    const salesChip = p.locator('#pw_chips [data-k=sales]');
+    assert.match(await salesChip.innerText(), /^Thiếu thông tin bán\s+3$/);
+    assert.equal(await salesChip.locator('.n').innerText(), '3');
+    assert.equal(await salesChip.locator('.n').isVisible(), true);
     assert.ok(await cards.evaluateAll(list=>list.every(el=>el.scrollWidth<=el.clientWidth+1)));
     if(shots)await p.screenshot({path:path.join(shots,'thieu-thong-tin-'+width+'.png'),animations:'disabled'});
     await p.locator('#po_sub [data-p=cal]').click();
