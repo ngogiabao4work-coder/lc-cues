@@ -1,0 +1,85 @@
+#ndDialog {
+  --nd-color:var(--t-ngon,var(--ok));
+  margin:auto; padding:0; background:var(--card); color:var(--ink);
+  width:min(820px,95vw); max-width:95vw; max-height:90dvh;
+  border-radius:16px; border:1px solid var(--line2); overflow:hidden;
+  box-shadow:0 20px 65px rgba(15,18,15,.19); font-size:14px;
+  font-variant-numeric:tabular-nums;
+}
+#ndDialog[open],#ndBody,#ndForm { display:flex; flex-direction:column; min-height:0 }
+#ndDialog::backdrop { background:var(--command-backdrop) }
+#ndDialog [hidden],#pr_table [data-nd-item][hidden] { display:none!important }
+#ndDialog :focus-visible,#pr_table [data-nd-item]:focus-visible { outline:2px solid var(--nd-color); outline-offset:2px }
+#ndDialog .nd-head,#ndDialog .nd-line,#ndDialog .nd-controls,.nd-interest,.nd-person,.nd-fit { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px }
+#ndDialog .nd-head,#ndDialog .nd-controls,#ndDialog .nd-bottom,#ndPage { padding:16px 22px }
+#ndDialog .nd-head { border-bottom:1px solid var(--line); gap:8px }
+#ndDialog h2 { flex:1; font-size:19px; margin:0; min-width:150px; letter-spacing:-.02em; overflow-wrap:anywhere }
+#ndDialog .nd-head .ic { margin-left:auto }
+#ndDialog .btn,#ndDialog .ic { min-height:34px; gap:6px; display:inline-flex; align-items:center; justify-content:center }
+#ndDialog [data-nd=add] { background:var(--ink); color:var(--card); border-color:var(--ink) }
+#ndDialog [data-nd=remove] { color:var(--ban) }
+#ndDialog .nd-controls { background:var(--bg); border-bottom:1px solid var(--line) }
+#ndDialog input,#ndDialog select,#ndDialog textarea { min-width:0; font:inherit; line-height:1.4; background:var(--card); color:var(--ink); padding:8px 10px; border:1px solid var(--line2); border-radius:8px }
+#ndDialog input::placeholder,#ndDialog textarea::placeholder { color:var(--mut) }
+#ndQuery { flex:1; min-width:175px!important }
+#ndResults,.nd-scroll { overflow-y:auto; overscroll-behavior:contain; scrollbar-color:var(--line2) var(--card); min-height:0; padding:0 22px }
+#ndResults { height:min(62dvh,650px) }
+.nd-entry { padding:19px 0; overflow-wrap:anywhere }
+.nd-entry+.nd-entry { border-top:1px solid var(--line) }
+.nd-entry .nd-line:first-child,.nd-interest { justify-content:space-between }
+.nd-person b { font-size:16px }
+.nd-person span,.nd-state,.nd-meta,#ndTotal,.nd-hint,#ndDialog details { font-size:13px; color:var(--mut); line-height:1.55 }
+#ndDialog .nd-person .nd-star { color:var(--nd-color) }
+.nd-star .ico { fill:currentColor }
+.nd-interest { padding:9px 0; font-weight:560 }
+.nd-interest b { white-space:nowrap }
+.nd-original { border-radius:9px; padding:13px 15px; background:var(--card2); max-height:128px; overflow:auto; white-space:pre-line; overflow-wrap:anywhere }
+.nd-entry p,.nd-scroll p { color:var(--mut); margin:5px 0 10px; line-height:1.5 }
+#ndDialog a,#pr_table [data-nd-item] { color:var(--t-ngon,var(--ok)); font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:5px; min-height:24px }
+#ndDialog a .ico { width:13px; height:13px }
+#ndDialog a:hover,#pr_table [data-nd-item]:hover { text-decoration:underline; text-underline-offset:3px }
+#pr_table [data-nd-item] { display:block; background:transparent; border:0; padding:0; font-size:12px; cursor:pointer }
+.nd-fit { margin:8px 0; padding:9px 12px; border-radius:9px; background:var(--card2); font-size:13px }
+.nd-fit>span:nth-child(2) { flex:1; min-width:140px }
+.nd-fit strong,.nd-due { color:var(--ban) }
+.nd-rank { color:var(--mut); font-weight:620 }
+.nd-rank.nd-A { color:var(--nd-color) }
+#ndDialog .nd-actions { margin-top:12px; gap:7px }
+#ndDialog .nd-actions label { margin-left:auto; color:var(--mut); font-size:13px; display:flex; align-items:center; gap:8px }
+#ndDialog .nd-actions select { color:var(--ink); padding:6px 8px }
+#ndDialog .nd-bottom,#ndPage { border-top:1px solid var(--line); justify-content:space-between }
+#ndDialog .nd-bottom .pri { margin-left:auto }
+#ndDialog .nd-scroll { padding-block:18px }
+.nd-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px 18px }
+#ndDialog .nd-fields textarea { min-height:55px; height:62px; resize:vertical }
+@media(min-width:740px) {
+  .nd-fields { grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .nd-fields label { grid-column:span 3 }
+  .nd-fields label:nth-child(n+5):nth-child(-n+7), .nd-fields label:nth-child(n+8):nth-child(-n+10) { grid-column:span 2 }
+}
+.nd-original+.nd-fields { margin-top:16px }
+.nd-fields label { display:grid; gap:6px; font-weight:570; min-width:0 }
+#ndDialog .nd-fields :is(select,input,textarea) { font-weight:400; width:100% }
+#ndDialog .nd-wide { grid-column:1/-1 }
+#ndDialog .nd-hint,#ndDialog details { margin-top:12px }
+#ndDialog .nd-excerpt { margin:0 0 5px; max-width:70ch }
+#ndDialog .nd-excerpt summary { cursor:pointer }
+#ndDialog .nd-empty { padding:45px 12px; text-align:center; color:var(--mut) }
+#ndDialog .nd-empty b { color:var(--ink); font-size:16px }
+#ndError { padding:12px 22px; color:var(--warn); background:var(--warnbg) }
+#ndDialog .nd-scroll th { position:static; white-space:normal }
+#ndDialog .nd-scroll table { table-layout:fixed; width:100% }
+#ndDialog .nd-scroll :is(th,td) { overflow-wrap:anywhere; padding:10px 6px }
+#ndDialog .nd-scroll :is(th,td):first-child { width:42% }
+@media(max-width:620px){
+  #ndDialog .nd-head,#ndDialog .nd-controls,#ndDialog .nd-bottom,#ndPage { padding:10px 13px }
+  #ndDialog .nd-scroll,#ndDialog #ndResults { padding-inline:13px }
+  #ndDialog .nd-head [data-nd=add],#ndDialog .nd-head [data-nd=stats] { order:2 }
+  #ndDialog .nd-head:has([data-nd=add]) h2 { flex-basis:75% }
+  #ndDialog #ndQuery { flex-basis:100% }
+  #ndDialog .nd-actions label { margin-left:0 }
+  .nd-fields { grid-template-columns:1fr; gap:11px }
+  #ndDialog .nd-scroll :is(th,td) { font-size:12px; padding:8px 3px }
+  #ndDialog .nd-actions .btn { padding:6px 8px }
+  #ndDialog .nd-actions .ico { display:none }
+}

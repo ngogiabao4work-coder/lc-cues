@@ -494,6 +494,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-layout.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/item-insights.css">
+<link rel="stylesheet" href="/needs.css">
 <link rel="stylesheet" href="/post-recovery.css">
 <link rel="stylesheet" href="/random-caption.css">
 <link rel="stylesheet" href="/consign.css">
@@ -655,6 +656,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="row" style="margin-top:var(--s-10px);justify-content:space-between"><div class="row chips" id="r_int">
       <button data-i="" class="on">Tổng <span class="n" data-n=""></span></button><button data-i="MUA">Mua <span class="n" data-n="MUA"></span></button><button data-i="BAN">Bán <span class="n" data-n="BAN"></span></button><button data-i="HOI_DAP,KHAC">Khác <span class="n" data-n="HOI_DAP,KHAC"></span></button>
       <button data-i="MATCH">Khớp hàng <span class="n" data-n="MATCH"></span></button>
+      <button type="button" id="ndOpen" aria-haspopup="dialog">Đã ghi nhớ</button>
     </div><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/viewer','POST').then(()=>flash('Đã mở cửa sổ xem bài – kéo nó sang nửa màn hình kia, đăng nhập Facebook 1 lần')))" title="Mở sẵn cửa sổ Chrome để xem bài (đăng nhập Facebook 1 lần, kéo sang nửa màn hình kia)">🪟 Mở cửa sổ xem bài</button></div><div class="keys"><b>Phím tắt:</b> <span><kbd>↑</kbd><kbd>↓</kbd> di chuyển thanh vàng</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>T</kbd> mở bài kế sang cửa sổ xem bài (không đổi chỗ)</span><span><kbd>E</kbd> Dealer</span><span><kbd>R</kbd> thùng rác</span><span title="Thêm mẫu của bài đang chọn vào Hàng không bán (tab Tools) – Shift+K: cả hãng"><kbd>K</kbd> không bán mẫu này</span><span class="mut">· E/R xong tự chọn bài kế, bấm T để mở · lưu Kho tiềm năng: bấm nút ✓</span></div>
 
     <details class="help"><summary>Cách dùng</summary>Đọc từng bài: <b>✓</b> = đã nhắn khách · <b>🗑</b> = không hợp → thùng rác. Tích nhiều ô rồi xử lý một lần cũng được. Đã ẩn bài của Dealer, black list, giải đấu, bàn, phụ kiện, dịch vụ, cơ CLB. Bài có dấu <b>⚠</b> là bài luật <b>chưa chắc</b> (chưa tính vào Thị trường): bấm nhãn để sửa hoặc xác nhận. <b>Khác</b> = hỏi đáp, khoe, trao đổi…</details>
@@ -1469,7 +1471,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.22.1';
+const UI_VERSION = '5.23.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1832,13 +1834,13 @@ let rHcm = false; try { rHcm = localStorage.getItem('lcr_rhcm') === '1'; } catch
 $('#r_hcm').classList.toggle('on', rHcm);
 $('#r_hcm').onclick = () => { rHcm = !rHcm; $('#r_hcm').classList.toggle('on', rHcm); try { localStorage.setItem('lcr_rhcm', rHcm ? '1' : '0'); } catch {} loadRadar(); };
 const sel = { r: new Set() };
-$$('#r_int button').forEach(b => b.classList.toggle('on', (b.dataset.i || '') === rInt));
+$$('#r_int button[data-i]').forEach(b => b.classList.toggle('on', (b.dataset.i || '') === rInt));
 function radarIntent(value) {
   rInt = value;
   try { localStorage.setItem('lcr_rint', rInt); } catch {}
-  $$('#r_int button').forEach(x => x.classList.toggle('on', x.dataset.i === rInt));
+  $$('#r_int button[data-i]').forEach(x => x.classList.toggle('on', x.dataset.i === rInt));
 }
-$$('#r_int button').forEach(b => b.onclick = () => { radarIntent(b.dataset.i); loadRadar(); });
+$$('#r_int button[data-i]').forEach(b => b.onclick = () => { radarIntent(b.dataset.i); loadRadar(); });
 let kwT; $('#r_kw').addEventListener('input', () => { clearTimeout(kwT); kwT = setTimeout(loadRadar, 300); try { localStorage.setItem('lcr_kw', $('#r_kw').value); } catch {} });
 try { $('#r_kw').value = localStorage.getItem('lcr_kw') || ''; } catch {}
 $('#r_days').onchange = loadRadar; $('#r_dealer').onchange = loadRadar;
@@ -1891,7 +1893,7 @@ function rRowHtml(r) {
       ${question}${r.product || r.region ? `<div class="r-product">${prodOf(r)}</div>` : ''}
       <div class="r-meta"><div>${badge(r)}</div><div data-t="${+(r.postedApprox || r.capturedAt || 0)}">${postedAt(r)}${hotTag(r)}</div><div class="r-author">${who(r)}</div></div>
     </div><div class="source-actions">
-      <div class="source-links">${linkOf(r)}</div>
+      <div class="source-links">${linkOf(r)}${r.intent==='MUA' && !r.dealer && !r.black ? '<button type="button" class="btn nd-remember" data-nd-post aria-haspopup="dialog">Ghi nhớ</button>' : ''}</div>
       <div class="source-review">${dealerBtn(r)} <button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn khách (xem lại ở Kho gốc → Đã nhắn)" data-act="xong">✓</button>
       <button class="ic del" aria-label="Bỏ bài" title="Không hợp → thùng rác" data-act="xoa">🗑</button></div>
     </div></div></td></tr>`;
@@ -3619,6 +3621,7 @@ document.addEventListener('keydown', e => {
 <script src="/lag.js"></script>
 <script src="/app-exit.js"></script>
 <script src="/item-insights.js"></script>
+<script src="/needs.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/navigation.js"></script>
 </body>

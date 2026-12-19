@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.0 – Ghi nhớ nhu cầu khách
+
+- Mở **Radar → Đã ghi nhớ** để tìm và lọc nhu cầu. Radar tự tổng hợp các bài tìm mua hợp lệ trong **30 ngày** theo ngày bài đăng, hoặc ngày quét nếu thiếu ngày đăng. Bài đã bỏ, bài trùng, bài của mình, tài khoản bị chặn và Dealer đã đánh dấu được loại khỏi danh sách tự động.
+- Bấm **Ghi nhớ** trên bài để kiểm tra thông tin, sửa ngân sách rồi lưu ưu tiên. Dùng **Thêm khách** cho Zalo, Messenger hoặc khách tại cửa hàng. Mặc định giữ 90 ngày từ lần lưu, có thể chọn giữ đến khi xóa. Giá nhập theo đồng hoặc viết như 8tr, 8m5, 900k. Không rõ thì để trống.
+- Trạng thái gồm **Chưa liên hệ, Đã nhắn, Chờ hàng, Đã mua, Hết nhu cầu**. Chọn **Hẹn lại** sau 1, 3 hoặc 7 ngày. Đóng nhu cầu sẽ ngừng nhắc. Nút **Đã nhắn** ghi nhận thao tác của em. Radar không đọc tin nhắn riêng, không tự nhắn và không tự ghi bán.
+- **Trang chủ → Cần xử lý** nhắc liên hệ đến hạn, hàng mới hoặc món vừa giảm vào ngân sách khớp cao. Kho ban đầu làm mốc. Không báo lặp cùng cặp nhu cầu và món trong 90 ngày. Chọn **Đã xem** để bỏ thông báo. Trong **Đăng bài → Giá**, bấm số khách dưới tên món để xem cả ba mức khớp, kể cả tham khảo.
+- **Đã ghi nhớ → Thống kê** cho xem các mẫu còn người tìm và số khách chưa có món khớp cao. Chỉ lưu phần ghi nhớ trên máy, không đưa lên Notion hoặc website. Xóa nhu cầu không xóa bài gốc trên Radar.
+
 ## v5.22.1 – Xếp lịch đủ thời gian nghỉ
 
 Lịch tự xếp tính trước từng khoảng nghỉ giữa các phiên. Khi thiếu lượt, xem lý do theo tài khoản trong kết quả xếp lại.
