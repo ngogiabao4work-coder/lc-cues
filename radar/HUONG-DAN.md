@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.22.1 – Xếp lịch đủ thời gian nghỉ
+
+Lịch tự xếp tính trước từng khoảng nghỉ giữa các phiên. Khi thiếu lượt, xem lý do theo tài khoản trong kết quả xếp lại.
+
 ## v5.22.0 – Hiệu quả từng cây
 
 - **Đăng bài → Hiệu quả** gộp bài của mọi tài khoản theo từng mã kho. Chọn kỳ theo ngày gửi, tìm mã hoặc tên, lọc hàng nhà, ký gửi, bài tổng hoặc tình trạng. Bài tổng được tính riêng.

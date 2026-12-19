@@ -165,8 +165,8 @@ test('lịch tự xếp giữ phiên khóa rồi chia phần còn lại trong m�
   assert.ok(engine.plannedSends(day).reduce((sum, row) => sum + row.n, 0) <= store.capFor('ba', store.settings(), next.getTime()).cap + store.capFor('gb', store.settings(), next.getTime()).cap);
 });
 
-test('xếp được 200 lượt khi giới hạn và số nhóm đủ cho mục tiêu', t => {
-  const { db, engine, store, makeJob } = fixture(t);
+function verifyCapacity(t, seed) {
+  const { db, x, engine, store, makeJob } = fixture(t);
   const accounts = ['ba', 'gb', 'er'].map(id => ({ id, name: id }));
   db.saveSettings({ postDailyTarget: 200, postAccounts: accounts, postPeakFocus: false });   // đo sức chứa tối đa
   store.capFor = () => ({ cap: 80 });
@@ -181,4 +181,51 @@ test('xếp được 200 lượt khi giới hạn và số nhóm đủ cho mục
   const planned = engine.plannedSends(dayKey(next));
   assert.equal(planned.reduce((sum, row) => sum + row.n, 0), 200);
   assert.ok(planned.every(row => row.n <= 80));
+
+  const actual = new Set();
+  for (const row of x.prepare("SELECT size, tasks FROM pplan WHERE day=? AND status='cho'").all(dayKey(next))) {
+    const tasks = JSON.parse(row.tasks);
+    assert.equal(tasks.length, row.size);
+    for (const task of tasks) {
+      assert.ok(!actual.has(task.gid), 'Nhóm lặp, seed ' + seed);
+      actual.add(task.gid);
+    }
+  }
+  assert.equal(actual.size, 200);
+}
+
+test('xếp được 200 lượt khi giới hạn và số nhóm đủ cho mục tiêu', t => {
+  const orig = Math.random;
+  for (let seed = 1; seed <= 150; seed++) {
+    let n = seed;
+    const cleanup = [];
+    try {
+      Math.random = () => ((n = (Math.imul(1664525, n) + 1013904223) >>> 0) / 4294967296);
+      verifyCapacity({ after(fn) { cleanup.push(fn); } }, seed);
+    } catch (error) {
+      throw new Error('Sai lịch ở seed ' + seed, { cause: error });
+    } finally {
+      Math.random = orig;
+      for (const fn of cleanup) fn();
+    }
+  }
+});
+
+for (const [nGroups, cap, window, expected, reason] of [
+  [2, 80, ['00:00', '23:59'], 2, /hết nhóm/],
+  [20, 5, ['00:00', '23:59'], 5, /đủ mức/],
+  [20, 80, ['12:00', '12:25'], 0, /khung giờ/]
+]) test('báo thiếu theo nguyên nhân ' + reason.source, t => {
+  const { db, engine, store } = fixture(t);
+  db.saveSettings({ postDailyTarget: 20, postWindow: window, postPeakFocus: false });
+  store.capFor = () => ({ cap });
+  store.groupsOf = () => Array.from({length:nGroups}, (_, i) => ({gid:'nhom'+i, name:'Mẫu '+i}));
+  const next = new Date();
+  next.setDate(next.getDate()+1);
+  next.setHours(0,0,0,0);
+  engine.planDay('ba', next);
+  const report = engine.planReport(next);
+  assert.equal(report.planned, expected);
+  assert.equal(report.short, 20-expected);
+  assert.match(report.reasons.join(' '), reason);
 });

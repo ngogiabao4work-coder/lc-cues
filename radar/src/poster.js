@@ -2955,6 +2955,20 @@ class PostEngine {
       for(let i=0;i<starts.length;i++) starts[i]=Math.round(fromP+(end-fromP)*i/(starts.length-1));
     }
     const oldExact = new Map(oldAt.map(t => { const d = new Date(t); return [d.getHours() * 60 + d.getMinutes(), t]; }));
+    // Chọn một lần để dự trù đúng khoảng nghỉ thực tế, kể cả khi giờ bắt đầu
+    // rơi sát cuối ngày. Tính từ cuối lên để không duyệt lại cả đuôi cho từng phiên.
+    const rests = sizes.map((_, i) => {
+      if (i === sizes.length - 1) return 0;
+      if (oldExact.has(starts[i + 1])) return 8;
+      return tight ? rint(8, 18) : rint(12, 30);
+    });
+    const minutesLeft = [];
+    let before = used + sizes.reduce((total, size) => total + size, 0);
+    for (let i = sizes.length - 1; i >= 0; i--) {
+      before -= sizes[i];
+      const duration = Math.ceil(estRun(sizes[i], s, before, cap) * 1.1);
+      minutesLeft[i] = duration + rests[i] + (minutesLeft[i + 1] || 0);
+    }
     let doneSoFar = used;
     const sim = this.simFrom();
     sim.budget = sizes.reduce((a,b)=>a+b,0);
@@ -2966,7 +2980,7 @@ class PostEngine {
     const ins = x.prepare(`INSERT INTO pplan (acc, day, at, size, tasks) VALUES (?, ?, ?, ?, ?)`);
     const plan = []; let free = mins[0] ?? fromP, carry = 0;
     for (let i = 0; i < sizes.length; i++) {
-      let dd = doneSoFar; const remainingMinutes = sizes.slice(i).reduce((n, size) => { const m = Math.ceil(estRun(size, s, dd, cap) * 1.1) + 18; dd += size; return n + m; }, -18);
+      const remainingMinutes = minutesLeft[i];
       let at = Math.max(free, Math.min(starts[i], s.peakFocus ? Math.max(starts[i] - 90, to - remainingMinutes) : to - remainingMinutes));   // v4.3.22: chỉ kéo sớm tối đa 90 phút so với giờ đông đã chọn
       const queued = sizes[i] + carry;
       const length = estRun(sizes[i], s, doneSoFar, cap);
@@ -2985,7 +2999,7 @@ class PostEngine {
       if (!tasks.length) continue;
       for (const tk of tasks) this.reservePlanSlot(sim, acc, tk, t.getTime());
       ins.run(acc, day, t.getTime(), tasks.length, JSON.stringify(tasks)); plan.push({ at, size: tasks.length });
-      free = at + Math.round(estRun(tasks.length, s, doneSoFar, cap) * 1.1) + (oldExact.has(starts[i + 1]) ? 8 : tight ? rint(8, 18) : rint(12, 30));
+      free = at + Math.round(estRun(tasks.length, s, doneSoFar, cap) * 1.1) + rests[i];
       doneSoFar += tasks.length;
     }
     return plan;
@@ -3088,10 +3102,16 @@ class PostEngine {
   planReport(date = new Date()) {
     const st = this.store, s = st.settings(), day = dayKey(date), total = this.dayTotal(date), out = { target: s.dailyTarget, planned: total, short: 0, reasons: [], accs: [] };
     const sim = this.simFrom();
+    const manual = this.manualDemand(date, s);
+    const planned = new Map(this.plannedSends(day).map(row => [row.acc, row.n]));
+    const today = day === dayKey(new Date());
+    const noon = new Date(date).setHours(12, 0, 0, 0);
+    const end = new Date(date).setHours(0, s.win[1] - 1, 0, 0);
     for (const a of s.accs) {
-      const n = this.plannedSends(day).filter(p => p.acc === a.id).reduce((k, p) => k + p.n, 0) + st.doneToday(a.id);
-      const cap = st.limitFor(a.id, s), target = st.targetOf(a.id, s), left = st.dueTasks(a.id, s, Date.now() + 3 * H, sim).length;
-      const why = st.paused(a.id, s) ? 'đang tạm nghỉ' : n >= cap ? (target && cap >= target ? `đủ mục tiêu ${target} nhóm/ngày` : `đủ mức an toàn ${cap} nhóm/ngày`) : !left ? 'hết nhóm tới hạn (món + nhóm vừa đăng chưa đủ 24–36 giờ, hoặc acc không có món)' : 'hết chỗ trong khung giờ còn lại';
+      const n = (planned.get(a.id) || 0) + (manual.get(a.id) || 0) + (today ? st.doneToday(a.id) : 0);
+      const cap = st.limitFor(a.id, s, noon), target = st.targetOf(a.id, s);
+      const left = st.dueTasks(a.id, s, end, sim).length;
+      const why = s.pausedUntil[a.id] >= end ? 'đang tạm nghỉ' : n >= cap ? (target && cap >= target ? `đủ mục tiêu ${target} nhóm/ngày` : `đủ mức an toàn ${cap} nhóm/ngày`) : !left ? 'hết nhóm tới hạn (món + nhóm vừa đăng chưa đủ 24–36 giờ, hoặc acc không có món)' : 'hết chỗ trong khung giờ còn lại';
       out.accs.push({ acc: a.id, name: a.name, planned: n, cap, target, dueLeft: left, why });
     }
     if (s.dailyTarget && total < s.dailyTarget) {
