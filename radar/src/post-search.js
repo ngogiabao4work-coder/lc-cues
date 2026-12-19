@@ -75,13 +75,13 @@ class PostSearch {
     return parts.join(' AND ');
   }
 }
-function startSearch(db) {
+function startSearch(db,active = () => false) {
   const start = performance.now();
   const next=()=>{
     try {
       if (!db.search) db.search=new PostSearch(db.db);
       const began = performance.now();
-      if (!timedJob(db, 'post-search.step', () => db.search.step(120))) {
+      if (!timedJob(db, 'post-search.step', () => db.search.step(active() ? 60 : 120))) {
         const pause = Math.min(300, Math.max(60, (performance.now() - began) * 2));
         setTimeout(next,pause).unref();
       }

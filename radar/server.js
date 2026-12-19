@@ -64,11 +64,14 @@ const { SaleCheck } = require('./src/sale-check');
 const { notionId } = require('./src/match');
 const sales = new SalesStore(db, drive);
 const { calendarDays } = require('./src/calendar-days');
-const { readPostState } = require('./src/post-state');
-const { ViewRevisions, serverTiming } = require('./src/perf');
+const { stateReader } = require('./src/post-state');
+const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
 const revisions = new ViewRevisions(db.db);
-const timing = serverTiming((level, msg) => db.log(level, msg));
+const meter = require('./src/lag').lagMeter();
+meter.observe(db.db);
+const timing = serverTiming((level, msg) => db.log(level, msg),meter);
 db.timed = timing.timed;
+const marketReader = require('./src/market-reader').marketReader(db,revisions,{meter});
 const liveView = () => JSON.stringify(Object.entries(poster.runners).map(([id, r]) =>
   [id, !!r.ctx, !!r.winShown, r.busy,
     r.restUntil ? [r.restUntil, r.phase.replace(/^Nghỉ [0-9]+ phút /, '')] : r.phase,
@@ -192,6 +195,7 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
+  try { await marketReader.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
   process.exit(code);
 }
@@ -297,14 +301,21 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const routes = {
+  'POST /api/perf/active': () => ({ ok:true }),
+  'POST /api/perf/report': async body=>{
+    const report=meter.snapshot(body?.ui);
+    await fs.promises.writeFile(path.join(DATA_DIR,'lag-last.json'),JSON.stringify(report),{mode:0o600});
+    return report;
+  },
   'POST /api/post/fb-preview': b=>fbPreview.preview(b),
   'POST /api/post/fb-avatar': b=>fbPreview.avatar(b.acc,b.data??null),
   ...web.routes,
   'GET /api/prices': () => {
-    const photos = new Map(drive.state().rows.map(r=>[r.id,r]));
+    const driveView = drive.state();
+    const photos = new Map(driveView.rows.map(r=>[r.id,r]));
     return web.prices.list().map(row => {
       const f = photos.get(row.id);
-      if (f?.photos?.[0]) row.cover = '/drive-photo?dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0]);
+      if (f?.photos?.[0]) row.cover = '/drive-photo?dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0])+'&v='+driveView.scannedAt;
       return row;
     });
   },
@@ -474,7 +485,7 @@ const routes = {
     newBuyers: newBuyerCount(),
     busy: poster.store.settings().accs.some(a => poster.runners[a.id]?.busy)
   }),
-  'GET /api/post/state': () => readPostState(poster, newBuyerCount, revisions.captionVer),
+  'GET /api/post/state': stateReader(poster, newBuyerCount, revisions),
   /* v4.3.12: bình luận em đã gửi dưới bài của em (bình luận đầu / up / trả lời khách) */
   'GET /api/post/mycomments': (_, u) => {
     const days = Math.max(1, Math.min(30, Number(u.searchParams.get('days')) || 7));
@@ -704,17 +715,17 @@ const routes = {
   'POST /api/posts/status': body => { db.setStatus(body.ids || body.id, body.status, body.note, body.fromMatch===true); _cntT = 0; return { ok: true }; },
   'GET /api/stats': (_, u) => {
     const args = [Number(u.searchParams.get('days') || 7), u.searchParams.get('ptype') || '', u.searchParams.get('region') || '', u.searchParams.get('minBan')];
-    return revisions.market(JSON.stringify(args), () => db.stats(...args));
+    return marketReader.read('stats',args);
   },
   'POST /api/ai/test': () => testProviders(db, ai),
   'POST /api/market/reset': body => ({ ok: true, resetAt: db.resetMarket(!!(body && body.undo)) }),
   'GET /api/market2': (_, u) => {
     const o = { zone: u.searchParams.get('zone') === 'tong' ? 'tong' : 'khach', days: Math.min(60, Number(u.searchParams.get('days') || 7)), region: u.searchParams.get('region') || '', ptype: u.searchParams.get('ptype') || '' };
-    return revisions.market('m2:' + JSON.stringify(o), () => require('./src/market').market(db, o));
+    return marketReader.read('market2',[o]);
   },
   'GET /api/trend': (_, u) => {
     const args = [Math.min(45, Number(u.searchParams.get('days') || 7)), u.searchParams.get('region') || '', u.searchParams.get('ptype') || ''];
-    return revisions.market('trend:'+JSON.stringify(args), () => db.trend(...args));
+    return marketReader.read('trend',args);
   },
   'GET /api/taxonomy/meta': () => {
     // số bài MUA/BÁN của từng model (30 ngày) để em biết model nào đáng điền loại trước
@@ -737,16 +748,18 @@ const routes = {
       if (!b.name) throw new Error('Có hãng chưa đặt tên');
       for (const m of b.models || []) { if (!m.name) throw new Error('Hãng ' + b.name + ' có model chưa đặt tên'); if (m.type && !C.CATS.includes(m.type)) throw new Error('Loại không hợp lệ: ' + m.type); }
     }
-    db.saveDict(body); return { ok: true, updated: db.reclassifyAll() };
+    db.saveDict(body);
+    revisions.marketVer = ++revisions.seq;
+    revisions.stats.clear();
+    return { ok: true, updated: db.reclassifyAll() };
   },
   'GET /api/groups': () => db.listGroups(),
   'GET /api/accscores': (_, u) => scanner.scores(Number(u.searchParams.get('days')) || 3),
   'GET /api/clean': () => db.cleanInfo(),
-  'POST /api/clean': () => ({ n: db.cleanup(true), ...db.cleanInfo() }),
+  'POST /api/clean': async () => ({ n: await db.cleanupAsync(true), ...db.cleanInfo() }),
   'POST /api/open': async b => viewer.open(String(b && b.url || ''), String(b && b.id || '')),
   // v2.4: tab Tools – Hàng không bán
-  'GET /api/skip': () => revisions.market('skip:'+revisions.skipVer, () => { const s = db.getSettings(); const h = db.skipHidden(7); const day = Date.now() - 86400e3;
-    return { list: s.skipModels || [], cats: s.skipCats || [], words: s.skipWords || [], budgetOn: !!s.skipBudgetOn, budgetMax: s.skipBudgetMax, candidates: db.skipCandidates(30), stats: db.skipCatStats(30), hidden: h, today: h.filter(r => r.capturedAt > day).length }; }),
+  'GET /api/skip': () => marketReader.read('skip'),
   'POST /api/skip': b => { const o = {}; if (Array.isArray(b.list)) o.skipModels = b.list.filter(x => x && x.brand).map(x => ({ brand: String(x.brand), model: String(x.model || ''), label: String(x.label || x.brand), words: (Array.isArray(x.words) ? x.words : String(x.words || '').split(',')).map(w => String(w).trim()).filter(Boolean).slice(0, 20) }));
     if ('budgetOn' in b) o.skipBudgetOn = !!b.budgetOn; if ('budgetMax' in b) o.skipBudgetMax = Number(b.budgetMax) || 1500000;
     if (Array.isArray(b.cats)) o.skipCats = b.cats.map(String);
@@ -872,7 +885,7 @@ const server = http.createServer(async (req, res) => {
     if (u.pathname === '/drive-photo') {   // v3.7: ảnh trong thư mục Drive (chỉ đọc, chỉ trong thư mục gốc)
       const f = await drivePhotoFile(drive.root(), u.searchParams.get('dir') || '', u.searchParams.get('f') || '');
       if (!f) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
-      return send(res, 200, await fs.promises.readFile(f), { '.png': 'image/png', '.webp': 'image/webp' }[path.extname(f).toLowerCase()] || 'image/jpeg', { 'Cache-Control': 'private, max-age=3600' });
+      return send(res, 200, await fs.promises.readFile(f), { '.png': 'image/png', '.webp': 'image/webp' }[path.extname(f).toLowerCase()] || 'image/jpeg', { 'Cache-Control': 'private, no-cache' });
     }
     const key = req.method + ' ' + u.pathname, fn = routes[key];
     if (fn) {
@@ -881,7 +894,9 @@ const server = http.createServer(async (req, res) => {
         const stamp = req.method === 'GET' ? revisions.stamp(u, liveView) : null;
         const same = stamp && revisions.current(stamp, u.searchParams.get('v'));
         if (same) return send(res, 200, same);
-        const body = req.method === 'POST' ? await readBody(req,logoRoute ? 3*1024*1024 : undefined) : null;
+        if (u.pathname.startsWith('/api/perf/') && !sameOrigin) return send(res,403,{error:'Chỉ ghi trong Radar'});
+        const body = req.method === 'POST' ? await readBody(req,u.pathname==='/api/perf/report'?32000:logoRoute ? 3*1024*1024 : undefined) : null;
+        if (req.method==='POST' && sameOrigin) meter.touch();
         if (u.pathname==='/api/post/recovery' && req.method==='POST' && !sameOrigin)
           return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
         if (!sameOrigin && ((u.pathname==='/api/post/job' && body?.wm!==undefined) ||
@@ -939,11 +954,12 @@ server.listen(PORT, '127.0.0.1');
 server.once('listening', () => {
   watchExit();
   watermark.ensureLogos().catch(()=>db.log('warn','Chưa tạo được logo LC cho ảnh đăng bài'));
-  require('./src/post-search').startSearch(db);
-  setTimeout(() => {
+  require('./src/post-search').startSearch(db,meter.active);
+  setTimeout(() => whenQuiet(meter.active, () => {
+    if (shuttingDown) return;
     try { timing.timed('db.stockMatches', () => db.stockMatches()); }
     catch { db.log('warn','Chưa khởi tạo được bộ lọc Khớp hàng'); }
-  }, 120e3).unref();
+  }), 120e3).unref();
   openRadar();
   poster.recoverInterrupted();
   consign.start();
@@ -953,10 +969,19 @@ server.once('listening', () => {
   console.log(`\n  LC Radar đang chạy → mở http://localhost:${PORT}\n  (Dùng nút Tắt app trong Radar để chờ đăng xong)\n`);
   exits.record('Mở app');
   // v1.8: dọn kho lúc mở app và 6 giờ/lần (bài trùng, bài ẩn cũ hơn cleanDays ngày)
-  setTimeout(() => { try { timing.timed('db.cleanup', () => db.cleanup()); } catch (e) { db.log('warn', 'Dọn kho lỗi: ' + e.message); } }, 15000);
-  setInterval(() => { try { timing.timed('db.cleanup', () => db.cleanup()); } catch { } }, 6 * 3600e3).unref();
+  const clean = () => whenQuiet(meter.active, () => {
+    let remaining = 4000;
+    const pause = () => new Promise(resolve => {
+      if (remaining > 0 && meter.active()) { remaining -= 20; setTimeout(resolve,20); }
+      else setImmediate(resolve);
+    });
+    if (!shuttingDown) void timing.timed('db.cleanup', () => db.cleanupAsync(false,pause))
+      .catch(() => { if (!shuttingDown) db.log('warn', 'Chưa dọn xong kho.'); });
+  });
+  setTimeout(clean, 15000).unref();
+  setInterval(clean, 6 * 3600e3).unref();
   scheduleBackup({
-    busy: () => Object.values(poster.runners).some(r => r.busy),
+    busy: () => meter.active() || Object.values(poster.runners).some(r => r.busy),
     run() {
       const start = performance.now();
       try {

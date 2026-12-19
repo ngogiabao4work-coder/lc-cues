@@ -44,4 +44,18 @@ function readPostState(poster, newBuyerCount, revision) {
       reviewCount: st.reviewPublications(1)[0]?.total || 0, mixInfo: st.tongMix(), upInfo: st.upSummary(), hourWeights: st.hourWeights() };
   });
 }
-module.exports = { readPostState };
+// Một ảnh chụp ngắn hạn chỉ dùng cho giao diện. Lệnh đăng, bán và xếp lịch vẫn đọc trực tiếp.
+function stateReader(poster, count, revisions, clock = Date.now) {
+  let snapshot;
+  return (_, u) => {
+    const now = clock(), day = new Date(now).toDateString();
+    if (u.searchParams.has('v') && snapshot && snapshot.rev === revisions.planVer &&
+        day === snapshot.day && now < snapshot.until) {
+      return { ...snapshot.data, ...poster.status(), newBuyers: count(), calculatedAt: snapshot.at };
+    }
+    const data = readPostState(poster, count, revisions.captionVer);
+    snapshot = { data, rev: revisions.planVer, day, at: now, until: now + 8000 };
+    return { ...data, calculatedAt: now };
+  };
+}
+module.exports = { readPostState, stateReader };

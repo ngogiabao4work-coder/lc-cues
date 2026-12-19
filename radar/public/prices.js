@@ -134,10 +134,21 @@ window.pricePanel = (() => {
     visible = shown.map(r=>r.id);
     const empty = search || type || filter ? 'Không có món khớp bộ lọc trong tab này.' :
       posting ? 'Chưa có món nào bật đăng.' : 'Tất cả món đều đang bật đăng.';
-    table.innerHTML = shown.length ? `<div class="pr-row pr-head" aria-hidden="true"><span>Món</span><span>Giá đăng</span>
-      <span>Giá up</span><span>Giá web</span><span>Đổi gần nhất</span></div>`+shown.map(r=>form(r,false)).join('') :
-      '<p class="mut">'+empty+'</p>';
-    for (const r of shown) update(r.id,true);
+    if (!shown.length) table.innerHTML = '<p class="mut">'+empty+'</p>';
+    else {
+      if (!table.querySelector('.pr-head')) table.innerHTML = `<div class="pr-row pr-head" aria-hidden="true"><span>Món</span><span>Giá đăng</span>
+        <span>Giá up</span><span>Giá web</span><span>Đổi gần nhất</span></div><div style="display:contents"></div>`;
+      syncRows(table.lastElementChild,shown,r=>r.id,r=>JSON.stringify([r.name,!!r.cover,r.code,r.type,r.kg]),r=>form(r,false),'prRow');
+      for (const node of table.lastElementChild.children) {
+        const id=node.dataset.prRow, r=rows.get(id);
+        model(r);
+        const img=node.querySelector('img');
+        if (img && img.getAttribute('src')!==r.cover) img.src=r.cover;
+        const label=node.querySelector('time'), value=time(r.at);
+        if (label.textContent!==value) label.textContent=value;
+        update(id,true);
+      }
+    }
     count();
   }
   async function open() {
@@ -159,6 +170,7 @@ window.pricePanel = (() => {
       status.textContent='';
       draw();
     } catch (err) {
+      if (loading!==seq) return;
       status.innerHTML=esc(err.message)+' <button class="btn" type="button">Thử lại</button>';
       status.querySelector('button').onclick=open;
     }
@@ -184,6 +196,8 @@ window.pricePanel = (() => {
     try {
       const result = conflict?.local && choice==='notion' ? {...s.expected,message:'Đã giữ giá Radar'} :
         await api('/api/prices','POST',{id,prices,expected:s.expected,resolve},true);
+      ++loading; // Không cho lần tải cũ ghi đè giá vừa lưu.
+      if (status.textContent==='Đang cập nhật…') status.textContent='';
       const row = {...rows.get(id),...result,id,kg:s.kg,legacy:null};
       if (rows.has(id)) rows.set(id,row);
       edits.delete(id);
