@@ -196,7 +196,7 @@ window.needPanel=(()=>{
   box.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
   box.addEventListener('keydown',e=>e.stopPropagation());
   box.addEventListener('input',e=>{
-    if(e.target.closest('form'))dirty=true;
+    if(e.target.closest('#ndForm'))dirty=true;
     if(e.target.id!=='ndQuery')return;
     term=e.target.value;offset=0;++seq;
     clearTimeout(timer);timer=setTimeout(load,220);

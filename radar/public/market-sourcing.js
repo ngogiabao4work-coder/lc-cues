@@ -3,7 +3,7 @@
 const marketDesk=(()=>{
   const panels=new Map();
   const call=(action,body)=>api('/api/needs','POST',{action,...body},true);
-  const money=n=>n==null?'Chưa rõ':n.toLocaleString('vi-VN')+' ₫';
+  const money=n=>Number.isFinite(n)?n.toLocaleString('vi-VN')+' ₫':'Chưa rõ';
   const days=r=>r.days==null?'Thiếu ngày':r.days.toLocaleString('vi-VN')+' ngày';
   const link=(url,label)=>url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">${esc(label)} ${svgIco('external-link')}</a>`:'';
   const button=(action,label,extra='')=>`<button type="button" class="btn" data-ms="${action}" ${extra}>${esc(label)}</button>`;
@@ -55,7 +55,7 @@ const marketDesk=(()=>{
         <span>${compare}</span>
         ${r.warning && !r.problem?`<span class="ms-warning">${esc(r.warning)}</span>`:''}
         ${!r.variant?'<span>Chưa ghi phiên bản riêng</span>':''}</div>
-      ${r.sources.length?`<details><summary>Xem bài đối chiếu</summary>${sources(r.sources)}</details>`:''}</article>`;
+      ${r.sources.length?`<details><summary>Xem bài đối chiếu gần trung vị · tối đa 4</summary>${sources(r.sources)}</details>`:''}</article>`;
   }
   function proof(r) {
     if(!r.sales.length && !r.posts?.length)return '';
@@ -129,12 +129,16 @@ const marketDesk=(()=>{
     const scopeNote=['valuation','capital'].includes(mode)?
       ' Bộ lọc ngày và HCM áp dụng cho bài rao và khách tìm. Nhu cầu đang ghim được giữ qua các kỳ. Lịch sử chốt gồm mọi kỳ và khu vực.':'';
     const bands=mode==='capital'?' Tầm giá dựa vào giá chốt, trần ngân sách và giá rao.':'';
+    const advice=mode==='capital'?`<details><summary>Cách đọc gợi ý nhập hàng</summary>
+      <p class="ms-hint">Cần ít nhất 3 món có giá vốn và 3 món đủ ngày nhập, ngày bán.
+      Xem xét nhập khi lãi trên vốn từ 10%, quay vòng tối đa 30 ngày, có ít nhất 2 khách tìm và số khách ít nhất bằng số bài rao.
+      Hạn chế gom khi lãi gộp bằng 0 hoặc âm, quay vòng trên 60 ngày, hoặc có từ 3 bài rao mà chưa có khách tìm.</p></details>`:'';
     host.innerHTML=`<div class="ms-panel ${hunting?'nd-scroll':'card'}">
       <form class="ms-line ms-tools" autocomplete="off">${controls(mode)}
         <button type="submit" class="btn">${hunting?'Làm mới':'Xem kết quả'}</button>
         <span role="status"></span>
       </form>
-      <p class="ms-hint">${hints[mode]+scopeNote+bands}</p>
+      <p class="ms-hint">${hints[mode]+scopeNote+bands}</p>${advice}
       ${mode==='valuation'?calculator():''}
       <div class="ms-list"></div>
       <div class="ms-line ms-page" hidden>${button('prev','Trước')}<span></span>${button('next','Sau')}</div></div>`;
@@ -189,7 +193,7 @@ const marketDesk=(()=>{
       if(action==='quote') {
         const r=result.rows[Number(button.dataset.row)];
         calc.querySelector('[data-product]').textContent='Giá thu tối đa tham khảo · '+r.label+
-          (r.closed?' · Dùng giá chốt trung vị':' · Nhập giá bán dự kiến');
+          (r.closed?' · Giá chốt trung vị '+money(r.closed):' · Nhập giá bán dự kiến');
         const sale=calc.querySelector('[name=resale]');
         sale.value=r.closed?r.closed.toLocaleString('vi-VN'):'';
         calculate(calc);

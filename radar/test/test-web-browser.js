@@ -103,6 +103,22 @@ async function check(url) {
     assert.equal(await web.locator('tbody tr').count(),4);
     await web.locator('.wthumb').first().evaluate(img=>img.decode());
     await snap('web-stock');
+    await web.locator('[name=compare]').first().check();
+    await web.locator('[name=compare]').nth(1).check();
+    await btn('compare').click();
+    await btn('viewCompare').waitFor();
+    assert.ok(await btn('copyCompare').isDisabled());
+    await btn('viewCompare').click();
+    const comparison=web.locator('a[href^="/web-preview/so-sanh/"]');
+    await comparison.waitFor();
+    const compareUrl=url+await comparison.getAttribute('href');
+    const local=await browser.newPage({viewport:{width:390,height:844}});
+    await local.route('**/*',r=>r.request().url().startsWith(url+'/')?r.continue():r.abort());
+    await local.goto(compareUrl);
+    assert.equal(await local.locator('article').count(),2);
+    await local.locator('article img').first().evaluate(img=>img.decode());
+    assert.ok(await local.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await local.close();
     await input('missing').check();
     assert.equal(await web.locator('tbody tr').count(),1);
     await input('missing').uncheck();
@@ -213,6 +229,12 @@ async function check(url) {
     await page.locator('#picked a').click();
     await page.waitForFunction(()=>window.dataLayer.some(row=>row[1]==='view_item'));
     assert.equal(await page.evaluate(()=>window.dataLayer.at(-1)[2].items[0].item_id),'002');
+    await page.locator('#i-zalo').evaluate(a=>{
+      a.addEventListener('click',e=>e.preventDefault(),{once:true});
+      a.click();
+    });
+    assert.deepEqual(await page.evaluate(()=>Array.from(window.dataLayer.at(-1))),
+      ['event','contact_click',{method:'zalo',item_id:'002'}]);
     assert.deepEqual(errors,[]);
     console.log('OK · 9 mục Web, nền kem, GA4 không tải lúc xem trước, giá đè, ảnh bìa, xem trước, link thiếu, PNG và clipboard');
   } finally {await browser.close();}

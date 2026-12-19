@@ -12,16 +12,18 @@
     $('#pt_mix').textContent = mix ? `Tuần này: ${mix.tong} bài tổng · ${mix.le} bài lẻ` : '';
     if (!rows.length) { box.innerHTML = '<p class="mut">Chưa có bài tổng. Bấm Tạo bài tổng, chọn các món muốn gộp chung một bài.</p>'; return; }
     box.innerHTML = `<table><thead><tr><th>Ảnh</th><th>Bài</th><th>Món</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${rows.map(j => {
-      const sold = j.manualIssue && /đã bán/i.test(j.manualIssue) && j.members?.length;
-      const total = j.members?.length || 0, alive = total - (sold ? 1 : 0);
+      const blocked = j.blockedMembers || [];
+      const sold = blocked.length && blocked.every(m=>m.sold);
+      const total = j.members?.length || 0, alive = total - blocked.length;
       const cover = j.images?.[0] ? `/media/${j.id}/${encodeURIComponent(j.images[0])}` : '';
-      const state = sold ? poTag('Tạm dừng', 'ban') : j.active ? poTag('Đang chạy', 'mua') : poTag('Đang tắt', 'khac');
+      const state = blocked.length ? poTag('Tạm dừng', 'ban') : j.active ? poTag('Đang chạy', 'mua') : poTag('Đang tắt', 'khac');
+      const warning = blocked.length ? blocked.map(m=>`#${m.n} ${m.name} · ${m.reason}`).join(' / ') : j.active && j.manualIssue;
       return `<tr><td>${cover ? `<img src="${esc(cover)}" alt="" style="width:56px;height:70px;object-fit:cover;border-radius:6px">` : ''}</td>
         <td><b>${esc(j.title)}</b>${captionPrices.badge(j)}<div class="mut" style="font-size:var(--fs-sm)">${esc(accName(j.acc))} · ${j.collage?.frames || 1} khung · đăng ${j.posts || 0} lượt · ${j.buyers || 0} bình luận</div></td>
         <td>${alive}/${total}</td>
-        <td>${state}${j.manualIssue && !j.active ? '' : j.manualIssue ? `<div class="warnline" style="font-size:var(--fs-sm)">${esc(j.manualIssue)}</div>` : ''}</td>
+        <td>${state}${warning ? `<div class="warnline" style="font-size:var(--fs-sm)">${esc(warning)}</div>` : ''}</td>
         <td class="row" style="gap:var(--s-6px);flex-wrap:wrap"><button class="btn" data-pt-edit="${j.id}">Sửa</button>
-          ${sold ? `<button class="btn pri" data-pt-rebuild="${j.id}">Bỏ món đã bán và ghép lại</button>` : `<button class="btn" data-pt-on="${j.id}" data-v="${j.active ? 0 : 1}">${j.active ? 'Tắt' : 'Bật'}</button>`}
+          ${sold ? `<button class="btn pri" data-pt-rebuild="${j.id}" ${alive?'':'disabled'}>Bỏ món đã bán và ghép lại</button>` : `<button class="btn" data-pt-on="${j.id}" data-v="${j.active ? 0 : 1}">${j.active ? 'Tắt' : 'Bật'}</button>`}
           <button class="btn" data-pt-del="${j.id}" data-confirm="Xoá bài tổng này? Ảnh ghép của bài cũng bị xoá.">Xoá</button></td></tr>`; }).join('')}</tbody></table>`;
   }
 
@@ -29,7 +31,7 @@
   function open(job) {
     const members = (job?.members || []).map(m => ({ itemId: m.itemId, photos: m.photos.slice() }));
     S = { id: job?.id || 0, title: job?.title || '', acc: job?.acc || PO.settings.accs[0]?.id, frames: job?.collage?.frames || 1, members, caps: { ...(job?.captions || {}) },
-      ignored:[...(job?.ignoredPrices||[])],lists: (job?.lists || []).slice(), photosOf: {}, find: '', preview: null };
+      ignored:[...(job?.ignoredPrices||[])],lists: (job?.lists || []).slice(), photosOf: {}, find: '', groups:null, group:'', blocked:job?.blockedMembers||[] };
     let dlg = $('#pt_dlg');
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'pt_dlg'; dlg.style.cssText = 'max-width:min(1100px,96vw);width:100%;padding:var(--s3)'; document.body.append(dlg); }
     draw(); dlg.showModal();
@@ -37,24 +39,44 @@
   }
   async function loadPhotos(itemId) {
     if (S.photosOf[itemId]) return;
-    try { S.photosOf[itemId] = await api('/api/post/drive-photos?itemId=' + encodeURIComponent(itemId), 'GET', null, true); } catch { S.photosOf[itemId] = { photos: [], state: 'error' }; }
+    const current=S;
+    try { current.photosOf[itemId] = await api('/api/post/drive-photos?itemId=' + encodeURIComponent(itemId), 'GET', null, true); } catch { current.photosOf[itemId] = { photos: [], state: 'error' }; }
+    if (current!==S) return;
     drawMembers(); S.frame?.edit();
   }
-  const nameOf = id => PO.items.find(i => i.id === id)?.name || id;
+  const nameOf = id => PO.items.find(i => i.id === id)?.name || S.blocked.find(m=>m.itemId===id)?.name || id;
+  function remainingGroup() {
+    const group=S.groups?.[S.group];
+    if(!group)return [];
+    const ids=new Set(PO.items.map(i=>i.id));
+    for(const m of S.members)ids.delete(m.itemId);
+    return group.ids.filter(id=>ids.has(id));
+  }
+  function groupControl() {
+    if(!S.groups)return '<button class="btn" type="button" data-pt-groups>Gom theo hãng hoặc tầm giá</button>';
+    if(!S.groups.length)return '<small class="mut">Chưa có nhóm đủ hai cây.</small>';
+    const left=remainingGroup().length;
+    return `<select id="pt_group" aria-label="Gom theo hãng hoặc tầm giá" style="width:100%"><option value="">Mọi hãng và tầm giá</option>
+      ${S.groups.map((g,i)=>`<option value="${i}" ${S.group===String(i)?'selected':''}>${esc(g.label)} · ${g.ids.length} cây</option>`).join('')}</select>
+      ${left && left+S.members.length<=24?`<button class="btn" type="button" data-pt-add-group>Chọn cả nhóm (+${left})</button>`:''}`;
+  }
   function pickList() {
     const q = S.find.trim().toLowerCase(), chosen = new Set(S.members.map(m => m.itemId));
-    return PO.items.filter(i => !chosen.has(i.id) && (!q || String(i.name).toLowerCase().includes(q))).slice(0, 60)
-      .map(i => `<button type="button" class="btn" data-pt-add="${esc(i.id)}" style="justify-content:space-between;width:100%;text-align:left">${esc(i.name)}<span class="mut">${i.price ? esc(String(i.price)) : ''}</span></button>`).join('') || '<p class="mut">Không có món phù hợp.</p>';
+    const group=S.groups?.[S.group], allowed=group && new Set(group.ids);
+    return PO.items.filter(i => (!allowed || allowed.has(i.id)) && !chosen.has(i.id) && (!q || String(i.name).toLowerCase().includes(q))).slice(0, 60)
+      .map(i => `<button type="button" class="btn" data-pt-add="${esc(i.id)}" style="justify-content:space-between;width:100%;text-align:left">${esc(i.name)}<span class="mut">${i.price ? esc(i.price.toLocaleString('vi-VN')+' đ') : ''}</span></button>`).join('') || '<p class="mut">Không có món phù hợp.</p>';
   }
   function drawMembers() {
     const box = $('#pt_members'); if (!box) return;
     box.innerHTML = S.members.map((m, i) => {
       const info = S.photosOf[m.itemId], dir = info?.dir || '';
+      const blocked=S.blocked.find(b=>b.itemId===m.itemId);
       const thumbs = info?.photos?.length ? info.photos.map(f => { const rel = dir + '/' + f, on = m.photos.includes(rel);
         return `<label style="position:relative;cursor:pointer"><input type="checkbox" data-pt-photo="${i}" value="${esc(rel)}" ${on ? 'checked' : ''} style="position:absolute;left:4px;top:4px;z-index:1"><img src="${esc(photoUrl(dir, f))}" alt="" loading="lazy" style="width:72px;height:90px;object-fit:cover;border-radius:6px;opacity:${on ? 1 : 0.45}"></label>`; }).join('')
         : `<span class="mut">${info ? 'Món này chưa có ảnh trong Drive' : 'Đang đọc ảnh…'}</span>`;
       return `<div class="stat" style="margin-bottom:var(--s1)"><div class="row" style="justify-content:space-between;gap:var(--s1)"><b>${i + 1}. ${esc(nameOf(m.itemId))}</b>
         <span class="row" style="gap:4px"><button type="button" class="btn" data-pt-mv="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Lên">▲</button><button type="button" class="btn" data-pt-mv="${i}" data-d="1" ${i < S.members.length - 1 ? '' : 'disabled'} aria-label="Xuống">▼</button><button type="button" class="btn" data-pt-rm="${i}">Bỏ</button></span></div>
+        ${blocked?`<div class="warnline">${esc(blocked.reason)} · Bỏ món trước khi lưu lại</div>`:''}
         <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${thumbs}</div></div>`; }).join('') || '<p class="mut">Chọn món ở cột bên trái. Thứ tự món = số trên ảnh ghép.</p>';
   }
   function draw() {
@@ -66,7 +88,7 @@
         <label class="f"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
         <label class="f"><span>Số khung ảnh ghép</span><select id="pt_frames">${[1, 2, 3, 4].map(n => `<option ${n === S.frames ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
       <div style="display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:var(--s2)">
-        <div><b>1. Chọn món</b><input type="search" id="pt_find" placeholder="Tìm món còn hàng" value="${esc(S.find)}" style="width:100%;margin:6px 0"><div id="pt_pick" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:4px">${pickList()}</div></div>
+        <div><b>1. Chọn món</b><div id="pt_groups">${groupControl()}</div><input type="search" id="pt_find" placeholder="Tìm món còn hàng" value="${esc(S.find)}" style="width:100%;margin:6px 0"><div id="pt_pick" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:4px">${pickList()}</div></div>
         <div><b>2. Chọn ảnh cho từng món</b> <span class="mut">(mặc định ảnh đầu, tick thêm tối đa 4)</span><div id="pt_members" style="max-height:340px;overflow:auto;margin-top:6px"></div></div></div>
       <div><b>3. Ghép ảnh</b> <button type="button" class="btn" data-pt-prev>Xem trước</button> <span class="mut" id="pt_prevmsg">Ảnh giữ nguyên tỉ lệ, không cắt. Logo gắn lúc đăng theo cài đặt logo của bài.</span>
         <div id="pt_prev" class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px"></div></div>
@@ -116,6 +138,7 @@
     readForm();
     const members = S.members.map(m => ({ itemId: m.itemId, photos: m.photos }));
     if (!members.length) { $('#pt_msg').textContent = 'Chọn ít nhất 1 món.'; return; }
+    if (members.some(m=>S.blocked.some(b=>b.itemId===m.itemId))) { $('#pt_msg').textContent='Bỏ các món có cảnh báo trước khi lưu.'; return; }
     if (members.some(m => !m.photos.length)) { $('#pt_msg').textContent = 'Mỗi món cần ít nhất 1 ảnh.'; return; }
     $('#pt_msg').textContent = 'Đang ghép và lưu…';
     try {
@@ -135,8 +158,42 @@
       const target = $$('#pt_dlg [data-pt-cap]').find(el => el.dataset.ptCap === d.ptRandom);
       return captionMaker.openBundle(S, d.ptRandom, target);
     }
-    if (d.ptAdd) { readForm(); S.members.push({ itemId: d.ptAdd, photos: [] }); S.find = $('#pt_find').value; draw(); $('#pt_pick').innerHTML = pickList(); await loadPhotos(d.ptAdd); const m = S.members.at(-1), info = S.photosOf[m.itemId]; if (info?.photos?.length && !m.photos.length) m.photos.push(info.dir + '/' + info.photos[0]); drawMembers(); return; }
-    if (d.ptRm !== undefined) { S.members.splice(+d.ptRm, 1); drawMembers(); $('#pt_pick').innerHTML = pickList(); return; }
+    if (d.ptGroups!==undefined) {
+      t.disabled=true;
+      const current=S;
+      try {
+        const result=await api('/api/post/insights?key=bundle-options&days=0&fresh=1','GET',null,true);
+        if (current!==S)return;
+        S.groups=result.groups;
+        $('#pt_groups').innerHTML=groupControl();
+      } catch(e) { t.disabled=false; flash(e.message); }
+      return;
+    }
+    if (d.ptAdd || d.ptAddGroup!==undefined) {
+      const ids=d.ptAdd?[d.ptAdd]:remainingGroup();
+      if(S.members.length+ids.length>24)return flash('Mỗi bài tổng tối đa 24 món.');
+      readForm();
+      const current=S, added=ids.map(itemId=>({itemId,photos:[]}));
+      S.members.push(...added);
+      draw();
+      for(const member of added) {
+        await loadPhotos(member.itemId);
+        if (current!==S || !$('#pt_dlg').open)return;
+        if (!S.members.includes(member))continue;
+        const info=S.photosOf[member.itemId];
+        if (info?.photos?.length && !member.photos.length) member.photos.push(info.dir + '/' + info.photos[0]);
+      }
+      drawMembers();
+      S.frame?.edit();
+      return;
+    }
+    if (d.ptRm !== undefined) {
+      S.members.splice(+d.ptRm, 1);
+      drawMembers();
+      $('#pt_groups').innerHTML=groupControl();
+      $('#pt_pick').innerHTML=pickList();
+      return;
+    }
     if (d.ptMv !== undefined) { const i = +d.ptMv, k = i + +d.d; [S.members[i], S.members[k]] = [S.members[k], S.members[i]]; drawMembers(); return; }
     if (d.ptPhoto !== undefined) { const m = S.members[+d.ptPhoto], rel = t.value; if (t.checked) { if (m.photos.length >= 4) { t.checked = false; return; } m.photos.push(rel); } else m.photos = m.photos.filter(p => p !== rel); drawMembers(); return; }
     if (d.ptPrev !== undefined) return preview();
@@ -144,9 +201,28 @@
     if (d.ptDs !== undefined) { const ta = $$('#pt_dlg [data-pt-cap]')[0]; if (ta) { ta.value += (ta.value && !ta.value.endsWith('\n') ? '\n' : '') + '{ds}'; ta.focus(); } return; }
     if (d.ptOn) { await api('/api/post/job/active', 'POST', { id: +d.ptOn, on: d.v === '1' }); await loadPost(); list(); return; }
     if (d.ptDel) { if (!confirm(t.dataset.confirm)) return; await api('/api/post/job/del', 'POST', { id: +d.ptDel }); await loadPost(); list(); return; }
-    if (d.ptRebuild) { if (!confirm('Bỏ món đã bán khỏi bài tổng, đánh số lại, ghép ảnh lại rồi bật đăng lại?')) return; try { const r = await api('/api/post/job/rebuild', 'POST', { id: +d.ptRebuild }); flash(`Đã ghép lại, còn ${r.left} món`); } catch (e) { flash(e.message); } await loadPost(); list(); }
+    if (d.ptRebuild) {
+      const job=jobsTong().find(j=>j.id===+d.ptRebuild);
+      if(!job)return;
+      const sold=job.blockedMembers.filter(m=>m.sold);
+      const names=sold.map(m=>'#'+m.n+' '+m.name).join(', ');
+      if(!confirm('Bỏ '+names+' khỏi bài tổng, đánh số lại, ghép ảnh lại rồi bật đăng lại?')) return;
+      try {
+        const r=await api('/api/post/job/rebuild','POST',{id:job.id,sold:sold.map(m=>m.itemId)});
+        flash(`Đã ghép lại, còn ${r.left} món`);
+      } catch (e) { flash(e.message); }
+      await loadPost();
+      list();
+    }
   });
   document.addEventListener('input', ev => { if (ev.target.id === 'pt_find' && S) { S.find = ev.target.value; $('#pt_pick').innerHTML = pickList(); } });
+  document.addEventListener('change', ev => {
+    if (ev.target.id==='pt_group' && S) {
+      S.group=ev.target.value;
+      $('#pt_groups').innerHTML=groupControl();
+      $('#pt_pick').innerHTML=pickList();
+    }
+  });
 
   window.ptLoad = () => list();
   window.ptEdit = open;

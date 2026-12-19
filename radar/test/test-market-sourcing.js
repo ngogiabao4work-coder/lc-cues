@@ -111,11 +111,24 @@ test('Chặn Dealer, danh sách đen, người tự mua bán, bài trùng. Dấu
   assert.equal(next.run('hunt',{seen:true},now+8*DAY).total,0);
 });
 
+test('Mẫu nhập tay giữ đúng phiên bản, loại, thiếu ngân sách và ngày hết hạn',t=>{
+  const {post,run}=fixture(t);
+  post('v2','Bán ngọn Mezz EC9 Gen 2 6tr');
+  post('v1','Bán ngọn Mezz EC9 Gen 1 5tr');
+  post('other','Bán chuôi Mezz EC9 Gen 2 6tr');
+  run('save',{name:'Khách mẫu',brand:'Mezz',model:'EC9 Gen 2',type:'Ngọn'});
+  const result=run('hunt');
+  assert.equal(result.total,1);
+  assert.match(result.rows[0].url,/v2$/);
+  assert.equal(result.rows[0].customers[0].gap,null);
+  assert.equal(run('hunt',{},now+90*DAY).total,0);
+});
+
 test('Giá rõ có đơn vị. Loại giá khoảng, giá cọc, bộ, nhiều mức, số hiệu và giá ẩn',()=>{
   for(const [text,expected] of [['8tr',8e6],['8m5',8.5e6],['8,5 triệu',8.5e6],['8.400.000đ',8.4e6],['850k',850000]]) {
     assert.equal(asking({text:'Bán Mezz EC9 98% '+text}).price,expected,text);
   }
-  for(const text of ['8mx','8x triệu','8trxx','7–8 triệu','giá 8tr còn 6tr','cọc 1tr','combo 4tr','8 triệu rưỡi','liên hệ','Peri PS05 cũ','giá inbox']) {
+  for(const text of ['8mx','8x triệu','8trxx','7–8 triệu','giá 8tr còn 6tr','cọc 1tr','combo 4tr','8 triệu rưỡi','liên hệ','Peri PS05 cũ','giá inbox','giá gốc 8tr, bán giá ib']) {
     const p=C.extractPrice(text);
     assert.equal(asking({text,price:p.value,priceRaw:p.raw}).price,null,text);
   }
@@ -217,7 +230,7 @@ test('Vốn theo hãng, mẫu và tầm giá. Bán trong ngày là 0 ngày, thi�
 });
 
 test('Luồng riêng cập nhật cả khi chỉ bài bán thay đổi, không ghi vào bảng nguồn',async t=>{
-  const {db,x,post}=fixture(t,path.join(dir,'worker.db'));
+  const {db,x,post,sale}=fixture(t,path.join(dir,'worker.db'));
   post('buy','Tìm Mezz EC9 10tr',{intent:'MUA'});
   const service=customerNeeds(db,dir);
   try {
@@ -228,6 +241,16 @@ test('Luồng riêng cập nhật cả khi chỉ bài bán thay đổi, không g
     x.exec("UPDATE posts SET sold=1 WHERE id='a'");
     assert.equal((await service.run('offers')).total,0);
     assert.equal(x.prepare('SELECT COUNT(*) n FROM sales_order').get().n,0);
+    sale(1);
+    assert.equal((await service.run('capital')).rows[0].days,10);
+    x.exec("UPDATE item_entry SET entered='2025-10-19'");
+    assert.equal((await service.run('capital')).rows[0].days,1);
+    x.exec('BEGIN');
+    x.exec('UPDATE sales_order SET cancelledAt=1');
+    x.exec('ROLLBACK');
+    assert.equal((await service.run('valuation')).rows[0].transactions,1);
+    x.exec('UPDATE sales_order SET cancelledAt=1');
+    assert.equal((await service.run('valuation')).rows[0].transactions,0);
     assert.equal(x.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='hunt_seen'").get().n,0);
   } finally {await service.close();}
 });

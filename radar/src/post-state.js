@@ -31,6 +31,15 @@ function readPostState(poster, newBuyerCount, revision) {
         entries.set(j.id, cached);
       }
       const manualIssue = st.stockIssue(j, true);
+      if (j.kind === 'tong' && manualIssue) {
+        const blocked = st.soldMembers(j);
+        if (blocked.length) j.blockedMembers = blocked.map(m => {
+          const item = st.memberInfo(m);
+          const reason = st.itemStockIssue(m.itemId);
+          const sold = item.status === 'Đã bán' || /đã bán|đã chốt/i.test(reason);
+          return {n:m.n,itemId:m.itemId,name:item.name,reason:sold?'Đã bán':reason,sold};
+        });
+      }
       return { ...j, priceWarnings: cached.warnings, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
         manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
         caps: cached.caps,

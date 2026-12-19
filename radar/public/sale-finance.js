@@ -23,8 +23,12 @@
   }
   function paint(box,order) {
     const p = order.payment;
-    const identity = [order.id,p.revision,order.canCancel,order.notionState,order.cancelledAt].join('/');
+    const identity = [order.id,p.revision,order.canCancel,order.notionState,order.cancelledAt,p.trade?.status].join('/');
     if (box.firstElementChild && box.dataset.key===identity) return;
+    const previous = box.querySelector('.sf-bill');
+    const receipt = el('receipt');
+    const samePayment = box.dataset.payment===order.id+'/'+p.revision;
+    box.dataset.payment=order.id+'/'+p.revision;
     box.dataset.key=identity;
     const undo = order.notionState.startsWith('undo_');
     const cancelled = !!order.cancelledAt;
@@ -47,7 +51,13 @@
         </div><div id="sf_receipt"></div>`;
     } else if (['undo_queued','undo_blocked'].includes(order.notionState)) controls=btn('retry','Thử lại hoàn đơn');
     box.innerHTML=`<b>${esc(info.join(' · '))}</b><p>${esc(summary.filter(Boolean).join(' · '))}</p>${trade}${controls}`;
+    const next=box.querySelector('.sf-bill');
+    if (next && previous) {
+      next.replaceWith(previous);
+      if (samePayment && receipt) el('receipt').replaceWith(receipt);
+    }
   }
+  document.getElementById('sr_finance').addEventListener('change',()=>el('receipt')?.replaceChildren());
 
   async function change(action,p) {
     const payload = {ref:p.ref,revision:p.revision,action};
@@ -86,7 +96,9 @@
       payload.template=box.querySelector('[name=template]').value;
       payload.hidePrice=box.querySelector('[name=hidePrice]').checked;
       const bill=await api('/api/sales/invoice','POST',payload,true);
-      target.innerHTML=`<img alt="Hóa đơn đơn ${order.id}" src="${bill.image}">
+      if (payload.template!==box.querySelector('[name=template]').value ||
+          payload.hidePrice!==box.querySelector('[name=hidePrice]').checked) return false;
+      target.innerHTML=`<img alt="Hóa đơn #${order.id}" src="${bill.image}">
         <div class="row"><a class="btn" download="LC-${order.id}.png" href="${bill.image}">Tải PNG</a>
         ${btn('copy','Chép ảnh')}</div><p>${esc(bill.message)}</p><small>${esc(bill.note)}</small>`;
       target.scrollIntoView({block:'nearest'});

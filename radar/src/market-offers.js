@@ -15,6 +15,10 @@ function product({brand,model,ptype,text},dict) {
   brand=clean(brand||found.brand);
   const source=fold(text);
   model=clean(modelName(model||found.model,source));
+  // Ô Model nhập tay có thể đã bao gồm "Gen 2" hoặc "V2".
+  const suffixVersion=fold(model).match(/\s+(?:gen(?:eration)?|v(?:er(?:sion)?)?|doi|the he|phien ban|ban)\s*[-.:]?\s*(?:\d{1,4}(?:\.\d+)?[a-z]?|ii|iii|iv)$/);
+  const variantText=suffixVersion?fold(model):source;
+  if(suffixVersion)model=model.slice(0,-suffixVersion[0].length).trim();
   // Cây sản phẩm gom một số mã con vào chung một dòng, ví dụ EC9P → EC9.
   if(model && /\d/.test(model)) {
     const base=code(model);
@@ -22,11 +26,12 @@ function product({brand,model,ptype,text},dict) {
     if(suffix)model+=suffix[1].toUpperCase();
   }
   const type=clean(ptype||found.type);
-  const sku=brand && model ? code(brand)+'/'+code(model) : '';
+  const brandCode=code(brand),modelCode=code(model);
+  const sku=brandCode && modelCode ? brandCode+'/'+modelCode : '';
   const variants=new Set();
-  for(const [,label,n] of source.matchAll(version)) {
+  for(const [,label,n] of variantText.matchAll(version)) {
     // "Bán 8 triệu" và "cần bán 1 cây" không phải phiên bản.
-    if(label==='ban' && !new RegExp('bản\\s*[-.:]?\\s*'+n+'\\b','i').test(text))continue;
+    if(label==='ban' && !suffixVersion && !new RegExp('bản\\s*[-.:]?\\s*'+n+'\\b','i').test(text))continue;
     const prefix=label.startsWith('v')?'V':label==='doi'?'Đời ':label.includes('ban')?'Bản ':'Gen ';
     variants.add(prefix+n.toUpperCase());
   }
@@ -42,13 +47,16 @@ function compatible(need,item) {
   return code(need.type)===code(item.type);
 }
 
-function conditionOf(text) {
+function conditionOf(raw) {
+  const text=fold(raw);
   if(/\b(?:nut|cong|me|vo|sua chua|da sua|loi|tray nang|xuoc nang)\b/.test(text))return '';
   const percents=new Set([...text.matchAll(/\b(100|[5-9]\d)\s*%/g)].map(m=>m[1]));
   if(percents.size>1 || /\d\s*[-–]\s*\d+\s*%/.test(text))return '';
   if(percents.size)return [...percents][0]+'%';
   if(/\b(?:likenew|like new|nhu moi|luot)\b/.test(text))return 'Lướt';
   if(/\b(?:moi nguyen|moi tinh|nguyen seal|brand new|new|chua su dung)\b/.test(text))return '100%';
+  if(/(?:^|\s)mới(?:$|\s*(?:giá|[,.;:]))/iu.test(raw))return 'Mới';
+  if(/(?:^|\s)cũ(?:$|\s|[,.;:])/iu.test(raw))return 'Đã dùng';
   if(/\b(?:da qua su dung|da su dung|hang cu|used)\b/.test(text))return 'Đã dùng';
   return '';
 }
@@ -62,6 +70,7 @@ function asking(p) {
   const uncertain={price:null,problem:'Giá mơ hồ, xem lại bài'};
   if(/\b(?:combo|tron bo|ca bo|nhieu cay|[2-9]\s*cay|tra gop|bu them|doi bu|coc)\b/.test(text))
     return {price:null,problem:'Có thể là giá bộ, đổi bù hoặc tiền cọc'};
+  if(/\b(?:gia goc|gia niem yet|mua moi|mua luc|mua gia|gia\s*:?\s*(?:ib|inbox|lien he))\b/.test(text))return uncertain;
   if(/\d\s*(?:(?:m|tr|trieu|cu)\s*)?x+|\bx+\d*(?:m|tr|k)\b|\b(?:tam|khoang|hon|duoi|tren|tu)\s*[:~]?\s*\d|(?:m|tr|trieu|cu)\s*(?:may|ruoi|hon|nho|trung|lon)\b|\d\s*(?:[-–—~]|den|toi)\s*\d+(?:[.,]\d+)?\s*(?:m|trieu|tr|k|cu)\b/.test(text))
     return uncertain;
   const tokens=[...raw.matchAll(amount)];
@@ -78,7 +87,7 @@ function asking(p) {
   } else {
     price=priceVnd(plain);
   }
-  if(!price || price<50000 || (p.price && price!==p.price && p.priceRaw))
+  if(!price || price<50000 || (p.price && price!==p.price))
     return {price:null,problem:price || p.price ? uncertain.problem : 'Chưa ghi giá'};
   return {price,problem:''};
 }
@@ -109,7 +118,7 @@ function readOffers(x,dict,blocked,{days,region,ptype},now) {
     const token=hash(seller && caption ? JSON.stringify([seller,item.key,caption]) : 'post:'+p.id);
     if(tokens.has(token))continue;
     tokens.add(token);
-    const condition=conditionOf(fold(p.text));
+    const condition=conditionOf(p.text);
     rows.push({item,token,seller,condition,at:p.at,url,contacted:p.status==='xong',
       author:clean(p.author)||'Ẩn danh',excerpt:clean(p.text,210),...asking(p)});
   }
@@ -138,7 +147,7 @@ function comparisons(offers) {
     const group=indexes.get(row.item.key+'/'+row.condition);
     const own=group?.index.get(row.seller||row.token);
     const count=(group?.sorted.length||0)-Number(own!==undefined);
-    const at=i=>group.sorted[i>=own?i+1:i].price;
+    const at=i=>group.sorted[own!==undefined && i>=own?i+1:i].price;
     const median=count?Math.round((at(Math.floor((count-1)/2))+at(Math.floor(count/2)))/2):null;
     const warning=row.problem || (!row.item.sku?'Thiếu hãng hoặc mẫu':!row.condition?'Chưa rõ tình trạng hoặc có dấu hiệu hư hỏng':
       !row.url?'Thiếu liên kết bài gốc':count<3?'Chưa đủ 3 bài đối chiếu':'');
@@ -152,8 +161,11 @@ function offerView({item,token,author,excerpt,url,at,price,problem,condition}) {
   return {brand,model,type,variant,token,author,excerpt,url,at,price,problem,condition};
 }
 function compareView({row,warning,count,median,discount,low,group,own}) {
-  const sources=(group?.sorted||[]).slice(0,5).filter((r,i)=>i!==own).slice(0,4)
-    .map(r=>({price:r.price,url:r.url}));
+  const sources=[];
+  for(let i=Math.max(0,Math.floor((count-4)/2));i<count && sources.length<4;i++) {
+    const {price,url}=group.sorted[own!==undefined && i>=own?i+1:i];
+    sources.push({price,url});
+  }
   return {...offerView(row),warning,count,median,discount,low,sources};
 }
 module.exports={product,compatible,asking,readOffers,comparisons,offerView,compareView};

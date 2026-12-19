@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.4 – Trang so sánh, nguồn đơn và nội dung đăng
+
+Quản trị web → Sản phẩm để tạo trang so sánh, có hiệu lực ở lần xuất bản tiếp theo. Hiệu quả → Từ bài đăng đến đơn chốt để gắn nguồn và nhập số liệu web. Random caption và Bài tổng có gợi ý để chọn trước khi đăng.
+
 ## v5.23.3 – Đơn hàng, COD, đổi bù và vốn
 
 Ghi bán với nguồn khách, cọc, giao hàng, phí và cây đổi bù. Xem trạng thái thu tiền, chi phí và nợ ký gửi. Trong Giá, chọn Xem vốn và lãi để tính theo số vừa nhập. Khi rời bảng, Radar tự che lại.

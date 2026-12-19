@@ -6,6 +6,7 @@ const { inventoryRows } = require('./drive-scan');
 const { drivePhotoFile } = require('../drive');
 const { connection } = require('./notion');
 const { build } = require('./build');
+const { comparisons } = require('./comparisons');
 const { deploy, scheduler } = require('./deploy');
 const { invoice, orderInvoice } = require('./invoice');
 const { missing } = require('./validate');
@@ -16,6 +17,7 @@ const mime = {'.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; 
 
 function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, findEncoder = ffmpegPath}) {
   const settings = new Settings(db);
+  const links = comparisons(settings);
   const prices = require('../item-prices').createPrices({db,inventory,settings,request});
   inventory.migratePrices = prices.migrateOverrides;
   const thumbnail = require('./thumbnails').thumbnails();
@@ -49,9 +51,12 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       const config = settings.config(), {rows:list} = await rows();
       if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Đăng bài → Giá để kiểm tra.');
       const amounts = db.db.prepare('SELECT cost, price FROM items').all();
+      const privateNumbers = amounts.flatMap(r => [r.cost,r.price]);
+      if (db.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kg_item'").get()) {
+        for (const r of db.db.prepare('SELECT DISTINCT due FROM kg_item WHERE due>0').iterate()) privateNumbers.push(r.due);
+      }
       const publishedInput = auto && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
-      const output = await build({dataDir, config, rows:list, publishedInput,
-        privateNumbers:amounts.flatMap(r => [r.cost,r.price])});
+      const output = await build({dataDir, config, rows:list, publishedInput, comparisons:links.read(), privateNumbers});
       if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());
@@ -63,6 +68,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
         if (message === 'Đã đăng lên lccues.com') duration = ' · ' + ((Date.now()-start)/1000).toFixed(1) + ' giây';
         if (publish) published = {input:output.input, hash:output.hash};
       }
+      if (publish) links.published();
       const { count,sold,skipped } = output;
       if (output.videoBytes) message += ' · ' + (output.videoBytes/1e6).toFixed(1) + ' MB video';
       if (output.omittedVideos.length) message += ' · Bỏ video vượt 150 MB của mã ' + output.omittedVideos.join(', ');
@@ -117,10 +123,12 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
         config.hasQr = !!config.qr;
         delete config.qr;
       }
-      return { ...state, config, published:settings.get('published',null), log:settings.get('log',[]),
+      return { ...state, config, comparisons:links.read(), published:settings.get('published',null), log:settings.get('log',[]),
         connected:!!inventory.writableScope() && !inventory.notions.error, busy };
     },
     'POST /api/web/refresh': exclusive(async () => { await refresh(); return {ok:true}; }),
+    'POST /api/web/compare': exclusive(async b => links.create(b.ids, (await rows()).rows)),
+    'POST /api/web/compare/revoke': exclusive(b => links.revoke(b.token)),
     'POST /api/web/config': exclusive(b => {
       const saved = settings.save(b);
       if (b.compact === true) {
@@ -196,7 +204,8 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       file = await drivePhotoFile(settings.config().driveRoot,u.searchParams.get('dir') || '',u.searchParams.get('f') || '');
     } else {
       const relative = u.pathname.slice('/web-preview/'.length) || 'index.html';
-      if (!/^(index\.html|sitemap\.xml|robots\.txt|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css)|p\/K?\d+\/(?:index\.html)?)$/.test(relative)) return fail();
+      if (!/^(index\.html|sitemap\.xml|robots\.txt|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css)|(?:p\/K?\d+|so-sanh\/[a-f0-9]{32})\/(?:index\.html)?)$/.test(relative)) return fail();
+      if (relative.startsWith('so-sanh/') && !links.read().some(l => !l.revoked && l.token === relative.split('/')[1])) return fail();
       const root = await fs.realpath(path.join(dataDir,'web-dist')).catch(() => '');
       if (!root) return fail();
       file = await fs.realpath(path.join(root,relative, relative.endsWith('/') ? 'index.html' : '')).catch(() => '');

@@ -18,6 +18,7 @@ window.webPanel = (() => {
   const thumb = (r,n) => n ? `<img loading="lazy" class="wthumb" src="${safe(photo(r,n))}" alt="">` : '<span class="wthumb">—</span>';
   const list = () => state.rows.filter(r=>!r.sold);
   const control = name => q('[name="'+name+'"]');
+  const selected = new Set();
   const render = () => {
     root.innerHTML = `<div class="wtabs" role="group" aria-label="Quản lý web">${tabs.map(([i,t])=>btn('tab',t,`data-index="${i}" aria-pressed="${i===page}"`)).join('')}</div>
       ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${btn('drive','Mở Từ Drive')}</div>`:''}
@@ -47,18 +48,43 @@ window.webPanel = (() => {
   }
   function stock() {
     const rows = list(), missing = rows.filter(r=>r.missing.length).length;
+    const available = new Map(rows.filter(r=>!r.prefs.hidden && r.code && r.photos.length).map(r=>[r.id,r.code]));
+    for (const id of selected) if (!available.has(id)) selected.delete(id);
+    const links = (state.comparisons || []).map(link=>{
+      const codes = link.items.map(i=>'#'+safe(i.code)+(available.get(i.id)===i.code?'':' (ẩn)')).join(' · ');
+      const status = link.revoked?'Chờ thu hồi':link.published?'Đã đăng':'Chờ xuất bản';
+      const attr = 'data-token="'+safe(link.token)+'"';
+      return `<div class="wbar wdir"><div><b>${codes}</b><small>${status} · Tạo lúc ${stamp(link.createdAt)}</small></div>
+        ${link.revoked?'':`<div class="wa">${btn('viewCompare','Xem trước',attr)}
+        ${btn('copyCompare','Chép link so sánh',attr+(link.published?'':' disabled'))}
+        ${btn('revokeCompare','Thu hồi',attr)}</div>`}</div>`;
+    }).join('');
     return `<div class="card wstock">
       <div class="wbar"><div><h2>${rows.length} cây còn hàng</h2><span class="mut">${rows.filter(r=>r.code && !r.prefs.hidden && r.photos.length).length} có ảnh và đang bật · ${missing} thiếu thông tin</span></div>
       <div class="wa">${btn('reload','Quét lại') }${btn('refresh','Đồng bộ Notion')}</div></div>
       <div class="wa wfilter"><input type="search" name="search" aria-label="Tìm trong Kho" placeholder="Tìm mã, tên, hãng" value="${safe(search)}">
       ${check('missing','Chỉ cây thiếu',onlyMissing)} <span class="${state.connected?'up':'mut'}">${state.connected?'Đã nối Kho':'Chưa đồng bộ Kho'}</span></div>
+      <div class="wa">${btn('compare','Tạo link so sánh','id="wCompare"')}
+        <span id="wSelection" class="mut" role="status"></span></div>
+      <details id="wLinks" class="wdir" ${state.comparisons?.some(l=>l.revoked || !l.published)?'open':''}>
+        <summary>Link gửi khách (${state.comparisons?.length || 0})</summary>
+        <p class="mut">Chọn 2–8 cây đang bật. Ai có link đều xem được. Tạo link, ẩn cây đã bán và thu hồi có hiệu lực sau lần xuất bản thành công tiếp theo.</p>
+        ${links}${btn('jump','Mở Xuất bản','data-index="4"')}</details>
       <div class="wscroll"><table><thead><tr><th>Cây</th><th>Loại</th><th class="num">Giá Kho</th><th class="num">Giá web</th><th>Thiếu</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody></tbody></table></div></div>`;
   }
+  function selection() {
+    q('#wCompare').disabled = selected.size < 2 || selected.size > 8;
+    q('#wSelection').textContent = selected.size
+      ? list().filter(r=>selected.has(r.id)).map(r=>'#'+r.code).join(' · ')
+      : 'Chọn 2–8 cây để gửi khách';
+  }
   function table() {
+    selection();
     const matches = list().filter(r=>(!onlyMissing || r.missing.length) && strip([r.code,r.name,r.specs.brand].join(' ')).toLowerCase().includes(strip(search).toLowerCase()));
     q('tbody').innerHTML = matches.map(r=>{
       const visible = !r.prefs.hidden && r.code && r.photos.length;
-      return `<tr data-id="${safe(r.id)}"><td><div class="wname">${thumb(r,r.photos[0])}<div><b>${safe(r.name)}</b><small>#${safe(r.code||'—')} · ${r.photos.length} ảnh</small></div></div></td>
+      return `<tr data-id="${safe(r.id)}"><td><div class="wname"><input type="checkbox" name="compare" aria-label="So sánh #${safe(r.code)}" ${selected.has(r.id)?'checked':''} ${visible?'':'disabled'}>
+        ${thumb(r,r.photos[0])}<div><b>${safe(r.name)}</b><small>#${safe(r.code||'—')} · ${r.photos.length} ảnh</small></div></div></td>
         <td>${safe(r.specs.type||'—')}</td><td class="num">${money(r.price)}</td><td class="num"><b>${money(r.displayPrice)}</b>${r.priceWeb?'<small>Đặt riêng</small>':''}</td>
         <td class="wlack">${r.missing.length?safe(r.missing.join(', ')):'<span class="mut">—</span>'}</td>
         <td><button class="wshow" data-web="toggle" aria-pressed="${!r.prefs.hidden}" title="Bật hoặc ẩn cây này">${r.prefs.hidden?'Đã ẩn':visible?'Đang bật':'Chờ ảnh / mã'}</button></td>
@@ -211,7 +237,7 @@ window.webPanel = (() => {
       ${area('description','Mô tả tìm kiếm và chia sẻ',s.seo.description)}
       <small>Tối đa 200 ký tự. Mỗi cây có link và ảnh chia sẻ riêng.</small>
       <h3>Google Analytics 4</h3>${field('analyticsId','Mã đo lường',c.analyticsId,'text','maxlength="26" placeholder="G-XXXXXXXXXX" autocomplete="off"')}
-      ${check('analyticsOn','Bật đo lượt xem trên website thật',c.analyticsOn)}
+      ${check('analyticsOn','Đo lượt xem và bấm liên hệ trên website thật',c.analyticsOn)}
       <p class="mut">Chỉ nhập mã G-… của luồng web. Bản xem trước trên máy không gửi dữ liệu.</p>
       <a href="https://analytics.google.com/" target="_blank" rel="noopener">Mở báo cáo Google Analytics ↗</a>`,stats());
   }
@@ -394,6 +420,31 @@ window.webPanel = (() => {
       flash(out.added.length?'Đã thêm '+out.added.length+' cột':'Đã đủ cột');
     }
     if (key==='refresh') await post('refresh');
+    if (key==='copyCompare') {
+      await navigator.clipboard.writeText('https://lccues.com/so-sanh/'+b.dataset.token+'/');
+      return flash('Đã chép link so sánh');
+    }
+    if (key==='viewCompare') {
+      await post('build');
+      const a=document.createElement('a');
+      a.href='/web-preview/so-sanh/'+b.dataset.token+'/';
+      a.textContent='Mở trang vừa dựng';
+      a.target='_blank';
+      a.rel='noopener';
+      b.replaceWith(a);
+      return a.focus();
+    }
+    if (key==='compare' || key==='revokeCompare') {
+      if (dirty) throw Error('Lưu hoặc hủy nội dung đang sửa trước.');
+      if (key==='compare') {
+        await post('compare',{ids:[...selected]});
+        selected.clear();
+      } else {
+        if (!confirm('Thu hồi link này trong lần xuất bản tiếp theo?')) return;
+        await post('compare/revoke',{token:b.dataset.token});
+      }
+      flash('Đã lưu. Thay đổi có hiệu lực sau lần xuất bản thành công tiếp theo.');
+    }
     if (key==='toggle') await post('item',{id:r.id,prefs:{hidden:!r.prefs.hidden}});
     if (key==='create') {
       const f=state.orphan[index];
@@ -427,6 +478,16 @@ window.webPanel = (() => {
   });
   root.addEventListener('change',e=>{
     const el=e.target;
+    if (el.name==='compare') {
+      const id=el.closest('tr').dataset.id;
+      if (el.checked && selected.size>=8) {
+        el.checked=false;
+        return flash('Mỗi link so sánh tối đa 8 cây.');
+      }
+      if (el.checked) selected.add(id);
+      else selected.delete(id);
+      selection();
+    }
     if (el.name==='missing') { onlyMissing=el.checked; table(); }
     if (el.name==='skip') {
       const n=draft.names[Number(el.closest('.wpic').dataset.index)];

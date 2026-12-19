@@ -53,6 +53,21 @@ function customerNeeds(db,dataDir) {
         BEGIN INSERT INTO needs_dirty VALUES(${k}) ON CONFLICT DO NOTHING; END;`);
     }
   }
+  // Chỉ các cột dùng trong báo cáo mới làm mất bộ nhớ đệm. Ghi thống kê
+  // tài khoản hoặc nhật ký lúc quét không buộc đọc lại hàng nghìn bài.
+  for(const [table,columns] of Object.entries({
+    posts:'intent,own,dupOf,status,sold,text,price,priceRaw,author,authorId,anon,akey,link,brand,model,ptype,region,postedApprox,capturedAt',
+    sales_order:'itemId,itemName,amount,at,cancelledAt,notionState',item_sold_local:'itemId,orderId,saleDate,price',
+    items:'name,stt,status,cost,soldPrice,saleDate',item_entry:'ref,entered'
+  })) {
+    for(const event of ['INSERT','DELETE','UPDATE']) {
+      const check=event==='UPDATE'?"OLD.intent='BAN' OR NEW.intent='BAN'":event==='DELETE'?"OLD.intent='BAN'":"NEW.intent='BAN'";
+      const offers=table==='posts';
+      sql.exec(`CREATE TEMP TRIGGER market_${table}_${event} AFTER ${event}${event==='UPDATE'?' OF '+columns:''}
+        ON ${table}${offers?' WHEN '+check:''}
+        BEGIN INSERT INTO needs_dirty VALUES('${offers?'offers':'sales'}') ON CONFLICT DO NOTHING; END;`);
+    }
+  }
   const read=sql.prepare('SELECT k FROM needs_dirty LIMIT 501'),clear=sql.prepare('DELETE FROM needs_dirty');
   const failure=()=>Object.assign(Error('Chưa kết nối được mục Đã ghi nhớ. Thử lại sau.'),{http:503});
   function fail(w) {

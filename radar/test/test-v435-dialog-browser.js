@@ -243,6 +243,8 @@ test('ghi bán Zalo, xuất hóa đơn từ đơn đã bán, đối chiếu COD 
   await action('invoice');
   await sale.locator('#sf_receipt img').waitFor({timeout:25000});
   assert.match(await sale.locator('#sf_receipt').innerText(),/3\.100\.000 đ thu COD/);
+  await sale.locator('[name=hidePrice]').check();
+  assert.equal(await sale.locator('#sf_receipt img').count(),0);
   await action('ship');
   await action('deliver');
   await sale.locator('#sr_finance b').getByText(/Đã giao/).waitFor();

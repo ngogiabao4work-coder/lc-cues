@@ -178,6 +178,7 @@ class Needs {
 
   sync(changes=[],now=Date.now()) {
     if(this.market && now-this.market.at>=60000)this.market=null;
+    this.market?.invalidate(changes);
     const full=!this.started||changes.includes('*');
     const changedStock=full||changes.includes('stock');
     if(!changes.length && this.started && now<this.nextExpiry)return;

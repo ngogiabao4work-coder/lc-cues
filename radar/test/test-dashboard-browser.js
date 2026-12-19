@@ -55,7 +55,8 @@ async function open(t,width=1280) {
   page.setDefaultTimeout(6000);
   await page.route('**/*',r=>{
     const req=r.request(), url=new URL(req.url());
-    const preview=req.method()==='POST' && ['/api/post/groups','/api/post/fb-preview','/api/post/entry-date'].includes(url.pathname);
+    const preview=req.method()==='POST' && ['/api/post/groups','/api/post/fb-preview','/api/post/entry-date',
+      '/api/post/order-source','/api/post/web-day'].includes(url.pathname);
     return url.origin===base && (req.method()==='GET' || preview) ? r.continue() : r.abort();
   });
   await page.addInitScript(()=>localStorage.setItem('lcr_tab','post'));
@@ -180,4 +181,26 @@ test('từ Kho vào Hiệu quả, xem các bảng so sánh và lọc tại chỗ
   await p.locator('#ie_focus').selectOption('wait');
   assert.equal(n,2);
   assert.equal(await p.locator('#ie_list button').count(),1);
+});
+
+test('Nguồn đơn · xác nhận một đơn từ web, nhập lượt xem độc lập, giữ bộ lọc',async t=>{
+  const p=await open(t,390);
+  await p.goto(base+'/#post/insights');
+  await p.locator('#ie_find').fill('co mau 10');
+  await p.locator('#ie_outcomes').click();
+  await p.locator('#ie_sources summary').click();
+  await p.locator('[data-order="1"]').click();
+  await p.locator('#ie_orders select').selectOption('web');
+  await p.locator('#ie_orders form button').click();
+  await p.locator('#ie_content').getByText(/1 từ web/).waitFor();
+  await p.locator('#ie_web summary').click();
+  await p.locator('#ie_traffic [name=views]').fill('15');
+  await p.locator('#ie_traffic [name=contacts]').fill('3');
+  await p.locator('#ie_traffic button').click();
+  await p.locator('#ie_detail').getByText('15 · 1 ngày').waitFor();
+  await p.locator('#ie_detail').getByText('3 · 1 ngày').waitFor();
+  assert.equal(await p.locator('#ie_content img[src=x]').count(),0);
+  assert.ok(await p.locator('#ie_detail').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await p.locator('#ie_close').click();
+  assert.equal(await p.locator('#ie_find').inputValue(),'co mau 10');
 });

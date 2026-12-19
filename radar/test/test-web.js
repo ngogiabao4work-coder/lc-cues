@@ -218,6 +218,82 @@ test('API xem trước chỉ phục vụ file web, không đọc file khác tron
   await assert.rejects(async()=>routes['POST /api/web/deploy']({}),/xác nhận/);
 });
 
+test('Link so sánh chỉ gồm ảnh, thông số và giá công khai, kiểm tra lại cây lúc dựng', async t => {
+  const env = await fixture(t);
+  const {insert, db, dataDir, settings} = env;
+  await insert(2,'Kho/1. Chuôi/002 PRIVATE_FOLDER');
+  await insert(3,'Kho/1. Chuôi/003 Cây khác');
+  const sql = db.db;
+  sql.exec("CREATE TABLE sales_order(itemId,cancelledAt); UPDATE items SET priceWeb=3980000 WHERE stt=2");
+  sql.prepare("UPDATE items SET webSpec=?, name=? WHERE stt=1").run(
+    JSON.stringify({...specs, customerName:'PRIVATE_NAME', ownerPayment:2923456, note:'PRIVATE_NOTE'}), 'Cây <script>alert(1)</script>');
+  const {routes,serve} = createWeb(env);
+  const create = routes['POST /api/web/compare'];
+  const preview = routes['POST /api/web/build'];
+  await assert.rejects(create({ids:[id,id]}),/khác nhau/);
+  settings.set('item:2',{hidden:true});
+  await assert.rejects(create({ids:[id,'2']}),/đang ẩn/);
+  settings.set('item:2',{});
+  const {token} = await create({ids:[id,'2'],customer:'PRIVATE_INPUT'});
+  assert.match(token,/^[a-f0-9]{32}$/);
+  await preview();
+  const url = new URL('http://localhost/web-preview/so-sanh/'+token+'/');
+  const get = () => serve(url,null,(_,status,body)=>status===200 ? body.toString() : status);
+  const html = await get();
+  assert.match(html,/3\.550\.000 đ/);
+  assert.match(html,/3\.980\.000 đ/);
+  assert.match(html,/Radial/);
+  assert.match(html,/noindex/);
+  assert.match(html,/&lt;script&gt;/);
+  assert.doesNotMatch(html,/<script>|Cây mẫu 3/);
+  sql.exec("CREATE TABLE kg_item(due); INSERT INTO kg_item VALUES(2923456); UPDATE items SET name='Thông tin 2.923.456' WHERE stt=2");
+  await assert.rejects(preview(),/nội bộ/);
+  assert.equal(await get(),html);
+  sql.exec("UPDATE items SET name='Cây mẫu 2' WHERE stt=2");
+  const dist = path.join(dataDir,'web-dist');
+  for (const file of await fs.readdir(dist,{recursive:true})) {
+    if (!/\.(html|json|webp|jpg|png|xml|txt)$/.test(file)) continue;
+    const body = (await fs.readFile(path.join(dist,file))).toString();
+    assert.doesNotMatch(file + body,/PRIVATE_|2345678|3400000|2923456|customerName|ownerPayment/);
+    assert.ok(!body.includes(id) && !body.includes(token));
+  }
+  sql.exec("INSERT INTO sales_order VALUES('2',0)");
+  await preview();
+  assert.doesNotMatch(await get(),/Cây mẫu 2|3\.980\.000/);
+  sql.exec("UPDATE sales_order SET cancelledAt=1; UPDATE items SET status='Đã bán' WHERE stt=1; UPDATE items SET id='new' WHERE stt=2");
+  await preview();
+  assert.match(await get(),/ngừng bán/);
+  assert.doesNotMatch(await get(),/3\.550\.000|3\.980\.000/);
+});
+
+test('Link được xuất và thu hồi theo bản đăng thành công, kể cả khi chỉ đổi link', async t => {
+  const env = await fixture(t);
+  await env.insert(2,'Kho/1. Chuôi/002 Cây mẫu');
+  let fail = false, uploads = 0;
+  const {routes} = createWeb({...env,run:async()=>{
+    if (fail) throw Error('fixture');
+    uploads++;
+    return {stdout:'{"success":true}'};
+  }});
+  const publish = () => routes['POST /api/web/deploy']({confirm:true});
+  const links = () => env.settings.get('comparisons');
+  await publish();
+  const {token} = await routes['POST /api/web/compare']({ids:[id,'2']});
+  await routes['POST /api/web/build']();
+  assert.equal(links()[0].published,false);
+  await publish();
+  assert.equal(links()[0].published,true);
+  await routes['POST /api/web/compare/revoke']({token});
+  fail = true;
+  await assert.rejects(publish(),/Hostinger/);
+  assert.equal(links()[0].revoked,true);
+  fail = false;
+  await publish();
+  assert.equal(uploads,3);
+  assert.deepEqual(links(),[]);
+  await assert.rejects(fs.access(path.join(env.dataDir,'web-dist','so-sanh',token)),{code:'ENOENT'});
+});
+
 test('SGC báo riêng thư mục có ảnh, chỉ đưa lên sau khi nối Kho',async t => {
   const {driveRoot,rows,settings,db} = await fixture(t);
   const dir = 'SGC/Chuôi/K03 Cây mẫu 2';

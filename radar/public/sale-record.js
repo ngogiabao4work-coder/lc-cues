@@ -203,7 +203,10 @@
     const key = event.target.name;
     if (!active?.preview || active.order || active.busy) return;
     updatePayment();
-    if (key==='channel') showFieldError('facebookLink','');
+    if (key==='channel') {
+      showFieldError('facebookLink','');
+      if (event.type==='change' && fields.contact) fields.contact.value='';
+    }
     if (required.includes(key)) showFieldError(key, fieldError(key));
   }
   form.addEventListener('input', event => {

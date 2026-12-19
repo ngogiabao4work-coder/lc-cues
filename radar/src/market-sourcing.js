@@ -17,7 +17,7 @@ function liveNeeds(engine,scope,now) {
   for(const r of engine.rows.values()) {
     if(!active(r) || (r.untilAt && r.untilAt<=now))continue;
     if(scope.days && !r.pinned && r.at<=now-scope.days*DAY)continue;
-    if(scope.region && r.region!==scope.region)continue;
+    if(scope.region && r.region!==scope.region && C.regionOf(r.region)!==scope.region)continue;
     const item=product({brand:r.brand,model:r.model,ptype:r.type,text:r.text||r.model},engine.dict);
     if(scope.ptype && C.catGroup(item.type)!==scope.ptype)continue;
     rows.push({item,customer:r.person?'fb:'+r.person:r.id,id:r.id,name:r.name,source:r.source,
@@ -70,12 +70,16 @@ class MarketSourcing {
     this.x=engine.x;
     this.db=engine.db;
     this.db.exec('CREATE TABLE IF NOT EXISTS hunt_seen(token TEXT PRIMARY KEY,seenAt INTEGER NOT NULL)');
-    this.changes=this.x.prepare('SELECT total_changes() writes,data_version rev FROM pragma_data_version');
+    this.changes=this.x.prepare('SELECT total_changes() writes');
+  }
+
+  invalidate(changes) {
+    if(changes.includes('*')||changes.includes('offers'))this.cache=null;
+    if(changes.includes('*')||changes.includes('sales'))this.history=null;
   }
 
   snapshot(scope,now) {
-    const {writes,rev}=this.changes.get();
-    const key=JSON.stringify([scope,writes,rev]);
+    const key=JSON.stringify([scope,this.changes.get().writes]);
     if(this.cache?.key===key && now<this.cache.until)return this.cache;
     const offers=readOffers(this.x,this.engine.dict,this.engine.blocked,scope,now);
     const expiry=offers.length?offers.at(-1).at+scope.days*DAY:Infinity;
@@ -87,7 +91,7 @@ class MarketSourcing {
     this.at=now;
     const hunting=action==='hunt'||action==='huntSeen';
     const days=Number(b.days);
-    const scope=hunting ? {days:7} : {
+    const scope=hunting ? {days:7,region:'',ptype:''} : {
       days:[1,3,7,14,30].includes(days)?days:7,
       region:b.region==='HCM'?'HCM':'',
       ptype:clean(b.ptype,40)
@@ -117,9 +121,12 @@ class MarketSourcing {
       return page(rows,b,compareView);
     }
     const needs=liveNeeds(this.engine,scope,now);
-    cache.sold??=sales(this.x,this.engine.dict,scope.ptype,now);
-    const result=action==='valuation' ? {rows:valuations(offers,cache.sold,needs)} :
-      capital(offers,cache.sold,needs,b.dimension);
+    const key=JSON.stringify([scope.ptype,this.changes.get().writes]);
+    if(this.history?.key!==key || now>=this.history.until) {
+      this.history={key,sold:sales(this.x,this.engine.dict,scope.ptype,now),until:now+60000};
+    }
+    const result=action==='valuation' ? {rows:valuations(offers,this.history.sold,needs)} :
+      capital(offers,this.history.sold,needs,b.dimension);
     const rows=result.rows.filter(r=>!query || code(r.label).includes(query));
     return {...page(rows,b),missing:result.missing||0};
   }

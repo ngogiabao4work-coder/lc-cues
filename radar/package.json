@@ -1,6 +1,6 @@
 {
   "name": "lc-radar",
-  "version": "5.23.3",
+  "version": "5.23.4",
   "private": true,
   "description": "LC Radar – gom bài nhóm Facebook, phân loại mua/bán cho LC Cues",
   "main": "server.js",

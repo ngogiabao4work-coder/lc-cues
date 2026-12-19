@@ -150,7 +150,7 @@ test('hóa đơn lấy đúng giá của đơn đã lưu, hỗ trợ số tiền
   update(order,'receive',{confirm:true});
   await assert.rejects(orderInvoice(remover,args,{},opts),/Đơn đã thay đổi/);
 });
-test('đơn cũ chưa đối chiếu, tiền chủ dùng đúng sổ ký gửi, mở lại không đếm trùng', t=>{
+test('đơn cũ chưa đối chiếu, tiền chủ dùng đúng sổ ký gửi, cọc không đếm trùng', t=>{
   const {x,totals,consign,sales}=fixture(t);
   x.exec(`INSERT INTO kg_item(owner,name,dir,state,final,due,closedAt)
     VALUES('Chủ thử','Ký gửi','Mẫu','sold',3000000,2000000,1)`);

@@ -52,6 +52,8 @@ window.captionMaker = (() => {
     const previous = draft.history.get(acc);
     undo.hidden = !previous || previous.after !== target.value;
     active = { draft, target, acc, bundle, manual, editor, kg, syntax: false, values: new Map() };
+    $('#rc_results').textContent = '';
+    $('#rc_suggest').disabled = false;
     if (draft.account !== acc) draft.layout = draft.next();
     draft.account = acc;
     render();
@@ -131,7 +133,35 @@ window.captionMaker = (() => {
   $('#rc_fields').oninput = render;
   $('#rc_plain').onclick = () => { active.syntax = false; render(); };
   $('#rc_syntax').onclick = () => { active.syntax = true; render(); };
-  $('#rc_random').onclick = () => { active.draft.layout = active.draft.next(); render(); };
+  $('#rc_random').onclick = () => {
+    const draft=active.draft, previous=draft.layout;
+    do { draft.layout=draft.next(); } while (draft.layout===previous);
+    $('#rc_results').textContent='';
+    render();
+  };
+  $('#rc_suggest').onclick = async () => {
+    const state=active, button=$('#rc_suggest'), results=$('#rc_results');
+    button.disabled=true;
+    results.textContent='Đang đọc kết quả 90 ngày…';
+    const layout=state.draft.layout;
+    try {
+      const key=state.bundle?'caption:bundle':'caption:single';
+      const {suggestion:s}=await api('/api/post/insights?days=90&key='+key,'GET',null,true);
+      if(state!==active)return;
+      if(!s) {
+        results.textContent='Chưa có mẫu đủ 5 bài đã lên và 2 khách có mã hỏi trên ít nhất 2 bài trong 90 ngày.';
+        return;
+      }
+      if(layout!==state.draft.layout) { results.textContent=''; return; }
+      state.draft.layout=s.layout;
+      results.textContent=`Mẫu gợi ý trong 90 ngày có ${s.engaged}/${s.live} bài được hỏi, ${s.buyers} khách có mã.`;
+      render();
+    } catch {
+      if(state===active)results.textContent='Chưa tải được lượt hỏi. Bấm để thử lại.';
+    } finally {
+      if(state===active)button.disabled=false;
+    }
+  };
   $('#rc_close').onclick = () => dialog.close();
   dialog.onclose = () => { if (!dialog.open) active = null; };
   use.onclick = () => apply(false);

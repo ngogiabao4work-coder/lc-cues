@@ -91,7 +91,7 @@ function specLine(s = {}) {
   return [s.type, s.condition ? 'Tình trạng '+s.condition+'%' : '', s.joint ? 'Ren '+s.joint : '', s.tipMm ? 'Tẩy '+s.tipMm+' mm' : ''].filter(Boolean);
 }
 async function invoice(row, b, config, opts = {}) {
-  const template = H.TEMPLATES[b.template] ? b.template : '';
+  const template = Object.hasOwn(H.TEMPLATES,b.template) ? b.template : '';
   if (!template) return invoiceSimple(row, b, config);
   const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
   const buyer = trim(b.buyer,80), price = priceVnd(b.price), facebookLink = trim(b.facebookLink,300);

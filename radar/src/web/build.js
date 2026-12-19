@@ -6,6 +6,7 @@ const { prepareImage } = require('../catalog/images');
 const { specs, clean, videoId } = require('./validate');
 const { siteConfig, preferences } = require('./settings');
 const { webPrice } = require('./price');
+const { comparisonPages } = require('./comparisons');
 const { prepareVideo, VIDEO } = require('./video');
 const template = path.join(__dirname,'template');
 const base = 'https://lccues.com';
@@ -98,7 +99,7 @@ async function hashTree(dir) {
   }
   return hash.digest('hex');
 }
-async function build({dataDir, config, rows, privateNumbers = [], publishedInput, videoLimit = 150_000_000, encode = prepareVideo}) {
+async function build({dataDir, config, rows, comparisons = [], privateNumbers = [], publishedInput, videoLimit = 150_000_000, encode = prepareVideo}) {
   const root = await fs.realpath(config.driveRoot);
   const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
   const site = siteConfig(config.site), catalog = {products:[],sold:[]}, codes = new Set();
@@ -108,7 +109,7 @@ async function build({dataDir, config, rows, privateNumbers = [], publishedInput
   const blocked = new Set(privateNumbers.filter(x => x > 0).flatMap(n => [String(n), Number(n).toLocaleString('vi-VN')]));
   function guard(value) {
     const s = JSON.stringify(value);
-    if (/ntn_|secret_|notionToken|giá thu|customerName|\bcost\b/i.test(s) || [...blocked].some(v => v.length >= 5 && s.includes(v))) {
+    if (/ntn_|secret_|notionToken|giá thu|giá vốn|trả chủ|nợ chủ|ghi chú nội bộ|tên khách|customerName|ownerPayment|saleNote|\bcost\b/i.test(s) || [...blocked].some(v => v.length >= 5 && s.includes(v))) {
       throw Error('Dừng xuất web vì có dữ liệu nội bộ trong nội dung công khai');
     }
   }
@@ -136,17 +137,21 @@ async function build({dataDir, config, rows, privateNumbers = [], publishedInput
       clips.push({src:'/v/'+v.video, poster:'/v/'+v.poster});
     }
     const p = publicItem(row,photos,clips);
+    if (p.displayPrice != null && (!Number.isSafeInteger(p.displayPrice) || p.displayPrice < 0)) {
+      throw Error('Giá web không hợp lệ cho mã ' + p.code);
+    }
     // Giá bán do chủ kho quyết định. Vẫn kiểm tra các con số nội bộ trong nội dung tự do.
     guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)});
     catalog[row.sold ? 'sold' : 'products'].push(p);
   }
   const {files:clipFiles,bytes:videoBytes,removed:omittedVideos} = await limitVideos(catalog.products, vcache, videoLimit);
   catalog.products.sort((a,b) => (a.displayPrice || Infinity) - (b.displayPrice || Infinity) || a.code.localeCompare(b.code));
+  const pages = comparisonPages(comparisons, rows, catalog.products, escape);
   // Các tên WebP chứa SHA-256 của ảnh gốc. Vẫn đọc ảnh và kiểm tra trường riêng tư
   // trước khi bỏ qua việc chép ảnh, tạo trang chia sẻ và thay thư mục xem trước.
   const input = createHash('sha256').update(await hashTree(template))
     .update(await fs.readFile(path.join(__dirname,'hostinger.htaccess')))
-    .update(JSON.stringify({site,catalog})).digest('hex');
+    .update(JSON.stringify({site,catalog,pages})).digest('hex');
   const counts = {count:catalog.products.length,sold:catalog.sold.length,skipped,videoBytes,omittedVideos};
   if (input === publishedInput && !skipped.length && (counts.count || counts.sold)) {
     return {...counts,unchanged:true};
@@ -170,6 +175,12 @@ async function build({dataDir, config, rows, privateNumbers = [], publishedInput
         .jpeg({quality:88}).toFile(dest('assets','og',p.code+'.jpg'));
     }
     await fs.writeFile(dest('catalog.json'),JSON.stringify(catalog));
+    for (const {token,html} of pages) {
+      await fs.mkdir(dest('so-sanh',token),{recursive:true});
+      await fs.writeFile(dest('so-sanh',token,'index.html'),html);
+    }
+    if (pages.length) await fs.writeFile(dest('so-sanh','.htaccess'),
+      '<IfModule mod_headers.c>\nHeader always set Cache-Control "private, no-store"\n</IfModule>\n');
     await fs.writeFile(dest('site.json'),JSON.stringify(site));
     const hash = await hashTree(stage);
     const old = stage+'-old';

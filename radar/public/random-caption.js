@@ -69,6 +69,21 @@ const RandomCaption = (() => {
     return syntax.replace(/\{([^{}]+)\}/gu, (_, field) => field.includes('|') ? field.split('|')[0] : value);
   }
 
-  return { build, sequence, example };
+  // Nhận mẫu qua câu kết riêng của bài lẻ hoặc tiêu đề và câu kết của bài tổng.
+  const variants = line => {
+    const match = line.match(/\{([^{}]+)\}/u);
+    return match ? match[1].split('|').map(v=>line.replace(match[0],v)) : [line];
+  };
+  const endings = single.map((_,i) => variants(build({name:'x'}, i).split('\n').at(-1)));
+  const headings = bundles.map(variants);
+  const bundleEnd = variants(build({},0,true).split('\n').at(-1));
+  function identify(text, bundle=false) {
+    const parts = String(text || '').trim().split(/\r?\n/u);
+    if (parts.length<2) return -1;
+    if (!bundle) return endings.findIndex(list=>list.includes(parts.at(-1)));
+    if (!bundleEnd.includes(parts.at(-1))) return -1;
+    return headings.findIndex(list=>list.includes(parts[0]) || list.includes(parts[1]));
+  }
+  return { build, sequence, example, identify };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RandomCaption;

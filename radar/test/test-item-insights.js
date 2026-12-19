@@ -147,3 +147,147 @@ test('Kho liên kết hàng nhà, ký gửi, bài và ảnh. Xác nhận chỉ d
   assert.ok(list().find(r=>r.key==='i:a').alerts.some(m=>m.includes('Kho còn hàng')));
   assert.throws(()=>stock.confirmShare(x,kg,{...a,confirmed:true}),/vừa đổi/);
 });
+
+function outcomesFixture(t) {
+  const f=fixture(t);
+  const {x}=f;
+  const routes=require('../src/post-outcomes').routes(x);
+  function order(id,item,at=now) {
+    x.prepare("INSERT INTO sales_lead(id,name,stage,createdAt,updatedAt) VALUES(?,'PRIVATE_NAME','won',?,?)").run(id,at,at);
+    x.prepare('INSERT INTO sales_order(id,leadId,itemId,itemName,amount,deposit,at) VALUES(?,?,?,?,?,0,?)').run(id,id,item,'Mẫu '+id,2500000,at);
+  }
+  function source(lead,post,person) {
+    const comment=f.ask(post,person).lastInsertRowid;
+    x.prepare(`INSERT INTO sales_source(source,sourceId,leadId,name,text,context,link,groupName,seenAt)
+      VALUES('publication',?,?,'PRIVATE_NAME','PRIVATE_TEXT','','','',?)`).run(String(comment),lead,now);
+    return comment;
+  }
+  const results=()=>f.read('outcomes');
+  return {...f,routes,order,source,results};
+}
+
+test('Một đơn thật chỉ tính một lần theo hồ sơ, tách nhóm có khách với nhóm có đơn',t=>{
+  const {post,order,source,results,x}=outcomesFixture(t);
+  const inquiry=post(1),sale=post(2,'ok',1,'b','B');
+  order(1,'a'); order(2,'b');
+  source(2,sale,'buyer'); source(2,sale,'buyer');
+  source(1,inquiry,'first'); source(1,post(2),'first');
+  const d=results();
+  assert.equal(d.orders.length,2);
+  assert.equal(d.orders.find(o=>o.id===1).source,'unknown');
+  assert.equal(d.orders.find(o=>o.id===2).postId,sale);
+  assert.equal(d.details.groups.rows.find(g=>g.label==='Group 1').orders,0);
+  for(const section of Object.values(d.details))assert.equal(section.rows.reduce((n,r)=>n+r.orders,0),1);
+  assert.doesNotMatch(JSON.stringify(d),/PRIVATE|2500000|cost/);
+  x.exec('UPDATE sales_order SET cancelledAt=1 WHERE id=2');
+  assert.equal(results().orders.length,1);
+  assert.ok(results().details.groups.rows.every(r=>!r.orders));
+});
+
+test('Đối chiếu nguồn từ bài cũ hợp lệ, sửa tay, từ chối ghi đè hoặc gắn nhầm đơn',t=>{
+  const {post,order,results,x,routes}=outcomesFixture(t);
+  const before=post(1,'ok',50),pending=post(1,'cho_duyet'),after=post(1,'ok',1),other=post(2,'ok',6,'b');
+  order(1,'a',now-2*day);
+  const save=routes['POST /api/post/order-source'];
+  const options=routes['GET /api/post/order-options'](null,new URL('http://localhost/?id=1'));
+  assert.deepEqual(options.map(o=>o.id),[before]);
+  for(const postId of [pending,after,other,999])assert.throws(()=>save({id:1,source:'post',postId,revision:0}),{http:400});
+  save({id:1,source:'post',postId:before,revision:0});
+  const d=results();
+  assert.equal(d.orders[0].source,'post');
+  assert.equal(d.details.groups.rows.find(r=>r.label==='Group 1').live,1);
+  assert.equal(d.details.groups.rows.find(r=>r.label==='Group 1').orders,1);
+  assert.throws(()=>save({id:1,source:'web',revision:0}),{http:409});
+  save({id:1,source:'web',revision:1});
+  assert.equal(results().orders[0].source,'web');
+  assert.deepEqual(results().web,[]);
+  x.exec('UPDATE sales_order SET cancelledAt=1');
+  assert.throws(()=>save({id:1,source:'other',revision:2}),{http:409});
+});
+
+test('Web ghi lượt xem và bấm theo ngày, để trống khác 0, không tự sinh đơn',t=>{
+  const {routes,read}=outcomesFixture(t);
+  const results=()=>read('outcomes',0);
+  const save=routes['POST /api/post/web-day'];
+  const row={day:'2024-12-18',views:9,contacts:null,revision:0};
+  for(const patch of [{day:'2026-02-29'},{views:-1},{contacts:1.5},{views:'5'}])assert.throws(()=>save({...row,...patch}),{http:400});
+  save(row);
+  assert.equal(results().web[0].contacts,null);
+  assert.throws(()=>save(row),{http:409});
+  save({...row,views:11,contacts:0,revision:1});
+  const d=results();
+  assert.deepEqual(d.web.map(r=>[r.views,r.contacts]),[[11,0]]);
+  assert.equal(d.orders.length,0);
+});
+
+test('Gợi ý riêng cho bài lẻ và tổng khi đủ 5 bài, 2 bài được hỏi và 2 khách đã xác minh',t=>{
+  const {post,ask,read,x}=fixture(t);
+  const rc=require('../public/random-caption');
+  for(const bundle of [false,true]) {
+    const key=bundle?'caption:bundle':'caption:single', layout=bundle?3:2;
+    const suggest=()=>read(key,90).suggestion;
+    const put=(i,status,age)=>{
+      const id=post(bundle?3:1,status,age);
+      const text=rc.example(rc.build({name:'PRIVATE_'+i,price:'exact'},layout,bundle),'2m5');
+      x.prepare('UPDATE ppost SET text=? WHERE id=?').run(text,id);
+      return id;
+    };
+    for(let i=0;i<4;i++)ask(put(i),'one');
+    ask(put(5,'cho_duyet'),'two'); ask(put(6,'ok',91),'two');
+    assert.equal(suggest(),null);
+    const fifth=put(7);
+    ask(fifth,'two',0); ask(fifth,'three',1,1);
+    assert.equal(suggest(),null);
+    ask(fifth,'two');
+    const sample=suggest();
+    assert.deepEqual([sample.layout,sample.buyers,sample.live,sample.engaged],[layout,2,5,5]);
+    assert.doesNotMatch(JSON.stringify(sample),/PRIVATE/);
+  }
+});
+
+test('Bài tổng gom đúng hãng và biên tầm giá, loại cây cọc, đã chốt và đã bán',t=>{
+  const {x,read,order}=outcomesFixture(t);
+  x.exec(`INSERT INTO items(id,name,status,price) VALUES
+    ('c','C','Còn hàng',2000000), ('d','D','Còn hàng',5000000),
+    ('e','E','Đã bán',2500000), ('f','F','Còn hàng',2900000);
+    INSERT INTO sales_lead(id,name,itemId,stage,createdAt,updatedAt) VALUES(8,'Người thử','f','deposit',1,1)`);
+  x.prepare('UPDATE items SET webSpec=?').run(JSON.stringify({brand:'LC',note:'PRIVATE'}));
+  order(1,'b');
+  const {groups}=read('bundle-options',0);
+  assert.deepEqual(groups,[{label:'LC',ids:['c','a','d']},{label:'2 đến dưới 5 triệu',ids:['c','a']}]);
+});
+
+test('Bài tổng đang tắt vẫn cảnh báo đủ các món đã bán, tách món giữ cọc',t=>{
+  const {x,store}=fixture(t);
+  x.exec("UPDATE items SET status='Đã bán' WHERE id='a'");
+  store.salesStockIssue=id=>id==='b'?'Món đã chốt trên LC Radar':id==='c'?'Món đang được giữ cọc':'';
+  x.prepare('UPDATE pjob SET active=0,members=? WHERE id=3')
+    .run(JSON.stringify(['a','b','c'].map((itemId,i)=>({itemId,n:i+1,photos:[]}))));
+  const state=require('../src/post-state').readPostState({store,status:()=>({})},()=>0);
+  assert.deepEqual(state.jobs.find(j=>j.id===3).blockedMembers.map(m=>[m.n,m.sold]),[[1,true],[2,true],[3,false]]);
+});
+
+test('Báo cáo đơn lấy một ảnh chụp từ luồng đọc khi lượt đăng đang thay đổi',async t=>{
+  const {db,x,post}=fixture(t,path.join(dir,'outcomes.db'));
+  require('../src/post-outcomes').routes(x);
+  const revisions=new (require('../src/perf').ViewRevisions)(x);
+  let requests=0;
+  const reader=require('../src/market-reader').marketReader(db,revisions,{spawn:file=>{
+    const worker=new (require('node:worker_threads').Worker)(require.resolve('../src/market-reader'),{workerData:{marketFile:file}});
+    const send=worker.postMessage.bind(worker);
+    worker.postMessage=message=>{
+      requests++;
+      x.prepare('INSERT INTO pact(acc,kind,t) VALUES(?,?,?)').run('A','post',Date.now());
+      send(message);
+    };
+    return worker;
+  }});
+  try {
+    const id=post();
+    x.prepare('UPDATE ppost SET postedAt=? WHERE id=?').run(Date.now()-1000,id);
+    const d=await reader.read('insights',[{key:'outcomes',days:30,refresh:true}]);
+    assert.equal(d.details.groups.rows[0].live,1);
+    assert.equal(requests,1);
+    assert.ok(reader.running);
+  } finally {await reader.close();}
+});

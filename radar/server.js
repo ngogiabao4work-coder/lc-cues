@@ -588,7 +588,18 @@ const routes = {
     const shots = await require('./src/collage').makeCollage(files, { frames: b.frames, order, scale: 0.5 });
     return { ok: true, frames: shots.map(f => ({ image: 'data:image/jpeg;base64,' + f.buf.toString('base64'), cells: f.cells.map(c => ({ n: c.n, x: c.x, y: c.y, w: c.w, h: c.h })) })) };
   },
-  'POST /api/post/job/rebuild': async b => { const r = await poster.store.rebuildTong(positiveId(b && b.id, 'Mã bài'), drive.root()); poster.replan(); return { ok: true, ...r }; },
+  'POST /api/post/job/rebuild': async b => {
+    const id=positiveId(b && b.id,'Mã bài'), st=poster.store;
+    if (b.sold) {
+      const job=st.job(id);
+      if (!job || JSON.stringify(st.soldMembers(job).map(m=>m.itemId))!==JSON.stringify(b.sold)) {
+        throw Object.assign(Error('Danh sách món đã đổi. Mở lại bài tổng để kiểm tra.'),{http:409});
+      }
+    }
+    const r=await st.rebuildTong(id,drive.root());
+    poster.replan();
+    return {ok:true,...r};
+  },
   'POST /api/post/job/del': b => { consign.guard(b.id,'del',b); poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/active': b => { consign.guard(b.id,'active',b); poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/sold': b => { consign.guard(b.id,'sold',b); poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
@@ -722,10 +733,11 @@ const routes = {
   'POST /api/post/review/all': () => ({ ok: true, bulk: poster.reviewAll() }),
   'POST /api/post/review/skip': b => { if (!b || b.confirm !== true) throw Object.assign(new Error('Thiếu xác nhận'), { http: 400 }); const n = poster.store.skipReviews(); poster.markReplan(); db.log('info', `Đăng bài: em bỏ qua đối soát ${n} lượt`); return { ok: true, n }; },
   'GET /api/post/report': (_, u) => publicationReport(poster.store, u.searchParams),
+  ...require('./src/post-outcomes').routes(db.db),
   'GET /api/post/insights': (_,u) => {
     const days=Number(u.searchParams.get('days')??30), key=u.searchParams.get('key')||'';
     if (![0,7,14,30,90].includes(days)||key.length>150) throw Object.assign(Error('Bộ lọc không hợp lệ'),{http:400});
-    return marketReader.read('insights',[{days,key,refresh:u.searchParams.get('fresh')==='1'}]);
+    return marketReader.read('insights',[{days,key,refresh:key==='outcomes'||u.searchParams.get('fresh')==='1'}]);
   },
   'POST /api/post/entry-date': b=>require('./src/item-insights').saveDate(db.db,b||{}),
   'GET /api/post/itemstats': (_, u) => itemStats(poster.store, u.searchParams.get('acc')),

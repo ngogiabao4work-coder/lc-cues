@@ -31,13 +31,14 @@ const salesQuery=String.raw`
 function sales(x,dict,ptype,now) {
   const rows=[],today=day(now);
   for(const sale of x.prepare(salesQuery).iterate()) {
+    if(!Number.isSafeInteger(sale.amount))continue;
     const item=product({text:sale.name},dict);
     if(ptype && C.catGroup(item.type)!==ptype)continue;
     const date=validSaleDate(sale.soldOn)?sale.soldOn:'';
     if(date>today)continue;
     const days=date && validSaleDate(sale.entered) && sale.entered<=date ?
       Math.round((Date.parse(date)-Date.parse(sale.entered))/DAY) : null;
-    const cost=sale.cost>0?sale.cost:null;
+    const cost=Number.isSafeInteger(sale.cost) && sale.cost>0?sale.cost:null;
     rows.push({item,cost,days,price:sale.amount,date,orderId:sale.orderId,
       name:clean(sale.name),code:sale.stt?String(sale.stt).padStart(3,'0'):''});
   }

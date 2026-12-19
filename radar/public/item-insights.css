@@ -49,3 +49,8 @@
 .ie-variant img{object-fit:contain;background:var(--card2);border-radius:8px}
 .ie-variant b{font-weight:550}
 .ie-variant strong{font-size:1.1em}
+#ie_traffic,#ie_orders form{margin:12px 0;min-width:0}
+#ie_traffic input{display:block;width:150px}
+#ie_orders select{max-width:100%;min-width:0}
+#ie_orders .ie-line>div{overflow-wrap:anywhere;min-width:0}
+#ie_orders small{display:block;margin-top:4px}
