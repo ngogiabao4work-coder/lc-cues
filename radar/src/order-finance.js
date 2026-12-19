@@ -133,7 +133,8 @@ const FLOW = `WITH sources AS (
 ), orders AS (
   SELECT s.*,COALESCE(p.method,'unknown') method,COALESCE(p.revision,0) revision,
     COALESCE(p.delivery,'new') delivery,COALESCE(p.receivedAt,0) receivedAt,
-    COALESCE(p.deposit,s.deposit) held,COALESCE(p.ship,0) ship,
+    CASE WHEN s.orderId IS NOT NULL THEN s.deposit ELSE COALESCE(p.deposit,s.deposit) END held,
+    COALESCE(p.ship,0) ship,
     COALESCE(s.price,0)-s.trade+COALESCE(p.ship,0) due
     FROM sources s LEFT JOIN sales_payment p ON p.ref=s.ref
 ), entries AS (
@@ -146,10 +147,15 @@ const CAPITAL = ` FROM items i WHERE i.status='Còn hàng'
   AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id AND o.cancelledAt=0)
   AND NOT EXISTS (SELECT 1 FROM itemdir m JOIN drivedirs d ON m.dir=d.dir WHERE m.itemId=i.id AND d.place='ban')`;
 
+const PENDING = "remaining>0 AND method='cod'";
+function pendingCount(x) {
+  return x.prepare(FLOW + 'SELECT COUNT(*) n FROM entries WHERE ' + PENDING).get().n;
+}
+
 function report(x, filter = 'all', offset = 0) {
   const filters = {
     all:'1', received:'received>0', deposit:'held>0 AND cancelledAt=0 AND receivedAt=0',
-    pending:"remaining>0 AND method='cod'", unknown:"receivedAt=0 AND method='unknown' AND cancelledAt=0 AND ref NOT LIKE 'h:%'",
+    pending:PENDING, unknown:"receivedAt=0 AND method='unknown' AND cancelledAt=0 AND ref NOT LIKE 'h:%'",
     owed:'owed>0', paidOwner:'paidOwner>0', returned:'cancelledAt>0',
     shipping:"delivery='shipping' AND cancelledAt=0", delivered:"delivery='delivered' AND cancelledAt=0",
     expense:'', capital:''
@@ -218,4 +224,4 @@ function change(sales, b) {
   });
 }
 
-module.exports = { schema, terms, record, reserveUndo, finishUndo, details, report, change };
+module.exports = { schema, terms, record, reserveUndo, finishUndo, details, pendingCount, report, change };

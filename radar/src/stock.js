@@ -11,7 +11,6 @@ function names(value) {
 
 // Đọc ảnh đã được lập chỉ mục. Mở Kho không khởi động quét Drive hay Notion.
 function overview(x, folders = new Map(), now = Date.now()) {
-  x.exec('CREATE TABLE IF NOT EXISTS stock_shared (dir TEXT PRIMARY KEY, members TEXT NOT NULL)');
   const links = new Map();
   const jobs = new Map();
   const shared = new Map();

@@ -148,8 +148,8 @@
       const active = !r.cancelledAt;
       const paid = r.receivedAt ? 'Đã nhận đủ' : r.method==='cod' ? 'Chờ COD '+cash(r.remaining) : 'Chưa đối chiếu';
       const status = active ? delivery[r.delivery] : r.delivery==='returned' ? 'Đã hoàn hàng' : 'Đã hủy';
-      const lines = [date(r.at),status,'Giá '+cash(r.price),active && paid,active && 'Đã nhận '+cash(r.received),
-        active && r.held && 'Cọc '+cash(r.held),r.owner,r.owed && 'Nợ chủ '+cash(r.owed),
+      const lines = [date(r.at),status,'Giá '+cash(r.price),active && paid,active && (r.held && r.held===r.received?'Đã nhận cọc ':'Đã nhận ')+cash(r.received),
+        active && r.held && r.received!==r.held && 'Trong đó cọc '+cash(r.held),r.owner,r.owed && 'Nợ chủ '+cash(r.owed),
         r.paidOwner && 'Đã trả chủ '+cash(r.paidOwner)];
       detail=lines.filter(Boolean).join(' · ');
       if (r.orderId) buttons=btn('order','Xem đơn');
@@ -169,6 +169,9 @@
   async function refresh() {
     const token=++seq, key=filter.value;
     el('msg').textContent='Đang tải…';
+    el('rows').inert=true;
+    el('rows').setAttribute('aria-busy','true');
+    el('prev').disabled=el('next').disabled=true;
     try {
       const data=await api('/api/sales/finance?filter='+key+'&offset='+offset,'GET',null,true);
       if (token!==seq) return;
@@ -182,9 +185,22 @@
       rows=data.rows;
       el('prev').disabled=!offset;
       el('next').disabled=!data.more;
+      for (const name of ['prev','next','page']) el(name).hidden=!offset && !data.more;
       el('page').textContent='Trang '+(1+offset/40);
       el('rows').innerHTML=rows.map((r,i)=>entry(r,i,key)).join('') || '<p>Chưa có giao dịch phù hợp.</p>';
-    } catch(error) { if (token===seq) el('msg').textContent=error.message; }
+    } catch(error) {
+      if (token!==seq) return;
+      rows=[];
+      el('rows').replaceChildren();
+      el('totals').replaceChildren();
+      el('page').textContent='';
+      el('msg').textContent=error.message+' Bấm Làm mới để thử lại.';
+    } finally {
+      if (token===seq) {
+        el('rows').inert=false;
+        el('rows').removeAttribute('aria-busy');
+      }
+    }
   }
   function select(key) {
     filter.value=Object.hasOwn(labels,key)?key:'all';

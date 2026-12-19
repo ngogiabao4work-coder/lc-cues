@@ -21,6 +21,9 @@ test.before(async()=>{
   new SalesStore(db,{});
   new Consign({poster:{store}});
   seed(db);
+  db.db.exec(`INSERT INTO item_entry(ref,entered) VALUES ('i:k3',date('now','localtime','-31 days')),
+    ('i:k4',date('now','localtime','-30 days')),('i:2',date('now','localtime','-45 days'));
+    INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery) VALUES('o:1','store','','cod',0,'shipping');`);
   db.db.exec("UPDATE ppost SET itemId='k11',text='Caption thử <b>mẫu</b>',groupName='Nhóm thử',gid='group',priceAt=1200000 WHERE id IN(2,3)");
   db.db.exec("UPDATE sales_order SET itemName='<img src=x onerror=alert(1)>' WHERE id=1");
   db.db.close();
@@ -65,6 +68,49 @@ async function open(t,width=1280) {
   return page;
 }
 const action=(p,a)=>p.locator('#home [data-home="'+a+'"]').first().click();
+test('Bản tin mở đúng COD và hàng tồn, lưu mục tiêu tháng qua lần mở sau',async t=>{
+  const p=await open(t,390);
+  await action(p,'goal');
+  await p.fill('#hmGoal','-500');
+  await p.press('#hmGoal','Enter');
+  assert.equal(await p.locator('#hmGoal').evaluate(el=>el.validity.valid),false);
+  await p.fill('#hmGoal','100tr');
+  await p.press('#hmGoal','Enter');
+  await p.locator('.hm-goal progress').waitFor();
+  const value = await p.locator('.hm-goal progress').getAttribute('value');
+  assert.ok(Number(value)>0);
+  await p.reload();
+  await p.locator('.hm-goal progress').waitFor();
+  assert.equal(await p.locator('.hm-goal progress').getAttribute('max'),'100000000');
+  await p.selectOption('#hmPeriod','lastMonth');
+  await p.locator('#hmPeriod').blur();
+  await p.waitForFunction(()=>document.querySelector('.hm-chartTitle span').textContent.includes(' – '));
+  assert.equal(await p.locator('.hm-goal progress').getAttribute('value'),value);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await action(p,'monthSales');
+  await p.locator('.hm-detail').waitFor();
+  await p.keyboard.press('Escape');
+  await action(p,'goal');
+  await action(p,'clearGoal');
+  assert.equal(await p.locator('.hm-goal').count(),0);
+  await action(p,'pending');
+  await p.locator('#sale_finance[open] [data-index]').waitFor();
+  assert.equal(await p.locator('#sf_filter').inputValue(),'pending');
+  assert.equal(await p.isVisible('#sf_page'),false);
+  assert.match(await p.innerText('#sf_rows'),/Chờ COD 5\.300\.000 đ · Đã nhận cọc 100\.000/);
+  await p.route('**/api/sales/finance?*',r=>r.abort(),{times:1});
+  await p.selectOption('#sf_filter','received');
+  await p.locator('#sf_msg').getByText(/Bấm Làm mới/).waitFor();
+  assert.equal(await p.locator('#sf_rows article').count(),0);
+  await p.click('#sf_reload');
+  await p.locator('#sf_rows article').first().waitFor();
+  await p.keyboard.press('Escape');
+  await action(p,'older');
+  await p.locator('#stock.on [data-stock="i:k3"]').waitFor();
+  assert.equal(await p.locator('#stockRows article').count(),1);
+  assert.equal(await p.locator('#stockGroup').inputValue(),'own');
+});
+
 test('Trang mặc định, lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt cũ',async t=>{
   const p=await open(t);
   assert.equal(new URL(p.url()).hash,'#home');

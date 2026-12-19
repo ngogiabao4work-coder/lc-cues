@@ -643,7 +643,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="row stockToolbar">
       <input type="search" id="stockFind" placeholder="Tên, mã hoặc thư mục" aria-label="Tìm trong kho">
       <select id="stockGroup" aria-label="Loại kho"><option value="">Tất cả nguồn</option><option value="own">Hàng nhà</option><option value="kg">Ký gửi</option></select>
-      <select id="stockFilter" aria-label="Tình trạng"><option value="">Mọi tình trạng</option><option value="available">Còn hàng</option><option value="check">Cần kiểm tra</option><option value="held">Giữ cọc</option><option value="sold">Đã bán</option><option value="returned">Đã trả chủ</option></select>
+      <select id="stockFilter" aria-label="Tình trạng"><option value="">Mọi tình trạng</option><option value="available">Còn hàng</option><option value="check">Cần kiểm tra</option><option value="older">Tồn trên 30 ngày</option><option value="held">Giữ cọc</option><option value="sold">Đã bán</option><option value="returned">Đã trả chủ</option></select>
       <button type="button" class="btn" id="stockReload">Làm mới</button>
     </div>
     <div class="row stockToolbar"><span id="stockStatus" class="mut" role="status"></span>
@@ -1496,7 +1496,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.23.4';
+const UI_VERSION = '5.23.5';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

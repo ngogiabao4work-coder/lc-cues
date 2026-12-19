@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.5 – Việc cần xử lý và mục tiêu tháng
+
+Trang chủ ưu tiên khách đến hẹn, việc cần kiểm tra, COD và hàng khớp. Bấm để mở sổ hoặc danh sách lọc sẵn. Chọn Đặt mục tiêu tháng trong Hàng nhà để theo dõi doanh số tháng hiện tại trên trình duyệt này. Kho hàng ưu tiên món còn bán và cho ghi bán cây nhận đổi.
+
 ## v5.23.4 – Trang so sánh, nguồn đơn và nội dung đăng
 
 Quản trị web → Sản phẩm để tạo trang so sánh, có hiệu lực ở lần xuất bản tiếp theo. Hiệu quả → Từ bài đăng đến đơn chốt để gắn nguồn và nhập số liệu web. Random caption và Bài tổng có gợi ý để chọn trước khi đăng.

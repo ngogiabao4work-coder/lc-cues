@@ -76,6 +76,61 @@ window.homePanel = (() => {
       ${max?`<div class="hm-plot"><div class="hm-scale"><span>${metric==='amount'?money(max):max+' đơn'}</span><span>0</span></div>
         <div class="hm-bars">${bars}</div></div>`:'<p class="hm-empty">Chưa ghi nhận '+(metric==='amount'?'doanh số':'đơn bán')+' trong khoảng này.</p>'}`;
   }
+  const goalKey = today => 'lc_home_goal_' + today.slice(0,7);
+  function readGoal(today) {
+    try { return saleInput.priceVnd(localStorage.getItem(goalKey(today))); }
+    catch { return null; }
+  }
+  function monthGoal({range,monthAmount}) {
+    const target = readGoal(range.today);
+    if (!target) return link('goal','Đặt mục tiêu tháng');
+    const percent = Math.floor(100 * monthAmount / target);
+    return `<div class="hm-goal">
+      <div class="hm-row">${link('goal','Mục tiêu tháng '+range.today.slice(5,7))}
+        <b>${percent}%</b></div>
+      <progress max="${target}" value="${Math.min(target,monthAmount)}" aria-label="Tiến độ doanh số hàng nhà"></progress>
+      <div class="hm-row"><small>${money(monthAmount)} / ${money(target)}</small>
+        ${link('monthSales','Xem đơn tháng này')}</div></div>`;
+  }
+  function editGoal() {
+    const today = data.range.today;
+    const current = readGoal(today);
+    dialog('Mục tiêu tháng '+today.slice(5,7)+'/'+today.slice(0,4),`
+      <form id="hmGoalForm">
+        <label for="hmGoal">Doanh số hàng nhà (đồng)</label>
+        <input id="hmGoal" type="text" inputmode="numeric" autocomplete="off" maxlength="22"
+          value="${current?number.format(current):''}" placeholder="Ví dụ 100.000.000" required aria-describedby="hmGoalHint">
+        <p id="hmGoalHint">Lưu trên trình duyệt này cho tháng hiện tại. Có thể nhập 100tr.</p>
+        <div class="hm-foot">${current?button('clearGoal','Bỏ mục tiêu'):''}
+          <button class="hm-primary">Lưu mục tiêu</button></div>
+      </form>`);
+    const field = q('#hmGoal');
+    field.focus();
+    field.select();
+    field.oninput = () => field.setCustomValidity('');
+    function saveGoal(amount) {
+      try {
+        if (amount) localStorage.setItem(goalKey(today),String(amount));
+        else localStorage.removeItem(goalKey(today));
+      } catch {
+        q('#hmGoalHint').textContent = 'Trình duyệt chặn lưu mục tiêu. Kiểm tra quyền lưu dữ liệu.';
+        return;
+      }
+      modal.close();
+      paint();
+    }
+    q('#hmGoalForm').onsubmit = e => {
+      e.preventDefault();
+      const amount = saleInput.priceVnd(field.value);
+      if (amount) return saveGoal(amount);
+      field.setCustomValidity('Nhập doanh số lớn hơn 0, tối đa 1 tỷ đồng.');
+      field.reportValidity();
+    };
+    if (current) q('[data-home=clearGoal]').onclick = e => {
+      e.stopPropagation();
+      saveGoal(null);
+    };
+  }
   function sales(d) {
     const {current:c, previous:p, range:r, consign:k} = d;
     const warnings = [c.missing && c.missing+' đơn thiếu vốn', c.unpriced && c.unpriced+' đơn thiếu giá bán'].filter(Boolean);
@@ -88,6 +143,7 @@ window.homePanel = (() => {
         <div><span>Số đơn</span><strong>${c.orders}</strong><small>Trước đó ${p.orders}</small></div>
       </div>
       <div class="hm-caption">${span(r.from,r.to)} so với ${comparison}${c.priced?' · Vốn '+money(c.cost)+(warnings.length?' ('+c.priced+' đơn đủ giá)':''):''}</div>
+      ${monthGoal(d)}
       ${chart(d)}
       <div class="hm-foot"><span>Ký gửi · ${k.orders} đơn</span><b>${money(k.amount)}</b>
       <span>Chênh lệch ${k.orders && k.orders===k.missing?'chưa rõ':money(k.gross)}${k.missing?' (thiếu giá '+k.missing+' đơn)':''}</span></div>`;
@@ -95,17 +151,19 @@ window.homePanel = (() => {
   function tasks({posting,stock,kg,tasks,systems,needs={}}) {
     const rows = [
       [posting.uncertain,'review','Lượt chưa rõ kết quả','circle-alert'],
-      [tasks.buyers,'cust','Bình luận hỏi mua mới','message-circle'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
+      [tasks.buyers,'cust','Bình luận hỏi mua mới','message-circle'],
+      [tasks.pending,'pending','Đơn chờ thu COD','package'],
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],
       [needs.drop,'needDrop','Khách khớp giá vừa giảm','tag'],
       [tasks.review,'check','Món cần kiểm tra bán','clipboard-list'],
-      [kg.unpaid,'kg','Món chưa trả tiền chủ','handshake'],
+      [kg.unpaid,'owed','Món chưa trả tiền chủ','handshake'],
+      [stock.older30,'older','Hàng nhà tồn trên 30 ngày','hourglass'],
       [stock.missingPrice,'prices','Món thiếu giá bán','tag'],
       [tasks.backlog,'ctl','Đơn chờ đồng bộ Notion','refresh-cw'],
       [Number(systems.notion.error)+Number(systems.drive.error),'ctl','Nguồn kho báo lỗi','triangle-alert']
     ].filter(row=>row[0]);
-    return `<div class="hm-head"><h2>Cần xử lý</h2><span class="hm-caption">Hiện tại</span></div>
+    return `<div class="hm-head"><h2>Cần xử lý</h2><span class="hm-caption">Theo độ gấp</span></div>
       <div class="hm-taskList">${rows.map(([n,act,label,sym])=>
         button(act,`<span>${label}</span><b>${n}</b>${arrow}`,sym,'hm-task')).join('') ||
         `<p class="hm-clear">${icon('circle-check')} Không có việc đang chờ.</p>`}</div>
@@ -279,6 +337,10 @@ window.homePanel = (() => {
         try { localStorage.setItem(key,JSON.stringify(layout)); } catch { flash('Bố cục chỉ áp dụng trong lần mở này.'); }
         modal.close();
         return paint();
+      case 'goal': return editGoal();
+      case 'monthSales': return detail(data.range.today.slice(0,8)+'01',data.range.today);
+      case 'pending': case 'owed': return window.saleFinance.open(action);
+      case 'older': return window.stockPanel.showOlder();
       case 'ordersDetail': return detail(data.range.from,data.range.to);
       case 'day': return detail(from,to,Number(page)||0);
       case 'amount': case 'orders': metric=action; return paint();
@@ -317,6 +379,7 @@ window.homePanel = (() => {
     if (document.hidden) clearTimeout(timer);
     else if (tab==='home' && !loading) refresh(true);
   });
+  document.getElementById('sale_finance').addEventListener('close',()=>refresh(true));
   window.addEventListener('needschanged',()=>{if(tab==='home')refresh();});
   return {open:()=>refresh(),close};
 })();

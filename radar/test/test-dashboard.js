@@ -113,6 +113,20 @@ test('Chỉ đọc dữ liệu tổng hợp, loại tên khách, link, ghi chú,
   for(const query of ['','detail=1','period=month','period=custom&from=2026-11-01&to=2026-12-01'])
     assert.doesNotMatch(JSON.stringify(home(query)),/PRIVATE_/);
 });
+test('Mục tiêu tháng độc lập kỳ lọc, loại đơn hủy và COD đã thu',t=>{
+  const {sql,home}=fixture(t);
+  const expected=home('period=month').current.amount;
+  assert.equal(expected,30600000);
+  sql.exec(`INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery,receivedAt)
+    VALUES('o:1','zalo','','cod',0,'shipping',0), ('o:2','store','','cod',0,'delivered',111),
+      ('o:9','store','','cod',0,'returned',0)`);
+  const historical=home('period=custom&from=2024-02-01&to=2024-02-29');
+  assert.equal(historical.current.amount,0);
+  assert.equal(historical.monthAmount,expected);
+  assert.equal(historical.tasks.pending,1);
+  assert.equal(home('period=lastMonth',new Date(2027,0,1).getTime()).monthAmount,0);
+});
+
 test('Kho trống và lịch sử xuất bản lỗi không chặn Trang chủ',t=>{
   const {sql,home}=fixture(t,false);
   sql.exec("UPDATE web_settings SET v='?'");
