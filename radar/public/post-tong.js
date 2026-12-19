@@ -30,7 +30,7 @@
   /* ---------- hộp thoại tạo / sửa ---------- */
   function open(job) {
     const members = (job?.members || []).map(m => ({ itemId: m.itemId, photos: m.photos.slice() }));
-    S = { id: job?.id || 0, title: job?.title || '', acc: job?.acc || PO.settings.accs[0]?.id, frames: job?.collage?.frames || 1, members, caps: { ...(job?.captions || {}) },
+    S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc: job?.acc || PO.settings.accs[0]?.id, frames: job?.collage?.frames || 1, members, caps: { ...(job?.captions || {}) },
       ignored:[...(job?.ignoredPrices||[])],lists: (job?.lists || []).slice(), photosOf: {}, find: '', groups:null, group:'', blocked:job?.blockedMembers||[] };
     let dlg = $('#pt_dlg');
     if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'pt_dlg'; dlg.style.cssText = 'max-width:min(1100px,96vw);width:100%;padding:var(--s3)'; document.body.append(dlg); }
@@ -142,7 +142,7 @@
     if (members.some(m => !m.photos.length)) { $('#pt_msg').textContent = 'Mỗi món cần ít nhất 1 ảnh.'; return; }
     $('#pt_msg').textContent = 'Đang ghép và lưu…';
     try {
-      const result=await api('/api/post/job', 'POST', {ignoredPrices:S.ignored, id: S.id || undefined, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members, frames: S.frames, timeMode: 'auto', groupMode: 'list', active: true });
+      const result=await api('/api/post/job', 'POST', {ignoredPrices:S.ignored, id: S.id || undefined, updatedAt:S.updatedAt, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members, frames: S.frames, timeMode: 'auto', groupMode: 'list', active: true });
       captionMaker.saved(S, result.id, 'tong');
       $('#pt_dlg').close(); flash('Đã lưu bài tổng'+(result.report?.changed?' · Đã đổi '+result.report.changed+' chỗ giá':'')); await loadPost(); list();
     } catch (e) { $('#pt_msg').textContent = e.message; }

@@ -153,6 +153,8 @@ const itemInsights=(()=>{
     box.innerHTML=rows.slice(start,start+limit).map(o=>{
       const source=o.source==='post'?`Bài #${o.postId} · ${o.group||'Chưa rõ nhóm'}${o.auto?' · Theo hồ sơ':''}`
         :({unknown:'Chưa rõ',web:'Website',other:'Nguồn khác'})[o.source];
+      if (o.kind) return `<div class="ie-line"><div><b>${esc(o.kind)} · ${esc(o.name||'Món đã bán')}</b>
+        <small>${date(o.at)} · Chưa có mã đơn để gắn nguồn</small></div></div>`;
       return `<div class="ie-line"><div><b>#${o.id} · ${esc(o.name)}</b><small>${date(o.at)} · ${esc(source)}</small></div>
         <button class="btn" data-order="${o.id}">Chọn nguồn</button></div>`;
     }).join('')||'<p class="mut">Chưa có đơn phù hợp.</p>';

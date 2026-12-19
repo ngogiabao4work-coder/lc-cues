@@ -9,7 +9,9 @@ async function deploy(result, settings, run = promisify(execFile)) {
   if (!result.count && !result.sold) throw Error('Chặn đăng bản rỗng. Kiểm tra Kho và Drive.');
   if (result.skipped.length) throw Error('Có ảnh không đọc được. Kiểm tra các mã ' + [...new Set(result.skipped)].join(', '));
   if (await hashTree(result.dir) !== result.hash) throw Error('Thư mục web đã thay đổi, hãy tạo lại');
-  if (settings.get('published')?.hash === result.hash) return 'Nội dung không đổi';
+  if (!settings.get('uploadPending') && settings.get('published')?.hash === result.hash) return 'Nội dung không đổi';
+  // CLI có thể mất phản hồi sau khi máy chủ nhận tệp, kể cả khi app tắt ngang.
+  settings.set('uploadPending',true);
   try {
     const { stdout } = await run('hostinger', ['up',result.dir,'--domain','lccues.com','--yes','--format','json'],
       { windowsHide:true, timeout:540000, maxBuffer:4*1024*1024, cwd:result.dir });
@@ -20,6 +22,7 @@ async function deploy(result, settings, run = promisify(execFile)) {
     throw Error(e.code === 'ENOENT' ? 'Máy chưa có Hostinger CLI trong PATH' : 'Hostinger chưa xác nhận đăng thành công. Kiểm tra hostinger auth status và tên miền.');
   }
   settings.set('published',{hash:result.hash,at:Date.now(),count:result.count,sold:result.sold});
+  settings.set('uploadPending',false);
   return 'Đã đăng lên lccues.com';
 }
 

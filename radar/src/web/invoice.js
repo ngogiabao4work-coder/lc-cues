@@ -134,7 +134,7 @@ async function orderInvoice(remover, input, config, opts = {}) {
   const payMode = p.left ? (order.deposit ? 'coc' : 'cod') :
     p.method==='cod' && order.deposit<p.received ? 'settled' : ['ck','tm'].includes(p.method) ? p.method : 'received';
   const bill = { template, hidePrice:input.hidePrice===true, buyer:order.buyer, price:order.amount, date:order.date,
-    contact:sale.facebookLink || p.contact || 'Tại cửa hàng', deposit:order.deposit, ship:p.ship, payMode };
+    contact:trim(input.contact,120) || sale.facebookLink || p.contact || 'Tại cửa hàng', deposit:order.deposit, ship:p.ship, payMode };
   const { image, message, note } = await invoice(row,bill,{...config,driveRoot:remover.drive.root()},
     {...opts, trade:p.trade?.value});
   const latest = remover.sales.orderSync(input.id);

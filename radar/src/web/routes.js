@@ -55,7 +55,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       if (db.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kg_item'").get()) {
         for (const r of db.db.prepare('SELECT DISTINCT due FROM kg_item WHERE due>0').iterate()) privateNumbers.push(r.due);
       }
-      const publishedInput = auto && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
+      const publishedInput = auto && !settings.get('uploadPending') && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
       const output = await build({dataDir, config, rows:list, publishedInput, comparisons:links.read(), privateNumbers});
       if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
@@ -177,7 +177,9 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
     'POST /api/sales/invoice': exclusive(b => orderInvoice(remover,b,settings.config(),{channel:db.getSettings().browserChannel})),
     'POST /api/web/invoice': exclusive(async b => {
       const row = await find(b.id);
-      const {sale,image,message,note} = await invoice(row,b,settings.config(),{channel:db.getSettings().browserChannel});
+      const options = {channel:db.getSettings().browserChannel};
+      const config = settings.config();
+      const {sale,image,message,note} = await invoice(row,b,config,options);
       let order;
       if (b.record === true) {
         if (b.confirm !== true || row.sold) throw Error('Kiểm tra trạng thái cây và xác nhận ghi khách');
@@ -190,6 +192,11 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
             runSaleSync();
           } catch (e) { throw Error('Đã ghi CSKH, chưa ghi bán. '+safeMessage(e)); }
         }
+      }
+      // Lúc chốt, Radar có thể nhận thêm khoản cọc đã lưu trong hồ sơ khách.
+      if (order?.payment && order.deposit && b.payMode==='cod') {
+        const receipt = await orderInvoice(remover,{...b,id:order.id,revision:order.payment.revision},config,options);
+        return {...receipt,recorded:true,orderId:order.id};
       }
       return {image,message,note:note || '',recorded:b.record === true,orderId:order?.id};
     })

@@ -124,6 +124,8 @@ test('Mục tiêu tháng độc lập kỳ lọc, loại đơn hủy và COD đ�
   assert.equal(historical.current.amount,0);
   assert.equal(historical.monthAmount,expected);
   assert.equal(historical.tasks.pending,1);
+  sql.exec("UPDATE sales_order SET notionState='undo_blocked' WHERE id=1");
+  assert.equal(home().monthAmount,expected-5400000);
   assert.equal(home('period=lastMonth',new Date(2027,0,1).getTime()).monthAmount,0);
 });
 

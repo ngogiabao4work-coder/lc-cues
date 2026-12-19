@@ -108,7 +108,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   await fs.mkdir(dataDir, {recursive:true});
   const blocked = new Set(privateNumbers.filter(x => x > 0).flatMap(n => [String(n), Number(n).toLocaleString('vi-VN')]));
   function guard(value) {
-    const s = JSON.stringify(value);
+    const s = JSON.stringify(value).replace(/(\d)[ .,  -](?=\d{3}(?:\D|$))/g,'$1');
     if (/ntn_|secret_|notionToken|giá thu|giá vốn|trả chủ|nợ chủ|ghi chú nội bộ|tên khách|customerName|ownerPayment|saleNote|\bcost\b/i.test(s) || [...blocked].some(v => v.length >= 5 && s.includes(v))) {
       throw Error('Dừng xuất web vì có dữ liệu nội bộ trong nội dung công khai');
     }
@@ -141,6 +141,10 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
       throw Error('Giá web không hợp lệ cho mã ' + p.code);
     }
     // Giá bán do chủ kho quyết định. Vẫn kiểm tra các con số nội bộ trong nội dung tự do.
+    const descriptions = [p.name,p.type,p.brand,p.joint,p.conditionNote,p.tip,p.size,p.material];
+    if (descriptions.some(s => /(?:^|\D)(?:0|\+?84)[\s.()-]*[35789](?:[\s.()-]*\d){8}(?!\d)/.test(s))) {
+      throw Error('Dừng xuất web vì có số liên hệ trong thông tin sản phẩm ' + p.code);
+    }
     guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)});
     catalog[row.sold ? 'sold' : 'products'].push(p);
   }

@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.7 – Đối chiếu nguồn và doanh số theo ngày chốt
+
+Đơn nhập bù tính theo ngày bán. Đơn cũ và ký gửi chưa có mã gắn nguồn được liệt kê riêng. Bài mất liên kết vẫn giữ nguồn đã chọn. Khi Hostinger mất phản hồi, Radar sẽ thử tải đầy đủ ở lần xuất bản kế tiếp.
+
 ## v5.23.6 – Hồ sơ khách và lịch chăm sóc
 
 Mở Hồ sơ khách từ Radar, Bình luận hoặc Khách hỏi để xem từng nguồn và đơn đã chốt. Trong đơn, chọn hẹn xác nhận giao hàng, hỏi trải nghiệm hoặc gợi ý phụ kiện. Chỉnh giờ và lời nhắn rồi lưu. Lịch đến hạn hiện trên Trang chủ. Em tự chọn lúc sao chép và gửi.

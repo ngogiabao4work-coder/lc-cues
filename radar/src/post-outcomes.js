@@ -4,6 +4,15 @@ const live = "p.status='ok' AND COALESCE(p.link,'')!='' AND p.postedAt>0";
 const dimensions = 'p.id,p.gid,p.groupName,p.acc,p.text,p.coverInfo,p.priceAt,p.postedAt';
 const reject = (message, http=400) => { throw Object.assign(Error(message), {http}); };
 
+// Báo cáo theo ngày chốt. Đơn nhập bù chỉ biết ngày nên lấy hết ngày đó,
+// nhưng không nhận nguồn mới hơn thời điểm tạo đơn.
+const sales = `WITH sold AS (
+  SELECT o.id,o.itemId,o.leadId,o.itemName,
+    MIN(o.at,COALESCE(unixepoch(l.saleDate,'+1 day','utc')*1000-1,o.at)) at
+  FROM sales_order o LEFT JOIN item_sold_local l ON l.orderId=o.id AND l.itemId=o.itemId
+  WHERE o.cancelledAt=0 AND o.notionState NOT LIKE 'undo_%'
+) `;
+
 function routes(x) {
   x.exec(`CREATE TABLE IF NOT EXISTS post_order_source(
       orderId INTEGER PRIMARY KEY REFERENCES sales_order(id), source TEXT NOT NULL,
@@ -13,8 +22,8 @@ function routes(x) {
 
   function order(id) {
     if (!Number.isSafeInteger(id) || id<1) reject('Mã đơn không hợp lệ.');
-    const row = x.prepare(`SELECT o.id,o.itemId,o.leadId,o.at,a.revision FROM sales_order o
-      LEFT JOIN post_order_source a ON a.orderId=o.id WHERE o.id=? AND o.cancelledAt=0`).get(id);
+    const row = x.prepare(sales + `SELECT o.id,o.itemId,o.leadId,o.at,a.revision FROM sold o
+      LEFT JOIN post_order_source a ON a.orderId=o.id WHERE o.id=?`).get(id);
     if (!row) reject('Đơn đã hủy hoặc không còn tồn tại.',409);
     return row;
   }
@@ -65,17 +74,17 @@ function routes(x) {
 // Một đơn chỉ có một nguồn. Không suy từ tên người mua hay bài gần ngày bán nhất.
 function attributed(x, from, now) {
   const orders = [];
-  const rows = x.prepare(`SELECT o.id,o.at,o.itemName,a.source,a.revision,a.postId,
+  const rows = x.prepare(sales + `SELECT o.id,o.at,o.itemName,a.source,a.revision,a.postId,
       COUNT(s.sourceId) evidence,COUNT(p.id) matched,MIN(p.id) firstPost,MAX(p.id) lastPost
-    FROM sales_order o LEFT JOIN post_order_source a ON a.orderId=o.id
+    FROM sold o LEFT JOIN post_order_source a ON a.orderId=o.id
     LEFT JOIN sales_source s ON s.leadId=o.leadId
     LEFT JOIN pcmt c ON s.source='publication' AND c.id=s.sourceId AND c.buyer=1
       AND c.verified=1 AND c.dismissedAt=0 AND c.seenAt<=o.at
     LEFT JOIN ppost p ON p.id=c.postId AND p.itemId=o.itemId AND p.itemId!='' AND ${live}
       AND p.postedAt<=c.seenAt
-    WHERE o.cancelledAt=0 AND o.at BETWEEN ? AND ?
+    WHERE o.at BETWEEN ? AND ?
     GROUP BY o.id ORDER BY o.at DESC,o.id DESC`);
-  const lookup = x.prepare(`SELECT ${dimensions} FROM ppost p WHERE p.id=? AND ${live} AND p.postedAt<=?`);
+  const lookup = x.prepare(`SELECT ${dimensions},(${live}) live FROM ppost p WHERE p.id=? AND p.postedAt<=?`);
   const posts = new Map();
   for (const r of rows.iterate(from,now)) {
     const auto = !r.source || r.source==='auto';
@@ -90,6 +99,17 @@ function attributed(x, from, now) {
     orders.push({id:r.id,at:r.at,name:r.itemName,revision:r.revision||0,source,auto,
       postId:post?.id,group:post?.groupName || post?.gid});
   }
+  // Giao dịch cũ và ký gửi thiếu mã sales_order. Chỉ hiện để đối chiếu.
+  const extra = x.prepare(`SELECT * FROM (
+    SELECT 'Ký gửi' kind,name,closedAt at FROM kg_item WHERE state='sold'
+    UNION ALL
+    SELECT 'Đơn cũ',i.name,COALESCE(unixepoch(l.saleDate,'utc')*1000,l.soldAt)
+      FROM item_sold_local l LEFT JOIN items i ON i.id=l.itemId
+      WHERE l.orderId=0 AND NOT EXISTS (
+        SELECT 1 FROM sales_order o WHERE o.itemId=l.itemId AND o.cancelledAt=0)
+  ) WHERE at BETWEEN ? AND ?`);
+  for (const r of extra.iterate(from,now)) orders.push({...r,source:'unknown'});
+  orders.sort((a,b)=>b.at-a.at);
   return {orders,posts};
 }
 
@@ -103,7 +123,7 @@ function outcomes(x,from,now,day,compare) {
     compare.add(p);
   }
   // Đơn trong kỳ có thể xuất phát từ bài cũ. Chỉ tính đơn, không tăng lượt đăng trong kỳ.
-  for (const p of posts.values()) if (p.postedAt<from) compare.add(p,true);
+  for (const p of posts.values()) if (!p.live || p.postedAt<from) compare.add(p,true);
   const web = x.prepare('SELECT day,views,contacts,revision FROM post_web_day WHERE day BETWEEN ? AND ? ORDER BY day DESC')
     .all(from?day(from):'',day(now));
   return {today:day(now),from:from?day(from):'',orders,web,details:compare.finish()};

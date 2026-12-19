@@ -207,6 +207,21 @@ test('Hóa đơn PNG có QR, xem trước không ghi khách, ghi bán cần ch�
   await run({...sale,id,record:true,confirm:true}); assert.equal(customers,1); assert.equal(sold,0);
   await run({...sale,id,record:true,confirm:true,sold:true}); assert.equal(sold,1);
 });
+test('Hóa đơn ghi bán COD trừ khoản đã cọc trong hồ sơ khách',async t=>{
+  const env = await fixture(t);
+  const order = {id:2,unified:true,itemId:id,itemName:'Cây mẫu',buyer:sale.buyer,
+    amount:4000000,deposit:500000,notionState:'queued',date:'2026-12-19',
+    payment:{method:'cod',revision:1,left:3500000,ship:0}};
+  const remover={db:env.db,drive:{root:()=>env.driveRoot},record:()=>order,
+    sales:{orderSync:()=>order,recordedSale:()=>sale}};
+  const {routes} = createWeb({...env,remover,runSaleSync(){},request:async(_,url)=>
+    url.endsWith('/query')?{results:[]}:{properties:{'Giá chốt LC':{type:'number'}}}});
+  const receipt=await routes['POST /api/web/invoice']({...sale,id,price:4000000,payMode:'cod',
+    template:'bien-nhan',record:true,sold:true,confirm:true});
+  assert.match(receipt.message,/3\.500\.000 đ thu COD/);
+  assert.equal(receipt.orderId,2);
+});
+
 test('API xem trước chỉ phục vụ file web, không đọc file khác trong data',async t=>{
   const env = await fixture(t), {routes,serve} = createWeb(env);
   await routes['POST /api/web/build']();
@@ -249,6 +264,11 @@ test('Link so sánh chỉ gồm ảnh, thông số và giá công khai, kiểm t
   sql.exec("CREATE TABLE kg_item(due); INSERT INTO kg_item VALUES(2923456); UPDATE items SET name='Thông tin 2.923.456' WHERE stt=2");
   await assert.rejects(preview(),/nội bộ/);
   assert.equal(await get(),html);
+  sql.exec("UPDATE items SET name='Thông tin 2 923 456' WHERE stt=2");
+  await assert.rejects(preview(),/nội bộ/);
+  sql.prepare("UPDATE items SET name='Mẫu',webSpec=? WHERE stt=2").run(JSON.stringify({...specs,conditionNote:'Khách 09'+'00 000 000'}));
+  await assert.rejects(preview(),/số liên hệ/);
+  sql.prepare('UPDATE items SET webSpec=? WHERE stt=2').run(JSON.stringify(specs));
   sql.exec("UPDATE items SET name='Cây mẫu 2' WHERE stt=2");
   const dist = path.join(dataDir,'web-dist');
   for (const file of await fs.readdir(dist,{recursive:true})) {
@@ -290,6 +310,15 @@ test('Link được xuất và thu hồi theo bản đăng thành công, kể c�
   fail = false;
   await publish();
   assert.equal(uploads,3);
+  assert.deepEqual(links(),[]);
+  const retry = await routes['POST /api/web/compare']({ids:[id,'2']});
+  fail=true;
+  await assert.rejects(publish(),/Hostinger/);
+  await routes['POST /api/web/compare/revoke'](retry);
+  fail=false;
+  await publish();
+  assert.equal(uploads,4);
+  assert.equal(env.settings.get('uploadPending'),false);
   assert.deepEqual(links(),[]);
   await assert.rejects(fs.access(path.join(env.dataDir,'web-dist','so-sanh',token)),{code:'ENOENT'});
 });

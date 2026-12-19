@@ -205,6 +205,29 @@ test('Đối chiếu nguồn từ bài cũ hợp lệ, sửa tay, từ chối gh
   assert.throws(()=>save({id:1,source:'other',revision:2}),{http:409});
 });
 
+test('Nguồn đơn tính theo ngày chốt, giữ bài đã gắn và tách đơn cũ, ký gửi',t=>{
+  const {post,order,results,x,routes}=outcomesFixture(t);
+  const id=post(1);
+  order(1,'a');
+  x.prepare("INSERT INTO item_sold_local(itemId,orderId,soldAt,saleDate) VALUES('a',1,?,'2020-01-01')").run(now);
+  assert.equal(results().orders.length,0);
+  const save=()=>routes['POST /api/post/order-source']({id:1,source:'post',postId:id,revision:0});
+  assert.throws(save,{http:400});
+  x.exec("UPDATE item_sold_local SET saleDate='2026-12-19'");
+  save();
+  x.exec("UPDATE ppost SET status='mat',link=''");
+  x.prepare("UPDATE kg_item SET state='sold',closedAt=?").run(now);
+  x.prepare("INSERT INTO item_sold_local(itemId,orderId,soldAt,saleDate) VALUES('b',0,?,'2026-12-18')").run(now);
+  const d=results();
+  assert.equal(d.orders.length,3);
+  assert.equal(d.orders.find(o=>o.id===1).source,'post');
+  assert.equal(d.orders.filter(o=>o.kind && o.source==='unknown').length,2);
+  assert.equal(d.details.groups.rows[0].orders,1);
+  assert.equal(d.details.groups.rows[0].live,0);
+  x.exec("UPDATE sales_order SET notionState='undo_queued'");
+  assert.equal(results().orders.length,2);
+});
+
 test('Web ghi lượt xem và bấm theo ngày, để trống khác 0, không tự sinh đơn',t=>{
   const {routes,read}=outcomesFixture(t);
   const results=()=>read('outcomes',0);
