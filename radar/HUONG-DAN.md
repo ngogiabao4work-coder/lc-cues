@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.19.0 – Khôi phục khi mất điện, tạm dừng và hẹn giờ
+
+- **Đăng bài → Lịch đăng** hiện các phiên đang chạy. Chọn **Tạm dừng** cho một tài khoản hoặc tất cả. Hẹn 15, 30, 60 phút, chọn thời điểm trong 24 giờ tới hoặc chờ đến khi em bấm **Tiếp tục**. Nếu đã bấm gửi, Radar ghi kết quả rồi nghỉ.
+- **Lưu phiên và đóng Radar** giữ công việc lại đến khi em mở app và xác nhận. **Tắt app** vẫn chờ việc đang chạy. **Huỷ phiên** bỏ phần còn lại và hàng đợi của tài khoản đó.
+- Sau khi mở lại vì sự cố, xem thông báo phía trên cùng. Mặc định Radar chờ 30 giây rồi tiếp tục trong khung đăng nếu tự chạy đang bật, kho đã đồng bộ và phiên gián đoạn không quá 2 giờ. Phiên của ngày trước hoặc quá hạn cần em xác nhận. Giờ hẹn chỉ có hiệu lực khi Radar mở.
+- Bài chưa rõ có gửi thành công hay không chuyển sang đối soát, không tự gửi lại. Kiểm tra trong **Đăng bài → Báo cáo**. Chỉ khôi phục phiên đã lưu từ bản 5.19.0. Radar không tự mở máy khi có điện trở lại.
+- **Đăng bài → Cài đặt → Khôi phục phiên đăng** cho đổi thời gian, tắt tự tiếp tục và xem lịch sử 30 ngày. Tiến độ vẫn được lưu khi tắt tự tiếp tục.
+
 ## v5.18.0 – Tự chạy tiếp phiên đăng sau cập nhật
 
 - Khi cập nhật, Radar dừng nhận việc mới. Lượt đang gửi được ghi kết quả trước khi Radar lưu tiến độ và hàng đợi từng tài khoản. Có thể bấm **Huỷ cập nhật** trước khi Radar đóng.

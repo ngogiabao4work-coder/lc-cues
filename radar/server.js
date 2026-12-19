@@ -196,6 +196,13 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   process.exit(code);
 }
 const BOOT = Date.now(), APP_VERSION = require('./package.json').version;
+poster.recoveryBlocked=()=>{
+  const s=db.getSettings();
+  if (s.notionToken && (!s.notionSyncAt || s.notionSyncAt<BOOT || inventory.pull || inventory.notions.error || s.notionIncomplete))
+    return 'Chờ đồng bộ đầy đủ Kho Notion';
+  if (drive.root() && (!s.driveScanAt || s.driveScanAt<BOOT || drive.err)) return 'Chờ đồng bộ Drive';
+  return '';
+};
 const { createAppExit, sourceOf, recentExits } = require('./src/app-exit');
 const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION });
 const startWork = new Set(['/api/post/now', '/api/post/login', '/api/post/window',
@@ -213,6 +220,10 @@ function watchExit() {
     exits.request('restart', 'Cờ cập nhật khoi-dong-lai.flag');
   }, 3000).unref();
   setInterval(exits.poll, 500).unref();
+  setInterval(()=>{
+    try { poster.recovery.poll(); }
+    catch { db.log('warn','Chưa khôi phục được phiên đăng, kiểm tra lịch đăng'); }
+  },1000).unref();
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
   if (process.platform === 'win32') signals.push('SIGBREAK');
   for (const sig of signals) {
@@ -304,7 +315,7 @@ const routes = {
   },
   'GET /api/app/version': () => {
     const exit = exits.state();
-    return { version: APP_VERSION, boot: BOOT, exit,
+    return { version: APP_VERSION, boot: BOOT, exit, recovery:poster.recovery.view(),
       restarting: exit.pending?.action === 'restart' ? (exit.busy ? 'cho' : 'ngay') : '' };
   },
   'GET /api/app/exit-log': () => ({ rows: recentExits(db) }),
@@ -587,6 +598,31 @@ const routes = {
     return { groups: groups.map(g => { const gid = gidOf(g.url); return { ...g, name: g.name || known.get(gid) || '', gid, sale: (ss.get(gid) || {}).sale ?? null, ...(sc.get(gid) || { score: null, dead: false }) }; }) }; },
   'POST /api/post/now': b => ({ ok: true, runId: poster.postNow(b.id, !!b.dry) }),
   'POST /api/post/stop': b => { poster.stop(b.acc); return { ok: true }; },
+  'GET /api/post/recovery': () => ({prefs:poster.recovery.prefs(),history:poster.recovery.history(),rows:poster.recovery.view()}),
+  'POST /api/post/recovery': b => {
+    const rec=poster.recovery;
+    if (poster.draining) throw Object.assign(Error('Radar đang chờ thoát'),{http:409});
+    if (b.action==='settings') {
+      if (typeof b.automatic!=='boolean' || ![15,30,60].includes(b.seconds) || ![1,2,4,6].includes(b.hours))
+        throw Object.assign(Error('Cài đặt khôi phục không hợp lệ'),{http:400});
+      db.saveSettings({postRecoveryAuto:b.automatic,postRecoverySeconds:b.seconds,postRecoveryHours:b.hours});
+      if (!b.automatic) for (const r of rec.targets('*')) {
+        if (r.hold?.type==='crash') rec.setHold(r,{...r.hold,wake:0});
+      }
+    } else {
+      if (typeof b.acc!=='string' || !rec.targets(b.acc).length) throw Object.assign(Error('Không còn phiên này'),{http:409});
+      if (b.action==='pause') rec.pause(b.acc,b.wake);
+      else if (b.action==='resume') rec.resume(b.acc);
+      else if (b.action==='cancel') {
+        for (const r of rec.targets(b.acc)) poster.stop(r.acc.id);
+        rec.log('Đã huỷ phiên và hàng đợi theo yêu cầu');
+      } else if (b.action==='saveQuit' && b.acc==='*') {
+        rec.pause('*');
+        exits.request('quit','Lưu phiên và đóng Radar');
+      } else throw Object.assign(Error('Thao tác không hợp lệ'),{http:400});
+    }
+    return {ok:true,rows:rec.view()};
+  },
   'POST /api/post/login': async b => { await poster.runner(b.acc).openForLogin(); return { ok: true }; },
   'POST /api/post/window': async b => { const r = poster.runner(b.acc); if (b.show) { await r.launch(true); r.lastUse = Date.now() + 30 * 60e3; } else await r.placeWindow(poster.store.settings().winMode); return { ok: true }; },
   'POST /api/post/close': async b => { const r = poster.runners[b.acc]; if (r && !r.busy) await r.close(); return { ok: true }; },
@@ -846,6 +882,8 @@ const server = http.createServer(async (req, res) => {
         const same = stamp && revisions.current(stamp, u.searchParams.get('v'));
         if (same) return send(res, 200, same);
         const body = req.method === 'POST' ? await readBody(req,logoRoute ? 3*1024*1024 : undefined) : null;
+        if (u.pathname==='/api/post/recovery' && req.method==='POST' && !sameOrigin)
+          return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
         if (!sameOrigin && ((u.pathname==='/api/post/job' && body?.wm!==undefined) ||
           (u.pathname==='/api/post/settings' && body?.postWatermark!==undefined))) {
           return send(res,403,{error:'Hãy lưu logo trong Radar'});

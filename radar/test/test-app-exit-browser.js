@@ -28,7 +28,7 @@ const fixture = `
   server.once('listening', () => process.send('listening'));
 `;
 
-async function setup(t) {
+async function setup(t,program=fixture) {
   const root = fs.realpathSync(os.tmpdir());
   const dir = fs.mkdtempSync(path.join(root,'lcr-exit-browser-'));
   const socket = net.createServer();
@@ -40,7 +40,7 @@ async function setup(t) {
   const base = 'http://127.0.0.1:' + port;
   const options = {cwd:path.join(__dirname,'..'),windowsHide:true,stdio:['ignore','ignore','inherit','ipc'],
     env:{...process.env,LCR_TEST:'1',LCR_NO_OPEN:'1',LCR_HEADLESS:'1',LCR_DATA_DIR:dir,LCR_DB:'',PORT:String(port)}};
-  const child = spawn(process.execPath,['-e',fixture],options);
+  const child = spawn(process.execPath,['-e',program],options);
   const exited = once(child,'exit');
   const children = [child];
   t.after(async () => {
@@ -65,7 +65,14 @@ async function setup(t) {
     children.push(next);
     assert.equal((await once(next,'exit'))[0],0);
   }
-  return {dir,base,child,exited,post,get,state,signal,openAgain};
+  async function reboot() {
+    const next=spawn(process.execPath,['-e',program],options);
+    children.push(next);
+    const done=once(next,'exit');
+    assert.deepEqual(await Promise.race([once(next,'message'),done]),['listening',undefined]);
+    return {done};
+  }
+  return {dir,base,child,exited,post,get,state,signal,openAgain,reboot};
 }
 
 test('mở lần hai, lệnh cũ, tín hiệu, cờ cập nhật và huỷ đều giữ ba phiên', {timeout:30000}, async t => {
@@ -172,5 +179,73 @@ test('Chrome cho xem nguồn, huỷ, chờ hết việc rồi mới thoát và g
     assert.match(rows[0].msg,/bàn phím/);
     assert.match(rows[1].msg,/đã hết việc đăng/);
   } finally { db.close(); }
+  assert.deepEqual(errors,[]);
+});
+
+test('ngắt tiến trình, mở lại, giữ phiên trên Chrome rồi lưu và đóng', {timeout:45000},async t=>{
+  const program=`
+    const {PostEngine}=require('./src/poster');
+    const original=PostEngine.prototype.recoverInterrupted;
+    PostEngine.prototype.recoverInterrupted=function(){
+      clearInterval(this.timer);
+      const r=this.runner('ba'), st=this.store;
+      r.launch=async()=>{};
+      r.postOne=async(j,g)=>{
+        st.beginPublication(j,g,'ba','test',id=>this.recovery.sending(r,id));
+        process.send('ready');
+        return new Promise(()=>{});
+      };
+      original.call(this);
+      process.on('message',m=>{
+        if(m==='crash') process.exit(91);
+        if(m!=='start') return;
+        this.db.saveSettings({postAuto:true,postShuffle:false,postSkipDead:false,postWindow:['00:00','23:59']});
+        this.db.upsertItems([{id:'stock',name:'Test',price:8000000,status:'Còn hàng'}],{replace:true});
+        const list=st.saveList({name:'Test',groups:['demo-a','demo-b','demo-c'].map(gid=>({gid,name:gid,url:'https://www.facebook.com/groups/'+gid}))});
+        const id=st.saveJob({itemId:'stock',title:'Test',acc:'ba',captions:{ba:'Test'},lists:[list],groupMode:'list',timeMode:'auto'});
+        this.postNow(id);
+      });
+    };
+    const {server}=require('./server');
+    server.once('listening',()=>process.send('listening'));
+  `;
+  const {base,child,signal,exited,get,reboot}=await setup(t,program);
+  await signal('start');
+  child.send('crash');
+  assert.equal((await exited)[0],91);
+  const second=await reboot();
+  const browser=await chromium.launch({headless:true,executablePath:process.env.LCR_CHROME||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1350,height:860}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('dialog',d=>d.accept());
+  page.setDefaultTimeout(9000);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  await page.goto(base+'/#post');
+  const held=page.locator('#rc_notice'), live=page.locator('#rc_live');
+  await held.waitFor({state:'visible'});
+  assert.match(await held.innerText(),/1\/3 nhóm/);
+  assert.equal((await get('/api/post/recovery')).rows[0].type,'crash');
+  await held.locator('[data-action="pause"]').click();
+  await page.locator('#rc_duration').selectOption('15');
+  await page.locator('#rc_pause [type="submit"]').click();
+  await page.locator('#rc_pause').waitFor({state:'hidden'});
+  assert.equal((await get('/api/post/recovery')).rows[0].type,'manual');
+  await page.setViewportSize({width:390,height:840});
+  assert.ok(await held.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await held.locator('[data-action="resume"]').click();
+  await page.setViewportSize({width:1350,height:860});
+  await live.waitFor({state:'visible'});
+  await live.locator('[data-action="saveQuit"]').click();
+  assert.equal((await second.done)[0],0);
+  await reboot();
+  const saved=await get('/api/post/recovery');
+  assert.equal(saved.rows[0].wake,0);
+  assert.equal(saved.rows[0].done,1);
+  await page.reload();
+  await held.locator('[data-action="cancel"]').click();
+  await held.waitFor({state:'hidden'});
+  assert.equal((await get('/api/post/recovery')).rows.length,0);
   assert.deepEqual(errors,[]);
 });

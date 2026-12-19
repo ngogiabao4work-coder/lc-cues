@@ -492,6 +492,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
+<link rel="stylesheet" href="/post-recovery.css">
 <link rel="stylesheet" href="/random-caption.css">
 <link rel="stylesheet" href="/consign.css">
 <link rel="stylesheet" href="/watermark.css">
@@ -533,6 +534,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
 </aside>
 <main>
+<div id="rc_notice" class="rc-panel" role="region" aria-label="Phiên đang tạm dừng" hidden></div>
 <div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
 <div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span> <button type="button" class="btn" id="exitUpgrade" hidden>Khởi động lại để cập nhật</button></div>
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
@@ -693,6 +695,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
 
   <div class="popane on" data-p="cal" id="pc_root">
+    <div id="rc_live" class="rc-panel" role="region" aria-label="Điều khiển phiên đăng" hidden></div>
     <div class="pc-summary" role="group" aria-labelledby="pc_summaryTitle">
       <div class="pc-summary-head"><h2 id="pc_summaryTitle">Hôm nay</h2><span id="pc_scope" class="mut"></span></div>
       <div class="pc-stats" id="pc_stats"><p class="mut" role="status">Đang tải lịch…</p></div>
@@ -1006,6 +1009,16 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="po-settings">
     <div class="po-section-head"><h2>Cài đặt đăng bài</h2><span id="pc_msg" class="mut" role="status"></span><button class="btn pri" id="po_saveSettings" disabled onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
     <details class="po-fold" id="fb_avatar_config" ontoggle="if(this.open)fbFrame.avatars()"><summary>Ảnh đại diện trong khung Facebook<small>Chỉ lưu trên máy này</small></summary><div id="fb_avatars"></div></details>
+    <details class="po-fold pb" name="po-settings" id="rc_settings">
+      <summary>Khôi phục phiên đăng<small>Hẹn giờ và lịch sử 30 ngày</small></summary>
+      <div class="rc-row">
+        <label><input type="checkbox" id="rc_auto"> Tự tiếp tục sau sự cố</label>
+        <label>Đếm ngược <select id="rc_seconds"><option>15</option><option>30</option><option>60</option></select> giây</label>
+        <label>Gián đoạn tối đa <select id="rc_hours"><option>1</option><option>2</option><option>4</option><option>6</option></select> giờ</label>
+      </div>
+      <p class="mut">Thay đổi được lưu ngay. Radar luôn lưu tiến độ. Phiên từ ngày trước hoặc quá hạn cần xác nhận. Lượt chưa rõ kết quả được giữ để đối soát.</p>
+      <div class="mut" id="rc_history"></div>
+    </details>
     <details class="po-fold pb" name="po-settings" id="po_cfg" open>
       <summary>Lịch và thông báo<small>Khung giờ, giới hạn, thông báo và trả lời khách</small></summary>
     <div class="grid" style="margin-top:var(--s-10px);grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:var(--s3);font-size:var(--fs-sm)">
@@ -1417,7 +1430,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.18.0';
+const UI_VERSION = '5.19.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3491,6 +3504,24 @@ document.addEventListener('keydown', e => {
 <script src="/web.js"></script>
 <script src="/watermark.js"></script>
 <script src="/post-layout.js"></script>
+<dialog id="rc_pause" aria-labelledby="rc_title">
+  <form>
+    <h2 id="rc_title">Tạm dừng đăng</h2>
+    <p class="mut">Radar ghi kết quả lượt đang gửi trước khi nghỉ. Các lượt còn lại và hàng đợi sẽ được giữ nguyên.</p>
+    <label class="f">Tiếp tục
+      <select id="rc_duration">
+        <option value="0">Khi tôi bấm tiếp tục</option>
+        <option value="15">Sau 15 phút</option>
+        <option value="30">Sau 30 phút</option>
+        <option value="60">Sau 1 giờ</option>
+        <option value="time">Vào giờ tôi chọn</option>
+      </select>
+    </label>
+    <input type="datetime-local" id="rc_time" aria-label="Thời điểm tiếp tục" hidden>
+    <div class="rc-row"><button class="btn" id="rc_back" type="button">Quay lại</button><button class="btn pri" type="submit">Tạm dừng</button></div>
+  </form>
+</dialog>
+<script src="/post-recovery.js"></script>
 <script src="/app-exit.js"></script>
 <script src="/navigation.js"></script>
 </body>
