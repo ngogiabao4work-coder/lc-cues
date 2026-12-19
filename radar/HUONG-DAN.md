@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.23.3 – Đơn hàng, COD, đổi bù và vốn
+
+Ghi bán với nguồn khách, cọc, giao hàng, phí và cây đổi bù. Xem trạng thái thu tiền, chi phí và nợ ký gửi. Trong Giá, chọn Xem vốn và lãi để tính theo số vừa nhập. Khi rời bảng, Radar tự che lại.
+
 ## v5.23.2 – Săn hàng và phân tích thị trường
 
 Radar → Đã ghi nhớ → Săn hàng ghép bài bán gần đây với nhu cầu còn hiệu lực. Trong Thị trường, đối chiếu giá rao, giá chốt và vốn theo mẫu, hãng hoặc tầm giá. Mở bài nguồn để kiểm tra trước khi quyết định.

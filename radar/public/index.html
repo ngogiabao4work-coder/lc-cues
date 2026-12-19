@@ -774,6 +774,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="card">
     <div class="po-section-head">
       <h2>Chờ lên bài</h2>
+      <button type="button" class="btn" onclick="saleFinance.open()" aria-haspopup="dialog">Đơn và dòng tiền</button>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="pw_find" placeholder="Tìm món" aria-label="Tìm món trong danh sách" autocomplete="off"></label>
       <details class="po-tools"><summary class="po-disclosure">Kho và ảnh</summary>
         <div class="row"><button class="btn" id="pw_reorg" type="button" title="Đánh số thứ tự và xếp lại thư mục Kho / Đã Bán / SGC">🗂 Sắp xếp thư mục</button><button class="btn" id="pw_notion">Đồng bộ Notion</button><button class="btn" id="pw_scan">Quét thư mục</button></div>
@@ -794,6 +795,8 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="popane" data-p="prices">
     <div class="card" id="prices">
       <div class="pr-top"><h2>Giá bán</h2>
+        <label><input type="checkbox" id="pr_old" disabled> Tồn lâu trước</label>
+        <button class="btn" type="button" id="pr_cost" aria-pressed="false">Xem vốn và lãi</button>
         <button class="btn pri" type="button" id="pr_saveAll" disabled>Lưu tất cả</button></div>
       <div class="pr-tabs" role="tablist" aria-label="Trạng thái đăng bài">
         <button type="button" role="tab" id="pr_active" aria-controls="pr_table" aria-selected="true">Đang đăng <span>0</span></button>
@@ -812,6 +815,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="card" id="po_library">
     <div class="po-section-head">
       <h2>Bài đăng</h2>
+      <button type="button" class="btn" onclick="saleFinance.open()" aria-haspopup="dialog">Đơn và dòng tiền</button>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_find" placeholder="Tìm tên hoặc mã kho" aria-label="Tìm tên món hoặc mã kho" autocomplete="off"></label>
       <button class="btn" type="button" id="po_random" aria-haspopup="dialog" onclick="poEdit();captionMaker.openSingle()">Random caption</button>
       <button class="btn pri" id="po_new" onclick="poEdit()">➕ Tạo bài</button>
@@ -1491,7 +1495,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.23.2';
+const UI_VERSION = '5.23.3';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3532,21 +3536,41 @@ document.addEventListener('keydown', e => {
   <p id="sr_item"></p>
   <form id="sr_form" hidden novalidate>
     <div class="sales-fields">
-      <label class="sales-field sales-wide">Tên khách<input name="buyer" required maxlength="160" autocomplete="off" aria-describedby="sr_buyer_error">
+      <label class="sales-field">Kênh mua<select name="channel">
+        <option value="facebook">Facebook</option><option value="zalo">Zalo</option><option value="store">Tại cửa hàng</option>
+      </select></label>
+      <label class="sales-field">Tên khách<input name="buyer" required maxlength="160" autocomplete="off" aria-describedby="sr_buyer_error">
         <small id="sr_buyer_error" role="alert" hidden></small></label>
       <label class="sales-field">Giá bán (VND)<input name="price" required maxlength="18" autocomplete="off" placeholder="1m8 hoặc 950k" aria-describedby="sr_price_hint sr_price_error">
         <small class="mut" id="sr_price_hint">Ví dụ 1m8 hoặc 950k</small>
         <small id="sr_price_error" role="alert" hidden></small></label>
       <label class="sales-field">Ngày bán<input name="date" type="date" required aria-describedby="sr_date_error">
         <small id="sr_date_error" role="alert" hidden></small></label>
-      <label class="sales-field sales-wide">Link Facebook của khách<input name="facebookLink" required maxlength="2048" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" aria-describedby="sr_facebook_hint sr_facebookLink_error">
+      <label class="sales-field sales-wide" id="sr_link">Link Facebook của khách<input name="facebookLink" required maxlength="2048" inputmode="url" autocapitalize="off" spellcheck="false" autocomplete="off" aria-describedby="sr_facebook_hint sr_facebookLink_error">
         <small class="mut" id="sr_facebook_hint">Dùng để nối đúng khách trên Notion.</small>
         <small id="sr_facebookLink_error" role="alert" hidden></small></label>
+      <label class="sales-field sales-wide" id="sr_contact" hidden><span id="sr_contact_label">Số hoặc tài khoản Zalo</span>
+        <input name="contact" maxlength="120" autocomplete="off"></label>
+      <label class="sales-field">Thu tiền<select name="method">
+        <option value="cod">Chờ COD</option><option value="ck">Đã chuyển khoản đủ</option><option value="tm">Đã thu đủ tiền mặt</option>
+      </select></label>
+      <label class="sales-field">Đã cọc (đ)<input name="deposit" maxlength="18" placeholder="0" autocomplete="off"></label>
     </div>
+    <details class="sr_note"><summary>Phí giao và đổi bù</summary>
+      <div class="sales-fields">
+        <label class="sales-field">Phí giao khách trả (đ)<input name="ship" maxlength="18" placeholder="0"></label>
+        <label class="sales-field">Tên cây nhận đổi<input name="tradeName" maxlength="160"></label>
+        <label class="sales-field">Giá nhận đổi (đ)<input name="tradeValue" maxlength="18" placeholder="0"></label>
+        <label class="sales-field">Giá dự bán lại (đ)<input name="resale" maxlength="18"></label>
+      </div>
+      <small class="mut">Cây nhận đổi nhập vào kho trên máy khi lưu đơn.</small>
+    </details>
+    <p id="sr_balance" role="status"></p>
     <details class="sr_note"><summary>Thêm ghi chú</summary><label class="sales-field">Ghi chú đơn hàng<input name="note" maxlength="200"></label></details>
     <p class="sales-meta" id="sr_form_hint">App sẽ ngừng đăng món, ghi giao dịch lên Notion và chuyển ảnh sang Đã Bán.</p>
   </form>
   <dl class="sr_steps" id="sr_steps" aria-label="Kết quả ghi bán" aria-live="polite" hidden></dl>
+  <div id="sr_finance" hidden></div>
   <p class="sales-msg" id="sr_msg" role="status" hidden></p>
   <div class="sales-actions">
     <button class="btn pri" id="sr_save" type="submit" form="sr_form" hidden><svg class="ico" aria-hidden="true"><use href="#i-save"/></svg>Lưu đơn</button>
@@ -3558,6 +3582,14 @@ document.addEventListener('keydown', e => {
 <script src="/calendar-days.js"></script>
 <script src="/post-cal.js"></script>
 <script src="/sale-record.js"></script>
+<dialog class="card pc-sheet" id="sale_finance" aria-labelledby="sf_title">
+  <div class="row"><h3 id="sf_title">Đơn và dòng tiền</h3><button class="btn" type="button" id="sf_close">Đóng</button></div>
+  <div id="sf_totals"></div>
+  <div class="row"><select id="sf_filter" aria-label="Xem giao dịch"></select><button type="button" class="btn" id="sf_reload">Làm mới</button>
+    <span id="sf_page"></span><button type="button" class="btn" id="sf_prev">Trang trước</button><button type="button" class="btn" id="sf_next">Trang sau</button></div>
+  <p id="sf_msg" role="status"></p><div id="sf_rows"></div>
+</dialog>
+<script src="/sale-finance.js"></script>
 <script src="/post-wait.js"></script>
 <script src="/post-kygui.js"></script>
 <script src="/post-tong.js"></script>

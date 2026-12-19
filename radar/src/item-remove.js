@@ -123,7 +123,7 @@ class ItemRemover {
       const s = this.db.getSettings(), scope = this.inventory.writableScope(s), x = this.db.db;
       if (!scope) throw new Error('Notion chưa kết nối / chưa đồng bộ nguồn kho – bấm Đồng bộ Notion rồi thử lại');
       if (expectedScope && scope !== expectedScope) throw conflict('Cấu hình nguồn kho đã đổi kể từ lúc chốt');
-      const cached = x.prepare(`SELECT notionCustomerId FROM item_sold_local WHERE facebookLink = ? AND notionCustomerId != ''
+      const cached = sale.facebookLink && x.prepare(`SELECT notionCustomerId FROM item_sold_local WHERE facebookLink = ? AND notionCustomerId != ''
         ORDER BY soldAt, itemId LIMIT 1`).get(sale.facebookLink)?.notionCustomerId;
       const customerId = sale.notionCustomerId || cached;
       const stillConnected = () => {

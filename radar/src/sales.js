@@ -1,6 +1,7 @@
 'use strict';
 
 const M = require('./match');
+const finance = require('./order-finance');
 const { facebookProfile, priceVnd, validSaleDate } = require('../public/sale-input');
 
 const DAY = 86400000;
@@ -99,6 +100,7 @@ class SalesStore {
       if (!columns.has(name)) this.x.exec(`ALTER TABLE sales_order ADD COLUMN ${name} TEXT NOT NULL DEFAULT '${value}'`);
     }
     this.x.exec("CREATE UNIQUE INDEX IF NOT EXISTS sales_order_record_key ON sales_order(recordKey) WHERE recordKey != ''");
+    finance.schema(this.x);
   }
 
   transaction(work) {
@@ -234,17 +236,19 @@ class SalesStore {
     const { driveData, ...status } = order;
     const sale = this.recordedSale(order);
     const canLinkPhotos = !!sale && order.driveState === 'blocked' && !order.notionState.startsWith('undo_') && !JSON.parse(driveData).to;
-    return { ...status, unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos,
+    const payment = finance.details(this.x, order);
+    return { ...status, unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos, payment,
       canCancel: !order.cancelledAt && canCancelOrder(order) };
   }
 
   recordedSale(order) {
-    return this.x.prepare(`SELECT price,saleDate date,facebookLink,customerName buyer,saleNote note,notionCustomerId,previousPrice
+    return this.x.prepare(`SELECT price,saleDate date,facebookLink,customerName buyer,saleNote note,notionCustomerId,previousPrice,channel
       FROM item_sold_local WHERE itemId=? AND orderId=?`).get(order.itemId, order.id);
   }
 
   saleLead(input, personId) {
     if (input.leadId) return this.lead(input.leadId);
+    if (!personId) return null;
     const eligible = this.x.prepare(`SELECT * FROM sales_lead WHERE personId=? COLLATE NOCASE
       AND stage NOT IN ('won','lost') AND (itemId=? OR itemId='')`).all(personId, input.itemId);
     const exact = eligible.filter(lead => lead.itemId === input.itemId);
@@ -255,7 +259,8 @@ class SalesStore {
 
   recordSale(input, scope = '', photo = {}) {
     const buyer = clean(input.buyer, 160), price = priceVnd(input.price);
-    const customer = facebookProfile(input.facebookLink), date = input.date;
+    const useFacebook = (input.channel ?? 'facebook') === 'facebook';
+    const customer = useFacebook ? facebookProfile(input.facebookLink) : { url:'' }, date = input.date;
     const note = clean(input.note, 200), key = clean(input.recordKey, 64);
     if (!buyer) throw invalid('Nhập tên khách');
     if (!price) throw invalid('Nhập giá bán hợp lệ, tối đa 1 tỷ');
@@ -265,8 +270,8 @@ class SalesStore {
     if (input.confirm !== true) throw invalid('Xác nhận ghi bán');
     const itemId = clean(input.itemId, 180);
     if (!itemId) throw invalid('Chọn món trước khi ghi bán');
-    const profile = new URL(customer.url);
-    const personId = profile.searchParams.get('id') || profile.pathname.slice(1);
+    const profile = useFacebook ? new URL(customer.url) : null;
+    const personId = profile ? profile.searchParams.get('id') || profile.pathname.slice(1) : '';
 
     return this.transaction(() => {
       const previous = this.x.prepare('SELECT * FROM sales_order WHERE recordKey=?').get(key) ||
@@ -274,7 +279,13 @@ class SalesStore {
       if (previous) {
         const old = this.recordedSale(previous);
         if (previous.cancelledAt) throw invalid('Giao dịch này đã được hoàn tác. Mở form mới nếu ghi bán lại.', 409);
+        const payment = finance.details(this.x,previous);
+        const data = finance.terms(input,price);
         if (old && previous.itemId === itemId && (!input.leadId || previous.leadId === input.leadId) &&
+            data.channel === payment.channel && data.contact === payment.contact && data.ship === payment.ship &&
+            data.method === payment.method && (!data.deposit || previous.deposit === data.deposit) &&
+            data.tradeName === (payment.trade?.name || '') && data.tradeValue === (payment.trade?.value || 0) &&
+            data.resale === (payment.trade?.resale || 0) &&
             old.price === price && old.date === date && old.buyer === buyer && old.facebookLink === customer.url && old.note === note) {
           return this.orderSync(previous.id);
         }
@@ -287,16 +298,16 @@ class SalesStore {
         if (lead.itemId !== itemId) throw invalid('Món trong hồ sơ vừa thay đổi, mở lại form ghi bán.', 409);
         if (['lost','won'].includes(lead.stage)) throw invalid('Hồ sơ đã đóng. Mở lại hồ sơ trước khi chốt.', 409);
       }
-      if (lead && leadFacebook(lead.personId) && leadFacebook(lead.personId) !== customer.url) {
+      if (useFacebook && lead && leadFacebook(lead.personId) && leadFacebook(lead.personId) !== customer.url) {
         throw invalid('Link Facebook khác tài khoản đang gắn với hồ sơ. Kiểm tra lại người mua.', 409);
       }
-      const deposit = lead?.deposit || 0;
-      if (price < deposit) throw invalid('Giá chốt phải bằng hoặc lớn hơn tiền cọc');
+      const data = finance.terms(input,price,lead?.deposit);
+      const { deposit, channel } = data;
       const issue = this.stockIssue(itemId, lead?.id);
       if (issue) throw invalid(issue, 409);
 
       const x = this.x, now = Date.now();
-      const item = x.prepare('SELECT name,price FROM items WHERE id=?').get(itemId);
+      const item = x.prepare('SELECT name,price,cost FROM items WHERE id=?').get(itemId);
       // sales_order.leadId bắt buộc và duy nhất với đơn đang mở. Chỉ cấp khoá,
       // không sao chép thông tin người mua sang hồ sơ hay ghi hoạt động mới.
       const id = lead?.id || Number(x.prepare(`INSERT INTO sales_lead (name,stage,createdAt,updatedAt)
@@ -304,8 +315,12 @@ class SalesStore {
       const orderId = Number(x.prepare(`INSERT INTO sales_order (leadId,itemId,itemName,amount,deposit,at,notionState,notionScope,notionNextAt,
         recordKey,driveState,driveData) VALUES(?,?,?,?,?,?,'queued',?,?,?,'queued',?)`)
         .run(id, itemId, item.name, price, deposit, now, scope, now, key, JSON.stringify(photo)).lastInsertRowid);
-      x.prepare(`INSERT INTO item_sold_local (itemId,soldAt,saleDate,price,facebookLink,customerName,saleNote,orderId,previousPrice)
-        VALUES (?,?,?,?,?,?,?,?,?)`).run(itemId, now, date, price, customer.url, buyer, note, orderId, item.price);
+      x.prepare(`INSERT INTO item_sold_local (itemId,soldAt,saleDate,price,facebookLink,customerName,saleNote,orderId,previousPrice,channel)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`).run(itemId, now, date, price, customer.url, buyer, note, orderId, item.price,channel);
+      finance.record(x,orderId,now,date,item.cost,data);
+      if (itemId.startsWith('trade:')) {
+        x.prepare(`UPDATE sales_order SET notionState='none',notionNextAt=0,driveState='skipped' WHERE id=?`).run(orderId);
+      }
       x.prepare("UPDATE items SET status='Đã bán', price=?, updatedAt=? WHERE id=?").run(price, now, itemId);
       if (lead) x.prepare(`UPDATE sales_lead SET itemId=?,stage='won',
         nextAt=0,updatedAt=?,revision=revision+1 WHERE id=?`).run(itemId,now,id);
@@ -397,6 +412,7 @@ class SalesStore {
   finishCancellation(order, note, restored = false) {
     const now = Date.now();
     const sale = this.recordedSale(order);
+    finance.finishUndo(this.x,order.id);
     if (sale) {
       this.x.prepare('DELETE FROM item_sold_local WHERE itemId=? AND orderId=?').run(order.itemId, order.id);
       this.x.prepare(`UPDATE items SET status='Còn hàng',price=?,updatedAt=?,
@@ -404,7 +420,7 @@ class SalesStore {
         .run(sale.previousPrice, now, restored ? 1 : 0, order.itemId);
     }
     this.x.prepare(`UPDATE sales_order SET cancelledAt=?,notionState='cancelled',notionNextAt=0,notionError='',notionWriteUncertain=0,
-      driveError='' WHERE id=?`).run(now, order.id);
+      driveError='',notionUndoNote=? WHERE id=?`).run(now, note, order.id);
     this.x.prepare("UPDATE sales_lead SET stage='contacted', deposit=0, updatedAt=?, revision=revision+1 WHERE id=?").run(now, order.leadId);
     if (!sale) this.event(order.leadId, 'cancel', { itemName: order.itemName, amount: order.amount, note, ...(restored ? { notionRestored: true } : {}) });
     this.db.invalidateItemCache();
@@ -419,6 +435,7 @@ class SalesStore {
       const order = this.x.prepare('SELECT * FROM sales_order WHERE leadId=? AND cancelledAt=0').get(id);
       if (!order) throw invalid('Đơn đã được hủy', 409);
       if (!canCancelOrder(order)) throw invalid('Đơn có yêu cầu ghi Notion đang thực hiện, chưa xác nhận được hoặc đã ghi. Kiểm tra đồng bộ trước khi điều chỉnh.', 409);
+      finance.reserveUndo(this.x,order.id);
       if (order.recordKey) {
         if (!restorePhotos) throw invalid('Chưa thể hoàn tác ảnh của đơn này', 409);
         restorePhotos(order);
@@ -435,6 +452,8 @@ class SalesStore {
       const order = this.x.prepare("SELECT * FROM sales_order WHERE leadId=? AND cancelledAt=0 AND notionState='sent'").get(id);
       if (!order || !scope || order.notionScope !== scope) throw invalid('Đơn hoặc nguồn Notion chưa sẵn sàng để hoàn tác', 409);
       if (order.driveState === 'moving') throw invalid('Chờ Drive hoàn tất bước đang chạy trước khi hoàn tác', 409);
+      finance.reserveUndo(this.x,order.id);
+      this.db.invalidateItemCache();
       if (this.x.prepare('SELECT 1 FROM item_sold_local WHERE itemId=? AND orderId!=?').get(order.itemId, order.id)) {
         throw invalid('Món đang có một giao dịch bán riêng trong kho', 409);
       }

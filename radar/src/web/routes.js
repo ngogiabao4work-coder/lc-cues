@@ -7,7 +7,7 @@ const { drivePhotoFile } = require('../drive');
 const { connection } = require('./notion');
 const { build } = require('./build');
 const { deploy, scheduler } = require('./deploy');
-const { invoice } = require('./invoice');
+const { invoice, orderInvoice } = require('./invoice');
 const { missing } = require('./validate');
 const { ffmpegPath } = require('./video');
 const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secret_)[\w-]+/g,'•••').slice(0,280);
@@ -166,6 +166,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       if (b.confirm !== true) throw Error('Cần xác nhận đăng lên lccues.com');
       return generate({publish:true});
     },
+    'POST /api/sales/invoice': exclusive(b => orderInvoice(remover,b,settings.config(),{channel:db.getSettings().browserChannel})),
     'POST /api/web/invoice': exclusive(async b => {
       const row = await find(b.id);
       const {sale,image,message,note} = await invoice(row,b,settings.config(),{channel:db.getSettings().browserChannel});
@@ -175,7 +176,9 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
         await notion().customer(sale);
         if (b.sold === true) {
           try {
-            order = remover.record({...sale,recordKey:randomUUID(),confirm:true});
+            const method = b.payMode==='coc' ? 'cod' : b.payMode;
+            order = remover.record({...sale,method,deposit:b.payMode==='coc' ? b.deposit : 0,
+              ship:b.ship, recordKey:randomUUID(),confirm:true});
             runSaleSync();
           } catch (e) { throw Error('Đã ghi CSKH, chưa ghi bán. '+safeMessage(e)); }
         }

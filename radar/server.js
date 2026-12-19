@@ -59,6 +59,7 @@ try {
   }
 } catch (e) { console.error('[LC Radar] dọn caption', e.message); }
 const { SalesStore } = require('./src/sales');
+const orderFinance = require('./src/order-finance');
 const { InventorySync } = require('./src/inventory-sync');
 const { SaleCheck } = require('./src/sale-check');
 const { notionId } = require('./src/match');
@@ -311,6 +312,10 @@ const routes = {
   'GET /api/needs/summary': () => needs.run('summary'),
   'GET /api/needs/counts': () => needs.run('counts'),
   'POST /api/needs': body => needs.run(body.action,body),
+  'GET /api/stock/margins': async () => {
+    const report = await marketReader.read('insights',[{days:30,key:''}]);
+    return require('./src/stock').margins(db.db, report.rows);
+  },
   'GET /api/stock': () => require('./src/stock').overview(db.db, consign.folders),
   'POST /api/stock/share': body => require('./src/stock').confirmShare(db.db, consign.folders, body),
   'GET /api/home': (_, u) => dashboard(u.searchParams),
@@ -349,6 +354,32 @@ const routes = {
   'POST /api/app/quit': handleExit,
   'POST /api/quit': handleExit,
   'GET /api/inventory/sync': () => inventory.status(),
+  'GET /api/sales/finance': (_,u) => orderFinance.report(db.db,u.searchParams.get('filter') || 'all',Number(u.searchParams.get('offset'))),
+  'POST /api/sales/finance': b => {
+    const result = orderFinance.change(sales,b);
+    if (b.action==='return') {
+      db.invalidateItemCache();
+      poster.markReplan();
+      consign.queueBackup();
+    }
+    return result;
+  },
+  'POST /api/sales/return': b => {
+    const order = sales.orderSync(positiveId(b.id,'Mã đơn'));
+    if (b.confirm!==true || order.payment.revision!==b.revision || order.cancelledAt) {
+      throw Object.assign(new Error('Kiểm tra lại đơn trước khi hoàn hàng.'),{http:409});
+    }
+    const lead = sales.lead(order.leadId);
+    if (order.notionState==='sent') {
+      sales.requestNotionUndo(lead.id,lead.revision,b.reason,inventory.writableScope());
+      runSaleSync();
+    } else {
+      sales.cancelOrder(lead.id,lead.revision,b.reason,entry=>remover.restorePhotos(entry));
+      inventory.refreshDrive(false);
+      poster.markReplan();
+    }
+    return sales.orderSync(order.id);
+  },
   'GET /api/sales/check': (_, u) => ({ ...saleCheck.list(), checking:checkingSales,
     ...(u.searchParams.get('connect') === '1' ? { choices:saleCheck.availableItems() } : {}) }),
   'POST /api/sales/check/refresh': () => { queueSaleCheck(true); return { ok:true }; },

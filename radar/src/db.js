@@ -236,6 +236,7 @@ class DB {
     }
     if (!saleColumns.has('orderId')) this.db.exec("ALTER TABLE item_sold_local ADD COLUMN orderId INTEGER NOT NULL DEFAULT 0");
     if (!saleColumns.has('previousPrice')) this.db.exec("ALTER TABLE item_sold_local ADD COLUMN previousPrice REAL");
+    if (!saleColumns.has('channel')) this.db.exec("ALTER TABLE item_sold_local ADD COLUMN channel TEXT NOT NULL DEFAULT 'facebook'");
     this.db.exec(`CREATE TABLE IF NOT EXISTS matchstate (src TEXT PRIMARY KEY, status TEXT, t INTEGER); CREATE TABLE IF NOT EXISTS radar_contact(postId TEXT PRIMARY KEY, t INTEGER)`);
     this.db.exec(`CREATE TABLE IF NOT EXISTS groupscores (t INTEGER, gid TEXT, score REAL, enough INTEGER, parts TEXT)`);
     this.db.exec('CREATE INDEX IF NOT EXISTS ix_gscore ON groupscores(t)');
@@ -877,7 +878,8 @@ class DB {
     try {
       if (replace) {
         const del = this.db.prepare('DELETE FROM items WHERE id = ?');
-        for (const id of old.keys()) if (!ids.has(id)) del.run(id);
+        // Cây nhận đổi là hàng trên máy, chưa có trang ở Kho Notion.
+        for (const id of old.keys()) if (!ids.has(id) && !id.startsWith('trade:')) del.run(id);
       }
       for (const it of list) {
         const o = old.get(it.id);

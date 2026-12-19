@@ -20,12 +20,14 @@ test.before(async()=>{
   x.prepare(`INSERT INTO posts(id,author,authorId,akey,link,text,intent,own,status,capturedAt,region,brand,model)
     VALUES('demo','Khách thử','demo','demo','https://www.facebook.com/groups/test/posts/123','Tìm Mezz EC9 8–10 triệu','MUA',0,'',?,'HCM','Mezz','EC9')`).run(Date.now());
   x.exec("INSERT INTO items(id,name,status,price,stt) VALUES('item','Mezz EC9','Còn hàng',11500000,123)");
+  x.exec("UPDATE items SET cost=7200000 WHERE id='item'");
   x.close();
   child=spawn(process.execPath,['-e',`
     const {server,db}=require('./server');
     server.once('listening',()=>process.send('ready'));
     process.on('message',v=>{
       if(v==='drop')db.db.exec("UPDATE items SET price=9500000 WHERE id='item'");
+      if(v==='restore')db.db.exec("UPDATE items SET status='Còn hàng' WHERE id='item'");
       if(v==='sold')db.db.exec("UPDATE items SET status='Đã bán' WHERE id='item'");
       process.send('done');
     });
@@ -128,6 +130,21 @@ test('Giảm giá mở từ Trang chủ, xem một lần, số khách trong Giá
   assert.match(await p.innerText('#ndResults'),/Khách thử/);
   child.send('sold');await once(child,'message',{signal:AbortSignal.timeout(3000)});
   assert.deepEqual(await (await fetch(base+'/api/needs/counts')).json(),{});
+});
+
+test('Vốn che khi chuyển tab và lãi đổi theo giá đang nhập',async t=>{
+  child.send('restore');
+  await once(child,'message',{signal:AbortSignal.timeout(3000)});
+  const p=await open(t,'#post/prices');
+  const info=p.locator('#pr_table [data-pr-margin]').first();
+  await info.waitFor({state:'attached'});
+  assert.equal(await info.innerText(),'');
+  await p.click('#pr_cost');
+  await p.waitForFunction(()=>document.querySelector('[data-pr-margin]')?.textContent.includes('7.200.000'));
+  await p.fill('#pr_table [data-pr-key=dang]','8m2');
+  assert.match(await info.innerText(),/1.000.000/);
+  await p.click('#nav [data-t=home]');
+  assert.equal(await info.textContent(),'');
 });
 
 test('Kho hàng mở từ menu, lọc theo mã và xem thiếu ảnh trên màn hình hẹp',async t=>{

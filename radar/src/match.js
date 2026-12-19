@@ -335,6 +335,22 @@ async function notionSellItem(token, itemId, expectedSource, sale, request = not
     return request(token, path, method, body);
   };
   const item = await readItem();
+  // Zalo và cửa hàng dùng liên hệ trên máy. Không tra hoặc tạo hồ sơ CSKH theo tên.
+  if (['zalo','store'].includes(sale.channel)) {
+    const statusType = item.properties?.[SALE_STATUS]?.type;
+    if (!['select','status'].includes(statusType)) throw new Error('Kiểm tra cột Trạng Thái của món.');
+    requireNotionColumns(item.properties,{ [SALE_PRICE]:'number', [SALE_DATE]:'date' },'Trang món Notion');
+    const matches = page => pv(page,SALE_STATUS)==='Đã bán' && pv(page,SALE_PRICE)===price &&
+      page.properties[SALE_DATE]?.date?.start===date;
+    if (!matches(item)) {
+      if (pv(item,SALE_STATUS)!=='Còn hàng') throw Object.assign(new Error('Notion đã có giao dịch khác.'),{status:409});
+      await write(pagePath,'PATCH',{properties:{
+        [SALE_STATUS]:{[statusType]:{name:'Đã bán'}}, [SALE_PRICE]:{number:price}, [SALE_DATE]:{date:{start:date}}
+      }});
+      if (!matches(await readItem())) throw new Error('Chưa xác nhận được giá và ngày bán trên Notion.');
+    }
+    return { localCustomer:true };
+  }
   const { customerSource, statusType, limit } = await notionSaleSchema(token, sourceId, request);
   const columns = { [SALE_STATUS]:statusType, [SALE_PRICE]:'number', [SALE_DATE]:'date', [SALE_RELATION]:'relation' };
   requireNotionColumns(item.properties, columns, 'Trang món Notion');

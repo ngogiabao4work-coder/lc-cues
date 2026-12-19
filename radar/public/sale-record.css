@@ -39,6 +39,24 @@
 #sale_record #sr_save{order:1}
 #sale_record #sr_form_hint{border-top:1px solid var(--line);padding-top:var(--s3)}
 #sale_record .sr_note summary{cursor:pointer;color:var(--accHi);font-weight:600}
+#sr_balance{padding-top:var(--s2);font-weight:650;color:var(--mua)}
+#sr_finance{display:grid;gap:var(--s2);overflow-wrap:anywhere}
+.sf-bill{border-top:1px solid var(--line);padding-top:var(--s2)}
+#sf_receipt img{display:block;width:min(100%,360px);margin:var(--s2) auto}
+#sale_finance{width:min(900px,calc(100vw - 24px));margin:auto;background:var(--card);color:var(--ink)}
+#sale_finance:not([open]){display:none}
+#sale_finance::backdrop{background:rgba(var(--black-rgb),.5)}
+#sale_finance>.row:first-child,#sf_rows article{justify-content:space-between}
+#sf_totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(154px,1fr));gap:var(--s2)}
+#sf_totals button{background:var(--card2);color:var(--ink);font:inherit;text-align:left;border:1px solid var(--line);border-radius:var(--r2);padding:var(--s2);cursor:pointer}
+#sf_totals button[aria-pressed=true],#sf_totals button:hover{border-color:var(--acc);color:var(--accHi)}
+#sf_totals b{display:block;font-variant-numeric:tabular-nums}
+#sale_finance p{margin:0;color:var(--mut);font-size:var(--fs-sm);overflow-wrap:anywhere}
+#sf_rows article{border-top:1px solid var(--line);display:flex;align-items:center;flex-wrap:wrap;padding:var(--s3) 0;gap:var(--s2);overflow-wrap:anywhere}
+#sf_rows article>div:first-child{flex:1 1 300px;min-width:0}
+#sf_rows article .row{max-width:100%}
+#sf_rows{min-width:0}
+#sale_finance>.row,#sf_rows .row,#sr_finance .row{flex-wrap:wrap}
 @media(max-width:520px){
   .sales-fields{grid-template-columns:minmax(0,1fr)}
   #sale_record .sales-actions .btn{min-height:44px}

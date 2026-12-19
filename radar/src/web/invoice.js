@@ -13,7 +13,7 @@ function wrap(s,n) {
   }
   return lines;
 }
-async function invoiceSimple(row, b, config) {
+async function invoiceSimple(row, b, config, pay) {
   const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
   const buyer = trim(b.buyer,80), price = priceVnd(b.price), facebookLink = trim(b.facebookLink,300);
   const contact = trim(b.contact || facebookLink,120);
@@ -36,13 +36,22 @@ async function invoiceSimple(row, b, config) {
   line('KHÁCH HÀNG',23,700,'#66665f'); y += 50;
   block(buyer,37,26,700); block(contact,29,35); y += 22;
   rule(); block('#'+row.code+'   '+trim(row.name,130),38,26,700);
-  y += 24; line('GIÁ CHỐT',23,700,'#66665f'); y += 72;
-  line(amount,58,700); y += 58; rule();
+  const hidden = b.hidePrice === true || b.hidePrice === '1' || b.hidePrice === 'on';
+  y += 24;
+  if (hidden) block(pay?.status || 'Đã chốt',32,38,700);
+  else if (pay) {
+    for (const [label,value] of H.moneyRows(pay)) block(label+'  '+value,30,39);
+    block(pay.left ? 'Còn thu COD  '+H.money(pay.left) : 'Đã thanh toán đủ',36,35,700);
+  } else {
+    line('GIÁ CHỐT',23,700,'#66665f'); y += 72;
+    line(amount,58,700); y += 58;
+  }
+  rule();
   const thanks = 'Cảm ơn bác đã ủng hộ LC Cues.';
   const note = trim(config.returns,380);
   if (!note.startsWith(thanks)) block(thanks,31,37,700);
   block(note,29,43);
-  if (config.qr) {
+  if (!hidden && config.qr && (!pay || pay.left>0)) {
     const qr = Buffer.from(config.qr.split(',')[1], 'base64');
     const image = sharp(qr,{limitInputPixels:16000000});
     if (!['png','jpeg','webp'].includes((await image.metadata()).format)) throw Error('Ảnh QR không hợp lệ');
@@ -51,7 +60,7 @@ async function invoiceSimple(row, b, config) {
   }
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="'+(y+34)+'"><rect width="100%" height="100%" fill="white"/>'+parts.join('')+'</svg>';
   const png = await sharp(Buffer.from(svg)).composite(layers).png().toBuffer();
-  const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+', giá chốt '+amount+'. '+thanks;
+  const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+(hidden ? '' : ', giá chốt '+amount)+'. '+thanks;
   return {sale, image:'data:image/png;base64,'+png.toString('base64'), message};
 }
 
@@ -90,7 +99,7 @@ async function invoice(row, b, config, opts = {}) {
   if (!row.code || !buyer || !price || !validSaleDate(date) || !contact) throw Error('Kiểm tra mã cây, ngày, tên khách, liên hệ và giá chốt');
   const ship = b.ship === '' || b.ship == null ? 0 : priceVnd(b.ship), deposit = b.deposit === '' || b.deposit == null ? 0 : priceVnd(b.deposit);
   if ((b.ship && !ship && Number(b.ship) !== 0) || (b.deposit && !deposit && Number(b.deposit) !== 0)) throw Error('Kiểm tra phí ship và tiền cọc');
-  const pay = H.payment({ price, ship, deposit, mode: b.payMode || 'ck' });
+  const pay = H.payment({ price, ship, deposit, mode: b.payMode || 'ck', trade:opts.trade || 0 });
   const hidePrice = b.hidePrice === true || b.hidePrice === 'on' || b.hidePrice === '1';
   const sale = {date, buyer, price, facebookLink, itemId:row.id};
   const when = date.split('-').reverse().join('/');
@@ -101,11 +110,37 @@ async function invoice(row, b, config, opts = {}) {
   let png, note = '';
   try { png = await (opts.render || H.renderPng)(H.page(template, data), { channel: opts.channel }); }
   catch (e) {
-    const old = await invoiceSimple(row, b, config);
-    return { ...old, note: 'Chưa mở được Chrome để vẽ mẫu mới, tạm dùng mẫu đơn giản. ' + (e.message || '') };
+    const old = await invoiceSimple(row, b, config,pay);
+    png = Buffer.from(old.image.split(',')[1],'base64');
+    note = 'Chưa mở được Chrome để vẽ mẫu mới, tạm dùng mẫu đơn giản. ' + (e.message || '');
   }
   const tail = hidePrice ? pay.status + '.' : pay.left > 0 ? (pay.paid ? 'Đã cọc '+H.money(pay.paid)+', còn lại '+H.money(pay.left)+' thu COD khi nhận hàng.' : 'Thu COD '+H.money(pay.left)+' khi nhận hàng.') : 'Đã thanh toán đủ '+H.money(pay.total)+'.';
-  const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+(hidePrice ? '. ' : ', giá chốt '+H.money(price)+'. ')+tail+' Cảm ơn bác đã ủng hộ LC Cues.';
+  const tradeText = !hidePrice && pay.trade ? 'Trừ cây đổi '+H.money(pay.trade)+'. ' : '';
+  const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+(hidePrice ? '. ' : ', giá chốt '+H.money(price)+'. ')+tradeText+tail+' Cảm ơn bác đã ủng hộ LC Cues.';
   return { sale, image:'data:image/png;base64,'+png.toString('base64'), message, note, pay };
 }
-module.exports = { invoice, invoiceSimple };
+async function orderInvoice(remover, input, config, opts = {}) {
+  const order = remover.sales.orderSync(input.id), p = order.payment;
+  if (!order.unified || order.cancelledAt || order.notionState.startsWith('undo_') || input.revision!==p.revision) {
+    throw Error('Đơn đã thay đổi. Mở lại trước khi xuất hóa đơn.');
+  }
+  if (p.method==='unknown' && p.left>0) throw Error('Cần xác nhận đã thu tiền hoặc chọn chờ COD.');
+  const sale = remover.sales.recordedSale(order);
+  const item = remover.db.db.prepare('SELECT stt,webSpec FROM items WHERE id=?').get(order.itemId);
+  const code = item?.stt ? String(item.stt).padStart(3,'0') : 'D'+order.id;
+  const row = { id:order.itemId, name:order.itemName, code, specs:JSON.parse(item?.webSpec || '{}') };
+  const template = Object.hasOwn(H.TEMPLATES,input.template) ? input.template : 'bien-nhan';
+  if (template==='the-san-pham') Object.assign(row,remover.drive.photosOf(order.itemId));
+  const payMode = p.left ? (order.deposit ? 'coc' : 'cod') :
+    p.method==='cod' && order.deposit<p.received ? 'settled' : ['ck','tm'].includes(p.method) ? p.method : 'received';
+  const bill = { template, hidePrice:input.hidePrice===true, buyer:order.buyer, price:order.amount, date:order.date,
+    contact:sale.facebookLink || p.contact || 'Tại cửa hàng', deposit:order.deposit, ship:p.ship, payMode };
+  const { image, message, note } = await invoice(row,bill,{...config,driveRoot:remover.drive.root()},
+    {...opts, trade:p.trade?.value});
+  const latest = remover.sales.orderSync(input.id);
+  if (latest.payment.revision!==p.revision || latest.cancelledAt || latest.notionState.startsWith('undo_')) {
+    throw Error('Đơn vừa thay đổi, vui lòng xuất lại.');
+  }
+  return { image,message,note };
+}
+module.exports = { invoice, invoiceSimple, orderInvoice };

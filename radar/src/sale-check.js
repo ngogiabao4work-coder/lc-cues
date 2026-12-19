@@ -28,7 +28,7 @@ class SaleCheck {
       "CREATE TABLE IF NOT EXISTS notion_customer (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', facebook TEXT NOT NULL DEFAULT '', " +
       "t INTEGER NOT NULL DEFAULT 0, scope TEXT NOT NULL DEFAULT '');");
     this.candidates = x.prepare("SELECT i.id, i.name, i.price, i.status, i.notionSaleStatus, i.soldPrice, i.saleDate, i.customerIds, i.customerPending, " +
-      "l.soldAt, d.place, c.firstSoldAt, c.baseline, c.okAt, c.skippedAt, c.relations, c.notifiedAt FROM items i " +
+      "l.soldAt, l.channel, d.place, c.firstSoldAt, c.baseline, c.okAt, c.skippedAt, c.relations, c.notifiedAt FROM items i " +
       "LEFT JOIN item_sold_local l ON l.itemId=i.id LEFT JOIN itemdir link ON link.itemId=i.id LEFT JOIN drivedirs d ON d.dir=link.dir " +
       "LEFT JOIN sale_check c ON c.itemId=i.id WHERE c.itemId IS NOT NULL OR l.itemId IS NOT NULL OR d.place='ban' OR i.status='Đã bán' OR i.notionSaleStatus='Đã bán'");
     this.create = x.prepare('INSERT INTO sale_check(itemId,firstSoldAt,source,baseline) VALUES(?,?,?,?)');
@@ -75,6 +75,8 @@ class SaleCheck {
       }
       const cache = this.customers(now, scope);
       for (const r of rows) {
+        if (r.id.startsWith('trade:')) continue;
+        const localCustomer = ['store','zalo'].includes(r.channel);
         const notion = r.notionSaleStatus || (r.soldAt ? '' : r.status);
         const sold = !!r.soldAt || r.place === 'ban' || notion === 'Đã bán';
         if (!sold) {
@@ -89,10 +91,10 @@ class SaleCheck {
         if (r.customerPending && !settings.notionCustomerSource) needsScope = true;
         const ids = asArray(r.customerIds);
         const known = ids.map(id => cache.get(id));
-        const full = known.some(c => c?.name.trim() && facebookProfile(c.facebook));
+        const full = localCustomer || known.some(c => c?.name.trim() && facebookProfile(c.facebook));
         const missing = [];
         if (!(r.soldPrice > 0)) missing.push('Thiếu giá bán');
-        if (!ids.length && !r.customerPending) missing.push('Chưa nối khách');
+        if (!localCustomer && !ids.length && !r.customerPending) missing.push('Chưa nối khách');
         if (ids.length && !full) {
           for (const id of ids) if (!cache.has(id)) pending.add(id);
           if (!r.customerPending && known.every(Boolean)) {
@@ -162,6 +164,11 @@ class SaleCheck {
   }
 
   confirmNotion(itemId, sale, result) {
+    if (result.localCustomer) {
+      this.x.prepare("UPDATE items SET notionSaleStatus='Đã bán',soldPrice=?,saleDate=? WHERE id=?")
+        .run(sale.price,sale.date,itemId);
+      return;
+    }
     if (!result.customerId || !Array.isArray(result.customerIds)) return;
     const scope = this.credentials().scope;
     if (!scope) return;

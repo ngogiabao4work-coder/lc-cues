@@ -71,7 +71,7 @@ async function inventoryRows(db, settings) {
   const { driveRoot } = settings.config();
   const sql = db.db;
   const folders = await scan(driveRoot);
-  const items = sql.prepare('SELECT id,name,price,priceWeb,status,stt,webSpec,saleDate FROM items ORDER BY stt DESC').all();
+  const items = sql.prepare("SELECT id,name,price,priceWeb,status,stt,webSpec,saleDate FROM items WHERE id NOT LIKE 'trade:%' ORDER BY stt DESC").all();
   const links = new Map();
   if (path.resolve(driveRoot) === path.resolve(db.getSettings().driveRoot || '.')) {
     for (const row of sql.prepare('SELECT i.* FROM itemdir i LEFT JOIN drivedirs d ON d.dir=i.dir WHERE i.manual=1 OR d.dir IS NOT NULL').all()) links.set(row.itemId,row);

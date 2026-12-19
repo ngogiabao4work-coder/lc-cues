@@ -49,6 +49,7 @@ const navigation = (() => {
     // Bấm lại trang vẫn làm mới, nhưng không ghi thêm lịch sử.
     const entering = !current || tab !== next;
     if (current) scrolls.set(current, window.scrollY);
+    if (current === '#post/prices' && hash !== current) window.pricePanel?.mask();
     current = hash;
     if (tab === 'home' && next !== 'home') window.homePanel.close();
     tab = next;

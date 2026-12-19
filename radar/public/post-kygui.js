@@ -205,6 +205,12 @@
     }catch(e){if(token===seq)panel.innerHTML='<p class="mut">Không tải được. Bấm lại Ký gửi để thử lại. '+esc(e.message)+'</p>';}
   }
   window.kgOpen=()=>load();
+  window.kgLedger=selectedOwner=>{
+    mode='ledger';
+    owner=selectedOwner;
+    query=status='';
+    show('post','kg');
+  };
   window.pwSelectSide=side=>{
     for(const b of $$('#pw_side button')) {
       b.classList.toggle('on',b.dataset.s===side);
