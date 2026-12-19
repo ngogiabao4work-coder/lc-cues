@@ -96,7 +96,12 @@ function createAppExit({poster, db, shutdown, version, now = Date.now}) {
         cancel(pending.id, 'Lỗi ghi dữ liệu cập nhật');
         return;
       }
-    } else if (state().busy) return;
+    } else if (state().busy) {
+      // Các phiên do người dùng tạm dừng đã nằm trên đĩa. Không đánh thức
+      // chúng để thoát, chỉ chờ những việc đang chạy thật sự.
+      if (Object.values(poster.runners).some(r=>r.busy || r.work || r.cur || (!r.hold && r.queue?.length))) return;
+      detail='giữ các phiên đã tạm dừng';
+    }
     // Không có await giữa lần kiểm tra cuối và khoá thoát. Không giới hạn thời gian chờ.
     pending.closing = true;
     record('Bắt đầu ' + label(pending.action) + ' #' + pending.id + ' · ' + pending.source + ' · ' + detail);

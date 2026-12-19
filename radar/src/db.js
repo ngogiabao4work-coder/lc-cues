@@ -51,6 +51,7 @@ const DEFAULT_SETTINGS = {
   autoRemoveGroups: true,  // v2.0.2: mỗi vòng chấm tự loại nhóm chết / dưới 1 điểm
   notionToken: '',         // v2.2: khoá tích hợp Notion (đọc kho hàng)
   postAuto: false,         // v3.0 Đăng bài: bật lịch tự đăng
+  postRecoveryAuto: true, postRecoverySeconds: 30, postRecoveryHours: 2,
   postAccounts: [{ id: 'ba', name: 'Bá Long' }, { id: 'gb', name: 'Gia Bảo' }, { id: 'er', name: 'Eric Ngô' }],
   postSpeed: 25,           // phút cho mỗi 5 nhóm (trung bình, giãn ngẫu nhiên ±35%)
   postDailyCap: 60,        // tối đa bài/ngày/acc

@@ -83,7 +83,7 @@ function save(engine) {
           if ((planId && !plan) || !validPoint(q.resume,run,plan)) throw Error('Sai tiến độ phiên');
         }
         insert.run(r.acc.id, seen.size, q.kind, String(q.id), runId, planId,
-          JSON.stringify({ dry: q.dry, firstOnly: q.firstOnly, resume: q.resume }));
+          JSON.stringify({ dry: q.dry, firstOnly: q.firstOnly, resume: q.resume, recovered:q.recovered }));
         count++;
       }
     }
@@ -95,7 +95,10 @@ function restore(engine) {
   const st = engine.store, x = st.x;
   // Lấy đúng một lần, sau khi tiến trình mới đã chiếm cổng. Những phiên không
   // được bàn giao vẫn theo xử lý sự cố cũ. Không tự gửi lại lượt không rõ.
+  let context;
   const work = atomic(x, () => {
+    const now=Date.now();
+    context=engine.recovery.prepare(now);
     const rows = x.prepare('SELECT * FROM pupdate_work ORDER BY acc,pos').all();
     const accounts = new Set(st.settings().accs.map(a => a.id));
     const result = [];
@@ -124,12 +127,13 @@ function restore(engine) {
       AND NOT EXISTS(SELECT 1 FROM pupdate_work w WHERE w.planId=pplan.id);
       UPDATE ppost SET status='khong_ro' WHERE status='gui' OR (status='ok' AND COALESCE(link,'')='');
       DELETE FROM pupdate_work;`);
+    engine.recovery.accept(result,context,now);
     return result;
   });
   if (!work.length) return;
   for (const {acc, q} of work) engine.runner(acc).queue.push(q);
-  engine.db.log('info', '[Vòng đời app] Đã khôi phục sau cập nhật · ' + work.length + ' việc');
+  if (context.update) engine.db.log('info', '[Vòng đời app] Đã khôi phục sau cập nhật · ' + work.length + ' việc');
   for (const r of Object.values(engine.runners)) if (r.queue.length) r.pump();
 }
 
-module.exports = { park, ready, save, restore, cancel };
+module.exports = { park, ready, save, restore, cancel, atomic, validPoint };

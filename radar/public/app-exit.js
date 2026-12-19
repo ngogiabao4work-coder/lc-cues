@@ -125,6 +125,7 @@
         return;
       }
       boot = v.boot;
+      window.postRecovery?.render(v.recovery || []);
       upgrade.hidden = !['5.6.0','5.6.1'].includes(v.version) || !!v.restarting;
       if (v.exit) render(v.exit);
       else show(v.restarting ? 'Radar đang chờ cập nhật…' : '');

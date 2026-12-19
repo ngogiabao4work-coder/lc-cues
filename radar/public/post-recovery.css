@@ -1,0 +1,18 @@
+/* Dùng cùng khoảng cách và màu với Lịch đăng. */
+.rc-panel { margin:0 0 14px; background:var(--card); border:1px solid var(--line); border-radius:16px; padding:4px 18px; font-variant-numeric:tabular-nums }
+.rc-panel[hidden], #rc_time[hidden] { display:none!important }
+.rc-panel .rc-row, #rc_pause .rc-row, #rc_settings .rc-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:12px 0 }
+.rc-panel .rc-row + .rc-row { border-top:1px solid var(--line) }
+.rc-row .rc-desc { flex:1 1 180px; min-width:0; overflow-wrap:anywhere }
+.rc-desc span { display:block; color:var(--mut); font-size:var(--fs-sm); margin-top:4px }
+.rc-panel progress { display:block; width:min(220px,100%); height:5px; margin-top:7px; accent-color:var(--t-ngon) }
+#rc_notice { border-inline-start:4px solid var(--t-bao); margin-top:12px }
+#rc_pause { width:min(420px,92vw); max-height:90vh; color:var(--ink); background:var(--card); padding:24px; border:1px solid var(--line); border-radius:18px; margin:auto }
+#rc_pause::backdrop { background:var(--calendar-backdrop) }
+#rc_pause h2 { margin:0 }
+#rc_pause p, #rc_settings p { line-height:1.5 }
+#rc_pause .rc-row { justify-content:flex-end; padding:20px 0 0 }
+#rc_pause select,#rc_time { width:100%; margin-top:8px }
+#rc_settings .rc-row { gap:18px }
+#rc_history { max-height:180px; overflow:auto; font-size:var(--fs-sm); line-height:1.8 }
+@media(max-width:560px){ .rc-panel { padding:4px 12px } .rc-row .rc-desc { flex-basis:100% } }
