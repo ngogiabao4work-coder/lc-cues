@@ -521,7 +521,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="cmt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-message-circle"/></svg></span>Bình luận</button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
-    <button data-t="stock"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg></span>Kho hàng</button>
+    <button data-t="stock"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg></span>Kho hàng<span class="cnt" id="stockSoldCount" title="Thư mục Đã Bán cần kiểm tra" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
     <button type="button" id="openPocket" title="Mở LC Pocket trong tab mới"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-external-link"/></svg></span>LC Pocket</button>
     <div class="grp">Phân tích</div>
@@ -1408,7 +1408,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f">Khớp với bài trong (ngày)<input type="number" min="1" max="30" id="s_matchDays"></label>
       <button class="btn" onclick="ButtonUI.run(this, () => saveSet().then(mhSync))">Lưu + đồng bộ</button>
     </div>
-    <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ database kho với integration Notion. App tải kho mỗi 90 giây khi chạy và lưu lần đồng bộ thành công gần nhất. Ghi Đã bán cần quyền cập nhật và xác nhận lúc chốt từng đơn.</p>
+    <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ Kho với tích hợp Notion. Radar đọc Kho mỗi 90 giây khi chạy. Cấp quyền cập nhật để ghi bán. Bật tự ghi bán từ ảnh tại Kho hàng → Drive → Notion.</p>
   </div>
   <div class="card">
     <h2>Gộp bài trùng (nội dung giống nhau)</h2>
@@ -1507,7 +1507,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.26.0';
+const UI_VERSION = '5.27.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1775,6 +1775,7 @@ async function tick() {
   const sc = s.scanner;
   $('#verAlert').classList.toggle('on', s.version !== UI_VERSION);
   window.pwSaleStatus?.(s);
+  window.stockPanel?.saleStatus?.(s.driveSold);
   const bk = s.settings?.driveBackupState;
   $('#ctl_backup').textContent = 'Sao lưu Drive · ' + (!s.settings?.driveBackupOn ? 'Đang tắt' :
     (bk?.at ? 'Lần chép gần nhất ' + new Date(bk.at).toLocaleString('vi-VN') : 'Đang chờ bản sao đầu tiên') +

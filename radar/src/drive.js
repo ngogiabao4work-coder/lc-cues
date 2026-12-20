@@ -1,7 +1,7 @@
 'use strict';
 /* v3.7 – THƯ MỤC ẢNH (Google Drive đồng bộ về máy) ↔ KHO NOTION
    Gốc: G:\My Drive\Long\03_Gay-co  →  Kho/<loại>/<tên món>/ảnh…   và   Đã Bán/<loại>/<tên món>/…
-   - Kho = còn hàng, Đã Bán = bán rồi. Lệch với Notion thì TIN THƯ MỤC và báo em sửa Notion.
+   - Khi tự ghi bán, thư mục dùng chung chờ xác nhận từng mã trong Kho hàng.
    - Mỗi món Notion được nối với 1 thư mục (tự dò theo tên, em sửa tay thì app nhớ).
    - Chỉ đọc tên file, không mở / sửa / xoá gì trong Drive.
    - v4.3.14: món MỚI thêm trên Notion (chưa có thư mục) → app TẠO thư mục Kho/<loại>/<tên món> rồi nối luôn. Không bao giờ xoá / đổi tên thư mục. */
@@ -250,11 +250,10 @@ class DriveLink {
   manual() { return new Map(this.x.prepare('SELECT itemId, dir FROM itemdir WHERE manual = 1').all().map(r => [r.itemId, r.dir])); }
   followMovedFolders(folders, manual) {
     const present = new Set(folders.map(f => f.dir));
-    const previous = new Set(this.x.prepare('SELECT dir FROM drivedirs').all().map(f => f.dir));
     const linked = new Set(manual.values());
     const update = this.x.prepare('UPDATE itemdir SET dir=?, t=? WHERE itemId=? AND dir=?');
     for (const [id, dir] of manual) {
-      if (!previous.has(dir) || present.has(dir)) continue;
+      if (!dir || present.has(dir)) continue;
       const [place, category, name] = dir.split('/');
       if (!category || !name || !['Kho','Đã Bán'].includes(place)) continue;
       const other = (place === 'Kho' ? 'Đã Bán' : 'Kho') + '/' + category + '/' + name;
@@ -262,6 +261,7 @@ class DriveLink {
       update.run(other, Date.now(), id, dir);
       manual.set(id, other);
     }
+    for (const dir of manual.values()) linked.add(dir);
     // v4.3.17: thư mục được đổi tên (thêm số thứ tự / chuyển loại) → nối theo tên đã bỏ số, chỉ khi có đúng 1 thư mục khớp
     const byName = new Map();
     for (const f of folders) { const k = exactKey(stripNum(f.name)); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(f.dir); }
@@ -290,6 +290,7 @@ class DriveLink {
         x.exec('DELETE FROM itemdir WHERE manual = 0');
         const up = x.prepare('INSERT OR IGNORE INTO itemdir(itemId, dir, manual, score, shared, t) VALUES(?,?,0,?,?,?)');
         for (const [id, l] of L) if (!l.manual) up.run(id, l.dir, l.score, l.shared ? 1 : 0, Date.now());
+        this.driveSold?.observe();
         x.exec('COMMIT');
       } catch (e) { x.exec('ROLLBACK'); throw e; }
       this.err = ''; this.db.saveSettings({ driveScanAt: Date.now() });
@@ -302,6 +303,10 @@ class DriveLink {
     const fl = this.folders(); const L = this.links(); const have = new Set(fl.map(f => f.dir));
     for (const l of L.values()) if (l.manual && l.dir && !have.has(l.dir)) { l.lost = true; }
     const r = report(this.items(), fl, L);
+    if (this.driveSold) {
+      const waiting = this.driveSold.pendingIds();
+      r.warns = r.warns.filter(w=>w.kind !== 'notion' || !waiting.has(w.itemId));
+    }
     return { root: this.root(), scannedAt: this.db.getSettings().driveScanAt || 0, err: this.err, ...r,
       dirs: fl.map(f => ({ dir: f.dir, name: f.name, catName: f.catName, where: f.where, n: f.photos.length })) };
   }
@@ -506,7 +511,11 @@ class DriveLink {
   reorgLogs(logDir) { try { return fs.readdirSync(logDir).filter(f => /^drive-reorg-\d+\.json$/.test(f)).sort().reverse(); } catch { return []; } }
 
   /* món đã bán theo thư mục (thư mục nằm trong Đã Bán) */
-  dirSold(itemId) { const r = this.x.prepare('SELECT d.place FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId); return !!r && r.place === 'ban'; }
+  dirSold(itemId) {
+    return !!this.x.prepare(`SELECT 1 FROM itemdir m JOIN drivedirs d ON d.dir=m.dir
+      JOIN items i ON i.id=m.itemId WHERE m.itemId=? AND
+      (d.place='ban' OR (d.place='review' AND i.status='Đã bán'))`).get(itemId);
+  }
   linkedDir(itemId) { return this.x.prepare('SELECT dir FROM itemdir WHERE itemId = ?').get(itemId)?.dir || ''; }
   photosOf(itemId) { const r = this.x.prepare('SELECT d.dir, d.photos FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId); return r ? { dir: r.dir, photos: JSON.parse(r.photos || '[]') } : { dir: '', photos: [] }; }
 }

@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.27.0 – Ghi bán khi chuyển thư mục Drive
+
+Trong **Kho hàng → Drive → Notion**, bật **Tự ghi trạng thái và ngày bán trên Notion**. Với hàng nhà, chuyển nguyên thư mục từ **Kho / loại / tên món** sang **Đã Bán / cùng loại / cùng tên**. Radar theo dõi các lần chuyển mới từ lúc bật, đợi khoảng một phút rồi kiểm tra lại. Ngày bán tính theo giờ Việt Nam khi Radar thấy lần chuyển đầu tiên. Nếu Notion đã có ngày, Radar giữ ngày đó.
+
+Thư mục dùng chung hoặc liên kết cần kiểm tra sẽ chờ em chọn mã ở cùng màn hình. Chỉ chọn các mã đã bán rồi bấm **Ghi đã bán**. Nút **Bỏ qua** bỏ qua lần chuyển đó. Khi mất mạng, Radar lưu lượt chờ và đối chiếu trước khi thử lại.
+
+Bấm **Bổ sung giá bán và thông tin khách** để mở danh sách **Thiếu thông tin bán**. Web tự cập nhật theo lịch đang bật. Nếu đổi nguồn Kho hoặc thư mục gốc Drive, kiểm tra và bật lại tự ghi bán ở nguồn mới.
+
 ## v5.26.0 – LC Pocket trong Bán hàng
 
 Chọn **Bán hàng → LC Pocket** để mở cửa sổ riêng. Vào **Kho cơ** để so giá, ảnh và mã giữa bản xem trước của Radar và lccues.com. Khi kho quá 15 phút, bấm **Đồng bộ kho** trước khi lập phiếu.
