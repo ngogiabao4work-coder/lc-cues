@@ -7,7 +7,7 @@
     if (document.hidden || pending || !e.isTrusted) return;
     if (performance.now()-lastSignal>1500) {
       lastSignal=performance.now();
-      fetch('/api/perf/active',{method:'POST',body:'{}'}).catch(()=>{});
+      fetch('/api/perf/active',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>{});
     }
     const name=e.type==='input'?'input':e.type==='scroll'?'scroll':e.type==='keydown'?'key':
       e.target.closest?.('[role=tab],#nav button,#po_sub button')?'tab':

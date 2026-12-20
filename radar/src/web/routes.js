@@ -191,19 +191,24 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
     },
     'POST /api/sales/invoice': exclusive(b => orderInvoice(remover,b,settings.config(),{channel:db.getSettings().browserChannel})),
     'POST /api/web/invoice': exclusive(async b => {
+      const customers = b.record === true ? notion() : null;
       const row = await find(b.id);
       const options = {channel:db.getSettings().browserChannel};
       const config = settings.config();
       const {sale,image,message,note} = await invoice(row,b,config,options);
       let order;
-      if (b.record === true) {
+      if (customers) {
         if (b.confirm !== true || row.sold) throw Error('Kiểm tra trạng thái cây và xác nhận ghi khách');
-        await notion().customer(sale);
-        if (b.sold === true) {
+        const record = b.sold === true ? {
+          ...sale, method:b.payMode==='coc' ? 'cod' : b.payMode, deposit:b.deposit,
+          ship:b.ship, recordKey:randomUUID(), confirm:true
+        } : null;
+        await customers.customer(sale, link => {
+          if (record) remover.sales.newSaleTerms(record, link);
+        });
+        if (record) {
           try {
-            const method = b.payMode==='coc' ? 'cod' : b.payMode;
-            order = remover.record({...sale,method,deposit:b.payMode==='coc' ? b.deposit : 0,
-              ship:b.ship, recordKey:randomUUID(),confirm:true});
+            order = remover.record(record);
             runSaleSync();
           } catch (e) { throw Error('Đã ghi CSKH, chưa ghi bán. '+safeMessage(e)); }
         }

@@ -4,7 +4,7 @@ window.postRecovery = (() => {
   const endpoint='/api/post/recovery', notice=$('#rc_notice'), live=$('#rc_live');
   const dialog=$('#rc_pause'), duration=$('#rc_duration'), time=$('#rc_time');
   const fields=[$('#rc_auto'),$('#rc_seconds'),$('#rc_hours')];
-  let previous='', writing=false, target='';
+  let previous='', writing=false, target='', revision=0;
   function el(tag,text,cls) {
     const node=document.createElement(tag);
     if (text) node.textContent=text;
@@ -33,9 +33,10 @@ window.postRecovery = (() => {
         'Tiếp tục lúc '+new Date(Number(node.dataset.wake)).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
     }
   }
-  function render(rows) {
+  function render(rows, readRevision=revision) {
+    if (writing || readRevision!==revision) return;
     const key=JSON.stringify(rows);
-    if (writing || key===previous) return;
+    if (key===previous) return;
     previous=key;
     for (const parent of [notice,live]) {
       const held=parent===notice;
@@ -77,7 +78,8 @@ window.postRecovery = (() => {
     let res;
     try { res=await api(endpoint,'POST',{action,acc,...extra},true); }
     catch (e) { flash(e.message,5500,true); return false; }
-    finally { writing=false; }
+    // Bỏ cả kết quả đọc nền bắt đầu trong lúc chờ ghi.
+    finally { revision++; writing=false; }
     render(res.rows);
     if (action==='saveQuit') flash('Radar sẽ đóng sau khi lưu phiên.');
     if (action==='settings') flash('Đã lưu cài đặt khôi phục.');
@@ -126,5 +128,5 @@ window.postRecovery = (() => {
     fields.forEach(node=>node.disabled=false);
   };
   setInterval(()=>{ if (!notice.hidden) countdown(); },1000);
-  return {render};
+  return {render, get revision() { return revision; }};
 })();

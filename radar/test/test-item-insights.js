@@ -52,6 +52,32 @@ test('ngày nhập lưu riêng, tính đến ngày bán thực, có thể sửa 
   assert.throws(()=>save('2026-12-02'),{http:400});
   save('');assert.equal(read().row.age,null);
 });
+test('Ký gửi dùng mã món xuyên suốt Kho, Giá và Hiệu quả, giữ lịch sử giá theo bài',async t=>{
+  const {db,x,read,store}=fixture(t);
+  const prices=require('../src/item-prices').createPrices({db});
+  const stock=()=>require('../src/stock').overview(x).find(r=>r.key==='k:1');
+  x.exec("INSERT INTO kg_item(owner,dir,name) VALUES('A','Khác','Chưa tạo bài')");
+  assert.equal(read('k:2').row.code,'KG002');
+  assert.equal(read('k:1').row.code,'KG001');
+  assert.equal(stock().code,'KG001');
+  assert.equal(prices.list().find(r=>r.id==='kg:4').code,'KG001');
+  await prices.setItemPrices('kg:4',{dang:'2tr3',up:'2tr1'});
+  assert.equal(read('k:1').prices.length,2);
+  assert.equal(stock().price,2300000);
+
+  const job=store.job(4);
+  for (const state of ['sold','returned']) {
+    x.prepare('UPDATE kg_item SET state=? WHERE id=1').run(state);
+    assert.equal(prices.list().some(r=>r.id==='kg:4'),false);
+    await assert.rejects(prices.setItemPrices('kg:4',{dang:'4tr',up:''}),{http:409});
+    assert.ok(store.withPlanContext(()=>store.stockIssue(job)));
+    assert.equal(read('k:1').prices.length,2);
+  }
+  x.exec("UPDATE kg_item SET state='open' WHERE id=1");
+  assert.equal(store.stockIssue(job),'');
+  assert.equal(prices.detail('kg:4').dang,2300000);
+});
+
 test('lịch sử giá theo mã, loại ghi chú và dữ liệu riêng',t=>{
   const {x,read}=fixture(t);
   x.exec("INSERT INTO item_price_log(itemId,at,kind) VALUES('a',5,'dang'),('a',6,'up'),('a',7,'web'),('b',8,'dang'),('kg:4',9,'dang')");

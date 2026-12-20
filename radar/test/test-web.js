@@ -223,7 +223,7 @@ test('Hóa đơn PNG có QR, xem trước không ghi khách, ghi bán cần ch�
   assert.equal((await sharp(Buffer.from(result.image.split(',')[1],'base64')).metadata()).format,'png');
   assert.match(result.message,/3\.234\.000/);
   let sold=0, customers=0;
-  const {routes} = createWeb({...env,runSaleSync(){},remover:{record(){sold++;return {id:2};}},
+  const {routes} = createWeb({...env,runSaleSync(){},remover:{sales:{newSaleTerms(){}},record(){sold++;return {id:2};}},
     request:async(_,url)=>{
       if(url.endsWith('/query'))return {results:[]};
       if(url==='/v1/pages')customers++;
@@ -234,13 +234,36 @@ test('Hóa đơn PNG có QR, xem trước không ghi khách, ghi bán cần ch�
   await run({...sale,id,record:true,confirm:true}); assert.equal(customers,1); assert.equal(sold,0);
   await run({...sale,id,record:true,confirm:true,sold:true}); assert.equal(sold,1);
 });
+test('Hóa đơn kiểm tra cọc trước khi ghi CSKH và giữ cọc khi đã thanh toán đủ', async t => {
+  const env = await fixture(t);
+  const recorded = [];
+  let customers = 0;
+  const {routes} = createWeb({...env, runSaleSync(){}, remover:{
+    sales:{newSaleTerms(){}},
+    record(data) { recorded.push(data); return {id:2}; }
+  }, request:async (_,url) => {
+    if (url.endsWith('/query')) return {results:[]};
+    if (url === '/v1/pages') customers++;
+    return {properties:{'Giá chốt LC':{type:'number'}}};
+  }});
+  const run = routes['POST /api/web/invoice'];
+  const bill = {...sale, id, template:'', record:true, sold:true, confirm:true};
+  await assert.rejects(run({...bill, payMode:'coc', deposit:''}), /cọc/);
+  await assert.rejects(run({...bill, payMode:'cod', deposit:'500000'}), /cọc/);
+  assert.equal(customers, 0);
+  assert.equal(recorded.length, 0);
+  await run({...bill, payMode:'ck', deposit:'500000'});
+  assert.equal(customers, 1);
+  assert.equal(Number(recorded[0].deposit), 500000);
+});
+
 test('Hóa đơn ghi bán COD trừ khoản đã cọc trong hồ sơ khách',async t=>{
   const env = await fixture(t);
   const order = {id:2,unified:true,itemId:id,itemName:'Cây mẫu',buyer:sale.buyer,
     amount:4000000,deposit:500000,notionState:'queued',date:'2026-12-19',
     payment:{method:'cod',revision:1,left:3500000,ship:0}};
   const remover={db:env.db,drive:{root:()=>env.driveRoot},record:()=>order,
-    sales:{orderSync:()=>order,recordedSale:()=>sale}};
+    sales:{newSaleTerms(){},orderSync:()=>order,recordedSale:()=>sale}};
   const {routes} = createWeb({...env,remover,runSaleSync(){},request:async(_,url)=>
     url.endsWith('/query')?{results:[]}:{properties:{'Giá chốt LC':{type:'number'}}}});
   const receipt=await routes['POST /api/web/invoice']({...sale,id,price:4000000,payMode:'cod',
@@ -578,6 +601,9 @@ test('prepareVideo giới hạn thời lượng, lưu lại kết quả và ch�
   assert.equal(await prepareVideo(file,cache,driveRoot,{run,find:async()=>''}),null);
   const first=await prepareVideo(file,cache,driveRoot,{run,find:async()=>'ffmpeg'});
   assert.match(first.video,/720.mp4$/);
+  const alias=path.join(dataDir,'drive-alias');
+  await fs.symlink(driveRoot,alias,process.platform==='win32'?'junction':'dir');
+  assert.deepEqual(await prepareVideo(path.join(alias,'a.mov'),cache,alias,{run}),first);
   assert.deepEqual(await prepareVideo(file,cache,driveRoot,{run}),first);
   assert.equal(calls.length,2);
   assert.ok(calls[0].includes('45') && calls[0].includes('-map_metadata'));

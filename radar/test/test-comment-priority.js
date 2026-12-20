@@ -17,6 +17,62 @@ function fixture(t) {
     .run('c'+(++n),postId,author,author,kind,now-age*hour,status,text);
   return {db,x,post,comment,now};
 }
+test('Hoàn tác Bỏ cả bài giữ lần xử lý sau, mốc đã nhắn và bình luận mới',t=>{
+  const {db,x,post,comment}=fixture(t);
+  post('p');
+  comment('p','a');
+  comment('p','b');
+  comment('p','c','MUA',1,'xong');
+  x.exec("UPDATE posts SET status='xong', statusAt=123");
+  const drop=()=>db.postDone('p','xoa',{withUndo:true});
+  const first=drop();
+  assert.equal(first.n,2);
+  db.setCommentStatus('c1','tiemnang','đã gọi lại');
+  comment('p','d');
+  assert.equal(db.undoPost(JSON.parse(JSON.stringify(first.undo))),1);
+  assert.deepEqual(x.prepare('SELECT status FROM comments ORDER BY id').all().map(r=>r.status),['tiemnang','','xong','']);
+  assert.equal(x.prepare("SELECT note FROM comments WHERE id='c1'").get().note,'đã gọi lại');
+  assert.deepEqual({...x.prepare('SELECT status,statusAt FROM posts').get()},{status:'xong',statusAt:123});
+  assert.throws(()=>db.undoPost(first.undo),{http:409});
+
+  const second=drop(), third=drop();
+  assert.throws(()=>db.undoPost(second.undo),{http:409});
+  db.setStatus('p','xong');
+  assert.throws(()=>db.undoPost(third.undo),{http:409});
+  assert.equal(x.prepare('SELECT status FROM posts').get().status,'xong');
+  const restore=db.postDone('p','',{withUndo:true});
+  assert.equal(db.undoPost(restore.undo),3);
+  assert.deepEqual(x.prepare('SELECT status FROM comments ORDER BY id').all().map(r=>r.status),['tiemnang','xoa','xong','xoa']);
+});
+
+test('Lỗi khi xử lý bình luận thứ hai hoàn lại cả bài và giữ đúng giao dịch ngoài',t=>{
+  const {db,x,post,comment}=fixture(t);
+  post('p');
+  comment('p','a');
+  comment('p','b');
+  const state=()=>[x.prepare('SELECT status,statusAt FROM posts').get(),...x.prepare('SELECT status,note FROM comments ORDER BY id').all()];
+  const original=state();
+  const fail=`CREATE TRIGGER fail BEFORE UPDATE ON comments WHEN NEW.id='c2'
+    BEGIN SELECT RAISE(ABORT,'lỗi giả lập'); END`;
+  x.exec(fail);
+  for (const change of [()=>db.setCommentStatus(['c1','c2'],'xong','mới'),()=>db.postDone('p','xoa'),()=>db.setStatus('p','xoa')]) {
+    assert.throws(change,/lỗi giả lập/);
+    assert.deepEqual(state(),original);
+    assert.equal(x.isTransaction,false);
+  }
+  x.exec('DROP TRIGGER fail');
+  const {undo}=db.postDone('p','xoa',{withUndo:true});
+  const hidden=state();
+  x.exec('BEGIN');
+  x.exec(fail);
+  assert.throws(()=>db.undoPost(undo),/lỗi giả lập/);
+  assert.deepEqual(state(),hidden);
+  assert.equal(x.isTransaction,true);
+  x.exec('ROLLBACK');
+  assert.equal(db.undoPost(undo),2);
+  assert.deepEqual(state(),original);
+});
+
 test('Ẩn Dealer và danh sách đen, giữ loại khi hoàn tác, đúng số đếm và hạn 48 giờ',t=>{
   const {db,post,comment}=fixture(t);
   post('a');post('b');

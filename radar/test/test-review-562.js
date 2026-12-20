@@ -8,6 +8,7 @@ const {DB}=require('../src/db');
 const {PostStore}=require('../src/poster');
 const {PostSearch}=require('../src/post-search');
 const {weeklyBackup,folder}=require('../src/weekly-backup');
+const {backup,lastBackup,BACKUP_DIR}=require('../src/backup');
 const {publicationReport}=require('../src/post-report');
 
 function fixture(t) {
@@ -60,6 +61,50 @@ test('bộ nhớ tạm hết hiệu lực khi dữ liệu hoặc bộ lọc thay
   x.exec("INSERT INTO posts(id) VALUES ('demo')");
   assert.equal(get('trend'),2);
 });
+test('hai lần sao lưu cùng giây cho hai bản đọc lại được, chỉ dọn tệp đúng mẫu', t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-20T01:02:03.400Z')});
+  const {DatabaseSync}=require('node:sqlite');
+  const {db,x}=fixture(t);
+  fs.mkdirSync(BACKUP_DIR,{recursive:true});
+  const personal=path.join(BACKUP_DIR,'radar-000-ban-cua-toi.db');
+  fs.writeFileSync(personal,'giữ riêng');
+  const legacy='radar-2026-12-19T01-02-03.db';
+  const legacyFile=path.join(BACKUP_DIR,legacy);
+  x.prepare('VACUUM INTO ?').run(legacyFile);
+  fs.utimesSync(legacyFile,1000,1000);
+  assert.equal(lastBackup().file,legacy);
+  db.saveSettings({postWaitDays:8});
+  const first=backup(db,2);
+  assert.equal(fs.existsSync(personal),true);
+  assert.equal(fs.existsSync(legacyFile),true);
+  db.saveSettings({postWaitDays:9});
+  const second=backup(db,2);
+  assert.notEqual(first.file,second.file);
+  assert.equal(lastBackup().file,second.file);
+  assert.equal(second.kept,2);
+  assert.equal(fs.existsSync(legacyFile),false);
+  assert.equal(fs.readFileSync(personal,'utf8'),'giữ riêng');
+  for (const [copy,value] of [[first,8],[second,9]]) {
+    const restored=new DatabaseSync(path.join(BACKUP_DIR,copy.file),{readOnly:true});
+    try {
+      assert.equal(restored.prepare('PRAGMA quick_check').get().quick_check,'ok');
+      assert.equal(restored.prepare("SELECT v FROM settings WHERE k='postWaitDays'").get().v,String(value));
+    } finally { restored.close(); }
+  }
+});
+
+test('sao lưu gián đoạn không thay bản gần nhất hay để lại tệp đang ghi',()=>{
+  fs.mkdirSync(BACKUP_DIR,{recursive:true});
+  const before=fs.readdirSync(BACKUP_DIR).sort(), latest=lastBackup();
+  const broken={db:{prepare:()=>({run(file) {
+    fs.writeFileSync(file,'dở dang',{flag:'wx'});
+    throw Error('Mô phỏng hết dung lượng');
+  }})}};
+  assert.throws(()=>backup(broken),/hết dung lượng/);
+  assert.deepEqual(lastBackup(),latest);
+  assert.deepEqual(fs.readdirSync(BACKUP_DIR).sort(),before);
+});
+
 test('sao lưu tuần mặc định tắt, giữ hai bản và không đụng tệp khác',async t=>{
   const {db}=fixture(t);
   const target=path.join(tmp,'drive'), src=path.join(tmp,'source.db');

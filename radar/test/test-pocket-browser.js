@@ -107,5 +107,17 @@ test('Bán hàng → LC Pocket mở tab riêng, đăng nhập một lần, vào 
   await pocket.locator('#web-count').getByText('Chưa có phiếu phù hợp.').waitFor();
   assert.equal(pocket.url(), origin + '/#web');
   assert.equal(new URL(radar.url()).origin, base);
+  const [book] = await Promise.all([
+    context.waitForEvent('page'),
+    radar.locator('#openPocketBook').click()
+  ]);
+  await book.getByRole('heading',{name:'Sổ Pocket',exact:true}).waitFor();
+  await book.locator('.tabs a[href="#kho"]').click();
+  await book.locator('#backup-book').waitFor();
+  await book.locator('.tabs a[href="#hoso"]').click();
+  await book.getByLabel('Số đơn Radar').fill('27');
+  await book.getByRole('button',{name:'Xem đơn'}).click();
+  await book.locator('#radar-order .error').waitFor();
+  assert.notEqual(new URL(book.url()).origin,origin);
   assert.deepEqual(errors, []);
 });

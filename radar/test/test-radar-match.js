@@ -16,6 +16,37 @@ function setup(t) {
   const query=opts=>db.query({status:'all',match:true,...opts});
   return {db,x,post,query};
 }
+test('Sao lưu và nhập lại Kho gốc giữ bộ lọc, người đăng và nguồn chép, chỉ đếm bài mới',t=>{
+  const source=setup(t), target=setup(t);
+  source.post('a','Tìm ngọn Revo 12.4 tại HCM',{region:'HCM'});
+  source.post('b','Tìm ngọn Revo 12.4 tại Hà Nội');
+  source.x.exec(`UPDATE posts SET authorId='123456',akey='123456',author='Khách thử',origin='canhan',
+    cmtCnt=5,aiBy='test',copyOf='nguồn',note='Mã 001' WHERE id='a';
+    UPDATE posts SET akey='anon:b',author='Thành viên ẩn danh',anon=1,hn=1 WHERE id='b'`);
+  const rows=JSON.parse(JSON.stringify(source.db.exportAll()));
+  target.db.dupIndex();
+  assert.equal(target.db.importRows([...rows,rows[0]]),2);
+  assert.deepEqual(target.db.exportAll(),source.db.exportAll());
+  assert.equal(target.db.dupIndex().meta.size,2);
+  assert.equal(target.db.query({region:'HCM',noHN:true}).total,1);
+  target.db.setAuthor('123456','black');
+  assert.equal(target.db.query({region:'HCM'}).total,0);
+  target.x.exec("UPDATE posts SET note='Giữ bản hiện tại' WHERE id='a'");
+  assert.equal(target.db.importRows(rows),0);
+  assert.equal(target.x.prepare("SELECT note FROM posts WHERE id='a'").get().note,'Giữ bản hiện tại');
+});
+test('Kho gốc nhận bản cũ thiếu mã người đăng, hủy cả lần nhập nếu gặp dòng hỏng',t=>{
+  const {db}=setup(t);
+  const row={id:'cu',text:'Tìm ngọn Peri ở Hà Nội',authorId:'654321',author:'Khách thử',intent:'MUA',capturedAt:Date.now()};
+  assert.throws(()=>db.importRows([row,{...row,id:'loi',price:{}}]),{http:400,message:/2/});
+  assert.equal(db.exportAll().length,0);
+  assert.throws(()=>db.importRows({}),{http:400});
+  assert.equal(db.importRows([row]),1);
+  const saved=db.exportAll()[0];
+  assert.equal(saved.akey,'654321');
+  assert.equal(saved.hn,1);
+  assert.equal(saved.origin,'nhom');
+});
 test('Khớp hàng · A, B, C theo thứ tự, đúng biên giá, từ khoá và số trên nút',t=>{
   const {db,post,query}=setup(t);
   db.upsertItems([item('a','Ngọn Revo 12.4',900),item('b','Chuôi Peri PS05',800),item('c','Chuôi Peri PS06',1150),
@@ -75,6 +106,11 @@ test('Khớp hàng · nhập, bán, xoá, ký gửi, đổi nhãn và cập nh�
   assert.equal(query().total,0);
   const id=store.saveJob({kind:'kygui',active:true,title:it.name,price:it.price});
   assert.equal(query().rows[0].matchItems[0].jobId,id);
+  new (require('../src/consign').Consign)({poster:{store}});
+  x.prepare("INSERT INTO kg_item(owner,name,dir,job,state) VALUES('A','Mẫu','Mẫu',?,'returned')").run(id);
+  assert.equal(query().total,0);
+  x.exec("UPDATE kg_item SET state='open'");
+  assert.equal(query().total,1);
   x.prepare("UPDATE pjob SET status='daban' WHERE id=?").run(id);
   assert.equal(query().total,0);
   db.upsertItems([it]);
@@ -82,4 +118,45 @@ test('Khớp hàng · nhập, bán, xoá, ký gửi, đổi nhãn và cập nh�
   assert.equal(query().total,0);
   db.savePost({id:'new',author:'Thử',text:'Cần mua chuôi Peri PS05 tại HCM',capturedAt:Date.now()},db.getSettings());
   assert.equal(query().rows[0].id,'new');
+});
+
+test('Cây sản phẩm sai hoặc phân loại dở giữ nguyên file và nhãn cũ',t=>{
+  const {db,x,post}=setup(t);
+  post('one','Bán ngọn Mezz EC9 9tr tại HCM');
+  const old=db.getDict();
+  const save=tx=>db.saveDict(tx,{reclassify:true});
+  for(const invalid of [
+    {types:[{name:'Ngọn',words:'ngọn'}]}, {materials:{carbon:3}},
+    {brands:[{name:'Mẫu',aliases:'sai'}]}, {brands:[{name:'  '}]},
+    {brands:[{name:'Mẫu',models:[{name:'M1',aliases:'một'}]}]}
+  ]) assert.throws(()=>save({...old,...invalid}));
+  const next=structuredClone(old);
+  next.brands.unshift({name:'Mẫu',aliases:['mẫu'],models:[]});
+  const row=()=>x.prepare("SELECT * FROM posts WHERE id='one'").get();
+  const before=row();
+  x.exec("CREATE TRIGGER stop_update BEFORE UPDATE ON posts BEGIN SELECT RAISE(ABORT,'dừng'); END");
+  assert.throws(()=>save(next),/dừng/);
+  x.exec('DROP TRIGGER stop_update');
+  assert.deepEqual(db.getDict(),old);
+  x.exec(`PRAGMA foreign_keys=ON;
+    CREATE TABLE pending_ref(id TEXT REFERENCES posts(id) DEFERRABLE INITIALLY DEFERRED);
+    CREATE TRIGGER stop_commit AFTER UPDATE ON posts BEGIN INSERT INTO pending_ref VALUES ('missing'); END`);
+  assert.throws(()=>save(next),/FOREIGN KEY/);
+  x.exec('DROP TRIGGER stop_commit');
+  assert.deepEqual(db.getDict(),old);
+  assert.deepEqual(row(),before);
+  const rename=fs.renameSync;
+  const busy=t.mock.method(fs,'renameSync',(from,to)=>{
+    if(to===path.join(dir,'taxonomy.json'))throw Error('tệp bận');
+    return rename(from,to);
+  });
+  assert.throws(()=>save(next),/tệp bận/);
+  busy.mock.restore();
+  assert.deepEqual(row(),before);
+  assert.deepEqual(db.getDict(),old);
+  assert.equal(fs.readdirSync(dir).some(n=>n.endsWith('.tmp')),false);
+  assert.equal(save(next),1);
+  assert.deepEqual(db.getDict(),next);
+  assert.ok(db.cdict().brands.some(b=>b.name==='Mẫu'));
+  db.saveDict(old);
 });

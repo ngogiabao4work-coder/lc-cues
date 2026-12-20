@@ -32,6 +32,125 @@ test('chấm điểm tự loại chỉ nhóm chết / không liên quan; nhóm �
   assert.equal(g('rac2').active, 0); assert.match(g('rac2').removed, /không liên quan/);
 });
 
+test('Đổi riêng một ô tài khoản giữ giới hạn cũ và chỉnh sửa từ cửa sổ khác', t => {
+  const { ScannerPool } = require('../src/pool');
+  const sample = new DB(':memory:');
+  const pool = new ScannerPool(sample);
+  t.after(() => { clearInterval(pool.timer); sample.db.close(); });
+  const limits = {groupsPerRound:17, maxPostsPerSource:50, repeatEveryMinutes:0, homeMinutes:1.5};
+  sample.saveSettings({accounts:[{id:'a1', ...limits}, {id:'a2', name:'Mới',enabled:true}]});
+  pool.saveAccount({id:'a1', key:'name', value:'Đã sửa'});
+  pool.saveAccount({id:'a2', key:'speed', value:'5'});
+  const [first, second] = pool.accounts();
+  assert.equal(first.name, 'Đã sửa');
+  for (const [k,v] of Object.entries(limits)) assert.equal(first[k], v);
+  assert.deepEqual([second.name, second.enabled, second.speed], ['Mới',true,5]);
+  const before = pool.accounts();
+  for (const edit of [{id:'a7',key:'name',value:'sai'}, {key:'speed',value:7}, {key:'enabled',value:'false'},
+    {key:'mode',value:'sai'}, {key:'profile',value:'đổi'}, {key:'name',value:' '}]) {
+    assert.throws(() => pool.saveAccount({id:'a1',...edit}), {http:400});
+  }
+  assert.deepEqual(pool.accounts(), before);
+});
+
+test('Dừng tài khoản đang chờ cho phép chạy lại ngay, bộ hẹn cũ không khởi động lần hai', async t => {
+  const { ScannerPool } = require('../src/pool');
+  const sample = new DB(':memory:');
+  sample.saveSettings({accounts:[{id:'a1',enabled:true}, {id:'a2',enabled:true}]});
+  const pool = new ScannerPool(sample);
+  t.after(() => { clearInterval(pool.timer); sample.db.close(); });
+  t.mock.timers.enable({apis:['setTimeout']});
+  const runs = [];
+  let finish;
+  const busy = new Promise(resolve => { finish = resolve; });
+  for (const sc of pool.all()) sc.run = async () => { runs.push(sc.acc.id); await busy; };
+  pool.start();
+  t.mock.timers.tick(1);
+  assert.deepEqual(runs, ['a1']);
+  assert.equal(pool.status.accounts[1].waiting, true);
+  pool.stop('a2');
+  assert.equal(pool.status.accounts[1].running, false);
+  assert.equal(pool.status.accounts[1].phase, 'Đang nghỉ');
+  assert.equal(pool.status.accounts[0].running, true);
+  pool.start('a2');
+  t.mock.timers.tick(60000);
+  assert.deepEqual(runs, ['a1','a2']);
+  assert.equal(pool.status.accounts[1].running, true);
+  await assert.rejects(pool.openLogin('a1'), {http:409});
+  await assert.rejects(pool.closeBrowser('a1'), {http:409});
+  finish();
+  await new Promise(resolve => setImmediate(resolve));
+  pool.start();
+  pool.stop();
+  assert.equal(pool.status.running, false);
+  t.mock.timers.tick(60000);
+  assert.deepEqual(runs, ['a1','a2']);
+});
+
+test('Lệnh trình duyệt kiểm tra tài khoản và tránh tranh lượt mở, đóng hoặc quét', async t => {
+  const { ScannerPool } = require('../src/pool');
+  const sample = new DB(':memory:');
+  const pool = new ScannerPool(sample);
+  t.after(() => { clearInterval(pool.timer); sample.db.close(); });
+  let finish, closed = 0;
+  const first = pool.get('a1');
+  first.openForLogin = () => new Promise(resolve => { finish = resolve; });
+  first.closeBrowser = async () => { closed++; };
+  await assert.rejects(pool.closeBrowser('sai-id'), {http:400});
+  const opening = pool.openLogin('a1');
+  await assert.rejects(pool.closeBrowser('a1'), {http:409});
+  assert.throws(() => pool.start('a1'), {http:409});
+  assert.equal(closed, 0);
+  finish();
+  await opening;
+  await pool.closeBrowser('a1');
+  assert.equal(closed, 1);
+});
+
+test('Loại theo điểm kiểm lại đúng nhóm đã xác nhận, kể cả khi số lượng vẫn bằng nhau', t => {
+  const sample = new DB(':memory:');
+  t.after(() => sample.db.close());
+  sample.importGroups([{id:'a'}, {id:'b'}, {id:'new'}]);
+  for (const id of ['a','b']) sample.gstat(id, Date.now(), {visits:3});
+  sample.removeGroups(['b']);
+  assert.equal(sample.removeGroupsBelow(0, []), 0);
+  for (const min of [101, -1, Infinity, null, '', ' ', 'x', true]) {
+    assert.throws(() => sample.removeGroupsBelow(min, ['a']), {http:400});
+  }
+  sample.restoreGroup('b');
+  sample.removeGroups(['a']);
+  assert.throws(() => sample.removeGroupsBelow(15, ['a']), {http:409});
+  assert.deepEqual(sample.listGroups().filter(g => g.removed).map(g => g.id), ['a']);
+  assert.equal(sample.removeGroupsBelow(15, ['b']), 1);
+  assert.throws(() => sample.removeGroupsBelow(15, ['b']), {http:409});
+  assert.equal(sample.listGroups().find(g => g.id === 'new').active, 1);
+});
+
+test('Lỗi khi loại nhóm giữ nguyên lịch sử, số vòng và các nhóm đã xử lý trước đó', t => {
+  const sample = new DB(':memory:'), sql = sample.db;
+  t.after(() => sql.close());
+  sample.importGroups([{id:'a'}, {id:'b'}]);
+  for (const id of ['a','b']) sample.gstat(id, Date.now(), {visits:3});
+  const before = sample.getSettings();
+  sql.exec(`CREATE TRIGGER fail BEFORE UPDATE OF active ON groups WHEN NEW.id='b'
+    BEGIN SELECT RAISE(ABORT,'lỗi ghi nhóm'); END`);
+  for (const change of [() => sample.removeGroups(['a','b']), () => sample.scoreSnapshot()]) {
+    assert.throws(change, /lỗi ghi nhóm/);
+    assert.equal(sql.isTransaction, false);
+    assert.ok(sample.listGroups().every(g => g.active && !g.removed));
+    assert.deepEqual(sample.scoreHistory('a'), []);
+    assert.equal(sample.getSettings().scoreRounds, before.scoreRounds);
+    assert.equal(sample.getSettings().lastScoreAt, before.lastScoreAt);
+  }
+  sql.exec('DROP TRIGGER fail');
+  sample.saveSettings({autoRemoveGroups:false});
+  const first = sample.scoreSnapshot();
+  const second = sample.scoreSnapshot();
+  assert.ok(second.t > first.t);
+  assert.equal(sample.prevScores().get('a'), 0);
+  assert.equal(sample.scoreHistory('a').length, 2);
+});
+
 test('tự thêm nhóm Trang chủ thấy ≥ 3 bài mua bán gậy, không thêm nhóm ít bài', () => {
   const ins = (id, gid, intent) => x.prepare(`INSERT INTO posts (id, groupId, groupName, text, intent, capturedAt, own) VALUES (?,?,?,?,?,?,0)`).run(id, gid, 'Chợ cơ ' + gid, 'pass ngọn', intent, Date.now());
   for (let i = 0; i < 4; i++) ins('n' + i, 'moi', i % 2 ? 'MUA' : 'BAN');

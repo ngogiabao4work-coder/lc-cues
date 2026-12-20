@@ -17,7 +17,11 @@ const salesQuery=String.raw`
     WHERE o.cancelledAt=0 AND o.notionState NOT LIKE 'undo_%'
     UNION ALL
     SELECT 0,l.itemId,'',l.price,l.saleDate FROM item_sold_local l
-    WHERE l.orderId=0 AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=l.itemId)
+    -- Lần bán riêng trong Kho phải được ghi sau lần hủy cuối cùng.
+    WHERE l.orderId=0 AND NOT EXISTS (
+      SELECT 1 FROM sales_order o WHERE o.itemId=l.itemId
+        AND (o.cancelledAt=0 OR o.cancelledAt>=l.soldAt)
+    )
     UNION ALL
     SELECT 0,i.id,'',i.soldPrice,i.saleDate FROM items i
     WHERE i.status='Đã bán' AND i.soldPrice>0

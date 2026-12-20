@@ -62,8 +62,10 @@ async function setup(t,program=fixture) {
     child.send(command);
     await reply;
   };
-  async function openAgain() {
-    const next = spawn(process.execPath,['server.js'],options);
+  async function openAgain(file = '') {
+    const next = spawn(process.execPath,['server.js'],{
+      ...options, env:{...options.env, LCR_DB:file}
+    });
     children.push(next);
     assert.equal((await once(next,'exit'))[0],0);
   }
@@ -80,6 +82,10 @@ async function setup(t,program=fixture) {
 test('mở lần hai, lệnh cũ, tín hiệu, cờ cập nhật và huỷ đều giữ ba phiên', {timeout:30000}, async t => {
   const {child,state,post,signal,openAgain,dir,exited,get} = await setup(t);
   await openAgain();
+  // Cổng đã có Radar thì việc mở lại phải xong trước khi khởi tạo bất kỳ DB nào.
+  const unopened = path.join(dir,'second.db');
+  await openAgain(unopened);
+  assert.equal(fs.existsSync(unopened),false);
   assert.equal((await state()).pending,null);
   const cancel = async () => {
     const s = await state();
@@ -231,9 +237,18 @@ test('ngắt tiến trình, mở lại, giữ phiên trên Chrome rồi lưu và
   assert.equal((await get('/api/post/recovery')).rows[0].type,'crash');
   await held.locator('[data-action="pause"]').click();
   await page.locator('#rc_duration').selectOption('15');
+  // Giữ một lượt đọc nền trước thao tác, rồi trả về sau khi máy chủ đã lưu.
+  const delayed = Promise.withResolvers();
+  await page.route('**/api/app/version', route => delayed.resolve(route), { times:1 });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const route = await delayed.promise;
+  const beforePause = await get('/api/app/version');
   await page.locator('#rc_pause [type="submit"]').click();
   await page.locator('#rc_pause').waitFor({state:'hidden'});
   assert.equal((await get('/api/post/recovery')).rows[0].type,'manual');
+  await route.fulfill({json:{...beforePause,version:'5.6.1'}});
+  await page.waitForFunction(() => !document.querySelector('#exitUpgrade').hidden);
+  assert.match(await held.innerText(),/Đã giữ phiên đăng/);
   await page.setViewportSize({width:390,height:840});
   assert.ok(await held.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   const resumed=page.waitForResponse(r=>r.url()===base+'/api/post/recovery' && r.request().method()==='POST');

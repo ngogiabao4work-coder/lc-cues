@@ -5,6 +5,7 @@ const {createHash} = require('node:crypto');
 const {priceVnd} = require('../public/sale-input');
 const {priceLogger} = require('./item-prices');
 const {drivePhotoFile} = require('./drive');
+const {consignCode} = require('./consign-stock');
 
 const fail = (message,http=400)=>{throw Object.assign(Error(message),{http});};
 const clean = (v,n=160)=>String(v??'').trim().slice(0,n);
@@ -124,7 +125,7 @@ class Consign {
     const stats=this.store.consignHistory();
     const rows=this.all().map(i=>{
       const f=this.folders.get(i.dir), job=i.job && !i.archivedAt ? {id:i.job,active:!!i.active,price:i.price,updatedAt:i.updatedAt,title:i.title,caps:Object.keys(JSON.parse(i.captions||'{}')).length,images:JSON.parse(i.images||'[]').length}:null;
-      return {id:i.id,code:'KG'+String(i.id).padStart(3,'0'),owner:i.owner,dir:i.dir,name:i.title||i.name,job,
+      return {id:i.id,code:consignCode(i.id),owner:i.owner,dir:i.dir,name:i.title||i.name,job,
         price:job?i.price:i.asking,due:i.due,suggested:f?.suggested,rev:i.rev,note:i.note,state:i.state,final:i.final,
         closedAt:i.closedAt,paidAt:i.paidAt,photos:f?.photos.slice(0,4)||[],nPhotos:f?.photos.length||0,
         missing:!f,today:stats.byJob.get(i.job)?.n||0,last:stats.byJob.get(i.job)?.last||0};

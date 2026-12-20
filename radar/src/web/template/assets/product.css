@@ -41,7 +41,12 @@ button.frame:focus-visible { outline-offset: -4px; }
 .related .section-head { margin: 0 0 24px; }
 .related h2 { font-size: clamp(23px,2.5vw,34px); }
 .share-preview { margin: 0 0 16px; gap: 16px; }
-.share-preview img { width: 84px; height: 90px; border-radius: 14px; object-fit: cover; }
+.share-preview img { width: 38%; height: min(24dvh,180px); border-radius: 14px; object-fit: contain; background: var(--case); }
+.share-preview h3 { overflow-wrap: anywhere; }
+.share-picker { display: flex; align-items: center; font-size: 14px; margin-top: 6px; }
+.share-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.share-buttons .pill { padding-inline: 8px; }
+.share-tip { margin: 12px 0 4px; }
 .lightbox { color: white; background: #121311; width: 96vw; max-height: 98dvh; }
 .lightbox .panel-top { padding-block: 8px; }
 .lightbox .panel-top h2 { font-size: 19px; }

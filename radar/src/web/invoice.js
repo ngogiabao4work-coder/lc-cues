@@ -92,7 +92,7 @@ function specLine(s = {}) {
 }
 async function invoice(row, b, config, opts = {}) {
   const template = Object.hasOwn(H.TEMPLATES,b.template) ? b.template : '';
-  if (!template) return invoiceSimple(row, b, config);
+  if (!template && !b.payMode) return invoiceSimple(row, b, config);
   const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
   const buyer = trim(b.buyer,80), price = priceVnd(b.price), facebookLink = trim(b.facebookLink,300);
   const contact = trim(b.contact || facebookLink,120);
@@ -101,6 +101,11 @@ async function invoice(row, b, config, opts = {}) {
   if ((b.ship && !ship && Number(b.ship) !== 0) || (b.deposit && !deposit && Number(b.deposit) !== 0)) throw Error('Kiểm tra phí ship và tiền cọc');
   const pay = H.payment({ price, ship, deposit, mode: b.payMode || 'ck', trade:opts.trade || 0 });
   const hidePrice = b.hidePrice === true || b.hidePrice === 'on' || b.hidePrice === '1';
+  const message = paymentMessage(row, pay, hidePrice);
+  if (!template) {
+    const simple = await invoiceSimple(row, b, config, pay);
+    return {...simple, message, pay};
+  }
   const sale = {date, buyer, price, facebookLink, itemId:row.id};
   const when = date.split('-').reverse().join('/');
   const logo = await logoPair(), contactCfg = config.site?.contact || {};
@@ -114,10 +119,18 @@ async function invoice(row, b, config, opts = {}) {
     png = Buffer.from(old.image.split(',')[1],'base64');
     note = 'Chưa mở được Chrome để vẽ mẫu mới, tạm dùng mẫu đơn giản. ' + (e.message || '');
   }
-  const tail = hidePrice ? pay.status + '.' : pay.left > 0 ? (pay.paid ? 'Đã cọc '+H.money(pay.paid)+', còn lại '+H.money(pay.left)+' thu COD khi nhận hàng.' : 'Thu COD '+H.money(pay.left)+' khi nhận hàng.') : 'Đã thanh toán đủ '+H.money(pay.total)+'.';
-  const tradeText = !hidePrice && pay.trade ? 'Trừ cây đổi '+H.money(pay.trade)+'. ' : '';
-  const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+(hidePrice ? '. ' : ', giá chốt '+H.money(price)+'. ')+tradeText+tail+' Cảm ơn bác đã ủng hộ LC Cues.';
   return { sale, image:'data:image/png;base64,'+png.toString('base64'), message, note, pay };
+}
+function paymentMessage(row, pay, hidePrice) {
+  const intro = 'Em gửi bác hóa đơn #' + row.code + ' ' + row.name;
+  const thanks = ' Cảm ơn bác đã ủng hộ LC Cues.';
+  if (hidePrice) return intro + '. ' + pay.status + '.' + thanks;
+  let message = intro + ', giá chốt ' + H.money(pay.price) + '. ';
+  if (pay.trade) message += 'Trừ cây đổi ' + H.money(pay.trade) + '. ';
+  if (!pay.left) message += 'Đã thanh toán đủ ' + H.money(pay.total) + '.';
+  else if (pay.paid) message += 'Đã cọc ' + H.money(pay.paid) + ', còn lại ' + H.money(pay.left) + ' thu COD khi nhận hàng.';
+  else message += 'Thu COD ' + H.money(pay.left) + ' khi nhận hàng.';
+  return message + thanks;
 }
 async function orderInvoice(remover, input, config, opts = {}) {
   const order = remover.sales.orderSync(input.id), p = order.payment;

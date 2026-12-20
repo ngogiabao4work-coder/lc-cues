@@ -1,4 +1,5 @@
 'use strict';
+const {consignCode}=require('./consign-stock');
 // Ngày nhập lưu trên máy, đồng bộ kho không ghi đè.
 const DAY=86400000;
 const day=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,10);
@@ -38,7 +39,7 @@ function inventory(x,now) {
   }
   for(const k of x.prepare(`SELECT k.id,k.job,k.name,k.asking,k.final,k.state,k.closedAt,j.price
     FROM kg_item k LEFT JOIN pjob j ON j.id=k.job`).all()) {
-    add('k:'+k.id,'kg',k.name,'KG'+(k.job||'·'+k.id),k.final||k.price||k.asking,k.state==='open'?'available':k.state,
+    add('k:'+k.id,'kg',k.name,consignCode(k.id),k.final||k.price||k.asking,k.state==='open'?'available':k.state,
       k.closedAt?day(k.closedAt):'',k.job?'kg:'+k.job:null,k.job);
   }
   for(const j of x.prepare(`SELECT j.id,j.kind,j.title,j.price,j.status,j.archivedAt FROM pjob j

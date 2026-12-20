@@ -47,6 +47,21 @@ class ScannerPool {
     if (this.timer.unref) this.timer.unref();
   }
   accounts() { return cleanAccounts(this.db.getSettings().accounts); }
+  saveAccount({ id, key, value }) {
+    const accounts = this.accounts();
+    const account = accounts.find(a => a.id === id);
+    if (!account) throw Object.assign(Error('Không tìm thấy tài khoản quét'), {http:400});
+    const valid = {
+      name: typeof value === 'string' && value.trim().length > 0 && value.length <= 30,
+      mode: MODES.includes(value),
+      speed: ['',1,2,3,4,5,'1','2','3','4','5'].includes(value),
+      enabled: typeof value === 'boolean'
+    };
+    if (valid[key] !== true) throw Object.assign(Error('Kiểm tra lại cài đặt tài khoản quét.'), {http:400});
+    account[key] = value;
+    this.db.saveSettings({ accounts:cleanAccounts(accounts) });
+    return this.sync();
+  }
   /* đồng bộ danh sách Scanner với cài đặt (em đổi tên / chế độ là có hiệu lực ở vòng sau) */
   sync() {
     const accs = this.accounts();
@@ -59,7 +74,12 @@ class ScannerPool {
     });
     return accs;
   }
-  get(id) { this.sync(); return this.map.get(id) || this.map.get('a1'); }
+  get(id) {
+    this.sync();
+    const sc = this.map.get(id || 'a1');
+    if (!sc) throw Object.assign(Error('Không tìm thấy tài khoản quét'), {http:400});
+    return sc;
+  }
   all() { this.sync(); return [...this.map.values()]; }
 
   /* Bắt đầu: không chỉ định → mọi tài khoản đang bật; so le vài giây để 3 cửa sổ không mở cùng một lúc */
@@ -67,22 +87,47 @@ class ScannerPool {
     const accs = this.sync();
     const list = id ? accs.filter(a => a.id === id) : accs.filter(a => a.enabled);
     if (!list.length) throw new Error('Chưa bật tài khoản nào – tích "Bật" ở ít nhất 1 tài khoản');
+    if (list.some(a => this.map.get(a.id).browserBusy)) {
+      throw Object.assign(Error('Đang mở hoặc đóng trình duyệt. Chờ xong rồi bấm Bắt đầu.'), {http:409});
+    }
     list.forEach((a, i) => {
       const sc = this.map.get(a.id);
       if (sc.status.running) return;
-      sc.stopFlag = false; sc.status.running = true; // giữ chỗ để giao diện báo "đang quét" ngay
-      setTimeout(() => { sc.status.running = false; if (!sc.stopFlag) sc.start(); }, i === 0 ? 0 : Math.round(rnd(8, 25) * 1000) * i);
+      sc.stopFlag = false;
+      sc.status.running = true;
+      sc.status.phase = 'Đang chờ quét';
+      sc.startTimer = setTimeout(() => {
+        sc.startTimer = null;
+        sc.status.running = false;
+        if (!sc.stopFlag) sc.start();
+      }, i === 0 ? 0 : Math.round(rnd(8, 25) * 1000) * i);
     });
   }
   scores(days = 3) { return this.db.accScores(days, this.accounts()); }
-  stop(id) { for (const sc of this.all()) if (!id || sc.acc.id === id) { sc.stopFlag = true; if (sc.status.running) sc.stop(); } }
-  clearAlert(id) { for (const sc of this.all()) if (!id || sc.acc.id === id) sc.status.alert = ''; }
-  async openLogin(id) { return this.get(id).openForLogin(); }
-  async closeBrowser(id) {
-    const sc = this.get(id);
-    if (sc.status.running) throw new Error('Tài khoản này đang quét, bấm Dừng trước');
-    await sc.closeBrowser();
+  stop(id) {
+    const list = id ? [this.get(id)] : this.all();
+    for (const sc of list) {
+      sc.stopFlag = true;
+      if (sc.startTimer) {
+        clearTimeout(sc.startTimer);
+        sc.startTimer = null;
+        sc.status.running = false;
+        sc.status.phase = sc.status.alert ? 'Đã dừng vì cảnh báo' : 'Đang nghỉ';
+        sc.status.nextRoundAt = null;
+      } else if (sc.status.running) sc.stop();
+    }
   }
+  clearAlert(id) { for (const sc of this.all()) if (!id || sc.acc.id === id) sc.status.alert = ''; }
+  async browserAction(id, action) {
+    const sc = this.get(id);
+    if (sc.status.running) throw Object.assign(Error('Tài khoản này đang quét, bấm Dừng trước'), {http:409});
+    if (sc.browserBusy) throw Object.assign(Error('Đang mở hoặc đóng trình duyệt'), {http:409});
+    sc.browserBusy = true;
+    try { return await action(sc); }
+    finally { sc.browserBusy = false; }
+  }
+  openLogin(id) { return this.browserAction(id, sc => sc.openForLogin()); }
+  closeBrowser(id) { return this.browserAction(id, sc => sc.closeBrowser()); }
   snapshot(id) {
     const sc = id ? this.get(id) : (this.all().find(s => s.page) || this.get('a1'));
     return sc.snapshot();
@@ -103,7 +148,7 @@ class ScannerPool {
       session, startedAt: (() => { const t = scs.map(s => s.status.startedAt).filter(Boolean); return t.length ? Math.min(...t) : null; })(),
       alert: alerts.join(' | '), nextRoundAt: next.length ? Math.min(...next) : null, multi: run.length > 1,
       accounts: scs.map(s => ({ id: s.acc.id, name: s.acc.name, enabled: s.acc.enabled, mode: s.cfg().mode, speed: s.cfg().speed,
-        running: s.status.running, browserOpen: s.status.browserOpen, phase: s.status.phase, source: s.status.source, nextRoundAt: s.status.nextRoundAt,
+        running: s.status.running, waiting: !!s.startTimer, browserOpen: s.status.browserOpen, phase: s.status.phase, source: s.status.source, nextRoundAt: s.status.nextRoundAt,
         sourceIdx: s.status.sourceIdx, sourcesTotal: s.status.sourcesTotal, alert: s.status.alert, session: s.status.session }))
     };
   }

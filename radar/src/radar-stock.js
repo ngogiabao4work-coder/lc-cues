@@ -1,6 +1,7 @@
 'use strict';
 const C = require('./core');
 const M = require('./match');
+const { openConsignJobs } = require('./consign-stock');
 const DAY = 86400e3;
 const fields = 'id, text, brand, model, ptype, price, intent, own, dupOf';
 const kind = value => {
@@ -68,8 +69,8 @@ class StockIndex {
     const ordered=exists('sales_order') ? new Set(this.x.prepare('SELECT itemId FROM sales_order WHERE cancelledAt=0').all().map(r=>r.itemId)) : new Set();
     const rows=this.store.itemsInStock().filter(it=>!ordered.has(it.id));
     if (exists('pjob')) {
-      const consign=this.x.prepare(`SELECT id AS jobId,title AS name,price,itemId FROM pjob
-        WHERE kind='kygui' AND status='dang' AND archivedAt=0 AND active=1 ORDER BY id`).all();
+      const consign=this.x.prepare(`SELECT id AS jobId,title AS name,price,itemId FROM (${openConsignJobs(this.x)})
+        WHERE status='dang' AND active=1 ORDER BY id`).all();
       for(const j of consign) if(!ordered.has(j.itemId)) rows.push({...j,id:'kg:'+j.jobId});
     }
     return rows;

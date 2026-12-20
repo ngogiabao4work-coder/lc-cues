@@ -112,6 +112,7 @@
   async function check() {
     if (document.hidden || checking || writing) return;
     const seq = revision;
+    const recoveryRevision = window.postRecovery?.revision;
     checking = true;
     try {
       const res = await fetch('/api/app/version', { cache:'no-store', signal:AbortSignal.timeout(8000) });
@@ -125,7 +126,7 @@
         return;
       }
       boot = v.boot;
-      window.postRecovery?.render(v.recovery || []);
+      window.postRecovery?.render(v.recovery || [], recoveryRevision);
       upgrade.hidden = !['5.6.0','5.6.1'].includes(v.version) || !!v.restarting;
       if (v.exit) render(v.exit);
       else show(v.restarting ? 'Radar đang chờ cập nhật…' : '');

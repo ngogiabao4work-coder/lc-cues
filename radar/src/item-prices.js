@@ -2,6 +2,7 @@
 const M = require('./match');
 const { connection } = require('./web/notion');
 const { priceVnd } = require('../public/sale-input');
+const { consignCode, openConsignJobs } = require('./consign-stock');
 
 const fields = { dang:'price', up:'priceUp', web:'priceWeb' };
 const numbers = row => ({dang:row.price || null, up:row.priceUp || null, web:row.priceWeb || null});
@@ -41,7 +42,7 @@ function createPrices({db,inventory,settings,request}) {
   const available = id => !db.itemUnavailable?.(id);
   const get = id => {
     const kg = /^kg:\d+$/.test(id);
-    const row = kg ? sql.prepare("SELECT id, price, priceUp FROM pjob WHERE id=? AND kind='kygui' AND archivedAt=0 AND status!='daban'").get(Number(id.slice(3)))
+    const row = kg ? sql.prepare(openConsignJobs(sql) + ' AND j.id=?').get(Number(id.slice(3)))
       : sql.prepare("SELECT id, price, priceUp, priceWeb, webSpec FROM items WHERE id=? AND status='Còn hàng'").get(id);
     if (!row || !kg && !available(id)) throw error('Món không còn trong danh sách đang bán',409);
     return row;
@@ -60,14 +61,16 @@ function createPrices({db,inventory,settings,request}) {
         for (const member of members) posting.add(member.itemId);
       }
     }
-    const kg = sql.prepare("SELECT id, title name, price, priceUp, images, active FROM pjob WHERE kind='kygui' AND archivedAt=0 AND status!='daban' ORDER BY title").all();
+    const kg = sql.prepare(openConsignJobs(sql) + ' ORDER BY j.title').all();
     const latest = sql.prepare('SELECT at FROM item_price_log WHERE itemId=? ORDER BY at DESC,id DESC LIMIT 1');
     return [...stock,...kg].map(row => {
       const consign = typeof row.id === 'number', id = consign ? 'kg:'+row.id : row.id;
-      const label = consign ? 'Ký gửi' : JSON.parse(row.webSpec || '{}').type || row.name.split(' ')[0] || 'Khác';
+      const name = consign ? row.title : row.name;
+      const label = consign ? 'Ký gửi' : JSON.parse(row.webSpec || '{}').type || name.split(' ')[0] || 'Khác';
       const image = consign && JSON.parse(row.images || '[]')[0];
-      const code = consign ? 'KG'+row.id : row.stt ? String(row.stt).padStart(3,'0') : '—';
-      return { id, name:row.name, type:label, code, kg:consign, posting:consign ? !!row.active : posting.has(id), ...numbers(row), at:latest.get(id)?.at || 0,
+      const code = consign ? (row.consignId ? consignCode(row.consignId) : 'KG'+row.id)
+        : row.stt ? String(row.stt).padStart(3,'0') : '—';
+      return { id, name, type:label, code, kg:consign, posting:consign ? !!row.active : posting.has(id), ...numbers(row), at:latest.get(id)?.at || 0,
         legacy:!consign && legacy(id) || null, cover:image ? '/media/'+row.id+'/'+encodeURIComponent(image) : '' };
     });
   }

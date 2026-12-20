@@ -42,7 +42,7 @@ async function prepareVideo(source, cacheDir, driveRoot, { ffmpeg = '', run = ex
     file = await fs.realpath(source);
     if (driveRoot) {
       const rel = path.relative(await fs.realpath(driveRoot), file);
-      if (rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return null;
+      if (rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return null;
     }
     st = await fs.stat(file);
   } catch { return null; }

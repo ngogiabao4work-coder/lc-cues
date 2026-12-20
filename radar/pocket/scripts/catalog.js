@@ -1,3 +1,4 @@
+import {directory} from './data.js';
 // Only the public storefront can supply catalog data and thumbnails.
 import {randomUUID} from 'node:crypto';
 import {mkdir, readFile, rename, rm, writeFile} from 'node:fs/promises';
@@ -76,6 +77,7 @@ export function parseCatalog(data) {
       if (!photos.includes(file)) photos.push(file);
     }
     products.push({
+      ...(/^[a-f0-9]{32}$/.test(item.unitKey) ? {unitKey:item.unitKey} : {}),
       code, name, brand: clean(item.brand), type: clean(item.type), joint: clean(item.joint),
       tipMm: clean(item.tipMm), material: clean(item.material), condition: clean(item.condition),
       displayPrice: displayPrice || null, status: 'ban', photo: photos[0], photos
@@ -122,7 +124,12 @@ async function cachePhoto(filename, thumb) {
 
 export async function refreshCatalog(dir) {
   const raw = await download('/catalog.json', 4_000_000);
-  const {products, images} = parseCatalog(JSON.parse(raw));
+  const data = JSON.parse(raw);
+  const held = new Set(data.held || []);
+  const {products, images} = parseCatalog({
+    products:data.products.filter(item => !item.hidden && !item.sold && !item.prefs?.hidden &&
+      !item.held && !item.reserved && !held.has(item.code))
+  });
   await loadImages(dir,images);
   // Keep old assets. Issued receipts can reference a product long after it leaves the catalog.
   const sources = [...images].map(([file, source]) => ({file, url: origin + source}));
@@ -154,7 +161,7 @@ export async function loadImages(dir,images) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const result = await refreshCatalog(fileURLToPath(new URL('..', import.meta.url)));
+    const result = await refreshCatalog(directory);
     console.log('Đã nhập', result.products, 'món và', result.images, 'ảnh công khai từ LC Cues.');
     console.log('Mở lại Pocket để sử dụng kho mới. Nếu đang dùng bản thử, dữ liệu mẫu sẽ mất khi đóng.');
   } catch (error) {

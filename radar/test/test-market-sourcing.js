@@ -251,6 +251,14 @@ test('Luồng riêng cập nhật cả khi chỉ bài bán thay đổi, không g
     assert.equal((await service.run('valuation')).rows[0].transactions,1);
     x.exec('UPDATE sales_order SET cancelledAt=1');
     assert.equal((await service.run('valuation')).rows[0].transactions,0);
+    x.prepare('UPDATE sales_order SET cancelledAt=?').run(now);
+    x.prepare('UPDATE item_sold_local SET orderId=0, soldAt=?, price=9000000').run(now-1000);
+    assert.equal((await service.run('valuation')).rows[0].transactions,0);
+    x.prepare('UPDATE item_sold_local SET soldAt=?').run(now+500);
+    assert.equal((await service.run('valuation')).rows[0].closed,9000000);
+    assert.equal((await service.run('capital')).rows[0].gross,1000000);
+    x.exec("UPDATE sales_order SET cancelledAt=0, notionState='undo_queued'");
+    assert.equal((await service.run('valuation')).rows[0].transactions,0);
     assert.equal(x.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='hunt_seen'").get().n,0);
   } finally {await service.close();}
 });

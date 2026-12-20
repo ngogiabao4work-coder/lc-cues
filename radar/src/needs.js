@@ -182,20 +182,22 @@ class Needs {
     if(this.customers?.directory && now-this.customers.at>=60000)this.customers=null;
     const full=!this.started||changes.includes('*');
     const changedStock=full||changes.includes('stock');
-    if(!changes.length && this.started && now<this.nextExpiry)return;
+    const sweep=now>=this.nextExpiry;
+    if(!changes.length && this.started && !sweep)return;
     this.db.exec('BEGIN');
     try {
       if(!this.started)for(const item of this.stock.values())item.info=product(item.name,this.dict);
       const dirty=this.readPosts(changes,now);
       for(const id of dirty)this.materialize(id);
+      // Dọn trước khi ghép kho để khóa (nhu cầu, món) hết hạn cho phép nhắc lại.
+      if(changedStock||sweep)this.db.prepare('DELETE FROM notices WHERE at<=?').run(now-90*DAY);
       if(changedStock)this.updateStock(now);
-      if(full||dirty.size||changedStock) {
+      if(dirty.size||changedStock) {
         const seen=this.db.prepare('UPDATE notices SET seen=1 WHERE id=? AND item=?');
         for(const n of this.db.prepare('SELECT id,item FROM notices WHERE seen=0').all()) {
           const r=this.rows.get(n.id);
           if(!r || r.matches.get(n.item)!=='A' || !active(r) || (r.lastContact && now-r.lastContact<DAY))seen.run(n.id,n.item);
         }
-        this.db.prepare('DELETE FROM notices WHERE at<=?').run(now-90*DAY);
       }
       this.db.exec('COMMIT');
       this.started=true;
@@ -267,7 +269,10 @@ class Needs {
       if(filter==='pinned' && !r.pinned)continue;
       if(filter==='active' && !active(r))continue;
       if(filter==='closed' && active(r))continue;
-      if(['newStock','drop'].includes(filter) && ![...(alerts.get(r.id)?.values()||[])].includes(filter==='drop'?'drop':'new'))continue;
+      if(filter==='newStock'||filter==='drop') {
+        const flags=alerts.get(r.id), reason=filter==='drop'?'drop':'new';
+        if(!flags || (item?flags.get(item)!==reason:![...flags.values()].includes(reason)))continue;
+      }
       if(['new','sent','waiting','won','lost'].includes(filter)&&r.status!==filter)continue;
       if(['A','B','C'].includes(filter) && (item?r.matches.get(item)!==filter:![...r.matches.values()].includes(filter)))continue;
       rows.push(r);

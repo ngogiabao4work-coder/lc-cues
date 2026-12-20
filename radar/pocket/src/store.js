@@ -234,10 +234,13 @@ export class Workshop {
         return fullRecord(old);
       }
       if(!this.available().some(p=>p.code===form.code))fail('Mã cây này đã được ghi bán. Kiểm tra hồ sơ đang lưu.',409);
-      const result=this.db.prepare('INSERT INTO records(reference,code,payload,access,search) VALUES(?,?,?,?,?)')
-        .run(form.reference,form.code,payload,token(),receiptText(form));
-      return this.record(result.lastInsertRowid);
+      return this.insertReceipt(form);
     });
+  }
+  insertReceipt(form) {
+    const result=this.db.prepare('INSERT INTO records(reference,code,payload,access,search) VALUES(?,?,?,?,?)')
+      .run(form.reference,form.code,JSON.stringify(form),token(),receiptText(form));
+    return this.record(result.lastInsertRowid);
   }
   records(offset=0,{q=''}={}) {
     const term=fold(q).replace(/^#(?=\d+$)/,'');

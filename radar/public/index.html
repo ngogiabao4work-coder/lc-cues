@@ -524,6 +524,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button data-t="stock"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg></span>Kho hàng<span class="cnt" id="stockSoldCount" title="Ghi bán hoặc trả kho cần kiểm tra" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
     <button type="button" id="openPocket" title="Mở LC Pocket trong tab mới"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-external-link"/></svg></span>LC Pocket</button>
+    <button type="button" id="openPocketBook" title="Hồ sơ và phiếu được lưu trên máy này"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-external-link"/></svg></span>Sổ Pocket</button>
     <div class="grp">Phân tích</div>
     <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
     <button data-t="grp"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-trophy"/></svg></span>Chấm điểm nhóm</button>
@@ -1356,8 +1357,8 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="card">
     <h2>Luật Dealer</h2>
     <div class="row">
-      <label class="f">Dealer = người đăng từ<input type="number" id="w_dealerMin" min="2"></label>
-      <label class="f">bài KHÁC NHAU trong (ngày)<input type="number" id="w_dealerDays" min="1"></label>
+      <label class="f">Dealer = người đăng từ<input type="number" id="w_dealerMin" min="2" required></label>
+      <label class="f">bài KHÁC NHAU trong (ngày)<input type="number" id="w_dealerDays" min="1" required></label>
       <button class="btn pri" onclick="ButtonUI.run(this, () => saveDealer())">Lưu</button><span class="mut" id="w_msg"></span>
     </div>
     <p class="mut" style="margin:var(--s-10px) 0 0">Đếm số bài khác nhau (đã gộp trùng), không đếm số lần lướt thấy. Dealer bị ẩn ở Radar và không tính vào Thị trường. Người quen (anh Quyền, Thảo Nguyên…) thì cho vào <b>White list</b> để không bị coi là Dealer. Ai đăng giải đấu sẽ tự vào <b>Black list</b>.</p>
@@ -1406,7 +1407,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f" style="flex:1">ID hoặc link database kho<input id="s_notionDb" style="width:100%"></label>
       <label class="f" style="flex:1">ID data source (nếu database có nhiều nguồn)<input id="s_notionSource" style="width:100%"></label>
       <label class="f">Khớp với bài trong (ngày)<input type="number" min="1" max="30" id="s_matchDays"></label>
-      <button class="btn" onclick="ButtonUI.run(this, () => saveSet().then(mhSync))">Lưu + đồng bộ</button>
+      <button class="btn" data-task="settings" onclick="ButtonUI.run(this, async () => { if (await saveSet(this)) await mhSync(); })">Lưu + đồng bộ</button>
     </div>
     <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ Kho với tích hợp Notion. Radar đọc Kho mỗi 90 giây khi chạy. Cấp quyền cập nhật để ghi bán. Bật tự ghi bán từ ảnh tại Kho hàng → Drive → Notion.</p>
   </div>
@@ -1415,9 +1416,9 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="row" style="align-items:center;gap:var(--s-14px)">
       <span>Cùng người đăng: gộp khi giống ≥</span>
       <input type="range" id="s_dupThreshold" min="0.3" max="0.8" step="0.05" style="width:260px" oninput="$('#dupv').textContent = Math.round(this.value * 100) + '%'">
-      <b id="dupv" style="min-width:48px"></b><button class="btn" onclick="ButtonUI.run(this, () => saveSet())">Lưu</button>
+      <b id="dupv" style="min-width:48px"></b><button class="btn" data-task="settings" onclick="ButtonUI.run(this, () => saveSet(this))">Lưu</button>
     </div>
-    <p class="mut" style="margin:var(--s-6px) 0 0">Thấp (0,3–0,5) = gộp mạnh tay, bài đăng lại có sửa vài chữ cũng bị gộp. Cao (0,8–1) = chỉ gộp bài gần y hệt → dễ thấy bài lặp lại (bản 1.8 từng bị vì để 1). Người khác nhau: luôn tự gộp khi giống ≥ 80%. Đề xuất: 0,6.</p>
+    <p class="mut" style="margin:var(--s-6px) 0 0">Ngưỡng càng thấp càng dễ gộp bài đã sửa vài chữ. Radar còn so sánh mã người đăng và thông tin từng món để tách các bài dùng chung mẫu.</p>
   </div>
   <div class="card">
     <h2>Sao lưu hằng tuần</h2>
@@ -1450,20 +1451,20 @@ tr.rsep:hover td{background:var(--warnbg)}
       Lấy key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a> · <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a> · <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a>.
       Lưu ý: bản miễn phí, bên cung cấp có thể dùng nội dung gửi lên để cải thiện mô hình (bài đăng nhóm công khai nên rủi ro thấp). Gói Claude Pro không kèm API nên không gắn vào đây được.</p>
     <div class="row">
-      <label class="f">Gemini key<input id="s_geminiKey" style="width:240px" autocomplete="off"></label>
+      <label class="f">Gemini key<input type="password" id="s_geminiKey" style="width:240px" autocomplete="off"></label>
       <label class="f">Gemini model<input id="s_geminiModel" style="width:170px"></label>
-      <label class="f">Groq key<input id="s_groqKey" style="width:240px" autocomplete="off"></label>
+      <label class="f">Groq key<input type="password" id="s_groqKey" style="width:240px" autocomplete="off"></label>
       <label class="f">Groq model<input id="s_groqModel" style="width:200px"></label>
-      <label class="f">OpenRouter key<input id="s_openrouterKey" style="width:240px" autocomplete="off"></label>
+      <label class="f">OpenRouter key<input type="password" id="s_openrouterKey" style="width:240px" autocomplete="off"></label>
       <label class="f">OpenRouter model<input id="s_openrouterModel" style="width:280px"></label>
-      <label class="f">Hỏi AI khi độ chắc dưới<input type="number" step="0.05" id="s_aiMinConfidence"></label>
-      <label class="f">Mỗi lần gọi cách (giây)<input type="number" id="s_aiDelaySeconds"></label>
+      <label class="f">Hỏi AI khi độ chắc dưới<input type="number" min="0" max="1" step="0.05" id="s_aiMinConfidence"></label>
+      <label class="f">Mỗi lần gọi cách (giây)<input type="number" min="0" id="s_aiDelaySeconds"></label>
     </div>
-    <div class="row" style="margin-top:var(--s3)"><button class="btn pri" id="aiTest">🧪 Thử key & tự chọn model miễn phí</button><span class="mut" id="aiTestMsg">Lưu key xong bấm nút này: app thử từng bên, model nào không dùng được thì tự tìm model khác còn miễn phí.</span></div>
+    <div class="row" style="margin-top:var(--s3)"><button class="btn pri" id="aiTest" data-task="settings">🧪 Thử key & tự chọn model miễn phí</button><span class="mut" id="aiTestMsg">Lưu key xong bấm nút này: app thử từng bên, model nào không dùng được thì tự tìm model khác còn miễn phí.</span></div>
     <div class="prov" id="aiProv"></div>
     <div class="mut" id="aiState" style="margin-top:var(--s2)"></div>
   </div>
-  <div class="row"><button class="btn pri" onclick="ButtonUI.run(this, () => saveSet())">💾 Lưu cài đặt</button><span class="mut" id="setMsg"></span></div>
+  <div class="row"><button class="btn pri" data-task="settings" onclick="ButtonUI.run(this, () => saveSet())">💾 Lưu cài đặt</button><span class="mut" id="setMsg"></span></div>
   <div class="card" style="margin-top:var(--s-14px)">
     <h2>🌳 Cây sản phẩm (Hãng → Loại → Model)</h2>
     <p class="mut">Mỗi model có một <b>loại mặc định</b>, dùng khi bài không ghi rõ (vd: SVB → Nguyên cây). Bài ghi rõ "ngọn svb" thì app theo bài.
@@ -1471,13 +1472,14 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="row" style="margin-bottom:var(--s2)">
       <input id="tx_q" placeholder="Tìm hãng / model…" style="min-width:200px">
       <label class="mut"><input type="checkbox" id="tx_unk"> chỉ hiện model <b>chưa rõ loại</b> <span id="tx_unkN"></span></label>
-      <button class="btn" onclick="txAddBrand()">+ Thêm hãng</button>
-      <button class="btn pri" onclick="ButtonUI.run(this, () => saveDict())">💾 Lưu cây</button><span class="mut" id="dictMsg"></span>
+      <button class="btn" id="txAdd" disabled onclick="txAddBrand()">+ Thêm hãng</button>
+      <button class="btn pri" id="txSave" data-task="dict-save" disabled onclick="ButtonUI.run(this, () => saveDict())">💾 Lưu cây</button><span class="mut" id="dictMsg"></span>
     </div>
     <div class="tx" id="tx"></div>
     <details style="margin-top:var(--s-10px)"><summary class="mut">Nâng cao: sửa thẳng file JSON (loại hàng, chữ chất liệu ngọn…)</summary>
-      <textarea id="dict" style="min-height:300px"></textarea>
-      <button class="btn" onclick="ButtonUI.run(this, () => saveDictJson())">Lưu JSON</button></details>
+      <textarea id="dict" style="min-height:300px" disabled></textarea>
+      <button class="btn" id="txJsonSave" data-task="dict-save" disabled onclick="ButtonUI.run(this, () => saveDictJson())">Lưu JSON</button>
+      <button class="btn" id="txReset" data-task="dict-save" data-confirm="Bỏ chỉnh sửa JSON và lấy lại nội dung từ cây đang sửa?" hidden>Dùng lại cây đang sửa</button></details>
   </div>
   <div class="card">
     <h2>Danh sách nhóm (<span id="gCnt"></span>)</h2>
@@ -1507,7 +1509,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.29.0';
+const UI_VERSION = '5.30.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1609,10 +1611,50 @@ const CTL = ['mode','speed','maxPostsPerSource','maxMinutesPerSource','groupsPer
 const modeCls = () => { document.body.classList.toggle('mode-home', $('#c_mode').value === 'home'); document.body.classList.toggle('mode-feed', $('#c_mode').value === 'feed'); };
 $('#c_mode').addEventListener('change', modeCls);
 let ctlLoaded = false;
-function ctlValues() { const o = {}; CTL.forEach(k => o[k] = k === 'mode' ? $('#c_' + k).value : Number($('#c_' + k).value)); return o; }
-CTL.forEach(k => $('#c_' + k).addEventListener('change', () => { $('#spdTxt').textContent = SPD[$('#c_speed').value]; api('/api/settings', 'POST', ctlValues()); }));
+const controlEdits = new Map();
+function editControl(input, key, id) {
+  const previous = controlEdits.get(input)?.saving;
+  const value = input.type === 'checkbox' ? input.checked : input.value;
+  const edit = { key, id, value };
+  controlEdits.set(input, edit);
+  edit.saving = saveControl(input, edit, previous);
+}
+async function saveControl(input, edit, previous) {
+  await previous;
+  if (controlEdits.get(input) !== edit) return;
+  try {
+    const { key, id, value } = edit;
+    if (id) {
+      await api('/api/accounts', 'POST', { id, key, value });
+    } else {
+      const setting = key === 'mode' ? value : Number(value);
+      if (key !== 'mode' && (!value.trim() || !Number.isFinite(setting) || setting < Number(input.min || 0))) {
+        throw Error('Kiểm tra lại giá trị ở ô ' + input.closest('label').firstChild.textContent.trim() + '.');
+      }
+      await api('/api/settings', 'POST', { [key]:setting });
+    }
+    if (controlEdits.get(input) === edit) controlEdits.delete(input);
+  } catch (error) {
+    if (controlEdits.get(input) === edit) {
+      edit.saving = null;
+      flash(error.message || 'Chưa lưu được cài đặt quét.', 5000, true);
+    }
+  }
+}
+async function saveControls() {
+  for (const [input, edit] of controlEdits) {
+    edit.saving ??= saveControl(input, edit);
+  }
+  await Promise.all([...controlEdits.values()].map(edit => edit.saving));
+  return controlEdits.size === 0;
+}
+CTL.forEach(key => $('#c_' + key).addEventListener('change', e => editControl(e.target, key)));
 $('#c_speed').addEventListener('input', () => $('#spdTxt').textContent = SPD[$('#c_speed').value]);
-$('#bStart').onclick = ButtonUI.action(() => api('/api/scan/start', 'POST', { settings: ctlValues() }).then(tick));
+$('#bStart').onclick = ButtonUI.action(async () => {
+  if (!await saveControls()) return;
+  await api('/api/scan/start', 'POST', {});
+  tick();
+});
 // ===== v1.8: chấm điểm tài khoản =====
 const MODE_S = { feed: 'Bảng tin nhóm', groups: 'Từng nhóm', home: 'Trang cá nhân' };
 let scT = 0;
@@ -1640,23 +1682,24 @@ function drawAccRows(accs) {
     <td style="white-space:nowrap"><button class="btn" data-a="open">🌐 Đăng nhập</button> <button class="btn" data-a="close">Đóng</button> <button class="btn pri" data-a="start" aria-label="Bắt đầu quét tài khoản này">▶</button> <button class="btn stop" data-a="stop" data-confirm="Dừng quét tài khoản này?" aria-label="Dừng quét tài khoản này">■</button></td></tr>`).join('');
   $$('#accBody tr').forEach(tr => {
     const id = tr.dataset.id;
-    tr.querySelectorAll('input,select').forEach(el => el.addEventListener('change', saveAccs));
+    for (const [selector, key] of [['.a_en','enabled'],['.a_name','name'],['.a_mode','mode'],['.a_speed','speed']]) {
+      tr.querySelector(selector).addEventListener('change', e => editControl(e.target, key, id));
+    }
     tr.querySelectorAll('button').forEach(b => b.onclick = ButtonUI.action(async () => {
       const act = { open: '/api/browser/open', close: '/api/browser/close', start: '/api/scan/start', stop: '/api/scan/stop' }[b.dataset.a];
-      await saveAccs(); await api(act, 'POST', { acc: id, ...(b.dataset.a === 'start' ? { settings: ctlValues() } : {}) }); tick();
+      if (b.dataset.a === 'start' && !await saveControls()) return;
+      await api(act, 'POST', { acc:id });
+      tick();
     }));
   });
   accDrawn = true;
-}
-function saveAccs() {
-  const accounts = $$('#accBody tr').map(tr => ({ id: tr.dataset.id, name: tr.querySelector('.a_name').value, enabled: tr.querySelector('.a_en').checked, mode: tr.querySelector('.a_mode').value, speed: tr.querySelector('.a_speed').value }));
-  return api('/api/accounts', 'POST', { accounts });
 }
 function drawAccStatus(list) {
   for (const a of list || []) {
     const el = $('#as_' + a.id); if (!el) continue;
     const ss = a.session || {};
-    el.innerHTML = a.alert ? `<span class="warnline">⚠ ${esc(a.alert)}</span>`
+    el.innerHTML = a.waiting ? '<b>Đang chờ quét</b>'
+      : a.alert ? `<span class="warnline">⚠ ${esc(a.alert)}</span>`
       : a.running ? `<b>● Đang quét</b> – ${esc(a.source || '')}${a.sourcesTotal ? ` (${a.sourceIdx}/${a.sourcesTotal})` : ''} · ${ss.new || 0} bài mới`
       : a.browserOpen ? 'Trình duyệt đang mở' : 'Nghỉ';
     const tr = el.closest('tr');
@@ -2064,8 +2107,15 @@ function cmDropPost(pid) {
   const req = api('/api/comments/post-status', 'POST', { postId: pid, status: 'xoa' });
   rows.forEach(x => x.remove()); if (h) h.remove();
   // v3.8: hoàn tác trả lại đúng trạng thái cũ của bài + đúng những bình luận vừa bị ẩn
-  req.then(refreshComments,refreshComments);
-  undoOffer('🗑 Đã bỏ cả bài (' + rows.length + ' bình luận)', [], async () => { const r = await req; if (!r || !r.undo) throw new Error('no undo'); await api('/api/comments/post-undo', 'POST', { undo: r.undo }); });
+  undoOffer('🗑 Đã bỏ cả bài (' + rows.length + ' bình luận)', [], async () => {
+    const { undo } = await req;
+    await api('/api/comments/post-undo', 'POST', { undo });
+  });
+  const offer = undoCur;
+  req.then(refreshComments, () => {
+    if (undoCur === offer) undoDrop();
+    return refreshComments();
+  });
   rSelect(nxt && document.body.contains(nxt) ? nxt : rNext(null));
 }
 async function cmTho(tr) {
@@ -2105,7 +2155,14 @@ function undoOffer(msg, snap, fn) {
 function undoDrop() { if (undoCur) clearTimeout(undoCur.t); undoCur = null; const b = $('#undoBar'); if (b) b.classList.remove('on'); document.body.classList.remove('undo-on'); }
 async function undoRun() {
   const u = undoCur; if (!u) return; undoDrop(); rGen++;
-  try { await u.fn(); } catch { flash('Không hoàn tác được – em thử lại nhé', 2400, true); return; }
+  try { await u.fn(); }
+  catch (error) {
+    if (u.tab === 'cmt') {
+      flash(error.message || 'Không hoàn tác được', 4000, true);
+      await refreshComments();
+    } else flash('Không hoàn tác được – em thử lại nhé', 2400, true);
+    return;
+  }
   rGen++;
   if (u.tab === tab) {
     let ok = u.snap.length > 0;
@@ -2333,16 +2390,26 @@ $('#c_body').addEventListener('click', async e => {
 let gsF = 'ok';
 $$('#gs_f button').forEach(b => b.onclick = () => { gsF = b.dataset.f; $$('#gs_f button').forEach(x => x.classList.toggle('on', x === b)); loadGrp(); });
 const PENN = { rac: 'rác', spam: 'spam', si: 'bán sỉ', giai: 'giải đấu', c3: 'cơ 3C', dup: 'đăng lại', dealer: 'Dealer', mono: 'độc quyền' };
+let groupRequest = 0;
+const groupVisited = g => g.visits > 0 || g.N > 0 || g.lastScanned > 0;
 async function loadGrp() {
+  const request = ++groupRequest;
   const d = await api('/api/groups/scores');
-  const grp = { ok: d.groups.filter(g => g.enough && !g.removed), wait: d.groups.filter(g => !g.enough && g.N > 0 && !g.removed), none: d.groups.filter(g => !g.N && !g.removed), rm: d.groups.filter(g => g.removed) };
+  if (request !== groupRequest || tab !== 'grp') return;
+  const grp = { ok:[], wait:[], none:[], rm:[] };
+  for (const g of d.groups) {
+    if (g.removed) grp.rm.push(g);
+    else if (g.enough) grp.ok.push(g);
+    else if (groupVisited(g)) grp.wait.push(g);
+    else grp.none.push(g);
+  }
   $$('#gs_f .n').forEach(e => e.textContent = grp[e.dataset.n].length);
-  $('#gs_state').innerHTML = `Vòng chấm: đã quét <b>${Math.floor(d.scanMin / 60)}h${String(d.scanMin % 60).padStart(2, '0')}</b> / ${Math.round(d.every / 60)}h · đã chấm ${d.rounds} lần` + (d.lastScoreAt ? ` · lần gần nhất ${new Date(d.lastScoreAt).toLocaleString('vi-VN')}` : '') + ` · ${d.groups.filter(g => !g.removed).length} nhóm đang quét`;
+  $('#gs_state').innerHTML = `Vòng chấm: đã quét <b>${Math.floor(d.scanMin / 60)}h${String(d.scanMin % 60).padStart(2, '0')}</b> / ${Math.round(d.every / 60)}h · đã chấm ${d.rounds} lần` + (d.lastScoreAt ? ` · lần gần nhất ${new Date(d.lastScoreAt).toLocaleString('vi-VN')}` : '') + ` · ${d.groups.filter(g => g.active && !g.removed).length} nhóm đang quét`;
   const list = grp[gsF];
   $('#gs_body').innerHTML = list.map((g, i) => {
     const pen = Object.entries(g.pen).filter(([, v]) => v >= 3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="tag" title="trừ ${v}%">${PENN[k]} ${v}%</span>`).join(' ') || '<span class="mut">–</span>';
     const dlt = g.prev == null ? '' : g.score - g.prev >= 1 ? `<span class="d up">▲${Math.round(g.score - g.prev)}</span>` : g.prev - g.score >= 1 ? `<span class="d down">▼${Math.round(g.prev - g.score)}</span>` : '';
-    const sc = g.enough ? `<b>${g.score}</b>${dlt}<div class="bar" style="min-width:70px;height:6px;margin-top:var(--s-3px)"><i style="width:${Math.min(100, g.score)}%"></i></div>` : `<span class="mut">${g.N ? 'đang chấm' : 'chưa quét'}</span>`;
+    const sc = g.enough ? `<b>${g.score}</b>${dlt}<div class="bar" style="min-width:70px;height:6px;margin-top:var(--s-3px)"><i style="width:${Math.min(100, g.score)}%"></i></div>` : `<span class="mut">${groupVisited(g) ? 'đang chấm' : 'chưa quét'}</span>`;
     return `<tr data-id="${esc(g.id)}"><td class="rk">${i + 1}</td><td><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a>${g.removed ? `<div class="mut">Đã loại: ${esc(g.removed)} · ${new Date(g.removedAt).toLocaleDateString('vi-VN')}</div>` : ''}${g.top3 >= 40 ? `<div class="mut">3 người đăng nhiều nhất chiếm ${g.top3}% bài</div>` : ''}${g.dead ? '<div class="mut">Nhóm chết: vào nhiều lần mà không có bài mới</div>' : ''}</td>
       <td class="num">${sc}</td><td class="num">${g.muaD}</td><td class="num">${g.actD}</td><td>${pen}${g.P ? ` <span class="mut">(tổng ${g.P}%)</span>` : ''}</td>
       <td class="num">${g.visits} lần<div class="mut">${g.N} bài · ${g.span} ngày</div></td>
@@ -2354,11 +2421,24 @@ $('#gs_body').addEventListener('click', async e => { const b = e.target.closest(
   loadGrp(); });
 async function grpScoreNow() { await api('/api/groups/score-now', 'POST'); flash('Đã chấm lại điểm nhóm'); loadGrp(); }
 async function grpRemoveBelow() {
-  const min = Number($('#gs_min').value) || 0;
-  const d = await api('/api/groups/scores'); const n = d.groups.filter(g => g.enough && !g.removed && g.score < min).length;
+  const input = $('#gs_min');
+  const min = input.valueAsNumber;
+  if (!Number.isFinite(min) || min < 0 || min > 100) {
+    input.focus();
+    return flash('Nhập mức điểm từ 0 đến 100.', 3000, true);
+  }
+  const d = await api('/api/groups/scores');
+  const ids = d.groups.filter(g => g.enough && !g.removed && g.score < min).map(g => g.id);
+  const n = ids.length;
   if (!n) return flash('Không có nhóm đủ dữ liệu nào dưới ' + min + ' điểm');
   if (!confirm(`Loại ${n} nhóm (đủ dữ liệu, điểm dưới ${min}) khỏi danh sách quét?\nNhóm đã loại vẫn xem được ở mục "Đã loại" và bấm ↩ để đưa lại.`)) return;
-  const r = await api('/api/groups/remove-below', 'POST', { min }); flash('Đã loại ' + r.n + ' nhóm'); loadGrp();
+  try {
+    const result = await api('/api/groups/remove-below', 'POST', { min, ids });
+    flash('Đã loại ' + result.n + ' nhóm');
+  } catch (error) {
+    flash(error.message || 'Chưa loại được nhóm', 5000, true);
+  }
+  await loadGrp();
 }
 
 // ===== TOOLS: HÀNG KHÔNG BÁN (v2.5: đọc kỹ nội dung) =====
@@ -2463,9 +2543,22 @@ async function skAddFromPost(tr, brandOnly) {
 async function mhSync() { try { const r = await api('/api/items/sync', 'POST'); flash('Đã đồng bộ ' + r.n + ' món từ Notion'); } catch (e) { flash(e.message || 'Đồng bộ lỗi'); } }
 
 // ===== NGƯỜI ĐĂNG =====
+const dealerFields = {dealerMin: $('#w_dealerMin'), dealerDays: $('#w_dealerDays')};
+const dealerEdits = new Set();
+let whoRequest = 0, dealerMsgTimer;
+for (const [key, input] of Object.entries(dealerFields)) {
+  input.oninput = () => {
+    dealerEdits.add(key);
+    $('#w_msg').textContent = '';
+  };
+}
 async function loadWho() {
+  const request = ++whoRequest;
   const a = await api('/api/authors');
-  $('#w_dealerMin').value = a.dealerMin; $('#w_dealerDays').value = a.dealerDays;
+  if (request !== whoRequest) return;
+  for (const [key, input] of Object.entries(dealerFields)) {
+    if (!dealerEdits.has(key)) input.value = a[key];
+  }
   const btns = x => `<button class="ic" data-l="black" data-k="${esc(x.akey)}" data-n="${esc(x.name)}" title="Black list">⛔</button> <button class="ic" data-l="white" data-k="${esc(x.akey)}" data-n="${esc(x.name)}" title="White list">✅</button>${x.list ? ` <button class="ic del" data-confirm="Bỏ người này khỏi danh sách?" data-l="" data-k="${esc(x.akey)}" title="Bỏ khỏi danh sách">↩</button>` : ''}`;
   $('#w_top').innerHTML = a.top.map(x => `<tr><td>${esc(x.name)}<div class="mut">${esc(x.akey.startsWith('name:') ? 'chưa có mã' : 'mã ' + x.akey)}</div></td><td class="num">${x.n}</td>
     <td>${x.list === 'black' ? '<span class="tag">BLACK</span>' : x.list === 'white' ? '<span class="b MUA">WHITE</span>' : x.list === 'dealer' ? `<span class="tag">DEALER${/^Tự động/.test(x.reason || '') ? '' : ' (em đánh)'}</span>` : x.n >= a.dealerMin ? '<span class="tag">Dealer</span>' : '<span class="mut">cá nhân</span>'}</td><td style="white-space:nowrap">${btns(x)}</td></tr>`).join('');
@@ -2476,23 +2569,95 @@ async function loadWho() {
 }
 $('#who').addEventListener('click', async e => { const b = e.target.closest('button[data-k]'); if (!b) return;
   await ButtonUI.run(b, () => api('/api/authors', 'POST', { akey: b.dataset.k, list: b.dataset.l, name: b.dataset.n || '', reason: b.dataset.l === 'black' ? 'Em thêm tay' : b.dataset.l === 'white' ? 'Người quen' : '' })); loadWho(); tick(); });
-async function saveDealer() { await api('/api/settings', 'POST', { dealerMin: Number($('#w_dealerMin').value), dealerDays: Number($('#w_dealerDays').value) }); $('#w_msg').textContent = 'Đã lưu ✓'; setTimeout(() => $('#w_msg').textContent = '', 2000); loadWho(); tick(); }
+async function saveDealer() {
+  for (const input of Object.values(dealerFields)) if (!input.reportValidity()) return;
+  const changes = {};
+  for (const key of dealerEdits) changes[key] = dealerFields[key].valueAsNumber;
+  if (dealerEdits.size) await api('/api/settings', 'POST', changes);
+  for (const [key, value] of Object.entries(changes)) {
+    if (dealerFields[key].valueAsNumber === value) dealerEdits.delete(key);
+  }
+  clearTimeout(dealerMsgTimer);
+  $('#w_msg').textContent = dealerEdits.size ? 'Còn thay đổi chưa lưu' : 'Đã lưu ✓';
+  dealerMsgTimer = setTimeout(() => $('#w_msg').textContent = '', 2000);
+  loadWho();
+  tick();
+}
 
 // ===== KHO GỐC =====
-let gOff = 0;
+let gOff = 0, gRequest = 0, gTimer;
 let gHcm = false; try { gHcm = localStorage.getItem('lcr_ghcm') === '1'; } catch {}
 $('#g_hcm').classList.toggle('on', gHcm);
 $('#g_hcm').onclick = () => { gHcm = !gHcm; $('#g_hcm').classList.toggle('on', gHcm); try { localStorage.setItem('lcr_ghcm', gHcm ? '1' : '0'); } catch {} loadRaw(true); };
-function gParams() { return new URLSearchParams({ q: $('#g_q').value, status: $('#g_st').value, dup: $('#g_dup').checked ? 1 : 0, own: $('#g_own').checked ? 1 : 0, skip: $('#g_skip').checked ? 1 : 0, dealer: $('#g_dealer').checked ? 1 : 0, region: gHcm ? 'HCM' : '', limit: 200, offset: gOff }); }
-async function loadRaw(reset) { if (reset) gOff = 0; const d = await api('/api/posts?' + gParams());
+function gParams(offset = 0) {
+  return new URLSearchParams({
+    q: $('#g_q').value, status: $('#g_st').value, dup: $('#g_dup').checked ? 1 : 0,
+    own: $('#g_own').checked ? 1 : 0, skip: $('#g_skip').checked ? 1 : 0,
+    dealer: $('#g_dealer').checked ? 1 : 0, region: gHcm ? 'HCM' : '', limit: 200, offset
+  });
+}
+async function loadRaw(reset) {
+  clearTimeout(gTimer);
+  const request = ++gRequest, offset = reset ? 0 : gOff;
+  const more = $('#g_more'), body = $('#g_body');
+  more.disabled = true;
+  let d;
+  try {
+    d = await api('/api/posts?' + gParams(offset), 'GET', null, true);
+  } catch (error) {
+    if (request !== gRequest || tab !== 'raw') return;
+    if (reset) {
+      gOff = 0;
+      body.replaceChildren();
+      $('#g_cnt').textContent = 'Chưa tải được Kho gốc';
+    }
+    more.style.display = '';
+    more.textContent = 'Thử lại';
+    flash(error.message, 6000, true);
+    return;
+  } finally {
+    if (request === gRequest) more.disabled = false;
+  }
+  if (request !== gRequest || tab !== 'raw') return;
+  gOff = offset + d.rows.length;
+  // Bài mới về đầu kho có thể đẩy dòng cuối trang trước sang trang này.
+  if (offset) {
+    const shown = new Set(Array.from(body.rows, row => row.dataset.id));
+    d.rows = d.rows.filter(row => !shown.has(row.id));
+  }
   $('#g_cnt').textContent = `${d.total} bài`;
   const h = d.rows.map(r => `<tr data-id="${esc(r.id)}" data-k="${esc(r.akey || '')}" data-n="${esc(r.author || '')}" data-dl="${r.dealer ? (r.dealerManual ? 'unset' : 'white') : 'set'}" data-link="${esc(r.link || '')}" data-su="${esc(r.link ? '' : searchUrl(r))}"><td class="mut">${new Date(r.capturedAt).toLocaleString('vi-VN')}</td><td>${badge(r)}</td><td class="num">${Math.round(r.confidence * 100)}%<div class="mut">${esc(r.source)}</div></td><td>${prodOf(r)}</td><td>${txt(r)}</td><td class="hide-sm">${who(r)}</td><td>${linkOf(r)}</td></tr>`).join('');
-  $('#g_body').innerHTML = reset ? h : $('#g_body').innerHTML + h; $('#g_more').style.display = gOff + 200 < d.total ? '' : 'none'; }
-$('#g_more').onclick = () => { gOff += 200; loadRaw(false); };
+  if (!offset) body.replaceChildren();
+  body.insertAdjacentHTML('beforeend', h);
+  more.textContent = 'Xem thêm 200 bài';
+  more.style.display = gOff < d.total ? '' : 'none';
+}
+$('#g_more').onclick = () => loadRaw(false);
 $('#g_body').addEventListener('click', e => { const row = e.target.closest('tr[data-id]'); if (!row) return; if (e.target.closest('a')) { rSelect(row); rOpened = true; } else if (!e.target.closest('button,input,.b')) rSelect(row); });
-let qT; $('#g_q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(() => loadRaw(true), 300); });
+$('#g_q').addEventListener('input', () => {
+  ++gRequest;
+  $('#g_more').disabled = true;
+  clearTimeout(gTimer);
+  gTimer = setTimeout(() => loadRaw(true), 300);
+});
 ['#g_dup', '#g_own', '#g_skip', '#g_dealer', '#g_st'].forEach(s => $(s).onchange = () => loadRaw(true));
-$('#g_imp').onchange = async e => { const f = e.target.files[0]; if (!f) return; const rows = JSON.parse(await f.text()); const r = await api('/api/import', 'POST', { rows }); alert('Đã nhập ' + r.n + ' bài (bài đã có thì bỏ qua)'); loadRaw(true); };
+$('#g_imp').onchange = async e => {
+  const input = e.target, file = input.files[0];
+  if (!file) return;
+  input.disabled = true;
+  try {
+    const data = JSON.parse(await file.text());
+    const rows = Array.isArray(data) ? data : data?.rows;
+    const result = await api('/api/import', 'POST', { rows }, true);
+    alert('Đã nhập ' + result.n + ' bài mới, bỏ qua ' + (rows.length - result.n) + ' bài đã có.');
+    await loadRaw(true);
+  } catch (error) {
+    alert(error instanceof SyntaxError ? 'Tệp JSON không hợp lệ. Kiểm tra bản sao lưu rồi thử lại.' : error.message);
+  } finally {
+    input.value = '';
+    input.disabled = false;
+  }
+};
 function exportCsv(w) { location.href = '/api/export.csv?' + (w === 'r' ? rParams() : gParams()); }
 
 // ===== AI: trạng thái từng bên + Thử key =====
@@ -2506,9 +2671,10 @@ function drawProv(ai, st) {
   }).join('');
 }
 $('#aiTest').onclick = ButtonUI.action(async () => {
-  $('#aiTest').disabled = true; $('#aiTestMsg').textContent = 'Đang thử từng bên (có thể mất 30–60 giây)…';
+  $('#aiTest').disabled = true;
   try {
-    await saveSet();
+    if (!await saveSet($('#aiTest'))) return;
+    $('#aiTestMsg').textContent = 'Đang thử từng bên (có thể mất 30–60 giây)…';
     const r = await api('/api/ai/test', 'POST');
     $('#aiTestMsg').innerHTML = r.map(x => `<div>${x.ok ? '✅' : x.skip ? '➖' : '❌'} <b>${esc(x.name)}</b>: ${esc(x.msg)}${x.ok ? ` (model <code>${esc(x.model)}</code>)` : ''}</div>`).join('');
     loadSet();
@@ -2517,11 +2683,30 @@ $('#aiTest').onclick = ButtonUI.action(async () => {
 
 // ===== CÀI ĐẶT =====
 const SET = ['driveBackupOn','driveBackupDir','ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'commentBg', 'commentAcc', 'commentPerHour', 'commentDays', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
+const settingEdits = new Set();
+let settingRequest = 0, settingTimer;
+for (const key of SET) {
+  const field = $('#s_' + key);
+  if (field.type === 'number') field.required = true;
+  field.addEventListener('input', () => {
+    settingEdits.add(key);
+    clearTimeout(settingTimer);
+    $('#setMsg').textContent = 'Có thay đổi chưa lưu';
+  });
+}
+function showSettings(s) {
+  for (const key of SET) {
+    if (settingEdits.has(key)) continue;
+    const value = s[key] ?? (key === 'driveBackupOn' ? false : '');
+    $('#s_' + key).value = Array.isArray(value) ? value.join(', ') : String(value);
+  }
+  $('#dupv').textContent = Math.round($('#s_dupThreshold').valueAsNumber * 100) + '%';
+}
 async function loadSet() {
+  const request = ++settingRequest;
   const s = await api('/api/settings');
-  SET.forEach(k => $('#s_' + k).value = Array.isArray(s[k]) ? s[k].join(', ') : String(s[k] ?? (k==='driveBackupOn'?'false':'')));
-  $('#dupv').textContent = Math.round(Number(s.dupThreshold || 0.6) * 100) + '%';
-  TX = await api('/api/dict'); TXM = await api('/api/taxonomy/meta'); $('#dict').value = JSON.stringify(TX, null, 1); drawTx();
+  if (request === settingRequest) showSettings(s);
+  await loadDict();
   const g = await api('/api/groups'); $('#gCnt').textContent = g.length + ' nhóm';
   $('#gBody').innerHTML = g.map(x => `<tr><td><input type="checkbox" data-g="${esc(x.id)}" ${x.active ? 'checked' : ''}></td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="mut">${x.lastScanned ? new Date(x.lastScanned).toLocaleString('vi-VN') : 'chưa'}</td><td class="num">${x.found}</td></tr>`).join('');
   $$('#gBody input').forEach(i => i.onchange = () => api('/api/groups/active', 'POST', { id: i.dataset.g, on: i.checked }));
@@ -2531,10 +2716,75 @@ async function loadSet() {
   $$('#gSug [data-sg]').forEach(b => b.onclick = ButtonUI.action(async () => { const name = prompt('Tên nhóm (để dễ nhận ra):', '') || ''; await api('/api/groups/import', 'POST', { text: (name ? name + '\n' : '') + b.dataset.sg }); loadSet(); }));
   loadAcc();
 }
-async function saveSet() { const o = {}; SET.forEach(k => { let v = $('#s_' + k).value; if (v === 'true' || v === 'false') v = v === 'true'; o[k] = v; });
-  await api('/api/settings', 'POST', o); $('#setMsg').textContent = 'Đã lưu ✓'; setTimeout(() => $('#setMsg').textContent = '', 2000); }
+async function saveSet(button) {
+  const section = button?.closest('.card') || $('#set');
+  const changes = {};
+  for (const key of settingEdits) {
+    const field = $('#s_' + key);
+    if (!section.contains(field)) continue;
+    if (!field.reportValidity()) return false;
+    changes[key] = field.tagName === 'SELECT' && ['true','false'].includes(field.value)
+      ? field.value === 'true' : field.value;
+  }
+  if (Object.keys(changes).length) {
+    let saved;
+    try {
+      saved = await api('/api/settings', 'POST', changes);
+    } catch (error) {
+      $('#setMsg').textContent = 'Chưa lưu được cài đặt';
+      return false;
+    }
+    ++settingRequest;
+    for (const [key, value] of Object.entries(changes)) {
+      if ($('#s_' + key).value === String(value)) settingEdits.delete(key);
+    }
+    showSettings(saved);
+  }
+  clearTimeout(settingTimer);
+  $('#setMsg').textContent = settingEdits.size ? 'Còn thay đổi chưa lưu' : 'Đã lưu ✓';
+  if (!settingEdits.size) settingTimer = setTimeout(() => $('#setMsg').textContent = '', 2000);
+  return true;
+}
 // ----- Cây sản phẩm -----
 let TX = null, TXM = { cats: [], counts: {} };
+let txVersion = 0, treeEdited = false, jsonEdited = false;
+function setJsonMode(on) {
+  jsonEdited = on;
+  $('#tx').inert = on;
+  $('#txAdd').disabled = $('#txSave').disabled = on;
+  $('#txReset').hidden = !on;
+}
+function showTree(tree) {
+  TX = tree;
+  treeEdited = false;
+  $('#dict').value = JSON.stringify(tree, null, 1);
+  $('#dict').disabled = $('#txJsonSave').disabled = false;
+  setJsonMode(false);
+  drawTx();
+}
+async function loadDict() {
+  if (treeEdited || jsonEdited) return;
+  const request = ++txVersion;
+  const [tree, meta] = await Promise.all([api('/api/dict'), api('/api/taxonomy/meta')]);
+  if (request !== txVersion) return;
+  TXM = meta;
+  showTree(tree);
+}
+function treeChanged() {
+  ++txVersion;
+  treeEdited = true;
+  $('#dict').value = JSON.stringify(TX, null, 1);
+  $('#dictMsg').textContent = 'Có thay đổi chưa lưu';
+}
+$('#dict').oninput = () => {
+  ++txVersion;
+  setJsonMode($('#dict').value !== JSON.stringify(TX, null, 1));
+  $('#dictMsg').textContent = jsonEdited ? 'Đang sửa JSON. Lưu JSON hoặc dùng lại cây đang sửa.' : treeEdited ? 'Có thay đổi chưa lưu' : '';
+};
+$('#txReset').onclick = () => {
+  $('#dict').value = JSON.stringify(TX, null, 1);
+  $('#dict').oninput();
+};
 const typeSel = (v, cls) => `<select class="${cls}"><option value="">— chưa rõ —</option>${TXM.cats.map(c => `<option ${c === v ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
 function drawTx() {
   if (!TX) return;
@@ -2561,7 +2811,7 @@ function drawTx() {
   }).join('') || '<p class="mut">Không có kết quả.</p>';
 }
 const splitList = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
-$('#tx').addEventListener('change', e => {
+$('#tx').addEventListener('input', e => {
   const d = e.target.closest('details[data-b]'); if (!d) return; const b = TX.brands[+d.dataset.b];
   if (e.target.classList.contains('b-name')) b.name = e.target.value.trim();
   else if (e.target.classList.contains('b-al')) b.aliases = splitList(e.target.value);
@@ -2573,24 +2823,57 @@ $('#tx').addEventListener('change', e => {
     else if (e.target.classList.contains('m-al')) m.aliases = splitList(e.target.value);
     else if (e.target.classList.contains('m-mv')) { const to = TX.brands[+e.target.value]; if (to && to !== b) { b.models.splice(+tr.dataset.m, 1); (to.models = to.models || []).push(m); drawTx(); } }
   }
-  $('#dictMsg').textContent = 'Có thay đổi chưa lưu';
+  treeChanged();
 });
 $('#tx').addEventListener('click', e => {
   const btn = e.target.closest('button[data-x]'); if (!btn) return; e.preventDefault();
   const d = btn.closest('details[data-b]'); const b = TX.brands[+d.dataset.b];
   if (btn.dataset.x === 'addm') { (b.models = b.models || []).push({ name: 'Model mới', type: '', aliases: [] }); drawTx(); document.querySelector(`details[data-b="${d.dataset.b}"]`).open = true; }
-  if (btn.dataset.x === 'delm') { const mi = +btn.closest('tr').dataset.m; if (confirm('Xoá model "' + b.models[mi].name + '" khỏi cây?')) { b.models.splice(mi, 1); drawTx(); } }
-  if (btn.dataset.x === 'delb') { if (confirm('Xoá hãng "' + b.name + '" và toàn bộ model của hãng khỏi cây?')) { TX.brands.splice(+d.dataset.b, 1); drawTx(); } }
-  $('#dictMsg').textContent = 'Có thay đổi chưa lưu';
+  if (btn.dataset.x === 'delm') {
+    const mi = +btn.closest('tr').dataset.m;
+    if (!confirm('Xoá model "' + b.models[mi].name + '" khỏi cây?')) return;
+    b.models.splice(mi, 1);
+    drawTx();
+  }
+  if (btn.dataset.x === 'delb') {
+    if (!confirm('Xoá hãng "' + b.name + '" và toàn bộ model của hãng khỏi cây?')) return;
+    TX.brands.splice(+d.dataset.b, 1);
+    drawTx();
+  }
+  treeChanged();
 });
 let txT; $('#tx_q').addEventListener('input', () => { clearTimeout(txT); txT = setTimeout(drawTx, 250); }); $('#tx_unk').onchange = drawTx;
-function txAddBrand() { const n = prompt('Tên hãng mới'); if (!n) return; TX.brands.unshift({ name: n.trim(), aliases: [n.trim().toLowerCase()], models: [] }); drawTx(); $('#dictMsg').textContent = 'Có thay đổi chưa lưu'; }
-async function saveDict() {
-  $('#dictMsg').textContent = 'Đang lưu và phân tích lại toàn bộ kho… (khoảng nửa phút)';
-  try { const r = await api('/api/dict', 'POST', TX); $('#dictMsg').textContent = `Đã lưu ✓ – phân tích lại ${r.updated} bài`; TX = await api('/api/dict'); TXM = await api('/api/taxonomy/meta'); $('#dict').value = JSON.stringify(TX, null, 1); drawTx(); }
-  catch (e) { $('#dictMsg').textContent = 'Chưa lưu: ' + e.message; }
+function txAddBrand() {
+  const name = prompt('Tên hãng mới')?.trim();
+  if (!name) return;
+  TX.brands.unshift({name, aliases:[name.toLowerCase()], models:[]});
+  drawTx();
+  treeChanged();
 }
-async function saveDictJson() { let o; try { o = JSON.parse($('#dict').value); } catch (e) { alert('Lỗi cú pháp JSON: ' + e.message); return; } TX = o; await saveDict(); }
+async function saveDict(tree = TX) {
+  const version = ++txVersion;
+  const message = $('#dictMsg');
+  message.textContent = 'Đang lưu và phân tích lại toàn bộ kho…';
+  let result;
+  try {
+    result = await api('/api/dict', 'POST', tree);
+  } catch (error) {
+    if (version === txVersion) message.textContent = 'Chưa lưu · ' + error.message;
+    return;
+  }
+  if (version !== txVersion) return;
+  const meta = await api('/api/taxonomy/meta', 'GET', null, true).catch(() => null);
+  if (version !== txVersion) return;
+  if (meta) TXM = meta;
+  showTree(tree);
+  message.textContent = 'Đã lưu ✓ · phân tích lại ' + result.updated + ' bài' + (meta ? '' : ' · Chưa tải lại số bài từng model');
+}
+async function saveDictJson() {
+  let tree;
+  try { tree = JSON.parse($('#dict').value); }
+  catch (error) { alert('Lỗi cú pháp JSON · ' + error.message); return; }
+  await saveDict(tree);
+}
 async function loadAcc() { const a = await api('/api/accuracy');
   $('#acc').innerHTML = a.labeled ? `Em đã sửa/duyệt <b>${a.labeled}</b> bài · luật đúng <b>${a.correct}</b> = <b>${a.pct}%</b>` +
     (a.wrong.length ? '<h3>Luật đang sai ở</h3>' + a.wrong.map(w => `<div>• <span class="b ${w.luat}">${NAMES[w.luat]}</span> → em: <span class="b ${w.em}">${NAMES[w.em]}</span> ${esc(w.text)}</div>`).join('') : '')

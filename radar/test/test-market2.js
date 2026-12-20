@@ -48,6 +48,50 @@ test('hãng chưa rõ đứng riêng cuối danh sách, không bị gộp vào "
   assert.ok(t.brands.length <= 13);
 });
 
+test('Cây Thị trường giữ hãng và model có người tìm mua khi gộp dòng ít bài bán', t => {
+  const sample = new DB(':memory:');
+  t.after(() => sample.db.close());
+  const insert = sample.db.prepare(`INSERT INTO posts
+    (id,author,akey,text,intent,own,status,brand,model,ptype,capturedAt,postedApprox)
+    VALUES(?,?,?,'Ngọn gậy pool',?,0,'',?,?,'Ngọn',?,?)`);
+  const rows = [
+    ['MUA', 'Mezz', 'EC9'], ['BAN', 'Mezz', 'ZZ2'], ['BAN', 'Peri', 'P20'],
+    ['MUA', 'Cuetec', 'SVB'], ['BAN', 'Joss', 'J1'], ['BAN', 'Joss', 'J1']
+  ];
+  for (const [i, row] of rows.entries()) insert.run('p'+i, 'Khách '+i, 'k'+i, ...row, now, now);
+  function checkTotals(parent) {
+    if (!parent.kids.length) return;
+    for (const key of ['MUA', 'BAN']) {
+      assert.equal(parent.kids.reduce((sum, child) => sum + child[key], 0), parent[key], parent.name);
+    }
+    parent.kids.forEach(checkTotals);
+  }
+  for (const min of [0, 1, 2, 10]) {
+    const result = sample.stats(7, '', '', min);
+    assert.deepEqual([result.MUA, result.BAN], [2, 4]);
+    checkTotals({ ...result, name:'Tổng', kids:result.tree });
+    const brands = result.tree.filter(row => !row.small).map(row => row.name);
+    assert.ok(brands.includes('Mezz') && brands.includes('Cuetec'));
+    assert.equal(brands.includes('Joss'), min <= 2);
+    assert.equal(brands.includes('Peri'), min <= 1);
+    assert.match(JSON.stringify(result.tree), /"name":"EC9"/);
+  }
+});
+
 test('trung vị bỏ số 0 và không bị kéo lệch', () => {
   assert.equal(median([0, 1, 2, 100]), 2); assert.equal(median([0, 0]), 0); assert.equal(median([1, 3]), 2);
+});
+
+test('Ngưỡng Dealer trống từ bản cũ không gắn nhãn hàng loạt, luật sai không ghi dở', () => {
+  post('MUA', { akey:'mot-bai', ago:1000 });
+  x.exec("UPDATE settings SET v='0' WHERE k='dealerMin'");
+  db._ds = null;
+  assert.equal(db.authorsOverview().dealer.some(a => a.akey === 'mot-bai'), false);
+  db.saveSettings({dealerMin:'2',dealerDays:'7'});
+  for (const bad of [0, 1, 2.5, '', null, 'lỗi', [3]]) {
+    assert.throws(() => db.saveSettings({dealerDays:9,dealerMin:bad}), {http:400});
+  }
+  assert.throws(() => db.saveSettings({dealerMin:6,dealerDays:false}), {http:400});
+  const s = db.getSettings();
+  assert.deepEqual([s.dealerMin, s.dealerDays], [2, 7]);
 });

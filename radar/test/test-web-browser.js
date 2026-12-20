@@ -196,6 +196,18 @@ async function check(url) {
     await btn('copyText').click();
     assert.match(await page.evaluate(()=>window.copied),/hóa đơn/);
     await snap('web-bill');
+    await input('hidePrice').check();
+    assert.equal(await web.locator('#wresult img, #wresult a, #wresult button').count(), 0);
+    await page.setViewportSize({width:390,height:844});
+    await input('template').selectOption('');
+    await web.locator('[data-form=invoice] button[type=submit]').click();
+    await btn('copyText').click();
+    assert.doesNotMatch(await page.evaluate(()=>window.copied), /\d\.\d{3}\.\d{3}/);
+    await input('buyer').fill('Khách thứ hai');
+    assert.equal(await web.locator('#wresult img, #wresult a, #wresult button').count(), 0);
+    await web.locator('[data-form=invoice] button[type=submit]').click();
+    await btn('copyImage').waitFor();
+    await page.setViewportSize({width:1366,height:900});
     await tab(4);
     await btn('deploy').click(); // Hủy hộp thoại. Không cho phép gọi CLI trong bài này.
     assert.equal((await view()).published,null);
