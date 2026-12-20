@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.29.0 – Chuyển ảnh về Kho để sửa lần ghi bán nhầm
+
+Vào **Kho hàng → Drive → Notion**, bật tự ghi bán rồi bật **Tự trả về Còn hàng**. Từ lúc bật, chuyển nguyên thư mục từ **Đã Bán** về **Kho**, giữ cùng loại và tên. Sau khoảng một phút, Radar kiểm tra lại và trả mã về **Còn hàng**. Radar chỉ gỡ ngày bán do chính Radar vừa ghi và còn khớp. Món có ảnh, đủ điều kiện hiển thị sẽ trở lại trong đợt Web tự cập nhật mỗi 10 phút khi Radar đang mở.
+
+Nếu đã có giá chốt, khách hoặc dùng chung ảnh, duyệt từng mã tại đây bằng **Trả về Kho** hoặc **Giữ đã bán**. Giá chốt và liên kết khách trên Notion được giữ lại. Với bản ghi bán riêng trên máy, duyệt sẽ lưu lại bản ghi cũ và bỏ lần bán khỏi doanh thu hiện tại. Nếu có đơn, bấm **Xem đơn** để kiểm tra rồi chọn **Hủy đơn** hoặc **Hoàn hàng** trong đơn.
+
 ## v5.28.0 – Showroom LC Cues và hộp thư trong Radar
 
 Khách có thể tìm theo tầm giá, xem ảnh chi tiết, so sánh và gửi yêu cầu. Tại **Quản trị web → Yêu cầu website**, chọn yêu cầu để đối chiếu kho và trả lời. Để nhận giữ chỗ và tra cứu trực tuyến, cấu hình máy chủ theo `docs/SHOWROOM-API.md`.

@@ -328,7 +328,61 @@ async function notionDriveSold(token, itemId, expectedSource, date, canWrite, re
   if (!confirmed.sold || confirmed.date !== (item.date || date)) {
     throw conflict('Đọc lại Notion chưa xác nhận được trạng thái và ngày bán.');
   }
-  return { date:confirmed.date, changed:true };
+  return { date:confirmed.date, changed:true, addedDate:!item.date };
+}
+
+// Lấy lại trang ngay trước khi trả kho. Chỉ so sánh giá chốt, không dùng giá niêm yết.
+async function notionDriveReturn(token, itemId, expectedSource, expected, canWrite, request = notionRequestPaced) {
+  const invalid = () => Object.assign(new Error('Cần kiểm tra lại nguồn Kho, giá chốt, khách và ngày bán.'), {status:409});
+  const changed = () => Object.assign(invalid(), {review:true});
+  function id(value) {
+    try { return notionId(value); } catch { throw invalid(); }
+  }
+  const source = id(expectedSource), item = id(itemId), path = '/v1/pages/' + item;
+  const schema = await request(token, '/v1/data_sources/' + source);
+  const fields = schema?.properties, type = fields?.[SALE_STATUS]?.type;
+  if (id(schema?.id) !== source || schema.archived || schema.in_trash ||
+      !['select','status'].includes(type) || !fields[SALE_STATUS][type]?.options?.some(o=>o.name==='Còn hàng') ||
+      fields[SALE_DATE]?.type !== 'date' || fields[SALE_PRICE]?.type !== 'number' ||
+      fields[SALE_RELATION]?.type !== 'relation' ||
+      id(fields[SALE_RELATION].relation?.data_source_id) !== id(expected.customerSource)) throw invalid();
+  // Khi mất quyền đọc nguồn khách, Notion có thể trả về một liên kết trống.
+  const customers = await request(token, '/v1/data_sources/' + id(expected.customerSource));
+  if (id(customers?.id) !== id(expected.customerSource) || customers.archived || customers.in_trash) throw invalid();
+
+  async function read() {
+    const page = await request(token, path);
+    if (!pageInNotionSource(page, source) || id(page.id) !== item) throw invalid();
+    const p = page.properties, status = p?.[SALE_STATUS], price = p?.[SALE_PRICE];
+    const relation = p?.[SALE_RELATION], day = p?.[SALE_DATE];
+    const current = status?.[type]?.name;
+    if (status?.type !== type || !['Đã bán','Còn hàng'].includes(current) ||
+        price?.type !== 'number' || !(price.number === null || Number.isFinite(price.number)) ||
+        relation?.type !== 'relation' || !Array.isArray(relation.relation) || typeof relation.has_more !== 'boolean' ||
+        day?.type !== 'date' || (day.date !== null && !day.date?.start) ||
+        (p.STT && p.STT.unique_id?.number !== expected.stt)) throw invalid();
+    const ids = relation.has_more ? [...(await readSaleRelations(token,path,relation,request)).keys()] :
+      relation.relation.map(ref=>id(ref.id));
+    if (price.number !== expected.price || JSON.stringify(ids.sort()) !== JSON.stringify(expected.customerIds) ||
+        (!expected.approved && (price.number !== null || ids.length))) throw changed();
+    return { current, date:day.date?.start || '', range:!!(day.date?.end || day.date?.time_zone), ...pagePrices(page) };
+  }
+  const before = await read();
+  if (before.current === 'Còn hàng') {
+    if (await canWrite() !== true) throw changed();
+    return before;
+  }
+  if (before.date !== expected.date || expected.status !== 'Đã bán') throw changed();
+  const properties = { [SALE_STATUS]:{ [type]:{ name:'Còn hàng' } } };
+  const clear = !!expected.autoDate && expected.autoDate === before.date && !before.range;
+  if (clear) properties[SALE_DATE] = {date:null};
+  const send = request === notionRequestPaced ? notionRequest : request;
+  if (request === notionRequestPaced) await waitForNotionSlot();
+  if (await canWrite() !== true) throw changed();
+  await send(token,path,'PATCH',{properties});
+  const after = await read();
+  if (after.current !== 'Còn hàng' || after.date !== (clear ? '' : before.date)) throw invalid();
+  return after;
 }
 
 async function fetchNotionCustomer(token, value, expectedSource, request = notionRequestPaced) {
@@ -527,4 +581,4 @@ async function notionTrashItem(token, itemId, expectedSource, request = notionRe
   if (!updated.in_trash && !updated.archived) throw new Error('Notion chưa xác nhận đã xoá');
   return {};
 }
-module.exports = { pagePrices, fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionDriveSold, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };
+module.exports = { pagePrices, fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionDriveSold, notionDriveReturn, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };

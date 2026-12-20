@@ -15,7 +15,7 @@ const { InventorySync } = require('../src/inventory-sync');
 const { DriveLink,scan } = require('../src/drive');
 const { DriveImport } = require('../src/drive-import');
 const { DriveSold } = require('../src/drive-sold');
-const { notionDriveSold } = require('../src/match');
+const { notionDriveSold, notionDriveReturn } = require('../src/match');
 const { inventoryRows } = require('../src/web/drive-scan');
 const { mockNotionSale, INVENTORY, ITEM, CSKH } = require('./notion-sale-fixture');
 const OTHER = 'b'.repeat(32), PREVIOUS = 'c'.repeat(32);
@@ -43,6 +43,7 @@ async function setup(t,{shared=false,historical=false,enabled=true}={}) {
     const page = mock.pages[id].properties;
     return {id,stt:index+11,name:['Bao mẫu','Bao dùng chung','Bao cũ'][index],
       status:page['Trạng Thái'].select.name,price:1100000,soldPrice:page['Giá Bán'].number,
+      customerIds:page['Khách Hàng.'].relation.map(ref=>ref.id),customerPending:!!page['Khách Hàng.'].has_more,
       saleDate:page['Ngày Bán'].date?.start || ''};
   });
   const io = {now:Date.parse('2026-12-20T16:59:40Z'),request:mock.request};
@@ -65,7 +66,8 @@ async function setup(t,{shared=false,historical=false,enabled=true}={}) {
     });
     sync.driveImport = new DriveImport(sync,{now});
     sync.driveImport.web.save({driveRoot:root});
-    const sold = sync.driveSold = new DriveSold(sync,{now,write:(...args)=>notionDriveSold(...args,io.request)});
+    const sold = sync.driveSold = new DriveSold(sync,{now,write:(...args)=>notionDriveSold(...args,io.request),
+      restore:(...args)=>notionDriveReturn(...args,io.request)});
     const check = new SaleCheck({db,inventory:sync,now});
     sync.afterDrive = ()=>check.scan();
     const web = async ()=>(await inventoryRows(db,sync.driveImport.web)).rows;
@@ -79,6 +81,306 @@ async function setup(t,{shared=false,historical=false,enabled=true}={}) {
   if (enabled) await active.sold.act({action:'enable',enabled:true});
   return {...active,move,undo,source,target,io,mock,writes,start};
 }
+
+async function sale(t,{shared=false,date}={}) {
+  const f = await setup(t,{shared});
+  const page = f.mock.pages[ITEM].properties;
+  if (date) page['Ngày Bán'].date = {start:date};
+  await f.sold.act({action:'enableReturn',enabled:true});
+  f.move();
+  await f.sync.backgroundDrive();
+  if (shared) await f.sold.act({...f.sold.view().rows[0],action:'approve',itemIds:[ITEM]});
+  f.io.now+=61000;
+  await f.sold.pushOne();
+  assert.equal(f.writes().length,1);
+  assert.equal(page['Trạng Thái'].select.name,'Đã bán');
+  return {...f,page};
+}
+
+const approve = row => ({...row,action:'approve',itemId:row.items[0].id,confirm:true});
+
+test('Trả kho sau mở lại: gỡ đúng ngày tự ghi, hiện ảnh và giá web, dọn nhắc, bán lại được',async t=>{
+  const f = await sale(t);
+  f.undo();
+  const {sync,sold,check,web,drive} = f.start();
+  await sync.refreshNotion();
+  assert.equal(sold.view().returnEnabled,true);
+  assert.equal(sold.view().rows[0].kind,'waiting');
+  await sold.pushOne();
+  assert.equal(f.writes().length,1);
+  assert.ok((await web())[0].sold);
+  f.io.now+=61000;
+  await Promise.all([sold.pushOne(),sold.pushOne()]);
+  assert.equal(f.writes().length,2);
+  assert.deepEqual(f.writes()[1].body.properties,{'Trạng Thái':{select:{name:'Còn hàng'}},'Ngày Bán':{date:null}});
+  assert.equal(check.list().items.length,0);
+  assert.equal(drive.dirSold(ITEM),false);
+  const [item] = await web();
+  assert.ok(!item.sold && item.displayPrice>0 && item.photos.length===1);
+  assert.equal(sync.driveImport.view().rows.length,0);
+  f.move();
+  await sync.backgroundDrive();
+  f.io.now+=61000;
+  await sold.pushOne();
+  assert.equal(f.writes().length,3);
+});
+
+test('Đổi ý trước hạn không ghi, kéo về ngay trong lúc Notion nhận lệnh bán vẫn trả đúng',async t=>{
+  const f = await setup(t);
+  await f.sold.act({action:'enableReturn',enabled:true});
+  f.move();
+  await f.sync.backgroundDrive();
+  f.undo();
+  await f.sync.backgroundDrive();
+  assert.equal(f.sold.view().rows.length,0);
+  f.move();
+  await f.sync.backgroundDrive();
+  f.io.now+=61000;
+  f.io.request = async (...args)=>{
+    const result=f.mock.request(...args);
+    if (args[2]==='PATCH') {
+      f.undo();
+      await f.sync.backgroundDrive();
+    }
+    return result;
+  };
+  await f.sold.pushOne();
+  f.io.request=f.mock.request;
+  await f.sync.refreshNotion();
+  assert.equal(f.sold.view().rows[0].kind,'waiting');
+  f.io.now+=61000;
+  await f.sold.pushOne();
+  assert.equal(f.writes().length,2);
+  assert.equal(f.mock.pages[ITEM].properties['Ngày Bán'].date,null);
+  assert.equal((await f.web())[0].sold,false);
+});
+
+test('Chuyển lần nữa trong lúc trả kho tạo lượt duyệt bán mới',async t=>{
+  const f = await sale(t);
+  f.undo();
+  await f.sync.refreshNotion();
+  f.io.now+=61000;
+  f.io.request=async (...args)=>{
+    const result=f.mock.request(...args);
+    if (args[2]==='PATCH') {
+      f.move();
+      await f.sync.backgroundDrive();
+    }
+    return result;
+  };
+  await f.sold.pushOne();
+  f.io.request=f.mock.request;
+  await f.sync.refreshNotion();
+  assert.equal(f.writes().length,2);
+  const [row]=f.sold.view().rows;
+  assert.equal(row.dir,dest);
+  assert.equal(row.kind,'review');
+});
+
+test('Trả kho giữ ngày tự nhập kể cả trùng hôm nay, ngày đã sửa và khoảng ngày',async t=>{
+  for (const type of ['existing','edited','range']) {
+    const f = await sale(t,{date:type==='existing'?'2026-12-20':''});
+    if (type==='edited') f.page['Ngày Bán'].date.start='2026-12-15';
+    if (type==='range') f.page['Ngày Bán'].date.end='2026-12-23';
+    const day = structuredClone(f.page['Ngày Bán'].date);
+    await f.sync.refreshNotion();
+    f.undo();
+    await f.sync.backgroundDrive();
+    f.io.now+=61000;
+    await f.sold.pushOne();
+    assert.deepEqual(f.writes()[1].body.properties,{'Trạng Thái':{select:{name:'Còn hàng'}}});
+    assert.deepEqual(f.page['Ngày Bán'].date,day);
+  }
+});
+
+test('Trả kho chỉ sau duyệt theo mã khi đã có giá chốt (kể cả 0) hoặc khách, giữ các dữ liệu đó',async t=>{
+  for (const price of [500000,0,null]) {
+    const f = await sale(t);
+    if (price===null) f.page['Khách Hàng.'].relation.push({id:OTHER});
+    else f.page['Giá Bán'].number=price;
+    f.undo();
+    await f.sync.refreshNotion();
+    const [row] = f.sold.view().rows;
+    assert.equal(row.kind,'review');
+    assert.match(row.reason,price===null ? /khách/ : /giá chốt/);
+    assert.equal(f.sold.summary().attention,1);
+    f.io.now+=61000;
+    await f.sold.pushOne();
+    assert.equal(f.writes().length,1);
+    assert.ok((await f.web())[0].sold);
+    await assert.rejects(f.sold.act({...approve(row),confirm:false}),{http:409});
+    await assert.rejects(f.sold.act({...approve(row),itemId:OTHER}),{http:409});
+    await f.sold.act(approve(row));
+    await assert.rejects(f.sold.act(approve(row)),{http:409});
+    await f.sold.pushOne();
+    assert.equal(f.page['Trạng Thái'].select.name,'Còn hàng');
+    assert.equal(f.page['Giá Bán'].number,price);
+    assert.deepEqual(f.page['Khách Hàng.'].relation,price===null ? [{id:OTHER}] : []);
+    assert.equal(f.sold.view().rows.length,0);
+  }
+});
+
+test('Chặn giá mới sau quét và sau duyệt, đối chiếu lại trước khi dùng quyết định cũ',async t=>{
+  const f = await sale(t);
+  f.undo();
+  await f.sync.backgroundDrive();
+  f.page['Giá Bán'].number=123;
+  f.io.now+=61000;
+  await f.sold.pushOne();
+  assert.equal(f.sold.view().rows[0].kind,'review');
+  await f.sync.refreshNotion();
+  const [row] = f.sold.view().rows;
+  f.page['Giá Bán'].number=456;
+  await assert.rejects(f.sold.act(approve(row)),{http:409});
+  await f.sold.act(approve(f.sold.view().rows[0]));
+  f.page['Khách Hàng.'].relation=[{id:OTHER}];
+  await f.sold.pushOne();
+  assert.equal(f.sold.view().rows[0].kind,'review');
+  assert.equal(f.writes().length,1);
+});
+
+test('Đơn chưa hủy chỉ mở chi tiết đơn, duyệt trực tiếp bị chặn, bỏ qua được ghi nhớ',async t=>{
+  const f = await sale(t);
+  const x = f.db.db;
+  x.prepare("INSERT INTO sales_lead(id,name,stage,itemId,createdAt,updatedAt) VALUES(1,'Mẫu','won',?,1,1)").run(ITEM);
+  x.prepare("INSERT INTO sales_order(id,leadId,itemId,itemName,amount,deposit,at) VALUES(7,1,?,'Mẫu',100,0,1)").run(ITEM);
+  f.undo();
+  await f.sync.refreshNotion();
+  const [row] = f.sold.view().rows;
+  assert.equal(row.orderId,7);
+  assert.equal(row.blocked,true);
+  await assert.rejects(f.sold.act(approve(row)),{http:409});
+  await f.sold.act({...row,action:'ignore'});
+  f.io.now+=61000;
+  const after = f.start();
+  await after.sync.refreshNotion();
+  await after.sold.pushOne();
+  assert.equal(after.sold.view().rows.length,0);
+  assert.ok((await after.web())[0].sold);
+  assert.equal(after.sync.sales.activeOrder(ITEM).id,7);
+  assert.equal(f.writes().length,1);
+});
+
+test('Bản ghi tại máy có khách và thu tiền cần duyệt, lưu lại giao dịch cũ, lấy lại giá đề xuất',async t=>{
+  const f = await sale(t);
+  const x = f.db.db;
+  x.prepare("INSERT INTO item_sold_local(itemId,soldAt,saleDate,price,customerName) VALUES(?,1,'2026-12-20',200,'Khách thử')").run(ITEM);
+  x.prepare("INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery,receivedAt) VALUES(?,'store','','tm',0,'new',1)").run('l:'+ITEM);
+  f.page['Giá bán đề xuất']={type:'number',number:300};
+  f.undo();
+  await f.sync.refreshNotion();
+  const [row] = f.sold.view().rows;
+  assert.match(row.reason,/thu tiền/);
+  assert.equal(row.local,true);
+  assert.equal(x.prepare('SELECT count(*) n FROM item_sold_local').get().n,1);
+  await f.sold.act(approve(row));
+  await f.sold.pushOne();
+  const record=JSON.parse(x.prepare('SELECT localSale FROM drive_return_log').get().localSale);
+  assert.equal(record.sale.customerName,'Khách thử');
+  assert.equal(record.payment.receivedAt,1);
+  assert.equal(x.prepare('SELECT price FROM items').get().price,300);
+  assert.match(x.prepare('SELECT ref FROM sales_payment').get().ref,/^r:/);
+  assert.equal(x.prepare('SELECT count(*) n FROM item_sold_local').get().n,0);
+  assert.equal((await f.web())[0].sold,false);
+});
+
+test('Trả một mã dùng chung ảnh sau duyệt, giữ mã đã bán trước và mã còn hàng',async t=>{
+  const f = await sale(t,{shared:true});
+  f.undo();
+  await f.sync.refreshNotion();
+  const rows=f.sold.view().rows;
+  assert.equal(rows.length,2);
+  assert.ok(rows.every(r=>r.kind==='review' && r.items.length===1));
+  const row=rows.find(r=>r.items[0].id===ITEM);
+  await f.sold.act(approve(row));
+  await f.sold.pushOne();
+  assert.equal(f.writes().length,2);
+  assert.equal(f.sold.view().rows[0].items[0].id,PREVIOUS);
+  const web = await f.web();
+  assert.deepEqual(web.filter(r=>r.sold).map(r=>r.id),[PREVIOUS]);
+  assert.ok(web.every(r=>r.photos.length));
+});
+
+test('Không tự trả kho cũ lúc bật, tắt, thay nguồn, có hai bản hoặc đổi ý trước khi ghi',async t=>{
+  for (const mode of ['off','scope','copy','moved','previous']) {
+    const f = await sale(t);
+    if (mode==='previous') await f.sold.act({action:'enableReturn',enabled:false});
+    if (mode==='copy') {
+      fs.mkdirSync(f.source);
+      fs.copyFileSync(path.join(f.target,'1.jpg'),path.join(f.source,'1.jpg'));
+    } else f.undo();
+    await f.sync.backgroundDrive();
+    if (mode==='off') await f.sold.act({action:'enableReturn',enabled:false});
+    if (mode==='previous') await f.sold.act({action:'enableReturn',enabled:true});
+    if (mode==='scope') f.db.saveSettings({notionSource:'d'.repeat(32)});
+    if (mode==='moved') f.move();
+    f.io.now+=61000;
+    await f.sold.pushOne();
+    assert.equal(f.writes().length,1,mode);
+    assert.equal(f.sold.view().rows.length,0,mode);
+  }
+});
+
+test('Mất thư mục gốc Đã Bán hoặc mất liên kết thì dừng ghi, tránh tạo mã trùng',async t=>{
+  for (const mode of ['missing','unlink']) {
+    const f = await sale(t);
+    f.undo();
+    if (mode==='missing') fs.renameSync(path.dirname(path.dirname(f.target)),path.join(f.drive.root(),'Đã Bán tạm'));
+    else f.drive.setLink(ITEM,'');
+    await f.sync.backgroundDrive();
+    f.io.now+=61000;
+    await f.sold.pushOne();
+    assert.equal(f.writes().length,1);
+    assert.equal(f.sold.view().rows[0].kind,'error');
+    assert.equal(f.sync.driveImport.view().rows.length,0);
+  }
+});
+
+test('Mất phản hồi trả kho và mở lại đối chiếu đúng một lần',async t=>{
+  for (const accepted of [true,false]) {
+    const f = await sale(t);
+    f.undo();
+    await f.sync.refreshNotion();
+    f.io.now+=61000;
+    f.io.request = (...args)=>{
+      if (args[2]!=='PATCH') return f.mock.request(...args);
+      if (accepted) f.mock.request(...args);
+      throw Error('timeout');
+    };
+    await f.sold.pushOne();
+    f.io.request=f.mock.request;
+    f.io.now+=120000;
+    const after=f.start();
+    await after.sync.refreshNotion();
+    await after.sold.pushOne();
+    assert.equal(f.writes().length,2);
+    assert.equal(after.sold.view().rows.length,0);
+    assert.equal((await after.web())[0].sold,false);
+  }
+});
+
+test('Từ chối tự trả khi mất quyền đọc khách, sai nguồn hoặc đổi liên kết sát lúc ghi',async t=>{
+  for (const mode of ['missing','denied','wrong','link','order','reverse']) {
+    const f = await sale(t);
+    f.undo();
+    await f.sync.refreshNotion();
+    f.io.now+=61000;
+    if (mode==='missing') delete f.page['Khách Hàng.'];
+    if (mode==='denied') f.mock.other.denied=true;
+    if (mode==='wrong') f.mock.pages[ITEM].parent.data_source_id=CSKH;
+    f.io.request=(...args)=>{
+      if (args[1]==='/v1/pages/'+ITEM && !args[2]) {
+        if (mode==='link') f.drive.setLink(ITEM,'');
+        if (mode==='reverse') f.move();
+        if (mode==='order') f.db.db.prepare("INSERT INTO item_sold_local(itemId,soldAt,saleDate) VALUES(?,1,'2026-12-20')").run(ITEM);
+      }
+      return f.mock.request(...args);
+    };
+    await f.sold.pushOne();
+    assert.equal(f.writes().length,1,mode);
+    assert.equal(f.page['Trạng Thái'].select.name,'Đã bán');
+  }
+});
 
 test('Kho → Đã Bán qua lượt quét, ghi ngày Việt Nam lúc phát hiện, nhắc giá và khách, ẩn giá web',async t=>{
   const {sync,sold,drive,move,io,writes,web,check,db} = await setup(t);
