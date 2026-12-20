@@ -24,11 +24,11 @@
 .pr-product{flex-wrap:nowrap;min-width:0}
 .pr-product img,.pr-blank{width:42px;height:48px;flex:none;object-fit:cover;border-radius:var(--r2);background:var(--card2)}
 .pr-product small{display:block;color:var(--mut)}
-.pr-name{background:none;border:0;padding:0;color:var(--ink);font:inherit;font-weight:650;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.pr-name{background:none;border:0;padding:0;color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}
 .pr-name:hover,.pr-name:focus-visible{color:var(--accHi);text-decoration:underline;text-underline-offset:3px}
 .pr-field{display:grid;gap:var(--s1);min-width:0}
 .pr-field span{display:none;font-size:var(--fs-sm);font-weight:550;color:var(--mut)}
-.pr-field input{width:100%;min-width:0;font-variant-numeric:tabular-nums;padding-inline:var(--s2)}
+.pr-field input{width:100%;min-width:0;font-variant-numeric:tabular-nums;font-weight:500;padding-inline:var(--s2)}
 .pr-field input[aria-invalid=true]{border-color:var(--ban)}
 .pr-msg{grid-column:1/-1;color:var(--mua);overflow-wrap:anywhere}
 .pr-actions{margin-top:var(--s2)}

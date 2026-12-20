@@ -32,7 +32,7 @@
 .hm-grid { display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,1fr); gap:18px }
 .hm-box { min-width:0; display:flex; flex-direction:column; padding:var(--hm-pad); background:var(--card); border:1px solid var(--line); border-radius:16px; container-type:inline-size }
 .hm-box:last-child:nth-child(odd) { grid-column:1/-1 }
-#homeRoot h2 { margin:0; font-size:19px; font-weight:680; line-height:1.3; letter-spacing:-.02em; color:var(--ink) }
+#homeRoot h2 { margin:0; font-size:19px; font-weight:640; line-height:1.35; letter-spacing:-.02em; color:var(--ink) }
 .hm-head,.hm-row,.hm-foot { justify-content:space-between; flex-wrap:wrap }
 .hm-head { margin-bottom:15px }
 #homeRoot button.hm-link { padding:0; gap:3px; min-height:26px; font-size:13px; color:var(--hm-accent); border:0; background:transparent }
@@ -40,7 +40,7 @@
 #hmStamp,.hm-caption,#homeRoot small,.hm-foot,.hm-chartTitle,.hm-empty,.hm-clear,.hm-account small,.hm-systems span,#hmDialog p { font-size:13px; color:var(--mut); line-height:1.5 }
 .hm-totals { display:flex; flex-wrap:wrap; justify-content:space-between; gap:14px; margin:3px 0 10px }
 .hm-totals>div { display:grid; gap:3px; color:var(--mut); font-size:13px }
-.hm-totals strong { color:var(--ink); font-size:clamp(20px,4.65cqi,31px); font-weight:670; letter-spacing:-.035em; line-height:1.35 }
+.hm-totals strong { color:var(--ink); font-size:clamp(20px,4.65cqi,31px); font-weight:640; letter-spacing:-.03em; line-height:1.35 }
 #homeRoot .hm-positive { color:var(--ok) }
 #homeRoot .hm-negative { color:var(--ban) }
 #homeRoot .hm-chartTitle { margin:20px 0 14px; padding-top:15px; border-top:1px solid var(--line) }
