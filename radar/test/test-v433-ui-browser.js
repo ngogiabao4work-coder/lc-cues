@@ -335,6 +335,53 @@ async function expectPage(page, path) {
   }
 }
 
+test('Kho gốc thử lại đúng trang, CSV lấy từ đầu bộ lọc và bỏ phản hồi tìm kiếm cũ',async t=>{
+  const page=await navigationPage(t);
+  const offsets=[];
+  const held=Promise.withResolvers();
+  await page.route(base+'/api/posts?**',async route=>{
+    const query=new URL(route.request().url()).searchParams;
+    const q=query.get('q'), offset=Number(query.get('offset'));
+    if(q==='truoc')await held.promise;
+    if(q==='mau') {
+      offsets.push(offset);
+      if(offsets.length===2)return route.fulfill({status:503,json:{error:'Thử lại trang này'}});
+    }
+    const total=q==='mau'?400:1;
+    const rows=Array.from({length:Math.min(200,total-offset)},(_,i)=>({
+      id:q+(offset+i),text:q,author:'Khách mẫu',intent:'MUA',capturedAt:Date.now(),confidence:1
+    }));
+    await route.fulfill({json:{total,rows}});
+  });
+  await page.route(base+'/api/export.csv?**',r=>r.fulfill({status:204}));
+  await page.goto(base+'/#raw');
+  await page.fill('#g_q','mau');
+  await page.waitForFunction(()=>document.querySelectorAll('#g_body tr').length===200);
+  const fail=page.waitForResponse(r=>r.status()===503);
+  await page.click('#g_more');
+  await fail;
+  await page.click('#g_more');
+  await page.locator('#g_body tr[data-id="mau399"]').waitFor();
+  assert.deepEqual(offsets,[0,200,200]);
+  assert.equal(await page.locator('#g_body tr').count(),400);
+  const csv=page.waitForRequest(base+'/api/export.csv?**');
+  await page.locator('#raw button').filter({hasText:'CSV'}).click();
+  const params=new URL((await csv).url()).searchParams;
+  assert.equal(params.get('q'),'mau');
+  assert.equal(Number(params.get('offset')),0);
+
+  const old=page.waitForRequest(r=>r.url().includes('q=truoc'));
+  await page.fill('#g_q','truoc');
+  await old;
+  await page.fill('#g_q','sau');
+  await page.locator('#g_body tr[data-id="sau0"]').waitFor();
+  const response=page.waitForResponse(r=>r.url().includes('q=truoc'));
+  held.resolve();
+  await (await response).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.locator('#g_body tr').getAttribute('data-id'),'sau0');
+});
+
 test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng tab con, không lặp trang', async t => {
   const page = await navigationPage(t);
   await page.addInitScript(() => {

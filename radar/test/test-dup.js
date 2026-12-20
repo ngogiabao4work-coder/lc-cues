@@ -8,12 +8,18 @@ let n = 0;
 const save = (o) => db.savePost({ id: 'g' + (++n) + '_' + n, groupId: 'g' + n, text: '', images: 1, capturedAt: Date.now() - 1000 * (100 - n), ...o }, S);
 const T1 = 'Mình lên đời dư ngọn JF24 nguyên nhám như mới. Tẩy chưa bo. Ren radial, giá 3m2 có thương lượng cho ae thiện chí, gdtt hcm';
 const checks = [];
-// Từ v5.11.0, hai tài khoản thật cùng tên và cùng caption vẫn có thể bán hai cây khác nhau.
+db.db.exec("INSERT INTO groups(id,name) VALUES ('g3','Nhóm thử')");
+// 1. Từ v5.11, người khác chép caption vẫn có bài riêng dù trùng tên hiển thị.
 save({ author: 'Hùng Phạm', authorId: '1001', text: T1 });
+const links = id => db.db.prepare('SELECT dupOf, copyOf FROM posts WHERE id=?').get(id);
 const copied = save({ author: 'Hùng Phạm', authorId: '2002', text: T1 });
-const relation = db.db.prepare("SELECT copyOf, dupOf FROM posts WHERE authorId = '2002'").get();
-checks.push(['khác tài khoản thật, trùng tên và caption → giữ riêng, ghi nguồn',
-  copied === 'new' && relation?.copyOf === 'g1_1' && relation.dupOf === null]);
+checks.push(['khác mã người đăng ở nhóm khác → bài riêng có nguồn caption',
+  copied === 'new' && links('g2_2').dupOf === null && links('g2_2').copyOf === 'g1_1']);
+save({ author: 'Người tiếp theo', authorId: '3004', text: '🔥🔥' });
+checks.push(['bài chỉ có ảnh và emoji không mang nguồn caption của lượt trước',
+  links('g3_3').dupOf === null && links('g3_3').copyOf === '']);
+checks.push(['cùng mã người đăng ở nhóm khác → trùng đúng bài gốc',
+  save({ author: 'Hùng Phạm', authorId: '1001', text: T1 }) === 'dup' && links('g4_4').dupOf === 'g1_1']);
 // 2. bài bị cắt "Xem thêm" (ngắn hơn) → trùng
 checks.push(['bài bị cắt "Xem thêm" → trùng', save({ author: 'Hùng Phạm', authorId: '1001', text: T1.slice(0, 80), cut: 1 }) === 'dup']);
 // 3. AI đổi tên sản phẩm bài gốc → bài đăng lại y hệt vẫn gộp

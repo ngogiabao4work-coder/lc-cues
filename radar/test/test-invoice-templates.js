@@ -36,6 +36,19 @@ test('chữ người dùng nhập được thoát HTML', () => {
   assert.ok(!html.includes('<script>') && !html.includes('<img src=x'));
 });
 
+test('Mẫu đơn giản tính phí giao và cọc như biên nhận, che giá cả trong tin nhắn', async () => {
+  const bill = { ...base, template:'', payMode:'coc', deposit:'500000', ship:'30000' };
+  const simple = await invoice(row, bill, cfg);
+  const standard = await invoice(row, {...bill, template:'bien-nhan'}, cfg, {render:async () => Buffer.from('png')});
+  assert.match(simple.message, /Đã cọc 500\.000 đ, còn lại 2\.030\.000 đ thu COD/);
+  assert.deepEqual(simple.pay, standard.pay);
+  assert.equal(simple.message, standard.message);
+  const hidden = await invoice(row, {...bill, hidePrice:true}, cfg);
+  assert.match(hidden.message, /Đã cọc · còn thu COD/);
+  assert.doesNotMatch(hidden.message, /2\.500\.000|500\.000|2\.030\.000/);
+  assert.equal(hidden.sale.price, 2500000);
+});
+
 test('Chrome lỗi → dùng mẫu đơn giản và báo lại', async () => {
   const r = await invoice(row, { ...base, template: 'chuan' }, cfg, { render: async () => { throw Error('không có Chrome'); } });
   assert.match(r.note, /mẫu đơn giản/); assert.match(r.image, /^data:image\/png;base64,/);

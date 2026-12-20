@@ -78,8 +78,9 @@ function privateNetwork(ip){
   return isIPv4(ip)&&/^(?:192\.168\.|10\.|172\.(?:1[6-9]|2\d|3[0-1])\.)/.test(ip);
 }
 
-export function createPocket({file,catalog,host='127.0.0.1',port=0,lanAddress='',demo=false,sync,lab,imageDir}) {
+export function createPocket({file,catalog,host='127.0.0.1',port=0,lanAddress='',demo=false,sync,lab,imageDir,book}) {
   const isWifi=host!=='127.0.0.1';
+  if(book && (isWifi || demo || lab || sync))throw Error('Sổ Pocket chỉ dùng trên máy tính.');
   if((sync||lab)&&(isWifi||!demo||file!==':memory:'))throw Error('Chỉ bật đồng bộ thử tại máy tính.');
   if(isWifi && (demo!==true||file!==':memory:'||host!=='0.0.0.0'||!privateNetwork(lanAddress)))
     throw Error('Chế độ Wi-Fi chỉ dùng cho bản thử trên mạng nội bộ.');
@@ -174,7 +175,7 @@ export function createPocket({file,catalog,host='127.0.0.1',port=0,lanAddress=''
         return send(res,{ok:true});
       }
       if(path==='/api/context'&&get)return send(res,{owner,demo,asOf:catalog.asOf,local:isLocal,wifi:isWifi,day:today(),
-        sync:!!sync,web:!!lab,cached:!!sync&&!sync.status().fresh});
+        sync:!!sync,web:!!lab,book:!!book&&owner,cached:!!sync&&!sync.status().fresh});
       if(path==='/api/profile'&&post){
         limit('share:'+ip,75);
         const {access}=await readJSON(req,512);
@@ -205,6 +206,22 @@ export function createPocket({file,catalog,host='127.0.0.1',port=0,lanAddress=''
         } finally {busy--;}
       }
       requireOwner();
+      if(book && post && path.startsWith('/api/book/')){
+        const body=await ownerBody(512);
+        if(path==='/api/book/preview'){
+          const order=book.orders.inspect(body.id);
+          if(order.cancelled)return send(res,book.orders.refresh(body.id));
+          return send(res,order.preview);
+        }
+        if(path==='/api/book/save')return send(res,book.orders.refresh(body.id,body.stamp));
+        if(path==='/api/book/check')return send(res,book.orders.check(body.recordId)||{});
+        if(path==='/api/book/refresh'||path==='/api/book/backup'){
+          limit('book:'+ip,6);
+          const result=await (path.endsWith('backup')?book.backup():book.refresh());
+          requireOwner();
+          return send(res,result);
+        }
+      }
       if(sync&&lab&&path==='/api/order-demo'){
         const input=post?await ownerBody(512):null;
         checkVersion(sync,post?input?.catalogRevision:catalog.revision);
@@ -267,7 +284,7 @@ export function createPocket({file,catalog,host='127.0.0.1',port=0,lanAddress=''
       if(path==='/api/record'&&post){
         const data=await ownerBody(8000);
         checkVersion(sync,data.catalogRevision);
-        if(lab&&/^radar-/i.test(data.reference))fail('Dùng mã riêng cho hóa đơn nhập tay.');
+        if((lab||book)&&/^radar-/i.test(data.reference))fail('Dùng mã riêng cho hóa đơn nhập tay.');
         return send(res,db.issue(data));
       }
       const lead=path.match(/^\/api\/lead\/(\d+)(?:\/(quote|photo\/[0-3]))?$/);

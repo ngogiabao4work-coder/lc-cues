@@ -1,5 +1,18 @@
 # LC Radar – Hướng dẫn
 
+## v5.30.0 – Kiểm tra món, cọc và thao tác trên nhiều cửa sổ
+
+- Khi sửa hóa đơn, xuất lại ảnh để gửi đúng số tiền. Radar kiểm tra cọc và khách trước khi ghi bán, tính lại doanh thu sau khi hủy rồi bán lại. Tra mã ký gửi ngay trong Giá và Hiệu quả.
+- Đặt số lượt up mỗi ngày bằng 0 để dừng cả lịch cũ. Có thể dừng tài khoản đang chờ quét. Khi thay đổi cài đặt, Radar giữ phần đang gõ và chỉ lưu các ô vừa sửa.
+- Kho gốc xuất đầy đủ bộ lọc và kiểm tra tệp nhập. Radar bảo vệ bản sao lưu, giữ cây sản phẩm khi lưu lỗi và lùi việc nền khi em đang thao tác.
+
+### Sổ Pocket và chia sẻ ảnh
+
+- Vào **Bán hàng → Sổ Pocket → Kho cơ** để cập nhật kho trước khi bán và sao lưu sổ kèm ảnh. Sổ dùng chung dữ liệu với `pocket/Luu-tren-may.cmd` dưới `data/pocket-standalone`. **LC Pocket** vẫn là khu thử với dữ liệu tạm.
+- Tại **Sổ Pocket → Hồ sơ**, nhập số đơn đã xác nhận trên Radar, đối chiếu rồi lưu. Cần từng tải cây có khóa đối chiếu trước khi cây rời kho. Mở lại hồ sơ trong Sổ Pocket để lấy số COD mới. Nếu Radar đã hủy đơn, lần kiểm tra sẽ đóng hồ sơ và khóa QR. QR sổ chỉ mở tại máy đang chạy.
+- Muốn thử iPhone cùng mạng riêng, chạy `pocket/Thu-WiFi.cmd`, xác nhận Y rồi vào **Kết nối iPhone**. Chỉ dùng dữ liệu mẫu. Chạy `pocket/Cap-nhat-kho.cmd` để tạo `data/pocket-standalone/Chon-co-LC.html` dùng ngoại tuyến.
+- Trên trang sản phẩm, mở **Chia sẻ** để chọn ảnh, chép ảnh và link hoặc chuyển cả hai qua ứng dụng hỗ trợ.
+
 ## v5.29.0 – Chuyển ảnh về Kho để sửa lần ghi bán nhầm
 
 Vào **Kho hàng → Drive → Notion**, bật tự ghi bán rồi bật **Tự trả về Còn hàng**. Từ lúc bật, chuyển nguyên thư mục từ **Đã Bán** về **Kho**, giữ cùng loại và tên. Sau khoảng một phút, Radar kiểm tra lại và trả mã về **Còn hàng**. Radar chỉ gỡ ngày bán do chính Radar vừa ghi và còn khớp. Món có ảnh, đủ điều kiện hiển thị sẽ trở lại trong đợt Web tự cập nhật mỗi 10 phút khi Radar đang mở.

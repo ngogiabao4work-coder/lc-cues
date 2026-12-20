@@ -10,6 +10,7 @@ const { PostStore } = require('../src/poster');
 const { DriveLink } = require('../src/drive');
 const { InventorySync } = require('../src/inventory-sync');
 const { ItemRemover } = require('../src/item-remove');
+const { SalesStore } = require('../src/sales');
 const M = require('../src/match');
 const { mockNotionSale, INVENTORY, CSKH, RELATION, CLOSED, ITEM } = require('./notion-sale-fixture');
 const otherId = 'a'.repeat(31)+'2', oldId = 'd'.repeat(32), date = '2026-12-09';
@@ -207,6 +208,32 @@ test('Drive lỗi vẫn ghi đúng Notion, thử lại Drive không gọi Notion
   assert.deepEqual(retry.steps.map(s=>s.key),['drive']);
   assert.equal(f.mock.calls.length,calls);
   assert.ok(fs.existsSync(path.join(f.root,'Đã Bán','Ngọn','Revo 12.4','1.jpg')));
+});
+
+test('Chờ lên bài từ chối bán riêng và xóa món vừa có cọc hoặc đơn cũ', async t=>{
+  const f=fixture(t);
+  const sales=new SalesStore(f.db,f.drive);
+  f.rm.sales=sales;
+  let trashed=0;
+  f.rm.trash=async()=>{trashed++;return {already:false};};
+  const remove={itemId:ITEM,reason:'nham',confirm:true,notion:true,drive:true};
+  await f.rm.preview(ITEM);
+  const calls=f.mock.calls.length;
+  f.db.db.prepare(`INSERT INTO sales_lead (id,name,stage,itemId,quote,deposit,createdAt,updatedAt)
+    VALUES (1,'Khách thử','deposit',?,4200000,500000,1,1)`).run(ITEM);
+  await assert.rejects(f.rm.remove(f.sales),{http:409,message:/giữ cọc/});
+  await assert.rejects(f.rm.remove(remove),{http:409,message:/giữ cọc/});
+  assert.equal(sales.hold(ITEM).id,1);
+  assert.equal(f.db.db.prepare('SELECT COUNT(*) n FROM item_sold_local').get().n,0);
+  const order=sales.close(1,1,4200000);
+  await assert.rejects(f.rm.remove(remove),{http:409,message:/ghi bán|chốt/});
+  await assert.rejects(f.rm.remove({...remove,only:['notion','drive']}),{http:409});
+  assert.equal(sales.activeOrder(ITEM).id,order.id);
+  assert.equal(stock(f).status,'Còn hàng');
+  assert.ok(f.st.jobs().some(j=>j.id===f.job && !j.archivedAt));
+  assert.equal(trashed,0);
+  assert.equal(f.mock.calls.length,calls);
+  assert.ok(fs.existsSync(f.source));
 });
 
 test('bước khóa tồn lỗi thì dừng Notion và Drive dù kho đang có trạng thái Đã bán', async t=>{

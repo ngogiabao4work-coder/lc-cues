@@ -257,6 +257,26 @@ class SalesStore {
     return matches[0] || null;
   }
 
+  // Dùng cùng điều kiện ngay trước khi ghi CSKH và trong giao dịch chốt đơn.
+  newSaleTerms(input, facebookUrl) {
+    const { itemId, price } = input;
+    const profile = facebookUrl ? new URL(facebookUrl) : null;
+    const personId = profile ? profile.searchParams.get('id') || profile.pathname.slice(1) : '';
+    const lead = this.saleLead(input, personId);
+    if (input.leadId) {
+      this.verifyRevision(lead, input.revision);
+      if (lead.itemId !== itemId) throw invalid('Món trong hồ sơ vừa thay đổi, mở lại form ghi bán.', 409);
+      if (['lost','won'].includes(lead.stage)) throw invalid('Hồ sơ đã đóng. Mở lại hồ sơ trước khi chốt.', 409);
+    }
+    if (facebookUrl && lead && leadFacebook(lead.personId) && leadFacebook(lead.personId) !== facebookUrl) {
+      throw invalid('Link Facebook khác tài khoản đang gắn với hồ sơ. Kiểm tra lại người mua.', 409);
+    }
+    const data = finance.terms(input,price,lead?.deposit);
+    const issue = this.stockIssue(itemId, lead?.id);
+    if (issue) throw invalid(issue, 409);
+    return { lead, data };
+  }
+
   recordSale(input, scope = '', photo = {}) {
     const buyer = clean(input.buyer, 160), price = priceVnd(input.price);
     const useFacebook = (input.channel ?? 'facebook') === 'facebook';
@@ -270,8 +290,6 @@ class SalesStore {
     if (input.confirm !== true) throw invalid('Xác nhận ghi bán');
     const itemId = clean(input.itemId, 180);
     if (!itemId) throw invalid('Chọn món trước khi ghi bán');
-    const profile = useFacebook ? new URL(customer.url) : null;
-    const personId = profile ? profile.searchParams.get('id') || profile.pathname.slice(1) : '';
 
     return this.transaction(() => {
       const previous = this.x.prepare('SELECT * FROM sales_order WHERE recordKey=?').get(key) ||
@@ -292,19 +310,8 @@ class SalesStore {
         throw invalid('Món đã có giao dịch bán. Mở đơn đã ghi để xem kết quả.', 409);
       }
 
-      const lead = this.saleLead({ ...input, itemId }, personId);
-      if (input.leadId) {
-        this.verifyRevision(lead, input.revision);
-        if (lead.itemId !== itemId) throw invalid('Món trong hồ sơ vừa thay đổi, mở lại form ghi bán.', 409);
-        if (['lost','won'].includes(lead.stage)) throw invalid('Hồ sơ đã đóng. Mở lại hồ sơ trước khi chốt.', 409);
-      }
-      if (useFacebook && lead && leadFacebook(lead.personId) && leadFacebook(lead.personId) !== customer.url) {
-        throw invalid('Link Facebook khác tài khoản đang gắn với hồ sơ. Kiểm tra lại người mua.', 409);
-      }
-      const data = finance.terms(input,price,lead?.deposit);
+      const { lead, data } = this.newSaleTerms({ ...input, itemId, price }, customer.url);
       const { deposit, channel } = data;
-      const issue = this.stockIssue(itemId, lead?.id);
-      if (issue) throw invalid(issue, 409);
 
       const x = this.x, now = Date.now();
       const item = x.prepare('SELECT name,price,cost FROM items WHERE id=?').get(itemId);

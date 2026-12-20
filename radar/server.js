@@ -10,7 +10,38 @@ const { Viewer } = require('./src/viewer');
 const { startAIWorker, testProviders } = require('./src/ai');
 
 const PORT = Number(process.env.PORT || 5177);
-const pocket = require('./src/pocket').createPocketLauncher({dataDir:DATA_DIR,port:PORT});
+const server = http.createServer();
+server.on('error', async e => {
+  if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
+  if (await require('./scripts/mo-neu-dang-chay').running()) {
+    console.log('LC Radar đang chạy. Mở lại giao diện hiện tại.');
+    openRadar();
+    process.exit(0);
+  }
+  console.error('Cổng ' + PORT + ' đang bận. Không đóng ứng dụng đang chạy.');
+  process.exit(1);
+});
+
+function openRadar() {
+  if (!process.env.LCR_NO_OPEN && !process.env.LCR_HEADLESS && process.platform === 'win32') {
+    require('child_process').exec('start "" http://localhost:' + PORT);
+  }
+}
+
+// Chạy từ biểu tượng hoặc dòng lệnh phải giữ được cổng trước khi mở và nâng cấp DB.
+// Khi được require, các công cụ thử cần db và scanner ngay trong cùng lượt gọi.
+if (require.main === module) {
+  server.once('listening', () => initializeRadar().start());
+} else {
+  const { db, scanner, start } = initializeRadar();
+  module.exports = { server, db, scanner };
+  server.once('listening', start);
+}
+server.listen(PORT, '127.0.0.1');
+
+function initializeRadar() {
+const { createPocketLauncher } = require('./src/pocket');
+const pocket = createPocketLauncher({dataDir:DATA_DIR,port:PORT});
 const db = new DB(process.env.LCR_DB || undefined);
 const scanner = new ScannerPool(db);
 const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
@@ -65,6 +96,7 @@ const { InventorySync } = require('./src/inventory-sync');
 const { SaleCheck } = require('./src/sale-check');
 const { notionId } = require('./src/match');
 const sales = new SalesStore(db, drive);
+const book = createPocketLauncher({dataDir:DATA_DIR, book:true, readOrder:id=>sales.orderSync(id)});
 const { calendarDays } = require('./src/calendar-days');
 const { stateReader } = require('./src/post-state');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
@@ -206,7 +238,7 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
-  try { await pocket.close(); } catch { }
+  await Promise.allSettled([pocket.close(), book.close()]);
   try { await needs.close(); } catch { }
   try { await marketReader.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
@@ -317,7 +349,7 @@ const dashboard = require('./src/dashboard').createDashboard({db, poster, invent
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const inbox = require('./src/showroom-inbox').createInbox(process.env, path.join(DATA_DIR, 'web-dist'));
 const routes = {
-  'POST /api/pocket/open': () => pocket.open(),
+  'POST /api/pocket/open': body => body?.book === true ? book.open() : pocket.open(),
   'GET /api/needs/summary': () => needs.run('summary'),
   'GET /api/needs/counts': () => needs.run('counts'),
   'POST /api/needs': body => needs.run(body.action,body),
@@ -786,7 +818,13 @@ const routes = {
   'POST /api/browser/close': async b => { await scanner.closeBrowser(b && b.acc); return { ok: true }; },
   'POST /api/scan/start': async body => { if (body && body.settings) saveSettings(body.settings); scanner.start(body && body.acc); return { ok: true }; },
   'POST /api/scan/stop': b => { scanner.stop(b && b.acc); return { ok: true }; },
-  'POST /api/accounts': body => { db.saveSettings({ accounts: cleanAccounts(body && body.accounts) }); scanner.sync(); return { ok: true, accounts: cleanAccounts(db.getSettings().accounts) }; },
+  'POST /api/accounts': body => {
+    if (Array.isArray(body?.accounts)) {
+      db.saveSettings({ accounts: cleanAccounts(body.accounts) });
+      return { ok:true, accounts:scanner.sync() };
+    }
+    return { ok:true, accounts:scanner.saveAccount(body || {}) };
+  },
   'POST /api/debug/snapshot': b => scanner.snapshot(b && b.acc),
   'POST /api/alert/clear': b => { scanner.clearAlert(b && b.acc); return { ok: true }; },
   'GET /api/posts': (_, u) => db.query(filterFrom(u)),
@@ -822,15 +860,10 @@ const routes = {
     db.saveSettings({ scanPreset: v }); db.log('info', 'Chế độ quét: ' + ({ '': 'Tuỳ chỉnh', cham: 'Chấm điểm', san: 'Săn khách' }[v]) + ' (áp dụng từ vòng quét sau)'); return { ok: true, preset: v }; },
   'GET /api/dict': () => db.getDict(),
   'POST /api/dict': body => {
-    if (!body || !Array.isArray(body.brands) || !Array.isArray(body.types)) throw new Error('Thiếu "brands" hoặc "types"');
-    for (const b of body.brands) {
-      if (!b.name) throw new Error('Có hãng chưa đặt tên');
-      for (const m of b.models || []) { if (!m.name) throw new Error('Hãng ' + b.name + ' có model chưa đặt tên'); if (m.type && !C.CATS.includes(m.type)) throw new Error('Loại không hợp lệ: ' + m.type); }
-    }
-    db.saveDict(body);
+    const updated = db.saveDict(body, {reclassify:true});
     revisions.marketVer = ++revisions.seq;
     revisions.stats.clear();
-    return { ok: true, updated: db.reclassifyAll() };
+    return { ok: true, updated };
   },
   'GET /api/groups': () => db.listGroups(),
   'GET /api/accscores': (_, u) => scanner.scores(Number(u.searchParams.get('days')) || 3),
@@ -859,8 +892,19 @@ const routes = {
   'GET /api/comments': (_, u) => db.commentQuery({ includeDealer:u.searchParams.get('dealer')==='1', sort:u.searchParams.get('sort')||'prio', kind: u.searchParams.get('kind') || '', days: Number(u.searchParams.get('days') || 3), region: u.searchParams.get('region') || '', status: u.searchParams.get('status') || 'new', q: u.searchParams.get('q') || '', limit: 5000 }),
   'GET /api/comments/stats': () => db.commentStats(),
   'POST /api/comments/status': b => { db.setCommentStatus(b.ids || b.id, b.status, b.note); _cntT = 0; return { ok: true }; },
-  'POST /api/comments/post-status': b => { _cntT = 0; const pid = String(b.postId || ''); const undo = db.undoInfo(pid); return { ok: true, undo, n: db.postDone(pid, b.status === undefined ? 'xoa' : b.status) }; },
-  'POST /api/comments/post-undo': b => { _cntT = 0; return { ok: true, n: db.undoPost(b.undo || {}) }; },   // v3.8: hoàn tác "Bỏ cả bài"
+  'POST /api/comments/post-status': b => {
+    const result = db.postDone(String(b.postId || ''), b.status === undefined ? 'xoa' : b.status, { withUndo:true });
+    _cntT = 0;
+    return { ok:true, ...result };
+  },
+  'POST /api/comments/post-undo': b => {
+    if (!Number.isSafeInteger(b.undo?.at) || typeof b.undo.applied !== 'string') {
+      throw Object.assign(Error('Thiếu mốc hoàn tác. Hãy tải lại danh sách bình luận.'), { http:409 });
+    }
+    const n = db.undoPost(b.undo);
+    _cntT = 0;
+    return { ok:true, n };
+  },
   'POST /api/comments/tho': b => { _cntT=0; return db.setCommentTho(b.akey,b.name||''); },
   'POST /api/comments/tho-undo': b => { _cntT=0; return db.undoCommentDealer(b.undo); },
   'POST /api/viewer': async () => viewer.prepare(),
@@ -883,11 +927,11 @@ const routes = {
   'GET /api/groups/history': (_, u) => db.scoreHistory(u.searchParams.get('id') || ''),
   'POST /api/groups/score-now': () => db.scoreSnapshot('em bấm chấm ngay'),
   'POST /api/groups/remove': b => { db.removeGroups(b.ids || [], b.reason || 'Em loại'); return { ok: true }; },
-  'POST /api/groups/remove-below': b => { const min = Number(b.min) || 0; const ids = db.groupScores().filter(g => g.enough && !g.removed && g.score < min).map(g => g.id); if (ids.length) db.removeGroups(ids, `Điểm dưới ${min}`); return { ok: true, n: ids.length }; },
+  'POST /api/groups/remove-below': b => ({ ok:true, n:db.removeGroupsBelow(b.min, b.ids) }),
   'POST /api/groups/restore': b => { db.restoreGroup(b.id); return { ok: true }; },
   'GET /api/accuracy': () => db.accuracy(),
   'POST /api/reclassify': () => ({ ok: true, updated: db.reclassifyAll() }),
-  'POST /api/import': body => ({ ok: true, n: db.importRows(Array.isArray(body) ? body : body.rows || []) })
+  'POST /api/import': body => ({ ok: true, n: db.importRows(Array.isArray(body) ? body : body?.rows) })
 };
 function saveSettings(b) {
   const s = { ...b };
@@ -903,11 +947,26 @@ function saveSettings(b) {
   if ('notionDb' in s) s.notionDb = String(s.notionDb || '').trim() ? notionId(s.notionDb) : '';
   if ('notionSource' in s) s.notionSource = String(s.notionSource || '').trim() ? notionId(s.notionSource) : '';
   for (const k of ['notionSyncedKey', 'notionSyncedSource', 'notionSyncAt', 'notionIncomplete', 'notionCustomerSource', 'notionCustomerDb', 'saleCheckBaselineAt']) delete s[k];
-  for (const k of ['speed', 'maxPostsPerSource', 'maxMinutesPerSource', 'groupsPerRound', 'restMinMinutes', 'restMaxMinutes', 'repeatEveryMinutes', 'daysBack', 'dupThreshold', 'aiMinConfidence', 'aiDelaySeconds', 'dealerMin', 'dealerDays', 'reviewBelow', 'homeMinutes', 'mktMinBan', 'commentPerHour', 'commentDays', 'commentBatch', 'cleanDays', 'junkDays', 'matchDays'])
+  const bounds = {
+    matchDays: [1, 30], commentPerHour: [1, 60], commentDays: [1, 14], junkDays: [1, 30],
+    cleanDays: [0], browserRefreshMinutes: [0], aiDelaySeconds: [0], aiMinConfidence: [0, 1],
+    dupThreshold: [0.1, 1]
+  };
+  for (const [key, [min, max = Number.MAX_SAFE_INTEGER]] of Object.entries(bounds)) {
+    if (!(key in s)) continue;
+    const raw = s[key];
+    const n = typeof raw === 'string' && raw.trim() ? Number(raw) : raw;
+    const decimal = key === 'aiMinConfidence' || key === 'dupThreshold';
+    if (!Number.isFinite(n) || n < min || n > max || (!decimal && !Number.isInteger(n)))
+      throw Object.assign(Error('Giá trị cài đặt không hợp lệ (' + key + ').'), {http:400});
+    s[key] = n;
+  }
+  for (const k of ['speed', 'maxPostsPerSource', 'maxMinutesPerSource', 'groupsPerRound', 'restMinMinutes', 'restMaxMinutes', 'repeatEveryMinutes', 'daysBack', 'reviewBelow', 'homeMinutes', 'mktMinBan', 'commentBatch'])
     if (k in s) s[k] = Math.max(0, Number(s[k]) || 0);
   if ('speed' in s) s.speed = Math.min(5, Math.max(1, Math.round(s.speed)));
-  if ('dupThreshold' in s) s.dupThreshold = Math.min(1, Math.max(0.1, s.dupThreshold));
   if (typeof s.ownAuthors === 'string') s.ownAuthors = s.ownAuthors.split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+  if ('ownAuthors' in s && !Array.isArray(s.ownAuthors))
+    throw Object.assign(Error('Tên tài khoản cần nhập dạng danh sách.'), {http:400});
   db.saveSettings(s);
   if ((s.driveBackupOn ?? old.driveBackupOn) && (!old.driveBackupOn || (s.driveBackupDir ?? old.driveBackupDir) !== old.driveBackupDir)) {
     const latest = lastBackup();
@@ -927,7 +986,7 @@ function originOk(req) {
   if (o && !ALLOWED_HOSTS.has(String(o).replace(/^https?:\/\//i, '').toLowerCase())) return false;
   return /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
 }
-const server = http.createServer(async (req, res) => {
+server.on('request', async (req, res) => {
   const u = new URL(req.url, 'http://localhost');
   // v3.7.1: chặn DNS rebinding (Host lạ) và CSRF (POST không đến từ giao diện app)
   if (!hostOk(req)) return send(res, 403, 'Host không hợp lệ', 'text/plain; charset=utf-8');
@@ -1025,29 +1084,7 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, (e && e.http) || 400, { error: (e && e.message) || String(e), ...(e?.priceError && e.conflict ? {conflict:e.conflict} : {}) }); else res.end();
   }
 });
-// Mở thêm một cửa sổ chỉ đọc phiên bản. Không yêu cầu tiến trình đang giữ cổng thoát.
-function openRadar() {
-  if (!process.env.LCR_NO_OPEN && !process.env.LCR_HEADLESS && process.platform === 'win32') {
-    require('child_process').exec('start "" http://localhost:' + PORT);
-  }
-}
-server.on('error', async e => {
-  if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
-  try {
-    const res = await fetch('http://127.0.0.1:' + PORT + '/api/app/version',
-      { signal: AbortSignal.timeout(5000), redirect: 'error' });
-    const v = await res.json();
-    if (res.ok && Number.isFinite(v.boot) && typeof v.version === 'string' && 'restarting' in v) {
-      console.log('LC Radar đang chạy. Mở lại giao diện hiện tại.');
-      openRadar();
-      process.exit(0);
-    }
-  } catch { /* Không thể xác định ứng dụng đang giữ cổng. */ }
-  console.error('Cổng ' + PORT + ' đang bận. Không đóng ứng dụng đang chạy.');
-  process.exit(1);
-});
-server.listen(PORT, '127.0.0.1');
-server.once('listening', () => {
+function start() {
   needs.listen();
   watchExit();
   watermark.ensureLogos().catch(()=>db.log('warn','Chưa tạo được logo LC cho ảnh đăng bài'));
@@ -1087,5 +1124,7 @@ server.once('listening', () => {
       } catch (e) { db.log('warn', 'Sao lưu lỗi: ' + e.message); }
     }
   });
-});
-module.exports = { server, db, scanner };
+}
+
+return { db, scanner, start };
+}

@@ -44,7 +44,7 @@ function overview(x, folders = new Map(), now = Date.now()) {
     if (!shared.has(dir)) shared.set(dir, []);
     shared.get(dir).push(r.key);
   }
-  const codes = new Map(items.map(r => [r.key, r.key.startsWith('k:') ? 'KG' + r.key.slice(2).padStart(3,'0') : r.code || r.name]));
+  const codes = new Map(items.map(r => [r.key, r.code || r.name]));
   return items.map(r => {
     const folder = links.get(r.key) || {};
     const dir = folder.dir || '';

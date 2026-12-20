@@ -66,7 +66,9 @@ class ItemRemover {
     if (!Object.hasOwn(REASONS, reason)) throw Object.assign(new Error('Chọn lý do xoá'), { http: 400 });
     if (b.confirm !== true) throw Object.assign(new Error('Thiếu xác nhận'), { http: 400 });
     const it = this.item(itemId); if (!it) throw Object.assign(new Error('Không còn món này trong kho'), { http: 404 });
-    if (this.sales?.activeOrder(itemId)?.recordKey) throw conflict('Món đã ghi bán. Vào Bài đăng → Xem đơn bán để kiểm tra.');
+    const order = this.sales?.activeOrder(itemId);
+    if (order && (order.recordKey || reason !== 'ban')) throw conflict('Món đã ghi bán. Vào Bài đăng → Xem đơn bán để kiểm tra.');
+    if (this.sales?.hold?.(itemId)) throw conflict('Món đang được giữ cọc. Kiểm tra hồ sơ khách trước khi xử lý.');
     if (this.removing.has(itemId)) throw Object.assign(new Error('Món này đang được xử lý'), { http: 409 });
     this.removing.add(itemId);
     try { return await this.removeSteps(b, it, reason); }

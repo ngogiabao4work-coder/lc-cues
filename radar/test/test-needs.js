@@ -80,6 +80,9 @@ test('Hàng mới và hạ giá vào ngân sách, đã xem không lặp sau khi 
   n.sync(['stock'],now);
   assert.deepEqual(n.summary(now),{new:1,drop:1,due:0});
   assert.equal(n.run('list',{filter:'newStock'}).rows[0].items[0].id,'new');
+  assert.equal(n.list({filter:'newStock',item:'old'},now).total,0);
+  assert.equal(n.list({filter:'drop',item:'new'},now).total,0);
+  assert.equal(n.list({filter:'drop',item:'old'},now).total,1);
   const {id}=n.run('get',{postId:'a'});
   n.run('seen',{id,item:'old'});
   const reopened=engine();reopened.sync([],now+1);
@@ -88,6 +91,31 @@ test('Hàng mới và hạ giá vào ngân sách, đã xem không lặp sau khi 
   reopened.sync(['stock'],now+2);
   assert.deepEqual(reopened.summary(now),{new:0,drop:0,due:0});
   assert.deepEqual(reopened.counts(),{old:1,z:1});
+});
+test('Nhắc lại đúng mốc 90 ngày khi giảm vào ngân sách sau khi mở lại',t=>{
+  const {n,x,stock,engine}=fixture(t);
+  n.sync([],now);
+  const {id}=n.run('save',{name:'Khách mẫu',brand:'Mezz',model:'EC9',max:'10tr',forever:true},now);
+  stock('m');
+  n.sync(['stock'],now+1);
+  assert.equal(n.summary(now+1).new,1);
+  n.run('seen',{id,item:'m'},now+2);
+
+  const price=x.prepare("UPDATE items SET price=? WHERE id='m'");
+  price.run(12000000);
+  n.sync(['stock'],now+3);
+  price.run(9000000);
+  n.sync(['stock'],now+89*DAY);
+  assert.equal(n.summary(now+89*DAY).drop,0);
+  price.run(12000000);
+  n.sync(['stock'],now+90*DAY);
+  price.run(9000000);
+  const reopened=engine(), at=now+90*DAY+1;
+  reopened.sync([],at);
+  assert.deepEqual(reopened.summary(at),{new:0,drop:1,due:0});
+  assert.equal(reopened.list({filter:'drop',item:'m'},at).rows[0].id,id);
+  reopened.sync([],at+90*DAY);
+  assert.equal(reopened.summary(at+90*DAY).drop,0);
 });
 test('Món giữ cọc, thư mục Đã Bán, hàng ký gửi dừng hoặc đóng bị loại',t=>{
   const {n,add,x,stock}=fixture(t);

@@ -11,7 +11,7 @@ process.env.LCR_DATA_DIR = dir;
 test.after(() => { if (path.dirname(fs.realpathSync(dir)) === temp) fs.rmSync(dir, { recursive: true, force: true }); });
 
 const { DB } = require('../src/db');
-const { PostEngine, PostStore, chooseComment, firstDelay } = require('../src/poster');
+const { AccountRunner, PostEngine, PostStore, chooseComment, firstDelay } = require('../src/poster');
 const { SalesStore } = require('../src/sales');
 
 function fixture(t) {
@@ -37,6 +37,47 @@ test('bung mẫu lồng nhau, giữ dấu | và giá, chọn câu chưa dùng d�
   assert.equal(chooseComment(['{giá} nha', '{Còn|Có} nha'], { ...opts, price: '' }), 'Còn nha');
   assert.equal(chooseComment(['up', 'Up!'], { ...opts, samePost: ['UP'] }), '');
   assert.equal(chooseComment(['⬆️'], opts), '⬆️');
+});
+
+test('đặt 0 lần/ngày chặn cả lịch up đã có, bài mới và bài vừa được xác nhận', t => {
+  const { db, x, store, publication } = fixture(t);
+  const p = publication('abc', '123');
+  x.prepare("INSERT INTO pup (postId,n,at,kind) VALUES (?,2,?,'up')").run(p.id, Date.now() - 1000);
+  store.syncUp(p.id);
+  assert.equal(store.selectUps('ba').length, 1);
+  db.saveSettings({ postUpPerDay: 0 });
+  assert.equal(store.selectUps('ba').length, 0);
+  assert.equal(store.reserveComment(p, 'up', 'Thử'), 0);
+  assert.equal(store.dueSlot(p.id).doneAt, 0);
+  const newer = publication('def', '124');
+  assert.equal(newer.upsMax, 0);
+  assert.equal(newer.nextUpAt, 0);
+  assert.ok(newer.firstAt > 0);
+  const held = publication('ghi', '125', 'cho_duyet');
+  x.prepare("UPDATE ppost SET status='ok', link=? WHERE id=?").run('https://www.facebook.com/groups/ghi/posts/125', held.id);
+  store.liveFollowUp(held.id, { first:false });
+  const late = x.prepare('SELECT * FROM ppost WHERE id=?').get(held.id);
+  assert.equal(late.upsMax, 0);
+  assert.equal(late.nextUpAt, 0);
+  assert.equal(late.firstAt, 0);
+});
+
+test('đọc lại giới hạn up ngay trước khi gửi kể cả khi bài được mở để đọc bình luận', t => {
+  t.mock.timers.enable({ apis:['Date'], now:new Date(2026, 11, 20, 10).getTime() });
+  const { db, store, publication } = fixture(t);
+  const runner = new AccountRunner({ db, store }, { id:'ba' });
+  const p = publication('abc', '123');
+  runner.page = { url: () => p.link };
+  assert.equal(runner.commentAllowed(p, 'up'), true);
+  db.saveSettings({ postUpPerDay: 0 });
+  assert.equal(runner.commentAllowed(p, 'up'), false);
+  assert.equal(runner.commentAllowed(p, 'first'), true);
+  db.saveSettings({ postUpPerDay: 3, postUpWindow: ['11:00','18:00'] });
+  assert.equal(runner.commentAllowed(p, 'up'), false);
+  db.saveSettings({ postUpWindow: ['09:00','12:00'] });
+  assert.equal(runner.commentAllowed(p, 'up'), true);
+  store.setUpPause('ba', 60000);
+  assert.equal(runner.commentAllowed(p, 'up'), false);
 });
 
 test('nhiều bình luận khác nhau trên một bài, chống trùng qua lần mở lại và giữ trần up', t => {

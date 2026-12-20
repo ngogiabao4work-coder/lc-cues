@@ -3,7 +3,7 @@ const {performance}=require('node:perf_hooks');
 const jobs=new Set(['inventory.pulse','poster.tick','scanner.page','pool.minute','post-search.step',
   'ai.worker','deploy.pulse','backup','db.stockMatches','db.cleanup','market.read','tools.read']);
 const actions=new Set(['button','tab','input','scroll','select','key','click']);
-const tabs=new Set(['radar','post','mkt','tools','ctl','set','web','cmt','grp','raw','other']);
+const tabs=new Set(['home','radar','cmt','post','stock','web','mkt','grp','ctl','set','who','tools','raw','other']);
 const tables=new Set(['posts','ppost','pjob','items','pplan','plog','prun','pcmt','comments','groups','settings','itemdir','pact','drivedirs','authors','sales_order']);
 const round=n=>Math.round(n*10)/10;
 const clean=(set,key)=>set.has(key)?key:'other';

@@ -73,6 +73,15 @@ function history(rows){
     ${s.note?`<p class="minor">${html(s.note)}</p>`:''}</div>`).join('')}</div>`:'';
 }
 export async function record(id,valid){
+  if(state.context.book){
+    const status=await api('book/check',{recordId:id});
+    if(!valid())return;
+    if(status.voided){
+      flash('Đơn đã hủy trên Radar. Hồ sơ đã đóng và QR đã khóa.');
+      location.hash='hoso';
+      return;
+    }
+  }
   const row=await api('record/'+id);
   if(!valid())return;
   const {receipt:r,qr,token,revision}=row;

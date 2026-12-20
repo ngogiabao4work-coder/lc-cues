@@ -67,6 +67,29 @@ test('Lãi gộp theo hãng, kỳ lịch, đơn bị hủy, gỡ trùng, thiếu
   assert.match(ask('Doanh thu Peri').title,/30\.000\.000/);
 });
 
+test('hủy đơn rồi ghi bán riêng trong Kho, doanh số chỉ tính lần bán sau',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:now-60000});
+  const {db,ask,sale,sales,x} = fixture(t);
+  sale(1,'Mezz EC9',7000000,5000000,'2026-01-15');
+  sales.cancelOrder(1,1,'Đổi ý');
+  x.exec("UPDATE items SET status='Đã bán',soldPrice=7000000,saleDate='2026-01-15' WHERE id='sample1'");
+  assert.equal(ask('Doanh số hôm nay').total,0);
+  t.mock.timers.tick(30000);
+  const {ItemRemover}=require('../src/item-remove');
+  const remover=new ItemRemover({
+    db,sales,poster:{store:new PostStore(db)},inventory:{refreshDrive(){}}
+  });
+  const result=await remover.remove({
+    itemId:'sample1',reason:'ban',confirm:true,only:['post'],date:'2026-01-15',
+    price:'8m',facebookLink:'https://www.facebook.com/khach.mau'
+  });
+  assert.equal(result.ok,true);
+  const answer=ask('Doanh số hôm nay');
+  assert.equal(answer.total,1);
+  assert.match(answer.title,/8\.000\.000.*1 giao dịch/);
+  assert.match(ask('Lãi gộp Mezz EC9').title,/3\.000\.000/);
+});
+
 test('Không bịa lãi khi thiếu vốn, đồng hạng, lỗ, phân trang theo giao dịch',t=>{
   const {ask,sale,x} = fixture(t);
   sale(1,'Mezz EC9',4000000,null);

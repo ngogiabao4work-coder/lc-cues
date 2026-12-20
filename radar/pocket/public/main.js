@@ -58,7 +58,7 @@ async function navigate(){
     state.route=route;
     frame(route);
     if(ownerRoutes.includes(route)&&!ctx.owner){
-      main.innerHTML=`<section class="narrow stack"><h1>Mở LC Pocket</h1><p>Vào Bán hàng trong Radar và chọn LC Pocket để mở lại quyền quản lý.</p><a class="btn primary" href="#chon">Về trang chọn cơ</a></section>`;
+      main.innerHTML=`<section class="narrow stack"><h1>Mở LC Pocket</h1><p>${ctx.wifi?'Trên máy tính, chọn Kết nối iPhone trong Pocket và quét mã mới.':'Mở lại LC Pocket từ Bán hàng trong Radar. Với bản độc lập, nhấn Enter tại cửa sổ Pocket trên máy tính.'}</p><a class="btn primary" href="#chon">Về trang chọn cơ</a></section>`;
       return;
     }
     if(['chon','gui','kho','lap','phieu'].includes(route)){

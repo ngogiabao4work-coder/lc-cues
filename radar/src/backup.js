@@ -1,18 +1,45 @@
 'use strict';
 /* v3.8: sao lưu DB hằng ngày bằng VACUUM INTO (an toàn khi app đang chạy, WAL) – giữ 7 bản gần nhất trong data/backup */
 const fs = require('fs'), path = require('path');
+const { randomUUID } = require('node:crypto');
 const { DATA_DIR } = require('./db');
 const DIR = path.join(DATA_DIR, 'backup');
-const list = () => { try { return fs.readdirSync(DIR).filter(n => /^radar-.*\.db$/.test(n)).sort(); } catch { return []; } };
+// Bản cũ chỉ có giờ UTC đến giây. Bản mới thêm mã riêng cho các lần bấm sát nhau.
+const backupName = /^radar-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d(?:_[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})?\.db$/;
+function list() {
+  const files = [];
+  for (const file of fs.readdirSync(DIR)) {
+    if (!backupName.test(file)) continue;
+    const stat = fs.lstatSync(path.join(DIR, file), { throwIfNoEntry:false });
+    if (stat?.isFile() && stat.size) files.push({ file, at:stat.mtimeMs });
+  }
+  return files.sort((a, b) => b.at - a.at || b.file.localeCompare(a.file));
+}
 function backup(db, keep = 7) {
   fs.mkdirSync(DIR, { recursive: true });
-  const f = path.join(DIR, 'radar-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.db');
-  db.db.prepare('VACUUM INTO ?').run(f);
   const files = list();
-  for (const n of files.slice(0, Math.max(0, files.length - keep))) { try { fs.unlinkSync(path.join(DIR, n)); } catch { } }
-  return { ok: true, file: path.basename(f), size: fs.statSync(f).size, kept: Math.min(files.length, keep) };
+  const stamp = new Date().toISOString().slice(0, 19).replace(/:/g, '-');
+  const file = 'radar-' + stamp + '_' + randomUUID() + '.db';
+  const target = path.join(DIR, file), partial = target + '.partial';
+  let size;
+  try {
+    db.db.prepare('VACUUM INTO ?').run(partial);
+    size = fs.statSync(partial).size;
+    if (!size) throw Error('Bản sao lưu trống');
+    fs.renameSync(partial, target);
+  } catch (error) {
+    try { fs.unlinkSync(partial); } catch { }
+    throw error;
+  }
+  let kept = files.length + 1;
+  for (const old of files.slice(Math.max(0, keep - 1))) {
+    try { fs.unlinkSync(path.join(DIR, old.file)); kept--; } catch { }
+  }
+  return { ok: true, file, size, kept };
 }
-function lastBackup() { const n = list().pop(); if (!n) return null; try { return { file: n, at: fs.statSync(path.join(DIR, n)).mtimeMs }; } catch { return null; } }
+function lastBackup() {
+  try { return list()[0] || null; } catch { return null; }
+}
 // Luôn kiểm tra lại tuổi bản sao, kể cả khi người dùng vừa sao lưu tay trong lúc chờ.
 function scheduleBackup({ latest = lastBackup, busy, run, now = Date.now, later = setTimeout }) {
   const hour = 3600e3, minAge = 20 * hour;

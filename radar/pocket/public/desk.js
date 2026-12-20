@@ -34,13 +34,20 @@ export async function desk(route,valid){
   const tabs={pocket:'Hộp thư',kho:'Kho cơ',hoso:'Hồ sơ'};
   if(state.context.web)tabs.web='Web';
   main.innerHTML=`<section class="desk">
-    <div class="line apart headline"><h1>LC Pocket</h1>
+    <div class="line apart headline"><h1>${state.context.book?'Sổ Pocket':'LC Pocket'}</h1>
     <div class="line"><a class="btn" href="#nhanh">${icon('edit')} Ghi nhanh</a>
       <a class="btn primary" href="#lap">${icon('plus')} Lập hóa đơn</a></div></div>
     ${state.context.local&&state.context.wifi?'<div class="grid"><button id="connect" class="btn">Kết nối iPhone của Long</button><button id="guest" class="btn">QR cho khách thử gửi cơ</button></div>':''}
     <div class="line tabs">${Object.entries(tabs).map(([k,v])=>`<a href="#${k}" ${route===k?'aria-current="page"':''}>${v}</a>`).join('')}
       <button id="refresh" class="round" aria-label="Làm mới">${icon('reload')}</button></div>
     ${stockMode&&state.context.sync?'<section id="inventory-sync" class="stack compact-stack" aria-live="polite"></section>':''}
+    ${state.context.book&&stockMode?`<section class="stack compact-stack" id="book-tools">
+      <div class="line apart"><button class="btn" id="reload-book">${icon('reload')} Cập nhật kho</button>
+      <button class="btn" id="backup-book">${icon('save')} Sao lưu sổ</button></div>
+      <small role="status">Kho ngày ${date(state.context.asOf)} · Dữ liệu lưu trên máy này</small>${errors}</section>`:''}
+    ${state.context.book&&route==='hoso'?`<form class="stack compact-stack" id="radar-order">
+      <div class="line"><input type="text" name="number" inputmode="numeric" pattern="[1-9][0-9]*" required placeholder="Số đơn Radar" aria-label="Số đơn Radar">
+      <button class="btn" type="submit">Xem đơn</button></div>${errors}</form>`:''}
     ${inbox&&state.context.sync?'<a href="#kho" class="textlink">Đối chiếu kho Radar và website '+icon('right')+'</a>':''}
     <div class="line filters"><input type="search" id="search" maxlength="200" aria-label="Tìm" placeholder="${inbox?'Tìm khách, mã hoặc nhu cầu…':stockMode?'Tìm tên hoặc mã cơ…':'Tìm mã hóa đơn hoặc tên cơ…'}">
       ${inbox?`<select id="stage" aria-label="Lọc phiếu">${options({active:'Đang mở',due:'Đến hẹn',trade:'Thu, đổi, ký gửi',find:'Tìm cơ',all:'Tất cả',...stages},'active')}</select>`:''}</div>
@@ -48,7 +55,49 @@ export async function desk(route,valid){
     ${stockMode?'<small>Chọn một món để bắt đầu lập hóa đơn.</small>':''}
     ${errors}</section>`;
   const search=$('#search'),stage=$('#stage'),list=$('#rows'),load=$('#load');
-  const error=$('.error',main);
+  const tools=$('#book-tools');
+  if(tools){
+    $('#reload-book').onclick=e=>working(tools,e.currentTarget,async()=>{
+      const result=await api('book/refresh',{});
+      if(valid()){
+        flash('Đã cập nhật '+result.count+' mã.');
+        location.reload();
+      }
+    });
+    $('#backup-book').onclick=e=>working(tools,e.currentTarget,async()=>{
+      const result=await api('book/backup',{});
+      if(valid())$('small',tools).textContent='Đã sao lưu sổ và '+result.images+' ảnh vào pocket-standalone/private/backups.';
+    });
+  }
+  const orderForm=$('#radar-order');
+  if(orderForm)onSubmit(orderForm,async values=>{
+    const order=await api('book/preview',{id:Number(values.number)});
+    if(!valid())return;
+    if(order.voided){
+      flash('Đơn Radar đã hủy. Sổ đã đóng hồ sơ và khóa QR.');
+      return refresh();
+    }
+    const {name,code,input,id,stamp,due}=order;
+    dialog('Đơn Radar '+id,`<div class="stack" id="save-order">
+      <strong>#${html(code)} · ${html(name)}</strong>
+      <span>Giá chốt ${money(input.price)} · Phí giao ${money(input.shipping)}</span>
+      <span>Đã cọc ${money(input.deposit)} · Thu thêm ${money(input.paid)}</span>
+      <b>Còn thu ${money(due)}</b>
+      <small>Chỉ cập nhật hồ sơ trong Sổ Pocket. Mở lại hồ sơ để kiểm tra COD hoặc đơn đã hủy.</small>
+      ${errors}<button class="btn primary">Lưu và mở hồ sơ</button></div>`);
+    const save=$('#save-order');
+    $('button',save).onclick=e=>working(save,e.currentTarget,async()=>{
+      const result=await api('book/save',{id,stamp});
+      if(!valid()||!save.isConnected)return;
+      panel.close();
+      if(result.voided){
+        flash('Đơn Radar đã hủy. Hồ sơ đã đóng.');
+        return refresh();
+      }
+      location.hash='hoadon/'+result.id;
+    });
+  });
+  const error=$('.desk > .error',main);
   const render=inbox?showLead:stockMode?showProduct:showRecord;
   async function refresh(append=false){
     clearTimeout(timer);

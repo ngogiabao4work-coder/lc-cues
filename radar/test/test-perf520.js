@@ -22,6 +22,8 @@ test('chẩn đoán chỉ giữ 60 giây, giới hạn mẫu, bỏ nội dung nh
   assert.equal(s.job.length,1);
   assert.equal(s.ui.length,2);
   assert.equal(s.ui[1].tab,'post');
+  const menu=['home','stock','who'];
+  assert.deepEqual(m.snapshot(menu.map(tab=>({name:'tab',tab,at,ms:5}))).ui.map(row=>row.tab),menu);
   assert.doesNotMatch(JSON.stringify(s),/private|SELECT|pauseTest/);
   restore();
 });

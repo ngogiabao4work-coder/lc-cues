@@ -420,16 +420,22 @@ window.webPanel = (() => {
     const f = new FormData(form), record=f.has('record'),sold=f.has('sold');
     try { localStorage.setItem('lcr_bill_template',f.get('template')||''); localStorage.setItem('lcr_bill_payMode',f.get('payMode')||'ck'); localStorage.setItem('lcr_bill_hidePrice',f.has('hidePrice')?'1':''); } catch {}
     if (record && !confirm(sold?'Ghi CSKH và chốt bán cây này? Radar sẽ đồng bộ đơn với Notion và Drive.':'Ghi khách và giá chốt vào CSKH?')) return;
-    receipt = await post('invoice',{...Object.fromEntries(f),hidePrice:f.has('hidePrice'),record,sold,confirm:record});
+    form.inert = true;
+    try {
+      receipt = await post('invoice',{...Object.fromEntries(f),hidePrice:f.has('hidePrice'),record,sold,confirm:record});
+    } finally {
+      form.inert = false;
+    }
     dirty=false;
     q('#wresult').innerHTML=`<h2>Ảnh gửi khách</h2><img class="winvoice" alt="Hóa đơn LC Cues" src="${receipt.image}">
       <div class="wa">${btn('copyImage','Chép ảnh') }${btn('copyText','Chép tin nhắn')}
       <a download="LC-Cues.png" href="${receipt.image}">Tải PNG</a></div>
       <p class="mut">${safe(receipt.message)}</p>${receipt.note?`<p class="warn">${safe(receipt.note)}</p>`:''}${record?`<p class="up">Đã ghi CSKH.${sold?' Đã tạo đơn, kiểm tra đồng bộ ở Điều khiển.':''}</p>`:''}`;
     if (sold) {
-      state=await api('/api/web/status');
+      // Đã ghi bán thành công kể cả khi tải lại danh sách kho bị lỗi.
       form.querySelector('[name=id] option:checked').disabled=true;
-      form.querySelector('button[type=submit]').disabled=true;
+      for (const field of form.elements) if (field.name !== 'id') field.disabled = true;
+      state=await api('/api/web/status');
     }
   }
   function publish() {
@@ -627,6 +633,10 @@ window.webPanel = (() => {
   root.addEventListener('input',e=>{
     if (e.target.closest('form')) dirty=true;
     if (e.target.name==='markText') draft.prefs.profile.marks[Number(e.target.dataset.index)].label=e.target.value;
+    if (receipt && e.target.closest('[data-form=invoice]')) {
+      receipt = null;
+      q('#wresult').innerHTML='<h2>Ảnh gửi khách</h2><p class="mut" role="status">Thông tin đã đổi. Xuất lại ảnh trước khi gửi.</p>';
+    }
     if (e.target.closest('[data-form=site]')) previewDraft();
     if (e.target.name==='seoTitle') q('.wseoTitle').textContent=e.target.value;
     if (e.target.name==='description') q('.wseoText').textContent=e.target.value;
@@ -673,9 +683,11 @@ window.webPanel = (() => {
       q('#wmarks').innerHTML=mediaNotes();
     }
     if (el.name==='id' && page===3) {
-      q('#wresult').innerHTML='<h2>Ảnh gửi khách</h2><p class="mut">Xuất lại ảnh cho cây đã chọn.</p>';
       control('price').value=list().find(r=>r.id===el.value)?.price || '';
-      q('button[type=submit]').disabled=false;
+      if (el.form.querySelector('button[type=submit]').disabled) {
+        for (const field of el.form.elements) field.disabled = false;
+        control('sold').checked = control('record').checked = false;
+      }
     }
     if (page===3 && el.name==='sold' && el.checked) control('record').checked=true;
     if (page===3 && el.name==='record' && !el.checked) control('sold').checked=false;

@@ -62,6 +62,14 @@ async function api(b,origin=base){
   return fetch(base+'/api/needs',{method:'POST',headers:{origin,'Content-Type':'application/json'},body:JSON.stringify(b)});
 }
 const action=(p,k)=>p.locator('#ndDialog [data-nd="'+k+'"]').first().click();
+test('Khi gõ trong Kho gốc, máy chủ nhận tín hiệu thao tác trống để lùi việc nền',async t=>{
+  const p=await open(t,'#raw');
+  const signal=p.waitForResponse(base+'/api/perf/active');
+  await p.locator('#g_q').fill('Từ khóa riêng');
+  const response=await signal;
+  assert.equal(response.status(),200);
+  assert.equal(response.request().postData(),'{}');
+});
 test('Không phục vụ thông tin liên hệ cho yêu cầu khác nguồn',async()=>{
   assert.equal((await api({action:'list'},'https://example.invalid')).status,403);
   assert.equal((await api({action:'list'})).status,200);

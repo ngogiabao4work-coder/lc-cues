@@ -179,7 +179,7 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       }
       return M.notionId(page.id);
     },
-    async customer(sale) {
+    async customer(sale, beforeWrite) {
       const url = customerApi(), cols = (await call(url)).properties, key = priceKey(cols);
       if (!key) throw Error('CSKH thiếu cột giá kiểu số. Bấm Tạo cột Web trước.');
       const link = facebookProfile(sale.facebookLink)?.url;
@@ -190,6 +190,8 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       if (page && (page.archived || page.in_trash || M.notionId(page.parent?.data_source_id) !== M.notionId(cfg.notionCustomerSource) ||
           page.properties.Facebook.url !== link)) throw Error('Kiểm tra lại nguồn CSKH');
       if (!page?.properties['Khách Hàng']?.title?.length) properties['Khách Hàng'] = {title:rich(sale.buyer)};
+      if (db.getSettings().notionCustomerSource !== cfg.notionCustomerSource) throw Error('Nguồn CSKH vừa đổi. Kiểm tra lại khách.');
+      beforeWrite?.(link);
       if (!page) {
         properties.Facebook = {url:link};
         if (cols['Ngày Chốt đơn ']) properties['Ngày Chốt đơn '] = {date:{start:sale.date}};

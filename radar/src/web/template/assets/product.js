@@ -283,24 +283,106 @@
     }
   }
 
+  function encodePhoto(image, type) {
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d').drawImage(image,0,0);
+    return new Promise((resolve,reject) => {
+      canvas.toBlob(blob => blob ? resolve(blob) : reject(Error()),type,.92);
+    });
+  }
+
   function share() {
     const p = state.current;
     const url = productUrl(p.code);
     const description = [p.name + ' · #' + p.code,app.find(p.code) ? money(price(p)) : 'Đã bán',url].join('\n');
-    const cover = imageUrl(p.photos[0].src);
-    open('Chia sẻ sản phẩm',`<div class="share-preview"><img src="${esc(cover)}" alt=""><div>
-      <h3>${esc(p.name)}</h3><span>#${p.code}</span></div></div>
+    const selected = Number($('#thumbs [aria-current=true]')?.dataset.slide);
+    let index = p.photos[selected] ? selected : 0;
+    open('Chia sẻ sản phẩm',`<div class="share-preview"><img alt="${esc(p.name)}"><div>
+      <h3>${esc(p.name)}</h3><span>#${p.code}</span>
+      ${p.photos.length > 1 ? `<div class="share-picker">
+        <button class="icon" id="share-prev" aria-label="Ảnh trước">${icon('left')}</button>
+        <output aria-live="polite"></output>
+        <button class="icon" id="share-next" aria-label="Ảnh sau">${icon('right')}</button>
+      </div>` : ''}</div></div>
+      <div class="share-buttons">
+        <button class="pill dark" id="copy-photo" disabled>Chép ảnh</button>
+        <button class="pill outline" id="copy-url">Chép link</button>
+      </div>
+      <p class="muted share-tip" role="status"></p>
       <div class="menu-list">
-        ${navigator.share ? `<button id="native">Chia sẻ qua ứng dụng ${icon('share')}</button>` : ''}
-        <button id="copy-url">Chép đường dẫn ${icon('link')}</button>
+        ${navigator.share ? `<button id="native"><span>Chia sẻ link qua ứng dụng</span> ${icon('share')}</button>` : ''}
         <button id="copy-text">Chép thông tin và link ${icon('chat')}</button>
-        <a href="assets/og/${p.code}.jpg" download="LC-Cues-${p.code}.jpg">Tải ảnh để gửi kèm ${icon('download')}</a>
+        <a id="save-photo" download>Tải ảnh đang chọn ${icon('download')}</a>
+        <a href="assets/og/${p.code}.jpg" download="LC-Cues-${p.code}.jpg">Tải thẻ sản phẩm ${icon('download')}</a>
       </div>`);
+    const image = $('.share-preview img');
+    const save = $('#save-photo');
+    const copyPhoto = $('#copy-photo');
+    const tip = $('.share-tip');
+    const native = $('#native');
+    const counter = $('.share-picker output');
+    const linkOnly = {title:p.name + ' · LC Cues', url};
+    let payload;
+    function choose(delta) {
+      index = (index + delta + p.photos.length) % p.photos.length;
+      const photo = p.photos[index];
+      if (counter) counter.textContent = (index+1) + ' / ' + p.photos.length;
+      const source = imageUrl(photo.src || photo.thumb);
+      save.href = source;
+      save.download = 'LC-Cues-' + p.code + '-' + (index+1) + '.' + source.split('.').pop();
+      copyPhoto.disabled = true;
+      tip.textContent = 'Dán ảnh vào Messenger trước, rồi chép và dán link vào cùng tin nhắn.';
+      payload = linkOnly;
+      if (native) native.querySelector('span').textContent = 'Chia sẻ link qua ứng dụng';
+      image.src = source;
+    }
+    image.onerror = () => {
+      const fallback = imageUrl(p.photos[index].thumb);
+      if (fallback && image.getAttribute('src') !== fallback) {
+        image.src = save.href = fallback;
+      } else {
+        tip.textContent = 'Chưa tải được ảnh. Hãy chọn ảnh khác hoặc chép link.';
+      }
+    };
+    image.onload = async () => {
+      copyPhoto.disabled = false;
+      if (!native || !navigator.canShare) return;
+      // Chuẩn bị tệp trước khi chạm để iPhone vẫn nhận thao tác chia sẻ trực tiếp.
+      const current = index;
+      try {
+        const blob = await encodePhoto(image,'image/jpeg');
+        if (current !== index || !image.isConnected) return;
+        const file = new File([blob],`LC-Cues-${p.code}-${index+1}.jpg`,{type:blob.type});
+        const data = {...linkOnly,files:[file]};
+        if (navigator.canShare(data)) {
+          payload = data;
+          native.querySelector('span').textContent = 'Chia sẻ ảnh và link';
+        }
+      } catch { /* Vẫn chia sẻ được link. */ }
+    };
+    if (counter) {
+      $('#share-prev').onclick = () => choose(-1);
+      $('#share-next').onclick = () => choose(1);
+    }
+    choose(0);
+    copyPhoto.onclick = async () => {
+      const current = index;
+      try {
+        if (!navigator.clipboard?.write || !window.ClipboardItem) throw Error();
+        const item = new ClipboardItem({'image/png':encodePhoto(image,'image/png')});
+        await navigator.clipboard.write([item]);
+        if (current === index) tip.textContent = 'Đã chép ảnh. Dán vào Messenger trước khi chép link.';
+      } catch {
+        if (current === index) tip.textContent = 'Hãy tải ảnh đang chọn, đính kèm vào Messenger rồi chép link.';
+      }
+    };
     $('#copy-url').onclick = () => app.copy(url,'Đã chép link sản phẩm');
     $('#copy-text').onclick = () => app.copy(description,'Đã chép thông tin sản phẩm');
-    if ($('#native')) $('#native').onclick = async () => {
-      try { await navigator.share({title:p.name + ' · LC Cues', url}); }
-      catch (e) { if (e.name !== 'AbortError') toast('Hãy chép link để chia sẻ.'); }
+    if (native) native.onclick = async () => {
+      try { await navigator.share(payload); }
+      catch (e) { if (e.name !== 'AbortError') tip.textContent = 'Hãy chép ảnh và link để gửi riêng.'; }
     };
   }
 

@@ -141,6 +141,9 @@ function rangeOf(value, lo, hi, fallback) {
 }
 /* món chưa có giá: câu dự phòng để bình luận đầu / up không lặp đúng 1 câu */
 const NO_PRICE_FIRST = ['còn nha ae, {ib|inbox} e {báo giá|gửi giá}', 'giá ib {ạ|nha}', '{ai|ae nào} cần ib e nha, giá {mềm|dễ thương}', 'còn {nha|ạ}, {ib|nhắn} e {hỏi thêm|coi thêm} nha']
+function upEnabled(s) {
+  return s.upOn && s.upPerDay > 0;
+}
 function firstDelay(value, fallback = [15, 60]) {
   if (!Array.isArray(value) || value.length !== 2 || value.some(n => !Number.isInteger(n) || n < 5 || n > 120) || value[0] >= value[1]) return fallback;
   return value;
@@ -786,6 +789,7 @@ class PostStore {
   }
   reserveComment(p, action, text, targetId) {
     const x = this.x, now = Date.now();
+    if (action === 'up' && !upEnabled(this.settings())) return 0;
     x.exec('BEGIN IMMEDIATE');
     try {
       const scheduledAt = action === 'first' ? p.firstAt : action === 'up' ? p.nextUpAt
@@ -1211,7 +1215,13 @@ class PostStore {
     if (j.status === 'daban') return 'Món đã bán';
     if (!j.active) return 'Món đang tắt đăng';
     if (j.kind === 'tong') return this.tongIssue(j);   // v5.10.0: bài tổng dừng khi có món đã bán / tắt
-    if (j.kind === 'kygui') return '';   // v4.3.15: ký gửi không có trong Notion – chỉ dừng khi em bấm Đã bán / tắt
+    if (j.kind === 'kygui') {
+      return this.planValue(this._planCtx?.stock, 'kg:'+j.id, () => {
+        if (!j.id || !this.statement('hasLedger', "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='kg_item'").get()) return '';
+        const item = this.statement('consignState', 'SELECT state FROM kg_item WHERE job=?').get(j.id);
+        return item && item.state !== 'open' ? 'Món ký gửi đã bán hoặc trả chủ' : '';
+      });
+    }
     if (!j.itemId) return allowUnlinked ? '' : 'Gắn món trong kho để chạy tự động';
     return this.planValue(this._planCtx?.stock, j.itemId, () => this.itemStockIssue(j.itemId));
   }
@@ -1239,10 +1249,13 @@ class PostStore {
   liveFollowUp(id, { first = true } = {}, s = this.settings()) {   // first = false: bài từng chờ duyệt → không bình luận đầu (Long chốt v3.6)
     const p = this.x.prepare('SELECT * FROM ppost WHERE id = ?').get(id); if (!p || p.status !== 'ok' || !p.link) return;
     const now = Date.now(), fresh = first && now - p.postedAt < 3 * H;
+    const scheduleUp = upEnabled(s) && s.upCount[1] > 0;
     this.x.prepare(`UPDATE ppost SET upsMax = CASE WHEN upsMax = 0 AND ? THEN ? ELSE upsMax END,
       nextUpAt = CASE WHEN nextUpAt = 0 THEN ? ELSE nextUpAt END,
       firstAt = CASE WHEN firstAt = 0 AND firstDone = 0 AND ? THEN ? ELSE firstAt END WHERE id = ?`)
-      .run(s.upOn && s.upCount[1] > 0 ? 1 : 0, Math.max(1, rint(s.upCount[0], s.upCount[1])), Math.max(now, p.postedAt + rnd(s.upDelay[0], s.upDelay[1]) * H), s.firstOn && fresh ? 1 : 0, now + rnd(5, 20) * 60e3, id);
+      .run(scheduleUp ? 1 : 0, Math.max(1, rint(s.upCount[0], s.upCount[1])),
+        scheduleUp ? Math.max(now, p.postedAt + rnd(s.upDelay[0], s.upDelay[1]) * H) : 0,
+        s.firstOn && fresh ? 1 : 0, now + rnd(5, 20) * 60e3, id);
     try { this.planUps(id, s, now); } catch (e) { this.db.log?.('warn', 'Lịch up: ' + e.message); }
   }
   /* ---------- v5.9.2: LỊCH UP – mỗi bài N lần/ngày × M ngày, giờ ngẫu nhiên, ≥ 90 phút giữa 2 lần ---------- */
@@ -1252,7 +1265,7 @@ class PostStore {
   }
   planUps(id, s = this.settings(), now = Date.now(), rng = Math.random) {
     const x = this.x, p = x.prepare('SELECT * FROM ppost WHERE id = ?').get(id);
-    if (!p || p.status !== 'ok' || !p.link || !s.upOn || !(s.upPerDay > 0)) return 0;
+    if (!p || p.status !== 'ok' || !p.link || !upEnabled(s)) return 0;
     if (x.prepare('SELECT 1 FROM pup WHERE postId = ?').get(id)) return 0;
     const posted = p.postedAt || now, endAt = UP.endOf(posted, s.upDays), day0 = UP.startOfDay(now);
     if (now >= endAt) return 0;
@@ -1277,7 +1290,7 @@ class PostStore {
   }
   /* bài còn trong 3 ngày mà chưa có lịch (bản cũ) → lập lịch cho phần thời gian còn lại */
   migrateUps(s = this.settings(), now = Date.now()) {
-    if (!s.upOn || !(s.upPerDay > 0)) return 0;
+    if (!upEnabled(s)) return 0;
     let c = 0;
     for (const r of this.x.prepare(`SELECT id FROM ppost WHERE status = 'ok' AND link != '' AND postedAt > ? AND NOT EXISTS (SELECT 1 FROM pup WHERE postId = ppost.id)`).all(UP.endOf(now, 1) - s.upDays * DAY)) c += this.planUps(r.id, s, now) ? 1 : 0;
     return c;
@@ -1294,11 +1307,15 @@ class PostStore {
   }
   upBudget(acc, s = this.settings()) { return Math.round(this.limitFor(acc, s) * s.upShare * 2) - this.countToday(acc, 'up'); }
   upPausedUntil(acc, s = this.settings()) { return Number(s.upPause[acc] || 0); }
+  upAllowedNow(acc, s, now) {
+    const time = new Date(now), minute = time.getHours() * 60 + time.getMinutes();
+    return upEnabled(s) && this.upPausedUntil(acc, s) <= now && minute >= s.upWin[0] && minute <= s.upWin[1];
+  }
   setUpPause(acc, ms, now = Date.now()) { const s = this.settings(); this.db.saveSettings({ postUpPause: { ...s.upPause, [acc]: now + ms } }); }
   /* up tới hạn của 1 acc: chọn những lần được gửi, ghi lý do cho những lần bỏ */
   selectUps(acc, s = this.settings(), now = Date.now(), limit = 2) {
     const x = this.x;
-    if (this.upPausedUntil(acc, s) > now) return [];
+    if (!upEnabled(s) || this.upPausedUntil(acc, s) > now) return [];
     const rows = x.prepare(`SELECT p.*, u.at slotAt, u.kind slotKind FROM ppost p JOIN pjob j ON j.id = p.jobId
       JOIN pup u ON u.id = (SELECT id FROM pup WHERE postId = p.id AND doneAt = 0 AND at <= ? ORDER BY at LIMIT 1)
       WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ?`).all(now, acc, UP.endOf(now, 1) - s.upDays * DAY);
@@ -1345,9 +1362,10 @@ class PostStore {
   }
   finishPublication(id, status, link, s, reason = '', facebookId = '') {
     const now = Date.now(), live = status === 'ok';
+    const scheduleUp = live && upEnabled(s);
     this.x.prepare(`UPDATE ppost SET status = ?, link = ?, upsMax = ?, nextUpAt = ?, nextCheckAt = ?, firstAt = ?,
       reason = ?, confirmedAt = ?, facebookId = ?, nextReviewAt = ? WHERE id = ?`)
-      .run(status, link, live && s.upOn ? rint(s.upCount[0], s.upCount[1]) : 0, live ? now + rnd(s.upDelay[0], s.upDelay[1]) * H : 0,
+      .run(status, link, scheduleUp ? rint(s.upCount[0], s.upCount[1]) : 0, scheduleUp ? now + rnd(s.upDelay[0], s.upDelay[1]) * H : 0,
         live ? now + rnd(25, 50) * 60e3 : 0, live && s.firstOn ? now + rnd(...firstDelay(s.firstDelay)) * 60e3 : 0,
         reason, live && link ? now : 0, link ? link.replace(/\/$/, '').split('/').at(-1) : (facebookId || ''), needsReview({ status, link }) ? now + rnd(20, 40) * 60e3 : 0, id);
     this._ss = null;
@@ -2191,6 +2209,7 @@ class AccountRunner {
     if (this.stopFlag || !s.on || !s[action + 'On'] || this.paused()) return false;
     const now = new Date(), minute = now.getHours() * 60 + now.getMinutes();
     if (minute < s.win[0] || minute > s.win[1]) return false;
+    if (action === 'up' && !st.upAllowedNow(this.acc.id, s, now.getTime())) return false;
     const current = st.x.prepare('SELECT status, link, itemId FROM ppost WHERE id = ?').get(p.id);
     const j = st.job(p.jobId);
     if (current?.status !== 'ok' || current.link !== p.link || st.stockIssue(j) || current.itemId !== j.itemId) return false;
@@ -2342,9 +2361,16 @@ class AccountRunner {
         AND p.postedAt > ? AND EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer = 1 AND c.verified = 1 AND c.dismissedAt = 0 AND c.handled = 0
           AND c.replied = 0 AND c.replyAt > 0 AND c.replyAt <= ?) LIMIT 3`).all(acc, now - 4 * DAY, now) : [];
     // 4) up tới hạn (chỉ bài chưa ai bình luận)
-    const upWinOk = (() => { const m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= s.upWin[0] && m <= s.upWin[1]; })();
-    const upsNew = !firstOnly && s.upOn && inWin && upWinOk && budget > 0 ? st.selectUps(acc, s, now, 2) : [];
-    const ups = [...upsNew, ...(!firstOnly && s.upOn && inWin && budget > 0 ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.ups < p.upsMax AND p.nextUpAt <= ? AND p.cmts = 0 AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ? AND NOT EXISTS (SELECT 1 FROM pup WHERE postId = p.id) ORDER BY p.nextUpAt LIMIT 2`).all(acc, now, now - 3 * DAY) : [])];
+    const allowUp = !firstOnly && inWin && budget > 0 && st.upAllowedNow(acc, s, now);
+    const ups = allowUp ? st.selectUps(acc, s, now, 2) : [];
+    if (allowUp) {
+      const legacy = x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
+        WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.ups < p.upsMax AND p.nextUpAt <= ?
+          AND p.cmts = 0 AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ?
+          AND NOT EXISTS (SELECT 1 FROM pup WHERE postId = p.id)
+        ORDER BY p.nextUpAt LIMIT 2`).all(acc, now, now - 3 * DAY);
+      ups.push(...legacy);
+    }
     if (!check.length && !replies.length && !ups.length && !firsts.length) return;
     await this.launch(); const page = this.page;
     for (const p of firsts) {
@@ -2379,7 +2405,7 @@ class AccountRunner {
       x.prepare('UPDATE ppost SET lastCheckAt = ?, nextCheckAt = ? WHERE id = ?').run(Date.now(), Date.now() + next, p.id);
       if (!confirmed) {
         await this.saveRootDiagnostics(p, diagnostics);
-        if (p.ups < p.upsMax && p.nextUpAt > 0 && p.nextUpAt <= Date.now()) {
+        if (allowUp && p.ups < p.upsMax && p.nextUpAt > 0 && p.nextUpAt <= Date.now()) {
           const why = 'Mở bài nhưng chưa nhận ra đúng khung bài trên trang – thử lại sau';
           x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(why, p.id); st.deferUp(p.id, rnd(40, 90) * 60e3);
           if (p.upNote !== why) this.log('info', `Up bỏ qua (${p.groupName || p.gid}): ${why}`);
@@ -2407,7 +2433,7 @@ class AccountRunner {
       }
       // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
       if (this.eng.updating) break;
-      if (s.upOn && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now()) {
+      if (allowUp && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now()) {
         const slot = st.dueSlot(pp.id), planned = !!x.prepare('SELECT 1 FROM pup WHERE postId = ? LIMIT 1').get(pp.id);
         const left = Math.min(planned ? st.upBudget(acc, st.settings()) : 1, st.commentBudget(acc, st.settings()));
         const why = !planned && (otherCount || pp.cmts) ? 'Đã có người khác bình luận → không cần up' : unread ? 'Chưa đọc chắc được bình luận dưới bài – thử lại sau'

@@ -150,6 +150,8 @@ const version=(url,v)=>url+(url.includes('?')?'&':'?')+'v='+v;
 
 test('bốn route trả same đúng bộ lọc và tải lại sau thay đổi SQLite',async t=>{
   const {request,modify}=await startApp(t);
+  // Khởi tạo giới hạn tài khoản trước khi chụp phiên bản danh sách chờ.
+  await request('/api/post/state');
   const a=await Promise.all(versioned.map(u=>request(u)));
   const state=a[2];
   assert.deepEqual(await request('/api/post/badges'),{

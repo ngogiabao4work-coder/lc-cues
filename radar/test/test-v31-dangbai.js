@@ -137,6 +137,7 @@ async function waitFor(fn, ms, what) { const t = Date.now(); while (Date.now() -
 async function testPublicationLayouts(engine, st) {
   const db = engine.db, x = st.x, runner = engine.runner('ba');
   db.saveSettings({ postAuto: true, postPausedUntil: {}, postWindow: ['00:00', '23:59'], postFirstOn: true, postUpOn: true,
+    postUpWindow: ['00:00', '23:59'],
     postFirstTexts: ['Món thử vẫn còn hàng'], postUpTexts: ['Em cập nhật món thử'] });
   db.upsertItems([{ id: 'layout-test', name: 'Món thử', status: 'Còn hàng', price: 1000000 }]);
   const job = st.job(st.saveJob({ title: 'Món thử', itemId: 'layout-test', acc: 'ba', captions: { ba: 'Món thử trong môi trường giả lập' } }));
@@ -279,7 +280,7 @@ async function runLayoutSuite(port) {
   const checkBuyerPost = () => x.prepare('UPDATE ppost SET nextCheckAt = CASE WHEN id = ? THEN 0 ELSE ? END').run(pp.id, Date.now() + H);
   checkBuyerPost();
   const r = eng.runner('ba');
-  const winAll = () => db.saveSettings({ postWindow: ['00:00', '23:59'] }); winAll();
+  const winAll = () => db.saveSettings({ postWindow: ['00:00', '23:59'], postUpWindow: ['00:00', '23:59'] }); winAll();
   r.enqueue({ kind: 'maint', id: 0 }); await waitFor(() => !r.busy && !r.queue.length, 120e3, 'đọc bình luận');
   const cs = x.prepare('SELECT * FROM pcmt').all();
   ok(!cs.some(c => c.author === 'Khách nhầm'), 'bỏ bình luận của bài liên quan dù trong cùng trang');

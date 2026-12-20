@@ -40,6 +40,43 @@ function fixture(t) {
   };
   return {db,x,sales,remover,body,consign,totals,update};
 }
+test('Hóa đơn kiểm lại nguồn CSKH, khách giữ cọc và số tiền ngay trước khi ghi',async t=>{
+  const {db,x,remover}=fixture(t);
+  const driveRoot=fs.mkdtempSync(path.join(data,'web-drive-'));
+  fs.mkdirSync(path.join(driveRoot,'Kho'));
+  new (require('../src/web/settings').Settings)(db).save({driveRoot});
+  db.saveSettings({driveRoot,notionSyncedSource:INVENTORY,notionCustomerSource:CSKH,driveAutoCreate:false});
+  const inventory={writableScope:()=>INVENTORY,notions:{},notionWrites:0};
+  const writes=[];
+  let onQuery;
+  const {routes}=require('../src/web/routes').createWeb({db,inventory,remover,dataDir:data,runSaleSync(){},
+    request:async(_,url,method,payload)=>{
+      if(url.endsWith('/query')) {
+        onQuery?.();
+        return {results:[]};
+      }
+      if(method==='POST'||method==='PATCH')writes.push(payload.properties.Facebook.url);
+      return {properties:{'Giá chốt LC':{type:'number'}}};
+    }});
+  const bill={id:ITEM,template:'',buyer:'Khách thử',price:4000000,date:'2026-12-18',facebookLink:'facebook.com/demo.buyer',
+    payMode:'coc',deposit:500000,ship:30000,record:true,sold:true,confirm:true};
+  const run=patch=>routes['POST /api/web/invoice']({...bill,...patch});
+  await assert.rejects(run({deposit:4010000}),/tiền cọc/);
+  onQuery=()=>db.saveSettings({notionCustomerSource:'c'.repeat(32)});
+  await assert.rejects(run({sold:false}),/Nguồn CSKH/);
+  db.saveSettings({notionCustomerSource:CSKH});
+  onQuery=()=>x.prepare(`INSERT INTO sales_lead (name,personId,stage,itemId,quote,deposit,createdAt,updatedAt)
+    VALUES ('Khách thử','demo.buyer','deposit',?,4000000,500000,1,1)`).run(ITEM);
+  await assert.rejects(run({facebookLink:'facebook.com/other.buyer'}),/giữ cọc/);
+  onQuery=null;
+  await assert.rejects(run({deposit:300000}),/Tiền cọc khác/);
+  assert.deepEqual(writes,[]);
+  assert.equal(x.prepare('SELECT COUNT(*) n FROM sales_order').get().n,0);
+  const receipt=await run({});
+  assert.deepEqual(writes,['https://www.facebook.com/demo.buyer']);
+  assert.equal(remover.sales.orderSync(receipt.orderId).payment.left,3530000);
+});
+
 test('đơn cũ đổi giá phải xác nhận lại, đã thu tiền chỉ được bổ sung thông tin cùng giá', async t=>{
   t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-19T00:00:00Z')});
   const {db,x,sales,remover,totals,body}=fixture(t);

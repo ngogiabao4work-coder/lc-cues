@@ -7,7 +7,8 @@ function createPocketLauncher(options) {
   async function open() {
     if (closing) throw Error('Radar đang đóng. Mở lại sau khi cập nhật.');
     if (!running) {
-      running = import('../pocket/start.js').then(module => module.start(options)).catch(error => {
+      const modulePath = options.book ? '../pocket/book.js' : '../pocket/start.js';
+      running = import(modulePath).then(module => module.start(options)).catch(error => {
         running = undefined;
         throw error;
       });

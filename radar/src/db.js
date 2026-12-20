@@ -5,6 +5,7 @@
                  "Cần xem lại" (độ chắc < 0.6), dashboard xu hướng */
 const path = require('path');
 const fs = require('fs');
+const { randomUUID } = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const C = require('./core');
 const M = require('./match');
@@ -137,6 +138,37 @@ const C3_RE = /(?<![\p{L}\p{N}])(3\s?c|libre)(?![\p{L}\p{N}])|3 băng|ba băng|c
 const SCHEMA = 14;
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const UNK = { type: '(chưa rõ loại)', model: '(chưa rõ model)', ngon: 'Ngọn (chưa rõ chất liệu)' };
+
+function dealerLimit(value, min) {
+  const n = typeof value === 'string' ? Number(value) : value;
+  return Number.isSafeInteger(n) && n >= min ? n : null;
+}
+
+function validateTaxonomy(tx) {
+  const named = value => typeof value === 'string' && value.trim() !== '';
+  function words(list, field) {
+    if (!Array.isArray(list) || !list.every(named)) throw Error(field + ' phải là danh sách chữ.');
+  }
+  if (!Array.isArray(tx?.types) || !Array.isArray(tx.brands)) throw Error('Thiếu "brands" hoặc "types"');
+  for (const type of tx.types) {
+    if (!named(type?.name)) throw Error('Có loại hàng chưa đặt tên.');
+    words(type.words, 'Từ khóa của ' + type.name);
+  }
+  if (tx.materials != null && (typeof tx.materials !== 'object' || Array.isArray(tx.materials)))
+    throw Error('Chất liệu phải được nhóm theo tên.');
+  for (const [material, list] of Object.entries(tx.materials || {})) words(list, 'Từ khóa của ' + material);
+  for (const brand of tx.brands) {
+    if (!named(brand?.name)) throw Error('Có hãng chưa đặt tên.');
+    words(brand.aliases ?? [], 'Tên khác của ' + brand.name);
+    if (brand.defaultType && !C.CATS.includes(brand.defaultType)) throw Error('Loại mặc định không hợp lệ ở ' + brand.name);
+    if (!Array.isArray(brand.models ?? [])) throw Error('Cần danh sách model cho ' + brand.name);
+    for (const model of brand.models || []) {
+      if (!named(model?.name)) throw Error('Hãng ' + brand.name + ' có model chưa đặt tên.');
+      if (model.type && !C.CATS.includes(model.type)) throw Error('Loại không hợp lệ của ' + model.name);
+      words(model.aliases ?? [], 'Tên khác của ' + model.name);
+    }
+  }
+}
 
 class DB {
   constructor(file = path.join(DATA_DIR, 'radar.db')) {
@@ -530,6 +562,8 @@ class DB {
     return v;
   }
   findDup(p, akey, prodName, settings, opt = {}) {
+    // Bài chỉ có ảnh hoặc emoji cũng phải bỏ dấu chép caption của bài trước.
+    this._copyOf = '';
     const mine = opt.sh || C.shingles(p.text);
     if (!mine.size) return null;
     const di = opt.di || this.dupIndex();
@@ -543,7 +577,6 @@ class DB {
     for (const g of mine) { const s = di.inv.get(g); if (!s || s.size > 400) continue; for (const id of s) if (id !== p.id) hits.set(id, (hits.get(id) || 0) + 1); }
     if (realAkey(akey) && di.byA) for (const id of di.byA.get(akey) || []) if (id !== p.id && !hits.has(id)) hits.set(id, 0);
     let best = null, bestS = 0, copy = null, copyS = 0;
-    this._copyOf = '';
     const need = Math.min(3, mine.size);
     for (const [id, h] of hits) {
       const c = di.meta.get(id); if (!c) continue;
@@ -681,9 +714,16 @@ class DB {
   getSettings() {
     const s = { ...DEFAULT_SETTINGS };
     for (const r of this.db.prepare('SELECT k, v FROM settings').all()) { if (r.k.startsWith('catalog')) continue; try { s[r.k] = JSON.parse(r.v); } catch { } }
+    // Bản cũ có thể lưu ô trống thành 0 rồi ghi mọi người đăng vào Dealer vĩnh viễn.
+    s.dealerMin = dealerLimit(s.dealerMin, 2) ?? DEFAULT_SETTINGS.dealerMin;
+    s.dealerDays = dealerLimit(s.dealerDays, 1) ?? DEFAULT_SETTINGS.dealerDays;
     return s;
   }
   saveSettings(obj) {
+    if ('dealerMin' in obj && dealerLimit(obj.dealerMin, 2) === null)
+      throw Object.assign(Error('Ngưỡng Dealer phải là số nguyên từ 2 bài.'), {http:400});
+    if ('dealerDays' in obj && dealerLimit(obj.dealerDays, 1) === null)
+      throw Object.assign(Error('Thời gian tính Dealer phải là số nguyên từ 1 ngày.'), {http:400});
     const st = this.db.prepare('INSERT INTO settings(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v');
     for (const [k, v] of Object.entries(obj)) if (k in DEFAULT_SETTINGS) st.run(k, JSON.stringify(v));
     if (Object.keys(obj).some(k => /dealer|white|black|own/i.test(k))) this._ds = null;   // v2.0: chỉ tính lại Dealer khi đổi cài đặt liên quan
@@ -695,10 +735,41 @@ class DB {
     if (!fs.existsSync(f)) fs.copyFileSync(path.join(__dirname, 'taxonomy.default.json'), f);
     return JSON.parse(fs.readFileSync(f, 'utf8'));
   }
-  saveDict(obj) {
-    const f = path.join(DATA_DIR, 'taxonomy.json');
-    if (fs.existsSync(f)) { fs.mkdirSync(path.join(DATA_DIR, 'taxonomy-cu'), { recursive: true }); fs.copyFileSync(f, path.join(DATA_DIR, 'taxonomy-cu', 'taxonomy-' + Date.now() + '.json')); }
-    fs.writeFileSync(f, JSON.stringify(obj, null, 1)); this._cdict = null;
+  saveDict(obj, { reclassify = false } = {}) {
+    validateTaxonomy(obj);
+    const compiled = C.compileTaxonomy(obj);
+    const file = path.join(DATA_DIR, 'taxonomy.json');
+    const temp = file + '.' + randomUUID() + '.tmp';
+    const backup = path.join(DATA_DIR, 'taxonomy-cu', 'taxonomy-' + Date.now() + '-' + randomUUID() + '.json');
+    const existed = fs.existsSync(file);
+    let replaced = false;
+    const replace = () => {
+      if (existed) {
+        fs.mkdirSync(path.dirname(backup), { recursive:true });
+        fs.copyFileSync(file, backup, fs.constants.COPYFILE_EXCL);
+      }
+      fs.renameSync(temp, file);
+      replaced = true;
+    };
+    try {
+      fs.writeFileSync(temp, JSON.stringify(obj, null, 1), {flag:'wx'});
+      let updated;
+      // Chỉ thay tệp khi các dòng đã cập nhật xong và SQLite vẫn có thể hoàn tác.
+      if (reclassify) updated = this.reclassifyAll({compiled, beforeCommit:replace});
+      else replace();
+      this._cdict = compiled;
+      this._mb = null;
+      return updated;
+    } catch (error) {
+      // COMMIT vẫn có thể thất bại sau khi đổi tên tệp.
+      if (replaced) {
+        if (existed) fs.renameSync(backup, file);
+        else fs.unlinkSync(file);
+      }
+      throw error;
+    } finally {
+      if (!replaced) fs.rmSync(temp, {force:true});
+    }
   }
   cdict() { return this._cdict || (this._cdict = C.compileTaxonomy(this.getDict())); }
 
@@ -985,23 +1056,28 @@ class DB {
     return out.sort((a, b) => (b.enough - a.enough) || (b.score - a.score));
   }
   scoreSnapshot(why = 'tự động') {
-    const sc = this.groupScores(), t = Date.now();
-    const ins = this.db.prepare('INSERT INTO groupscores(t, gid, score, enough, parts) VALUES(?,?,?,?,?)');
-    this.db.exec('BEGIN'); for (const g of sc) if (!g.removed) ins.run(t, g.id, g.score, g.enough ? 1 : 0, JSON.stringify({ muaD: g.muaD, actD: g.actD, P: g.P })); this.db.exec('COMMIT');
-    const ok = sc.filter(g => g.enough && !g.removed);
-    this.saveSettings({ lastScoreAt: t, scoreScanMin: 0, scoreRounds: (this.getSettings().scoreRounds || 0) + 1 });
-    // v2.0.2: mỗi vòng tự loại nhóm chết và nhóm đủ dữ liệu dưới 1 điểm (Long giao toàn quyền 21/11)
-    // v5.11.0 (Long chốt 17/12): chỉ loại nhóm chết hoặc nhóm KHÔNG LIÊN QUAN (dưới 15% bài mua bán gậy). Điểm thấp mà vẫn bán gậy thì vẫn quét.
-    const rel = this.groupRelevance();
-    const bad = sc.filter(g => g.enough && !g.removed && (g.dead || rel.get(g.id)?.irrelevant));
-    if (bad.length && this.getSettings().autoRemoveGroups !== false) {
-      const dead = bad.filter(g => g.dead), junk = bad.filter(g => !g.dead);
-      if (dead.length) this.removeGroups(dead.map(g => g.id), 'Tự loại: nhóm chết hoặc chưa đọc được (có thể cần tham gia)');
-      if (junk.length) this.removeGroups(junk.map(g => g.id), 'Tự loại: không liên quan (dưới 15% bài mua bán gậy)');
-    }
+    const result = this.writeBatch(() => {
+      const sc = this.groupScores().filter(g => !g.removed);
+      const settings = this.getSettings();
+      const t = Math.max(Date.now(), (Number(settings.lastScoreAt) || 0) + 1);
+      const ins = this.db.prepare('INSERT INTO groupscores(t, gid, score, enough, parts) VALUES(?,?,?,?,?)');
+      for (const g of sc) {
+        ins.run(t, g.id, g.score, g.enough ? 1 : 0, JSON.stringify({ muaD: g.muaD, actD: g.actD, P: g.P }));
+      }
+      const ok = sc.filter(g => g.enough);
+      this.saveSettings({ lastScoreAt: t, scoreScanMin: 0, scoreRounds: (settings.scoreRounds || 0) + 1 });
+      // Nhóm điểm thấp nhưng vẫn bán gậy thì vẫn quét.
+      if (settings.autoRemoveGroups !== false) {
+        const dead = ok.filter(g => g.dead);
+        const junk = ok.filter(g => !g.dead && g.irrelevant);
+        if (dead.length) this.removeGroups(dead.map(g => g.id), 'Tự loại: nhóm chết hoặc chưa đọc được (có thể cần tham gia)');
+        if (junk.length) this.removeGroups(junk.map(g => g.id), 'Tự loại: không liên quan (dưới 15% bài mua bán gậy)');
+      }
+      this.log('info', `Chấm điểm nhóm (${why}): ${ok.length} nhóm đủ dữ liệu, ${sc.length - ok.length} nhóm đang chấm` + (ok.length ? ` · cao nhất ${ok[0].score} (${ok[0].name.slice(0, 40)}) · thấp nhất ${ok.at(-1).score}` : ''));
+      return { t, scored: ok.length };
+    });
     try { this.autoAddGroups(); } catch (e) { this.log('warn', 'Tự thêm nhóm: ' + e.message); }
-    this.log('info', `Chấm điểm nhóm (${why}): ${ok.length} nhóm đủ dữ liệu, ${sc.filter(g => !g.enough && !g.removed).length} nhóm đang chấm` + (ok.length ? ` · cao nhất ${ok[0].score} (${ok[0].name.slice(0, 40)}) · thấp nhất ${ok[ok.length - 1].score}` : ''));
-    return { t, scored: ok.length };
+    return result;
   }
   scoreHistory(gid) { return this.db.prepare('SELECT t, score, enough FROM groupscores WHERE gid = ? ORDER BY t').all(gid); }
   prevScores() {   // điểm lần chấm trước (để hiện ▲▼)
@@ -1009,10 +1085,31 @@ class DB {
     if (ts.length < 2) return new Map();
     return new Map(this.db.prepare('SELECT gid, score FROM groupscores WHERE t = ?').all(ts[1]).map(r => [r.gid, r.score]));
   }
+  removeGroupsBelow(value, expectedIds) {
+    const min = typeof value === 'string' && value.trim() ? Number(value) : value;
+    if (!Number.isFinite(min) || min < 0 || min > 100) {
+      throw Object.assign(Error('Nhập mức điểm từ 0 đến 100.'), { http:400 });
+    }
+    return this.writeBatch(() => {
+      const ids = this.groupScores().filter(g => g.enough && !g.removed && g.score < min).map(g => g.id);
+      if (expectedIds !== undefined) {
+        const expected = new Set(Array.isArray(expectedIds) ? expectedIds : []);
+        if (!Array.isArray(expectedIds) || ids.length !== expected.size || ids.some(id => !expected.has(id))) {
+          throw Object.assign(Error('Danh sách nhóm dưới ngưỡng đã thay đổi. Hãy kiểm tra và xác nhận lại.'), { http:409 });
+        }
+      }
+      if (ids.length) this.removeGroups(ids, `Điểm dưới ${min}`);
+      return ids.length;
+    });
+  }
   removeGroups(ids, reason = 'Em loại') {
     const st = this.db.prepare('UPDATE groups SET active = 0, removed = ?, removedAt = ? WHERE id = ?');
-    this.db.exec('BEGIN'); for (const id of [].concat(ids)) st.run(reason, Date.now(), id); this.db.exec('COMMIT'); this._gn = null;
-    this.log('info', `Loại ${[].concat(ids).length} nhóm khỏi danh sách quét (${reason})`);
+    const list = [].concat(ids);
+    this.writeBatch(() => {
+      for (const id of list) st.run(reason, Date.now(), id);
+      this.log('info', `Loại ${list.length} nhóm khỏi danh sách quét (${reason})`);
+    });
+    this._gn = null;
   }
   restoreGroup(id) { this.db.prepare(`UPDATE groups SET active = 1, removed = '', removedAt = 0 WHERE id = ?`).run(id); this._gn = null; }
 
@@ -1065,32 +1162,75 @@ class DB {
   }
   commentHot(postIds,now,dealers) { return require('./comment-view').hot(this,postIds,now,dealers); }
   commentQuery(options) { return require('./comment-view').query(this,options); }
+  // Cho phép lồng trong giao dịch của applySkip và lần chấm điểm nhóm.
+  writeBatch(write) {
+    this.db.exec('SAVEPOINT radar_batch');
+    try {
+      const result = write();
+      this.db.exec('RELEASE radar_batch');
+      return result;
+    } catch (error) {
+      if (this.db.isTransaction !== false) this.db.exec('ROLLBACK TO radar_batch; RELEASE radar_batch');
+      throw error;
+    }
+  }
   setCommentStatus(ids, status, note) {
     const up = this.db.prepare(`UPDATE comments SET status = ?, note = COALESCE(?, note) WHERE id = ?`);
-    this.db.exec('BEGIN'); for (const id of [].concat(ids)) up.run(status || '', note === undefined ? null : note, id); this.db.exec('COMMIT');
+    this.writeBatch(() => {
+      for (const id of [].concat(ids)) up.run(status || '', note ?? null, id);
+    });
   }
   /* v2.3: 1 bài – 1 trạng thái chung cho Radar · Bình luận · Khớp hàng.
      'xoa' = bỏ (ẩn ở cả 3 nơi) · 'xong' = đã nhắn / đã liên hệ · '' = đưa lại */
-  postDone(postId, status, { cmtOnly = false } = {}) {
-    if (!postId) return 0;
-    if (!cmtOnly) this.db.prepare('UPDATE posts SET status = ?, statusAt = ? WHERE id = ?').run(status || '', Date.now(), postId);
-    if (status) return this.db.prepare(`UPDATE comments SET status = ? WHERE postId = ? AND COALESCE(status, '') = ''`).run(status, postId).changes;
-    return this.db.prepare(`UPDATE comments SET status = '' WHERE postId = ? AND status IN ('xoa', 'xong')`).run(postId).changes;
+  postDone(postId, status, { cmtOnly = false, withUndo = false } = {}) {
+    if (!postId) return withUndo ? { n:0, undo:null } : 0;
+    return this.writeBatch(() => {
+      const undo = withUndo && !cmtOnly ? this.undoInfo(postId, status) : null;
+      if (!cmtOnly) {
+        const post = this.db.prepare(`UPDATE posts SET status = ?, statusAt = MAX(?, COALESCE(statusAt, 0) + 1)
+          WHERE id = ? RETURNING statusAt`).get(status || '', Date.now(), postId);
+        if (undo) {
+          if (!post) throw Object.assign(Error('Bài gốc đã bị xóa'), { http:409 });
+          undo.at = post.statusAt;
+          undo.applied = status || '';
+        }
+      }
+      const n = status
+        ? this.db.prepare(`UPDATE comments SET status = ? WHERE postId = ? AND COALESCE(status, '') = ''`).run(status, postId).changes
+        : this.db.prepare(`UPDATE comments SET status = '' WHERE postId = ? AND status IN ('xoa', 'xong')`).run(postId).changes;
+      return withUndo ? { n, undo } : n;
+    });
   }
   setPostComments(postId, status) { return this.db.prepare(`UPDATE comments SET status = ? WHERE postId = ? AND COALESCE(status, '') = ''`).run(status || '', postId).changes; }
   /* v3.8: hoàn tác "Bỏ cả bài" ở tab Bình luận – nhớ trạng thái cũ của bài + đúng những bình luận còn đang hiện */
-  undoInfo(postId) {
+  undoInfo(postId, status = 'xoa') {
     if (!postId) return { postId: '', status: '', cids: [] };
-    const p = this.db.prepare('SELECT status FROM posts WHERE id = ?').get(postId);
-    return { postId, status: p ? (p.status || '') : '', cids: this.db.prepare(`SELECT id FROM comments WHERE postId = ? AND COALESCE(status, '') = ''`).all(postId).map(r => r.id) };
+    const post = this.db.prepare('SELECT status, statusAt FROM posts WHERE id = ?').get(postId);
+    const rows = status
+      ? this.db.prepare(`SELECT id FROM comments WHERE postId = ? AND COALESCE(status, '') = ''`).all(postId)
+      : this.db.prepare(`SELECT id, status FROM comments WHERE postId = ? AND status IN ('xoa', 'xong')`).all(postId);
+    const undo = { postId, status:post?.status || '', previousAt:post?.statusAt ?? null, cids:rows.map(r => r.id) };
+    if (!status) undo.previous = rows.map(r => r.status);
+    return undo;
   }
-  undoPost({ postId = '', status = '', cids = [] } = {}) {
-    postId = String(postId || ''); if (!postId) return 0;
-    const ids = [].concat(cids || []).slice(0, 5000);
-    this.db.prepare('UPDATE posts SET status = ?, statusAt = ? WHERE id = ?').run(String(status || ''), Date.now(), postId);
-    const up = this.db.prepare(`UPDATE comments SET status = '' WHERE id = ? AND postId = ?`);
-    this.db.exec('BEGIN'); try { for (const id of ids) up.run(id, postId); this.db.exec('COMMIT'); } catch (e) { this.db.exec('ROLLBACK'); throw e; }
-    return ids.length;
+  undoPost({ postId = '', status = '', cids = [], at, applied, previousAt, previous } = {}) {
+    postId = String(postId || '');
+    if (!postId) return 0;
+    const guarded = at !== undefined;
+    const ids = [].concat(cids || []);
+    return this.writeBatch(() => {
+      const restore = this.db.prepare(`UPDATE posts SET status = ?, statusAt = ? WHERE id = ?
+        AND (? IS NULL OR (status = ? AND statusAt = ?))`);
+      const result = restore.run(String(status || ''), previousAt === undefined ? Date.now() : previousAt,
+        postId, at ?? null, applied ?? null, at ?? null);
+      if (guarded && !result.changes) throw Object.assign(Error('Trạng thái bài đã thay đổi. Hãy kiểm tra lại bài.'), { http:409 });
+      const up = this.db.prepare(`UPDATE comments SET status = ? WHERE id = ? AND postId = ? AND status = ?`);
+      let restored = 0;
+      for (const [i, id] of ids.entries()) {
+        restored += up.run(previous?.[i] || '', id, postId, applied ?? 'xoa').changes;
+      }
+      return guarded ? restored : ids.length;
+    });
   }
   setCommentTho(akey,name='') {
     if (!akey || typeof akey!=='string' || akey.startsWith('anon:') || akey==='name:') {
@@ -1376,19 +1516,21 @@ class DB {
     return this.db.prepare(`SELECT id, text, author, groupName, link, region, brand, model, note, statusAt, capturedAt FROM posts WHERE status = 'xoa' AND (note LIKE 'Né:%' OR note LIKE 'Loại:%' OR note LIKE 'Không bán:%' OR note LIKE 'Ngân sách thấp:%' OR note = 'Học sinh / sinh viên') AND capturedAt > ? ORDER BY capturedAt DESC LIMIT 300`).all(Date.now() - days * 86400e3);
   }
   setStatus(ids, status, note, fromMatch=false) {
-    if (fromMatch && status==='xong') {
-      const add=this.db.prepare("INSERT OR REPLACE INTO radar_contact SELECT id, ? FROM posts WHERE id=? AND intent='MUA' AND COALESCE(status,'')=''");
-      for (const id of [].concat(ids)) add.run(Date.now(),id);
-    } else if (status!=='xong') {
-      const undo=this.db.prepare('DELETE FROM radar_contact WHERE postId=?');
-      for (const id of [].concat(ids)) undo.run(id);
-    }
-    const st = this.db.prepare('UPDATE posts SET status = ?, statusAt = ? WHERE id = ?');
-    for (const id of [].concat(ids)) st.run(status || '', Date.now(), id);
-    // v2.3: bỏ ở Radar thì bình luận của bài đó cũng ẩn ở tab Bình luận; đưa lại thì hiện lại
-    if (status === 'xoa') { const u = this.db.prepare(`UPDATE comments SET status = 'xoa' WHERE postId = ? AND COALESCE(status, '') = ''`); for (const id of [].concat(ids)) u.run(id); }
-    else if (!status) { const u = this.db.prepare(`UPDATE comments SET status = '' WHERE postId = ? AND status = 'xoa'`); for (const id of [].concat(ids)) u.run(id); }
-    if (note !== undefined) for (const id of [].concat(ids)) this.db.prepare('UPDATE posts SET note = ? WHERE id = ?').run(String(note).slice(0, 500), id);
+    this.writeBatch(() => {
+      if (fromMatch && status==='xong') {
+        const add=this.db.prepare("INSERT OR REPLACE INTO radar_contact SELECT id, ? FROM posts WHERE id=? AND intent='MUA' AND COALESCE(status,'')=''");
+        for (const id of [].concat(ids)) add.run(Date.now(),id);
+      } else if (status!=='xong') {
+        const undo=this.db.prepare('DELETE FROM radar_contact WHERE postId=?');
+        for (const id of [].concat(ids)) undo.run(id);
+      }
+      const st = this.db.prepare('UPDATE posts SET status = ?, statusAt = MAX(?, COALESCE(statusAt, 0) + 1) WHERE id = ?');
+      for (const id of [].concat(ids)) st.run(status || '', Date.now(), id);
+      // v2.3: bỏ ở Radar thì bình luận của bài đó cũng ẩn ở tab Bình luận; đưa lại thì hiện lại
+      if (status === 'xoa') { const u = this.db.prepare(`UPDATE comments SET status = 'xoa' WHERE postId = ? AND COALESCE(status, '') = ''`); for (const id of [].concat(ids)) u.run(id); }
+      else if (!status) { const u = this.db.prepare(`UPDATE comments SET status = '' WHERE postId = ? AND status = 'xoa'`); for (const id of [].concat(ids)) u.run(id); }
+      if (note !== undefined) for (const id of [].concat(ids)) this.db.prepare('UPDATE posts SET note = ? WHERE id = ?').run(String(note).slice(0, 500), id);
+    });
   }
   /* Nhận kết quả AI. v1.5: AI chưa chắc (< 0.6) → giữ nhãn luật; AI chắc → qua "chốt chặn" (đổi chéo, hỏi giá, phụ kiện, dịch vụ…) rồi mới lưu */
   setAI(id, r, by = '') {
@@ -1581,9 +1723,11 @@ class DB {
     const fin = n => {
       let kids = [...n.kids.values()].map(fin).sort((a, b) => (a.name.startsWith('(') - b.name.startsWith('(')) || b.BAN - a.BAN || b.MUA - a.MUA);
       if (minBan > 0) {
-        const small = kids.filter(k => k.BAN < minBan && !k.MUA);   // v2.5: dòng có người tìm mua thì luôn hiện (hàng hiếm = cơ hội)
+        // Chỉ gộp dòng ít bài bán và chưa có ai tìm mua.
+        const onlySales = k => k.BAN < minBan && !k.MUA;
+        const small = kids.filter(onlySales);
         if (small.length) {
-          kids = kids.filter(k => k.BAN >= minBan);
+          kids = kids.filter(k => !onlySales(k));
           hiddenRows += small.length;
           const sum = small.reduce((a, k) => ({ MUA: a.MUA + k.MUA, BAN: a.BAN + k.BAN }), { MUA: 0, BAN: 0 });
           kids.push({ name: `+ ${small.length} mục chỉ có bài bán (< ${minBan}), chưa ai tìm`, small: true, MUA: sum.MUA, BAN: sum.BAN, total: sum.MUA + sum.BAN,
@@ -1671,23 +1815,62 @@ class DB {
   }
   exportAll() { return this.db.prepare('SELECT * FROM posts ORDER BY capturedAt DESC').all(); }
   importRows(rows) {
+    if (!Array.isArray(rows)) throw Object.assign(new Error('Tệp JSON cần chứa danh sách bài.'), { http:400 });
+    const cols = [
+      'id', 'authorId', 'link', 'linkHow', 'groupId', 'groupName', 'author', 'text', 'images', 'thumb',
+      'capturedAt', 'postedApprox', 'timeText', 'intent', 'confidence', 'source', 'evidence', 'sold',
+      'product', 'ptype', 'brand', 'model', 'price', 'priceRaw', 'own', 'dupOf', 'seen', 'groupsSeen',
+      'aiTried', 'cut', 'off', 'status', 'statusAt', 'note', 'region', 'anon', 'hn', 'origin', 'aiBy',
+      'akey', 'cmtAt', 'cmtN', 'cmtCnt', 'copyOf'
+    ];
+    const insert = this.db.prepare(`INSERT INTO posts (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})
+      ON CONFLICT(id) DO NOTHING`);
     let n = 0;
-    const cols = ['id', 'authorId', 'link', 'linkHow', 'groupId', 'groupName', 'author', 'text', 'images', 'thumb', 'capturedAt', 'postedApprox', 'timeText', 'intent', 'confidence', 'source', 'evidence', 'sold', 'product', 'ptype', 'brand', 'model', 'price', 'priceRaw', 'own', 'dupOf', 'seen', 'groupsSeen', 'aiTried', 'cut', 'off', 'status', 'statusAt', 'note'];
-    const st = this.db.prepare(`INSERT OR IGNORE INTO posts (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`);
-    for (const r of rows) { if (r && r.id && r.text) { st.run(...cols.map(c => r[c] ?? (c === 'off' || c === 'status' || c === 'note' || c === 'authorId' ? '' : null))); n++; } }
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const [index, r] of rows.entries()) {
+        const invalid = () => Object.assign(new Error(`Dữ liệu bài thứ ${index + 1} trong tệp JSON không hợp lệ.`), { http:400 });
+        if (!r?.id || typeof r.text !== 'string') throw invalid();
+        const row = {
+          authorId:'', off:'', status:'', note:'', origin:'nhom', aiBy:'', copyOf:'', own:0, seen:1,
+          aiTried:0, cut:0, cmtAt:0, cmtN:0, cmtCnt:-1, ...r
+        };
+        if (row.groupsSeen) {
+          let groups;
+          try { groups = JSON.parse(row.groupsSeen); } catch { throw invalid(); }
+          if (!Array.isArray(groups)) throw invalid();
+        }
+        if (cols.some(key => row[key] != null && typeof row[key] === 'object')) throw invalid();
+        row.akey ||= akeyOf(row);
+        row.anon ??= Number(C.isAnonName(row.author));
+        row.hn ??= Number(C.isHN(row.text, row.groupName));
+        row.region ??= C.extractRegion(row.text, row.groupName);
+        const values = cols.map(key => typeof row[key] === 'boolean' ? Number(row[key]) : row[key] ?? null);
+        n += insert.run(...values).changes;
+      }
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.db.exec('ROLLBACK');
+      throw e;
+    }
+    if (n) {
+      this._ds = this._tw = null;
+      this._di = this._dw = this._sh = null;
+    }
     return n;
   }
-  reclassifyAll({ keepAI = false } = {}) { // chạy lại luật + cây sản phẩm + khu vực + sửa tên người đăng; giữ nhãn em tự sửa (và nhãn AI nếu keepAI); người đăng giải đấu → black list
+  reclassifyAll({ keepAI = false, compiled, beforeCommit } = {}) { // chạy lại luật + cây sản phẩm + khu vực + sửa tên người đăng; giữ nhãn em tự sửa (và nhãn AI nếu keepAI); người đăng giải đấu → black list
     const rows = this.db.prepare(`SELECT id, text, images, source, author, authorId, own, groupId, groupName, anon, origin FROM posts`).all();
     const gids = new Set(this.db.prepare('SELECT id FROM groups').all().map(r => r.id));
     const up = this.db.prepare('UPDATE posts SET intent = ?, confidence = ?, evidence = ?, off = ?, product = ?, ptype = ?, brand = ?, model = ?, region = ?, author = ?, anon = ?, source = \'rule\', aiTried = 0 WHERE id = ?');
     const upP = this.db.prepare('UPDATE posts SET product = ?, ptype = ?, brand = ?, model = ?, region = ?, author = ?, anon = ? WHERE id = ?');
-    this._cdict = null; this._gn = null;
+    this._gn = null;
+    if (!compiled) this._cdict = null;
     const gn = this.groupNames();
     this.db.exec('BEGIN');
     try {
       for (const r of rows) {
-        const pr = C.extractProduct(r.text, this.cdict());
+        const pr = C.extractProduct(r.text, compiled || this.cdict());
         const author = C.cleanAuthor(r.author, r.text, gn);
         const anon = r.anon || C.isAnonName(author) ? 1 : 0;
         const region = C.extractRegion(r.text, r.groupName);
@@ -1698,8 +1881,13 @@ class DB {
         up.run(c.intent, c.confidence, JSON.stringify(c.evidence), c.off || '', pr.name, pr.type, pr.brand, pr.model, region, author, anon, r.id);
         if (c.off === 'giai' && !r.own) { const k = akeyOf({ id: r.id, authorId: r.authorId, author }); if (k !== 'name:' && !k.startsWith('anon:')) this.setAuthor(k, 'black', author, 'Đăng giải đấu'); }
       }
+      beforeCommit?.();
       this.db.exec('COMMIT');
-    } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    } catch (e) {
+      if (this.db.isTransaction !== false) this.db.exec('ROLLBACK');
+      throw e;
+    }
+    this._ds = this._dn = this._tw = this._di = null;
     return rows.length;
   }
   accuracy() { // đo độ chính xác: so nhãn em sửa với kết quả luật

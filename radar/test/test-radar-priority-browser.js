@@ -115,3 +115,77 @@ test('Bình luận · Dealer, E và Z, bài chỉ còn Dealer, Shift+R, sắp x�
   await page.locator('#ctl_commentCoverage').waitFor();
   assert.match(await page.locator('#ctl_commentCoverage').innerText(),/Độ trễ trung vị.*Độ phủ/);
 });
+
+test('Người đăng giữ ngưỡng đang nhập khi làm mới và chặn lưu ô trống',async t=>{
+  const page=await open(t,'who');
+  const min=page.locator('#w_dealerMin'), days=page.locator('#w_dealerDays');
+  await page.waitForFunction(()=>document.querySelector('#w_dealerDays').value);
+  const before=await min.inputValue();
+  await min.fill('32');
+  await page.evaluate(()=>loadWho());
+  assert.equal(await min.inputValue(),'32');
+  await min.fill('');
+  await page.locator('#who .btn.pri').click();
+  assert.equal(await min.evaluate(el=>el.validity.valueMissing),true);
+  const invalid=await page.request.post(base+'/api/settings',{headers:{origin:base},data:{dealerMin:0}});
+  assert.equal(invalid.status(),400);
+  assert.equal((await (await page.request.get(base+'/api/authors')).json()).dealerMin,Number(before));
+  await min.fill('32');
+  await days.fill('6');
+  await page.locator('#who .btn.pri').click();
+  await page.waitForFunction(()=>document.querySelector('#w_msg').textContent.includes('Đã lưu'));
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#w_dealerMin').value==='32');
+  assert.equal(await days.inputValue(),'6');
+});
+
+test('Cài đặt giữ nháp, chỉ ghi phần đã sửa và giữ thay đổi từ cửa sổ khác',async t=>{
+  const page=await open(t,'set');
+  const clean=page.locator('#s_cleanDays'), match=page.locator('#s_matchDays');
+  const save=page.getByRole('button',{name:'Lưu cài đặt',exact:true});
+  const url=base+'/api/settings';
+  const write=data=>page.request.post(url,{headers:{origin:base},data});
+  await page.waitForFunction(()=>document.querySelector('#s_cleanDays').value);
+  await clean.fill('21');
+  await page.evaluate(()=>loadSet());
+  assert.equal(await clean.inputValue(),'21');
+  assert.ok((await write({matchDays:11})).ok());
+  const response=page.waitForResponse(r=>r.url()===url&&r.request().method()==='POST');
+  await save.click();
+  const saved=await response;
+  assert.deepEqual(saved.request().postDataJSON(),{cleanDays:'21'});
+  assert.equal((await saved.json()).matchDays,11);
+  await page.waitForFunction(()=>document.querySelector('#s_matchDays').value==='11');
+  await match.fill('');
+  await save.click();
+  assert.equal(await match.evaluate(el=>el===document.activeElement&&!el.validity.valid),true);
+  for(const invalid of [{matchDays:''},{commentDays:15},{commentPerHour:0},{junkDays:null},{ownAuthors:true}]) {
+    assert.equal((await write({cleanDays:0,...invalid})).status(),400);
+  }
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#s_matchDays').value==='11');
+  assert.equal(await clean.inputValue(),'21');
+});
+
+test('Cây sản phẩm giữ nháp khi làm mới và khi máy chủ từ chối JSON',async t=>{
+  const page=await open(t,'set');
+  const tree=page.locator('#tx details').first(), name=tree.locator('.b-name');
+  const raw=page.locator('#dict');
+  await tree.locator('summary').click();
+  await name.fill('Hãng đang chỉnh');
+  await page.evaluate(()=>loadSet());
+  assert.equal(await name.inputValue(),'Hãng đang chỉnh');
+  await page.locator('details:has(> #dict) > summary').click();
+  const draft=JSON.parse(await raw.inputValue());
+  assert.equal(draft.brands[0].name,'Hãng đang chỉnh');
+  draft.brands[0].aliases='sai cấu trúc';
+  await raw.fill(JSON.stringify(draft));
+  await page.getByRole('button',{name:'Lưu JSON'}).click();
+  await page.waitForFunction(()=>document.querySelector('#dictMsg').textContent.includes('Chưa lưu'));
+  await page.evaluate(()=>loadSet());
+  assert.equal(await raw.inputValue(),JSON.stringify(draft));
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Dùng lại cây đang sửa'}).click();
+  assert.equal(await name.inputValue(),'Hãng đang chỉnh');
+  assert.ok(Array.isArray(JSON.parse(await raw.inputValue()).brands[0].aliases));
+});

@@ -27,6 +27,7 @@ function payment({ price, ship = 0, deposit = 0, mode = 'ck', trade = 0 }) {
   if (!Number.isSafeInteger(trade) || trade<0 || trade>price) throw Error('Kiểm tra giá nhận đổi');
   const total = price + ship - trade;
   if (mode === 'coc' && !(deposit > 0)) throw Error('Nhập số tiền khách đã cọc');
+  if (mode === 'cod' && deposit > 0) throw Error('Khách đã cọc. Chọn “Đặt cọc, còn lại COD” hoặc xóa tiền cọc.');
   if (deposit > total) throw Error('Tiền cọc lớn hơn tổng đơn');
   const paid = mode === 'coc' ? deposit : mode === 'cod' ? 0 : total;
   const left = total - paid;
