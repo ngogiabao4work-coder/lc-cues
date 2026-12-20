@@ -10,6 +10,7 @@ const { Viewer } = require('./src/viewer');
 const { startAIWorker, testProviders } = require('./src/ai');
 
 const PORT = Number(process.env.PORT || 5177);
+const pocket = require('./src/pocket').createPocketLauncher({dataDir:DATA_DIR,port:PORT});
 const db = new DB(process.env.LCR_DB || undefined);
 const scanner = new ScannerPool(db);
 const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
@@ -202,6 +203,7 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
+  try { await pocket.close(); } catch { }
   try { await needs.close(); } catch { }
   try { await marketReader.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
@@ -311,6 +313,7 @@ const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,me
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const routes = {
+  'POST /api/pocket/open': () => pocket.open(),
   'GET /api/needs/summary': () => needs.run('summary'),
   'GET /api/needs/counts': () => needs.run('counts'),
   'POST /api/needs': body => needs.run(body.action,body),
@@ -922,6 +925,8 @@ const server = http.createServer(async (req, res) => {
   try {
     const logoRoute=u.pathname.startsWith('/api/post/watermark') || u.pathname==='/api/post/job/wm';
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
+    if (u.pathname === '/api/pocket/open' && (!sameOrigin || req.headers['sec-fetch-site']==='cross-site' || shuttingDown))
+      return send(res,403,{error:'Mở LC Pocket từ menu Bán hàng khi Radar đang chạy.'});
     if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock')) && ((req.method==='POST' && !sameOrigin) ||
         (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
       return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});

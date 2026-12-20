@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.26.0 – LC Pocket trong Bán hàng
+
+Chọn **Bán hàng → LC Pocket** để mở cửa sổ riêng. Vào **Kho cơ** để so giá, ảnh và mã giữa bản xem trước của Radar và lccues.com. Khi kho quá 15 phút, bấm **Đồng bộ kho** trước khi lập phiếu.
+
+**Gửi cơ → Web** dùng hộp thư thử tại máy. **Kho cơ → Xem đơn Radar mẫu** cho phép kiểm tra tiền cọc, COD, QR và hồ sơ PDF. Dùng thông tin mẫu. Khi tắt hoặc cập nhật Radar, các phiếu thử sẽ mất. Chỉ danh mục công khai và ảnh sản phẩm được lưu cho lần mở tiếp theo.
+
 ## v5.25.0 – Từ Drive vào Kho Notion và lccues.com
 
 Mở **Kho hàng → Drive → Notion** và bật tự tạo. Đặt ảnh JPG, PNG hoặc WebP trong **Kho / loại / tên sản phẩm**. Dùng tên có thể đăng công khai. Radar chờ hai lần đồng bộ ổn định, nhập từng món rõ ràng vào đúng Kho, lấy STT do Notion cấp và nối lại thư mục ảnh. Khi đổi gốc Drive hoặc nguồn Kho, kiểm tra và bật lại ở nguồn mới.
