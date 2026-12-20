@@ -1,483 +1,153 @@
 <!doctype html>
 <html lang="vi">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LC Cues · Một cây gậy. Một chất riêng.</title>
-<meta name="description" content="LC Cues: gậy bi-a cũ, chụp kỹ từng cây. Chuôi, ngọn, phá, nhảy, bao, full cây. Nhắn Messenger để hỏi.">
-<meta name="theme-color" content="#F8F3E8">
-<link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png">
-<link rel="apple-touch-icon" href="assets/img/favicon-256.png">
-<meta property="og:site_name" content="LC Cues">
-<meta property="og:locale" content="vi_VN">
-<meta property="og:type" content="website">
-<meta property="og:title" content="LC Cues · Một cây gậy. Một chất riêng.">
-<meta property="og:description" content="Gậy bi-a cũ, chụp kỹ từng cây. Nhắn Messenger để hỏi.">
-<!-- DEPLOY STEP: og:url và og:image phải là địa chỉ tuyệt đối; trang từng cây do Radar tạo riêng để Messenger hiện đúng ảnh cây -->
-<link rel="canonical" href="https://lccues.com/">
-<meta property="og:url" content="https://lccues.com/">
-<meta property="og:image" content="https://lccues.com/assets/img/og-cover.jpg">
-<link rel="canonical" href="https://lccues.com/">
-<link rel="stylesheet" id="font-css" href="assets/fonts/archivo.css">
-<style>
-:root{color-scheme:light;
-  --bg:#F8F3E8;--bg2:#E5E3DF;--paper:#FFFCF5;--case:#0E0E0D;
-  --ink:#141414;--ink2:#5E5D5A;--ink3:#8C8A86;--line:rgba(20,20,20,.10);
-  --f:var(--font,'Archivo'),system-ui,-apple-system,'Segoe UI',sans-serif;
-  --ease:cubic-bezier(.2,.8,.2,1);--w:min(1280px,calc(100vw - 40px))}
-*{box-sizing:border-box;min-width:0}
-html{overflow-x:clip;-webkit-text-size-adjust:100%;scroll-padding-top:84px}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--f);overflow-x:clip;-webkit-font-smoothing:antialiased}
-img{display:block;max-width:100%}
-a{color:inherit}
-button{font:inherit;color:inherit}
-h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.02em;line-height:1.1}
-.wrap{width:var(--w);margin-inline:auto}
-.num{font-variant-numeric:tabular-nums}
-[hidden]{display:none!important}
-.skip{position:absolute;left:12px;top:-60px;z-index:99;background:var(--ink);color:#fff;padding:10px 14px;border-radius:999px;font-weight:700;text-decoration:none}
-.skip:focus{top:12px}
-:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:8px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 24px;border-radius:999px;border:1.5px solid var(--ink);background:transparent;text-decoration:none;font-weight:700;font-size:15px;cursor:pointer;transition:background .2s,color .2s,transform .2s var(--ease)}
-.btn:hover{transform:translateY(-1px)}
-.btn.dark{background:var(--ink);color:#fff}
-.btn.dark:hover{background:#2a2a2a}
-.btn svg{width:19px;height:19px;flex:none}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F8F3E8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png">
+  <link rel="apple-touch-icon" href="assets/img/favicon-256.png">
+  <!-- share:start -->
+  <title>LC Cues · Một cây gậy. Một chất riêng.</title>
+  <meta name="description" content="Khám phá cơ bida đã qua sử dụng tại LC Cues. Xem ảnh thật, so sánh, tìm cơ, lên đời và ký gửi.">
+  <meta property="og:site_name" content="LC Cues">
+  <meta property="og:locale" content="vi_VN">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="LC Cues · Một cây gậy. Một chất riêng.">
+  <meta property="og:description" content="Ảnh thật từng cây. Tìm cơ, lên đời và ký gửi tại LC Cues.">
+  <meta property="og:url" content="https://lccues.com/">
+  <meta property="og:image" content="https://lccues.com/assets/img/og-cover.jpg">
+  <link rel="canonical" href="https://lccues.com/">
+  <!-- share:end -->
+  <style>:root{--bg:#F8F3E8;--ink:#141414;--case:#0E0E0D;--paper:#FFFCF5}</style>
+  <script>
+    async function readShopFile(request, timeout, fallback) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        const response = await request(controller.signal);
+        return response.ok ? await response.json() : fallback;
+      } catch {
+        return fallback;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    window.shopData = Promise.all([
+      readShopFile(signal => fetch('site.json', {cache:'no-cache', signal}), 2500, {}),
+      readShopFile(signal => fetch('catalog.json', {cache:'no-cache', signal}), 12000, null)
+    ]);
+  </script>
+  <link rel="stylesheet" id="font-css" href="assets/fonts/archivo.css">
+  <link rel="stylesheet" href="assets/showroom.css">
+  <link rel="stylesheet" href="assets/product.css">
+  <script defer src="assets/catalog-tools.js"></script>
+  <script defer src="assets/showroom.js"></script>
+  <script defer src="assets/product.js"></script>
+  <script defer src="assets/requests.js"></script>
 </head>
 <body>
-<a class="skip" href="#main">Bỏ qua, tới nội dung</a>
-
-<style>
-.top{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid transparent;transition:border-color .3s}
-.top.line{border-color:var(--line)}
-.top .wrap{display:flex;align-items:center;gap:20px;height:72px}
-.brand{display:flex;align-items:center;min-height:44px}
-.brand img{height:38px;width:auto}
-.top .btn{margin-left:auto;min-height:42px;padding:0 18px;font-size:14px}
-@media (max-width:640px){.top .wrap{height:64px}.brand img{height:32px}.top .btn{display:none}}
-</style>
-<header class="top" id="top">
-  <div class="wrap">
-    <a class="brand" href="./" id="home-link" aria-label="LC Cues, về trang chủ"><img src="assets/img/mark-51-dark.webp" alt="LC Cues" width="518" height="317"></a>
-    <a class="btn dark js-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.4 2 2 6.1 2 11.6c0 2.9 1.2 5.4 3.1 7.1v3.3l3-1.7c1.2.3 2.5.5 3.9.5 5.6 0 10-4.1 10-9.6S17.6 2 12 2zm1 12.9-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"/></svg>Nhắn Messenger</a>
-  </div>
-</header>
-
-<main id="main" tabindex="-1">
-<div id="home">
-
-<style>
-.hero{padding:clamp(36px,6vw,80px) 0 0;text-align:center}
-.hero + .shop{padding-top:clamp(48px,7vw,96px)}
-.hero .logo{height:auto;width:clamp(150px,20vw,270px);margin:0 auto 26px;animation:rise .9s var(--ease) both}
-.hero h1{font-size:clamp(40px,7.2vw,96px);letter-spacing:-.04em;line-height:1;animation:rise .9s .08s var(--ease) both}
-.hero p{max-width:34ch;margin:20px auto 0;font-size:clamp(17px,1.6vw,20px);color:var(--ink2);animation:rise .9s .16s var(--ease) both}
-.hero .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px;animation:rise .9s .24s var(--ease) both}
-@keyframes rise{from{opacity:0;transform:translateY(18px)}}
-@media (max-width:640px){.hero{padding-top:20px}.hero .logo{width:120px;margin-bottom:18px}}
-</style>
-<section class="hero" aria-labelledby="hero-h">
-  <div class="wrap">
-    <img class="logo" src="assets/img/logo-41-dark.webp" alt="" width="760" height="586">
-    <h1 id="hero-h">Một cây gậy.<br>Một chất riêng.</h1>
-    <p id="hero-sub">Gậy đã qua tay dân chơi, em lựa cây còn ngon để theo bác thêm nhiều trận.</p>
-    <div class="row">
-      <a class="btn dark" href="#hang">Coi hàng</a>
-      <a class="btn js-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener">Nhắn Messenger</a>
+  <a class="skip" href="#hang">Đến kho cơ</a>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="LC Cues, trang chủ"><img src="assets/img/logo-41-dark.webp" alt="LC Cues" width="760" height="586"></a>
+      <nav class="primary" aria-label="Danh mục">
+        <a href="#hang">Kho cơ</a>
+        <button data-act="advisor">Tư vấn chọn cơ</button>
+        <button data-act="trade">Thu cũ lên đời</button>
+        <button data-act="consign">Ký gửi</button>
+        <button data-act="track">Tra cứu</button>
+      </nav>
+      <div class="utilities">
+        <button class="icon" data-act="search" aria-label="Tìm sản phẩm" data-icon="search"></button>
+        <button class="icon" data-act="saved" aria-label="Yêu thích"><span data-icon="heart"></span><span id="saved-count" hidden></span></button>
+        <button class="pill dark contact" data-act="contact"><span data-icon="chat"></span>Liên hệ</button>
+        <button class="icon mobile-menu" data-act="menu" aria-label="Mở trình đơn" data-icon="menu"></button>
+      </div>
     </div>
-  </div>
-</section>
-
-<style>
-.shop{padding:clamp(56px,8vw,110px) 0 40px}
-.shop h2,.sold h2{font-size:clamp(28px,3.6vw,48px);letter-spacing:-.03em}
-.tabs{display:flex;gap:8px;margin:24px 0 30px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
-.tabs::-webkit-scrollbar{display:none}
-.tab{flex:none;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:var(--paper);cursor:pointer;font-size:15px;font-weight:700;display:inline-flex;align-items:center;gap:8px;transition:background .2s,color .2s,border-color .2s}
-.tab small{font-weight:400;color:var(--ink3);font-size:13px}
-.tab:hover{border-color:var(--ink)}
-.tab[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.tab[aria-pressed=true] small{color:rgba(255,255,255,.65)}
-.tab:disabled{opacity:.4;cursor:default}
-.tab:disabled:hover{border-color:var(--line)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:clamp(14px,2vw,28px)}
-@media (max-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}}
-.card{display:block;text-decoration:none}
-.card .ph{position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;background:var(--case)}
-.card .ph img{width:100%;height:100%;object-fit:cover;transition:transform 1s var(--ease),opacity .4s}
-.card .ph .alt{position:absolute;inset:0;opacity:0}
-.card:hover .ph img{transform:scale(1.04)}
-.card:hover .ph .alt{opacity:1}
-.card .n{position:absolute;right:12px;top:12px;color:#fff;font-size:12px;background:rgba(0,0,0,.5);padding:3px 9px;border-radius:999px;backdrop-filter:blur(6px)}
-.card .bd{padding:14px 2px 0}
-.card h3{font-size:17px;font-weight:700;letter-spacing:-.01em;line-height:1.3}
-.card .pr{font-size:17px;margin-top:4px;font-weight:700}
-.card .mt{font-size:14px;color:var(--ink2);margin-top:2px}
-@media (max-width:560px){.card .ph{border-radius:14px}.card h3,.card .pr{font-size:15px}.card .mt{font-size:13px}}
-.empty{padding:48px 20px;text-align:center;color:var(--ink2);background:var(--paper);border-radius:18px}
-.sold{padding:clamp(40px,6vw,80px) 0 20px}
-.sold .grid{margin-top:26px}
-.sold .card{cursor:default}
-.sold .card .ph img{filter:grayscale(.85) brightness(.85)}
-.sold .card:hover .ph img{transform:none}
-.sold .tag{position:absolute;left:12px;top:12px;background:#fff;color:var(--ink);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
-</style>
-<style>
-#featured{padding-top:clamp(36px,5vw,72px)}
-#featured h2{font-size:clamp(28px,3.6vw,48px);letter-spacing:-.03em}
-#featured .grid{margin-top:24px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr))}
-#featured .card{max-width:420px}
-#terms{padding:24px 0 60px}
-#terms p{max-width:75ch;white-space:pre-line;overflow-wrap:anywhere}
-@media(min-width:1000px){#grid,#soldgrid{grid-template-columns:repeat(var(--columns,4),minmax(0,1fr))}}
-</style>
-<section id="featured" aria-labelledby="featured-h" hidden>
-  <div class="wrap"><h2 id="featured-h">Cây nổi bật</h2><div class="grid" id="picked"></div></div>
-</section>
-<section class="shop" id="hang" aria-labelledby="hang-h">
-  <div class="wrap">
-    <h2 id="hang-h">Hàng đang có</h2>
-    <div class="tabs" id="tabs" role="group" aria-label="Lọc theo loại"></div>
-    <div class="grid" id="grid"><div class="empty">Đang tải hàng…</div></div>
-  </div>
-</section>
-
-<section class="sold" id="daban" aria-labelledby="daban-h" hidden>
-  <div class="wrap">
-    <h2 id="daban-h">Đã bán gần đây</h2>
-    <div class="grid" id="soldgrid"></div>
-  </div>
-</section>
-
-<style>
-.buy{padding:clamp(56px,8vw,100px) 0}
-.buy .box{background:var(--ink);color:#fff;border-radius:clamp(18px,2.4vw,32px);padding:clamp(28px,4vw,56px);display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap}
-.buy h2{font-size:clamp(24px,3vw,40px);letter-spacing:-.03em}
-.buy p{margin:10px 0 0;color:rgba(255,255,255,.72);max-width:52ch}
-.buy .btn{border-color:#fff;background:#fff;color:var(--ink)}
-</style>
-<section id="trade" class="buy" aria-labelledby="buy-h">
-  <div class="wrap"><div class="box">
-    <div><h2 id="buy-h">Thu gậy, ký gửi, lên đời.</h2><p id="buy-text">Em thu Predator, Peri, Cuetec và nhiều hãng khác. Bác có cây muốn bán thì nhắn em.</p></div>
-    <a class="btn js-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener">Nhắn em</a>
-  </div></div>
-</section>
-<section class="wrap" id="terms" aria-labelledby="terms-h" hidden>
-  <h2 id="terms-h"></h2><p id="terms-text"></p>
-</section>
-</div>
-
-<style>
-#item{padding:clamp(16px,3vw,32px) 0 40px}
-.back{display:inline-flex;align-items:center;gap:6px;color:var(--ink2);text-decoration:none;font-size:15px;min-height:44px;font-weight:700}
-.back:hover{color:var(--ink)}
-.pd{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(24px,4vw,64px);align-items:start;margin-top:8px}
-@media (max-width:900px){.pd{grid-template-columns:1fr}}
-.stage{position:relative}
-.track{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:24px;background:var(--case);scrollbar-width:none}
-.track::-webkit-scrollbar{display:none}
-.track figure{flex:0 0 100%;margin:0;scroll-snap-align:start;aspect-ratio:4/5;max-height:82vh;display:grid;place-items:center;position:relative}
-.track img{width:100%;height:100%;object-fit:contain}
-.track iframe{width:100%;height:100%;border:0}
-.track video{width:100%;height:100%;object-fit:contain;background:#000}
-.vid{position:absolute;inset:0;display:grid;place-items:center;background:none;border:0;cursor:pointer;color:#fff}
-.vid b{display:grid;place-items:center;width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(8px)}
-.gbtn{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.9);cursor:pointer;display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-.gbtn.p{left:14px}.gbtn.n{right:14px}
-@media (pointer:coarse){.gbtn{display:none}}
-.cnt{position:absolute;right:14px;bottom:14px;color:#fff;font-size:13px;background:rgba(0,0,0,.5);padding:3px 10px;border-radius:999px}
-.thumbs{display:flex;gap:8px;margin-top:12px;overflow-x:auto;padding:2px;scrollbar-width:none}
-.thumbs::-webkit-scrollbar{display:none}
-.thumbs button{flex:0 0 64px;height:80px;border-radius:12px;overflow:hidden;border:2px solid transparent;padding:0;background:var(--case);cursor:pointer;opacity:.55;transition:opacity .2s,border-color .2s}
-.thumbs button[aria-current=true]{border-color:var(--ink);opacity:1}
-.thumbs img{width:100%;height:100%;object-fit:cover}
-.info{position:sticky;top:96px}
-@media (max-width:900px){.info{position:static}}
-.code{font-size:14px;color:var(--ink2);font-weight:700}
-.info h1{font-size:clamp(30px,3.4vw,46px);letter-spacing:-.03em;margin-top:6px}
-.info .pr{font-size:clamp(24px,2.4vw,30px);font-weight:700;margin-top:10px}
-.info .btn{width:100%;margin-top:22px;min-height:54px;font-size:16px}
-.info .alt{display:block;text-align:center;margin-top:12px;font-size:14px;color:var(--ink2)}
-.info .alt a{color:var(--ink);font-weight:700}
-.spec{margin:28px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
-.spec li{display:flex;justify-content:space-between;gap:16px;padding:13px 0;border-bottom:1px solid var(--line);font-size:15px}
-.spec span{color:var(--ink2)}
-.spec b{font-weight:700;text-align:right}
-.spec b.na{font-weight:400;color:var(--ink3)}
-.cond{margin-top:18px;font-size:15px;color:var(--ink2)}
-.more{margin-top:clamp(56px,8vw,96px)}
-.more .head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:22px}
-.more h2{font-size:clamp(24px,2.8vw,36px);letter-spacing:-.03em}
-.more .head a{font-weight:700;color:var(--ink);font-size:15px}
-</style>
-<div id="item" hidden>
-  <div class="wrap">
-    <a class="back" href="./" id="back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Hàng đang có</a>
-    <div class="pd">
-      <div>
-        <div class="stage">
-          <div class="track" id="track" tabindex="0" aria-label="Ảnh và video của cây, dùng phím mũi tên để chuyển"></div>
-          <button class="gbtn p" id="gp" type="button" aria-label="Ảnh trước"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-          <button class="gbtn n" id="gn" type="button" aria-label="Ảnh sau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
-          <span class="cnt num" id="gc"></span>
+  </header>
+  <main id="main" tabindex="-1">
+    <div id="home">
+      <section class="hero" aria-labelledby="hero-h">
+        <div id="hero-art"></div>
+        <div class="wrap hero-content">
+          <div class="hero-copy">
+            <h1 id="hero-h">Một cây gậy.<br>Một chất riêng.</h1>
+            <p id="hero-sub">Gậy đã qua tay dân chơi, em lựa cây còn ngon để theo bác thêm nhiều trận.</p>
+            <div class="actions">
+              <a class="pill cream" href="#hang">Khám phá kho cơ <span data-icon="down"></span></a>
+              <button class="advisor-link" data-act="advisor"><span data-icon="spark"></span>Tìm cơ phù hợp</button>
+            </div>
+          </div>
+          <div class="hero-feature" id="picked"></div>
         </div>
-        <div class="thumbs" id="thumbs" role="group" aria-label="Chọn ảnh"></div>
-      </div>
-      <div class="info">
-        <span class="code" id="i-code"></span>
-        <h1 id="i-name"></h1>
-        <div class="pr num" id="i-price"></div>
-        <a class="btn dark" id="i-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.4 2 2 6.1 2 11.6c0 2.9 1.2 5.4 3.1 7.1v3.3l3-1.7c1.2.3 2.5.5 3.9.5 5.6 0 10-4.1 10-9.6S17.6 2 12 2zm1 12.9-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"/></svg><span id="i-mess-t">Nhắn Messenger hỏi cây này</span></a>
-        <span class="alt">Hoặc Zalo <a href="https://zalo.me/0919448763" target="_blank" rel="noopener" id="i-zalo">0919 448 763</a></span>
-        <ul class="spec" id="i-spec"></ul>
-        <p class="cond" id="i-cond" hidden></p>
-      </div>
+      </section>
+      <section id="hang" class="wrap stock" aria-labelledby="hang-h">
+        <div class="section-head">
+          <h2 id="hang-h">Kho cơ <span id="total"></span></h2>
+          <div class="tools">
+            <label class="search-box"><span data-icon="search"></span>
+              <input id="query" type="search" maxlength="90" placeholder="Tên, hãng hoặc mã cơ" aria-label="Tìm tên, hãng hoặc mã cơ">
+            </label>
+            <button class="outline" data-act="filters" id="open-filters"><span data-icon="filter"></span>Bộ lọc<span id="filter-count"></span></button>
+            <label class="outline sort-box"><span data-icon="sort"></span><span id="sort-name">Mới nhất</span>
+              <select id="sort" aria-label="Sắp xếp">
+                <option value="new">Mới nhất</option><option value="low">Giá thấp đến cao</option><option value="high">Giá cao đến thấp</option><option value="condition">Tình trạng tốt nhất</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="tabs" id="tabs" role="group" aria-label="Loại sản phẩm"></div>
+        <div id="active-filters" class="actions"></div>
+        <p class="muted" id="status-warning" role="status" hidden>Thông tin giữ cây đang chờ kiểm tra.</p>
+        <div id="results" class="sr" role="status"></div>
+        <div class="grid" id="grid"><div class="empty">Đang mở kho cơ…</div></div>
+        <button class="pill outline" id="more-stock" data-act="more" hidden>Xem thêm</button>
+        <div class="need-line"><span>Chưa thấy cây ưng ý?</span><button data-act="hunt">Nhờ Long tìm cơ <span data-icon="arrow"></span></button></div>
+      </section>
+      <section class="wrap" id="recent" hidden>
+        <h2>Vừa xem</h2><div id="recent-grid" class="grid"></div>
+      </section>
+      <section class="wrap" id="trade">
+        <div class="trade-copy">
+          <h2 id="buy-h">Thu gậy, ký gửi, lên đời.</h2>
+          <p id="buy-text"></p>
+          <div class="actions">
+            <button class="pill cream" data-act="trade">Định giá cây của bạn <span data-icon="arrow"></span></button>
+            <button class="text-btn" data-act="consign">Gửi bán</button>
+          </div>
+        </div>
+      </section>
+      <section class="wrap" id="daban" hidden>
+        <details><summary>Đã bán gần đây <span data-icon="chevron"></span></summary>
+          <div class="grid" id="soldgrid"></div>
+        </details>
+      </section>
+      <section class="wrap" id="terms" hidden><h2 id="terms-h"></h2><p id="terms-text"></p></section>
     </div>
-    <section class="more" aria-labelledby="more-h">
-      <div class="head"><h2 id="more-h">Hàng đang có</h2><a href="./" id="all">Coi cả shop</a></div>
-      <div class="grid" id="others"></div>
-    </section>
-  </div>
-</div>
-</main>
-
-<style>
-footer{border-top:1px solid var(--line);padding:30px 0 40px;color:var(--ink2);font-size:14px}
-footer .wrap{display:flex;justify-content:space-between;gap:16px 28px;flex-wrap:wrap;align-items:center}
-footer img{height:30px;width:auto}
-footer nav{display:flex;gap:20px;flex-wrap:wrap}
-footer a{color:var(--ink);font-weight:700;text-decoration:none}
-.bar{position:fixed;left:0;right:0;bottom:0;z-index:40;display:none;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
-.bar .btn{flex:1;min-height:50px}
-.bar .z{flex:none;width:50px;padding:0;font-size:13px}
-@media (max-width:640px){.bar{display:flex}footer{padding-bottom:100px}}
-.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,14px);opacity:0;background:var(--ink);color:#fff;padding:12px 18px;border-radius:999px;font-weight:700;font-size:14px;transition:opacity .25s,transform .25s var(--ease);pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
-.toast.on{opacity:1;transform:translate(-50%,0)}
-@media (min-width:641px){.toast{bottom:28px}}
-</style>
-<footer>
-  <div class="wrap">
-    <img src="assets/img/mark-51-dark.webp" alt="LC Cues" width="518" height="317">
-    <span id="area">Gậy bi-a cũ · Thủ Đức – Dĩ An</span>
-    <nav aria-label="Liên hệ"><a class="js-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener">Messenger</a><a href="https://zalo.me/0919448763" target="_blank" rel="noopener">Zalo 0919 448 763</a></nav>
-  </div>
-</footer>
-<nav class="bar" aria-label="Nhắn nhanh">
-  <a class="btn dark" id="bar-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.4 2 2 6.1 2 11.6c0 2.9 1.2 5.4 3.1 7.1v3.3l3-1.7c1.2.3 2.5.5 3.9.5 5.6 0 10-4.1 10-9.6S17.6 2 12 2zm1 12.9-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"/></svg><span id="bar-t">Nhắn Messenger</span></a>
-  <a class="btn z" href="https://zalo.me/0919448763" target="_blank" rel="noopener" aria-label="Nhắn Zalo">Zalo</a>
-</nav>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<script>
-{
-const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const u = v => String(v || '').replace(/^\//, '');
-const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const ASK = 'Hỏi em';
-
-/* Giá web: giá bán đề xuất ×1,03, làm tròn lên 100k; vượt 5% thì làm tròn 50k. Radar sẽ xuất sẵn displayPrice. */
-function webPrice(p){
-  if (p.displayPrice) return p.displayPrice;
-  const g = Number(p.webPrice) || 0; if (!g) return 0;
-  const x = g * 1.03, a = Math.ceil(x / 1e5) * 1e5;
-  return a <= g * 1.05 ? a : Math.ceil(x / 5e4) * 5e4;
-}
-const money = n => n ? Number(n).toLocaleString('vi-VN') + 'đ' : 'Hỏi giá';
-
-/* 6 ô lọc; một cây có thể thuộc nhiều ô (phá nhảy) */
-const TABS = ['Chuôi', 'Ngọn', 'Phá', 'Nhảy', 'Bao', 'Full cây'];
-function tabsOf(p){
-  const t = String(p.type || '').toLowerCase(), out = new Set();
-  if (/chuôi|chuoi|butt/.test(t)) out.add('Chuôi');
-  if (/ngọn|ngon|shaft|carbon/.test(t)) out.add('Ngọn');
-  if (/phá|pha|break/.test(t)) out.add('Phá');
-  if (/nhảy|nhay|jump/.test(t)) out.add('Nhảy');
-  if (/bao|case|túi/.test(t)) out.add('Bao');
-  if (/full|nguyên|nguyen/.test(t) || p.full) out.add('Full cây');
-  return out;
-}
-const blank = v => !v || /^(chờ xác nhận|không áp dụng)$/i.test(String(v).trim());
-function specRows(p){
-  const t = tabsOf(p), spa = p.spa === true ? 'Đã spa' : p.spa === false ? 'Chưa spa' : (p.spa || '');
-  const mm = p.tipMm ? p.tipMm + ' mm' : '';
-  if (t.has('Bao')) return [['Hãng', p.brand], ['Kích cỡ', p.size]];
-  if (t.has('Chuôi') && !t.has('Ngọn')) return [['Loại', p.type], ['Hãng', p.brand], ['Ren', p.joint], ['Spa', spa], ['Tình trạng', p.condition ? p.condition + '%' : '']];
-  if (t.has('Ngọn')) return [['Loại', p.type], ['Hãng', p.brand], ['Ren', p.joint], ['Đường kính tẩy', mm], ['Đầu tẩy', p.tip], ['Chất liệu', p.material], ['Tình trạng', p.condition ? p.condition + '%' : '']];
-  return [['Loại', p.type], ['Hãng', p.brand], ['Ren', p.joint], ['Đầu tẩy', p.tip || mm], ['Tình trạng', p.condition ? p.condition + '%' : '']];
-}
-const metaLine = p => [p.type, p.brand, p.condition ? p.condition + '%' : ''].filter(Boolean).join(' · ');
-
-let ALL = [], SOLD = [], tab = '';
-/* Cài đặt web do Radar xuất ra site.json. Thiếu file thì dùng mặc định trong HTML. */
-const FONTS = { 'be-vietnam-pro': 'Be Vietnam Pro', 'archivo': 'Archivo', 'barlow': 'Barlow', 'plus-jakarta-sans': 'Plus Jakarta Sans', 'montserrat': 'Montserrat' };
-let SITE = { showcase: { show: true, codes: [] }, sold: { show: true, max: 8 } };
-function applySite(c){
-  SITE = Object.assign(SITE, c || {});
-  const r = document.documentElement.style;
-  if (c.font && FONTS[c.font] && !$('#font-css').href.endsWith('/'+c.font+'.css')){ $('#font-css').href = `assets/fonts/${c.font}.css`; r.setProperty('--font', `'${FONTS[c.font]}'`); }
-  const col = c.colors || {}; [['bg', '--bg'], ['ink', '--ink'], ['case', '--case'], ['paper', '--paper']].forEach(([k, v]) => { if (/^#[0-9a-f]{3,8}$/i.test(col[k] || '')) r.setProperty(v, col[k]); });
-  if (c.logoSize) $('.hero .logo').style.width = `min(${Number(c.logoSize)}px, 60vw)`;
-  if ([2,3,4].includes(c.layout?.columns)) r.setProperty('--columns', c.layout.columns);
-  $('#trade').hidden = c.layout?.buy === false;
-  $('#terms').hidden = !(c.policy?.show && c.policy.text);
-  $('#terms-h').textContent = c.policy?.title || '';
-  $('#terms-text').textContent = c.policy?.text || '';
-  const h = c.hero || {}; if (h.title){ const el = $('#hero-h'); el.textContent = ''; String(h.title).split('\n').forEach((line, i) => { if (i) el.append(document.createElement('br')); el.append(line); }); }
-  if (typeof h.sub==='string') $('#hero-sub').textContent = h.sub;
-  const b = c.buy || {}; if (b.title) $('#buy-h').textContent = b.title; if (typeof b.text==='string') $('#buy-text').textContent = b.text;
-  const ct = c.contact || {};
-  if (/^https:\/\/(m\.me|www\.facebook\.com)\//.test(ct.messenger || '')) $$('.js-mess,#i-mess,#bar-mess').forEach(a => a.href = ct.messenger);
-  if (/^\d{9,11}$/.test(ct.zalo || '')){ const pretty = ct.zalo.replace(/(\d{4})(\d{3})(\d+)/, '$1 $2 $3'); $$('a[href^="https://zalo.me/"]').forEach(a => { a.href = 'https://zalo.me/' + ct.zalo; if (/\d/.test(a.textContent)) a.textContent = a.textContent.replace(/\d[\d ]{7,}\d/, pretty); }); }
-  if (ct.area) $('#area').textContent = 'Gậy bi-a cũ · ' + ct.area;
-}
-function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
-async function copyAsk(p){
-  if (!p) return;
-  try { await navigator.clipboard.writeText(`Chào Long, cho mình hỏi cây #${p.code} ${p.name}`); toast(`Đã chép mã #${p.code}, dán vào tin nhắn là được`); }
-  catch { toast(`Nhắn em kèm mã #${p.code} nha`); }
-}
-
-function card(p, sold){
-  const ph = p.photos || [], a = ph[0] || {}, b = ph[1];
-  const inner = `<div class="ph"><img src="${esc(u(a.thumb || a.src))}" alt="${esc(p.name)}" loading="lazy" width="600" height="800">
-      ${!sold && b ? `<img class="alt" src="${esc(u(b.thumb || b.src))}" alt="" loading="lazy" width="600" height="800">` : ''}
-      ${sold ? '<span class="tag">Đã bán</span>' : ph.length > 1 ? `<span class="n">${ph.length} ảnh</span>` : ''}</div>
-    <div class="bd"><h3>${esc(p.name)}</h3>${sold ? '' : `<div class="pr num">${money(webPrice(p))}</div>`}<div class="mt">${esc(metaLine(p))}</div></div>`;
-  return sold ? `<div class="card">${inner}</div>` : `<a class="card" href="#p-${esc(p.code)}">${inner}</a>`;
-}
-const byPrice = (a, b) => (webPrice(a) || 9e12) - (webPrice(b) || 9e12);
-
-function renderTabs(){
-  $('#tabs').innerHTML = TABS.map(t => { const n = ALL.filter(p => tabsOf(p).has(t)).length;
-    return `<button class="tab" type="button" data-t="${t}" aria-pressed="${t === tab}"${n ? '' : ' disabled'}>${t}<small class="num">${n}</small></button>`; }).join('');
-}
-function renderGrid(){
-  const list = ALL.filter(p => !tab || tabsOf(p).has(tab)).sort(byPrice);
-  $('#grid').innerHTML = list.length ? list.map(p => card(p)).join('') : '<div class="empty">Mục này đang hết. Nhắn em, có cây mới em báo.</div>';
-}
-function renderFeatured(){
-  const codes = SITE.showcase?.show ? SITE.showcase.codes || [] : [];
-  const picked = codes.map(code => ALL.find(p => p.code === code)).filter(Boolean);
-  $('#featured').hidden = !picked.length;
-  $('#picked').innerHTML = picked.map(p => card(p,false)).join('');
-}
-function renderSold(){
-  const so = SITE.sold || {};
-  $('#daban').hidden = !SOLD.length || so.show === false;
-  $('#soldgrid').innerHTML = SOLD.slice(0, so.max || 8).map(p => card(p, true)).join('');
-}
-
-/* trang từng cây */
-let cur = null, gi = 0, slides = 0;
-const track = $('#track');
-function mark(){
-  $('#gc').textContent = slides > 1 ? `${gi + 1} / ${slides}` : '';
-  $('#gp').hidden = $('#gn').hidden = slides < 2;
-  $$('#thumbs button').forEach((b, i) => b.setAttribute('aria-current', i === gi));
-  $$('#track video').forEach(v => { if (v.closest('figure') !== track.children[gi] && !v.paused) v.pause(); });
-  const t = $$('#thumbs button')[gi], th = $('#thumbs');
-  if (t) th.scrollTo({ left: t.offsetLeft - th.clientWidth / 2 + t.clientWidth / 2 });
-}
-function go(i){ if (!slides) return; gi = (i + slides) % slides; track.scrollTo({ left: gi * track.clientWidth, behavior: reduce() ? 'auto' : 'smooth' }); mark(); }
-function renderItem(p){
-  cur = p; gi = 0;
-  const ph = p.photos || [], vids = (p.videos || []).filter(v => v && (v.src || v.driveId || v.url));
-  slides = ph.length + vids.length;
-  track.innerHTML = ph.map((f, i) => `<figure><img src="${esc(u(f.src || f.thumb))}" alt="${esc(p.name)}, ảnh ${i + 1}" width="1200" height="1600"${i ? ' loading="lazy"' : ''}></figure>`).join('')
-    + vids.map((v, i) => v.src ? `<figure><video src="${esc(u(v.src))}"${v.poster ? ` poster="${esc(u(v.poster))}"` : ''} controls playsinline preload="none" aria-label="Video ${i + 1} của ${esc(p.name)}"></video></figure>` : `<figure><button class="vid" type="button" data-v="${esc(v.driveId ? 'https://drive.google.com/file/d/' + v.driveId + '/preview' : v.url)}" aria-label="Phát video ${i + 1}"><b><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></b></button></figure>`).join('')
-    || '<figure><span style="color:#fff">Chưa có ảnh</span></figure>';
-  const th = ph.map((f, i) => `<button type="button" data-i="${i}" aria-label="Ảnh ${i + 1}"><img src="${esc(u(f.thumb || f.src))}" alt="" loading="lazy" width="600" height="800"></button>`)
-    .concat(vids.map((v, i) => v.poster ? `<button type="button" data-i="${ph.length + i}" aria-label="Video ${i + 1}" style="position:relative"><img src="${esc(u(v.poster))}" alt="" loading="lazy" width="600" height="800"><b style="position:absolute;inset:0;display:grid;place-items:center;color:#fff;text-shadow:0 1px 4px #000">▶</b></button>` : `<button type="button" data-i="${ph.length + i}" aria-label="Video ${i + 1}" style="display:grid;place-items:center;color:#fff">▶</button>`));
-  $('#thumbs').innerHTML = slides > 1 ? th.join('') : '';
-  track.scrollLeft = 0; mark();
-  $('#i-code').textContent = '#' + p.code;
-  $('#i-name').textContent = p.name;
-  $('#i-price').textContent = money(webPrice(p));
-  $('#i-spec').innerHTML = specRows(p).map(([k, v]) => `<li><span>${esc(k)}</span><b${blank(v) ? ' class="na"' : ''}>${esc(blank(v) ? ASK : v)}</b></li>`).join('');
-  $('#i-cond').hidden = !p.conditionNote; $('#i-cond').textContent = p.conditionNote || '';
-  $('#i-mess-t').textContent = `Nhắn Messenger hỏi cây #${p.code}`;
-  $('#bar-t').textContent = `Hỏi cây #${p.code}`;
-  $('#others').innerHTML = ALL.filter(x => x.code !== p.code).sort(byPrice).slice(0, 8).map(x => card(x)).join('');
-  document.title = `${p.name} · LC Cues`;
-}
-function itemCode(){
-  const h = location.hash.match(/^#p-(\w+)$/); if (h) return h[1];
-  const m = location.pathname.match(/\/p\/(\w+)\/?$/); return m ? m[1] : '';
-}
-function route(){
-  const p = ALL.find(x => x.code === itemCode());
-  $('#home').hidden = !!p; $('#item').hidden = !p;
-  if (p){ renderItem(p); window.scrollTo(0, 0); return; }
-  cur = null; $('#bar-t').textContent = 'Nhắn Messenger';
-  document.title = SITE.seo?.title || 'LC Cues · Một cây gậy. Một chất riêng.';
-  if (location.hash === '#hang') $('#hang').scrollIntoView();
-}
-function goHome(e){ e.preventDefault(); try { history.pushState(null, '', location.pathname.replace(/\/p\/\w+\/?$/, '/')); } catch {} route(); window.scrollTo(0, 0); }
-
-$('#tabs').addEventListener('click', e => { const b = e.target.closest('.tab'); if (!b || b.disabled) return; tab = tab === b.dataset.t ? '' : b.dataset.t; renderTabs(); renderGrid(); });
-let st = 0;
-track.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(() => { const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)); if (cur && i !== gi){ gi = i; mark(); } }, 120); }, { passive: true });
-track.addEventListener('keydown', e => { if (e.key === 'ArrowLeft'){ e.preventDefault(); go(gi - 1); } if (e.key === 'ArrowRight'){ e.preventDefault(); go(gi + 1); } });
-track.addEventListener('click', e => { const v = e.target.closest('.vid'); if (!v) return; v.parentElement.innerHTML = `<iframe src="${esc(v.dataset.v)}" allow="autoplay; fullscreen" allowfullscreen title="Video cây ${esc(cur.code)}"></iframe>`; });
-$('#gp').addEventListener('click', () => go(gi - 1));
-$('#gn').addEventListener('click', () => go(gi + 1));
-$('#thumbs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.i); });
-['#i-mess', '#i-zalo', '#bar-mess'].forEach(s => $(s).addEventListener('click', () => { if (cur) copyAsk(cur); }));
-['#home-link', '#back', '#all'].forEach(s => $(s).addEventListener('click', goHome));
-addEventListener('hashchange', route);
-addEventListener('popstate', route);
-const topEl = $('#top'); addEventListener('scroll', () => topEl.classList.toggle('line', scrollY > 8), { passive: true });
-
-function enableAnalytics(id){
-  if (!/^G-[A-Z0-9]{4,24}$/.test(id || '') || window !== window.top ||
-      location.protocol !== 'https:' || !['lccues.com','www.lccues.com'].includes(location.hostname)) return;
-  const script = document.createElement('script');
-  script.async = true;
-  script.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
-  window.dataLayer = window.dataLayer || [];
-  function tag(){ window.dataLayer.push(arguments); }
-  tag('js',new Date());
-  tag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false});
-  document.head.appendChild(script);
-  document.addEventListener('click', event => {
-    const contact = event.target.closest('a.js-mess,#i-mess,#bar-mess,a[href^="https://zalo.me/"]');
-    if (contact) tag('event','contact_click',{
-      method:contact.hostname==='zalo.me'?'zalo':'messenger',
-      ...(cur ? {item_id:cur.code} : {})
-    });
-  });
-  let last;
-  const view = () => {
-    const item = ALL.find(p => p.code === itemCode());
-    if (item && item.code !== last) tag('event','view_item',{currency:'VND',items:[{item_id:item.code,item_name:item.name}]});
-    last = item?.code;
-  };
-  view();
-  addEventListener('hashchange',view);
-  addEventListener('popstate',view);
-  ['#home-link','#back','#all'].forEach(s=>$(s).addEventListener('click',view));
-}
-fetch('site.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})).then(applySite).then(() => fetch('catalog.json', { cache: 'no-cache' })).then(r => r.json()).then(d => {
-  ALL = (d.products || []).filter(p => p.status !== 'daban');
-  SOLD = (d.sold || []).filter(p => p && p.code && (p.photos || []).length);
-  renderTabs(); renderGrid(); renderSold(); renderFeatured(); route(); enableAnalytics(SITE.analyticsId);
-  if (location.pathname.startsWith('/web-preview/') && window.parent !== window) {
-    addEventListener('message', e => {
-      if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'lc-preview') return;
-      const next=e.data.site;
-      const soldChanged=JSON.stringify(SITE.sold)!==JSON.stringify(next.sold);
-      const featuredChanged=JSON.stringify(SITE.showcase)!==JSON.stringify(next.showcase);
-      applySite(next);
-      if(soldChanged) renderSold();
-      if(featuredChanged) renderFeatured();
-    });
-    window.parent.postMessage({type:'lc-ready'},location.origin);
-  }
-}).catch(() => { $('#grid').innerHTML = '<div class="empty">Chưa tải được hàng. Tải lại trang, hoặc nhắn Messenger cho em nha.</div>'; });
-}
-</script>
+    <section id="item" class="wrap" hidden aria-labelledby="i-name"></section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a href="./" class="brand" aria-label="Về LC Cues"><img src="assets/img/mark-51-dark.webp" alt="LC" width="518" height="317"></a>
+      <span id="area"></span>
+      <nav aria-label="Dịch vụ và hỗ trợ">
+        <button data-act="hunt">Săn cơ</button>
+        <button data-act="visit">Hẹn thử cơ</button>
+        <button data-act="bag">Túi cơ của tôi</button>
+        <button data-act="track">Tra cứu yêu cầu</button>
+        <a class="js-mess" href="https://m.me/ba.long.998570" target="_blank" rel="noopener">Messenger</a>
+        <a class="js-zalo" href="https://zalo.me/0919448763" target="_blank" rel="noopener">Zalo</a>
+      </nav>
+    </div>
+  </footer>
+  <div id="compare-bar" hidden></div>
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div class="panel-top"><h2 id="panel-title"></h2><button class="icon" data-act="close" aria-label="Đóng" data-icon="close"></button></div>
+    <div id="panel-body"></div>
+    <div class="notice" role="status" hidden></div>
+  </dialog>
+  <div id="toast" class="notice" role="status" hidden></div>
+  <noscript>Bật JavaScript để xem kho cơ. Bạn cũng có thể liên hệ Long bằng Messenger ở cuối trang.</noscript>
 </body>
 </html>

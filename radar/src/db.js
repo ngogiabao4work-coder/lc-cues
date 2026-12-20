@@ -74,6 +74,7 @@ const DEFAULT_SETTINGS = {
   postCmtV2: false, postCmtV3: false, postV43: false, postV431: false,
   postWaitDays: 5, postDeadGroups: 80, postWaitHide: [], postWaitLater: null, postGroupDayMax: 3, postReviewPerHour: 6,   // v3.7: Chờ lên bài – lâu chưa đăng (ngày) / đăng N nhóm chưa ra khách / món em ẩn
   driveRoot: 'G:\\My Drive\\Long\\03_Gay-co', driveScanAt: 0,   // v3.7: thư mục ảnh gậy (Google Drive trên máy) – Kho / Đã Bán
+  driveSnapshotRoot: null, // Gốc của lần quét thành công, có thể khác thư mục vừa chọn.
   postV31: false,
   postGroupGapHours: 6,    // 1 acc không đăng 2 bài (2 món khác nhau) vào cùng 1 nhóm trong N giờ
   postLateMinutes: 90,     // máy mở trễ bao lâu vẫn đăng bù

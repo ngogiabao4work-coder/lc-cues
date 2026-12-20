@@ -89,7 +89,9 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   }
   assert.equal(p.displayPrice,3550000);
   assert.equal(p.joint,'Radial');
-  assert.deepEqual(Object.keys(p).sort(),'code status name type brand joint condition conditionNote tipMm tip material size spa full displayPrice updatedAt photos videos'.split(' ').sort());
+  assert.match(p.unitKey,/^[a-f0-9]{32}$/);
+  assert.notEqual(p.unitKey,id);
+  assert.deepEqual(Object.keys(p).sort(),'code unitKey status name type brand joint condition conditionNote tipMm tip material size spa full displayPrice updatedAt photos videos'.split(' ').sort());
   assert.equal(p.videos[0].driveId,'abcd1234xyz');
   assert.deepEqual(Object.keys(json.sold[0]).sort(),'code name type brand condition photos'.split(' ').sort());
   const meta = await sharp(await fs.readFile(file('assets/og/001.jpg'))).metadata();
@@ -100,7 +102,10 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   const html = await fs.readFile(file('p/001/index.html'),'utf8');
   assert.match(html,/og:image.*https:\/\/lccues.com\/assets\/og\/001.jpg/);
   assert.match(html,/X&lt;Y · 98%|X&lt;Y · Hỏi em/);
-  assert.match(html,/3\.550\.000đ/); assert.ok(html.includes("location.replace('/#p-001')"));
+  assert.match(html,/3\.550\.000đ/); assert.doesNotMatch(html,/location\.replace/);
+  assert.match(html,/<base href="\.\.\/\.\.\/">/);
+  assert.equal(html.match(/property="og:image"/g).length,1);
+  assert.match(html,/<script defer src="assets\/showroom.js">/);
   for (const name of await fs.readdir(out.dir,{recursive:true})) if (/\.(json|html)$/.test(name)) {
     assert.doesNotMatch(await fs.readFile(file(name),'utf8'),/2345678|3400000|Khách thử|tuyệt mật|Câu riêng tư|webSpec|notionToken|customerName/);
   }
@@ -109,6 +114,27 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.equal((await generate()).count,20);
   await assert.rejects(fs.stat(file('p/001/index.html')));
 });
+test('Ảnh chia sẻ tự dựng lại nếu bị sửa, thay giá và thử lại khi Windows khóa thư mục',async t=>{
+  const {generate,db,dataDir} = await fixture(t);
+  const out = await generate();
+  const file = path.join(out.dir,'assets','og','001.jpg');
+  const original = await fs.readFile(file);
+  await fs.writeFile(file,'bad');
+  const rename = fs.rename;
+  let busy = 0;
+  t.mock.method(fs,'rename',async (from,to)=>{
+    if (to === out.dir && !busy++) throw Object.assign(Error('busy'),{code:'EBUSY'});
+    return rename(from,to);
+  });
+  assert.equal((await generate()).hash,out.hash);
+  assert.equal(busy,2);
+  assert.deepEqual(await fs.readFile(file),original);
+  db.db.prepare('UPDATE items SET priceWeb=? WHERE id=?').run(4200000,id);
+  await generate();
+  assert.notDeepEqual(await fs.readFile(file),original);
+  assert.equal((await fs.readdir(dataDir)).some(name=>name.startsWith('web-stage-')),false);
+});
+
 test('Giữ cấu hình Hostinger khi tạo lại web để tự đăng', async t => {
   const {generate} = await fixture(t);
   const out = await generate();

@@ -40,14 +40,22 @@ const tasks = x.prepare(`SELECT tasks FROM pplan WHERE day = ?`).all(day).flatMa
 ok(new Set(tasks.map(t => t.jobId + '|' + t.gid)).size === tasks.length, 'không (món, nhóm) nào xếp 2 lần trong ngày');
 console.log('Mục tiêu 300 (vượt sức) → xếp khít + báo thiếu');
 db.saveSettings({ postDailyTarget: 300, postPeakFocus: false });
-const rep = eng.replan();
+eng.replan();
+const rep = eng.planReport(tomorrow);
 const n300 = sum('');
 const ba = plans.length ? x.prepare(`SELECT at, size FROM pplan WHERE day = ? AND acc = 'ba' ORDER BY at`).all(day) : [];
 const gaps = ba.slice(1).map((p, i) => (p.at - ba[i].at) / 60e3);
 ok(n300 > n100, `tăng mục tiêu → xếp thêm: ${n300}`);
-ok(sum('ba') >= 90 && sum('ba') <= 150, `acc nhiều món (ba) chạy gần kín khung giờ: ${sum('ba')} (trần thật với nhịp an toàn hiện tại)`);
+// Từ 5.9.1, trần 3 bài tính chung cho cả ba tài khoản trong từng nhóm.
+const byGroup = new Map();
+for (const row of x.prepare("SELECT tasks FROM pplan WHERE day = ? AND status = 'cho'").all(day)) {
+  for (const {gid} of JSON.parse(row.tasks)) byGroup.set(gid,(byGroup.get(gid) || 0) + 1);
+}
+ok(byGroup.size === 80 && Math.max(...byGroup.values()) <= 3, 'cả 80 nhóm đều có bài và không nhóm nào quá 3 lượt');
+ok(n300 >= 238 && n300 <= 240 && ['ba','gb','er'].every(acc => sum(acc) > 0 && sum(acc) <= 120),
+  `xếp gần trần 80 nhóm, cả ba tài khoản trong giới hạn: ${n300}/240`);
 ok(gaps.length > 5 && Math.max(...gaps) < 240, `phiên ba nối tiếp nhau (khoảng cách lớn nhất ${Math.round(Math.max(...gaps))} phút)`);
-ok(rep.target === 300 && rep.short > 0 && rep.reasons.length === 3, 'báo "mục tiêu 300 → xếp được Y, thiếu Z vì…": ' + rep.reasons.join(' · '));
+ok(rep.target === 300 && rep.short === 300 - n300 && rep.reasons.length > 0, 'báo "mục tiêu 300 → xếp được Y, thiếu Z vì…": ' + rep.reasons.join(' · '));
 console.log('Giữ giờ phiên khi lưu món / đối soát');
 db.saveSettings({ postDailyTarget: 100 }); eng.replan(undefined, { fresh: true });
 const times = () => x.prepare(`SELECT acc, at FROM pplan WHERE day = ? AND status = 'cho' ORDER BY acc, at`).all(day).map(r => r.acc + '@' + r.at).join(',');
@@ -88,7 +96,14 @@ console.log('Up bài + bình luận đầu');
   const id = Number(x.prepare(`INSERT INTO ppost (jobId, itemId, acc, gid, groupName, status, text, postedAt, hour, title, link) VALUES (?, ?, 'ba', 'u1', 'G', 'ok', 'abc', ?, 10, 't', 'https://www.facebook.com/groups/u1/posts/77')`).run(j.id, j.itemId, now).lastInsertRowid);
   st.liveFollowUp(id, {}, s);
   const p = x.prepare('SELECT * FROM ppost WHERE id = ?').get(id);
-  ok(p.upsMax >= 2 && p.upsMax <= 3 && p.nextUpAt >= now + 3 * 3600e3 - 1000 && p.nextUpAt <= now + 5 * 3600e3 + 1000, `hẹn up theo cài đặt: ${p.upsMax} lần, sau ${((p.nextUpAt - now) / 3600e3).toFixed(1)} giờ`);
+  const slots = x.prepare('SELECT at FROM pup WHERE postId = ? ORDER BY at').all(id);
+  const counts = new Map();
+  for (const {at} of slots) {
+    const date = dk(new Date(at));
+    counts.set(date,(counts.get(date) || 0) + 1);
+  }
+  ok(p.upsMax === 14 && slots.length === 14 && p.nextUpAt === slots[0].at && slots[0].at > now &&
+    [...counts.values()].join(',') === '4,5,5', 'lịch up 5.9.2: bình luận đầu và 4, 5, 5 lần up, giờ tiếp theo khớp');
   const T = st.settings().firstTexts.length ? st.settings().firstTexts : ['Giá {giá} có fix nhẹ, ib em nha', '{giá} ạ, ib em gửi thêm ảnh thật', 'Ai cần ib em nha, giá mềm'];
   const seen = new Set(); for (let i = 0; i < 40; i++) seen.add(st.commentText({ ...p, acc: 'ba', firstText: '' }, 'first', st.settings(), ''));
   ok(seen.size >= 3, `món chưa có giá vẫn có ${seen.size} câu bình luận đầu khác nhau (trước đây chỉ 1 câu)`);

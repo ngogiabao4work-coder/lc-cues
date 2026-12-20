@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { norm } = require('../match');
-const { stripNum, folderNum, typeMismatch } = require('../drive');
+const { stripNum, folderNum, typeMismatch, driveSnapshotMatches } = require('../drive');
 const { specs, missing } = require('./validate');
 const { preferences } = require('./settings');
 const { webPrice } = require('./price');
@@ -77,7 +77,8 @@ async function inventoryRows(db, settings) {
     for (const order of sql.prepare('SELECT itemId FROM sales_order WHERE cancelledAt=0').iterate()) soldIds.add(order.itemId);
   }
   const links = new Map();
-  if (path.resolve(driveRoot) === path.resolve(db.getSettings().driveRoot || '.')) {
+  const current = db.getSettings();
+  if (driveSnapshotMatches(current) && path.resolve(driveRoot) === path.resolve(current.driveRoot || '.')) {
     for (const row of sql.prepare('SELECT i.* FROM itemdir i LEFT JOIN drivedirs d ON d.dir=i.dir WHERE i.manual=1 OR d.dir IS NOT NULL').all()) links.set(row.itemId,row);
   }
   for (const it of items) {

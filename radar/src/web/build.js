@@ -1,12 +1,15 @@
 'use strict';
 const fs = require('node:fs/promises'), path = require('node:path');
 const { createHash } = require('node:crypto');
-const sharp = require('sharp');
+const { setTimeout: delay } = require('node:timers/promises');
+const { shareCard } = require('./share-card');
+const { priceLabel, shareDetails } = require('./template/assets/catalog-tools');
 const { prepareImage } = require('../catalog/images');
 const { specs, clean, videoId } = require('./validate');
 const { siteConfig, preferences } = require('./settings');
 const { webPrice } = require('./price');
 const { comparisonPages } = require('./comparisons');
+const { publicInspection, hasContactNumber } = require('./inspection');
 const { prepareVideo, VIDEO } = require('./video');
 const template = path.join(__dirname,'template');
 const base = 'https://lccues.com';
@@ -17,34 +20,57 @@ function defaultJoint(type, name) {
   if (!/chuôi|ngọn|chuoi|ngon/.test(t)) return '';
   return /uni-?loc/i.test(String(name || '')) ? 'Uni-loc' : 'Radial';
 }
-function publicItem(row, photos, clips = []) {
+function publicItem(row, photos, clips, published) {
   const {code, sold} = row, p = specs(row.specs), prefs = preferences(row.prefs);
   const common = {code, name:clean(row.name), type:p.type, brand:p.brand, condition:p.condition, photos};
   if (sold) return common;
-  return { ...common, status:'ban', joint:p.joint || defaultJoint(p.type, row.name), conditionNote:p.conditionNote, tipMm:p.tipMm, tip:p.tip,
+  const profile = publicInspection(prefs.profile, published);
+  const jointVerified = !!p.joint && !/^(?:[-—?]+|hỏi em|chưa rõ|chưa biết|không rõ|khác|n\/?a)$/i.test(p.joint);
+  // Các cây cũ chưa có hồ sơ và ren chỉ được suy từ tên vẫn dùng dạng cũ.
+  // Chỉ jointVerified === true mới được so khớp tương thích.
+  return { ...common, status:'ban', joint:p.joint || defaultJoint(p.type, row.name),
+    ...(p.joint || profile ? {jointVerified} : {}), ...(profile ? {profile} : {}),
+    conditionNote:p.conditionNote, tipMm:p.tipMm, tip:p.tip,
     material:p.material, size:p.size, spa:p.spa, full:!!p.full, displayPrice:row.priceWeb || webPrice(row.price),
     updatedAt:Number.isSafeInteger(row.updatedAt) ? row.updatedAt : 0, videos:[...clips, ...prefs.videos.map(driveId => ({driveId:videoId(driveId)}))] };
 }
-function productPage(p) {
-  const url = base + '/p/' + p.code + '/', title = escape(p.name) + ' · LC Cues';
-  const desc = escape([p.type || 'Hỏi em',p.brand || 'Hỏi em',p.condition ? p.condition+'%' : 'Hỏi em',
-    p.status !== 'ban' ? 'Đã bán' : p.displayPrice ? p.displayPrice.toLocaleString('vi-VN')+'đ' : 'Hỏi em'].join(' · '));
-  const available = p.status === 'ban';
-  const structured = JSON.stringify({
-    '@context':'https://schema.org','@type':'Product',name:p.name,
-    image:base+'/assets/og/'+p.code+'.jpg',
-    offers:{'@type':'Offer',url,priceCurrency:'VND',
-      availability:'https://schema.org/'+(available?'InStock':'SoldOut'),
-      ...(available && p.displayPrice > 0 ? {price:p.displayPrice} : {})}
-  }).replaceAll('<','\\u003c');
-  return '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>'+title+'</title>\n'+
-    '<script type="application/ld+json">'+structured+'</script>\n'+
-    '<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="'+desc+'">\n'+
-    '<meta property="og:type" content="product"><meta property="og:site_name" content="LC Cues"><meta property="og:locale" content="vi_VN">\n'+
-    '<meta property="og:title" content="'+title+'"><meta property="og:description" content="'+desc+'">\n'+
-    '<meta property="og:url" content="'+url+'"><link rel="canonical" href="'+url+'">\n'+
-    '<meta property="og:image" content="'+base+'/assets/og/'+p.code+'.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">\n'+
-    "<script>location.replace('/#p-"+p.code+"')</script></head><body><a href=\"/#p-"+p.code+'">'+title+'</a></body></html>';
+function productPage(p, contact, revision, storefront) {
+  if (!/^K?\d{1,9}$/.test(p.code)) throw Error('Mã cây không hợp lệ');
+  const {url,title,tags,structured} = shareDetails(p,revision);
+  const desc = escape(tags.description);
+  const cover = p.photos?.[0]?.src;
+  // Giữ ảnh và liên hệ trong HTML cho trình đọc link và khách đã tắt JavaScript.
+  const links = contact ? `<nav><a href="${escape(contact.messenger)}">Messenger</a>
+    <a href="https://zalo.me/${escape(contact.zalo)}">Zalo</a></nav>` : '';
+  const fields = Object.entries(tags).map(([key,value]) => {
+    const attr = key.startsWith('og:') ? 'property' : 'name';
+    return `<meta ${attr}="${key}" content="${escape(value)}">`;
+  });
+  const json = JSON.stringify(structured).replaceAll('<','\\u003c');
+  const metadata = `<title>${escape(title)}</title>
+<link rel="canonical" href="${url}">
+${fields.join('\n')}
+<script type="application/ld+json">${json}</script>`;
+  const prefix = storefront ? '.' : '../..';
+  const fallback = `<style>
+body{margin:0 auto;max-width:680px;background:#f8f3e8;color:#141714;font:16px/1.55 system-ui;padding:24px}
+a{color:inherit}h1{font-size:28px;line-height:1.2;overflow-wrap:anywhere}
+img{display:block;width:100%;max-height:52vh;object-fit:contain;background:#0e0e0d;border-radius:16px}
+nav{display:flex;flex-wrap:wrap;gap:12px}nav a{padding:12px 24px;border-radius:48px;text-decoration:none;background:#141714;color:white}
+</style><main><a href="${prefix}/">LC Cues</a> · #${p.code}
+<h1>${escape(p.name)}</h1>
+${cover ? `<a href="${prefix}${escape(cover)}"><img src="${prefix}${escape(cover)}" alt="${escape(p.name)}"></a>` : ''}
+<p>${desc}</p>${links}
+</main>`;
+  if (!storefront) {
+    return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">${metadata}</head><body>${fallback}</body></html>`;
+  }
+  // Dùng cùng giao diện, mỗi URL có riêng metadata và thông tin dự phòng khi tắt JS.
+  return storefront.replace('<base href="./">','<base href="../../">')
+    .replace(/<!-- share:start -->[\s\S]*?<!-- share:end -->/,()=>metadata)
+    .replace('<div id="home">','<div id="home" hidden>')
+    .replace(/<noscript>.*?<\/noscript>/,'')
+    .replace('<body>',()=>`<body><noscript><style>body > :not(noscript){display:none!important}</style>${fallback}</noscript>`);
 }
 function homePage(html,site) {
   // Trình thu thập liên kết đọc HTML trước khi chạy mã trình duyệt.
@@ -99,6 +125,27 @@ async function hashTree(dir) {
   }
   return hash.digest('hex');
 }
+// Windows có thể giữ tệp thêm vài nhịp khi trình duyệt đang đọc ảnh.
+async function moveBuild(from, to) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await fs.rename(from, to); }
+    catch (error) {
+      if (attempt >= 5 || !['EBUSY','EPERM','EACCES'].includes(error.code)) throw error;
+      await delay(75 * attempt);
+    }
+  }
+}
+
+const removeBuild = dir => fs.rm(dir, {recursive:true, force:true, maxRetries:5, retryDelay:100});
+const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+// Dùng lại JPEG của lần dựng trước chỉ khi cả đầu vào và nội dung ảnh còn khớp.
+// Chỉ lưu dấu kiểm tra ngoài web-dist. Bản dựng hỏng vẫn tạo lại được từ ảnh gốc.
+async function previousCards(file) {
+  try { return JSON.parse(await fs.readFile(file,'utf8')) || {}; }
+  catch { return {}; }
+}
+
 async function build({dataDir, config, rows, comparisons = [], privateNumbers = [], publishedInput, videoLimit = 150_000_000, encode = prepareVideo}) {
   const root = await fs.realpath(config.driveRoot);
   const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
@@ -120,12 +167,13 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     if (row.prefs.hidden || !row.code || !row.photos.length) continue;
     if (!/^K?\d{1,9}$/.test(row.code) || codes.has(row.code)) throw Error('Mã cây không hợp lệ hoặc trùng');
     codes.add(row.code);
-    const photos = [];
+    const photos = [], published = new Map();
     for (const file of row.photos) {
       if (/[\\/:]/.test(file) || !/\.(png|jpe?g|webp)$/i.test(file)) throw Error('Tên ảnh không hợp lệ');
       const names = await prepareImage(path.join(root,row.dir,file), cache, root);
       if (!names) { skipped.push(row.code); continue; }
       files.add(names.thumb); files.add(names.src);
+      if (row.prefs.profile) published.set(file, {index:photos.length, hash:names.src.split('-')[0]});
       photos.push({thumb:'/img/'+names.thumb, src:'/img/'+names.src});
     }
     if (!photos.length) continue;
@@ -136,16 +184,20 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
       if (!v) continue;
       clips.push({src:'/v/'+v.video, poster:'/v/'+v.poster});
     }
-    const p = publicItem(row,photos,clips);
+    const p = publicItem(row,photos,clips,published);
     if (p.displayPrice != null && (!Number.isSafeInteger(p.displayPrice) || p.displayPrice < 0)) {
       throw Error('Giá web không hợp lệ cho mã ' + p.code);
     }
     // Giá bán do chủ kho quyết định. Vẫn kiểm tra các con số nội bộ trong nội dung tự do.
     const descriptions = [p.name,p.type,p.brand,p.joint,p.conditionNote,p.tip,p.size,p.material];
-    if (descriptions.some(s => /(?:^|\D)(?:0|\+?84)[\s.()-]*[35789](?:[\s.()-]*\d){8}(?!\d)/.test(s))) {
+    if (hasContactNumber(p.profile, descriptions)) {
       throw Error('Dừng xuất web vì có số liên hệ trong thông tin sản phẩm ' + p.code);
     }
     guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)});
+    // Mã bán có thể dùng lại. Chỉ gửi khóa đối chiếu, không xuất ID nội bộ.
+    if (!row.sold && row.id) {
+      p.unitKey = createHash('sha256').update('lc-cues:unit:' + String(row.id)).digest('hex').slice(0,32);
+    }
     catalog[row.sold ? 'sold' : 'products'].push(p);
   }
   const {files:clipFiles,bytes:videoBytes,removed:omittedVideos} = await limitVideos(catalog.products, vcache, videoLimit);
@@ -153,7 +205,9 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   const pages = comparisonPages(comparisons, rows, catalog.products, escape);
   // Các tên WebP chứa SHA-256 của ảnh gốc. Vẫn đọc ảnh và kiểm tra trường riêng tư
   // trước khi bỏ qua việc chép ảnh, tạo trang chia sẻ và thay thư mục xem trước.
-  const input = createHash('sha256').update(await hashTree(template))
+  const renderer = digest(await fs.readFile(require.resolve('./share-card')));
+  const logo = digest(await fs.readFile(path.join(template,'assets/img/logo-41-dark.png')));
+  const input = createHash('sha256').update(await hashTree(template)).update(renderer)
     .update(await fs.readFile(path.join(__dirname,'hostinger.htaccess')))
     .update(JSON.stringify({site,catalog,pages})).digest('hex');
   const counts = {count:catalog.products.length,sold:catalog.sold.length,skipped,videoBytes,omittedVideos};
@@ -165,18 +219,32 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   try {
     await fs.cp(template,stage,{recursive:true});
     await fs.copyFile(path.join(__dirname,'hostinger.htaccess'),dest('.htaccess'));
-    await fs.writeFile(dest('index.html'),homePage(await fs.readFile(dest('index.html'),'utf8'),site));
+    const storefront = homePage(await fs.readFile(dest('index.html'),'utf8'),site)
+      .replace('<head>', '<head><base href="./">');
+    await fs.writeFile(dest('index.html'),storefront);
     await fs.writeFile(dest('sitemap.xml'),sitemap(catalog.products));
     await fs.writeFile(dest('robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+base+'/sitemap.xml\n');
     await fs.mkdir(dest('img'));
     await fs.mkdir(dest('assets','og'));
     for (const name of files) await fs.copyFile(path.join(cache,name), dest('img',name));
     if (clipFiles.size) { await fs.mkdir(dest('v')); for (const name of clipFiles) await fs.copyFile(path.join(vcache,name), dest('v',name)); }
+    const manifest = path.join(dataDir,'web-card-hashes.json');
+    const previousCardsByCode = await previousCards(manifest);
+    const cards = {};
     for (const p of [...catalog.products,...catalog.sold]) {
       await fs.mkdir(dest('p',p.code),{recursive:true});
-      await fs.writeFile(dest('p',p.code,'index.html'), productPage(p));
-      await sharp(await fs.readFile(dest(p.photos[0].src))).resize(1200,630,{fit:'contain',background:'#0e0e0d'})
-        .jpeg({quality:88}).toFile(dest('assets','og',p.code+'.jpg'));
+      const key = digest(JSON.stringify([renderer,logo,p.code,p.name,priceLabel(p),p.photos[0].src]));
+      const oldCard = previousCardsByCode[p.code];
+      let card;
+      if (oldCard?.key === key) {
+        const bytes = await fs.readFile(path.join(target,'assets','og',p.code+'.jpg')).catch(() => null);
+        if (bytes && digest(bytes) === oldCard.hash) card = bytes;
+      }
+      if (!card) card = await shareCard(p, await fs.readFile(dest(p.photos[0].src)));
+      cards[p.code] = {key,hash:digest(card)};
+      const revision = cards[p.code].hash.slice(0,16);
+      await fs.writeFile(dest('assets','og',p.code+'.jpg'), card);
+      await fs.writeFile(dest('p',p.code,'index.html'), productPage(p,site.contact,revision,storefront));
     }
     await fs.writeFile(dest('catalog.json'),JSON.stringify(catalog));
     for (const {token,html} of pages) {
@@ -189,12 +257,17 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     const hash = await hashTree(stage);
     const old = stage+'-old';
     let previous = false;
-    try { await fs.rename(target,old); previous = true; } catch (e) { if (e.code !== 'ENOENT') throw e; }
-    try { await fs.rename(stage,target); }
-    catch (e) { if (previous) await fs.rename(old,target); throw e; }
+    try { await moveBuild(target,old); previous = true; } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    try { await moveBuild(stage,target); }
+    catch (e) { if (previous) await moveBuild(old,target); throw e; }
     // Chỉ thu hồi thư mục tạm do chính lần build này tạo.
-    if (previous) await fs.rm(old,{recursive:true,force:true});
+    if (previous) await removeBuild(old);
+    await fs.writeFile(manifest, JSON.stringify(cards)).catch(() => {}); // Có thể dựng lại khi thiếu bộ nhớ đệm.
     return {dir:target,hash,input,...counts};
-  } finally { await fs.rm(stage,{force:true,recursive:true}); }
+  } catch (error) {
+    try { await removeBuild(stage); }
+    catch (cleanupError) { error.cleanupError = cleanupError; }
+    throw error;
+  }
 }
 module.exports = { build, hashTree, productPage };

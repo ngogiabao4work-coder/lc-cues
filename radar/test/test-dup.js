@@ -8,9 +8,12 @@ let n = 0;
 const save = (o) => db.savePost({ id: 'g' + (++n) + '_' + n, groupId: 'g' + n, text: '', images: 1, capturedAt: Date.now() - 1000 * (100 - n), ...o }, S);
 const T1 = 'Mình lên đời dư ngọn JF24 nguyên nhám như mới. Tẩy chưa bo. Ren radial, giá 3m2 có thương lượng cho ae thiện chí, gdtt hcm';
 const checks = [];
-// 1. cùng bài đăng ở nhóm khác, người khác (mã khác) → trùng
+// Từ v5.11.0, hai tài khoản thật cùng tên và cùng caption vẫn có thể bán hai cây khác nhau.
 save({ author: 'Hùng Phạm', authorId: '1001', text: T1 });
-checks.push(['bài y hệt ở nhóm khác, mã người đăng khác → trùng', save({ author: 'Hùng Phạm', authorId: '2002', text: T1 }) === 'dup']);
+const copied = save({ author: 'Hùng Phạm', authorId: '2002', text: T1 });
+const relation = db.db.prepare("SELECT copyOf, dupOf FROM posts WHERE authorId = '2002'").get();
+checks.push(['khác tài khoản thật, trùng tên và caption → giữ riêng, ghi nguồn',
+  copied === 'new' && relation?.copyOf === 'g1_1' && relation.dupOf === null]);
 // 2. bài bị cắt "Xem thêm" (ngắn hơn) → trùng
 checks.push(['bài bị cắt "Xem thêm" → trùng', save({ author: 'Hùng Phạm', authorId: '1001', text: T1.slice(0, 80), cut: 1 }) === 'dup']);
 // 3. AI đổi tên sản phẩm bài gốc → bài đăng lại y hệt vẫn gộp

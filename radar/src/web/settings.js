@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const defaults = require('./template/site.json');
 const { videoId } = require('./validate');
+const { inspectionProfile } = require('./inspection');
 const fonts = ['archivo','be-vietnam-pro','barlow','montserrat','plus-jakarta-sans'];
 const bounded = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
 const text = (v, size) => typeof v === 'string' ? v.trim().slice(0, size) : '';
@@ -39,8 +40,14 @@ function siteConfig(input = {}) {
   return site;
 }
 function preferences(p = {}) {
-  return { hidden: p.hidden === true, order: list(p.order), excluded: list(p.excluded),
+  const result = { hidden: p.hidden === true, order: list(p.order), excluded: list(p.excluded),
     videos: list(p.videos).map(videoId).slice(0, 12) };
+  const profile = inspectionProfile(p.profile);
+  if (profile) result.profile = profile;
+  if (typeof p.profileRevision === 'string' && /^[a-f0-9-]{36}$/.test(p.profileRevision)) {
+    result.profileRevision = p.profileRevision;
+  }
+  return result;
 }
 class Settings {
   constructor(db) {

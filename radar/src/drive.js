@@ -235,19 +235,49 @@ function scanConsign(root) {
 const safeName = n => String(n || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '').slice(0, 100);
 const AUTO_SETTLE = 3 * 60e3;   // tên món phải đứng yên 3 phút (đang gõ dở trên Notion thì chưa tạo)
 
+function rootKey(root) {
+  if (!root) return '';
+  const absolute = path.resolve(root);
+  return process.platform === 'win32' ? absolute.toLowerCase() : absolute;
+}
+
+function driveSnapshotMatches(settings) {
+  return settings.driveSnapshotRoot == null || settings.driveSnapshotRoot === rootKey(settings.driveRoot);
+}
+
 /* Lưu kết quả quét + nối tay vào DB của app */
 class DriveLink {
   constructor(db) {
     this.db = db; const x = this.x = db.db;
     x.exec(`CREATE TABLE IF NOT EXISTS drivedirs (dir TEXT PRIMARY KEY, name TEXT, cat TEXT, catName TEXT, place TEXT, photos TEXT DEFAULT '[]', heic INTEGER DEFAULT 0, videos INTEGER DEFAULT 0, mtime INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS itemdir (itemId TEXT PRIMARY KEY, dir TEXT DEFAULT '', manual INTEGER DEFAULT 0, score REAL DEFAULT 0, shared INTEGER DEFAULT 0, t INTEGER DEFAULT 0);
-      CREATE INDEX IF NOT EXISTS itemdir_dir ON itemdir(dir);`);
+      CREATE INDEX IF NOT EXISTS itemdir_dir ON itemdir(dir);
+      CREATE TABLE IF NOT EXISTS drive_manual (
+        root TEXT NOT NULL, itemId TEXT NOT NULL, dir TEXT NOT NULL, t INTEGER NOT NULL,
+        PRIMARY KEY(root, itemId)
+      );`);
+    // Gắn dữ liệu từ phiên bản cũ với thư mục đang dùng ngay khi mở kho.
+    if (db.getSettings().driveSnapshotRoot == null) db.saveSettings({driveSnapshotRoot:rootKey(this.root())});
     this.err = ''; this.busy = false; this.scanRevision = 0;
   }
   root() { const root = this.db.getSettings().driveRoot; return typeof root === 'string' ? root.trim() : ''; }
   folders() { return this.x.prepare('SELECT * FROM drivedirs').all().map(r => ({ ...r, where: r.place, photos: JSON.parse(r.photos || '[]') })); }
   items() { return this.x.prepare('SELECT id, name, status, cost, price, url, webSpec, COALESCE(stt, 0) stt FROM items WHERE TRIM(COALESCE(name, \'\')) != \'\'').all(); }
   manual() { return new Map(this.x.prepare('SELECT itemId, dir FROM itemdir WHERE manual = 1').all().map(r => [r.itemId, r.dir])); }
+  currentRoot() { return driveSnapshotMatches(this.db.getSettings()); }
+  requireCurrentRoot() {
+    if (!this.currentRoot()) throw Error('Đã đổi thư mục gốc. Quét lại Drive trước khi tiếp tục.');
+  }
+  // Chỉ đổi bộ liên kết sau khi đọc đủ gốc mới. Cả lựa chọn "không có ảnh"
+  // và liên kết dùng chung được khôi phục khi chọn lại đúng gốc.
+  switchRoot(previous, next) {
+    const x = this.x;
+    x.prepare('DELETE FROM drive_manual WHERE root=?').run(previous);
+    x.prepare('INSERT INTO drive_manual(root,itemId,dir,t) SELECT ?,itemId,dir,t FROM itemdir WHERE manual=1').run(previous);
+    x.exec('DELETE FROM itemdir');
+    x.prepare('INSERT INTO itemdir(itemId,dir,manual,score,t) SELECT itemId,dir,1,1,t FROM drive_manual WHERE root=?').run(next);
+    x.prepare('DELETE FROM drive_manual WHERE root=?').run(next);
+  }
   followMovedFolders(folders, manual) {
     const present = new Set(folders.map(f => f.dir));
     const previous = new Set(this.x.prepare('SELECT dir FROM drivedirs').all().map(f => f.dir));
@@ -279,10 +309,15 @@ class DriveLink {
     this.busy = true;
     this.scanRevision++;
     try {
-      const fl = snapshot ?? scan(this.root()), x = this.x;
-      x.exec('BEGIN');
+      const root = this.root(), next = rootKey(root);
+      const fl = snapshot ?? scan(root), x = this.x;
+      x.exec('BEGIN IMMEDIATE');
       try {
-        const manual = this.followMovedFolders(fl, this.manual());
+        const settings = this.db.getSettings();
+        if (rootKey(settings.driveRoot) !== next) throw Error('Đã đổi thư mục gốc trong lúc quét Drive.');
+        const switched = settings.driveSnapshotRoot !== next;
+        if (switched) this.switchRoot(settings.driveSnapshotRoot,next);
+        const manual = switched ? this.manual() : this.followMovedFolders(fl, this.manual());
         x.exec('DELETE FROM drivedirs');
         const ins = x.prepare('INSERT INTO drivedirs(dir, name, cat, catName, place, photos, heic, videos, mtime) VALUES(?,?,?,?,?,?,?,?,?)');
         for (const f of fl) ins.run(f.dir, f.name, f.cat, f.catName, f.where, JSON.stringify(f.photos), f.heic, f.videos, Math.round(f.mtime));
@@ -290,16 +325,20 @@ class DriveLink {
         x.exec('DELETE FROM itemdir WHERE manual = 0');
         const up = x.prepare('INSERT OR IGNORE INTO itemdir(itemId, dir, manual, score, shared, t) VALUES(?,?,0,?,?,?)');
         for (const [id, l] of L) if (!l.manual) up.run(id, l.dir, l.score, l.shared ? 1 : 0, Date.now());
+        this.db.saveSettings({driveSnapshotRoot:next, driveScanAt:Date.now()});
         x.exec('COMMIT');
       } catch (e) { x.exec('ROLLBACK'); throw e; }
-      this.err = ''; this.db.saveSettings({ driveScanAt: Date.now() });
+      this.err = '';
       return fl.length;
     } catch (e) { this.err = e.message; throw e; }
     finally { this.busy = false; }
   }
   links() { const m = new Map(); for (const r of this.x.prepare('SELECT * FROM itemdir').all()) m.set(r.itemId, { dir: r.dir, score: r.score, manual: !!r.manual, shared: !!r.shared, lost: false }); return m; }
   state() {
-    const fl = this.folders(); const L = this.links(); const have = new Set(fl.map(f => f.dir));
+    const current = this.currentRoot();
+    const fl = current ? this.folders() : [];
+    const L = current ? this.links() : new Map();
+    const have = new Set(fl.map(f => f.dir));
     for (const l of L.values()) if (l.manual && l.dir && !have.has(l.dir)) { l.lost = true; }
     const r = report(this.items(), fl, L);
     return { root: this.root(), scannedAt: this.db.getSettings().driveScanAt || 0, err: this.err, ...r,
@@ -307,6 +346,7 @@ class DriveLink {
   }
   /* em chọn tay: dir = '' nghĩa là "món này không có thư mục" ; dir = null → bỏ chọn tay, để app tự dò lại */
   setLink(itemId, dir) {
+    this.requireCurrentRoot();
     if (dir === null) { this.x.prepare('DELETE FROM itemdir WHERE itemId = ?').run(itemId); try { this.sync(); } catch { } return; }
     if (dir && !this.x.prepare('SELECT 1 FROM drivedirs WHERE dir = ?').get(dir)) throw new Error('Không có thư mục này – bấm Quét lại');
     this.x.prepare('INSERT INTO itemdir(itemId, dir, manual, score, shared, t) VALUES(?,?,1,1,0,?) ON CONFLICT(itemId) DO UPDATE SET dir = excluded.dir, manual = 1, score = 1, shared = 0, t = excluded.t').run(itemId, dir, Date.now());
@@ -375,6 +415,7 @@ class DriveLink {
      Kho / Đã Bán: <số loại>. <Loại>/<STT 3 số> <tên món Notion>   ·   SGC: <số loại>. <Loại>/K<số> <tên>
      Chỉ tạo thư mục và đổi tên / chuyển chỗ – không xoá file nào. Có nhật ký để hoàn tác. */
   reorgPlan() {
+    this.requireCurrentRoot();
     const root = this.root(); if (!root) throw new Error('Chưa đặt thư mục ảnh gậy');
     const ops = [], notes = [], exists = p => fs.existsSync(path.join(root, ...p.split('/')));
     const items = new Map(this.items().map(i => [i.id, i]));
@@ -507,8 +548,18 @@ class DriveLink {
 
   /* món đã bán theo thư mục (thư mục nằm trong Đã Bán) */
   dirSold(itemId) { const r = this.x.prepare('SELECT d.place FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId); return !!r && r.place === 'ban'; }
-  linkedDir(itemId) { return this.x.prepare('SELECT dir FROM itemdir WHERE itemId = ?').get(itemId)?.dir || ''; }
-  photosOf(itemId) { const r = this.x.prepare('SELECT d.dir, d.photos FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId); return r ? { dir: r.dir, photos: JSON.parse(r.photos || '[]') } : { dir: '', photos: [] }; }
+  linkedDir(itemId) {
+    if (!this.currentRoot()) return '';
+    return this.x.prepare('SELECT dir FROM itemdir WHERE itemId = ?').get(itemId)?.dir || '';
+  }
+  photosOf(itemId) {
+    const r = this.x.prepare('SELECT d.dir, d.photos FROM itemdir i JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ?').get(itemId);
+    if (!r) return {dir:'',photos:[]};
+    const current = this.currentRoot();
+    // Khi Drive ngoại tuyến vẫn có thể xem tên tệp đã lưu, không dùng đường dẫn ở gốc khác.
+    if (!current && (!this.err || fs.existsSync(this.root()))) return {dir:'',photos:[]};
+    return {dir:current ? r.dir : '',photos:JSON.parse(r.photos || '[]')};
+  }
 }
 
-module.exports = { typeMismatch, DriveLink, readFolders, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, ROOTS };
+module.exports = { typeMismatch, DriveLink, driveSnapshotMatches, readFolders, safeName, scanConsign, CONSIGN, catOf, folderNum, stripNum, scan, score, link, report, photoPath, drivePhotoFile, postFolderPhotos, catKey, ROOTS };

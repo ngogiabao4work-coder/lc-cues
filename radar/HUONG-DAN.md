@@ -1,12 +1,36 @@
 # LC Radar – Hướng dẫn
 
-## v5.25.0 – Từ Drive vào Kho Notion và lccues.com
+## v5.26.0 – Từ Drive vào Kho Notion và showroom LC Cues
 
 Mở **Kho hàng → Drive → Notion** và bật tự tạo. Đặt ảnh JPG, PNG hoặc WebP trong **Kho / loại / tên sản phẩm**. Dùng tên có thể đăng công khai. Radar chờ hai lần đồng bộ ổn định, nhập từng món rõ ràng vào đúng Kho, lấy STT do Notion cấp và nối lại thư mục ảnh. Khi đổi gốc Drive hoặc nguồn Kho, kiểm tra và bật lại ở nguồn mới.
 
-Món gần giống cần duyệt. Với món đã có, dùng chức năng nối thư mục vào mã cũ. Tên trùng, mã cũ, thông tin riêng và ảnh thiếu sẽ được báo để kiểm tra. Nếu mất phản hồi khi tạo, đối chiếu Notion trước khi thao tác tiếp.
+Món gần giống cần duyệt. Với món đã có, dùng chức năng nối thư mục vào mã cũ. Tên trùng, mã cũ, thông tin riêng và ảnh thiếu sẽ được báo để kiểm tra.
+
+Radar lưu riêng các thư mục ảnh đã nối tay theo từng gốc Drive. Sau khi đổi gốc, bấm **Quét lại**. Hai cửa sổ dùng cùng kho trên máy chỉ gửi một yêu cầu tạo cho cùng món. Nếu mất phản hồi, đối chiếu Notion rồi nối mã đã có trước khi tiếp tục.
 
 Giá và thông số chỉnh trong Kho hoặc Radar. Web dùng lịch tự đăng hiện có khi bật, món thiếu giá hiện Hỏi giá. Thay đổi tên thư mục hoặc xóa ảnh không phải lệnh xóa món trên Notion.
+
+## v5.25.3 – Thông tin chia sẻ theo đúng trang
+
+Khi chuyển giữa các cây, trở về kho hoặc dùng nút quay lại của trình duyệt, ảnh, mô tả và mã sản phẩm trong thông tin chia sẻ cùng đổi theo trang đang xem.
+
+## v5.25.2 – Chia sẻ đúng cây và giữ nội dung đang soạn
+
+- Khi xem sản phẩm, chép đường dẫn trên thanh địa chỉ để gửi đúng cây. Link cũ dạng #p-064 vẫn dùng được.
+- Tư vấn hiểu khoảng giá như “từ 5 đến dưới 7 triệu”, phân biệt tiền với số ren và mã cây.
+- Khi mất mạng nhiều lần, vào Tra cứu trong cùng trang để chọn lại bản gửi đầu hoặc bản đã sửa.
+- Hộp thư giữ phản hồi đang gõ khi lọc, chuyển trang hoặc làm mới và báo nếu yêu cầu vừa được sửa từ cửa sổ khác.
+
+## v5.25.1 – Mở nhanh link sản phẩm
+
+Khi khách mở link gửi qua tin nhắn, website ưu tiên tải ảnh cây đang xem. Khi vuốt hoặc chọn ảnh, album tải ảnh lớn của đúng khung đang xem. Ảnh nổi bật được tải khi khách quay về kho.
+
+## v5.25.0 – Showroom LC Cues
+
+- Vào Quản trị web → Sản phẩm để nhập hồ sơ kiểm tra, đánh dấu khuyết điểm trên ảnh và chọn dãy ảnh quay. Trong Tổng quan, mở Hộp thư để xử lý yêu cầu, xem ảnh và gửi phản hồi cho khách tra cứu bằng mã.
+- Trong Hộp thư, bấm **Đối chiếu kho** để xem mã, tên, cây hoặc giá đang bán khác nhau giữa bản xem thử trên máy và máy chủ. Mở yêu cầu giữ chỗ để xem giá khi khách giữ và giá hiện tại của đúng cây đó.
+- Khách có thể tìm theo câu tiếng Việt hoặc ảnh, lọc giá, so sánh, lưu cây và hẹn thử. Khi dùng bản tĩnh, web soạn sẵn nội dung để khách gửi qua chat.
+- Dịch vụ nhận yêu cầu, giữ cây và theo dõi giá chạy bằng `npm run showroom` với cấu hình riêng trong [hướng dẫn máy chủ](../docs/SHOWROOM-API.md). Radar cần địa chỉ `LC_SHOWROOM_URL` và khóa `LC_SHOWROOM_ADMIN_TOKEN` của dịch vụ. Mã tra cứu chỉ cấp cho khách khi gửi thành công.
 
 ## v5.24.0 – Đăng bài gọn hơn và Hỏi Radar
 
