@@ -99,7 +99,8 @@ async function inventoryRows(db, settings) {
     if (!target.startsWith('Đã Bán/')) continue;
     if (owners.has(target) || present.has(target.replace(/^Đã Bán\//,'Kho/'))) guarded.add(target);
     owners.add(target);
-    if (link.manual && !present.has(link.dir) && present.has(target)) links.set(id,{...link,dir:target});
+    const other = link.dir === target ? target.replace(/^Đã Bán\//,'Kho/') : target;
+    if (link.manual && !present.has(link.dir) && present.has(other)) links.set(id,{...link,dir:other});
   }
   const { matches, orphan } = matchFolders(items,folders,links);
   const rows = items.filter(it => ['Còn hàng','Đã bán'].includes(it.status)).map(it => {

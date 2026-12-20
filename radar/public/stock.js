@@ -9,6 +9,7 @@ window.stockPanel = (() => {
 
   function mountDriveSold(submit) {
     const panel = $('#stockSold'), auto = $('#stockSoldAuto'), list = $('#stockSoldList');
+    const restore = $('#stockReturnAuto');
     const labels = {review:'Chờ duyệt', waiting:'Đang chờ', error:'Cần xử lý'};
     const saleDate = row => row.date.split('-').reverse().join('/');
     const itemLabel = item => [item.code && '#' + item.code, item.name].filter(Boolean).join(' · ');
@@ -18,11 +19,49 @@ window.stockPanel = (() => {
       const enabled = auto.checked;
       auto.checked = !enabled;
       if (enabled && !confirm('Bật tự ghi bán từ Drive? Radar sẽ ghi trạng thái và ngày bán trên Notion cho các lần chuyển mới từ Kho sang Đã Bán. Với thư mục dùng chung, em chọn mã trước khi ghi.')) return;
-      if (!enabled && list.childElementCount && !confirm('Tắt tự ghi bán và bỏ qua các lần chuyển đang chờ? Khi bật lại, Radar sẽ theo dõi các lần chuyển mới.')) return;
+      if (!enabled && (restore.checked || list.childElementCount) && !confirm('Tắt cả ghi bán và trả kho, bỏ qua các lần chuyển đang chờ? Khi bật lại, Radar sẽ theo dõi các lần chuyển mới.')) return;
       void send({action:'enable', enabled});
     };
+    restore.onchange = () => {
+      const enabled = restore.checked;
+      restore.checked = !enabled;
+      const question = enabled
+        ? 'Tự trả về Còn hàng khi chuyển từ Đã Bán về Kho? Web sẽ cập nhật theo lịch. Mã có giá chốt, khách, đơn hoặc dùng chung ảnh sẽ chờ em duyệt.'
+        : 'Tắt tự trả kho và bỏ qua các yêu cầu trả kho đang chờ?';
+      if (confirm(question)) void send({action:'enableReturn', enabled});
+    };
+
+    function renderReturn(row) {
+      const review = row.kind === 'review';
+      return `<article data-revision="${esc(row.revision)}">
+        <div class="stockMain">
+          <strong>Trả kho · ${esc(itemLabel(row.items[0]))}</strong>
+          <small>${esc(row.dir)}</small>
+          <div class="stockImportWhy"><b>${esc(labels[row.kind])}</b> · ${esc(row.reason)}</div>
+        </div>
+        <div class="stockActions">
+          ${row.kind === 'waiting' ? '' : '<button type="button" class="btn" data-action="ignore">Giữ đã bán</button>'}
+          ${row.orderId ? '<button type="button" class="btn pri" data-action="order">Xem đơn #' + esc(row.orderId) + '</button>' : ''}
+          ${review && !row.blocked ? '<button type="button" class="btn pri" data-action="approve">Trả về Kho</button>' : ''}
+          ${row.kind === 'error' ? '<button type="button" class="btn pri" data-action="retry">Thử lại</button>' : ''}
+        </div>
+      </article>`;
+    }
+
+    function decideReturn(row,action,button) {
+      if (action === 'order') return window.saleRecord.view(row.orderId,button);
+      const item = row.items[0];
+      if (action === 'approve') {
+        const date = row.clearDate ? 'Gỡ ngày bán Radar đã thêm nếu còn khớp.' : 'Giữ ngày bán đã nhập.';
+        const local = row.local ? '\nLưu bản ghi bán cũ trên máy và loại lần bán này khỏi doanh thu hiện tại. Kiểm tra hoàn tiền trước khi duyệt.' : '';
+        if (!confirm(`Trả ${itemLabel(item)} về Còn hàng trên Notion và cập nhật Web theo lịch?\n\n${date} Giữ giá chốt và liên kết khách trên Notion.${local}`)) return;
+      }
+      if (action === 'ignore' && !confirm(`Giữ trạng thái Đã bán cho ${itemLabel(item)} dù ảnh đã về Kho?`)) return;
+      void send({action, direction:'return', dir:row.dir, revision:row.revision, itemId:item.id, confirm:action==='approve'});
+    }
 
     function render(row) {
+      if (row.direction === 'return') return renderReturn(row);
       const review = row.kind === 'review';
       const items = row.items.map((item, i) => {
         const name = esc(itemLabel(item));
@@ -57,8 +96,10 @@ window.stockPanel = (() => {
       panel.hidden = !sold;
       if (!sold) return 0;
       auto.checked = sold.enabled;
+      restore.disabled = !sold.enabled;
+      restore.checked = !!sold.returnEnabled;
       const count = sold.rows.filter(row => row.kind === 'review').length;
-      $('#stockSoldNotice').textContent = sold.error || (count > 1 ? `${count} thư mục chờ duyệt` : '');
+      $('#stockSoldNotice').textContent = sold.error || (count > 1 ? `${count} yêu cầu chờ duyệt` : '');
       $('#stockSoldNotice').classList.toggle('stockWarn', !!sold.error);
       // Chỉ giữ lựa chọn nếu lần chuyển và các mã vẫn khớp sau khi đối chiếu.
       syncRows(list, sold.rows, row => row.revision, row => JSON.stringify(row), render, 'revision');
@@ -68,6 +109,7 @@ window.stockPanel = (() => {
         const article = button.closest('article');
         const row = sold.rows.find(candidate => candidate.revision === article.dataset.revision);
         const action = button.dataset.action;
+        if (row.direction === 'return') return decideReturn(row,action,button);
         const selected = Array.from(article.querySelectorAll('input:checked'), input => row.items[input.value]);
         if (action === 'approve') {
           const names = selected.map(itemLabel).join('\n');
@@ -96,7 +138,8 @@ window.stockPanel = (() => {
             <label><input type="checkbox" id="stockSoldAuto"> Tự ghi trạng thái và ngày bán trên Notion</label>
             <button type="button" class="btn" id="stockSoldMissing">Bổ sung giá bán và thông tin khách</button>
           </div>
-          <p class="mut">Áp dụng khi em chuyển thư mục từ Kho sang Đã Bán. Thư mục dùng chung cần em duyệt.</p>
+          <label><input type="checkbox" id="stockReturnAuto" disabled> Tự trả về Còn hàng khi chuyển từ Đã Bán về Kho</label>
+          <p class="mut">Chuyển nguyên thư mục, giữ tên và loại. Mã dùng chung ảnh cần duyệt. Khi trả kho, Radar cũng hỏi trước nếu đã có giá chốt, khách hoặc đơn.</p>
           <div id="stockSoldNotice" role="status"></div>
           <div id="stockSoldList"></div>
         </div>
@@ -185,6 +228,7 @@ window.stockPanel = (() => {
         drawImport(data);
         if (endpoint === '/api/stock/sold') {
           focusAfter = body.action === 'enable' ? $('#stockSoldAuto') : $('#stockSoldList input') || refresh;
+          if (body.action === 'enableReturn') focusAfter = $('#stockReturnAuto');
         }
         if (['create','refresh','approve','retry'].includes(body?.action)) void open();
         if (data.busy && !panel.hidden) {

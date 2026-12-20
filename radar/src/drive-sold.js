@@ -3,6 +3,7 @@
 const { randomUUID } = require('node:crypto');
 const { folderNum, postFolderPhotos, rootKey } = require('./drive');
 const { notionDriveSold } = require('./match');
+const { DriveReturn } = require('./drive-return');
 
 const SETTLE = 60000;
 const MAX_GAP = 24 * 3600000;
@@ -15,7 +16,7 @@ const signatureOf = members => JSON.stringify(members.map(({id,code,name,strong}
 // Lưu dấu lần thấy món trong Kho. Chỉ lần chuyển sau đó mới là yêu cầu bán.
 // Các lần quét, kể cả khi khởi động lại, cùng sử dụng một quyết định cho từng thư mục.
 class DriveSold {
-  constructor(inventory, { write = notionDriveSold, now = Date.now } = {}) {
+  constructor(inventory, { write = notionDriveSold, restore, now = Date.now } = {}) {
     this.inventory = inventory;
     this.drive = inventory.drive;
     this.importer = inventory.driveImport;
@@ -23,6 +24,7 @@ class DriveSold {
     this.now = now;
     this.write = write;
     this.busy = false;
+    this.writing = '';
     this.sql.exec(`CREATE TABLE IF NOT EXISTS drive_sold_config (id INTEGER PRIMARY KEY, scope TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS drive_sold (
         scope TEXT NOT NULL, dir TEXT NOT NULL, state TEXT NOT NULL, revision TEXT NOT NULL,
@@ -31,6 +33,7 @@ class DriveSold {
         PRIMARY KEY(scope,dir)
       );`);
     this.drive.driveSold = this;
+    this.returns = new DriveReturn(this,signatureOf,restore);
     this.outstanding = this.sql.prepare(`SELECT state,targets,revision FROM drive_sold
       JOIN drive_sold_config USING(scope) WHERE id=1 AND scope=? AND state IN ('review','waiting','error') ORDER BY dir`);
   }
@@ -38,7 +41,8 @@ class DriveSold {
   // Dùng chung lượt lấy trạng thái sẵn có của Radar, không quét ảnh hay gọi Notion.
   currentRows() {
     const scope = this.importer.scope();
-    return scope && this.drive.currentRoot() ? this.outstanding.all(scope) : [];
+    if (!scope || !this.drive.currentRoot()) return [];
+    return [...this.outstanding.all(scope), ...this.returns.pending(scope)];
   }
 
   summary() {
@@ -47,7 +51,7 @@ class DriveSold {
   }
 
   pendingIds() {
-    return new Set(this.currentRows().filter(r=>r.state === 'waiting').flatMap(r=>JSON.parse(r.targets)));
+    return new Set(this.currentRows().filter(r=>r.state === 'waiting').flatMap(r=>r.itemId || JSON.parse(r.targets)));
   }
 
   enabled(scope = this.importer.scope()) {
@@ -58,7 +62,7 @@ class DriveSold {
   // Chỉ những trang Kho đang còn hàng, chưa có giao dịch, mới được chọn.
   groups() {
     const groups = new Map();
-    const rows = this.sql.prepare(`SELECT i.id,i.name,i.stt,i.status,i.notionSaleStatus,m.dir,m.manual,m.score,
+    const rows = this.sql.prepare(`SELECT i.id,i.name,i.stt,i.status,i.notionSaleStatus,i.saleDate,m.dir,m.manual,m.score,
         w.v AS webLink, l.itemId IS NOT NULL OR o.itemId IS NOT NULL AS booked
       FROM items i LEFT JOIN itemdir m ON m.itemId=i.id
       LEFT JOIN web_settings w ON w.k='folder:'||i.id
@@ -75,10 +79,12 @@ class DriveSold {
         const current = soldDir(r.dir || '') === dir;
         const strong = current && (!custom || soldDir(custom) === dir) && (r.manual || r.score === 1)
           && (!prefix || prefix.n === r.stt);
-        const eligible = current && !r.booked && r.stt > 0 && !prefix?.k && !r.id.startsWith('trade:')
+        const linked = current && r.stt > 0 && !prefix?.k && !r.id.startsWith('trade:');
+        const eligible = linked && !r.booked
           && r.status === 'Còn hàng' && r.notionSaleStatus === 'Còn hàng';
         if (!groups.has(dir)) groups.set(dir,[]);
-        groups.get(dir).push({id:r.id, name:r.name, code:String(r.stt).padStart(3,'0'), strong:!!strong, eligible});
+        groups.get(dir).push({id:r.id, name:r.name, code:String(r.stt).padStart(3,'0'), strong:!!strong, eligible,
+          folder:linked ? r.dir : '', sold:!!r.booked || r.notionSaleStatus==='Đã bán', date:r.saleDate});
       }
     }
     return groups;
@@ -91,9 +97,10 @@ class DriveSold {
   }
 
   // Chạy trong giao dịch quét Drive, trước khi Radar quyết định dừng đăng.
-  observe({ switched=false, hasStock=true } = {}) {
+  observe({ switched=false, hasStock=true, hasSold=true } = {}) {
     // Chỉ lần quét thấy riêng nguồn mới xác nhận lại các thư mục theo dõi trước khi đổi gốc.
     if (switched) this.sql.prepare("UPDATE drive_sold SET guarded=1 WHERE state='watch'").run();
+    if (switched) this.returns.guard();
     const scope = this.importer.scope();
     if (!scope) return;
     const enabled = this.enabled(scope);
@@ -104,6 +111,7 @@ class DriveSold {
     const present = new Set(this.sql.prepare('SELECT dir FROM drivedirs').all().map(r=>r.dir));
     const protect = this.sql.prepare("UPDATE drivedirs SET place='review' WHERE dir=?");
     const now = this.now();
+    if (this.returns.enabled(scope)) this.returns.observe(scope,groups,present,hasSold);
     for (const dir of new Set([...previous.keys(), ...groups.keys()])) {
       const old = previous.get(dir);
       const members = groups.get(dir) || [];
@@ -111,6 +119,8 @@ class DriveSold {
       const active = members.filter(i=>i.eligible).map(i=>i.id);
       const source = present.has(inStock(dir)), target = present.has(dir);
       if (target && (old?.guarded || members.length > 1 || source)) protect.run(dir);
+      // Lượt quét giữa PATCH và phản hồi không được ghi đè quyết định đang gửi.
+      if (dir===this.writing) continue;
       if (source && enabled) {
         if (old?.state !== 'watch' || !!old.guarded !== target || old.nextAt ||
             old.members !== signature || old.targets !== JSON.stringify(active)) {
@@ -151,7 +161,7 @@ class DriveSold {
   view() {
     const scope = this.importer.scope();
     const enabled = this.enabled(scope);
-    const result = { enabled, error:enabled ? this.importer.problem() : '', rows:[] };
+    const result = { enabled, returnEnabled:this.returns.enabled(scope), error:enabled ? this.importer.problem() : '', rows:[] };
     if (!enabled || !this.drive.currentRoot()) return result;
     const rows = this.sql.prepare(`SELECT * FROM drive_sold WHERE scope=? AND state IN ('review','waiting','error')
       ORDER BY detected,dir`).all(scope);
@@ -165,6 +175,7 @@ class DriveSold {
       };
       result.rows.push({dir:row.dir,revision:row.revision,date:dayInVietnam(row.detected),items,kind:row.state,reason:reasons[row.state]});
     }
+    result.rows.push(...this.returns.view(scope));
     return result;
   }
 
@@ -173,6 +184,9 @@ class DriveSold {
     this.busy = true;
     try {
       const scope = this.importer.scope();
+      if (input.action === 'enableReturn' || input.direction === 'return') {
+        return await this.returns.act(input,scope,conflict);
+      }
       if (input.action === 'enable' && typeof input.enabled === 'boolean') {
         if (input.enabled) {
           await this.importer.refresh();
@@ -184,6 +198,7 @@ class DriveSold {
           this.sql.prepare("DELETE FROM drive_sold WHERE state='watch'").run();
           this.sql.prepare("UPDATE drive_sold SET state='done',guarded=1 WHERE state!='done'").run();
           this.sql.prepare('INSERT OR REPLACE INTO drive_sold_config VALUES(1,?)').run(input.enabled ? scope : '');
+          this.returns.reset('');
           if (input.enabled) this.observe();
           this.sql.exec('RELEASE drive_sold_toggle');
         } catch (error) {
@@ -223,7 +238,8 @@ class DriveSold {
     const row = this.sql.prepare(`SELECT * FROM drive_sold WHERE scope=? AND state='waiting' AND nextAt<=?
       AND EXISTS (SELECT 1 FROM drivedirs WHERE dir=drive_sold.dir)
       ORDER BY nextAt,detected,dir LIMIT 1`).get(scope,this.now());
-    if (!row || !this.enabled(scope) || scope !== this.importer.scope() || this.importer.problem()) return;
+    if (!row) return this.returns.pushOne(scope);
+    if (!this.enabled(scope) || scope !== this.importer.scope() || this.importer.problem()) return;
     this.busy = true;
     const settings = sync.db.getSettings();
     const [id,...remaining] = JSON.parse(row.targets);
@@ -237,8 +253,10 @@ class DriveSold {
       ]);
       if (stock.state !== 'ready' || from.state !== 'missing' || to.state !== 'ready' || !current() || this.importer.problem()) return false;
       const group = this.groups().get(row.dir) || [];
-      return signatureOf(group) === row.members && group.some(i=>i.id===id && i.eligible) &&
-        this.drive.links().get(id)?.dir === row.dir;
+      if (signatureOf(group) !== row.members || !group.some(i=>i.id===id && i.eligible && i.folder===row.dir)) return false;
+      this.returns.markSending(scope,row.dir,id);
+      this.writing = row.dir;
+      return true;
     };
     try {
       if (await sync.backgroundDrive() === null || !current() ||
@@ -247,9 +265,12 @@ class DriveSold {
       sync.notionWrites++;
       sync.notions.nextAt = 0;
       if (!current()) return;
-      this.sql.prepare(`UPDATE items SET status='Đã bán',notionSaleStatus='Đã bán',saleDate=? WHERE id=?`)
-        .run(result.date,id);
-      this.save(row,remaining.length ? 'waiting' : 'done',remaining);
+      this.importer.write(()=>{
+        this.sql.prepare(`UPDATE items SET status='Đã bán',notionSaleStatus='Đã bán',saleDate=? WHERE id=?`)
+          .run(result.date,id);
+        this.returns.confirmSale(scope,row.dir,id,result);
+        this.save(row,remaining.length ? 'waiting' : 'done',remaining);
+      });
       sync.db.invalidateItemCache();
       sync.db.stockIndex?.sync();
       sync.afterDrive?.(false);
@@ -264,6 +285,7 @@ class DriveSold {
         'Ghi bán từ Drive chưa có phản hồi. Radar sẽ đối chiếu lại.' :
         'Cần kiểm tra ghi bán trong Kho hàng → Drive → Notion.');
     } finally {
+      this.writing = '';
       this.busy = false;
     }
   }

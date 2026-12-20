@@ -78,6 +78,7 @@ function scan(root) {
   };
   const out = [];
   const hasStock = top.some(entry => entry.isDirectory() && entry.name === ROOTS.kho);
+  const hasSold = top.some(entry => entry.isDirectory() && entry.name === ROOTS.ban);
   for (const [where, sub] of Object.entries(ROOTS)) {
     if (!top.some(entry => entry.isDirectory() && entry.name === sub)) continue;
     const base = path.join(root, sub); const cats = read(base);
@@ -91,6 +92,7 @@ function scan(root) {
         let mtime = 0; try { mtime = fs.statSync(idir).mtimeMs; } catch { }
         out.push({ dir: [sub, c.name, it.name].join('/'), name: it.name, cat: catKey(c.name), catName: c.name, where, photos, heic,
           ...(!hasStock && {stockRootMissing:true}),
+          ...(!hasSold && {soldRootMissing:true}),
           videos: files.filter(f => /\.(mov|mp4|m4v)$/i.test(f)).length, mtime });
       }
     }
@@ -368,7 +370,8 @@ class DriveLink {
         const up = x.prepare('INSERT OR IGNORE INTO itemdir(itemId, dir, manual, score, shared, t) VALUES(?,?,0,?,?,?)');
         for (const [id, l] of L) if (!l.manual) up.run(id, l.dir, l.score, l.shared ? 1 : 0, Date.now());
         this.db.saveSettings({driveSnapshotRoot:next, driveScanAt:Date.now()});
-        this.driveSold?.observe({switched,hasStock:!fl.some(folder => folder.stockRootMissing)});
+        this.driveSold?.observe({switched,hasStock:!fl.some(folder => folder.stockRootMissing),
+          hasSold:!fl.some(folder => folder.soldRootMissing)});
         x.exec('COMMIT');
       } catch (e) { x.exec('ROLLBACK'); throw e; }
       this.err = '';
@@ -386,7 +389,7 @@ class DriveLink {
     const r = report(this.items(), fl, L);
     if (this.driveSold) {
       const waiting = this.driveSold.pendingIds();
-      r.warns = r.warns.filter(w=>w.kind !== 'notion' || !waiting.has(w.itemId));
+      r.warns = r.warns.filter(w=>!['move','notion'].includes(w.kind) || !waiting.has(w.itemId));
     }
     return { root: this.root(), scannedAt: this.db.getSettings().driveScanAt || 0, err: this.err, ...r,
       dirs: fl.map(f => ({ dir: f.dir, name: f.name, catName: f.catName, where: f.where, n: f.photos.length })) };

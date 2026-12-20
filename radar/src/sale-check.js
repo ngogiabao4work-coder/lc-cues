@@ -104,7 +104,7 @@ class SaleCheck {
             if (!facebookProfile(pick.facebook)) missing.push('Khách chưa có link Facebook');
           }
         }
-        if (notion === 'Đã bán' && r.place === 'kho') missing.push('Ảnh chưa chuyển sang Đã Bán');
+        if (notion === 'Đã bán' && r.place === 'kho' && !waiting?.has(r.id)) missing.push('Ảnh chưa chuyển sang Đã Bán');
         if (notion && notion !== 'Đã bán' && !waiting?.has(r.id)) missing.push('Notion chưa ghi Đã bán');
         const notice = missing.length && !r.notifiedAt;
         const okAt = notion === 'Đã bán' && full && !missing.length ? now : 0;

@@ -66,6 +66,7 @@ async function open(t, width, kind = 'review') {
     const body = request.postDataJSON();
     calls.push(body);
     if (body.action === 'enable') sold.enabled = body.enabled;
+    else if (body.action === 'enableReturn') sold.returnEnabled = body.enabled;
     else sold.rows = [];
     if (width === 390 && body.action === 'approve') return route.abort();
     return route.fulfill({json:data});
@@ -78,6 +79,37 @@ async function open(t, width, kind = 'review') {
   assert.match(await page.innerText('#stockSoldList'), /20\/12\/2026/);
   return {page, row, calls, sold};
 }
+
+test('Bật trả kho, duyệt đúng một mã và phân biệt đơn cần xử lý riêng',async t=>{
+  const {page,row,sold,calls} = await open(t,1024);
+  assert.ok(await page.isDisabled('#stockReturnAuto'));
+  sold.enabled = true;
+  const back = {direction:'return',kind:'review',items:[row.items[0]],reason:'Đã có giá chốt',clearDate:true,
+    dir:'Kho/6. Bao/012 Mẫu',revision:'return1'};
+  sold.rows = [back,{...back,items:[row.items[1]],revision:'return2',orderId:7,blocked:true}];
+  await page.click('#stockImportRefresh');
+  await page.locator('[data-revision=return1]').waitFor();
+  page.once('dialog',d=>d.accept());
+  await page.click('#stockReturnAuto');
+  await page.waitForFunction(()=>document.querySelector('#stockReturnAuto').checked);
+  assert.deepEqual(calls,[{action:'enableReturn',enabled:true}]);
+  assert.equal(await page.locator('#stockSoldList img').count(),0);
+  const order = page.locator('[data-revision=return2]');
+  assert.equal(await order.locator('[data-action=approve]').count(),0);
+  assert.match(await order.innerText(),/Xem đơn #7/);
+  const approve=page.locator('#stockSoldList [data-action=approve]');
+  let message;
+  page.once('dialog',d=>{message=d.message(); return d.dismiss();});
+  await approve.click();
+  assert.match(message,/#012/);
+  assert.match(message,/Gỡ ngày bán/);
+  assert.doesNotMatch(message,/#013/);
+  assert.equal(calls.length,1);
+  page.once('dialog',d=>d.accept());
+  await approve.click();
+  await approve.waitFor({state:'detached'});
+  assert.deepEqual(calls.at(-1),{action:'approve',direction:'return',dir:back.dir,revision:'return1',itemId:'first',confirm:true});
+});
 
 test('Duyệt đúng mã, xác nhận ngày, hủy rồi chọn lại bằng bàn phím', async t => {
   const {page, row, calls} = await open(t,1280);

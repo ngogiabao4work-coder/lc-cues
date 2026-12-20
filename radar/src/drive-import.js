@@ -84,6 +84,10 @@ class DriveImport {
   folders() {
     if (!this.drive.currentRoot()) return [];
     const links = this.drive.links();
+    // Nếu vừa mất liên kết, thư mục đang chờ trả kho vẫn thuộc mã cũ.
+    for (const row of this.inventory.driveSold?.returns?.pending(this.scope()) || []) {
+      links.set('return:'+row.itemId,{dir:row.dir.replace(/^Đã Bán\//,'Kho/')});
+    }
     for (const { k, v } of this.sql.prepare("SELECT k,v FROM web_settings WHERE k LIKE 'folder:%'").iterate()) {
       const link = JSON.parse(v);
       if (link.root && rootKey(link.root) === rootKey(this.drive.root())) links.set(k,link);

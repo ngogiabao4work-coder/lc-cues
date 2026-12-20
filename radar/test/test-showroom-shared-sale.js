@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const sharp = require('sharp');
-const { mockNotionSale, INVENTORY, ITEM } = require('./notion-sale-fixture');
+const { mockNotionSale, INVENTORY, ITEM, CSKH } = require('./notion-sale-fixture');
 
 test('Duyệt bán từng mã dùng chung ảnh trên Drive, web và showroom chỉ ẩn giá mã đã bán', async t => {
   const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'lc-showroom-shared-sale-'));
@@ -18,7 +18,7 @@ test('Duyệt bán từng mã dùng chung ảnh trên Drive, web và showroom ch
   const { DriveImport } = require('../src/drive-import');
   const { DriveSold } = require('../src/drive-sold');
   const { InventorySync } = require('../src/inventory-sync');
-  const { notionDriveSold } = require('../src/match');
+  const { notionDriveSold, notionDriveReturn } = require('../src/match');
   const { createWeb } = require('../src/web/routes');
   const { catalogReader } = require('../src/showroom/public');
 
@@ -46,7 +46,7 @@ test('Duyệt bán từng mã dùng chung ảnh trên Drive, web và showroom ch
     watch:() => ({ on(){}, close(){} }),
     readDrive:async root => scan(root),
     fetchInventory:async () => ({
-      sourceId:INVENTORY,
+      sourceId:INVENTORY, customerSource:CSKH,
       items:items.map(item => {
         const page = mock.pages[item.id].properties;
         return { ...item, status:page['Trạng Thái'].select.name, saleDate:page['Ngày Bán'].date?.start || '' };
@@ -61,7 +61,8 @@ test('Duyệt bán từng mã dùng chung ảnh trên Drive, web và showroom ch
   inventory.driveImport = new DriveImport(inventory, { request:mock.request });
   inventory.driveImport.web.set('config', { driveRoot, auto:false });
   const sales = new DriveSold(inventory, {
-    write:(...args) => notionDriveSold(...args, mock.request)
+    write:(...args) => notionDriveSold(...args, mock.request),
+    restore:(...args) => notionDriveReturn(...args, mock.request)
   });
   inventory.driveSold = sales;
   const { routes } = createWeb({ db, inventory, dataDir:temp, request:mock.request });
@@ -140,4 +141,24 @@ test('Duyệt bán từng mã dùng chung ảnh trên Drive, web và showroom ch
   await preview([], ['011', '012']);
   assert.deepEqual(mock.calls.filter(c => c.method === 'PATCH').map(c => c.path),
     ['/v1/pages/' + ITEM, '/v1/pages/' + other]);
+
+  // Ảnh về trước lần quét tiếp theo. Cả hai mã vẫn ở mục đã bán tới khi duyệt đúng mã.
+  await sales.act({action:'enableReturn',enabled:true});
+  await fs.rename(target,source);
+  await preview([],['011','012']);
+  await inventory.backgroundDrive(true);
+  const returns = sales.view().rows;
+  assert.equal(returns.length,2);
+  const row = returns.find(r=>r.items[0].id===ITEM);
+  assert.equal(row.kind,'review');
+  await sales.act({...row,action:'approve',confirm:true,itemId:ITEM});
+  await sales.pushOne();
+  await routes['POST /api/web/refresh']();
+  const restored = await preview(['011'],['012']);
+  assert.equal(restored.products[0].displayPrice,first.displayPrice);
+  assert.equal(restored.products[0].unitKey,first.unitKey);
+  assert.deepEqual(restored.products[0].photos,first.photos);
+  assert.match(await read('p/011/index.html'),/InStock/);
+  assert.match(await read('p/011/index.html'),/2\.300\.000đ/);
+  assert.equal(mock.calls.filter(c=>c.method==='PATCH').length,3);
 });
