@@ -304,6 +304,7 @@ class InventorySync {
         if (refreshed && !this.closed) await this.driveImport?.auto();
       }
       if (!this.closed) await this.pushOne();
+      if (!this.closed) await this.driveSold?.pushOne();
     } finally { this.running = false; }
   }
 

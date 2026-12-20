@@ -7,21 +7,105 @@ window.stockPanel = (() => {
   const pageSize = 24;
   let page = 0, request = 0, rows = [];
 
+  function mountDriveSold(submit) {
+    const panel = $('#stockSold'), auto = $('#stockSoldAuto'), list = $('#stockSoldList');
+    const labels = {review:'Chờ duyệt', waiting:'Đang chờ', error:'Cần xử lý'};
+    const saleDate = row => row.date.split('-').reverse().join('/');
+    const itemLabel = item => [item.code && '#' + item.code, item.name].filter(Boolean).join(' · ');
+    const send = body => submit(body, '/api/stock/sold');
+    $('#stockSoldMissing').onclick = () => window.pwSaleOpen();
+    auto.onchange = () => {
+      const enabled = auto.checked;
+      auto.checked = !enabled;
+      if (enabled && !confirm('Bật tự ghi bán từ Drive? Radar sẽ ghi trạng thái và ngày bán trên Notion cho các lần chuyển mới từ Kho sang Đã Bán. Với thư mục dùng chung, em chọn mã trước khi ghi.')) return;
+      if (!enabled && list.childElementCount && !confirm('Tắt tự ghi bán và bỏ qua các lần chuyển đang chờ? Khi bật lại, Radar sẽ theo dõi các lần chuyển mới.')) return;
+      void send({action:'enable', enabled});
+    };
+
+    function render(row) {
+      const review = row.kind === 'review';
+      const items = row.items.map((item, i) => {
+        const name = esc(itemLabel(item));
+        return review
+          ? `<label><input type="checkbox" value="${i}"><span>${name}</span></label>`
+          : `<div>${name}</div>`;
+      }).join('');
+      return `<article data-revision="${esc(row.revision)}">
+        <div class="stockMain">
+          <strong>${esc(row.dir)}</strong>
+          <div class="stockImportWhy"><b>${esc(labels[row.kind])}</b> · Ngày bán ${esc(saleDate(row))}</div>
+          <p class="mut">${esc(row.reason)}</p>
+          ${review ? '<fieldset><legend>Chọn mã đã bán</legend>' + items + '</fieldset>' : items}
+        </div>
+        <div class="stockActions">
+          ${row.kind === 'waiting' ? '' : '<button type="button" class="btn" data-action="ignore">Bỏ qua</button>'}
+          ${review ? '<button type="button" class="btn pri" data-action="approve" disabled>Ghi đã bán</button>' : ''}
+          ${row.kind === 'error' ? '<button type="button" class="btn pri" data-action="retry">Thử lại</button>' : ''}
+        </div>
+      </article>`;
+    }
+
+    list.onchange = event => {
+      const article = event.target.closest('article');
+      const count = article.querySelectorAll('input:checked').length;
+      const button = article.querySelector('[data-action=approve]');
+      button.disabled = count === 0;
+      button.textContent = count ? `Ghi đã bán (${count})` : 'Ghi đã bán';
+    };
+
+    return sold => {
+      panel.hidden = !sold;
+      if (!sold) return 0;
+      auto.checked = sold.enabled;
+      const count = sold.rows.filter(row => row.kind === 'review').length;
+      $('#stockSoldNotice').textContent = sold.error || (count > 1 ? `${count} thư mục chờ duyệt` : '');
+      $('#stockSoldNotice').classList.toggle('stockWarn', !!sold.error);
+      // Chỉ giữ lựa chọn nếu lần chuyển và các mã vẫn khớp sau khi đối chiếu.
+      syncRows(list, sold.rows, row => row.revision, row => JSON.stringify(row), render, 'revision');
+      list.onclick = event => {
+        const button = event.target.closest('button[data-action]');
+        if (!button || button.disabled || panel.inert) return;
+        const article = button.closest('article');
+        const row = sold.rows.find(candidate => candidate.revision === article.dataset.revision);
+        const action = button.dataset.action;
+        const selected = Array.from(article.querySelectorAll('input:checked'), input => row.items[input.value]);
+        if (action === 'approve') {
+          const names = selected.map(itemLabel).join('\n');
+          if (!selected.length || !confirm(`Ghi Đã bán trên Notion ngày ${saleDate(row)} cho ${selected.length} mã sau?\n\n${names}`)) return;
+        }
+        if (action === 'ignore' && !confirm(`Bỏ qua lần chuyển thư mục này?\n\n${row.dir}`)) return;
+        const itemIds = action === 'approve' ? selected.map(item => item.id) : [];
+        void send({action, dir:row.dir, revision:row.revision, itemIds});
+      };
+      return count;
+    };
+  }
+
   function mountDriveImport() {
     $('#stockReload').insertAdjacentHTML('afterend', `
       <button type="button" class="btn" id="stockImportBtn" aria-expanded="false" aria-controls="stockImport">Drive → Notion</button>`);
     search.closest('.stockToolbar').insertAdjacentHTML('afterend', `
-      <div id="stockImport" role="region" aria-label="Nhập hàng từ Drive" hidden>
+      <div id="stockImport" role="region" aria-label="Đồng bộ Drive với Notion" hidden>
         <div class="row">
           <label><input type="checkbox" id="stockImportAuto" disabled> Tự tạo món từ ảnh Drive</label>
           <button type="button" class="btn" id="stockImportRefresh">Đối chiếu lại</button>
         </div>
         <p class="mut">Chỉ áp dụng cho hàng nhà trong Kho. Món nghi trùng chờ em duyệt. Món mới có thể lên lccues.com theo cài đặt Web.</p>
+        <div id="stockSold" hidden>
+          <div class="row">
+            <label><input type="checkbox" id="stockSoldAuto"> Tự ghi trạng thái và ngày bán trên Notion</label>
+            <button type="button" class="btn" id="stockSoldMissing">Bổ sung giá bán và thông tin khách</button>
+          </div>
+          <p class="mut">Áp dụng khi em chuyển thư mục từ Kho sang Đã Bán. Thư mục dùng chung cần em duyệt.</p>
+          <div id="stockSoldNotice" role="status"></div>
+          <div id="stockSoldList"></div>
+        </div>
         <div id="stockImportNotice" role="status"></div>
         <div id="stockImportList"></div>
       </div>`);
     const panel = $('#stockImport'), trigger = $('#stockImportBtn'), auto = $('#stockImportAuto');
     const refresh = $('#stockImportRefresh'), notice = $('#stockImportNotice'), list = $('#stockImportList');
+    const soldPanel = $('#stockSold'), drawSold = mountDriveSold(load);
     const states = {
       new:'Món mới', review:'Cần duyệt', blocked:'Chưa thể tạo', waiting:'Đang chờ',
       ignored:'Đã bỏ qua', uncertain:'Cần kiểm tra Notion', pending:'Đang đồng bộ', error:'Lỗi đồng bộ'
@@ -52,6 +136,8 @@ window.stockPanel = (() => {
     }
 
     function drawImport(data) {
+      const reviews = drawSold(data.sold) + data.rows.filter(row => row.kind === 'review').length;
+      trigger.textContent = 'Drive → Notion' + (reviews ? ` · ${reviews} cần duyệt` : '');
       const active = [], ignored = [];
       data.rows.forEach((row, index) => {
         const group = row.kind === 'ignored' ? ignored : active;
@@ -68,8 +154,10 @@ window.stockPanel = (() => {
       auto.checked = data.enabled;
       auto.disabled = false;
       notice.classList.toggle('stockWarn', !!data.error);
+      const summary = data.sold?.rows.length ? '' : 'Đã đối chiếu xong các thư mục trong Kho.';
       notice.textContent = data.error || (data.busy ? 'Đang đồng bộ với Notion…'
-        : active.length ? active.length + ' thư mục chưa nối' : 'Không còn thư mục cần xử lý.');
+        : active.length ? active.length + ' thư mục chưa nối' : summary);
+      soldPanel.inert = false;
       list.inert = data.busy;
       list.onclick = e => {
         const button = e.target.closest('button[data-action]');
@@ -84,17 +172,21 @@ window.stockPanel = (() => {
       };
     }
 
-    async function load(body) {
+    async function load(body, endpoint = '/api/stock/import') {
       if (loading || (panel.hidden && !body)) return;
       clearTimeout(timer);
       loading = true;
-      auto.disabled = refresh.disabled = list.inert = true;
+      let focusAfter;
+      auto.disabled = refresh.disabled = list.inert = soldPanel.inert = true;
       notice.classList.remove('stockWarn');
       notice.textContent = body?.action === 'create' ? 'Đang tạo trên Notion…' : 'Đang đối chiếu…';
       try {
-        const data = await api('/api/stock/import',body ? 'POST' : 'GET',body,true);
+        const data = await api(endpoint,body ? 'POST' : 'GET',body,true);
         drawImport(data);
-        if (body?.action === 'create' || body?.action === 'refresh') void open();
+        if (endpoint === '/api/stock/sold') {
+          focusAfter = body.action === 'enable' ? $('#stockSoldAuto') : $('#stockSoldList input') || refresh;
+        }
+        if (['create','refresh','approve','retry'].includes(body?.action)) void open();
         if (data.busy && !panel.hidden) {
           timer = setTimeout(() => {
             if (!document.hidden && $('#stock').classList.contains('on')) void load();
@@ -104,9 +196,11 @@ window.stockPanel = (() => {
         notice.classList.add('stockWarn');
         notice.textContent = body?.action === 'create'
           ? 'Chưa xác nhận tạo món. Đối chiếu lại trước khi thử tiếp. ' + error.message
-          : 'Chưa cập nhật được. ' + error.message;
+          : 'Chưa xác nhận được kết quả. Bấm Đối chiếu lại trước khi thử tiếp. ' + error.message;
+        focusAfter = refresh;
       } finally {
         loading = refresh.disabled = false;
+        if (!panel.hidden && tab === 'stock') focusAfter?.focus();
       }
     }
 
@@ -224,5 +318,15 @@ window.stockPanel = (() => {
     page = 0;
     show('stock');
   }
-  return {open,showOlder};
+  let lastSaleRevision;
+  function saleStatus(summary) {
+    if (!summary || summary.revision === lastSaleRevision) return;
+    const badge = $('#stockSoldCount');
+    badge.hidden = !summary.attention;
+    badge.textContent = String(summary.attention);
+    const changed = lastSaleRevision !== undefined;
+    lastSaleRevision = summary.revision;
+    if (changed && tab === 'stock' && !document.hidden) void open();
+  }
+  return {open,showOlder,saleStatus};
 })();
