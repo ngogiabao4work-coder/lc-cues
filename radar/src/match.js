@@ -120,10 +120,13 @@ function notionSetDate(token, pageId, prop, day) {
 }
 // Kho, CSKH và Catalog dùng chung hạn mức của tích hợp Notion.
 let nextNotionRequest = 0;
-async function notionRequestPaced(token, path, method, body) {
+async function waitForNotionSlot() {
   const now = performance.now(), at = Math.max(now, nextNotionRequest);
   nextNotionRequest = at + 350;
   if (at > now) await new Promise(resolve => setTimeout(resolve, at - now));
+}
+async function notionRequestPaced(token, path, method, body) {
+  await waitForNotionSlot();
   return notionRequest(token, path, method, body);
 }
 
@@ -275,6 +278,57 @@ async function notionSaleSchema(token, expectedSource, request = notionRequest) 
 function pageInNotionSource(page, sourceId) {
   if (!page || page.archived || page.in_trash) return false;
   try { return notionId(page.parent?.data_source_id) === sourceId; } catch { return false; }
+}
+
+// Chuyển ảnh sang Đã Bán chỉ xác nhận tồn và ngày. Giá chốt, khách hàng được bổ sung sau.
+async function notionDriveSold(token, itemId, expectedSource, date, canWrite, request = notionRequestPaced) {
+  const { validSaleDate } = require('../public/sale-input');
+  const conflict = message => Object.assign(new Error(message), { status:409 });
+  function checkedId(value) {
+    try { return notionId(value); }
+    catch { throw conflict('Mã món hoặc nguồn kho Notion không hợp lệ.'); }
+  }
+  if (!validSaleDate(date)) throw conflict('Ngày bán từ Drive không hợp lệ.');
+  const sourceId = checkedId(expectedSource), id = checkedId(itemId);
+  const pagePath = '/v1/pages/' + id;
+  const source = await request(token, '/v1/data_sources/' + sourceId);
+  const status = source?.properties?.[SALE_STATUS], type = status?.type;
+  const options = status?.[type]?.options;
+  if (checkedId(source?.id) !== sourceId || source.archived || source.in_trash ||
+      !['select','status'].includes(type) || !Array.isArray(options) || !options.some(o => o?.name === 'Đã bán') ||
+      source.properties?.[SALE_DATE]?.type !== 'date') {
+    throw conflict('Kiểm tra nguồn Kho, tùy chọn Đã bán và cột Ngày Bán trên Notion.');
+  }
+  async function readItem() {
+    const page = await request(token, pagePath);
+    if (!pageInNotionSource(page, sourceId) || checkedId(page.id) !== id) {
+      throw conflict('Món không còn trong nguồn kho Notion đã xác nhận.');
+    }
+    const state = page.properties?.[SALE_STATUS], day = page.properties?.[SALE_DATE];
+    const current = state?.[type]?.name;
+    const start = day?.date?.start;
+    if (state?.type !== type || !['Còn hàng','Đã bán'].includes(current) || day?.type !== 'date' ||
+        (day.date !== null && (typeof start !== 'string' || !validSaleDate(start.slice(0,10))))) {
+      throw conflict('Kiểm tra Trạng Thái và Ngày Bán của món trên Notion.');
+    }
+    return { sold:current === 'Đã bán', date:start || '' };
+  }
+  const item = await readItem();
+  if (item.sold && item.date) return { date:item.date, changed:false };
+  const properties = {};
+  if (!item.sold) properties[SALE_STATUS] = { [type]:{ name:'Đã bán' } };
+  if (!item.date) properties[SALE_DATE] = { date:{ start:date } };
+
+  // Kiểm tra lại liên kết ngay sau khi chờ lượt, sát thời điểm gửi PATCH.
+  const send = request === notionRequestPaced ? notionRequest : request;
+  if (request === notionRequestPaced) await waitForNotionSlot();
+  if (await canWrite?.() !== true) throw conflict('Liên kết Drive hoặc nguồn Notion vừa thay đổi. Kiểm tra lại món.');
+  await send(token, pagePath, 'PATCH', { properties });
+  const confirmed = await readItem();
+  if (!confirmed.sold || confirmed.date !== (item.date || date)) {
+    throw conflict('Đọc lại Notion chưa xác nhận được trạng thái và ngày bán.');
+  }
+  return { date:confirmed.date, changed:true };
 }
 
 async function fetchNotionCustomer(token, value, expectedSource, request = notionRequestPaced) {
@@ -473,4 +527,4 @@ async function notionTrashItem(token, itemId, expectedSource, request = notionRe
   if (!updated.in_trash && !updated.archived) throw new Error('Notion chưa xác nhận đã xoá');
   return {};
 }
-module.exports = { pagePrices, fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };
+module.exports = { pagePrices, fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionDriveSold, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };

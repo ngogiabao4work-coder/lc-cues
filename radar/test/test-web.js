@@ -9,6 +9,7 @@ const { missing, videoId } = require('../src/web/validate');
 const { Settings, siteConfig } = require('../src/web/settings');
 const { scan, inventoryRows } = require('../src/web/drive-scan');
 const { build, hashTree } = require('../src/web/build');
+const { prepareVideo } = require('../src/web/video');
 const { deploy, scheduler, interval } = require('../src/web/deploy');
 const { readSpecs, patchFor, connection } = require('../src/web/notion');
 const { createWeb } = require('../src/web/routes');
@@ -533,27 +534,42 @@ test('Video ở Kho, cảnh báo khi thiếu FFmpeg, bỏ file ẩn và đã bá
   assert.equal((await web.routes['GET /api/web/video-count']()).count,2);
   const source = (await rows()).rows;
   const calls=[];
-  const encode = async (file,cache)=>{
+  const encode = async (file,cache,root)=>{
     calls.push(file);
-    await fs.mkdir(cache,{recursive:true});
-    const video = calls.length+'.mp4',poster=calls.length+'.jpg';
-    await fs.writeFile(path.join(cache,video),'video');
-    await fs.writeFile(path.join(cache,poster),'cover');
-    return {video,poster};
+    return prepareVideo(file,cache,root,{
+      find:async ()=>'ffmpeg',
+      run:async (_,args)=>{
+        const output = args.at(-1);
+        await fs.writeFile(output,output.endsWith('.jpg') ? 'cover' : 'video');
+      }
+    });
   };
   source.find(row=>row.code==='001').updatedAt = Date.now();
   const out = await build({dataDir,config:settings.config(),rows:source,encode,videoLimit:12});
   assert.deepEqual(calls.map(file=>path.basename(file)),['clip.mp4','clip.mp4']);
   assert.deepEqual(out.omittedVideos,['002']);
   const cat=JSON.parse(await fs.readFile(path.join(out.dir,'catalog.json'),'utf8'));
-  assert.equal(cat.products.find(p=>p.code==='001').videos.length,1);
+  const videos = cat.products.find(p=>p.code==='001').videos;
+  assert.equal(videos.length,1);
   assert.equal(cat.products.find(p=>p.code==='002').videos.length,0);
   assert.equal(cat.sold[0].videos,undefined);
   assert.equal((await fs.readdir(path.join(out.dir,'v'))).length,2);
+
+  const get = url => web.serve(new URL('http://localhost/web-preview'+url),null,
+    (_,status,body,type,headers)=>({status,body,type,headers}));
+  const {src,poster} = videos[0];
+  for (const [url,mime,content] of [[src,'video/mp4','video'],[poster,'image/jpeg','cover']]) {
+    const response = await get(url);
+    assert.equal(response.status,200,url);
+    assert.equal(response.type,mime);
+    assert.equal(response.headers['X-Content-Type-Options'],'nosniff');
+    assert.equal(response.body.toString(),content);
+  }
+  await fs.writeFile(path.join(out.dir,'v','other-720.jpg'),'private');
+  assert.equal((await get('/v/other-720.jpg')).status,404);
 });
 test('prepareVideo giới hạn thời lượng, lưu lại kết quả và chặn đường dẫn ngoài Drive',async t=>{
   const {driveRoot,dataDir}=await fixture(t);
-  const {prepareVideo}=require('../src/web/video');
   const file=path.join(driveRoot,'a.mov'),cache=path.join(dataDir,'clips');
   await fs.writeFile(file,'video');
   const calls=[];

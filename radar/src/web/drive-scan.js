@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { norm } = require('../match');
-const { stripNum, folderNum, typeMismatch, driveSnapshotMatches } = require('../drive');
+const { stripNum, folderNum, typeMismatch, rootKey, driveSnapshotMatches } = require('../drive');
 const { specs, missing } = require('./validate');
 const { preferences } = require('./settings');
 const { webPrice } = require('./price');
@@ -77,13 +77,29 @@ async function inventoryRows(db, settings) {
     for (const order of sql.prepare('SELECT itemId FROM sales_order WHERE cancelledAt=0').iterate()) soldIds.add(order.itemId);
   }
   const links = new Map();
+  const guarded = new Set();
   const current = db.getSettings();
-  if (driveSnapshotMatches(current) && path.resolve(driveRoot) === path.resolve(current.driveRoot || '.')) {
+  if (driveSnapshotMatches(current) && rootKey(driveRoot) === rootKey(current.driveRoot)) {
     for (const row of sql.prepare('SELECT i.* FROM itemdir i LEFT JOIN drivedirs d ON d.dir=i.dir WHERE i.manual=1 OR d.dir IS NOT NULL').all()) links.set(row.itemId,row);
+    if (sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='drive_sold'").get()) {
+      for (const row of sql.prepare("SELECT dir FROM drivedirs WHERE place='review'").all()) guarded.add(row.dir);
+    }
   }
   for (const it of items) {
     const link = settings.get('folder:'+it.id);
-    if (link?.root === driveRoot) links.set(it.id, {manual:true,dir:link.dir});
+    if (link?.root && rootKey(link.root) === rootKey(driveRoot)) links.set(it.id, {manual:true,dir:link.dir});
+  }
+  // Web có thể thấy ảnh chuyển trước lượt quét Drive. Theo đúng đường dẫn cũ,
+  // giữ ảnh cho từng mã dùng chung, và chỉ tin trạng thái bán của từng mã đó.
+  const present = new Set(folders.map(f=>f.dir));
+  const owners = new Set();
+  for (const [id,link] of links) {
+    if (!link.dir) continue;
+    const target = link.dir.replace(/^Kho\//,'Đã Bán/');
+    if (!target.startsWith('Đã Bán/')) continue;
+    if (owners.has(target) || present.has(target.replace(/^Đã Bán\//,'Kho/'))) guarded.add(target);
+    owners.add(target);
+    if (link.manual && !present.has(link.dir) && present.has(target)) links.set(id,{...link,dir:target});
   }
   const { matches, orphan } = matchFolders(items,folders,links);
   const rows = items.filter(it => ['Còn hàng','Đã bán'].includes(it.status)).map(it => {
@@ -94,7 +110,7 @@ async function inventoryRows(db, settings) {
     const prefs = preferences(settings.get('item:'+it.id));
     const names = f?.photos || [], ordered = [...new Set([...prefs.order.filter(n => names.includes(n)), ...names])];
     const photos = ordered.filter(n => !prefs.excluded.includes(n));
-    const sold = it.status === 'Đã bán' || !!f?.sold || soldIds.has(it.id);
+    const sold = it.status === 'Đã bán' || (f?.sold && !guarded.has(f.dir)) || soldIds.has(it.id);
     const calculated = sold ? null : webPrice(it.price);
     const displayPrice = sold ? null : it.priceWeb || calculated;
     const lack = sold ? [] : missing(data);

@@ -4,7 +4,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { classifyFolders, productTitle } = require('./drive-candidates');
 const { norm } = require('./match');
-const { catKey, folderNum, postFolderPhotos, drivePhotoFile } = require('./drive');
+const { catKey, folderNum, rootKey, postFolderPhotos, drivePhotoFile } = require('./drive');
 const { connection } = require('./web/notion');
 const { Settings } = require('./web/settings');
 
@@ -48,7 +48,7 @@ class DriveImport {
     if (this.inventory.closed || !this.scope()) return 'Đồng bộ Kho Notion và chọn Drive trước khi nhập.';
     if (!this.drive.currentRoot()) return 'Đã đổi thư mục gốc. Quét lại Drive trước khi nhập.';
     if (this.drive.err || this.inventory.notions.error) return 'Chưa đọc được đầy đủ Drive hoặc Notion. Hãy đối chiếu lại.';
-    if (path.resolve(this.drive.root()) !== path.resolve(this.web.config().driveRoot)) return 'Kho và Web đang dùng hai thư mục Drive khác nhau.';
+    if (rootKey(this.drive.root()) !== rootKey(this.web.config().driveRoot)) return 'Kho và Web đang dùng hai thư mục Drive khác nhau.';
     // Trang đã bán để trống tên không thể là một mã còn hàng đang nhập.
     const s = this.db.getSettings();
     if (s.notionIncomplete) {
@@ -86,7 +86,7 @@ class DriveImport {
     const links = this.drive.links();
     for (const { k, v } of this.sql.prepare("SELECT k,v FROM web_settings WHERE k LIKE 'folder:%'").iterate()) {
       const link = JSON.parse(v);
-      if (link.root === this.drive.root()) links.set(k,link);
+      if (link.root && rootKey(link.root) === rootKey(this.drive.root())) links.set(k,link);
     }
     return classifyFolders(this.drive.items(),this.drive.folders(),links);
   }

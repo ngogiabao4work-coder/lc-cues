@@ -64,6 +64,7 @@ class SaleCheck {
     const now = this.now(), settings = this.db.getSettings();
     const initial = !settings.saleCheckBaselineAt;
     const rows = this.candidates.all();
+    const waiting = this.inventory.driveSold?.pendingIds();
     const pending = new Set(), notices = [];
     let needsScope = false;
     const { scope } = this.credentials(settings);
@@ -104,7 +105,7 @@ class SaleCheck {
           }
         }
         if (notion === 'Đã bán' && r.place === 'kho') missing.push('Ảnh chưa chuyển sang Đã Bán');
-        if (notion && notion !== 'Đã bán') missing.push('Notion chưa ghi Đã bán');
+        if (notion && notion !== 'Đã bán' && !waiting?.has(r.id)) missing.push('Notion chưa ghi Đã bán');
         const notice = missing.length && !r.notifiedAt;
         const okAt = notion === 'Đã bán' && full && !missing.length ? now : 0;
         this.storeCheck.run(JSON.stringify(missing), now, okAt, r.customerIds, notice ? now : r.notifiedAt || 0, r.id);

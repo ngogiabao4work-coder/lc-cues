@@ -10,6 +10,7 @@ const { Viewer } = require('./src/viewer');
 const { startAIWorker, testProviders } = require('./src/ai');
 
 const PORT = Number(process.env.PORT || 5177);
+const pocket = require('./src/pocket').createPocketLauncher({dataDir:DATA_DIR,port:PORT});
 const db = new DB(process.env.LCR_DB || undefined);
 const scanner = new ScannerPool(db);
 const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
@@ -164,6 +165,9 @@ try { poster.store.migrateUps(); } catch (e) { db.log('warn', 'Lịch up: ' + e.
 try { waitLater(db.getSettings(), poster.store.jobs().filter(j => j.itemId), true); } catch (e) { db.log('warn', 'Chuyển danh sách Ẩn sang Để sau lỗi: ' + e.message); }
 const { DriveImport } = require('./src/drive-import');
 inventory.driveImport = new DriveImport(inventory);
+const { DriveSold } = require('./src/drive-sold');
+inventory.driveSold = new DriveSold(inventory);
+const importStatus = () => ({...inventory.driveImport.view(), sold:inventory.driveSold.view()});
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
 function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Điều khiển.')); });
@@ -202,6 +206,7 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
+  try { await pocket.close(); } catch { }
   try { await needs.close(); } catch { }
   try { await marketReader.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
@@ -312,6 +317,7 @@ const dashboard = require('./src/dashboard').createDashboard({db, poster, invent
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const inbox = require('./src/showroom-inbox').createInbox(process.env, path.join(DATA_DIR, 'web-dist'));
 const routes = {
+  'POST /api/pocket/open': () => pocket.open(),
   'GET /api/needs/summary': () => needs.run('summary'),
   'GET /api/needs/counts': () => needs.run('counts'),
   'POST /api/needs': body => needs.run(body.action,body),
@@ -319,8 +325,13 @@ const routes = {
     const report = await marketReader.read('insights',[{days:30,key:''}]);
     return require('./src/stock').margins(db.db, report.rows);
   },
-  'GET /api/stock/import': () => inventory.driveImport.view(),
-  'POST /api/stock/import': body => inventory.driveImport.act(body),
+  'GET /api/stock/import': importStatus,
+  'POST /api/stock/import': async body => ({...await inventory.driveImport.act(body), sold:inventory.driveSold.view()}),
+  'POST /api/stock/sold': async body => {
+    await inventory.driveSold.act(body);
+    runSaleSync();
+    return importStatus();
+  },
   'GET /api/stock': () => require('./src/stock').overview(db.db, consign.folders),
   'POST /api/stock/share': body => require('./src/stock').confirmShare(db.db, consign.folders, body),
   'GET /api/home': (_, u) => dashboard(u.searchParams),
@@ -763,7 +774,7 @@ const routes = {
     }
     poster.markReplan(); return { ok: true, made, missLists: [...missLists] }; },
   'GET /api/status': (_, u) => {
-    const status = { version: VERSION, scanner: scanner.status, counts: countsCached(), ai, settings: publicSettings(), logs: db.logs(40), lag: timing.status(), slowJobs: timing.slowJobs(), saleCheckCount: saleCheck.count(), saleCheckRunning: checkingSales, saleCheckWarn: saleCheck.warn };
+    const status = { version: VERSION, scanner: scanner.status, counts: countsCached(), ai, settings: publicSettings(), logs: db.logs(40), lag: timing.status(), slowJobs: timing.slowJobs(), saleCheckCount: saleCheck.count(), saleCheckRunning: checkingSales, saleCheckWarn: saleCheck.warn, driveSold:inventory.driveSold.summary() };
     if (u.searchParams.get('view') === 'control') {
       status.posting = poster.activity();
       status.inventory = inventory.status();
@@ -932,6 +943,8 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.method !== 'POST' || !sameOrigin) return send(res,403,{error:'Hãy mở hộp thư trong Radar'});
     }
+    if (u.pathname === '/api/pocket/open' && (!sameOrigin || req.headers['sec-fetch-site']==='cross-site' || shuttingDown))
+      return send(res,403,{error:'Mở LC Pocket từ menu Bán hàng khi Radar đang chạy.'});
     if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock')) && ((req.method==='POST' && !sameOrigin) ||
         (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
       return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});

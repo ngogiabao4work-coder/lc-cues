@@ -47,7 +47,7 @@ function setup(t) {
     const row = (await inventoryRows(db,web)).rows.find(item => item.id === id);
     return {link:drive.linkedDir(id), radar:drive.photosOf(id).photos, web:row.photos};
   }
-  return {drive, rootA, rootB, select, addPhoto, photos};
+  return {db, drive, rootA, rootB, select, addPhoto, photos};
 }
 
 const empty = {link:'', radar:[], web:[]};
@@ -77,4 +77,60 @@ test('Quét A → B → A với đường dẫn tương đối giống nhau, ph�
   drive.sync();
   assert.deepEqual(await photos(idA), alpha);
   assert.deepEqual(await photos(idB), empty);
+});
+
+test('Trở lại kho sau khi chuyển ảnh sang Đã Bán, nhận ra ngay lần quét đầu', async t => {
+  const {drive, rootA, rootB, select, addPhoto} = setup(t);
+  drive.setLink(idB,'');
+  addPhoto(rootB,'bravo.jpg');
+  select(rootB);
+  drive.sync();
+  fs.renameSync(path.join(rootA,'Kho'),path.join(rootA,'Đã Bán'));
+  select(rootA);
+  drive.sync();
+  assert.equal(drive.dirSold(idA),true);
+  assert.equal(drive.linkedDir(idA),'Đã Bán/Chuôi/Mẫu');
+  assert.equal(drive.manual().get(idB),'');
+});
+
+test('Nâng cấp sau lần đổi kho bị lỗi, chỉ nhận nối tay ở kho có dấu ảnh cũ',async t=>{
+  const {db,rootA,rootB,select,addPhoto} = setup(t);
+  db.db.exec("DELETE FROM settings WHERE k='driveSnapshotRoot'");
+  select(rootB);
+  const upgraded=new DriveLink(db);
+  assert.equal(upgraded.linkedDir(idA),'');
+  assert.throws(()=>upgraded.sync(),/Không mở được/);
+  addPhoto(rootB,'bravo.jpg');
+  upgraded.sync();
+  assert.equal(upgraded.linkedDir(idA),'');
+  upgraded.setLink(idB,dir);
+  select(rootA);
+  const reopened=new DriveLink(db);
+  reopened.sync();
+  assert.deepEqual(reopened.photosOf(idA),{dir,photos:['alpha.jpg']});
+  assert.equal(reopened.linkedDir(idB),'');
+  select(rootB);
+  reopened.sync();
+  assert.deepEqual(reopened.photosOf(idB),{dir,photos:['bravo.jpg']});
+});
+
+test('Nâng cấp khi gốc trống, kiểm tra từng liên kết và nhận ngay ảnh đã bán',async t=>{
+  const {db,drive,rootA,select} = setup(t);
+  const sharedDir='Kho/Chuôi/Tên khác';
+  fs.mkdirSync(path.join(rootA,sharedDir));
+  fs.writeFileSync(path.join(rootA,sharedDir,'old.jpg'),'old');
+  drive.sync();
+  drive.setLink(idB,sharedDir);
+  db.db.exec("DELETE FROM settings WHERE k='driveSnapshotRoot'");
+  db.saveSettings({driveRoot:''});
+  const upgraded=new DriveLink(db);
+  assert.throws(()=>upgraded.sync(),/Chưa đặt thư mục/);
+  fs.renameSync(path.join(rootA,sharedDir,'old.jpg'),path.join(rootA,sharedDir,'new.jpg'));
+  fs.mkdirSync(path.join(rootA,'Đã Bán','Chuôi'),{recursive:true});
+  fs.renameSync(path.join(rootA,dir),path.join(rootA,'Đã Bán','Chuôi','Mẫu'));
+  select(rootA);
+  upgraded.sync();
+  assert.equal(upgraded.dirSold(idA),true);
+  assert.equal(upgraded.manual().has(idB),false);
+  assert.equal(upgraded.linkedDir(idB),'');
 });
