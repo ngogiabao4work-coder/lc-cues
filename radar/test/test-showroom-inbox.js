@@ -8,7 +8,7 @@ const { randomBytes, randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const { createServer } = require('node:http');
 const sharp = require('sharp');
-const { createInbox } = require('../src/showroom-inbox');
+const { createInbox, createDesktopInbox } = require('../src/showroom-inbox');
 const { createShowroom } = require('../src/showroom/server');
 
 async function serve(server) {
@@ -18,6 +18,32 @@ async function serve(server) {
 }
 const secret = randomBytes(32).toString('base64url');
 const inboxAt = url => createInbox({LC_SHOWROOM_URL:url,LC_SHOWROOM_ADMIN_TOKEN:secret});
+
+test('Hộp thư Windows sau cập nhật chỉ nạp một lần khi dùng, tới đúng dịch vụ', async t => {
+  let reads = 0;
+  const key = randomBytes(32).toString('hex');
+  const read = async () => ++reads === 1 ? '' : key;
+  const fetches = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    fetches.push([url, options.headers.Authorization === 'Bearer ' + key]);
+    return Response.json({total:0});
+  });
+  for (const env of [{PORT:'8888'}, {LCR_DATA_DIR:'demo'}, {LCR_TEST:'1'}, {NODE_TEST_CONTEXT:'child'},
+    {LC_SHOWROOM_URL:'https://other.invalid'}, {LC_SHOWROOM_ADMIN_TOKEN:secret}]) {
+    const isolated = createDesktopInbox(env, undefined, 'win32', read);
+    await assert.rejects(isolated.handle({action:'stats'}), {http:503});
+  }
+  await assert.rejects(createDesktopInbox({}, undefined, 'linux', read).handle({action:'stats'}), {http:503});
+  const inbox = createDesktopInbox({}, undefined, 'win32', read);
+  assert.equal(reads, 0);
+  await assert.rejects(inbox.handle({action:'stats'}), {http:503});
+  await Promise.all([inbox.handle({action:'stats'}), inbox.handle({action:'list'})]);
+  assert.equal(reads, 2);
+  assert.deepEqual(fetches, [
+    ['https://showroom.lccues.com/api/showroom/admin/stats', true],
+    ['https://showroom.lccues.com/api/showroom/admin/requests?', true]
+  ]);
+});
 
 test('Hộp thư chỉ kết nối HTTPS hay máy cục bộ, chặn chuyển hướng và khóa sai', async t => {
   for (const url of ['', 'http://test.invalid','https://test.invalid/x','https://user@example.org']) {

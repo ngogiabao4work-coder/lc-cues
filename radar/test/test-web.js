@@ -141,6 +141,13 @@ test('Giữ cấu hình Hostinger khi tạo lại web để tự đăng', async 
   const out = await generate();
   const file = path.join(out.dir,'.htaccess');
   const config = await fs.readFile(file,'utf8');
+  const gateway = path.join(out.dir,'lc-showroom.php');
+  const template = await fs.readFile(path.join(__dirname,'../src/web/template/lc-showroom.php'),'utf8');
+  assert.equal(await fs.readFile(gateway,'utf8'),template);
+  assert.ok(config.includes('^api/showroom/(status|history|requests|track|cancel)$ lc-showroom.php'));
+  assert.doesNotMatch(template,/LC_SHOWROOM_ADMIN_TOKEN|\/admin\//);
+  await fs.unlink(gateway);
+  assert.notEqual(await hashTree(out.dir),out.hash);
   assert.match(config,/^Options -Indexes$/m);
   assert.match(config,/^ErrorDocument 404 \/index\.html$/m);
   assert.match(config,/^ExpiresByType application\/json "access plus 0 seconds"$/m);
@@ -148,6 +155,7 @@ test('Giữ cấu hình Hostinger khi tạo lại web để tự đăng', async 
   assert.notEqual(await hashTree(out.dir),out.hash);
   assert.equal((await generate()).hash,out.hash);
   assert.equal(await fs.readFile(file,'utf8'),config);
+  assert.equal(await fs.readFile(gateway,'utf8'),template);
 });
 test('Đổi thứ tự và ẩn ảnh, gõ đè giá, bảo toàn bản cũ khi lỗi', async t => {
   const {driveRoot,settings,generate,db,rows} = await fixture(t);

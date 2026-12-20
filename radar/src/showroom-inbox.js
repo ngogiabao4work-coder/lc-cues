@@ -131,4 +131,47 @@ function createInbox(env = process.env, publicDir) {
   return { handle, photo };
 }
 
-module.exports = { createInbox };
+// Lần khởi động lại từ file BAT có thể thiếu môi trường của shortcut Windows.
+// Chỉ đọc khóa đã bảo vệ của tài khoản hiện tại khi mở Hộp thư.
+async function readWindowsKey() {
+  const path = require('node:path');
+  const { execFile } = require('node:child_process');
+  const powershell = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$env:PSModulePath = Join-Path $PSHOME 'Modules'",
+    "$keyPath = Join-Path $env:LOCALAPPDATA 'LC-Radar\\showroom.dpapi'",
+    '$secure = Get-Content -LiteralPath $keyPath -Raw | ConvertTo-SecureString',
+    "[System.Net.NetworkCredential]::new('', $secure).Password"
+  ].join('\n');
+  return new Promise(resolve => {
+    execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', script],
+      { windowsHide:true, timeout:6000, maxBuffer:4096 }, (err, output) => resolve(err ? '' : output.trim()));
+  });
+}
+
+function createDesktopInbox(env, publicDir, platform = process.platform, readKey = readWindowsKey) {
+  if (platform !== 'win32' || env.LCR_TEST || env.NODE_TEST_CONTEXT || env.LCR_DATA_DIR ||
+      Number(env.PORT || 5177) !== 5177 || env.LC_SHOWROOM_URL || env.LC_SHOWROOM_ADMIN_TOKEN) {
+    return createInbox(env, publicDir);
+  }
+  let loading;
+  async function openInbox() {
+    const key = await readKey();
+    if (!/^[a-f0-9]{64}$/i.test(key)) {
+      loading = undefined;
+      throw error(503, 'Chưa kết nối hộp thư. Kiểm tra cấu hình showroom của tài khoản Windows.');
+    }
+    return createInbox({LC_SHOWROOM_URL:'https://showroom.lccues.com', LC_SHOWROOM_ADMIN_TOKEN:key}, publicDir);
+  }
+  function connect() {
+    if (!loading) loading = openInbox();
+    return loading;
+  }
+  return {
+    async handle(input) { return (await connect()).handle(input); },
+    async photo(params) { return (await connect()).photo(params); }
+  };
+}
+
+module.exports = { createInbox, createDesktopInbox };

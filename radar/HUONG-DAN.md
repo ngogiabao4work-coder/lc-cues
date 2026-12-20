@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.30.1 – Giữ cây và nhận yêu cầu từ lccues.com
+
+- Khách có thể giữ cây trong 30 phút, xem lịch sử giá, đăng ký theo dõi rồi dùng mã riêng trong **Tra cứu yêu cầu** để xem phản hồi, tin giảm giá hoặc hủy yêu cầu còn được phép hủy.
+- Mở **Quản trị web → Tổng quan → Mở hộp thư** để đối chiếu kho, xác nhận giữ 24 giờ, trả lời và xem nhu cầu. Hai tên miền dùng chung một hộp thư. Khi dịch vụ bận, website vẫn hỗ trợ soạn tin nhắn.
+- Trên máy Windows đã cấu hình, Radar tự đọc khóa đã lưu theo tài khoản khi mở Hộp thư sau cập nhật. Cấu hình bằng biến môi trường được ưu tiên.
+- Radar đóng gói cổng kết nối dành cho khách trong mỗi lần xuất web. Máy chủ chính cần PHP 8.3, cURL và hỗ trợ quy tắc trong `.htaccess`. Khóa Hộp thư nằm riêng trên máy quản trị.
+
 ## v5.30.0 – Kiểm tra món, cọc và thao tác trên nhiều cửa sổ
 
 - Khi sửa hóa đơn, xuất lại ảnh để gửi đúng số tiền. Radar kiểm tra cọc và khách trước khi ghi bán, tính lại doanh thu sau khi hủy rồi bán lại. Tra mã ký gửi ngay trong Giá và Hiệu quả.

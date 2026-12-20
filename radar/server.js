@@ -347,7 +347,7 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
-const inbox = require('./src/showroom-inbox').createInbox(process.env, path.join(DATA_DIR, 'web-dist'));
+const inbox = require('./src/showroom-inbox').createDesktopInbox(process.env, path.join(DATA_DIR, 'web-dist'));
 const routes = {
   'POST /api/pocket/open': body => body?.book === true ? book.open() : pocket.open(),
   'GET /api/needs/summary': () => needs.run('summary'),
