@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.30.1 – Chữ trên Radar và LC Cues
+
+Radar dùng Inter để các chữ số thẳng cột trong bảng giá, lịch đăng và doanh thu. Website dùng Be Vietnam Pro cho nội dung và Playfair Display cho dòng chữ nghiêng ở đầu trang. Với website đã thiết lập, chọn **Be Vietnam Pro** trong **Quản trị web → Giao diện và bố cục → Phông chữ** để xem trước.
+
 ## v5.30.0 – Kiểm tra món, cọc và thao tác trên nhiều cửa sổ
 
 - Khi sửa hóa đơn, xuất lại ảnh để gửi đúng số tiền. Radar kiểm tra cọc và khách trước khi ghi bán, tính lại doanh thu sau khi hủy rồi bán lại. Tra mã ký gửi ngay trong Giá và Hiệu quả.

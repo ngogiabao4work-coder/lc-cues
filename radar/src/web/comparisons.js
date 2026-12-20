@@ -105,7 +105,7 @@ function comparisonPage(products, escape, token) {
   <meta name="referrer" content="no-referrer">
   <title>So sánh sản phẩm · LC Cues</title>
   <link rel="icon" href="../../assets/img/favicon-64.png">
-  <link rel="stylesheet" href="../../assets/fonts/archivo.css">
+  <link rel="stylesheet" href="../../assets/fonts/be-vietnam-pro.css">
   <link rel="stylesheet" href="../../assets/showroom.css">
   <link rel="stylesheet" href="../../assets/consultation.css">
   <script defer src="../../assets/consultation.js"></script>

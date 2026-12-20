@@ -1,3 +1,28 @@
+@font-face {
+  font-family: "Playfair Display";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url(fonts/playfair-display/playfair-display-vietnamese-wght-italic.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: "Playfair Display";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url(fonts/playfair-display/playfair-display-latin-ext-wght-italic.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: "Playfair Display";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 400 900;
+  src: url(fonts/playfair-display/playfair-display-latin-wght-italic.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 /* LC Cues • catalog and shared controls */
 :root {
   color-scheme: light;
@@ -6,7 +31,7 @@
   --line: color-mix(in srgb, var(--ink) 16%, transparent);
   --content: min(1400px, 88vw);
   --nav: 80px;
-  --font: Archivo;
+  --font: 'Be Vietnam Pro';
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -15,7 +40,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 400 16px/1.5 var(--font), system-ui, sans-serif;
+  font: 400 16px/1.55 var(--font), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 a { color: inherit; text-decoration: none; }
@@ -26,7 +51,7 @@ button:disabled { opacity: .55; cursor: default; }
 img { display: block; max-width: 100%; }
 svg, [data-icon] { display: inline-flex; flex: none; align-items: center; }
 h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
-h1, h2, h3 { letter-spacing: -.035em; line-height: 1.15; text-wrap: balance; }
+h1, h2, h3 { letter-spacing: -.026em; line-height: 1.23; text-wrap: balance; }
 h2 { font-size: clamp(29px, 2.6vw, 40px); }
 h3 { font-size: 19px; }
 .wrap { width: var(--content); margin-inline: auto; }
@@ -80,12 +105,12 @@ h3 { font-size: 19px; }
 }
 .hero-content { position: relative; min-height: clamp(405px,33vw,545px); display: flex; align-items: center; padding: 52px 0; }
 .hero-copy { width: 51%; }
-.hero h1 { font-size: clamp(48px,5.05vw,84px); line-height: 1.06; letter-spacing: -.05em; text-wrap: initial; }
+.hero h1 { font-size: clamp(46px,4.9vw,80px); line-height: 1.16; letter-spacing: -.04em; text-wrap: initial; }
 .hero h1 em {
-  display: block; color: #efd4a7; font: italic 400 1.08em/1.1 'Times New Roman',serif;
-  letter-spacing: -.045em;
+  display: block; margin-top: .1em; color: #efd4a7; font: italic 460 1em/1.3 'Playfair Display','Times New Roman',serif;
+  letter-spacing: -.025em;
 }
-.hero p { color: #e6e4de; margin: 19px 0 28px; font-size: clamp(16px,1.25vw,19px); max-width: 40ch; line-height: 1.5; }
+.hero p { color: #e6e4de; margin: 19px 0 28px; font-size: clamp(16px,1.25vw,19px); max-width: 41ch; line-height: 1.6; text-wrap: pretty; }
 .hero p:empty { margin-bottom: 0; }
 .hero .actions { gap: clamp(18px,2vw,34px); }
 .advisor-link { font-weight: 700; }
@@ -153,8 +178,9 @@ html:has(#compare-bar:not([hidden])) { scroll-padding-bottom: calc(92px + env(sa
 .favorite[aria-pressed=true] svg { fill: #be4c3e; stroke: #be4c3e; }
 .icon.compare[aria-pressed=true] { background: var(--accent); color: #fff; }
 .card-body { padding-top: 14px; }
-.card-body h3 { margin: 5px 0; line-height: 1.28; font-size: clamp(16px,1.3vw,20px); letter-spacing: -.015em; padding-right: 40px; }
-.card-body strong { font-size: 17px; letter-spacing: -.02em; }
+.card-body h3 { margin: 5px 0; line-height: 1.4; font-size: clamp(16px,1.25vw,19px); letter-spacing: -.012em; padding-right: 40px; }
+.card-body strong { font-size: 17px; letter-spacing: -.012em; }
+.card-body strong, .code, #i-price, #i-spec dd { font-variant-numeric: tabular-nums; }
 .empty { grid-column: 1/-1; padding: 54px 18px; background: var(--paper); text-align: center; border-radius: 18px; }
 .empty .actions { justify-content: center; margin-top: 22px; }
 #more-stock { margin: 32px auto 0; display: flex; }
@@ -267,7 +293,7 @@ dialog .notice { position: sticky; transform: none; bottom: 12px; margin-inline:
   .utilities { gap: 0; margin-right: -7px; }
   .hero-content { align-items: start; padding: 33px 0 82px; min-height: 430px; }
   .hero-copy { width: 100%; }
-  .hero h1 { font-size: clamp(39px,9.7vw,53px); }
+  .hero h1 { font-size: clamp(33px,9.8vw,51px); }
   #hero-art { background-position: 60% center; }
   #hero-art img { position: absolute; bottom: 0; right: 0; width: 100%; height: 83%; object-position: 30% 63%; }
   #hero-art::after { background: linear-gradient(180deg,#081017 17%,#08101794 40%,#08101700 69%,#0008),linear-gradient(90deg,#081017c7,transparent 83%); }
