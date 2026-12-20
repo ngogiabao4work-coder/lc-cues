@@ -129,4 +129,4 @@ function classifyFolders(items, folders, links = new Map()) {
   return rows;
 }
 
-module.exports = { classifyFolders };
+module.exports = { classifyFolders, productTitle };

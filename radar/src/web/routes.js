@@ -3,7 +3,7 @@ const fs = require('node:fs/promises'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { Settings, preferences } = require('./settings');
 const { inventoryRows } = require('./drive-scan');
-const { drivePhotoFile } = require('../drive');
+const { drivePhotoFile, rootKey } = require('../drive');
 const { connection } = require('./notion');
 const { build } = require('./build');
 const { comparisons } = require('./comparisons');
@@ -12,7 +12,7 @@ const { invoice, orderInvoice } = require('./invoice');
 const { missing } = require('./validate');
 const { ffmpegPath } = require('./video');
 const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secret_)[\w-]+/g,'•••').slice(0,280);
-const mime = {'.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
+const mime = {'.js':'text/javascript; charset=utf-8','.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.webp':'image/webp'};
 
 function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, findEncoder = ffmpegPath}) {
@@ -145,9 +145,17 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
     }),
     'POST /api/web/item': exclusive(async b => {
       const row = await find(b.id), patch = b.patch || {};
-      const prefs = preferences({...row.prefs,...b.prefs});
+      const prefs = preferences({...row.prefs,...b.prefs,profileRevision:row.prefs.profileRevision});
       if (['price','priceUp','priceWeb'].some(k => Object.hasOwn(patch,k)) || Object.hasOwn(b.prefs || {},'override')) {
         throw Error('Mở lại Radar để lưu giá trong khung Giá');
+      }
+      if (Object.hasOwn(b.prefs || {}, 'profile')) {
+        if (row.sold || (b.profileRevision ?? '') !== (row.prefs.profileRevision ?? '')) {
+          throw Error('Hồ sơ hoặc trạng thái cây vừa thay đổi. Tải lại trước khi sửa.');
+        }
+        const { bindInspection } = require('./inspection');
+        await bindInspection(prefs.profile, row, settings.config().driveRoot, b.renewPhotos === true);
+        prefs.profileRevision = randomUUID();
       }
       const changed = Object.keys(patch).length > 0;
       if (changed) {
@@ -165,7 +173,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       const folder = (await rows()).orphan.find(f => f.dir === b.dir);
       if (!folder) throw Error('Thư mục không còn trong danh sách chưa nối');
       const importer = inventory.driveImport;
-      if (importer && folder.dir.startsWith('Kho/') && path.resolve(settings.config().driveRoot) === path.resolve(inventory.drive.root())) {
+      if (importer && folder.dir.startsWith('Kho/') && rootKey(settings.config().driveRoot) === rootKey(inventory.drive.root())) {
         const row = importer.view().rows.find(r => r.dir === folder.dir);
         if (!row?.canCreate || row.kind === 'review') throw Error('Vào Kho hàng → Drive → Notion để đối chiếu thư mục này.');
         await importer.act({ action:'create', dir:folder.dir, revision:row.revision });
@@ -218,7 +226,7 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       file = await drivePhotoFile(settings.config().driveRoot,u.searchParams.get('dir') || '',u.searchParams.get('f') || '');
     } else {
       const relative = u.pathname.slice('/web-preview/'.length) || 'index.html';
-      if (!/^(index\.html|sitemap\.xml|robots\.txt|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css)|(?:p\/K?\d+|so-sanh\/[a-f0-9]{32})\/(?:index\.html)?)$/.test(relative)) return fail();
+      if (!/^(index\.html|sitemap\.xml|robots\.txt|(?:site|catalog)\.json|(?:assets|img)\/[\w/-]+\.(?:webp|jpg|png|woff2|css|js)|v\/(?:[\w-]+\.mp4|[a-f0-9]{32}-720\.jpg)|(?:p\/K?\d+|so-sanh\/[a-f0-9]{32})\/(?:index\.html)?)$/.test(relative)) return fail();
       if (relative.startsWith('so-sanh/') && !links.read().some(l => !l.revoked && l.token === relative.split('/')[1])) return fail();
       const root = await fs.realpath(path.join(dataDir,'web-dist')).catch(() => '');
       if (!root) return fail();

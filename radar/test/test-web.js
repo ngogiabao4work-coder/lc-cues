@@ -9,6 +9,7 @@ const { missing, videoId } = require('../src/web/validate');
 const { Settings, siteConfig } = require('../src/web/settings');
 const { scan, inventoryRows } = require('../src/web/drive-scan');
 const { build, hashTree } = require('../src/web/build');
+const { prepareVideo } = require('../src/web/video');
 const { deploy, scheduler, interval } = require('../src/web/deploy');
 const { readSpecs, patchFor, connection } = require('../src/web/notion');
 const { createWeb } = require('../src/web/routes');
@@ -89,7 +90,9 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   }
   assert.equal(p.displayPrice,3550000);
   assert.equal(p.joint,'Radial');
-  assert.deepEqual(Object.keys(p).sort(),'code status name type brand joint condition conditionNote tipMm tip material size spa full displayPrice updatedAt photos videos'.split(' ').sort());
+  assert.match(p.unitKey,/^[a-f0-9]{32}$/);
+  assert.notEqual(p.unitKey,id);
+  assert.deepEqual(Object.keys(p).sort(),'code unitKey status name type brand joint condition conditionNote tipMm tip material size spa full displayPrice updatedAt photos videos'.split(' ').sort());
   assert.equal(p.videos[0].driveId,'abcd1234xyz');
   assert.deepEqual(Object.keys(json.sold[0]).sort(),'code name type brand condition photos'.split(' ').sort());
   const meta = await sharp(await fs.readFile(file('assets/og/001.jpg'))).metadata();
@@ -100,7 +103,10 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   const html = await fs.readFile(file('p/001/index.html'),'utf8');
   assert.match(html,/og:image.*https:\/\/lccues.com\/assets\/og\/001.jpg/);
   assert.match(html,/X&lt;Y · 98%|X&lt;Y · Hỏi em/);
-  assert.match(html,/3\.550\.000đ/); assert.ok(html.includes("location.replace('/#p-001')"));
+  assert.match(html,/3\.550\.000đ/); assert.doesNotMatch(html,/location\.replace/);
+  assert.match(html,/<base href="\.\.\/\.\.\/">/);
+  assert.equal(html.match(/property="og:image"/g).length,1);
+  assert.match(html,/<script defer src="assets\/showroom.js">/);
   for (const name of await fs.readdir(out.dir,{recursive:true})) if (/\.(json|html)$/.test(name)) {
     assert.doesNotMatch(await fs.readFile(file(name),'utf8'),/2345678|3400000|Khách thử|tuyệt mật|Câu riêng tư|webSpec|notionToken|customerName/);
   }
@@ -109,6 +115,27 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.equal((await generate()).count,20);
   await assert.rejects(fs.stat(file('p/001/index.html')));
 });
+test('Ảnh chia sẻ tự dựng lại nếu bị sửa, thay giá và thử lại khi Windows khóa thư mục',async t=>{
+  const {generate,db,dataDir} = await fixture(t);
+  const out = await generate();
+  const file = path.join(out.dir,'assets','og','001.jpg');
+  const original = await fs.readFile(file);
+  await fs.writeFile(file,'bad');
+  const rename = fs.rename;
+  let busy = 0;
+  t.mock.method(fs,'rename',async (from,to)=>{
+    if (to === out.dir && !busy++) throw Object.assign(Error('busy'),{code:'EBUSY'});
+    return rename(from,to);
+  });
+  assert.equal((await generate()).hash,out.hash);
+  assert.equal(busy,2);
+  assert.deepEqual(await fs.readFile(file),original);
+  db.db.prepare('UPDATE items SET priceWeb=? WHERE id=?').run(4200000,id);
+  await generate();
+  assert.notDeepEqual(await fs.readFile(file),original);
+  assert.equal((await fs.readdir(dataDir)).some(name=>name.startsWith('web-stage-')),false);
+});
+
 test('Giữ cấu hình Hostinger khi tạo lại web để tự đăng', async t => {
   const {generate} = await fixture(t);
   const out = await generate();
@@ -507,27 +534,42 @@ test('Video ở Kho, cảnh báo khi thiếu FFmpeg, bỏ file ẩn và đã bá
   assert.equal((await web.routes['GET /api/web/video-count']()).count,2);
   const source = (await rows()).rows;
   const calls=[];
-  const encode = async (file,cache)=>{
+  const encode = async (file,cache,root)=>{
     calls.push(file);
-    await fs.mkdir(cache,{recursive:true});
-    const video = calls.length+'.mp4',poster=calls.length+'.jpg';
-    await fs.writeFile(path.join(cache,video),'video');
-    await fs.writeFile(path.join(cache,poster),'cover');
-    return {video,poster};
+    return prepareVideo(file,cache,root,{
+      find:async ()=>'ffmpeg',
+      run:async (_,args)=>{
+        const output = args.at(-1);
+        await fs.writeFile(output,output.endsWith('.jpg') ? 'cover' : 'video');
+      }
+    });
   };
   source.find(row=>row.code==='001').updatedAt = Date.now();
   const out = await build({dataDir,config:settings.config(),rows:source,encode,videoLimit:12});
   assert.deepEqual(calls.map(file=>path.basename(file)),['clip.mp4','clip.mp4']);
   assert.deepEqual(out.omittedVideos,['002']);
   const cat=JSON.parse(await fs.readFile(path.join(out.dir,'catalog.json'),'utf8'));
-  assert.equal(cat.products.find(p=>p.code==='001').videos.length,1);
+  const videos = cat.products.find(p=>p.code==='001').videos;
+  assert.equal(videos.length,1);
   assert.equal(cat.products.find(p=>p.code==='002').videos.length,0);
   assert.equal(cat.sold[0].videos,undefined);
   assert.equal((await fs.readdir(path.join(out.dir,'v'))).length,2);
+
+  const get = url => web.serve(new URL('http://localhost/web-preview'+url),null,
+    (_,status,body,type,headers)=>({status,body,type,headers}));
+  const {src,poster} = videos[0];
+  for (const [url,mime,content] of [[src,'video/mp4','video'],[poster,'image/jpeg','cover']]) {
+    const response = await get(url);
+    assert.equal(response.status,200,url);
+    assert.equal(response.type,mime);
+    assert.equal(response.headers['X-Content-Type-Options'],'nosniff');
+    assert.equal(response.body.toString(),content);
+  }
+  await fs.writeFile(path.join(out.dir,'v','other-720.jpg'),'private');
+  assert.equal((await get('/v/other-720.jpg')).status,404);
 });
 test('prepareVideo giới hạn thời lượng, lưu lại kết quả và chặn đường dẫn ngoài Drive',async t=>{
   const {driveRoot,dataDir}=await fixture(t);
-  const {prepareVideo}=require('../src/web/video');
   const file=path.join(driveRoot,'a.mov'),cache=path.join(dataDir,'clips');
   await fs.writeFile(file,'video');
   const calls=[];

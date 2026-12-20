@@ -1,0 +1,207 @@
+.lc-advisor {
+  --adv-green: #304e3f;
+  --adv-muted: #625f58;
+  --adv-line: rgb(42 47 39 / 16%);
+  color: var(--ink, #141414);
+  font: inherit;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.lc-advisor * {
+  min-width: 0;
+  box-sizing: border-box;
+}
+.lc-advisor button,
+.lc-advisor textarea {
+  font: inherit;
+  color: inherit;
+}
+.lc-advisor button {
+  min-height: 44px;
+  padding: 9px 17px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.35;
+  cursor: pointer;
+  background: none;
+  transition: background .16s, border-color .16s;
+}
+.lc-advisor :focus-visible {
+  outline: 2px solid var(--adv-green);
+  outline-offset: 2px;
+}
+.lc-advisor .adv-label,
+.lc-advisor .adv-title {
+  display: block;
+  letter-spacing: -.02em;
+  margin: 0;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.lc-advisor .adv-search {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  margin: 12px 0;
+  border: 1px solid var(--adv-line);
+  border-radius: 16px;
+  resize: vertical;
+  background: var(--paper, #fffcf5);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+.lc-advisor .adv-search::placeholder {
+  color: var(--adv-muted);
+  opacity: .95;
+}
+.lc-advisor .adv-row,
+.lc-advisor .adv-head,
+.lc-advisor .adv-sample {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lc-advisor .adv-sample:not(:empty) {
+  margin: 12px 0;
+}
+.lc-advisor .adv-sample canvas {
+  border-radius: 10px;
+}
+.lc-advisor .adv-form .adv-row,
+.lc-advisor .adv-head {
+  justify-content: space-between;
+}
+.lc-advisor .adv-panel {
+  border-top: 1px solid var(--adv-line);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.lc-advisor .adv-title + .adv-row {
+  margin: 14px 0 8px;
+}
+.lc-advisor .adv-chip {
+  border-color: var(--adv-line);
+}
+.lc-advisor .adv-primary {
+  background: var(--adv-green);
+  color: #fff;
+}
+.lc-advisor .adv-text {
+  color: var(--adv-green);
+  padding: 8px 0;
+  border-radius: 5px;
+}
+.lc-advisor .adv-head .adv-text {
+  flex: none;
+}
+.lc-advisor .adv-facts,
+.lc-advisor .adv-note,
+.lc-advisor .adv-terms,
+.lc-advisor .adv-explain,
+.lc-advisor .adv-saving {
+  font-size: 14px;
+  margin: 6px 0 0;
+}
+.lc-advisor .adv-note {
+  font-size: 13px;
+  color: var(--adv-muted);
+}
+.lc-advisor .adv-terms,
+.lc-advisor .adv-saving {
+  color: var(--adv-green);
+}
+.lc-advisor .adv-panel > p {
+  margin: 4px 0 12px;
+}
+.lc-advisor .adv-result {
+  display: grid;
+  grid-template-columns: minmax(74px, 22%) 1fr;
+  align-items: start;
+  gap: clamp(12px, 3cqi, 22px);
+  border-bottom: 1px solid var(--adv-line);
+  padding: 18px 0 10px;
+}
+.lc-advisor .adv-cover {
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  display: block;
+  border-radius: 15px;
+  background: var(--case, #0e0e0d);
+}
+.lc-advisor .adv-cover[hidden] {
+  display: none;
+}
+.lc-advisor .adv-cover[hidden] + .adv-body {
+  grid-column: 1 / -1;
+}
+.lc-advisor .adv-help summary {
+  color: var(--adv-green);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px 0;
+}
+.lc-advisor .adv-help .adv-note {
+  margin: 0 0 9px;
+}
+.lc-advisor .adv-cover img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 4/5;
+  object-fit: contain;
+}
+.lc-advisor .adv-name {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  text-align: left;
+  letter-spacing: -.02em;
+  font-size: clamp(17px, 3cqi, 21px);
+  border-radius: 4px;
+}
+.lc-advisor .adv-price {
+  display: block;
+  margin-top: 4px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.lc-advisor .adv-result .adv-row {
+  gap: 0 22px;
+}
+@container (max-width: 320px) {
+  .lc-advisor .adv-form button,
+  .lc-advisor .adv-chip {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .lc-advisor .adv-result .adv-row {
+    gap: 0 14px;
+  }
+}
+@media (hover: hover) {
+  .lc-advisor .adv-chip:hover {
+    border-color: var(--adv-green);
+    background: rgb(48 78 63 / 6%);
+  }
+  .lc-advisor .adv-primary:hover {
+    background: #21392e;
+  }
+  .lc-advisor .adv-text:hover,
+  .lc-advisor .adv-name:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lc-advisor button {
+    transition: none;
+  }
+}

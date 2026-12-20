@@ -24,6 +24,7 @@ class ItemRemover {
   }
   item(itemId) { return this.db.db.prepare('SELECT id, name, status, price FROM items WHERE id = ?').get(itemId); }
   folderOf(itemId) {
+    this.drive.requireCurrentRoot?.();
     return this.db.db.prepare(`SELECT i.dir, i.shared, d.place, d.catName, d.name FROM itemdir i LEFT JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ? AND i.dir != ''`).get(itemId) || null;
   }
   sharedOwners(dir, itemId) {
@@ -33,6 +34,7 @@ class ItemRemover {
   }
   /* thư mục trên máy: chỉ chấp nhận <gốc>/<Kho|Đã Bán>/<loại>/<tên món> */
   folderPath(rel) {
+    this.drive.requireCurrentRoot?.();
     const root = this.drive.root(); if (!root) throw new Error('Chưa đặt thư mục ảnh gậy');
     const parts = String(rel).split('/');
     if (parts.length !== 3 || parts.some(p => !p || p === '.' || p === '..' || /[\\/]/.test(p)) || !['Kho', 'Đã Bán'].includes(parts[0])) throw new Error('Đường dẫn thư mục không hợp lệ');

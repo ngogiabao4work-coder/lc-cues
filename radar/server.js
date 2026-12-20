@@ -315,6 +315,7 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
+const inbox = require('./src/showroom-inbox').createInbox(process.env, path.join(DATA_DIR, 'web-dist'));
 const routes = {
   'POST /api/pocket/open': () => pocket.open(),
   'GET /api/needs/summary': () => needs.run('summary'),
@@ -343,6 +344,7 @@ const routes = {
   'POST /api/post/fb-preview': b=>fbPreview.preview(b),
   'POST /api/post/fb-avatar': b=>fbPreview.avatar(b.acc,b.data??null),
   ...web.routes,
+  'POST /api/web/inbox': inbox.handle,
   'GET /api/prices': () => {
     const driveView = drive.state();
     const photos = new Map(driveView.rows.map(r=>[r.id,r]));
@@ -933,6 +935,14 @@ const server = http.createServer(async (req, res) => {
   try {
     const logoRoute=u.pathname.startsWith('/api/post/watermark') || u.pathname==='/api/post/job/wm';
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
+    if (u.pathname.startsWith('/api/web/inbox')) {
+      if (req.method === 'GET' && u.pathname === '/api/web/inbox/photo' &&
+          req.headers['sec-fetch-site'] === 'same-origin' && (!req.headers.origin || sameOrigin)) {
+        const bytes = await inbox.photo(u.searchParams);
+        return send(res,200,bytes,'image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin','X-Content-Type-Options':'nosniff'});
+      }
+      if (req.method !== 'POST' || !sameOrigin) return send(res,403,{error:'Hãy mở hộp thư trong Radar'});
+    }
     if (u.pathname === '/api/pocket/open' && (!sameOrigin || req.headers['sec-fetch-site']==='cross-site' || shuttingDown))
       return send(res,403,{error:'Mở LC Pocket từ menu Bán hàng khi Radar đang chạy.'});
     if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock')) && ((req.method==='POST' && !sameOrigin) ||

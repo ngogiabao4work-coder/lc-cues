@@ -2,7 +2,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { norm } = require('../match');
-const { stripNum, folderNum, typeMismatch } = require('../drive');
+const { stripNum, folderNum, typeMismatch, rootKey, driveSnapshotMatches } = require('../drive');
 const { specs, missing } = require('./validate');
 const { preferences } = require('./settings');
 const { webPrice } = require('./price');
@@ -78,7 +78,8 @@ async function inventoryRows(db, settings) {
   }
   const links = new Map();
   const guarded = new Set();
-  if (path.resolve(driveRoot) === path.resolve(db.getSettings().driveRoot || '.')) {
+  const current = db.getSettings();
+  if (driveSnapshotMatches(current) && rootKey(driveRoot) === rootKey(current.driveRoot)) {
     for (const row of sql.prepare('SELECT i.* FROM itemdir i LEFT JOIN drivedirs d ON d.dir=i.dir WHERE i.manual=1 OR d.dir IS NOT NULL').all()) links.set(row.itemId,row);
     if (sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='drive_sold'").get()) {
       for (const row of sql.prepare("SELECT dir FROM drivedirs WHERE place='review'").all()) guarded.add(row.dir);
@@ -86,7 +87,7 @@ async function inventoryRows(db, settings) {
   }
   for (const it of items) {
     const link = settings.get('folder:'+it.id);
-    if (link?.root === driveRoot) links.set(it.id, {manual:true,dir:link.dir});
+    if (link?.root && rootKey(link.root) === rootKey(driveRoot)) links.set(it.id, {manual:true,dir:link.dir});
   }
   // Web có thể thấy ảnh chuyển trước lượt quét Drive. Theo đúng đường dẫn cũ,
   // giữ ảnh cho từng mã dùng chung, và chỉ tin trạng thái bán của từng mã đó.

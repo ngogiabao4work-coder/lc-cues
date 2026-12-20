@@ -1,7 +1,7 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const { folderNum, postFolderPhotos } = require('./drive');
+const { folderNum, postFolderPhotos, rootKey } = require('./drive');
 const { notionDriveSold } = require('./match');
 
 const SETTLE = 60000;
@@ -32,17 +32,22 @@ class DriveSold {
       );`);
     this.drive.driveSold = this;
     this.outstanding = this.sql.prepare(`SELECT state,targets,revision FROM drive_sold
-      JOIN drive_sold_config USING(scope) WHERE state IN ('review','waiting','error') ORDER BY dir`);
+      JOIN drive_sold_config USING(scope) WHERE id=1 AND scope=? AND state IN ('review','waiting','error') ORDER BY dir`);
   }
 
   // Dùng chung lượt lấy trạng thái sẵn có của Radar, không quét ảnh hay gọi Notion.
+  currentRows() {
+    const scope = this.importer.scope();
+    return scope && this.drive.currentRoot() ? this.outstanding.all(scope) : [];
+  }
+
   summary() {
-    const rows = this.outstanding.all();
+    const rows = this.currentRows();
     return { attention:rows.filter(r=>r.state !== 'waiting').length, revision:rows.map(r=>r.revision).join('.') };
   }
 
   pendingIds() {
-    return new Set(this.outstanding.all().filter(r=>r.state === 'waiting').flatMap(r=>JSON.parse(r.targets)));
+    return new Set(this.currentRows().filter(r=>r.state === 'waiting').flatMap(r=>JSON.parse(r.targets)));
   }
 
   enabled(scope = this.importer.scope()) {
@@ -60,10 +65,10 @@ class DriveSold {
       LEFT JOIN item_sold_local l ON l.itemId=i.id
       LEFT JOIN sales_order o ON o.itemId=i.id AND o.cancelledAt=0
       WHERE m.dir!='' OR w.v IS NOT NULL ORDER BY i.stt,i.id`);
-    const root = this.drive.root();
+    const root = rootKey(this.drive.root());
     for (const r of rows.all()) {
       const web = r.webLink && JSON.parse(r.webLink);
-      const custom = web?.root === root ? web.dir : '';
+      const custom = web?.root && rootKey(web.root) === root ? web.dir : '';
       for (const dir of new Set([r.dir,custom].filter(Boolean).map(soldDir))) {
         if (!dir.startsWith('Đã Bán/')) continue;
         const prefix = folderNum(dir.split('/')[2]);
@@ -86,7 +91,9 @@ class DriveSold {
   }
 
   // Chạy trong giao dịch quét Drive, trước khi Radar quyết định dừng đăng.
-  observe() {
+  observe({ switched=false, hasStock=true } = {}) {
+    // Chỉ lần quét thấy riêng nguồn mới xác nhận lại các thư mục theo dõi trước khi đổi gốc.
+    if (switched) this.sql.prepare("UPDATE drive_sold SET guarded=1 WHERE state='watch'").run();
     const scope = this.importer.scope();
     if (!scope) return;
     const enabled = this.enabled(scope);
@@ -103,21 +110,21 @@ class DriveSold {
       const signature = signatureOf(members);
       const active = members.filter(i=>i.eligible).map(i=>i.id);
       const source = present.has(inStock(dir)), target = present.has(dir);
-      if (source && !target && enabled) {
-        if (old?.state !== 'watch' || old.members !== signature || old.targets !== JSON.stringify(active)) {
-          this.save({scope,dir,members:signature},'watch',active,{detected:0,guarded:false});
+      if (target && (old?.guarded || members.length > 1 || source)) protect.run(dir);
+      if (source && enabled) {
+        if (old?.state !== 'watch' || !!old.guarded !== target || old.nextAt ||
+            old.members !== signature || old.targets !== JSON.stringify(active)) {
+          this.save({scope,dir,members:signature},'watch',active,{detected:0,guarded:target});
         }
         continue;
       }
-      if (target && (old?.guarded || members.length > 1 || source)) protect.run(dir);
       if (!enabled || !old) continue;
-      if (!target || source) {
+      if (!target) {
         // Drive có thể đồng bộ hai phía lệch nhịp. Ghi nhớ lần đầu mất nguồn,
         // chờ thư mục tái xuất hiện, đối chiếu lại nếu gián đoạn quá lâu.
-        if (!target && !source && old.state === 'watch' && !old.nextAt) {
+        if (old.state === 'watch' && !old.nextAt) {
           this.sql.prepare('UPDATE drive_sold SET nextAt=? WHERE scope=? AND dir=?').run(now+MAX_GAP,scope,dir);
         }
-        if (source && old.state !== 'watch' && old.state !== 'done') this.save(old,'done',[],{guarded:true});
         continue;
       }
       if (old.state === 'done') continue;
@@ -130,7 +137,7 @@ class DriveSold {
       }
       if (old.state === 'watch' || changed) {
         const late = old.state === 'watch' && old.nextAt && now > old.nextAt;
-        const review = changed || members.length !== 1 || !members[0].strong || !!late;
+        const review = old.guarded || !hasStock || changed || members.length !== 1 || !members[0].strong || !!late;
         if (review) protect.run(dir);
         this.save({...old,members:signature},review ? 'review' : 'waiting',targets,
           {guarded:review,detected:old.detected || now,nextAt:now + SETTLE});
@@ -145,7 +152,7 @@ class DriveSold {
     const scope = this.importer.scope();
     const enabled = this.enabled(scope);
     const result = { enabled, error:enabled ? this.importer.problem() : '', rows:[] };
-    if (!enabled) return result;
+    if (!enabled || !this.drive.currentRoot()) return result;
     const rows = this.sql.prepare(`SELECT * FROM drive_sold WHERE scope=? AND state IN ('review','waiting','error')
       ORDER BY detected,dir`).all(scope);
     for (const row of rows) {
@@ -225,8 +232,10 @@ class DriveSold {
       !!this.sql.prepare('SELECT 1 FROM drive_sold WHERE scope=? AND dir=? AND revision=?').get(scope,row.dir,row.revision);
     const canWrite = async () => {
       const root = this.drive.root();
-      const [from,to] = await Promise.all([postFolderPhotos(root,inStock(row.dir)),postFolderPhotos(root,row.dir)]);
-      if (from.state !== 'missing' || to.state !== 'ready' || !current() || this.importer.problem()) return false;
+      const [stock,from,to] = await Promise.all([
+        postFolderPhotos(root,'Kho'),postFolderPhotos(root,inStock(row.dir)),postFolderPhotos(root,row.dir)
+      ]);
+      if (stock.state !== 'ready' || from.state !== 'missing' || to.state !== 'ready' || !current() || this.importer.problem()) return false;
       const group = this.groups().get(row.dir) || [];
       return signatureOf(group) === row.members && group.some(i=>i.id===id && i.eligible) &&
         this.drive.links().get(id)?.dir === row.dir;

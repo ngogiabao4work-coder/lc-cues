@@ -29,6 +29,8 @@ const fixture = `
 `;
 
 async function setup(t,program=fixture) {
+  // Tách bài thử khôi phục khỏi thời điểm ổ Google Drive của máy được mở.
+  program="require('./src/db').DEFAULT_SETTINGS.driveRoot='';\n"+program;
   const root = fs.realpathSync(os.tmpdir());
   const dir = fs.mkdtempSync(path.join(root,'lcr-exit-browser-'));
   const socket = net.createServer();
@@ -234,7 +236,11 @@ test('ngắt tiến trình, mở lại, giữ phiên trên Chrome rồi lưu và
   assert.equal((await get('/api/post/recovery')).rows[0].type,'manual');
   await page.setViewportSize({width:390,height:840});
   assert.ok(await held.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  const resumed=page.waitForResponse(r=>r.url()===base+'/api/post/recovery' && r.request().method()==='POST');
   await held.locator('[data-action="resume"]').click();
+  const response=await resumed;
+  assert.equal(response.status(),200,await response.text());
+  assert.equal((await response.json()).rows[0].type,'');
   await page.setViewportSize({width:1350,height:860});
   await live.waitFor({state:'visible'});
   await live.locator('[data-action="saveQuit"]').click();

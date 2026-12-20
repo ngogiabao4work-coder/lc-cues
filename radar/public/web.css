@@ -30,7 +30,25 @@
 #web .wpic{cursor:grab;display:grid;gap:5px}
 #web .wpic .wthumb{width:100px;height:108px}
 #web .wpic button{width:47px}
+#web .wpic [data-web=mark]{width:100%;font-size:13px;padding-inline:4px}
 #web #wpics{flex-wrap:wrap;gap:14px}
+#web .wprofile,#web .wmark{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+#web .wprofile[open] summary{margin-bottom:10px}
+#web .wprofile .wfields:last-child{margin-bottom:0}
+#web .wframes,#web #wmarks .wc{margin-top:14px}
+#web .wmark label{flex:1 1 190px}
+#web .wmark .wa{flex-wrap:wrap;align-items:end;gap:10px}
+#web .wmark small{margin:12px 0 8px}
+#web .wmark .wtarget{
+  display:block;position:relative;max-width:100%;padding:0;margin:auto;
+  border:0;box-shadow:none;border-radius:0;cursor:crosshair;background:transparent
+}
+#web .wtarget img{display:block;max-width:100%;max-height:52vh;height:auto;width:auto}
+#web .wtarget span{
+  position:absolute;display:block;width:25px;height:25px;transform:translate(-50%,-50%);
+  border-radius:50%;border:2px solid white;outline:2px solid #304e3f;
+  box-shadow:0 1px 8px #0006;pointer-events:none
+}
 #web .wend{margin-top:20px}
 #web .wsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1.1fr);gap:16px;align-items:start}
 #web .wpreview{position:sticky;top:76px}
@@ -110,4 +128,31 @@
   #web .wsummary{padding:16px}
   #web .wtabs{gap:2px 12px}
   #web .wtabs button{font-size:13px}
+}
+
+#wInbox { overflow-wrap:anywhere; }
+#wInbox .inbox-compare { margin-top:12px; max-height:32vh; overflow:auto; overflow-wrap:anywhere; }
+#wInbox .inbox-compare .inbox-demand { margin-top:8px; }
+#wInbox .inbox-stats { margin-top:16px; }
+#wInbox .inbox-stats details { margin-top:10px; }
+#wInbox .inbox-stats summary { margin-bottom:10px; }
+#wInbox .inbox-demand { text-align:left; padding:10px; color:inherit; border:1px solid var(--line); border-radius:10px; background:var(--card2); }
+#wInbox .inbox-filter { align-items:end; margin:16px 0; }
+#wInbox .inbox-filter label { flex:1 1 136px; }
+#wInbox .inbox-filter label:nth-child(3) { flex:0 1 94px; }
+#wInbox .inbox-filter label:nth-child(4) { flex:2 1 160px; }
+#wInbox .inbox-note { margin-block:10px; }
+#wInbox .inbox-split { display:grid; gap:16px; grid-template-columns:minmax(0,1fr); }
+#wInbox .inbox-split:has(.inbox-detail:not([hidden])) { grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); }
+#wInbox .inbox-row { display:flex; width:100%; align-items:center; justify-content:space-between; gap:8px; text-align:left; padding:12px; border:1px solid transparent; background:transparent; color:inherit; font-size:14px; border-radius:10px; }
+#wInbox .inbox-row > span:last-child { flex:none; }
+#wInbox .inbox-row:hover { background:var(--card2); }
+#wInbox .inbox-row[aria-pressed=true] { border-color:var(--acc); background:var(--card2); }
+#wInbox .inbox-detail { align-self:start; padding:16px; background:var(--card2); border-radius:12px; line-height:1.6; scroll-margin-top:100px; }
+#wInbox .inbox-detail p { white-space:pre-line; }
+#wInbox .inbox-detail img { width:76px; height:76px; border-radius:9px; object-fit:cover; }
+#wInbox .inbox-answer { display:grid; gap:12px; margin-top:16px; }
+@media (max-width:1000px) {
+  #wInbox .inbox-split:has(.inbox-detail:not([hidden])) { grid-template-columns:minmax(0,1fr); }
+  #wInbox .inbox-detail { order:-1; }
 }

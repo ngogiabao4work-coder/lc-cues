@@ -194,6 +194,83 @@ test('Bật sau khi đã chuyển hoặc tắt trước khi chuyển không ghi 
   }
 });
 
+test('Mã dùng chung chỉ nối qua Web vẫn cần duyệt khi đường dẫn gốc viết khác',async t=>{
+  const {move,sync,sold,drive,io,writes} = await setup(t,{shared:true,enabled:false});
+  drive.setLink(OTHER,'');
+  drive.setLink(PREVIOUS,'');
+  const root = (process.platform === 'win32' ? drive.root().toUpperCase() : drive.root()) + path.sep;
+  sync.driveImport.web.set('folder:'+OTHER,{root,dir:src});
+  await sold.act({action:'enable',enabled:true});
+  move();
+  await sync.backgroundDrive();
+  io.now+=90000;
+  await sold.pushOne();
+  assert.equal(writes().length,0);
+  assert.equal(drive.dirSold(ITEM),false);
+  assert.equal(sold.view().rows[0].kind,'review');
+});
+
+test('Đã từng thấy cả hai bản, mở lại chỉ thấy Đã Bán vẫn cần duyệt',async t=>{
+  const {source,target,sync,start,io,writes} = await setup(t);
+  fs.mkdirSync(target);
+  fs.copyFileSync(path.join(source,'1.jpg'),path.join(target,'1.jpg'));
+  await sync.backgroundDrive();
+  fs.rmSync(source,{recursive:true});
+  const after = start();
+  await after.sync.refreshNotion();
+  io.now+=90000;
+  await after.sold.pushOne();
+  assert.equal(writes().length,0);
+  assert.equal(after.drive.dirSold(ITEM),false);
+  assert.equal(after.sold.view().rows[0].kind,'review');
+});
+
+test('Đổi gốc rồi quay về chỉ thấy Đã Bán cần duyệt, giữ lựa chọn đã duyệt đúng kho',async t=>{
+  const {drive,db,move,sync,sold,io,writes} = await setup(t);
+  const root = drive.root();
+  const other = fs.mkdtempSync(path.join(temp,'other-'));
+  fs.mkdirSync(path.join(other,'Kho'));
+  const away = async () => {
+    db.saveSettings({driveRoot:other});
+    assert.equal(await sync.backgroundDrive(),0);
+    assert.deepEqual(sold.summary(),{attention:0,revision:''});
+    assert.equal(sold.pendingIds().size,0);
+    db.saveSettings({driveRoot:root});
+    assert.equal(drive.currentRoot(),false);
+    assert.deepEqual(sold.view().rows,[]);
+    assert.deepEqual(sold.summary(),{attention:0,revision:''});
+    assert.equal(sold.pendingIds().size,0);
+  };
+  await away();
+  move();
+  await sync.backgroundDrive();
+  io.now+=90000;
+  await sold.pushOne();
+  assert.equal(writes().length,0);
+  assert.equal(sold.summary().attention,1);
+  const [row] = sold.view().rows;
+  assert.equal(row.kind,'review');
+  await sold.act({...row,action:'approve',itemIds:[ITEM]});
+  assert.deepEqual([...sold.pendingIds()],[ITEM]);
+  await away();
+  await sync.backgroundDrive();
+  assert.deepEqual([...sold.pendingIds()],[ITEM]);
+  await sold.pushOne();
+  assert.equal(writes().length,1);
+});
+
+test('Mất cả thư mục Kho khi chỉ thấy đích cần duyệt',async t=>{
+  const {drive,move,sync,sold,io,writes} = await setup(t);
+  move();
+  fs.renameSync(path.join(drive.root(),'Kho'),path.join(drive.root(),'Kho tạm'));
+  await sync.backgroundDrive();
+  io.now+=90000;
+  await sold.pushOne();
+  assert.equal(writes().length,0);
+  assert.equal(drive.dirSold(ITEM),false);
+  assert.equal(sold.view().rows[0].kind,'review');
+});
+
 test('Sao chép, đổi lại trước hạn và đổi nguồn không tự ghi bán',async t=>{
   const {move,undo,source,target,sync,sold,io,writes,db} = await setup(t);
   fs.mkdirSync(target);
@@ -203,8 +280,10 @@ test('Sao chép, đổi lại trước hạn và đổi nguồn không tự ghi 
   await sold.pushOne();
   assert.equal(sold.view().rows.length,0);
   fs.rmSync(target,{recursive:true});
+  await sync.backgroundDrive();
   move();
   await sync.backgroundDrive();
+  assert.equal(sold.view().rows[0].kind,'waiting');
   undo();
   io.now+=90000;
   await sold.pushOne();
@@ -214,6 +293,8 @@ test('Sao chép, đổi lại trước hạn và đổi nguồn không tự ghi 
   io.now+=90000;
   db.saveSettings({notionSource:'d'.repeat(32)});
   assert.equal(sold.view().enabled,false);
+  assert.deepEqual(sold.summary(),{attention:0,revision:''});
+  assert.equal(sold.pendingIds().size,0);
   await sold.pushOne();
   assert.equal(writes().length,0);
 });
@@ -316,15 +397,16 @@ test('Lỗi quyền: dừng tự thử rồi cho thử lại theo đúng phiên 
   assert.equal(writes().length,1);
 });
 
-test('Ngăn ghi khi vừa chuyển lại trong lúc đọc Notion hoặc có giao dịch tại máy',async t=>{
-  for (const local of [true,false]) {
-    const {move,undo,sync,sold,db,io,mock,writes} = await setup(t);
+test('Ngăn ghi khi vừa chuyển lại, mất Kho hoặc có giao dịch tại máy trong lúc đọc Notion',async t=>{
+  for (const change of ['local','offline','undo']) {
+    const {move,undo,drive,sync,sold,db,io,mock,writes} = await setup(t);
     move();
     await sync.backgroundDrive();
     io.now+=90000;
     io.request = (...args)=>{
       if (args[1]==='/v1/pages/'+ITEM && args[2]!=='PATCH') {
-        if (local) db.db.prepare('INSERT INTO item_sold_local(itemId,soldAt,saleDate) VALUES(?,?,?)').run(ITEM,io.now,'2026-12-20');
+        if (change === 'local') db.db.prepare('INSERT INTO item_sold_local(itemId,soldAt,saleDate) VALUES(?,?,?)').run(ITEM,io.now,'2026-12-20');
+        else if (change === 'offline') fs.renameSync(path.join(drive.root(),'Kho'),path.join(drive.root(),'Kho tạm'));
         else undo();
       }
       return mock.request(...args);

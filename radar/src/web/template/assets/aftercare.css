@@ -1,0 +1,60 @@
+.lc-bag, .lc-bag form, .lc-bag article, .lc-bag-results {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lc-bag article {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 18px;
+  gap: 9px;
+}
+.lc-bag h3, .lc-bag h4 { margin: 0; }
+.lc-bag-row { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
+.lc-bag-note, .lc-bag-due, .lc-bag-error { font-size: 14px; }
+.lc-bag-note { color: var(--muted); }
+.lc-bag-due { color: var(--accent); font-weight: 700; }
+.lc-bag-error { color: #912c24; }
+.lc-bag-results:empty, .lc-bag-error:empty { display: none; }
+.lc-bag-results { gap: 8px; border-top: 1px solid var(--line); padding-top: 14px; }
+.lc-bag button { min-height: 42px; font-size: 14px; }
+.lc-bag-primary, .lc-bag-button { padding: 0 16px; border-radius: 24px; }
+.lc-bag-primary { background: var(--ink); color: var(--paper); font-weight: 700; }
+.lc-bag-button { border: 1px solid var(--line); }
+.lc-bag-button:hover { border-color: var(--ink); }
+.lc-bag-link { text-decoration: underline; text-underline-offset: 4px; text-align: left; }
+.lc-bag-match {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+.lc-bag-match:hover { color: var(--accent); }
+.lc-bag-match b { flex: none; }
+.lc-bag-fields { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0,1fr)); }
+.lc-bag form label { display: grid; gap: 6px; font-size: 14px; min-width: 0; }
+.lc-bag form .lc-bag-check { display: flex; align-items: center; gap: 8px; }
+.lc-bag input:not([type=checkbox]), .lc-bag select {
+  width: 100%;
+  min-width: 0;
+  min-height: 45px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  font-size: 16px;
+}
+.lc-bag input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+.lc-bag section h3 { margin: 12px 0; }
+.lc-bag details { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.lc-bag summary { cursor: pointer; font-size: 15px; }
+.lc-bag details p { margin-top: 8px; }
+@media (max-width: 500px) {
+  .lc-bag-fields { grid-template-columns: minmax(0,1fr); }
+  .lc-bag article { padding: 14px; }
+  .lc-bag-button { padding: 0 12px; }
+}
