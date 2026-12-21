@@ -710,7 +710,7 @@ const routes = {
     const ctx=st.priceContext(job||{kind:b.kind,itemId:b.itemId,price});
     let bundle;
     if(b.kind==='tong'&&Array.isArray(b.members)){
-      bundle={kind:'tong',members:b.members.slice(0,24).map((m,i)=>({n:i+1,itemId:String(m.itemId)}))};
+      bundle={kind:'tong',members:require('./src/tong').previewMembers(b.members),collage:{lineTemplate:b.lineTemplate}};
       Object.assign(ctx,st.priceContext(bundle));
     }else if(b.extraPrices)ctx.extra=PriceSync.extraPrices(b.extraPrices);
     if(b.ignoredPrices)ctx.ignored=b.ignoredPrices;

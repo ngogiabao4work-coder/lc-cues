@@ -1,5 +1,6 @@
 'use strict';
 const { spinCount, capIssues } = require('./poster');
+const {priceFields} = require('./tong');
 const cache = new WeakMap();
 
 function readPostState(poster, newBuyerCount, revision) {
@@ -15,6 +16,7 @@ function readPostState(poster, newBuyerCount, revision) {
       AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=items.id AND o.cancelledAt=0)
       ORDER BY name`).all();
     const saleOrders = new Map(st.statement('stateOrders', "SELECT itemId,id FROM sales_order WHERE cancelledAt=0 AND recordKey!=''").all().map(row => [row.itemId, row.id]));
+    for (const item of items) Object.assign(item,priceFields(item.price));
     const itemById = new Map(items.map(r => [r.id, r]));
     const totals = new Map(st.statement('stateTotals', `SELECT jobId, MAX(postedAt) t, COUNT(*) n, SUM(buyers) b
       FROM ppost WHERE status='ok' AND link!='' GROUP BY jobId`).all().map(r => [r.jobId,r]));

@@ -232,3 +232,56 @@ test('bài cũ nâng độ nét từ Drive khi ảnh khớp, ảnh đã đổi t
   assert.equal(await prepare(),1080);
   assert.ok(db.logs().some(l=>l.level==='warn' && l.msg.includes('dùng khung đã lưu')));
 });
+
+test('Bài cũ giữ từng ký tự, cả spintax giá và trường hợp chưa có giá',()=>{
+  const job={members:[{n:1,itemId:'it1'},{n:2,itemId:'khuyết'}]};
+  const old='1. Ngọn JF1 · {1mx|1.x triệu|1mx trung|1,x triệu}\n2. khuyết';
+  assert.equal(st.dsLines(job),old);
+  assert.equal(st.fillDs('Mời xem\n{ds}\n{ds chi tiết}',job),'Mời xem\n'+old+'\n1. Ngọn JF1 · 1m5\n2. khuyết');
+});
+
+test('Mục lục, khung vuông, sửa chữ không ghép, đổi giá, bỏ món bán và giữ số',async t=>{
+  const rows=[members()[0],members()[2]];
+  rows[1].note='{đẹp|lướt} 95%';
+  rows[1].label='Ngọn thử';
+  rows[1].showPrice=false;
+  const draft={acc:'ba',captions:{ba:'{ds}'},members:rows,mode:'muc-luc',size:'vuong'};
+  await assert.rejects(st.saveTong({...draft,limit:2},root),{http:400});
+  const id=await st.saveTong(draft,root);
+  const j=st.job(id);
+  assert.equal(j.images.length,3);
+  assert.equal(j.collage.limit,12);
+  assert.equal(st.dsLines(j,true),'1. Ngọn JF1 · 1m5\n2. Ngọn thử — {đẹp|lướt} 95%');
+  const runner=new AccountRunner({store:st,db},{id:'ba',name:'Thử'});
+  const {tmp,imgs}=await runner.prepareImages(j,'ba',st.settings());
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  assert.equal(imgs.length,3);
+  for (const [i,file] of imgs.entries()) {
+    const m=await sharp(file).metadata();
+    assert.deepEqual([m.width,m.height,m.format,m.space,m.exif],[i?1536:2048,2048,'jpeg','srgb',undefined]);
+  }
+  const lineTemplate='#{số} {tên}\n   {ghi chú}\n   Giá: {giá mx}';
+  rows[0].note='Mới';
+  await st.saveTong({...draft,id,lineTemplate},root);
+  const changed=st.job(id);
+  assert.deepEqual(changed.images,j.images);
+  assert.equal(changed.collage.builtAt,j.collage.builtAt);
+  assert.equal(changed.collage.lineTemplate,lineTemplate);
+  x.prepare("UPDATE items SET price=2300000 WHERE id='it1'").run();
+  try {
+    assert.equal(st.dsLines(changed,true),'#1 Ngọn JF1\n   Mới\n   Giá: 2m3\n#2 Ngọn thử\n   {đẹp|lướt} 95%');
+    x.prepare("UPDATE items SET status='Đã bán' WHERE id='it1'").run();
+    await st.rebuildTong(id,root);
+    const next=st.job(id);
+    assert.equal(next.images.length,2);
+    assert.equal(st.dsLines(next,true),'#1 Ngọn thử\n   {đẹp|lướt} 95%');
+  } finally { x.prepare("UPDATE items SET price=1500000,status='Còn hàng' WHERE id='it1'").run(); }
+});
+
+test('Từ cấm, link, xuống dòng, giá gõ tay và ô lạ bị phát hiện trước khi ghép',async()=>{
+  for (const fields of [{note:'VIDEO'},{label:'xem hình'},{note:'1m8'},{label:'2mx'},{note:'{nhẹ|đẹp'},
+    {label:'a'.repeat(81)},{note:'a'.repeat(301)},{note:'x\ny'},{label:'www.test.com'}]) {
+    await assert.rejects(st.saveTong({members:[{...members()[0],...fields}]},root),{http:400});
+  }
+  await assert.rejects(st.saveTong({members:members(),lineTemplate:'{số}. {tên} {khác}'},root),{http:400});
+});

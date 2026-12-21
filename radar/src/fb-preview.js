@@ -133,7 +133,8 @@ function createPreview({store,mediaDir,dataDir,drive}){
     if(Array.isArray(b.lists))j.lists=b.lists;
     if(b.members!==undefined){
       if(!Array.isArray(b.members)||b.members.length>24)invalid('Bài tổng tối đa 24 món');
-      j.members=b.members.map((m,i)=>({n:i+1,itemId:String(m.itemId),photos:m.photos||[]}));
+      j.members=require('./tong').previewMembers(b.members);
+      if (typeof b.lineTemplate==='string') j.collage={...j.collage,lineTemplate:b.lineTemplate};
     }
     if(b.wm)j.wm=wm.jobConfig(b.wm,j.images);
     if(b.extraPrices)j.extraPrices=P.extraPrices(b.extraPrices);

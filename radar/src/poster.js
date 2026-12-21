@@ -35,6 +35,8 @@ const { execFile } = require('child_process');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
 const watermark = require('./watermark');
+const tong = require('./tong');
+const tongCaption = require('../public/tong-caption');
 const collageRenderer = require('./collage');
 const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
@@ -1024,8 +1026,10 @@ class PostStore {
   /* ---------- v5.10.0: BÀI TỔNG – nhiều món một bài, ảnh ghép, {ds} = danh sách đánh số ---------- */
   memberInfo(m) { const r = this.x.prepare('SELECT name, status, price FROM items WHERE id = ?').get(m.itemId); return r || { name: m.itemId, status: '', price: 0 }; }
   dsLines(j, detail = false) {
-    return (j.members || []).map(m => { const it = this.memberInfo(m), price = PriceSync.validPrice(it.price);
-      return `${m.n}. ${it.name}${price ? ' · ' + (detail ? PriceSync.exactLabel(price) : PriceSync.priceMx(price)) : ''}`; }).join('\n');
+    return (j.members || []).map(m => {
+      const it = this.memberInfo(m);
+      return tongCaption.line(j.collage?.lineTemplate,m,{name:it.name,...tong.priceFields(it.price)},detail);
+    }).join('\n');
   }
   fillDs(text, j) { return String(text).replace(/\{\s*ds\s+chi\s+tiết\s*\}/giu, () => this.dsLines(j, true)).replace(/\{\s*ds\s*\}/giu, () => this.dsLines(j, false)); }
   soldMembers(j) {
@@ -1088,34 +1092,42 @@ class PostStore {
     }
     const raw = Array.isArray(b.members) ? b.members : [];
     if (!raw.length || raw.length > 24) throw Object.assign(new Error('Bài tổng cần 1–24 món'), { http: 400 });
+    const options = tong.options(b,previous?.collage);
+    const banned = this.settings().banned;
+    const issues = text => capIssues(text,banned);
+    const errors = issues(options.lineTemplate);
+    if (errors.length || PriceSync.textHasPrice(options.lineTemplate))
+      throw Object.assign(Error('Kiểm tra mẫu dòng. '+(errors.join(', ') || 'Dùng ô giá thay cho giá gõ tay.')),{http:400});
     const seen = new Set(), members = raw.map((m, i) => {
-      const itemId = String(m.itemId || '');
+      const itemId = String(m?.itemId || '');
       if (!this.x.prepare('SELECT 1 FROM items WHERE id = ?').get(itemId)) throw Object.assign(new Error('Món không có trong kho: ' + itemId), { http: 400 });
       if (seen.has(itemId)) throw Object.assign(new Error('Một món chỉ được có 1 lần trong bài tổng'), { http: 400 });
       seen.add(itemId);
-      const photos = (Array.isArray(m.photos) ? m.photos : []).map(String).filter(Boolean).slice(0, 4);
+      const photos = (Array.isArray(m.photos) ? m.photos : []).map(String).filter(Boolean);
+      if (photos.length>4) throw Object.assign(Error('Mỗi món tối đa 4 ảnh.'),{http:400});
       if (!photos.length) throw Object.assign(new Error(`Món ${i + 1} chưa chọn ảnh`), { http: 400 });
-      return { itemId, n: i + 1, photos };
+      return { itemId, n: i + 1, photos, ...tong.fields(m,i+1,issues) };
     });
-    const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
+    const {frames} = options;
     const draft = { ...b, id: previous?.id, members, frames, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` };
     const key = previous?.id ?? JSON.stringify(draft);
-    return this.buildCollage(previous, { members, root, frames, extra: b.extraPhotos, key }, () => {
+    return this.buildCollage(previous, { members, root, options, extra: b.extraPhotos, key, onProgress:b.onProgress }, () => {
       if (members.some(m => this.itemStockIssue(m.itemId))) {
         throw Object.assign(new Error('Có món không còn đăng được. Kiểm tra lại bài tổng.'), { http: 409 });
       }
       return this.saveJob(draft, report);
     });
   }
-  async buildCollage(previous, { members, root, frames, extra, key = previous?.id, force = false }, save) {
+  async buildCollage(previous, { members, root, options, extra, key = previous?.id, force = false, onProgress }, save) {
+    const {frames,mode,size} = options;
     const { files, order } = this.collageFiles(members, root);
-    const count = Math.min(frames, files.length);
-    const extraPhotos = (Array.isArray(extra) ? extra : []).slice(0, 10 - count);
+    const count = mode==='muc-luc' ? 1+members.length : Math.min(frames, files.length);
+    const extraPhotos = mode==='khung' && Array.isArray(extra) ? extra.slice(0,10-count) : [];
     const { files: extras } = this.collageFiles([{ photos: extraPhotos }], root);
     const signature = () => this.collageSig([...files, ...extras], frames) + ':' + order.join(',');
     const sig = signature(), prior = previous?.collage;
     const cached = !force && prior?.revision === collageRenderer.REVISION
-      && prior.sig === sig && JP.eq(previous.members, members)
+      && prior.sig === sig && prior.size===size && prior.mode===mode
       && prior.files?.length === count && prior.files.every((f, i) => previous.images[i] === f)
       && previous.images.length >= count + extras.length
       && previous.images.every(f => watermark.validName(f) && fs.existsSync(path.join(MEDIA_DIR, String(previous.id), f)));
@@ -1131,7 +1143,9 @@ class PostStore {
         const token = require('node:crypto').randomUUID();
         stage = path.join(MEDIA_DIR, '.tong-' + token);
         const prefix = 'tong-' + token;
-        const shots = await collageRenderer.makeCollage(files, { frames, order, outDir: stage, prefix, lossless:true });
+        const shots = await timedJob(this.db,'tong.build',()=>collageRenderer.makeCollage(files, {
+          frames,order,mode,size,outDir:stage,prefix,lossless:true,onProgress
+        }));
         // Chỉ nhận đúng các tệp của lượt này, kể cả khi bộ ghép trả về thiếu hoặc lặp khung.
         if (shots.length !== count) throw new Error('Ghép ảnh chưa đủ số khung');
         for (let i = 0; i < count; i++) {
@@ -1158,7 +1172,9 @@ class PostStore {
         }
         if (signature() !== sig) throw Object.assign(new Error('Ảnh nguồn vừa thay đổi. Ghép lại để lưu.'), { http: 409 });
         id = save();
-        if (!cached) {
+        if (cached) {
+          this.x.prepare('UPDATE pjob SET collage=? WHERE id=?').run(JSON.stringify({...prior,...options}),id);
+        } else {
           dir = path.join(MEDIA_DIR, String(id));
           createdDir = fs.mkdirSync(dir, { recursive: true });
           for (const name of images) {
@@ -1171,7 +1187,7 @@ class PostStore {
             const pos = wm.images?.[prior?.files?.[i]];
             if (pos) positions[name] = pos;
           }
-          const collage = { frames, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION };
+          const collage = { ...options, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION };
           this.x.prepare('UPDATE pjob SET images = ?, wm = ?, collage = ? WHERE id = ?')
             .run(JSON.stringify(images), JSON.stringify({ ...wm, images: positions }), JSON.stringify(collage), id);
         }
@@ -1204,7 +1220,9 @@ class PostStore {
     const {files,order} = this.collageFiles(job.members, root);
     const signature = () => this.collageSig(files, frames) + ':' + order.join(',');
     if (signature() !== sig) return null;
-    const output = await collageRenderer.makeCollage(files, {frames, order, outDir:tmp, lossless:true});
+    const output = await timedJob(this.db,'tong.build',()=>collageRenderer.makeCollage(files, {
+      frames,order,size:job.collage.size,mode:job.collage.mode,outDir:tmp,lossless:true
+    }));
     if (stored.length !== output.length || signature() !== sig) return null;
     return new Map(stored.map((name,i) => [name,path.join(tmp,output[i].file)]));
   }
@@ -1215,7 +1233,8 @@ class PostStore {
     const members = (j.members || []).filter(m => !sold.has(m.itemId)).map((m, i) => ({ ...m, n: i + 1 }));
     if (!members.length) throw Object.assign(new Error('Tất cả món đã bán – xoá bài tổng thay vì ghép lại'), { http: 400 });
     if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
-    await this.buildCollage(j, { members, root, frames: j.collage?.frames || 1, force: true }, () => {
+    const options = tong.options({members},j.collage);
+    await this.buildCollage(j, { members, root, options, force: true }, () => {
       if (!JP.eq([...sold], this.soldMembers(j).map(m => m.itemId))) {
         throw Object.assign(new Error('Danh sách món đã đổi. Mở lại bài tổng để kiểm tra.'), { http: 409 });
       }
@@ -2025,7 +2044,7 @@ class AccountRunner {
         if (stop) { res = { status: 'dung', msg: stop }; break; }
         try {
           await this.launch();   // v5.32.2: Chrome bị đóng giữa phiên thì mở lại trước nhóm kế tiếp
-          res = await postToGroup(this.page, g.url, text, imgs, { dry, gid: g.gid, presence: s.presence, beforeSubmit });
+          res = await postToGroup(this.page, g.url, text, imgs, { dry, gid: g.gid, presence: s.presence, beforeSubmit, uploadDb:j.kind==='tong'?st.db:null });
           break;
         } catch (e) {
           if (e.blocked) {
@@ -2727,7 +2746,7 @@ async function varyImages(ctx, files, dir, {vary,marked}={}) {
   } finally { await pg.close().catch(() => { }); }
   return out;
 }
-async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(url), presence = 1, beforeSubmit } = {}) {
+async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(url), presence = 1, beforeSubmit, uploadDb } = {}) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForTimeout(rnd(3500, 7000));
   await checkWarn(page);
@@ -2763,9 +2782,11 @@ async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(u
     let fi = dlg.locator('input[type="file"]').first();
     if (!(await fi.count())) { const pv = dlg.getByRole('button', { name: /^(Ảnh\/video|Photo\/video)$/i }).first(); if (await pv.isVisible().catch(() => false)) { await pv.click(); await page.waitForTimeout(1400); } fi = dlg.locator('input[type="file"]').first(); }
     if (!(await fi.count())) { await closeComposer(page); return { status: 'loi', msg: 'Không tìm thấy chỗ gắn ảnh' }; }
-    await fi.setInputFiles(images);
-    await page.waitForTimeout(2500 + images.length * rnd(700, 1300));
-    for (let k = 0; k < 90 && await dlg.locator('[role="progressbar"]').count(); k++) await page.waitForTimeout(1000);
+    await timedJob(uploadDb,'tong.upload',async()=>{
+      await fi.setInputFiles(images);
+      await page.waitForTimeout(2500 + images.length * rnd(700, 1300));
+      for (let k = 0; k < 90 && await dlg.locator('[role="progressbar"]').count(); k++) await page.waitForTimeout(1000);
+    });
     const prev = await dlg.locator('img[src^="blob:"], img[src*="scontent"]').count().catch(() => 0);
     if (!prev && !(await dlg.locator('[aria-label*="đính kèm"], [aria-label*="Chỉnh sửa tất cả"], [aria-label*="attachment"], [aria-label*="Edit all"]').count().catch(() => 0))) {
       await closeComposer(page); return { status: 'loi', msg: 'Ảnh chưa hiện trong khung đăng – không đăng bài thiếu ảnh' };

@@ -96,3 +96,12 @@ test('dựng viền thực, giữ đủ ảnh gốc và vùng hiển thị của
     for(const coord of ['x','y','w','h'])assert.ok(Math.abs(c[coord]-2*small[coord])<=4,coord);
   }
 });
+
+test('Gợi ý khung và cảnh báo diện tích theo đúng mật độ',()=>{
+  const {density}=require('../public/collage-layout');
+  assert.equal(density(7,1).suggest,2);
+  assert.equal(density(9,1).level,'');
+  assert.equal(density(14,1).level,'yellow');
+  assert.equal(density(96,4).level,'red');
+  assert.equal(density(96,4).px,373);
+});
