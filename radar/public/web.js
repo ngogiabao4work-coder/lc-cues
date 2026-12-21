@@ -24,13 +24,14 @@ window.webPanel = (() => {
       ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${btn('drive','Mở Từ Drive')}</div>`:''}
       <div id="wcontent">${[stock,drive,style,bill,publish,overview,home,policy,seo][page]()}</div>`;
     if (page===0) table();
+    if (page===3) updateBill();
   };
   let state={rows:[],orphan:[]}, page=5, rowsAt=0, dirty=false, search='', onlyMissing=false, editing='', draft, receipt, busy=false;
   async function load(reuse=false) {
     const needsRows=[0,1,3].includes(page);
     if(!reuse || (needsRows && (Date.now()-rowsAt>25000 || (page===3 && !('qr' in state.config))))) {
       if (needsRows) {
-        const data=await api('/api/web/status'+(page===3?'':'?compact=1'));
+        const data=await api('/api/web/status'+(page===3?'?invoice=1':'?compact=1'));
         state={...state,...data,error:data.error};
         rowsAt=Date.now();
       } else state={...state,...await api('/api/web/overview'),error:''};
@@ -398,46 +399,201 @@ window.webPanel = (() => {
       ${c.qr?`<div class="wa"><img class="wqr" alt="QR hiện tại" src="${safe(c.qr)}">${check('clearQr','Bỏ QR hiện tại',false)}</div>`:''}
       <div class="wa wend">${save('Lưu thông tin hóa đơn')}</div></form></details>`;
   }
-  function bill() {
-    const items = list().filter(r=>r.code);
-    if (!items.length) return '<div class="card">Chưa có cây còn hàng có mã.</div>'+receiptForm();
-    return `<div class="wsplit"><form class="card" data-form="invoice"><h2>Tạo hóa đơn</h2>
-      ${select('id','Chọn cây',items.map(r=>[r.id,'#'+r.code+' · '+r.name]),items[0]?.id)}
-      <div class="wfields">${field('buyer','Tên khách','','text','required maxlength="80"') }${field('price','Giá chốt (đ)',items[0]?.price,'number','min="1" max="1000000000" required')}
-      ${field('contact','Liên hệ trên ảnh','','text','maxlength="120"') }${field('facebookLink','Link Facebook khách','','text','placeholder="facebook.com/…"')}
-      ${field('date','Ngày chốt',new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()),'date','required')}</div>
-      <div class="wfields">${select('template','Mẫu hóa đơn',[['bien-nhan','Biên nhận'],['the-san-pham','Thẻ sản phẩm (có ảnh cây)'],['chuan','Hóa đơn chuẩn'],['','Đơn giản (cũ)']],billPref('template','bien-nhan'))}
-      ${select('payMode','Thanh toán',[['ck','Chuyển khoản đủ'],['coc','Đặt cọc, còn lại COD'],['cod','COD toàn bộ'],['tm','Tiền mặt']],billPref('payMode','ck'))}
-      ${field('deposit','Đã cọc (đ)','','number','min="0" max="1000000000" placeholder="chỉ khi đặt cọc"') }${field('ship','Phí ship (đ)','','number','min="0" max="10000000" placeholder="0"')}</div>
-      <p class="mut">Nếu để trống liên hệ, ảnh sẽ dùng link Facebook. ${state.config.qr?'Đã có QR.':'Chưa chọn QR.'} ${state.config.returns?'Đã có câu đổi trả.':'Chưa nhập câu đổi trả.'}</p>
-      <div class="wa">${check('hidePrice','Che giá trên ảnh',billPref('hidePrice','')==='1')}${check('record','Ghi khách và giá vào CSKH',false)}${check('sold','Chuyển cây sang Đã bán',false)}</div>
-      <div class="wa wend">${save('Xuất ảnh PNG')}</div></form>
-      <div class="card" id="wresult"><h2>Ảnh gửi khách</h2><p class="mut">Xuất ảnh để kiểm tra trước khi chép vào tin nhắn.</p></div></div>${receiptForm()}`;
+  function billItems() {
+    return [...list().filter(r=>r.code), ...(state.consigned || [])];
   }
-  // v5.14.0: nhớ mẫu, hình thức thanh toán, che giá lần trước
+
+  function billLine(item, manual=false) {
+    const group = (label,rows) => rows.length ? `<optgroup label="${label}">${rows.map(r=>
+      `<option value="${safe(r.id)}" ${r.id===item?.id?'selected':''}>#${safe(r.code)} · ${safe(r.name)}</option>`
+    ).join('')}</optgroup>` : '';
+    return `<div class="wbillLine">
+      <label class="wbillName">Sản phẩm
+        <select name="id" required>
+          <option value="">Chọn món</option>
+          ${group('Hàng nhà',list().filter(r=>r.code))}
+          ${group('Ký gửi',state.consigned || [])}
+          <option value="manual" ${manual?'selected':''}>Tự nhập món</option>
+        </select>
+      </label>
+      ${field('price','Giá chốt (đ)',item?.price || '','text','inputmode="numeric" required placeholder="Nhập giá"')}
+      ${btn('removeLine','Bỏ','aria-label="Bỏ món khỏi hóa đơn"')}
+      <label class="wbillManual" ${manual?'':'hidden'}>Tên trên hóa đơn
+        <input name="manualName" maxlength="130" required ${manual?'':'disabled'} placeholder="Ví dụ bọc tay, phấn">
+      </label>
+    </div>`;
+  }
+
+  function bill() {
+    const first = billItems()[0];
+    receipt=null;
+    const pending=(state.pendingInvoices || []).map(row=>`<div class="card wbar">
+      <span>Hóa đơn LC-${safe(row.batch.slice(0,8).toUpperCase())} · ${safe(row.date)} · ${row.count} món ký gửi chờ Notion</span>
+      ${btn('retryBill','Thử lại',`data-key="${safe(row.batch)}"`)}</div>`).join('');
+    return `${pending}<div class="wsplit wbill"><form class="card" data-form="invoice">
+      <div class="wbar"><h2>Tạo hóa đơn</h2><span id="wcount" class="mut"></span></div>
+      <div id="wbillLines">${billLine(first,!first)}</div>
+      <div class="wa wbillAdd">${btn('addLine','Thêm món')}${btn('manualLine','Tự nhập món')}</div>
+      <div class="wfields">
+        ${field('buyer','Tên khách','','text','required maxlength="80"')}
+        ${field('date','Ngày chốt',new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date()),'date','required')}
+        ${field('contact','Liên hệ trên ảnh','','text','maxlength="120" placeholder="Để trống để dùng link Facebook"')}
+        ${field('facebookLink','Link Facebook khách','','text','placeholder="facebook.com/…" maxlength="300"')}
+      </div>
+      <div class="wfields">
+        ${select('template','Mẫu hóa đơn',[['bien-nhan','Biên nhận'],['the-san-pham','Thẻ sản phẩm'],['chuan','Hóa đơn chuẩn'],['','Đơn giản']],billPref('template','bien-nhan'))}
+        ${select('payMode','Thanh toán',[['ck','Chuyển khoản đủ'],['coc','Đặt cọc, còn lại COD'],['cod','COD toàn bộ'],['tm','Tiền mặt']],billPref('payMode','ck'))}
+        ${field('deposit','Đã cọc (đ)','','text','inputmode="numeric" placeholder="0"')}
+        ${field('ship','Phí ship (đ)','','text','inputmode="numeric" placeholder="0"')}
+      </div>
+      <div id="wbillTotal" aria-live="polite"></div>
+      <div class="wbar">${check('hidePrice','Che giá',billPref('hidePrice','')==='1')}${save('Xuất ảnh PNG')}</div>
+    </form>
+    <div class="card" id="wresult"><h2>Ảnh gửi khách</h2><p class="mut">Xem trước ảnh và tin nhắn ở đây. Chỉ ghi bán khi xác nhận.</p></div></div>${receiptForm()}`;
+  }
+
+  function billLines() {
+    return qa('.wbillLine').map(line=>{
+      const id=line.querySelector('select').value;
+      const price=line.querySelector('[name=price]').value;
+      return id==='manual' ? {manual:true,name:line.querySelector('[name=manualName]').value,price} : {id,price};
+    });
+  }
+
+  function updateBill() {
+    const lines=billLines();
+    const used=new Set(lines.map(line=>line.id).filter(Boolean));
+    for (const line of qa('.wbillLine')) {
+      const select=line.querySelector('select');
+      for (const opt of select.options) opt.disabled=opt.value!==select.value && used.has(opt.value);
+      line.querySelector('[data-web=removeLine]').hidden=lines.length===1;
+    }
+    q('#wcount').textContent=lines.length+' món';
+    for (const button of qa('.wbillAdd button')) button.disabled=lines.length>=30;
+    updateBillTotal();
+  }
+
+  function updateBillTotal() {
+    const prices=billLines().map(l=>saleInput.priceVnd(l.price));
+    const cost = el=>el.value.trim() && el.value.trim()!=='0' ? saleInput.priceVnd(el.value) : 0;
+    const ship=cost(control('ship')), deposit=cost(control('deposit')), mode=control('payMode').value;
+    const valid=prices.every(Boolean) && ship!==null && deposit!==null;
+    const sum=prices.reduce((a,b)=>a+b,0), total=sum+ship;
+    const show=n=>valid?n.toLocaleString('vi-VN')+' đ':'—';
+    const due=mode==='coc' || mode==='cod';
+    const error = deposit>total ? 'Tiền cọc lớn hơn tổng đơn.' :
+      mode==='cod' && deposit ? 'Chọn Đặt cọc nếu khách đã cọc.' : '';
+    q('#wbillTotal').innerHTML=`<div class="wbar"><span>Tiền hàng</span><span>${show(sum)}</span></div>
+      <div class="wbar"><b>Tổng đơn</b><b>${show(total)}</b></div>
+      ${error ? `<div class="down">${error}</div>` :
+        due ? `<div class="wbar"><span>Còn thu COD</span><b>${show(total-deposit)}</b></div>` : ''}`;
+  }
+
+  function editBill(key,button) {
+    const manual=key==='manualLine';
+    if (key==='removeLine') {
+      if (qa('.wbillLine').length<=1) return;
+      button.closest('.wbillLine').remove();
+      q('[data-web=addLine]').focus();
+    } else {
+      if (qa('.wbillLine').length>=30) return;
+      const lines=q('#wbillLines');
+      lines.insertAdjacentHTML('beforeend',billLine(null,manual));
+      lines.lastElementChild.querySelector(manual?'[name=manualName]':'select').focus();
+    }
+    dirty=true;
+    invalidateBill();
+    updateBill();
+  }
+
+  function invalidateBill() {
+    if (!receipt) return;
+    receipt=null;
+    q('#wresult').innerHTML='<h2>Ảnh gửi khách</h2><p class="mut" role="status">Thông tin đã đổi. Xuất lại ảnh trước khi gửi.</p>';
+  }
+
   function billPref(k,d) { try { return localStorage.getItem('lcr_bill_'+k) ?? d; } catch { return d; } }
   async function exportBill(form) {
-    const f = new FormData(form), record=f.has('record'),sold=f.has('sold');
-    try { localStorage.setItem('lcr_bill_template',f.get('template')||''); localStorage.setItem('lcr_bill_payMode',f.get('payMode')||'ck'); localStorage.setItem('lcr_bill_hidePrice',f.has('hidePrice')?'1':''); } catch {}
-    if (record && !confirm(sold?'Ghi CSKH và chốt bán cây này? Radar sẽ đồng bộ đơn với Notion và Drive.':'Ghi khách và giá chốt vào CSKH?')) return;
-    form.inert = true;
+    const f = new FormData(form);
+    const data = {lines:billLines(),hidePrice:f.has('hidePrice')};
+    for (const key of ['buyer','date','contact','facebookLink','template','payMode','deposit','ship']) data[key]=f.get(key);
     try {
-      receipt = await post('invoice',{...Object.fromEntries(f),hidePrice:f.has('hidePrice'),record,sold,confirm:record});
+      localStorage.setItem('lcr_bill_template',data.template);
+      localStorage.setItem('lcr_bill_payMode',data.payMode);
+      localStorage.setItem('lcr_bill_hidePrice',data.hidePrice?'1':'');
+    } catch {}
+    form.inert = true;
+    invalidateBill();
+    try {
+      receipt = await post('invoice',data);
+      if (receipt.prior && !saleInput.priceVnd(data.deposit)) {
+        control('deposit').value=receipt.deposit;
+        control('payMode').value=receipt.mode;
+        updateBillTotal();
+        flash('Đã tính '+money(receipt.prior)+' tiền cọc từ hồ sơ khách.');
+      }
     } finally {
       form.inert = false;
     }
     dirty=false;
     q('#wresult').innerHTML=`<h2>Ảnh gửi khách</h2><img class="winvoice" alt="Hóa đơn LC Cues" src="${receipt.image}">
-      <div class="wa">${btn('copyImage','Chép ảnh') }${btn('copyText','Chép tin nhắn')}
+      <div class="wa">${btn('copyImage','Chép ảnh')}${btn('copyText','Chép tin nhắn')}
       <a download="LC-Cues.png" href="${receipt.image}">Tải PNG</a></div>
-      <p class="mut">${safe(receipt.message)}</p>${receipt.note?`<p class="warn">${safe(receipt.note)}</p>`:''}${record?`<p class="up">Đã ghi CSKH.${sold?' Đã tạo đơn, kiểm tra đồng bộ ở Điều khiển.':''}</p>`:''}`;
-    if (sold) {
-      // Đã ghi bán thành công kể cả khi tải lại danh sách kho bị lỗi.
-      form.querySelector('[name=id] option:checked').disabled=true;
-      for (const field of form.elements) if (field.name !== 'id') field.disabled = true;
-      state=await api('/api/web/status');
+      <p class="mut wbillText">${safe(receipt.message)}</p>${receipt.note?`<p class="warn">${safe(receipt.note)}</p>`:''}
+      <div id="wbillActions" class="wa">${billActions()}</div>`;
+    if (q('#wresult').getBoundingClientRect().top<65 || matchMedia('(max-width:1050px)').matches) {
+      q('#wresult').scrollIntoView({block:'start'});
     }
   }
+  function billActions() {
+    const missing=billItems().filter(item=>item.needsDue && billLines().some(line=>line.id===item.id));
+    return missing.map(item=>field('due-'+item.id,'Hoàn về chủ '+item.code+' (nội bộ)','','text','inputmode="numeric" placeholder="Nhập trước khi ghi bán"')).join('')+
+      `<div class="wa">${btn('confirmBill','Ghi bán…')}${btn('recordBill','Chỉ ghi CSKH')}</div>`;
+  }
+
+  async function confirmBill(sold) {
+    if (!receipt?.key) throw Error('Xuất ảnh trước khi ghi bán.');
+    if (!saleInput.facebookProfile(control('facebookLink').value)) {
+      control('facebookLink').focus();
+      throw Error('Nhập link Facebook của khách rồi xuất lại ảnh trước khi ghi CSKH.');
+    }
+    const dues={};
+    if (sold) {
+      for (const el of qa('#wbillActions input')) {
+        if (!saleInput.priceVnd(el.value)) {
+          el.focus();
+          throw Error('Nhập tiền hoàn về chủ trước khi ghi bán.');
+        }
+        dues[el.name.slice(4)]=el.value;
+      }
+    }
+    const lines=billLines();
+    const summary=lines.map(line=>{
+      const product=billItems().find(item=>item.id===line.id);
+      const name=product ? '#'+product.code+' '+product.name : line.name;
+      return name+' · '+money(saleInput.priceVnd(line.price));
+    }).join('\n');
+    const hasKg=lines.some(l=>l.id?.startsWith('kg:'));
+    const question=sold ? 'Ghi bán '+lines.length+' món và lưu tổng giá hàng vào CSKH?' : 'Chỉ ghi tên khách và tổng giá hàng vào CSKH?';
+    const explain=sold && hasKg ? '\nMỗi món ký gửi sẽ tạo một dòng Đã bán trong Kho Notion với giá thu bằng tiền hoàn về chủ.' : '';
+    if (!confirm(question+'\n'+summary+explain)) return;
+    const form=q('[data-form=invoice]');
+    form.inert=true;
+    try {
+      const result=await post('invoice-confirm',{key:receipt.key,sold,dues,confirm:true});
+      if (!result.sold) {
+        q('[data-web=recordBill]').replaceWith(document.createTextNode('Đã ghi CSKH.'));
+        return;
+      }
+      for (const field of form.elements) field.disabled=true;
+      q('#wbillActions').innerHTML=`<span role="status" class="${result.pending?'warn':'up'}">${safe(result.note || 'Đã ghi bán và lưu CSKH.')}</span>
+        ${result.pending ? btn('retryCurrentBill','Thử lại Notion') : ''}${btn('newBill','Hóa đơn mới')}`;
+      dirty=false;
+    } finally {
+      form.inert=false;
+    }
+  }
+
   function publish() {
     const at = state.published;
     return `<div class="card"><div class="wbar"><div><h2>lccues.com</h2><span class="mut">${at?'Đã đăng '+at.count+' cây · '+stamp(at.at):'Chưa đăng từ Radar'}</span></div>
@@ -515,6 +671,22 @@ window.webPanel = (() => {
     const key=b.dataset.web, index=Number(b.dataset.index);
     const r=state.rows.find(x=>x.id===b.closest('tr')?.dataset.id);
     if (dirty && ['toggle','reload','refresh'].includes(key)) throw Error('Lưu hoặc hủy nội dung đang sửa trước.');
+    if (['addLine','manualLine','removeLine'].includes(key)) return editBill(key,b);
+    if (key==='confirmBill' || key==='recordBill') return confirmBill(key==='confirmBill');
+    if (key==='newBill') return load();
+    if (key==='retryCurrentBill') {
+      const result=await post('invoice-retry',{key:receipt.key});
+      if (result.pending) return flash(result.note,8000,true);
+      q('#wbillActions').innerHTML=`<span class="up">Đã đồng bộ ký gửi.</span>${btn('newBill','Hóa đơn mới')}`;
+      return;
+    }
+    if (key==='retryBill') {
+      const result=await post('invoice-retry',{key:b.dataset.key});
+      if (result.pending) return flash(result.note,8000,true);
+      b.closest('.card').remove();
+      flash('Đã đồng bộ ký gửi.');
+      return;
+    }
     if (key==='inbox') {
       const container=q('#wInbox');
       await import('./showroom-inbox.js');
@@ -633,9 +805,9 @@ window.webPanel = (() => {
   root.addEventListener('input',e=>{
     if (e.target.closest('form')) dirty=true;
     if (e.target.name==='markText') draft.prefs.profile.marks[Number(e.target.dataset.index)].label=e.target.value;
-    if (receipt && e.target.closest('[data-form=invoice]')) {
-      receipt = null;
-      q('#wresult').innerHTML='<h2>Ảnh gửi khách</h2><p class="mut" role="status">Thông tin đã đổi. Xuất lại ảnh trước khi gửi.</p>';
+    if (e.target.closest('[data-form=invoice]')) {
+      invalidateBill();
+      if (['price','ship','deposit','payMode'].includes(e.target.name)) updateBillTotal();
     }
     if (e.target.closest('[data-form=site]')) previewDraft();
     if (e.target.name==='seoTitle') q('.wseoTitle').textContent=e.target.value;
@@ -683,14 +855,14 @@ window.webPanel = (() => {
       q('#wmarks').innerHTML=mediaNotes();
     }
     if (el.name==='id' && page===3) {
-      control('price').value=list().find(r=>r.id===el.value)?.price || '';
-      if (el.form.querySelector('button[type=submit]').disabled) {
-        for (const field of el.form.elements) field.disabled = false;
-        control('sold').checked = control('record').checked = false;
-      }
+      const line=el.closest('.wbillLine');
+      const name=line.querySelector('[name=manualName]');
+      name.disabled=name.parentElement.hidden=el.value!=='manual';
+      line.querySelector('[name=price]').value=billItems().find(item=>item.id===el.value)?.price || '';
+      if (!name.disabled) name.focus();
+      invalidateBill();
+      updateBill();
     }
-    if (page===3 && el.name==='sold' && el.checked) control('record').checked=true;
-    if (page===3 && el.name==='record' && !el.checked) control('sold').checked=false;
     if (el.name==='auto') perform(null,async()=>{
       if (el.checked && !confirm('Cho Radar tự đăng lên lccues.com khi dữ liệu đổi?')) { el.checked=false; return; }
       try { state.config=await post('config',{auto:el.checked}); flash('Đã lưu lịch đăng'); }

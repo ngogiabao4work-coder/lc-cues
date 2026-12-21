@@ -197,7 +197,7 @@ inventory.driveImport = new DriveImport(inventory);
 const { DriveSold } = require('./src/drive-sold');
 inventory.driveSold = new DriveSold(inventory);
 const importStatus = () => ({...inventory.driveImport.view(), sold:inventory.driveSold.view()});
-const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, runSaleSync });
+const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, consign, runSaleSync });
 function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Điều khiển.')); });
 }

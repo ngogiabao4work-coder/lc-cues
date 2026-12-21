@@ -1,6 +1,7 @@
 'use strict';
 const sharp = require('sharp');
 const path = require('node:path');
+const { drivePhotoFile } = require('../drive');
 const { validSaleDate, priceVnd } = require('../../public/sale-input');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const trim = (x,n) => String(x || '').replace(/\s+/g,' ').trim().slice(0,n);
@@ -13,13 +14,9 @@ function wrap(s,n) {
   }
   return lines;
 }
-async function invoiceSimple(row, b, config, pay) {
-  const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
-  const buyer = trim(b.buyer,80), price = priceVnd(b.price), facebookLink = trim(b.facebookLink,300);
-  const contact = trim(b.contact || facebookLink,120);
-  if (!row.code || !buyer || !price || !validSaleDate(date) || !contact) throw Error('Kiểm tra mã cây, ngày, tên khách, liên hệ và giá chốt');
-  const sale = {date, buyer, price, facebookLink, itemId:row.id};
-  const amount = price.toLocaleString('vi-VN') + ' đ', when = date.split('-').reverse().join('/');
+async function simpleImage(items, bill, config) {
+  const { buyer, contact, date, pay, hidePrice, legacy } = bill;
+  const when = date.split('-').reverse().join('/');
   const parts = [], layers = [];
   let y = 230;
   const line = (s,size=30,weight=400,color='#191b19',x=64,at=y) =>
@@ -35,23 +32,27 @@ async function invoiceSimple(row, b, config, pay) {
   rule();
   line('KHÁCH HÀNG',23,700,'#66665f'); y += 50;
   block(buyer,37,26,700); block(contact,29,35); y += 22;
-  rule(); block('#'+row.code+'   '+trim(row.name,130),38,26,700);
-  const hidden = b.hidePrice === true || b.hidePrice === '1' || b.hidePrice === 'on';
-  y += 24;
-  if (hidden) block(pay?.status || 'Đã chốt',32,38,700);
-  else if (pay) {
+  rule();
+  for (const item of items) {
+    block(itemLabel(item), 36, 26, 700);
+    if (!hidePrice && items.length > 1) block(H.money(item.price), 30, 38);
+    y += 12;
+  }
+  y += 12;
+  if (hidePrice) block(legacy ? 'Đã chốt' : pay.status,32,38,700);
+  else if (legacy) {
+    line('GIÁ CHỐT',23,700,'#66665f'); y += 72;
+    line(H.money(pay.price),58,700); y += 58;
+  } else {
     for (const [label,value] of H.moneyRows(pay)) block(label+'  '+value,30,39);
     block(pay.left ? 'Còn thu COD  '+H.money(pay.left) : 'Đã thanh toán đủ',36,35,700);
-  } else {
-    line('GIÁ CHỐT',23,700,'#66665f'); y += 72;
-    line(amount,58,700); y += 58;
   }
   rule();
   const thanks = 'Cảm ơn bác đã ủng hộ LC Cues.';
   const note = trim(config.returns,380);
   if (!note.startsWith(thanks)) block(thanks,31,37,700);
   block(note,29,43);
-  if (!hidden && config.qr && (!pay || pay.left>0)) {
+  if (!hidePrice && config.qr && (legacy || pay.left>0)) {
     const qr = Buffer.from(config.qr.split(',')[1], 'base64');
     const image = sharp(qr,{limitInputPixels:16000000});
     if (!['png','jpeg','webp'].includes((await image.metadata()).format)) throw Error('Ảnh QR không hợp lệ');
@@ -59,9 +60,7 @@ async function invoiceSimple(row, b, config, pay) {
     layers.push({input,top:y,left:340}); y += 445;
   }
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="'+(y+34)+'"><rect width="100%" height="100%" fill="white"/>'+parts.join('')+'</svg>';
-  const png = await sharp(Buffer.from(svg)).composite(layers).png().toBuffer();
-  const message = 'Em gửi bác hóa đơn #'+row.code+' '+row.name+(hidden ? '' : ', giá chốt '+amount)+'. '+thanks;
-  return {sale, image:'data:image/png;base64,'+png.toString('base64'), message};
+  return sharp(Buffer.from(svg)).composite(layers).png().toBuffer();
 }
 
 /* v5.14.0: 3 mẫu mới (Biên nhận · Thẻ sản phẩm · Hóa đơn chuẩn), che giá, cọc / ship / COD.
@@ -79,9 +78,9 @@ async function logoPair() {
 }
 async function photoOf(row, config) {
   try {
-    if (!row.photos?.length || !row.dir || !config.driveRoot) return '';
-    const root = path.resolve(config.driveRoot), file = path.resolve(root, row.dir, row.photos[0]);
-    if (!file.startsWith(root + path.sep)) return '';
+    if (!row.photos?.length || !row.dir || !(row.photoRoot || config.driveRoot)) return '';
+    const file = await drivePhotoFile(row.photoRoot || config.driveRoot, row.dir, row.photos[0]);
+    if (!file) return '';
     const buf = await sharp(file).rotate().resize(1080,620,{fit:'cover'}).jpeg({quality:84}).toBuffer();
     return 'data:image/jpeg;base64,'+buf.toString('base64');
   } catch { return ''; }
@@ -90,42 +89,64 @@ const zaloText = z => /^\d{10}$/.test(z || '') ? z.slice(0,4)+' '+z.slice(4,7)+'
 function specLine(s = {}) {
   return [s.type, s.condition ? 'Tình trạng '+s.condition+'%' : '', s.joint ? 'Ren '+s.joint : '', s.tipMm ? 'Tẩy '+s.tipMm+' mm' : ''].filter(Boolean);
 }
-async function invoice(row, b, config, opts = {}) {
-  const template = Object.hasOwn(H.TEMPLATES,b.template) ? b.template : '';
-  if (!template && !b.payMode) return invoiceSimple(row, b, config);
+function itemLabel(item) {
+  return (item.code ? '#' + item.code + ' ' : '') + item.name;
+}
+
+function billData(rows, b, trade = 0) {
   const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
-  const buyer = trim(b.buyer,80), price = priceVnd(b.price), facebookLink = trim(b.facebookLink,300);
+  const buyer = trim(b.buyer,80), facebookLink = trim(b.facebookLink,300);
   const contact = trim(b.contact || facebookLink,120);
-  if (!row.code || !buyer || !price || !validSaleDate(date) || !contact) throw Error('Kiểm tra mã cây, ngày, tên khách, liên hệ và giá chốt');
-  const ship = b.ship === '' || b.ship == null ? 0 : priceVnd(b.ship), deposit = b.deposit === '' || b.deposit == null ? 0 : priceVnd(b.deposit);
+  const items = rows.map(row => ({
+    code:row.code, name:trim(row.name,130), specs:specLine(row.specs), price:priceVnd(row.price)
+  }));
+  if (!items.length || items.some(item=>!item.name || !item.price) || !buyer || !validSaleDate(date) || !contact) {
+    throw Error('Kiểm tra tên món, giá chốt, ngày, tên khách và liên hệ');
+  }
+  const price = items.reduce((sum,item)=>sum+item.price,0);
+  const ship = priceVnd(b.ship), deposit = priceVnd(b.deposit);
   if ((b.ship && !ship && Number(b.ship) !== 0) || (b.deposit && !deposit && Number(b.deposit) !== 0)) throw Error('Kiểm tra phí ship và tiền cọc');
-  const pay = H.payment({ price, ship, deposit, mode: b.payMode || 'ck', trade:opts.trade || 0 });
+  const pay = H.payment({price, ship, deposit, mode:b.payMode || 'ck', trade});
   const hidePrice = b.hidePrice === true || b.hidePrice === 'on' || b.hidePrice === '1';
-  const message = paymentMessage(row, pay, hidePrice);
-  if (!template) {
-    const simple = await invoiceSimple(row, b, config, pay);
-    return {...simple, message, pay};
-  }
-  const sale = {date, buyer, price, facebookLink, itemId:row.id};
-  const when = date.split('-').reverse().join('/');
-  const logo = await logoPair(), contactCfg = config.site?.contact || {};
-  const data = { code:row.code, name:trim(row.name,130), specs:specLine(row.specs), buyer, contact:contact.replace(/^https?:\/\/(www\.)?/i,''), date:when, no:'LC-'+date.slice(2).replace(/-/g,'')+'-'+row.code,
-    pay, hidePrice, returns:trim(config.returns,380), qr:config.qr || '', photo: template === 'the-san-pham' ? await photoOf(row, config) : '',
-    logoDark:logo.dark, logoLight:logo.light, zalo:zaloText(contactCfg.zalo), area:trim(contactCfg.area,60) };
+  const sale = {date,buyer,price,facebookLink,itemId:items.length===1 ? rows[0].id : undefined};
+  return {items, buyer, contact, date, pay, hidePrice, sale};
+}
+
+async function invoice(row, b, config, opts = {}) {
+  if (!Array.isArray(row) && !row.code) throw Error('Kiểm tra mã cây');
+  const rows = Array.isArray(row) ? row : [{...row, price:b.price}];
+  const template = Object.hasOwn(H.TEMPLATES,b.template) ? b.template : '';
+  const bill = billData(rows,b,opts.trade);
+  const {items,buyer,contact,date,pay,hidePrice,sale} = bill;
+  const legacy = !template && !b.payMode && !Array.isArray(row);
+  const message = legacy
+    ? 'Em gửi bác hóa đơn '+itemLabel(items[0])+(hidePrice ? '' : ', giá chốt '+H.money(pay.price))+'. Cảm ơn bác đã ủng hộ LC Cues.'
+    : paymentMessage(items, pay, hidePrice);
   let png, note = '';
-  try { png = await (opts.render || H.renderPng)(H.page(template, data), { channel: opts.channel }); }
-  catch (e) {
-    const old = await invoiceSimple(row, b, config,pay);
-    png = Buffer.from(old.image.split(',')[1],'base64');
-    note = 'Chưa mở được Chrome để vẽ mẫu mới, tạm dùng mẫu đơn giản. ' + (e.message || '');
+  if (template) {
+    const logo = await logoPair(), contactCfg = config.site?.contact || {};
+    if (template === 'the-san-pham') {
+      for (const [i,item] of items.entries()) item.photo = await photoOf(rows[i],config);
+    }
+    const suffix = opts.number || items[0].code || 'HD';
+    const data = { items, buyer, contact:contact.replace(/^https?:\/\/(www\.)?/i,''), date:date.split('-').reverse().join('/'),
+      no:'LC-'+date.slice(2).replace(/-/g,'')+'-'+suffix, pay, hidePrice, returns:trim(config.returns,380), qr:config.qr || '',
+      logoDark:logo.dark, logoLight:logo.light, zalo:zaloText(contactCfg.zalo), area:trim(contactCfg.area,60) };
+    try { png = await (opts.render || H.renderPng)(H.page(template, data), { channel:opts.channel }); }
+    catch { note = 'Chưa mở được Chrome để vẽ mẫu mới, tạm dùng mẫu đơn giản.'; }
   }
+  if (!png) png = await simpleImage(items,{...bill,legacy},config);
   return { sale, image:'data:image/png;base64,'+png.toString('base64'), message, note, pay };
 }
-function paymentMessage(row, pay, hidePrice) {
-  const intro = 'Em gửi bác hóa đơn #' + row.code + ' ' + row.name;
+
+function paymentMessage(items, pay, hidePrice) {
+  const descriptions = items.map(item=>itemLabel(item)+(hidePrice || items.length===1 ? '' : ' · '+H.money(item.price)));
+  const multi = items.length>1;
+  const intro = 'Em gửi bác hóa đơn ' + (multi ? items.length+' món\n'+descriptions.join('\n') : descriptions[0]);
   const thanks = ' Cảm ơn bác đã ủng hộ LC Cues.';
   if (hidePrice) return intro + '. ' + pay.status + '.' + thanks;
-  let message = intro + ', giá chốt ' + H.money(pay.price) + '. ';
+  let message = intro + (multi ? '\nTiền hàng ' : ', giá chốt ') + H.money(pay.price) + '. ';
+  if (pay.ship) message += 'Phí ship ' + H.money(pay.ship) + ', tổng đơn ' + H.money(pay.total) + '. ';
   if (pay.trade) message += 'Trừ cây đổi ' + H.money(pay.trade) + '. ';
   if (!pay.left) message += 'Đã thanh toán đủ ' + H.money(pay.total) + '.';
   else if (pay.paid) message += 'Đã cọc ' + H.money(pay.paid) + ', còn lại ' + H.money(pay.left) + ' thu COD khi nhận hàng.';
@@ -156,4 +177,4 @@ async function orderInvoice(remover, input, config, opts = {}) {
   }
   return { image,message,note };
 }
-module.exports = { invoice, invoiceSimple, orderInvoice };
+module.exports = { invoice, billData, orderInvoice };

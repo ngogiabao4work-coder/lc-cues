@@ -22,7 +22,10 @@ for (const [i,name] of demo.entries()){
  db.db.prepare('INSERT INTO items(id,name,price,status,stt,webSpec) VALUES (?,?,?,?,?,?)').run(String(i+1).repeat(32),name,[3400000,1200000,2200000,10800000,2400000][i],i===4?'Đã bán':'Còn hàng',i+1,JSON.stringify(spec))
 }
 const store=new (require('../src/poster').PostStore)(db);
-store.saveJob({kind:'kygui',title:'Ký gửi mẫu',price:2000000,active:true});
+const kgJob=store.saveJob({kind:'kygui',title:'Ký gửi mẫu',price:2000000,active:true});
+new (require('../src/consign').Consign)({poster:{store}});
+db.db.prepare("INSERT INTO kg_item(owner,dir,name,job,asking,due) VALUES(?,?,?,?,?,?)")
+  .run('Nội bộ','Ký gửi/Mẫu/Cơ','Ký gửi mẫu',kgJob.id || kgJob,2000000,1350000);
 for (const n of [1,3]) store.saveJob({title:'Bài mẫu '+n,itemId:String(n).repeat(32),active:true});
 const source='f'.repeat(32);
 db.saveSettings({notionSyncedSource:source});
@@ -196,6 +199,48 @@ async function check(url) {
     await btn('copyText').click();
     assert.match(await page.evaluate(()=>window.copied),/hóa đơn/);
     await snap('web-bill');
+    const lines=web.locator('.wbillLine');
+    const exportButton=web.locator('[data-form=invoice] button[type=submit]');
+    await btn('addLine').click();
+    assert.equal(await lines.count(),2);
+    assert.equal(await web.locator('#wresult img').count(),0);
+    const firstId=await input('id').inputValue();
+    assert.ok(await lines.nth(1).locator('option[value="'+firstId+'"]').isDisabled());
+    await lines.nth(1).locator('select').selectOption('kg:1');
+    assert.equal(await lines.nth(1).locator('[name=price]').inputValue(),'2000000');
+    await btn('manualLine').click();
+    await lines.last().locator('[name=manualName]').fill('Phấn xanh');
+    await lines.last().locator('[name=price]').fill('50k');
+    await input('price').fill('3m5');
+    await input('ship').fill('30k');
+    await input('payMode').selectOption('coc');
+    await input('deposit').fill('500k');
+    await input('facebookLink').fill('facebook.com/demo.buyer');
+    assert.match(await web.locator('#wbillTotal').innerText(),/5\.580\.000/);
+    const calls=[];
+    page.on('request',r=>{if (r.url().endsWith('/invoice-confirm')) calls.push(r.url());});
+    await exportButton.click();
+    await btn('copyText').waitFor();
+    const text=await web.locator('.wbillText').innerText();
+    assert.match(text,/KG001/);
+    assert.match(text,/Phấn xanh/);
+    assert.match(text,/5\.080\.000/);
+    assert.doesNotMatch(text,/1\.350\.000|Nội bộ/);
+    await snap('web-mixed');
+    await btn('confirmBill').click();
+    assert.equal(calls.length,0);
+    for(const width of [320,390,768,1100,1366]) {
+      await page.setViewportSize({width,height:900});
+      assert.ok(await web.locator('.wbill').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tràn '+width);
+      if(width===390) await snap('web-mixed-narrow');
+    }
+    await lines.last().locator('button').click();
+    assert.equal(await web.locator('#wresult button').count(),0);
+    await lines.last().locator('button').click();
+    assert.equal(await lines.count(),1);
+    await input('payMode').selectOption('ck');
+    await input('deposit').fill('');
+    await input('ship').fill('');
     await input('hidePrice').check();
     assert.equal(await web.locator('#wresult img, #wresult a, #wresult button').count(), 0);
     await page.setViewportSize({width:390,height:844});

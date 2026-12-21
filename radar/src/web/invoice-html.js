@@ -54,11 +54,19 @@ function big(p) {   // ô nổi bật cuối: còn phải thu hay đã đủ
 
 function page(t, d) {
   const p = d.pay, hide = d.hidePrice;
-  const specs = d.specs.filter(Boolean);
+  const items = d.items || [{...d,price:p.price}];
+  const single = items.length===1 ? items[0] : null;
+  const specs = single?.specs.filter(Boolean) || [];
   const qr = d.qr && (!hide && p.left > 0) ? d.qr : '';   // chỉ hiện QR khi còn tiền phải chuyển
   const head = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>${fonts()}
     *{box-sizing:border-box}body{margin:0;background:#fff}
     #inv{width:1080px;font-family:'Be Vietnam Pro',Arial,sans-serif;color:#141414;font-variant-numeric:tabular-nums}
+    #inv{overflow-wrap:anywhere}
+    .product{display:flex;align-items:center;gap:24px;padding:24px 0}
+    .product+.product{border-top:2px solid #d8d5cd}
+    .product img{width:144px;height:120px;object-fit:cover;border-radius:12px}
+    .product strong{font-size:32px;white-space:nowrap}
+    .product small{font-size:23px}
     .mut{color:#5E5D5A}.b{font-weight:700}</style></head><body>`;
   const rowsHtml = (rows, size = 28) => rows.map(([a, b]) => `<div style="display:flex;justify-content:space-between;gap:24px;font-size:${size}px;padding:6px 0"><span class="mut">${esc(a)}</span><span class="b">${esc(b)}</span></div>`).join('');
   const hidden = `<div style="font-size:30px;font-weight:700">${esc(p.status)}</div><div class="mut" style="font-size:24px;margin-top:6px">${esc(p.modeName)}</div>`;
@@ -66,22 +74,32 @@ function page(t, d) {
   const footer = (bg, fg, strong) => `<div style="display:flex;justify-content:space-between;font-size:24px;padding:28px 0 0;color:${fg};${bg}"><span style="color:${strong};font-weight:700">lccues.com</span>${d.zalo ? `<span>Zalo ${esc(d.zalo)}</span>` : ''}${d.area ? `<span>${esc(d.area)}</span>` : ''}</div>`;
   const qrBox = (w) => qr ? `<img src="${qr}" alt="QR chuyển khoản" style="width:${w}px;max-height:${Math.round(w * 1.7)}px;object-fit:contain;border-radius:16px;flex:none;background:#fff">` : '';
   const b = big(p);
+  const code = item => item.code ? '#' + esc(item.code) : '';
+  const productRows = () => items.map(item => `<div class="product">
+    ${item.photo ? `<img src="${item.photo}" alt="">` : ''}
+    <div style="flex:1;min-width:0">
+      ${item.code ? `<small class="mut b">${code(item)}</small>` : ''}
+      <div class="b" style="font-size:36px">${esc(item.name)}</div>
+      ${item.specs.length ? `<small class="mut">${esc(item.specs.join(' · '))}</small>` : ''}
+    </div>
+    ${hide ? '' : `<strong>${esc(money(item.price))}</strong>`}
+  </div>`).join('');
 
   if (t === 'the-san-pham') {
     return head + `<div id="inv" style="background:#F8F3E8">
       <div style="background:#0E0E0D;color:#FFFCF5;padding:44px 72px;display:flex;justify-content:space-between;align-items:center">
         <img src="${d.logoLight}" alt="LC Cues" style="width:170px;height:131px;object-fit:contain">
         <div style="text-align:right"><div style="font-size:32px;font-weight:700">Hóa đơn</div><div style="font-size:24px;color:#B5B2AC;margin-top:8px">${esc(d.no)} · ${esc(d.date)}</div></div></div>
-      ${d.photo ? `<img src="${d.photo}" alt="" style="display:block;width:1080px;height:620px;object-fit:cover">` : ''}
+      ${single?.photo ? `<img src="${single.photo}" alt="" style="display:block;width:1080px;height:620px;object-fit:cover">` : ''}
       <div style="padding:52px 72px 0">
-        <div style="display:flex;flex-wrap:wrap;gap:12px">
-          <span style="border:2px solid #141414;font-size:24px;font-weight:700;padding:4px 14px;border-radius:999px">#${esc(d.code)}</span>
+        ${!single ? productRows() : `<div style="display:flex;flex-wrap:wrap;gap:12px">
+          ${single.code ? `<span style="border:2px solid #141414;font-size:24px;font-weight:700;padding:4px 14px;border-radius:999px">${code(single)}</span>` : ''}
           ${specs.map(s => `<span style="background:#E5E3DF;font-size:24px;font-weight:700;padding:6px 16px;border-radius:999px">${esc(s)}</span>`).join('')}</div>
-        <div style="font-size:72px;line-height:1.08;font-weight:700;letter-spacing:-1.5px;margin-top:20px">${esc(d.name)}</div>
+        <div style="font-size:72px;line-height:1.08;font-weight:700;letter-spacing:-1.5px;margin-top:20px">${esc(single.name)}</div>`}
         <div style="border-top:3px solid #141414;margin-top:36px;padding-top:24px">
           ${hide ? hidden : `${rowsHtml(moneyRows(p), 28)}
           <div class="mut" style="font-size:24px;margin-top:18px;font-weight:700">${esc(b.label)}</div>
-          <div style="font-size:96px;line-height:1.05;font-weight:700;letter-spacing:-2px">${esc(b.value)}</div>
+          <div style="font-size:${b.value.length>14 ? 70 : 96}px;line-height:1.05;font-weight:700;letter-spacing:-2px">${esc(b.value)}</div>
           <div class="mut" style="font-size:24px;margin-top:6px">${esc(p.modeName)}</div>`}</div>
         <div style="display:flex;gap:36px;align-items:center;margin-top:40px">
           <div style="flex:1;background:#FFFCF5;border-radius:20px;padding:30px 34px">
@@ -107,11 +125,11 @@ function page(t, d) {
       <table style="width:100%;border-collapse:collapse;font-size:26px;margin-top:40px">
         <tr style="background:#F3F1EC"><th style="text-align:left;padding:18px 20px;font-size:22px;color:#5E5D5A;width:110px">Mã</th><th style="text-align:left;padding:18px 20px;font-size:22px;color:#5E5D5A">Món</th>
           ${hide ? '' : '<th style="text-align:right;padding:18px 20px;font-size:22px;color:#5E5D5A;width:240px">Thành tiền</th>'}</tr>
-        <tr style="border-bottom:2px solid #E5E3DF"><td style="padding:24px 20px;font-weight:700;vertical-align:top">#${esc(d.code)}</td>
-          <td style="padding:24px 20px"><div class="b">${esc(d.name)}</div>${specs.length ? `<div class="mut" style="font-size:22px;margin-top:6px">${esc(specs.join(' · '))}</div>` : ''}</td>
-          ${hide ? '' : `<td style="padding:24px 20px;text-align:right;font-weight:700;vertical-align:top">${esc(money(p.price))}</td>`}</tr></table>
-      <div style="display:flex;justify-content:flex-end;margin-top:28px"><div style="width:620px">
-        ${hide ? `<div style="background:#141414;color:#fff;border-radius:14px;padding:24px 28px">${hidden.replace(/class="mut"/g, 'style="color:#C9C6BF"')}</div>` : `${rowsHtml(moneyRows(p).slice(1), 26)}
+        ${items.map(item=>`<tr style="border-bottom:2px solid #E5E3DF"><td style="padding:24px 16px;font-weight:700;vertical-align:top;white-space:nowrap">${code(item) || '—'}</td>
+          <td style="padding:24px 20px"><div class="b">${esc(item.name)}</div>${item.specs.length ? `<div class="mut" style="font-size:22px;margin-top:6px">${esc(item.specs.join(' · '))}</div>` : ''}</td>
+          ${hide ? '' : `<td style="padding:24px 16px;text-align:right;font-weight:700;vertical-align:top;white-space:nowrap">${esc(money(item.price))}</td>`}</tr>`).join('')}</table>
+      <div style="display:flex;justify-content:flex-end;margin-top:28px"><div style="width:710px">
+        ${hide ? `<div style="background:#141414;color:#fff;border-radius:14px;padding:24px 28px">${hidden.replace(/class="mut"/g, 'style="color:#C9C6BF"')}</div>` : `${rowsHtml(moneyRows(p).slice(single ? 1 : 0), 26)}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:20px;background:#141414;color:#fff;border-radius:14px;padding:22px 28px;margin-top:10px">
           <span style="font-weight:700;white-space:nowrap;font-size:26px">${esc(b.label)}</span><span style="font-size:42px;font-weight:700;white-space:nowrap">${esc(b.value)}</span></div>
         <div class="mut" style="font-size:22px;text-align:right;margin-top:10px">${esc(p.modeName)}</div>`}</div></div>
@@ -132,13 +150,14 @@ function page(t, d) {
     <div style="max-width:620px"><div class="mut b" style="font-size:24px">Khách hàng</div><div style="font-size:44px;font-weight:700;margin-top:6px">${esc(d.buyer)}</div>
       <div class="mut" style="font-size:28px;margin-top:6px;word-break:break-all">${esc(d.contact)}</div></div>
     <div style="border-top:3px dashed #CFCAC0;margin:40px 0"></div>
-    <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><span style="background:#141414;color:#FFFCF5;font-size:26px;font-weight:700;padding:6px 16px;border-radius:8px">#${esc(d.code)}</span>
-      <span style="font-size:42px;font-weight:700">${esc(d.name)}</span></div>
-    ${specs.length ? `<div class="mut" style="font-size:28px;margin-top:12px">${esc(specs.join(' · '))}</div>` : ''}
+    ${!single ? productRows() : `<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+      ${single.code ? `<span style="background:#141414;color:#FFFCF5;font-size:26px;font-weight:700;padding:6px 16px;border-radius:8px">${code(single)}</span>` : ''}
+      <span style="font-size:42px;font-weight:700">${esc(single.name)}</span></div>
+    ${specs.length ? `<div class="mut" style="font-size:28px;margin-top:12px">${esc(specs.join(' · '))}</div>` : ''}`}
     <div style="margin-top:24px">${hide ? '' : rowsHtml(moneyRows(p), 30)}</div>
     <div style="background:#141414;color:#FFFCF5;border-radius:20px;padding:34px 44px;margin-top:28px;display:flex;justify-content:space-between;align-items:center;gap:24px">
       ${hide ? `<span style="font-size:36px;font-weight:700">${esc(p.status)}</span><span style="font-size:24px;color:#C9C6BF">${esc(p.modeName)}</span>`
-        : `<span style="font-size:30px;font-weight:700">${esc(b.label)}</span><span style="font-size:76px;font-weight:700;letter-spacing:-2px;white-space:nowrap">${esc(b.value)}</span>`}</div>
+        : `<span style="font-size:30px;font-weight:700">${esc(b.label)}</span><span style="font-size:${b.value.length>14 ? 53 : 70}px;font-weight:700;letter-spacing:-2px;white-space:nowrap">${esc(b.value)}</span>`}</div>
     ${hide ? '' : `<div class="mut" style="font-size:24px;text-align:right;margin-top:10px">${esc(p.modeName)}</div>`}
     <div style="border-top:3px dashed #CFCAC0;margin:40px 0"></div>
     <div style="display:flex;gap:44px;align-items:center">${qrBox(340)}

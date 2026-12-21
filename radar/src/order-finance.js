@@ -49,6 +49,9 @@ function schema(x) {
       at INTEGER NOT NULL, requestId TEXT NOT NULL UNIQUE
     );
     CREATE INDEX IF NOT EXISTS sales_expense_ref ON sales_expense(ref);
+    CREATE TABLE IF NOT EXISTS sales_extra (
+      ref TEXT PRIMARY KEY, name TEXT NOT NULL, price INTEGER NOT NULL, at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS sales_kg_return (
       ref TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL, price INTEGER NOT NULL,
       at INTEGER NOT NULL, cancelledAt INTEGER NOT NULL, reason TEXT NOT NULL
@@ -141,6 +144,8 @@ const FLOW = `WITH sources AS (
   SELECT 'k:'||id||':'||COALESCE(closedAt,0),NULL,name,'',closedAt,0,'',final,0,0,
     CASE WHEN COALESCE(paidAt,0)=0 THEN due ELSE 0 END,
     CASE WHEN paidAt>0 THEN due ELSE 0 END,owner FROM kg_item WHERE state='sold'
+  UNION ALL
+  SELECT ref,NULL,name,'',at,0,'',price,0,0,0,0,'' FROM sales_extra
   UNION ALL
   SELECT ref,NULL,name,'',at,cancelledAt,'',price,0,0,0,0,owner FROM sales_kg_return
   UNION ALL

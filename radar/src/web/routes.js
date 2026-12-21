@@ -9,20 +9,23 @@ const { build } = require('./build');
 const { comparisons } = require('./comparisons');
 const { deploy, scheduler } = require('./deploy');
 const { invoice, orderInvoice } = require('./invoice');
+const { invoiceCart, consignedProducts } = require('./invoice-cart');
 const { missing } = require('./validate');
 const { ffmpegPath } = require('./video');
 const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secret_)[\w-]+/g,'•••').slice(0,280);
 const mime = {'.js':'text/javascript; charset=utf-8','.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.webp':'image/webp'};
 
-function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, findEncoder = ffmpegPath}) {
+function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, request, run, findEncoder = ffmpegPath}) {
   const settings = new Settings(db);
   const links = comparisons(settings);
   const prices = require('../item-prices').createPrices({db,inventory,settings,request});
   inventory.migratePrices = prices.migrateOverrides;
   const thumbnail = require('./thumbnails').thumbnails();
   const rows = () => inventoryRows(db,settings);
+  const cart = invoiceCart({rows,consign,settings,db,remover});
   const notion = () => connection(db,inventory,request);
+  const checkout = require('./invoice-checkout').checkout({db,cart,notion,remover,consign,runSaleSync});
   const log = entry => settings.set('log',[{at:Date.now(),...entry}, ...settings.get('log',[])].slice(0,40));
   let busy = false, published; // Chỉ nhớ lần đăng đã xác nhận trong phiên này.
   const exclusive = fn => async b => {
@@ -119,6 +122,10 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       try { state = await rows(); }
       catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Drive và đường dẫn ở mục Từ Drive.'}; }
       const config = settings.config();
+      if (url?.searchParams.get('invoice')==='1') {
+        state.consigned = consignedProducts(consign);
+        state.pendingInvoices = checkout.pending();
+      }
       if (url?.searchParams.get('compact')==='1') {
         config.hasQr = !!config.qr;
         delete config.qr;
@@ -190,7 +197,10 @@ function createWeb({db, inventory, dataDir, remover, runSaleSync, request, run, 
       return generate({publish:true});
     },
     'POST /api/sales/invoice': exclusive(b => orderInvoice(remover,b,settings.config(),{channel:db.getSettings().browserChannel})),
+    'POST /api/web/invoice-confirm': exclusive(checkout.confirm),
+    'POST /api/web/invoice-retry': exclusive(b => checkout.sync(b.key)),
     'POST /api/web/invoice': exclusive(async b => {
+      if (Object.hasOwn(b,'lines')) return cart.preview(b);
       const customers = b.record === true ? notion() : null;
       const row = await find(b.id);
       const options = {channel:db.getSettings().browserChannel};
