@@ -1968,6 +1968,7 @@ class AccountRunner {
   async postOne(j, g, { runId = 0, dry = false, scheduled = false } = {}) {
     const st = this.st, s = st.settings(), acc = this.acc.id;
     const base = { runId, jobId: j.id, acc, gid: g.gid, url: g.url, name: g.name };
+    if (!dry) await this.eng.freshItems?.(st.jobItems(st.job(j.id) || j));
     const issue = this.postingIssue(st.job(j.id), { dry, scheduled });
     if (issue) { st.log({ ...base, status: 'dung', msg: issue }); return { status: 'dung', msg: issue }; }
     const filled = st.captionFor(j, acc), caption = filled.text, priceUsed = st.rawPrice(j);   // v5.1.0: {giá} điền lúc đăng theo Kho Notion
@@ -2284,6 +2285,7 @@ class AccountRunner {
       }
       const { j } = tasks[i];
       let { g } = tasks[i];
+      await this.eng.freshItems?.(st.jobItems(st.job(j.id) || j));   // v5.32.8: hỏi Kho Notion đúng món này ngay trước khi đăng
       const jj = st.job(j.id);
       const issue = st.stockIssue(jj);
       if (issue || jj.updatedAt !== j.updatedAt) {

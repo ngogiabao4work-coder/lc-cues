@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.8 – Kiểm tra đúng món ngay trước khi đăng
+
+- Trước khi đăng một món, Radar hỏi Kho Notion trang của đúng món đó (1 lần mỗi 5 phút): món vừa chuyển "Đã bán" thì bỏ món đó, giá vừa đổi thì đăng giá mới. Nhật ký ghi "Kiểm tra trước khi đăng: …".
+- Bỏ hẳn bước chờ đồng bộ cả Kho khi mở lại app. Notion lỗi hoặc chậm quá 5 giây thì app dùng dữ liệu trên máy và đăng bình thường.
+
 ## v5.32.7 – Notion lỗi vẫn đăng bài
 
 - Mở lại app, Radar chỉ chờ lượt đồng bộ Kho Notion và Drive đầu tiên **tối đa 3 phút** rồi cho các phiên đăng chạy tiếp. Notion hoặc Drive lỗi thì không chờ: app đăng theo dữ liệu đồng bộ gần nhất.

@@ -239,9 +239,8 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   process.exit(code);
 }
 const BOOT = Date.now(), APP_VERSION = require('./package.json').version;
-const { syncGate } = require('./src/sync-gate');
-poster.recoveryBlocked=()=>syncGate({settings:db.getSettings(), boot:BOOT,
-  notion:{error:inventory.notions.error}, drive:{root:drive.root(), error:drive.err}});
+// v5.32.8: không chờ đồng bộ cả Kho khi mở lại; mỗi lượt đăng tự hỏi Notion đúng món đó (src/fresh-item.js)
+poster.freshItems = require('./src/fresh-item').createFreshCheck({ db });
 const { createAppExit, sourceOf, recentExits } = require('./src/app-exit');
 const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION });
 const startWork = new Set(['/api/post/now', '/api/post/login', '/api/post/window',
