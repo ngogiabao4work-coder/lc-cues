@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.38.0 – Ảnh nét hơn trên Facebook, up không nghỉ oan, chẩn đoán trả lời khách
+- **Ảnh gửi Facebook xuất đúng 2048 px cạnh dài** (Facebook chỉ giữ tối đa 2048 px). Trước đây khung bài tổng 2048×2560, ảnh có logo và ảnh ký gửi chụp điện thoại (tới 5712 px, 5 MB) gửi nguyên cỡ → Facebook tự thu nhỏ + nén lại nên mờ. Giờ app tự thu về 2048 px, làm sắc nhẹ khi thu nhỏ mạnh, logo chèn trên ảnh đã thu nên không bị nhoè. Ảnh đã vừa (≤ 2048 px, JPEG nhẹ) thì giữ nguyên, không nén lần 2.
+- **Up không còn nghỉ oan**: chỉ tính "thất bại" khi đã bấm gửi mà không xác nhận được; chưa mở được ô bình luận thì không tính.
+- Nhãn bỏ up "lỡ giờ (app đang tắt)" sửa thành "lỡ giờ (acc bận, không kịp mở bài)" cho đúng.
+- **Trả lời khách không gửi được → ghi rõ lý do** trong nhật ký + ảnh chụp (`post-shots/*-reply.png/json`).
+- Đối soát đọc được thẻ mà không lấy được mã bài → lưu mẫu thẻ (`post-shots/doi-soat-the-*.html`, tối đa 1 lần/giờ) để sửa bộ đọc.
+
 ## v5.37.0 – Quét Radar gọn và đúng hơn
 - Chế độ quét (Săn khách / Chấm điểm) **không còn đè** acc đặt riêng *Trang cá nhân*. Từ 18/12 acc Bá Long bị ép quét nhóm nên mất nguồn bài từ bảng tin cá nhân; giờ nó quét trang cá nhân lại như cài đặt.
 - Acc vào một nhóm mà **3 lần liền đọc 0 bài** (thường do acc chưa vào nhóm hoặc đang chờ duyệt) → riêng acc đó bỏ qua nhóm 7 ngày, có dòng cảnh báo trong nhật ký. Acc khác vẫn quét nhóm đó, và không còn phải chờ 30 phút sau lượt hỏng.

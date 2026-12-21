@@ -1408,7 +1408,7 @@ class PostStore {
       WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ?`).all(now, acc, UP.endOf(now, 1) - s.upDays * DAY);
     const due = [];
     for (const p of rows) {
-      if (p.slotAt < now - 4 * H) { this.skipUp(p.id, 'lỡ giờ (app đang tắt)', now); continue; }
+      if (p.slotAt < now - 4 * H) { this.skipUp(p.id, 'lỡ giờ (acc bận, không kịp mở bài)', now); continue; }
       if (x.prepare('SELECT 1 FROM pcmt WHERE postId = ? AND seenAt >= ? LIMIT 1').get(p.id, now - 2 * H)) { this.skipUp(p.id, 'bài đang tự nổi', now); continue; }
       const j = this.job(p.jobId);
       due.push({ ...p, id: p.id, isPrice: p.slotKind === 'price' ? 1 : 0, dayNo: Math.floor((UP.startOfDay(now) - UP.startOfDay(p.postedAt)) / DAY), price: this.priceOf(j) || 0, nextUpAt: p.slotAt });
@@ -1934,7 +1934,8 @@ class AccountRunner {
     const frames=new Set(j.kind==='tong' ? j.collage?.files : []);
     const marked=names.map((name,i)=>!!watermark.resolve(s.watermark,j,name,i));
     const mark=marked.some(Boolean);
-    if (!originals.length || (!frames.size && !mark && !(s.imgVary && this.ctx))) return {imgs:originals,tmp:''};
+    // v5.38.0: ảnh quá 2048 px / quá nặng (vd ảnh ký gửi chụp điện thoại 5712 px) cũng phải xuất lại, không gửi thẳng cho Facebook tự nén
+    if (!originals.length || (!frames.size && !mark && !(s.imgVary && this.ctx) && !await watermark.needsFb(originals))) return {imgs:originals,tmp:''};
     const warn=msg=>this.log('warn',msg);
     const required=mark && j.wm?.mode==='custom' && j.wm.required;
     let imgs=originals, tmp='';
@@ -1955,6 +1956,7 @@ class AccountRunner {
       }
       // Tên tệp sau khi cắt khác tên media. Tra ghi đè bằng tên gốc theo đúng thứ tự tải lên.
       if (mark || frames.size) imgs=await watermark.apply(imgs,j,s.watermark,tmp,{names,warn,frames});
+      imgs=await watermark.fbReady(imgs,tmp);
       return {imgs,tmp};
     } catch (e) {
       if (tmp) await fs.promises.rm(tmp,{recursive:true,force:true}).catch(()=>{});
@@ -2383,10 +2385,21 @@ class AccountRunner {
   async sendPublicationComment(p, action, text, price, target = null, snapshot = null) {
     const st = this.st;
     const before = await this.page.evaluate(inPageComments, p.link).catch(() => null);
-    if (!before?.confirmed) return { attempted: false, confirmed: false };
-    if (target && !/^\d+$/.test(target.id)) return { attempted: false, confirmed: false };
+    // v5.38.0: lượt trả lời khách không gửi được thì ghi rõ vì sao + ảnh chụp, để sửa đúng chỗ
+    const skip = async why => {
+      if (target) {
+        this.log('warn', `Trả lời khách chưa gửi (${p.groupName || p.gid}): ${why}`);
+        try { const f = path.join(SHOT_DIR, `${p.acc}-${p.gid}-${Date.now()}-reply`); fs.mkdirSync(SHOT_DIR, { recursive: true });
+          await this.page.screenshot({ path: f + '.png' }).catch(() => { });
+          fs.writeFileSync(f + '.json', JSON.stringify({ at: new Date().toISOString(), why, url: this.page.url(), target: { id: target.id, author: target.author, text: String(target.text || '').slice(0, 80), target: target.target } }, null, 1));
+        } catch { }
+      }
+      return { attempted: false, confirmed: false, why };
+    };
+    if (!before?.confirmed) return skip('chưa nhận ra đúng khung bài trên trang');
+    if (target && !/^\d+$/.test(target.id)) return skip('bình luận của khách chưa có mã');
     const reply = target && before.comments.find(c => !c.reply && c.id === target.id && c.authorId === target.authorId && c.text === target.text);
-    if (target && !reply) return { attempted: false, confirmed: false };
+    if (target && !reply) return skip('không còn thấy bình luận của khách (đã xoá / sửa / bị ẩn)');
     if (target && before.ownComments.some(c => c.parentId === target.id)) {
       st.x.prepare(`UPDATE pcmt SET replied=1, handled=1, replyAt=0
         WHERE id=? AND postId=? AND facebookId=? AND dismissedAt=0 AND replied=0`).run(target.rowId, p.id, target.id);
@@ -2394,7 +2407,7 @@ class AccountRunner {
     }
     if (target && before.comments.some(c => c.parentId === target.id && C.strip(c.author) === C.strip(this.acc.name))) {
       // Tên trùng chưa đủ để xác nhận chủ bài. Giữ lại cho người dùng xem, tránh phản hồi hai lần.
-      return { attempted: false, confirmed: false };
+      return skip('đã có phản hồi mang tên acc dưới bình luận này (có thể em đã trả lời tay)');
     }
     const allowed = () => (!snapshot?.extra || JP.eq(snapshot.extra,st.job(p.jobId)?.extraPrices)) &&
       this.commentAllowed(p, action, target?.rowId) &&
@@ -2405,8 +2418,8 @@ class AccountRunner {
       if(action==='first'||action==='up')st.priceWarning(st.job(p.jobId),text,action==='first'?'Bình luận đầu':'Câu up');
       eventId = st.reserveComment(p, action, text, target?.rowId);
       return !!eventId;
-    }, p.link).catch(e => { if (e.blocked) throw e; return false; });
-    if (!eventId) return { attempted: false, confirmed: false };
+    }, p.link).catch(e => { if (e.blocked) throw e; commentOnPost.why = e.message; return false; });
+    if (!eventId) return target ? skip(commentOnPost.why || (!this.commentAllowed(p, action, target.rowId) ? 'ngoài giờ / hết lượt / bài hoặc món đã đổi' : 'chưa gửi')) : { attempted: false, confirmed: false };
     // v4.3.9: bình luận vừa gửi chưa có link giờ (Facebook chỉ gắn href khi rê chuột) → chờ, rê chuột lên mốc giờ rồi đọc lại, tối đa 4 lần
     const existing = new Set([...before.ownComments, ...before.comments].map(c => c.id).filter(Boolean));
     let matches = [], after = null;
@@ -2572,8 +2585,7 @@ class AccountRunner {
         if (!txt) continue;
         const result = await this.sendPublicationComment(pp, 'reply', txt, price, { ...target, rowId: r.id });
         if (!result.confirmed) {
-          this.log('info', result.attempted ? 'Trả lời khách chưa xác nhận. Kiểm tra trong Khách hỏi.' :
-            'Chưa gửi được dưới đúng bình luận. Mở Khách hỏi để trả lời thủ công.');
+          if (result.attempted) this.log('info', 'Trả lời khách chưa xác nhận. Kiểm tra trong Khách hỏi.');   // chưa gửi: skip() đã ghi lý do
         }
       }
       // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
@@ -2605,7 +2617,8 @@ class AccountRunner {
             const note = !sent.attempted && !st.canSendUp(st.job(pp.jobId),snapshot)
               ? 'Giá vừa đổi hoặc không hợp lệ, kiểm tra lại ở lượt sau'
               : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
-            this.upFails = sent.confirmed ? 0 : (this.upFails || 0) + 1;
+            // v5.38.0: chỉ tính lần đã bấm gửi mà không xác nhận được; chưa mở được ô bình luận không phải bị Facebook chặn
+            if (sent.confirmed) this.upFails = 0; else if (sent.attempted) this.upFails = (this.upFails || 0) + 1;
             if (this.upFails >= 3) { this.upFails = 0; st.setUpPause(acc, 6 * H); this.log('alert', '⏸ Up thất bại 3 lần liên tiếp → acc nghỉ up 6 giờ'); }
             x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(note, pp.id);
             if (!sent.attempted) st.deferUp(pp.id, rnd(40, 90) * 60e3);
@@ -2941,43 +2954,45 @@ async function findPostLink(page, gid, text, { reload = true, exclude = [] } = {
 }
 /* bình luận vào bài đang mở; có `author` thì bấm "Phản hồi" dưới bình luận của người đó */
 async function commentOnPost(page, text, target = null, beforeSend = () => true, reserve = () => true, publication = '') {
+  commentOnPost.why = '';
+  const no = why => { commentOnPost.why = why; return false; };
   await checkWarn(page);
   if (!beforeSend()) return null;
   let box = null, sameComment;
   const EDIT = 'div[role="textbox"][contenteditable="true"]';
   if (target) {
-    if (/[\r\n]/.test(text)) return false;
+    if (/[\r\n]/.test(text)) return no('câu trả lời có xuống dòng');
     const selector = target.target === undefined ? '[role="article"]:not(:has([role="article"]))' : `[role="article"][data-lcr-comment="${target.target}"]`;
     // Khi đã đọc được mã, dùng đúng link bình luận. Tên và nội dung có thể nằm ở nhiều span.
     const art = target.id && target.target !== undefined
       ? page.locator(selector)
       : page.locator(selector).filter({ has: page.getByText(target.author, { exact: true }) })
           .filter({ has: page.getByText(target.text, { exact: true }) });
-    if (await art.count() !== 1) return false;
+    if (await art.count() !== 1) return no('không tìm thấy đúng 1 khung bình luận của khách (thấy ' + await art.count().catch(() => '?') + ')');
     if (target.id) {
       sameComment = () => art.evaluate((el, id) => [...el.querySelectorAll('a[href]')].some(a => {
         if (a.closest('[role="article"]') !== el) return false;
         const params = new URL(a.href).searchParams;
         return params.get('comment_id') === id && !params.has('reply_comment_id');
       }), target.id, {timeout:1500});
-      if (!await sameComment()) return false;
+      if (!await sameComment()) return no('khung tìm được không mang đúng mã bình luận của khách');
     }
     const own = art.locator(`:scope :not(${selector} [role="article"] *)`);
     const rep = art.getByRole('button', { name: /^(Phản hồi|Trả lời|Reply)$/i }).and(own).filter({ visible:true });
-    if (await rep.count() !== 1) return false;
+    if (await rep.count() !== 1) return no('không thấy nút Phản hồi dưới bình luận (thấy ' + await rep.count().catch(() => '?') + ')');
     await rep.click(); await page.waitForTimeout(rnd(900, 1800));
     box = art.locator(EDIT).and(own).filter({ visible: true });
     // Có bố cục đặt ô ở cạnh bình luận. Chỉ theo liên kết aria-controls của đúng nút vừa bấm.
     if (!await box.count()) {
       const control = await rep.getAttribute('aria-controls', {timeout:1000});
-      if (!/^[\w:-]+$/.test(control || '')) return false;
+      if (!/^[\w:-]+$/.test(control || '')) return no('bấm Phản hồi nhưng không mở ra ô trả lời');
       const linked = `[id="${control}"]`;
       box = page.locator(`${EDIT}${linked}, ${linked} ${EDIT}`).filter({ visible:true });
       if (await box.count() !== 1 || !await box.evaluate((el, selector) => {
         const owner = document.querySelector(selector), scope = '[role="dialog"], main, [role="main"]';
         return owner && !el.hasAttribute('data-lcr-comment-box') &&
           el.closest(scope) === owner.closest(scope) && /^(trả lời|phản hồi|reply)/i.test(el.getAttribute('aria-label') || '');
-      }, selector)) return false;
+      }, selector)) return no('ô trả lời mở ra không thuộc bình luận của khách');
     }
   } else if (publication) {
     if (!(await page.evaluate(inPageComments, publication)).confirmed) return false;
@@ -2992,23 +3007,23 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
   } else {
     box = page.locator(`${EDIT}[aria-label^="Viết bình luận"], ${EDIT}[aria-label^="Bình luận"], ${EDIT}[aria-label^="Write a comment"], ${EDIT}[aria-label^="Comment"]`).filter({ visible: true });
   }
-  if (await box.count() !== 1) return false;
+  if (await box.count() !== 1) return no('không thấy đúng 1 ô nhập bình luận');
   await box.scrollIntoViewIfNeeded();
   const normalize = value => C.lower(value).replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' ').trim();
   const prefix = normalize(await box.innerText());
   // Facebook có thể chèn sẵn thẻ tên khách. Giữ nguyên thẻ, tuyệt đối không ghi đè một bản nháp.
   if (prefix && (!target || prefix !== normalize(target.author) ||
-      !await box.locator('[contenteditable="false"],a[href]').count())) return false;
+      !await box.locator('[contenteditable="false"],a[href]').count())) return no('ô nhập đang có sẵn chữ khác (bản nháp) – không ghi đè');
   if (prefix) {
     await box.focus();
     await box.press('End');
   } else await box.click();
   await page.waitForTimeout(rnd(500, 1200));
-  if (target && !await box.evaluate(el => el === document.activeElement || el.contains(document.activeElement))) return false;
+  if (target && !await box.evaluate(el => el === document.activeElement || el.contains(document.activeElement))) return no('không đặt được con trỏ vào ô trả lời');
   await humanType(page, prefix ? ' ' + text : text);
   await page.waitForTimeout(rnd(600, 1500));
-  if (normalize(await box.innerText()) !== normalize(prefix + ' ' + text)) return false;
-  if (sameComment && !await sameComment()) return false;
+  if (normalize(await box.innerText()) !== normalize(prefix + ' ' + text)) return no('gõ chữ không khớp');
+  if (sameComment && !await sameComment()) return no('trang đổi trong lúc gõ, bình luận của khách không còn đúng chỗ');
   if (!beforeSend() || !reserve()) {
     if (!prefix) await box.fill('').catch(() => { });
     return null;

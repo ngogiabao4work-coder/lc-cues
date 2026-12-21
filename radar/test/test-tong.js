@@ -196,8 +196,9 @@ test('khung bài tổng tới lúc gửi vẫn đủ viền và độ nét, bậ
     for(const file of imgs) {
       assert.equal(path.dirname(file),tmp);
       const meta=await sharp(file).metadata();
-      assert.deepEqual([meta.width,meta.height,meta.format,meta.chromaSubsampling],[2048,2560,'jpeg','4:4:4']);
-      const edge=await sharp(file).extract({left:19,top:1200,width:1,height:1}).raw().toBuffer();
+      // v5.38.0: gửi Facebook đúng 2048 px cạnh dài (khung 4:5 → 1638×2048)
+      assert.deepEqual([meta.width,meta.height,meta.format,meta.chromaSubsampling],[1638,2048,'jpeg','4:4:4']);
+      const edge=await sharp(file).extract({left:15,top:960,width:1,height:1}).raw().toBuffer();
       assert.ok(edge[0]>150);
     }
   }
@@ -224,7 +225,7 @@ test('bài cũ nâng độ nét từ Drive khi ảnh khớp, ảnh đã đổi t
     assert.deepEqual(snapshot(id),saved);
     return (await sharp(imgs[0]).metadata()).width;
   };
-  assert.equal(await prepare(),2048);
+  assert.equal(await prepare(),1638);   // v5.38.0: khung 4:5 gửi đúng 2048 px cạnh dài
   const changed=path.join(root,source[0].photos[0]);
   const now=new Date(Date.now()+60000);
   fs.utimesSync(changed,now,now);

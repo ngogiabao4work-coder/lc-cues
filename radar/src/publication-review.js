@@ -272,6 +272,16 @@ async function readView(page, gid, view, posts, checkAccess) {
     await expand(raw);
   }
   const reachedOldest = older(), withId = byId.size, cards = observed.size;
+  // v5.38.0: đọc được thẻ mà không lấy được mã bài → lưu mẫu 3 thẻ đầu (tối đa 1 lần/giờ) để sửa bộ đọc theo giao diện Facebook mới
+  if (cards && !withId && Date.now() - (readView.sampledAt || 0) > HOUR) {
+    readView.sampledAt = Date.now();
+    try {
+      const html = await articles.evaluateAll(list => list.slice(0, 3).map(el => el.outerHTML.replace(/<script[\s\S]*?<\/script>/gi, '')).join('\n<!-- ===== THẺ TIẾP ===== -->\n'));
+      const dir = require('node:path').join(require('./data-dir').resolveDataDir(), 'post-shots');
+      require('node:fs').mkdirSync(dir, { recursive: true });
+      require('node:fs').writeFileSync(require('node:path').join(dir, `doi-soat-the-${gid}-${view.path.replace(/\W+/g, '_')}-${Date.now()}.html`), `<!-- ${page.url()} -->\n` + html);
+    } catch { }
+  }
   const trulyEmpty = cards === 0 && await empty.isVisible().catch(() => false);
   const checked = trulyEmpty || (withId > 0 && (reachedOldest || exhausted));
   return { checked, cards, withId, reachedOldest, parsed: [...byId.values()] };

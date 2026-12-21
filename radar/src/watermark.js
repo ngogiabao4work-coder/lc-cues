@@ -5,6 +5,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const sharp = require('sharp');
 const {JPEG} = require('./collage');
 
+const FB_SIDE = 2048;   // cạnh dài tối đa Facebook lưu ảnh
 const DIR = path.join(require('./data-dir').resolveDataDir(), 'watermark');
 const POSITIONS = ['tl','tc','tr','ml','mc','mr','bl','bc','br'];
 const DEFAULTS = Object.freeze({on:false, logo:'lc51', customFile:'', color:'auto', pos:'br',
@@ -160,7 +161,11 @@ async function render(srcPath,outPath,opts,{maxSide}={}) {
   const img=sharp(srcPath,{limitInputPixels:64000000}).rotate();
   const meta=await img.metadata();
   const small=Math.min(meta.width,meta.height)<300;
-  if (maxSide) img.resize({width:maxSide,height:maxSide,fit:'inside',withoutEnlargement:true});
+  if (maxSide) {
+    img.resize({width:maxSide,height:maxSide,fit:'inside',withoutEnlargement:true,kernel:'lanczos3'});
+    // v5.38.0: thu nhỏ mạnh (ảnh điện thoại 4000–6000 px → 2048) làm mềm nét → làm sắc nhẹ lại
+    if (Math.max(meta.width||0,meta.height||0)>maxSide*1.3) img.sharpen({sigma:0.6});
+  }
   const {data,info}=await img.flatten({background:'#fff'}).toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
   const base=sharp(data,{raw:info}), {width:W,height:H}=info;
   if (opts && !small) {
@@ -205,7 +210,8 @@ async function apply(paths,job,cfg,tmpDir,{names=job.images||[], warn=()=>{},fra
       const info=await sharp(file,{limitInputPixels:64000000}).metadata();
       if (Math.min(info.width,info.height)<300) {result.push(file);continue;}
       await fs.mkdir(tmpDir,{recursive:true});
-      result.push(await render(file,path.join(tmpDir,'wm-'+i+'-'+randomUUID()+'.jpg'),options));
+      // v5.38.0: xuất đúng 2048 px cạnh dài – Facebook giữ tối đa 2048 px, ảnh lớn hơn bị Facebook tự thu nhỏ + nén lại nên mờ cả ảnh lẫn logo
+      result.push(await render(file,path.join(tmpDir,'wm-'+i+'-'+randomUUID()+'.jpg'),options,{maxSide:FB_SIDE}));
     } catch {
       const msg=(!options?'Không xuất được JPEG cho khung ':'Không chèn được logo vào ảnh ')+(i+1)+' của bài #'+job.id;
       if (options?.required) throw Object.assign(Error(msg+' · đã dừng lượt'),{required:true});
@@ -214,6 +220,29 @@ async function apply(paths,job,cfg,tmpDir,{names=job.images||[], warn=()=>{},fra
     }
   }
   return result;
+}
+/* v5.38.0: ảnh gửi lên Facebook – lớn hơn 2048 px, quá nặng hoặc không phải JPEG thì xuất lại 2048 px; ảnh đã vừa thì giữ nguyên (tránh nén 2 lần) */
+async function fbReady(paths,tmpDir) {
+  const out=[];
+  for (const [i,file] of paths.entries()) {
+    try {
+      const meta=await sharp(file,{limitInputPixels:64000000}).metadata();
+      const big=Math.max(meta.width||0,meta.height||0)>FB_SIDE, heavy=(meta.size||(await fs.stat(file)).size)>3*1024*1024;
+      if (['jpeg','png'].includes(meta.format) && !big && !heavy && !(meta.orientation>1)) { out.push(file); continue; }
+      await fs.mkdir(tmpDir,{recursive:true});
+      out.push(await render(file,path.join(tmpDir,'fb-'+i+'-'+randomUUID()+'.jpg'),null,{maxSide:FB_SIDE}));
+    } catch { out.push(file); }
+  }
+  return out;
+}
+async function needsFb(paths) {
+  for (const file of paths) {
+    try {
+      const meta=await sharp(file,{limitInputPixels:64000000}).metadata();
+      if (!['jpeg','png'].includes(meta.format) || Math.max(meta.width||0,meta.height||0)>FB_SIDE || meta.orientation>1 || (await fs.stat(file)).size>3*1024*1024) return true;
+    } catch { }
+  }
+  return false;
 }
 async function upload(value) {
   if (typeof value!=='string') throw invalid('Chọn logo PNG hoặc WebP');
@@ -272,5 +301,5 @@ async function preview(store,mediaDir,query) {
     return await render(file,null,opts,{maxSide:900});
   } catch { throw invalid('Không thể xem trước ảnh. Kiểm tra ảnh và logo đã chọn.'); }
 }
-module.exports={DIR,DEFAULTS,POSITIONS,validName,normal,jobConfig,ensureLogos,resolve,place,pickColor,render,apply,
+module.exports={FB_SIDE,fbReady,needsFb,DIR,DEFAULTS,POSITIONS,validName,normal,jobConfig,ensureLogos,resolve,place,pickColor,render,apply,
   validated,upload,available,preview};

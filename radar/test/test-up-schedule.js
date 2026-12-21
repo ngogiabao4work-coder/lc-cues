@@ -91,7 +91,7 @@ test('Facebook chặn → acc nghỉ up 24 giờ, không chọn up nào; hết h
   assert.ok(st.upPausedUntil('er', S()) >= now + 23 * H);
   assert.deepEqual(st.selectUps('er', S(), now), []);
   assert.equal(st.selectUps('er', S(), now + 25 * H, 1).length, 0, 'sau 25 giờ lỡ giờ >4h nên bỏ chứ không gửi dồn');
-  assert.equal(slots(id)[0].skipNote, 'lỡ giờ (app đang tắt)');
+  assert.equal(slots(id)[0].skipNote, 'lỡ giờ (acc bận, không kịp mở bài)');
 });
 
 test('bài cũ 1 ngày chưa có lịch: lập lịch cho phần còn lại (≤ 2 ngày), không quá 3 ngày', () => {
