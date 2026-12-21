@@ -39,10 +39,6 @@ function fields(raw,n,issues) {
   return result;
 }
 
-function priceFields(price) {
-  return {mx:price ? prices.priceMx(price) : '',exact:prices.exactLabel(price)};
-}
-
 function previewMembers(members) {
   return members.slice(0,24).map((m,i)=>({
     n:i+1,itemId:String(m.itemId),photos:m.photos||[],
@@ -62,4 +58,4 @@ async function verifySources(root,files) {
   }
 }
 
-module.exports={verifySources,options,fields,priceFields,previewMembers};
+module.exports={verifySources,options,fields,previewMembers};

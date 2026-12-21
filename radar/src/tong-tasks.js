@@ -10,6 +10,7 @@ function progress(key) {
 
 async function save(store,b,root,report) {
   const key=b.progressKey;
+  delete b.onProgress;
   if (!/^[a-f0-9-]{36}$/.test(key||'')) return store.saveTong(b,root,report);
   if (tasks.has(key)) throw Object.assign(Error('Bài tổng đang được lưu.'),{http:409});
   tasks.set(key,{done:0,total:0});

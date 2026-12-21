@@ -52,14 +52,7 @@ function keyRe(keys) {
   return keys.length ? new RegExp('(?<![a-z0-9])(' + keys.map(esc).join('|') + ')(?![a-z0-9])') : null;
 }
 // giá kiểu Long: 7500000 → 7m5 · 10500000 → 10m5 · 1800000 → 1m8 · 900000 → 900k
-function priceLong(v) {
-  v = Number(v);
-  if (!Number.isFinite(v) || v <= 0) return '';
-  if (v < 1e6) return Math.round(v / 1000) + 'k';
-  const units = Math.round(v / 1e5);
-  const m = Math.floor(units / 10), r = units % 10;
-  return r ? `${m}m${r}` : `${m}m`;
-}
+const {priceLong} = require('../public/price-labels');
 function offerText(it) {
   const p = priceLong(it.price);
   return `Chào bạn, mình đang có ${it.name}${p ? ' giá ' + p + ' (thương lượng nhẹ)' : ''}. Hàng có sẵn ảnh thật, gdtt HCM hoặc ship toàn quốc. Bạn quan tâm thì ib mình gửi thêm chi tiết nha!`;

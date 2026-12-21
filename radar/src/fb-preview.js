@@ -114,18 +114,16 @@ function createPreview({store,mediaDir,dataDir,drive}){
       return urls;
     }
     let inputs=[];
-    {
-      for(const name of names){
+    for(const name of names){
         const media=j.id&&j.images.includes(name);
         if(media&&!wm.validName(name))invalid('Tên ảnh không hợp lệ');
         if(!media&&(!b.images||typeof name!=='string'||!name.includes('/')&&!name.includes('\\')))invalid('Ảnh không thuộc bài');
         const file=media?await safeFile(mediaDir,path.join(id,name)):await safeFile(root,name);
         if(media&&path.dirname(file)!==path.join(await fs.realpath(mediaDir),id))invalid('Ảnh không thuộc bài');
         inputs.push({file,name:path.basename(file)});
-      }
     }
     if(!inputs.length)return [];
-    if(!bundle&&inputs.length>30){issues.push('Vượt giới hạn 30 ảnh, chỉ dùng 30 ảnh đầu');inputs=inputs.slice(0,30);}
+    if(inputs.length>30){issues.push('Vượt giới hạn 30 ảnh, chỉ dùng 30 ảnh đầu');inputs=inputs.slice(0,30);}
     const dir=await directory(mediaDir,id,'fbprev');
     const urls=files=>files.map(f=>'/media/'+id+'/fbprev/'+path.basename(f));
     const sig=await Promise.all(inputs.map(async i=>{const f=await fs.stat(i.file);return [i.file,f.size,f.mtimeMs,i.n];}));

@@ -41,7 +41,7 @@ async function detail(src,n) {
   return {buf:await image.png({compressionLevel:2}).toBuffer(),cells:[{src,n,x:0,y:0,w:width,h:height}]};
 }
 
-async function renderFrame(files, order, start, {width, height, gap, bg, numbers, quality, lossless, scale}) {
+async function renderFrame(files, order, start, {width, height, gap, bg, numbers, quality, lossless, scale, seed}) {
   const meta = [];
   for (const file of files) meta.push(await inspect(file));
   const plan = geometry(meta.map(m=>m.w/m.h),{width,height,gap});
@@ -61,7 +61,10 @@ async function renderFrame(files, order, start, {width, height, gap, bg, numbers
     const x = px(cell.x), y = px(cell.y);
     const src = files[i], n = order?.[start + i] ?? start + i + 1;
     // Không chuyển ảnh con thành JPEG trước khi ghép. Chỉ giữ các ô đã thu nhỏ.
+    const sourceStat = seed && await fs.stat(src);
     const {data,info} = await resized(src,meta[i],w,h,bg).raw().toBuffer({resolveWithObject:true});
+    if (seed && Math.max(meta[i].w,meta[i].h)>=160)
+      await seed(src,sourceStat,data,info).catch(()=>{});
     layers.push({input:data, raw:info, left:x, top:y});
     if (numbers) {
       const {size,offset} = stamp(width,w,h);
@@ -86,11 +89,11 @@ function makeCollage(files,opts={}) {
 
 async function build(files, {frames=1,size='4x5',mode='khung',width=dimensions(size).width,height=HEIGHT,gap=GAP,
   bg='#202321',numbers=true,order=null,quality=JPEG.quality,outDir='',prefix='tong',
-  scale=1,lossless=false,only=null,onProgress}={}) {
+  scale=1,lossless=false,only=null,onProgress,seed}={}) {
   if (!Array.isArray(files) || !files.length) throw bad('Chưa chọn ảnh để ghép');
   if (files.length > MAX_PHOTOS) throw bad('Bài tổng tối đa 24 món, mỗi món 4 ảnh.');
   frames = Math.max(1, Math.min(4, Math.round(Number(frames)) || 1));
-  const options = {width,height,gap,numbers,bg,quality,lossless,scale};
+  const options = {width,height,gap,numbers,bg,quality,lossless,scale,seed};
   const parts = splitEven(files.length,mode==='muc-luc'?1:frames);
   if (mode==='muc-luc') {
     if (!lossless || order?.length!==files.length) throw bad('Cần số món để đóng số ảnh chi tiết.');

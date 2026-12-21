@@ -8,6 +8,8 @@ const {drivePhotoFile, postFolderPhotos} = require('./drive');
 const widths = new Set([160,320,640,1280]);
 const input = {limitInputPixels:64000000};
 const day = 86400000;
+const keyOf = (src,stat) => JSON.stringify([src,stat.size,stat.mtimeMs]);
+const hashOf = (key,w) => createHash('sha1').update(key+'|'+w).digest('hex');
 
 function limit(max) {
   const waiting = [];
@@ -33,14 +35,16 @@ function createThumbs(dataDir) {
     const src = await drivePhotoFile(root,dir,name);
     if (!src) return null;
     const {size,mtimeMs} = await fs.stat(src);
-    const key = JSON.stringify([src,size,mtimeMs]);
+    const key = keyOf(src,{size,mtimeMs});
     return {src,key,size,mtimeMs};
   }
 
-  async function photo(root, dir, name) {
-    const info = await describe(root,dir,name);
-    if (!info) return null;
-    const {src,key,size,mtimeMs} = info;
+  async function photo(folder, dir, name) {
+    // postFolderPhotos đã kiểm tra đường dẫn thật của thư mục và loại liên kết.
+    const src=path.join(folder,name);
+    const stat=await fs.lstat(src);
+    if (!stat.isFile()) return null;
+    const {size,mtimeMs}=stat, key=keyOf(src,stat);
     if (!metadata.has(key)) {
       if (metadata.size >= 4096) metadata.delete(metadata.keys().next().value);
       const meta = sharp(src,input).metadata().then(({width,height,orientation}) =>
@@ -52,19 +56,38 @@ function createThumbs(dataDir) {
   }
 
   function folder(root,dir) {
-    return list(async () => {
-      const result = await postFolderPhotos(root,dir);
-      // Giữ photos là mảng tên cho các nơi chọn và tải tệp gốc.
-      const entries = await Promise.all(result.photos.map(name =>
-        inspect(() => photo(root,dir,name)).catch(() => null)));
-      return {...result,details:entries.filter(Boolean)};
-    });
+    return list(()=>postFolderPhotos(root,dir,async (base,names)=>{
+      const entries=await Promise.all(names.map(name=>
+        inspect(()=>photo(base,dir,name)).catch(()=>null)));
+      return entries.filter(Boolean);
+    }));
   }
 
   async function batch(root,ids,dirOf) {
     const keys = [...new Set(ids.split(',').filter(Boolean))];
     if (!keys.length || keys.length > 24) throw Object.assign(Error('Chọn 1–24 món.'),{http:400});
     return Object.fromEntries(await Promise.all(keys.map(async id => [id,await folder(root,dirOf(id))])));
+  }
+
+  async function persist(dest,data) {
+    await cacheDir();
+    const tmp = dest + '.' + randomUUID() + '.tmp';
+    try {
+      await fs.writeFile(tmp,data,{flag:'wx'});
+      await fs.rename(tmp,dest);
+    } finally { await fs.rm(tmp,{force:true}).catch(()=>{}); }
+    return data;
+  }
+
+  // Tận dụng ô vừa ghép khi chưa có thumb. Chỉ dùng ô đủ lớn, không đọc lại ảnh gốc.
+  async function seed(src,stat,raw,info) {
+    if (Math.max(info.width,info.height)<160) return;
+    const key=keyOf(await fs.realpath(src),stat);
+    const hash=hashOf(key,160), dest=path.join(cache,hash+'.jpg');
+    if (pending.has(hash) || await fs.stat(dest).catch(()=>null)) return;
+    const data=await sharp(raw,{raw:info}).resize(160,160,{fit:'inside',withoutEnlargement:true})
+      .jpeg({quality:80,mozjpeg:true}).toBuffer();
+    await persist(dest,data);
   }
 
   async function load(src, dest, w) {
@@ -77,13 +100,7 @@ function createThumbs(dataDir) {
       const data = await sharp(src,input).rotate()
         .resize(w,w,{fit:'inside',withoutEnlargement:true,fastShrinkOnLoad:true})
         .jpeg({quality:80,mozjpeg:true}).toBuffer();
-      await cacheDir();
-      const tmp = dest + '.' + randomUUID() + '.tmp';
-      try {
-        await fs.writeFile(tmp,data,{flag:'wx'});
-        await fs.rename(tmp,dest);
-      } finally { await fs.rm(tmp,{force:true}).catch(()=>{}); }
-      return data;
+      return persist(dest,data);
     });
   }
 
@@ -92,7 +109,7 @@ function createThumbs(dataDir) {
     if (!widths.has(w)) return {status:400};
     const info = await describe(root,params.get('dir')||'',params.get('f')||'');
     if (!info) return {status:404};
-    const hash = createHash('sha1').update(info.key+'|'+w).digest('hex');
+    const hash = hashOf(info.key,w);
     const versioned = params.get('v') === String(info.mtimeMs)
       && (!params.has('s') || params.get('s') === String(info.size));
     const headers = {
@@ -117,7 +134,7 @@ function createThumbs(dataDir) {
       if (stat?.isFile() && stat.mtimeMs < cutoff) await fs.unlink(file).catch(()=>{});
     }
   }
-  return {get,folder,batch,clean};
+  return {get,folder,batch,clean,seed};
 }
 
 module.exports = {createThumbs};

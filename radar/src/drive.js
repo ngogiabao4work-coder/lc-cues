@@ -201,7 +201,7 @@ async function drivePhotoFile(root, dir, file) {
 }
 
 /* Đọc đúng thư mục đã nối để thấy cả ảnh vừa đồng bộ, kể cả trước lần quét kho tiếp theo. */
-async function postFolderPhotos(root, dir) {
+async function postFolderPhotos(root, dir, describe) {
   const result = { dir, photos: [], heic: 0 };
   if (!dir) return { ...result, state: 'unlinked' };
   const base = root && await fs.promises.realpath(root).catch(() => '');
@@ -210,7 +210,9 @@ async function postFolderPhotos(root, dir) {
     const folder = await realInside(base, path.resolve(base, ...dir.split('/')));
     const entries = await fs.promises.readdir(folder, { withFileTypes: true });
     const names = entries.filter(f => f.isFile()).map(f => f.name);
-    return { dir, ...photoNames(names), state: 'ready' };
+    const result = { dir, ...photoNames(names), state: 'ready' };
+    if (describe) result.details = await describe(folder,result.photos);
+    return result;
   } catch (error) {
     return { ...result, state: ['ENOENT', 'ENOTDIR'].includes(error.code) ? 'missing' : 'unreadable' };
   }

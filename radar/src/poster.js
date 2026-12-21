@@ -43,6 +43,7 @@ const { inPageComments, readComments } = require('./comments');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
+const {seed:seedThumbnail} = require('./drive-thumbs').createThumbs(DATA_DIR);
 const SHOT_DIR = path.join(DATA_DIR, 'post-shots');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1028,7 +1029,7 @@ class PostStore {
   dsLines(j, detail = false) {
     return (j.members || []).map(m => {
       const it = this.memberInfo(m);
-      return tongCaption.line(j.collage?.lineTemplate,m,{name:it.name,...tong.priceFields(it.price)},detail);
+      return tongCaption.line(j.collage?.lineTemplate,m,it,detail);
     }).join('\n');
   }
   fillDs(text, j) { return String(text).replace(/\{\s*ds\s+chi\s+tiết\s*\}/giu, () => this.dsLines(j, true)).replace(/\{\s*ds\s*\}/giu, () => this.dsLines(j, false)); }
@@ -1145,7 +1146,7 @@ class PostStore {
         stage = path.join(MEDIA_DIR, '.tong-' + token);
         const prefix = 'tong-' + token;
         const shots = await timedJob(this.db,'tong.build',()=>collageRenderer.makeCollage(files, {
-          frames,order,mode,size,outDir:stage,prefix,lossless:true,onProgress
+          frames,order,mode,size,outDir:stage,prefix,lossless:true,onProgress,seed:seedThumbnail
         }));
         // Chỉ nhận đúng các tệp của lượt này, kể cả khi bộ ghép trả về thiếu hoặc lặp khung.
         if (shots.length !== count) throw new Error('Ghép ảnh chưa đủ số khung');

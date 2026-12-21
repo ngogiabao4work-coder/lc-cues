@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+  const price = typeof module==='object' ? require('./price-labels') : window.priceLabels;
   const standard = '{số}. {tên}{ · {giá mx}}{ — {ghi chú}}';
   const presets = [
     ['Tên · giá — ghi chú',standard],
@@ -20,8 +21,8 @@
   }
 
   function line(template,member,item,detail=false) {
-    const exact = member.showPrice===false ? '' : item.exact;
-    const mx = member.showPrice===false ? '' : item.mx;
+    const exact = member.showPrice===false ? '' : price.exactLabel(item.price);
+    const mx = exact ? price.priceMx(item.price) : '';
     const fields = {'số':member.n,'tên':member.label||item.name,'ghi chú':member.note||'',
       'giá':exact,'giá mx':detail?exact:mx};
     // Chỉ thay ô trong mẫu. Giữ nguyên ngoặc spintax của giá và nội dung người bán.
