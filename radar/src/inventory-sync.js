@@ -169,6 +169,12 @@ class InventorySync {
         this.db.saveSettings({ notionSyncAt: Date.now(), notionSyncedKey: config.key, notionSyncedSource: result.sourceId,
           notionCustomerSource: result.customerSource || '', notionCustomerDb: result.customerDb || '', notionIncomplete: result.incomplete || 0 });
         this.notions = { error: '', nextAt: Date.now() + NOTION_INTERVAL, backoff: false, failures: 0 };
+        // v5.32.7: dòng thiếu Tên/Trạng Thái không chặn Radar nữa, chỉ báo một lần mỗi khi danh sách đổi
+        const gaps = JSON.stringify(result.incompleteRows || []);
+        if (result.incomplete && gaps !== this.lastIncomplete)
+          this.db.log('warn', `Kho Notion có ${result.incomplete} dòng thiếu Tên hoặc Trạng Thái. Radar vẫn chạy bình thường, chỉ bỏ qua các dòng này: ` +
+            (result.incompleteRows || []).map(r => `STT ${r.stt || '?'} (thiếu ${r.missing}) ${r.url}`).join(' · '));
+        this.lastIncomplete = result.incomplete ? gaps : '';
         const importRoot = this.drive.root();
         this.lastDriveImportScope = '';
         const scanned = await this.backgroundDrive();

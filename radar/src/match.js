@@ -145,7 +145,7 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
   let customerDb = '';
   try { if (relationSchema?.database_id) customerDb = notionId(relationSchema.database_id); } catch { }
   let relationReads = 0;
-  const out = []; let cursor, incomplete = 0;
+  const out = [], incompleteRows = []; let cursor, incomplete = 0;
   const cursors = new Set();
   do {
     const body = cursor ? { start_cursor: cursor, page_size: 100 } : { page_size: 100 };
@@ -157,7 +157,11 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
       if (p.archived || p.in_trash) continue;
       const name = (pv(p, 'Tên') || '').trim();
       const status = (pv(p, 'Trạng Thái') || '').trim();
-      if (!name || !status) incomplete++;
+      if (!name || !status) {
+        incomplete++;
+        const stt = p.properties?.STT?.unique_id?.number ?? pv(p, 'STT');
+        if (incompleteRows.length < 10) incompleteRows.push({ stt: stt ?? '', url: p.url || '', missing: !name ? 'Tên' : 'Trạng Thái' });
+      }
       const id = notionId(p.id), relation = p.properties?.['Khách Hàng.'];
       let customerIds = (relation?.relation || []).map(ref => notionId(ref.id));
       let customerPending = !customerSource || !Array.isArray(relation?.relation) || !!relation.has_more;
@@ -190,7 +194,7 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
     const overflow = new Set(out.filter(row => row.customerIds.length > 25 || row.customerPending).map(row => row.id));
     for (const id of relationCache.keys()) if (!overflow.has(id)) relationCache.delete(id);
   }
-  return { items: out, sourceId, incomplete, customerSource, customerDb };
+  return { items: out, sourceId, incomplete, incompleteRows, customerSource, customerDb };
 }
 
 async function changeNotionStock(token, itemId, expectedSource, from, to, canWrite, request, expectedSale) {

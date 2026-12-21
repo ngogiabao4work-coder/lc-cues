@@ -7,6 +7,11 @@
 - Khi xác nhận, kiểm tra giá từng món sau giảm. Radar chia theo tỷ lệ giá, làm tròn tới đồng và giữ cọc từng mã. Mỗi giá bán tối thiểu 1 đ. Phần giảm vượt mức có thể trừ vào hàng được trừ vào phí giao. CSKH nhận tổng giá hàng sau giảm. Giá thu ký gửi là tiền hoàn chủ.
 - Trong **QR và câu đổi trả trên hóa đơn**, tải ảnh có một mã rõ nét, đủ bốn góc. Radar cắt và quét lại mã trên máy. Hóa đơn che giá hoặc đã thu đủ tự ẩn QR. Mở lại đơn hàng nhà để xuất lại theo số tiền đã ghi.
 
+## v5.32.7 – Notion lỗi vẫn đăng bài
+
+- Mở lại app, Radar chỉ chờ lượt đồng bộ Kho Notion và Drive đầu tiên **tối đa 3 phút** rồi cho các phiên đăng chạy tiếp. Notion hoặc Drive lỗi thì không chờ: app đăng theo dữ liệu đồng bộ gần nhất.
+- Kho Notion có dòng thiếu Tên hoặc Trạng Thái không còn làm dừng việc đăng. Nhật ký ghi rõ STT và link từng dòng để em vào sửa.
+
 ## v5.32.6 – Gỡ LC Pocket
 
 - Gỡ LC Pocket (nút ở menu Bán hàng, server riêng và bản sao Showroom đi kèm). Hồ sơ, đơn và hoá đơn vẫn nằm trong Radar như cũ. Thư mục `data/pocket-standalone` cũ trên máy không bị xoá.
