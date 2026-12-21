@@ -753,6 +753,20 @@ class PostStore {
   }
   setGstate(acc, gid, state, hours, note = '') { this.x.prepare('INSERT OR REPLACE INTO pgstate (acc, gid, state, until, note, t) VALUES (?, ?, ?, ?, ?, ?)').run(acc, gid, state, Date.now() + hours * H, note, Date.now()); }
 
+  /* v5.32.4: nhóm không có ô đăng / không xem được: lần đầu nghỉ 24 giờ; lỗi lại liền (cùng kiểu) thì acc nghỉ nhóm 7 ngày.
+     Gọi TRƯỚC khi ghi plog của lượt này. Trả câu báo cho Long khi phải nghỉ 7 ngày. */
+  escalateGroup(acc, g, res) {
+    const broken = m => /^Không thấy ô "Bạn viết gì đi/.test(m || '') ? 'khong_o' : /^Không xem được nhóm/.test(m || '') ? 'unavailable' : '';
+    const kind = res.status === 'loi' && broken(res.msg);
+    if (!kind) return '';
+    let streak = 1;
+    for (const p of this.x.prepare('SELECT status, msg FROM plog WHERE acc = ? AND gid = ? ORDER BY t DESC, rowid DESC LIMIT 5').all(acc, g.gid)) {
+      if (p.status === 'loi' && broken(p.msg) === kind) streak++; else break;
+    }
+    if (streak < 2) { if (!res.group) res.group = { state: kind, hours: 24 }; return ''; }
+    res.group = { state: kind, hours: 7 * 24 };
+    return `⏸ Nhóm ${g.name || g.gid} lỗi "${kind === 'khong_o' ? 'không có ô đăng bài' : 'không xem được nhóm'}" ${streak} lần liên tiếp → acc nghỉ nhóm này 7 ngày. Em kiểm tra acc còn trong nhóm và nhóm còn cho đăng không.`;
+  }
   /* ---------- đếm việc ---------- */
   act(acc, kind) { this.statement('act', 'INSERT INTO pact (acc, kind, t) VALUES (?, ?, ?)').run(acc, kind, Date.now()); }
   countToday(acc, kind) {
@@ -991,6 +1005,10 @@ class PostStore {
     const ctx=this.priceContext(j), issue=PriceSync.convertText(text,ctx).unsure[0];
     if(!issue)return '';
     const msg=where+' còn giá gõ tay '+issue.text+' ('+issue.why+'). Vẫn gửi theo cài đặt.';
+    // v5.32.4: mỗi chỗ chỉ nhắc 1 lần / 12 giờ cho đỡ đầy nhật ký
+    const key=j.id+'|'+where+'|'+issue.text, seen=(this._priceWarned||=new Map());
+    if(Date.now()-(seen.get(key)||0)<12*H)return msg;
+    seen.set(key,Date.now());
     this.db.log('warn','Bài #'+j.id+' · '+msg);
     return msg;
   }
@@ -1259,6 +1277,25 @@ class PostStore {
     this.x.prepare('UPDATE pjob SET captions = ?, caption = ?, firstTexts = ?, upTexts = ?, updatedAt = ? WHERE id = ? AND archivedAt = 0')
       .run(JSON.stringify(caps), caps[j.acc] || Object.values(caps)[0] || '', JSON.stringify(first), JSON.stringify(up), Date.now(), j.id);
     return { changed: r.changed, unsure: r.unsure };
+  }
+  /* v5.32.4: tự đồng bộ giá trong caption / bình luận đầu / câu up: đổi giá gõ tay chắc chắn là giá món sang {giá}/{giá mx},
+     để lần sau đổi giá Kho thì bài tự theo. Bỏ qua món đang có phiên chạy dở để không làm phiên đó dừng. */
+  syncCaptionPrices(busyJobs = new Set()) {
+    const done = [];
+    for (const j of this.jobs()) {
+      if (j.kind === 'tong' || busyJobs.has(j.id) || !this.rawPrice(j)) continue;
+      const ctx = this.priceContext(j);
+      let n = 0;
+      const fix = t => { const r = PriceSync.autoSlot(t, ctx); n += r.changed; return r.text; };
+      const caps = Object.fromEntries(Object.entries(j.captions || {}).map(([a, c]) => [a, fix(c)]));
+      const first = (j.firstTexts || []).map(fix), up = (j.upTexts || []).map(fix);
+      if (!n) continue;
+      this.x.prepare('UPDATE pjob SET captions = ?, caption = ?, firstTexts = ?, upTexts = ?, updatedAt = ? WHERE id = ? AND archivedAt = 0')
+        .run(JSON.stringify(caps), caps[j.acc] || Object.values(caps)[0] || '', JSON.stringify(first), JSON.stringify(up), Date.now(), j.id);
+      this.db.log('info', `Đồng bộ giá: bài #${j.id} "${j.title}" đổi ${n} chỗ giá gõ tay sang ô giá, từ nay tự theo giá Kho`);
+      done.push({ id: j.id, changed: n });
+    }
+    return done;
   }
   stockIssue(j, allowUnlinked = false) {
     if (!j) return 'Cấu hình đăng đã bị xóa';
@@ -2033,6 +2070,7 @@ class AccountRunner {
       try { fs.mkdirSync(SHOT_DIR, { recursive: true }); const f = `${acc}-${g.gid}-${Date.now()}.png`; await this.page.screenshot({ path: path.join(SHOT_DIR, f) }); res.msg += ` · ảnh: ${f}`; } catch { }
       await closeComposer(this.page);
     }
+    if (!dry) { const warn = st.escalateGroup(acc, g, res); if (warn) this.log('alert', warn); }
     if (res.group) st.setGstate(acc, g.gid, res.group.state, res.group.hours, res.msg);
     st.log({ ...base, ...res, text, publicationId });
     return res;
@@ -3389,12 +3427,24 @@ class PostEngine {
     return out;
   }
 
+  /* món đang có phiên chạy / chờ chạy: không đổi caption giữa chừng */
+  busyJobIds() {
+    const ids = new Set(), x = this.store.x;
+    for (const r of x.prepare("SELECT jobId FROM prun WHERE status IN ('cho','dang')").all()) ids.add(r.jobId);
+    for (const p of x.prepare("SELECT tasks FROM pplan WHERE status = 'dang'").all()) { try { for (const t of JSON.parse(p.tasks || '[]')) ids.add(t.jobId); } catch { } }
+    for (const r of Object.values(this.runners)) { if (r.cur?.jobId) ids.add(r.cur.jobId); for (const q of r.queue || []) if (q.jobId) ids.add(q.jobId); }
+    return ids;
+  }
   async tick(now = new Date()) {
     if (this.draining) return; // Giữ các phiên đã nhận, không lấy thêm việc trước khi thoát.
     const st = this.store, s = st.settings(), x = st.x;
     if (Date.now() > (this._expireAt || 0)) {
       this._expireAt = Date.now() + 30 * 60e3;
       if (st.expireReviews() && s.on) this.markReplan();
+    }
+    if (Date.now() > (this._priceSyncAt || 0)) {   // v5.32.4: giá Kho đổi → caption tự theo (10 phút / lần)
+      this._priceSyncAt = Date.now() + 10 * 60e3;
+      try { st.syncCaptionPrices(this.busyJobIds()); } catch (e) { this.db.log('warn', 'Đồng bộ giá caption: ' + e.message); }
     }
     if (!s.on) return;
     const day = dayKey(now), m = now.getHours() * 60 + now.getMinutes();
