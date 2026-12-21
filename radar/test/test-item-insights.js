@@ -161,7 +161,7 @@ test('Kho liên kết hàng nhà, ký gửi, bài và ảnh. Xác nhận chỉ d
   const list=()=>stock.overview(x,kg);
   const a=list().find(r=>r.key==='i:a');
   assert.equal(a.jobs[0].id,1);
-  assert.ok(a.cover.startsWith('/drive-photo?'));
+  assert.ok(a.cover.startsWith('/drive-thumb?'));
   assert.ok(a.alerts.includes('Trùng thư mục ảnh'));
   assert.ok(list().some(r=>r.kind==='kg' && r.photos===1 && r.jobs[0].id===4));
   assert.ok(!JSON.stringify(list()).includes('PRIVATE_OWNER'));

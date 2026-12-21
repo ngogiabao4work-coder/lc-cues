@@ -85,7 +85,7 @@
     if (!r.price) info.push('Thiếu giá bán');
     if (!j?.caps) info.push('Chưa có caption');
     if (r.today) info.push(r.today + ' lượt hôm nay');
-    const photo = r.photos.length ? `/drive-photo?dir=${encodeURIComponent(r.dir)}&f=${encodeURIComponent(r.photos[0])}` : '';
+    const photo = r.photos.length ? `/drive-thumb?w=160&dir=${encodeURIComponent(r.dir)}&f=${encodeURIComponent(r.photos[0])}` : '';
     const edit = j ? `<button type="button" class="btn" data-kg="compose" data-id="${r.id}" data-kged="${j.id}">Sửa bài</button>`
       : r.nPhotos ? btn('compose',r.id,'Tạo bài','pri') : '';
     const toggle = active(r) ? btn('active',r.id,'Tạm dừng')

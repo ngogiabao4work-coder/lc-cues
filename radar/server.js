@@ -45,7 +45,7 @@ const scanner = new ScannerPool(db);
 const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
 const { publicationReport, notionPostingDates, itemStats } = require('./src/post-report');
 const poster = new PostEngine(db, { recover: false });
-const { DriveLink, drivePhotoFile, postFolderPhotos } = require('./src/drive');
+const { DriveLink, drivePhotoFile } = require('./src/drive');
 const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
@@ -345,6 +345,7 @@ function jobCover(job) {
 
 const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND replied != 1 AND dismissedAt = 0 AND verified = 1`).get().n;
 
+const thumbs = require('./src/drive-thumbs').createThumbs(DATA_DIR);
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
@@ -382,7 +383,7 @@ const routes = {
     const photos = new Map(driveView.rows.map(r=>[r.id,r]));
     return web.prices.list().map(row => {
       const f = photos.get(row.id);
-      if (f?.photos?.[0]) row.cover = '/drive-photo?dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0])+'&v='+driveView.scannedAt;
+      if (f?.photos?.[0]) row.cover = '/drive-thumb?w=160&dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0])+'&v='+driveView.scannedAt;
       return row;
     });
   },
@@ -680,10 +681,12 @@ const routes = {
     st.setWatermark(id,j.wm);
     return { ok: true, id }; },
   'GET /api/post/drive-photos': (_, u) => {
+    const ids = u.searchParams.get('itemIds');
+    if (ids !== null) return thumbs.batch(drive.root(),ids,postPhotoDir);
     const itemId = u.searchParams.get('itemId') || '';
     const jobId = u.searchParams.get('jobId');
     const job = jobId ? poster.store.job(positiveId(jobId, 'Mã bài')) : null;
-    return postFolderPhotos(drive.root(), postPhotoDir(itemId, job));
+    return thumbs.folder(drive.root(), postPhotoDir(itemId, job));
   },
   'POST /api/post/images': b => {
     if (b.driveDir) {
@@ -1068,6 +1071,10 @@ server.on('request', async (req, res) => {
       if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !fs.existsSync(f)) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
       return send(res, 200, await fs.promises.readFile(f), { '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif' }[path.extname(f).toLowerCase()] || 'image/jpeg');
     }
+    if (u.pathname === '/drive-thumb' && req.method === 'GET') {
+      const result = await thumbs.get(drive.root(),u.searchParams,req.headers['if-none-match']);
+      return send(res,result.status,result.body || '', 'image/jpeg',result.headers);
+    }
     if (u.pathname === '/drive-photo') {   // v3.7: ảnh trong thư mục Drive (chỉ đọc, chỉ trong thư mục gốc)
       const f = await drivePhotoFile(drive.root(), u.searchParams.get('dir') || '', u.searchParams.get('f') || '');
       if (!f) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
@@ -1141,6 +1148,7 @@ function start() {
       if (remaining > 0 && meter.active()) { remaining -= 20; setTimeout(resolve,20); }
       else setImmediate(resolve);
     });
+    if (!shuttingDown) void thumbs.clean().catch(()=>{});
     if (!shuttingDown) void timing.timed('db.cleanup', () => db.cleanupAsync(false,pause))
       .catch(() => { if (!shuttingDown) db.log('warn', 'Chưa dọn xong kho.'); });
   });

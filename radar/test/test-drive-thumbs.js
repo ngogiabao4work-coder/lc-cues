@@ -1,0 +1,47 @@
+'use strict';
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises'), os = require('node:os'), path = require('node:path');
+const sharp = require('sharp');
+const {createThumbs} = require('../src/drive-thumbs');
+
+test('Ảnh xoay, cache theo tệp, ETag, gộp món, chặn đường dẫn ngoài Drive và dọn ảnh cũ',async t=>{
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'thumb-'));
+  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+  const root = path.join(dir,'drive'), file = path.join(root,'a','test.jpg');
+  await fs.mkdir(path.dirname(file),{recursive:true});
+  await sharp({create:{width:800,height:400,channels:3,background:'#888'}})
+    .withMetadata({orientation:6}).jpeg().toFile(file);
+  const thumbs = createThumbs(dir);
+  const {a,b} = await thumbs.batch(root,'a,b',id=>id);
+  assert.equal(b.state,'missing');
+  const photo = a.details[0];
+  assert.deepEqual([photo.w,photo.h,photo.size],[400,800,(await fs.stat(file)).size]);
+  const p = new URL(photo.thumb,'http://localhost').searchParams;
+  const [one,two] = await Promise.all([thumbs.get(root,p),thumbs.get(root,p)]);
+  assert.equal(one.status,200);
+  assert.deepEqual(one.body,two.body);
+  assert.equal(one.headers['Cache-Control'],'private, max-age=31536000, immutable');
+  assert.equal((await thumbs.get(root,p,one.headers.ETag)).status,304);
+  const meta = await sharp(one.body).metadata();
+  assert.deepEqual([meta.width,meta.height,meta.orientation],[80,160,undefined]);
+  const cache = path.join(dir,'thumbs'), names = await fs.readdir(cache);
+  assert.equal(names.length,1);
+  const later = new Date(Date.now()+5000);
+  await fs.utimes(file,later,later);
+  const fresh = await thumbs.get(root,p,one.headers.ETag);
+  assert.notEqual(fresh.headers.ETag,one.headers.ETag);
+  assert.equal(fresh.headers['Cache-Control'],'private, no-cache');
+  await fs.utimes(path.join(cache,names[0]),new Date(0),new Date(0));
+  await thumbs.clean();
+  assert.equal((await fs.readdir(cache)).length,1);
+  p.set('w',1000);
+  assert.equal((await thumbs.get(root,p)).status,400);
+  p.set('w',160);
+  await fs.copyFile(file,path.join(dir,'test.jpg'));
+  p.set('dir','..');
+  assert.equal((await thumbs.get(root,p)).status,404);
+  await fs.symlink(dir,path.join(root,'escape'),'junction');
+  p.set('dir','escape');
+  assert.equal((await thumbs.get(root,p)).status,404);
+});

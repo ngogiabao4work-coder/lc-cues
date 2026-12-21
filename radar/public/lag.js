@@ -1,6 +1,10 @@
 'use strict';
 (()=>{
   const rows=[];
+  window.tongTiming = (name,start) => {
+    if (rows.length>=180) rows.shift();
+    rows.push({name:'tong.'+name,tab:'post',at:Date.now(),ms:Math.round(performance.now()-start)});
+  };
   let pending=false, url, lastSignal=-Infinity;
   // Hai khung liên tiếp bao quanh lần trình duyệt có thể vẽ đầu tiên.
   function sample(e){

@@ -3481,9 +3481,10 @@ async function poOpenPhotoPicker() {
       return;
     }
     status.textContent = heic;
-    const fresh = '&v=' + Date.now();
+    const previews = new Map(folder.details?.map(photo => [photo.name,photo.thumb]));
+    const small = name => previews.get(name) || '/drive-thumb?' + new URLSearchParams({dir:folder.dir,f:name,w:160});
     list.innerHTML = folder.photos.map(name => '<label class="pe-photo-choice">' +
-      '<img alt="" loading="lazy" decoding="async" src="' + esc(poPhotoUrl(folder.dir, name) + fresh) + '">' +
+      '<img alt="" loading="lazy" decoding="async" src="' + esc(small(name)) + '">' +
       '<input type="checkbox" value="' + esc(name) + '"><span title="' + esc(name) + '">' + esc(name) + '</span></label>').join('');
     $('#pe_photo_add').hidden = list.hidden = false;
     poPhotoSelection();

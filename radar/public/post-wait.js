@@ -7,7 +7,7 @@
   let reloadRequested = false;
   const dm = t => t ? new Date(t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : '';
   const { formatPrice } = saleInput;
-  const photo = (dir, f) => `/drive-photo?dir=${encodeURIComponent(dir)}&f=${encodeURIComponent(f)}`;
+  const photo = (dir, f) => `/drive-thumb?w=160&dir=${encodeURIComponent(dir)}&f=${encodeURIComponent(f)}`;
   const ago = t => { if (!t) return 'chưa quét'; const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'vừa quét' : m < 60 ? `quét ${m} phút trước` : `quét lúc ${new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`; };
 
   async function pwLoad(source, quiet = false) {
