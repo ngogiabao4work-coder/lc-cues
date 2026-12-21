@@ -167,6 +167,62 @@ function convertText(text,value) {
   return out;
 }
 
+/* v5.32.4: tự đổi giá gõ tay sang ô giá để caption luôn theo giá Kho.
+   Chỉ đổi khi chắc: chưa có ô {giá} nào (có ô rồi thì các giá gõ tay còn lại là giá khác, vd "chuôi lẻ 5m"),
+   mọi giá gõ tay trong đoạn cùng chỉ một mức giá, và mức đó gần giá hiện tại (0,5×–2×). */
+function tokenRange(token) {
+  if (new RegExp('^(?:'+VAGUE_RE.source+')$','iu').test(token.trim())) return vagueRange(token);
+  const v = exactValue(token);
+  return v >= 1e5 ? [v, v + 1] : null;
+}
+function priceTokens(text) {
+  const out = [];
+  for (const re of [EXACT_RE, VAGUE_RE]) {
+    re.lastIndex = 0;
+    for (const m of text.matchAll(re)) {
+      const token = m[0].trim(), range = tokenRange(token);
+      if (range) out.push({ index: m.index, end: m.index + m[0].length, token, range, mx: re === VAGUE_RE });
+    }
+  }
+  return out.sort((a, b) => a.index - b.index).filter((t, i, a) => !i || t.index >= a[i - 1].end);
+}
+function autoSlot(text, value) {
+  const ctx = typeof value === 'object' && value ? value : { main: value };
+  const main = validPrice(ctx.main);
+  const source = nfc(text);
+  const none = { text: String(text || ''), changed: 0 };
+  if (!main || !source.trim() || hasPriceSlot(source) || (ctx.extra || []).length) return none;
+  const exact = convertText(source, ctx);
+  if (exact.changed) return { text: exact.text, changed: exact.changed };
+  const tokens = priceTokens(source);
+  if (!tokens.length) return none;
+  const lo = Math.max(...tokens.map(t => t.range[0])), hi = Math.min(...tokens.map(t => t.range[1]));
+  if (lo >= hi) return none;                                   // nhiều mức giá khác nhau → để Long tự xem
+  if (lo > main * 2 || hi <= main / 2) return none;            // quá xa giá hiện tại → có thể là giá món khác
+  let changed = 0;
+  // nhóm spintax chỉ toàn cách nói giá ("{3mx nhỏ|3mx bé|3.x triệu (x bé tí ti)}") → thay cả nhóm bằng một ô giá
+  let out = source.replace(/\{([^{}]*\|[^{}]*)\}/gu, (whole, inner) => {
+    const parts = inner.split('|');
+    const found = parts.map(part => priceTokens(part));
+    // mỗi lựa chọn bắt đầu bằng giá, phía sau chỉ là chữ nói thêm ngắn ("nhỏ", "(x mầm non)")
+    const pure = found.every((f, i) => {
+      if (f.length !== 1 || parts[i].trimStart().indexOf(f[0].token) !== 0) return false;
+      const tail = parts[i].trim().slice(f[0].token.length);
+      return tail.length <= 20 && !/[\d:]/u.test(tail) && !/gi[aá]/iu.test(tail);
+    });
+    if (!pure) return whole;
+    changed++;
+    return found.some(f => f[0].mx) ? '{giá mx}' : '{giá}';
+  });
+  const rest = priceTokens(out);
+  if (rest.length) {
+    let pos = 0, s = '';
+    for (const t of rest) { s += out.slice(pos, t.index) + (t.mx ? '{giá mx}' : '{giá}'); pos = t.end; changed++; }
+    out = s + out.slice(pos);
+  }
+  return changed ? { text: out, changed } : none;
+}
+
 /* bài đã đăng có ghi giá không (để chỉ cảnh báo bài thật sự mang giá) */
 function textHasPrice(text) {
   const s = nfc(text);
@@ -182,4 +238,4 @@ function postCarriesOldPrice(post, price, lastChangeAt) {
   return lastChangeAt > post.postedAt;   // bài đăng trước bản 5.1.0 chưa ghi giá lúc đăng
 }
 
-module.exports = { exactLabel, vagueRange, SLOT_RE, STALE_DAYS, hasPriceSlot, priceMx, extraPrices, fillPrices, fillPrice, convertText, exactValue, textHasPrice, postCarriesOldPrice, validPrice };
+module.exports = { autoSlot, exactLabel, vagueRange, SLOT_RE, STALE_DAYS, hasPriceSlot, priceMx, extraPrices, fillPrices, fillPrice, convertText, exactValue, textHasPrice, postCarriesOldPrice, validPrice };

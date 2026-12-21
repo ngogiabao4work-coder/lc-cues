@@ -7,6 +7,13 @@
 - Khi xác nhận, kiểm tra giá từng món sau giảm. Radar chia theo tỷ lệ giá, làm tròn tới đồng và giữ cọc từng mã. Mỗi giá bán tối thiểu 1 đ. Phần giảm vượt mức có thể trừ vào hàng được trừ vào phí giao. CSKH nhận tổng giá hàng sau giảm. Giá thu ký gửi là tiền hoàn chủ.
 - Trong **QR và câu đổi trả trên hóa đơn**, tải ảnh có một mã rõ nét, đủ bốn góc. Radar cắt và quét lại mã trên máy. Hóa đơn che giá hoặc đã thu đủ tự ẩn QR. Mở lại đơn hàng nhà để xuất lại theo số tiền đã ghi.
 
+## v5.32.4 – Caption tự theo giá Kho, nhóm hỏng tự nghỉ
+
+- Caption, bình luận đầu và câu up có giá gõ tay (vd "3mx nhỏ", "6xxk", "2m5") được app tự đổi sang ô `{giá}` / `{giá mx}` mỗi 10 phút. Từ đó đổi giá trong Kho Notion là bài tự đăng giá mới, không phải sửa caption. Nhật ký ghi "Đồng bộ giá: bài #…".
+- App chỉ đổi khi chắc chắn: đoạn đó chưa có ô giá, mọi giá gõ tay cùng một mức và gần giá hiện tại. Đoạn đã có `{giá}` mà còn ghi thêm giá khác (vd "chuôi lẻ 5m") thì giữ nguyên. Món đang có phiên chạy dở được đổi ở lượt sau.
+- Cảnh báo "còn giá gõ tay" chỉ nhắc 1 lần mỗi 12 giờ cho mỗi chỗ.
+- Nhóm báo "Không thấy ô Bạn viết gì đi…" hoặc "Không xem được nhóm": lần đầu acc nghỉ nhóm 24 giờ. Lỗi lại liền thì acc nghỉ nhóm đó 7 ngày và app báo để em kiểm tra.
+
 ## v5.32.3 – Tắt app là tắt ngay
 
 - Bấm **Tắt app** (hoặc đóng cửa sổ lệnh / Ctrl+C) thì Radar dừng mọi việc ngay: dừng phiên đăng đang chạy, bỏ hàng đợi, đóng trình duyệt Facebook rồi thoát. Không còn chờ hết phiên và không có nút huỷ.
