@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.2 – Không bỏ lượt vì ký gửi, tự mở lại Chrome
+
+- Tới lượt ký gửi mà chưa đủ 7 lượt hàng nhà trước đó (tỷ lệ 1/8), app đổi sang một món hàng nhà đang tới hạn ở đúng nhóm đó thay vì bỏ trống lượt. Không có món phù hợp thì mới bỏ như cũ. Nhật ký ghi rõ món nào được đổi.
+- Nếu cửa sổ Chrome đăng bài bị đóng hoặc bị treo giữa phiên, app tự lấy lại tab hoặc mở lại Chrome trước nhóm kế tiếp. Trước đây cả phiên báo lỗi "reading 'goto'".
+
 ## v5.32.1 – Giới hạn nhóm tính riêng từng tài khoản
 
 - **Số bài mỗi nhóm mỗi ngày** (mặc định 3) giờ tính riêng cho từng tài khoản. Nhóm đã có 3 bài của Gia Bảo vẫn nhận được bài của Bá Long. Khoảng nghỉ giữa hai bài của cùng một acc trong một nhóm vẫn giữ như cũ.

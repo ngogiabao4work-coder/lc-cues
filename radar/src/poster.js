@@ -1731,6 +1731,16 @@ class PostStore {
     const r = rates.get(gid); if (!r || r.sent < 3) return 0;
     return r.live === 0 ? -15 : Math.min(0, ((r.live + 1) / (r.sent + 2) - 0.6) * 12);   // 0/3+ → −15; tỷ lệ thấp → trừ dần
   }
+  /* v5.32.2: món hàng nhà của acc đang tới hạn ở nhóm gid (thay cho lượt ký gửi chưa tới suất 1/8). Ưu tiên cặp lâu chưa đăng nhất. */
+  ownSubstitute(acc, gid, taken = new Set(), s = this.settings(), now = Date.now()) {
+    let best = null;
+    for (const j of this.jobs()) {
+      if (j.kind === 'kygui' || j.timeMode !== 'auto' || this.stockIssue(j) || this.accFor(j, s) !== acc || taken.has(j.id + '|' + gid)) continue;
+      const g = this.dueGroups(j, acc, s, now, null, gid)[0];
+      if (g && (!best || (g.last || 0) < (best.g.last || 0))) best = { j, g };
+    }
+    return best;
+  }
   dueTasks(acc, s = this.settings(), now = Date.now(), sim = null) {
     const tasks = [], rates = this.liveRates(now);
     for (const j of this.jobs()) {
@@ -1795,6 +1805,11 @@ class AccountRunner {
   get st() { return this.eng.store; }
   log(level, msg) { this.eng.db.log(level, `[Đăng · ${this.acc.name}] ${msg}`); }
   async launch(show = false) {
+    // v5.32.2: Chrome còn mở nhưng tab đăng đã bị đóng / trình duyệt đã chết → lấy lại tab hoặc mở lại Chrome, không để page = null
+    if (this.ctx && (!this.page || this.page.isClosed())) {
+      try { this.page = this.ctx.pages().find(pg => !pg.isClosed()) || await this.ctx.newPage(); }
+      catch { try { await this.ctx.close(); } catch { } this.ctx = null; this.page = null; }
+    }
     if (this.ctx) { if (show) await this.placeWindow('hien'); return; }
     const { chromium } = require('playwright-core'); const s = this.st.settings(), mode = show ? 'hien' : s.winMode;
     const dir = process.env.LCR_POST_PROFILE ? process.env.LCR_POST_PROFILE + '-' + this.acc.id : path.join(DATA_DIR, 'profile-post-' + this.acc.id);
@@ -1968,6 +1983,7 @@ class AccountRunner {
         const stop = this.postingIssue(st.job(j.id), { dry, scheduled });
         if (stop) { res = { status: 'dung', msg: stop }; break; }
         try {
+          await this.launch();   // v5.32.2: Chrome bị đóng giữa phiên thì mở lại trước nhóm kế tiếp
           res = await postToGroup(this.page, g.url, text, imgs, { dry, gid: g.gid, presence: s.presence, beforeSubmit });
           break;
         } catch (e) {
@@ -2215,9 +2231,17 @@ class AccountRunner {
           this.eng.recovery?.point(this,snapshot(i));
         }
         else {
-          st.log({runId,jobId:tasks[i].j.id,acc,...tasks[i].g,status:'bo',msg:'Chưa đủ lượt hàng nhà cho tỷ lệ ký gửi 1/8'});
-          skipped++;
-          continue;
+          // v5.32.2: chưa tới suất ký gửi thì đăng món hàng nhà tới hạn vào đúng nhóm đó, không bỏ trống lượt
+          const own = st.ownSubstitute(acc, tasks[i].g.gid, new Set(tasks.slice(i + 1).map(t => t.j.id + '|' + t.g.gid)));
+          if (own) {
+            this.log('info', `Chưa tới suất ký gửi 1/8: đổi "${tasks[i].j.title}" sang "${own.j.title}" ở nhóm ${own.g.name || own.g.gid}`);
+            tasks[i] = own;
+            this.eng.recovery?.point(this,snapshot(i));
+          } else {
+            st.log({runId,jobId:tasks[i].j.id,acc,...tasks[i].g,status:'bo',msg:'Chưa đủ lượt hàng nhà cho tỷ lệ ký gửi 1/8'});
+            skipped++;
+            continue;
+          }
         }
       }
       const { j } = tasks[i];
@@ -2280,6 +2304,7 @@ class AccountRunner {
   }
 
   async openPublication(p) {
+    try { await this.launch(); } catch { return false; }
     const page = this.page;
     const link = publicationLink(p.link, p.gid);
     if (!link) return false;
