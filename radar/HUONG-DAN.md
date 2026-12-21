@@ -7,6 +7,11 @@
 - Khi xác nhận, kiểm tra giá từng món sau giảm. Radar chia theo tỷ lệ giá, làm tròn tới đồng và giữ cọc từng mã. Mỗi giá bán tối thiểu 1 đ. Phần giảm vượt mức có thể trừ vào hàng được trừ vào phí giao. CSKH nhận tổng giá hàng sau giảm. Giá thu ký gửi là tiền hoàn chủ.
 - Trong **QR và câu đổi trả trên hóa đơn**, tải ảnh có một mã rõ nét, đủ bốn góc. Radar cắt và quét lại mã trên máy. Hóa đơn che giá hoặc đã thu đủ tự ẩn QR. Mở lại đơn hàng nhà để xuất lại theo số tiền đã ghi.
 
+## v5.32.8 – Kiểm tra đúng món ngay trước khi đăng
+
+- Trước khi đăng một món, Radar hỏi Kho Notion trang của đúng món đó (1 lần mỗi 5 phút): món vừa chuyển "Đã bán" thì bỏ món đó, giá vừa đổi thì đăng giá mới. Nhật ký ghi "Kiểm tra trước khi đăng: …".
+- Bỏ hẳn bước chờ đồng bộ cả Kho khi mở lại app. Notion lỗi hoặc chậm quá 5 giây thì app dùng dữ liệu trên máy và đăng bình thường.
+
 ## v5.32.7 – Notion lỗi vẫn đăng bài
 
 - Mở lại app, Radar chỉ chờ lượt đồng bộ Kho Notion và Drive đầu tiên **tối đa 3 phút** rồi cho các phiên đăng chạy tiếp. Notion hoặc Drive lỗi thì không chờ: app đăng theo dữ liệu đồng bộ gần nhất.
