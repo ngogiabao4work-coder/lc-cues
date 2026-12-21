@@ -1,5 +1,8 @@
 # LC Radar – Hướng dẫn
 
+## v5.38.1 – Sửa lỗi quét "skip is not defined"
+- Bản 5.37.0 làm acc quét nhóm dừng ngay với lỗi "skip is not defined". Đã sửa, thêm test chạy thử cả vòng quét.
+
 ## v5.38.0 – Ảnh nét hơn trên Facebook, up không nghỉ oan, chẩn đoán trả lời khách
 - **Ảnh gửi Facebook xuất đúng 2048 px cạnh dài** (Facebook chỉ giữ tối đa 2048 px). Trước đây khung bài tổng 2048×2560, ảnh có logo và ảnh ký gửi chụp điện thoại (tới 5712 px, 5 MB) gửi nguyên cỡ → Facebook tự thu nhỏ + nén lại nên mờ. Giờ app tự thu về 2048 px, làm sắc nhẹ khi thu nhỏ mạnh, logo chèn trên ảnh đã thu nên không bị nhoè. Ảnh đã vừa (≤ 2048 px, JPEG nhẹ) thì giữ nguyên, không nén lần 2.
 - **Up không còn nghỉ oan**: chỉ tính "thất bại" khi đã bấm gửi mà không xác nhận được; chưa mở được ô bình luận thì không tính.

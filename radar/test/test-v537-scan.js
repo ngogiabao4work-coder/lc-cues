@@ -34,3 +34,16 @@ test('mở nhóm lỗi thì bỏ qua lượt, không đọc trang cũ, nhả nh�
   assert.equal(await sc.scanSource({ url: 'https://www.facebook.com/groups/g9', groupId: 'g9', name: 'Nhóm 9' }, sc.cfg()), '');
   assert.equal(evaluated, 0); assert.ok(!VISIT.has('g9'));
 });
+
+test('v5.38.1: vòng quét nhóm chạy được tới hết (trước đây lỗi "skip is not defined")', async () => {
+  db.saveSettings({ scanPreset: 'san' });
+  db.db.prepare(`INSERT OR IGNORE INTO groups(id, name, url, active, removed) VALUES ('g77', 'Nhóm 77', 'https://www.facebook.com/groups/g77', 1, '')`).run();
+  for (const mode of ['groups', 'home']) {
+    const sc = new Scanner(db, { id: 'a' + mode, mode });
+    let visited = 0;
+    sc.launch = async () => { }; sc.closeBrowser = async () => { };
+    sc.scanSource = async () => { visited++; sc.stopFlag = true; return ''; };
+    await sc.run();
+    assert.equal(visited, 1, mode);
+  }
+});

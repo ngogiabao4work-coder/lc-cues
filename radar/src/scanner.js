@@ -353,9 +353,9 @@ class Scanner {
     if (this.cfg().mode === 'home') return this.runHome();
     do {
       const s = this.cfg();
-      let sources;
+      let sources, skip = null;   // v5.38.1: khai báo ngoài khối chế độ nhóm (5.37.0 khai báo trong khối → lỗi "skip is not defined")
       if (s.mode === 'groups') {
-        const skip = skippedGroups(this.db, this.acc && this.acc.id);
+        skip = skippedGroups(this.db, this.acc && this.acc.id);
         let list = this.db.listGroups().filter(g => g.active && !g.removed && !skip.has(g.id));
         if (s.groupOrder === 'fixed') {
           // v5.11.0 Chấm điểm: phần nhóm cố định của acc này, nhóm lâu chưa vào nhất đi trước
