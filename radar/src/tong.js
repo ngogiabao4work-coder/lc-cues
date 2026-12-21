@@ -50,4 +50,16 @@ function previewMembers(members) {
   }));
 }
 
-module.exports={options,fields,priceFields,previewMembers};
+async function verifySources(root,files) {
+  const fs = require('node:fs/promises'), path = require('node:path');
+  const base = await fs.realpath(root);
+  for (const file of files) {
+    const real = await fs.realpath(file);
+    const rel = path.relative(base,real);
+    if (!rel || rel.startsWith('..'+path.sep) || rel==='..' || path.isAbsolute(rel) ||
+        !/\.(jpe?g|png|webp)$/i.test(real))
+      invalid('Ảnh phải thuộc thư mục Drive.');
+  }
+}
+
+module.exports={verifySources,options,fields,priceFields,previewMembers};

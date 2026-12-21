@@ -80,5 +80,13 @@ test('logo đúng cấu hình, ảnh gốc giữ nguyên, bài tổng dùng ản
   const result=await service.preview(draft);
   assert.match(result.text,/Ngọn mẫu · 2m4/);
   assert.equal(result.images.length,1);
+  const full=await service.realFrame({...draft,index:0,size:'vuong'});
+  assert.deepEqual([full.width,full.height],[2048,2048]);
+  assert.ok(full.url.startsWith('/media/0/fbprev/real-'));
+  assert.deepEqual(await service.realFrame({...draft,index:0,size:'vuong',caption:'khác'}),full);
+  const light=await service.preview({...draft,textOnly:true,
+    members:[{itemId:'test-member',label:'Mới',note:'Thử',photos:['Bo/no.jpg']}],caption:'{ds chi tiết}'});
+  assert.deepEqual(light.images,[]);
+  assert.equal(light.text,'1. Mới · 2m4 — Thử');
   await assert.rejects(service.preview({...draft,members:[{itemId:'test-member',photos:['../ngoai.jpg']}]}),e=>e.http===400);
 });

@@ -346,6 +346,7 @@ function jobCover(job) {
 const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND replied != 1 AND dismissedAt = 0 AND verified = 1`).get().n;
 
 const thumbs = require('./src/drive-thumbs').createThumbs(DATA_DIR);
+const tongTasks = require('./src/tong-tasks');
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
@@ -639,27 +640,14 @@ const routes = {
       }
     }
     const report={changed:0,details:[],unsure:[]};
-    const id=b.kind==='tong'?await st.saveTong(b,drive.root(),report):st.saveJob(b,report);
+    const id=b.kind==='tong'?await tongTasks.save(st,b,drive.root(),report):st.saveJob(b,report);
     poster.replan();
     const saved=st.job(id);
     return {ok:true,id,report,captions:saved.captions,extraPrices:saved.extraPrices,firstTexts:saved.firstTexts,upTexts:saved.upTexts};
   },
-  'POST /api/post/collage/preview': async b => {
-    const root = drive.root(); if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
-    if (!Array.isArray(b?.members) || b.members.length > 24 || b.members.some(m =>
-      !Array.isArray(m?.photos) || !m.photos.length || m.photos.length > 4)) {
-      throw Object.assign(Error('Chọn tối đa 24 món, mỗi món từ 1 đến 4 ảnh.'), {http:400});
-    }
-    const members = b.members.map((m,i)=>({n:i+1,photos:m.photos}));
-    const { files, order } = poster.store.collageFiles(members, root);
-    if (!files.length) throw Object.assign(new Error('Chưa chọn ảnh để ghép'), { http: 400 });
-    const collage=require('./src/collage');
-    const shots=await collage.makeCollage(files,{frames:b.frames,order,scale:.5});
-    return {ok:true,width:collage.WIDTH,height:collage.HEIGHT,frames:shots.map(f=>({
-      image:'data:image/jpeg;base64,'+f.buf.toString('base64'),
-      cells:f.cells.map(({n,x,y,w,h})=>({n,x,y,w,h}))
-    }))};
-  },
+  'POST /api/post/collage/preview': b=>fbPreview.realFrame(b),
+  'GET /api/post/collage/progress': (_,u)=>tongTasks.progress(u.searchParams.get('key')),
+  'GET /api/post/tong-note': (_,u)=>tongTasks.suggest(db,drive.root(),u.searchParams),
   'POST /api/post/job/rebuild': async b => {
     const id=positiveId(b && b.id,'Mã bài'), st=poster.store;
     if (b.sold) {

@@ -1073,7 +1073,7 @@ class PostStore {
     for (const m of members) for (const rel of m.photos || []) {
       const abs = path.resolve(root, ...String(rel).split('/'));
       if (!abs.startsWith(path.resolve(root) + path.sep)) throw Object.assign(new Error('Ảnh nằm ngoài thư mục Drive'), { http: 400 });
-      if (!fs.existsSync(abs)) throw Object.assign(new Error('Không thấy ảnh: ' + rel), { http: 400 });
+      if (!watermark.validName(path.basename(abs)) || !fs.existsSync(abs)) throw Object.assign(new Error('Không thấy ảnh: ' + rel), { http: 400 });
       files.push(abs); order.push(m.n);
     }
     return { files, order };
@@ -1138,6 +1138,7 @@ class PostStore {
     let stage, id, dir, createdDir;
     const moved = [], images = [], names = [];
     try {
+      await tong.verifySources(root,[...files,...extras]);
       if (!cached) {
         // Tên mới cho từng lượt ghép để lỗi giữa chừng không ghi đè ảnh bài đang dùng.
         const token = require('node:crypto').randomUUID();
@@ -1220,6 +1221,7 @@ class PostStore {
     const {files,order} = this.collageFiles(job.members, root);
     const signature = () => this.collageSig(files, frames) + ':' + order.join(',');
     if (signature() !== sig) return null;
+    await tong.verifySources(root,files);
     const output = await timedJob(this.db,'tong.build',()=>collageRenderer.makeCollage(files, {
       frames,order,size:job.collage.size,mode:job.collage.mode,outDir:tmp,lossless:true
     }));

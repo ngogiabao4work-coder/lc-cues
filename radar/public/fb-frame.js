@@ -47,7 +47,8 @@
   }
   function photos(box,images,c){
     const visible=images.slice(0,calib.maxVisible);
-    if(!visible.length)return;
+    box.style.aspectRatio='';
+    if(!visible.length){box.replaceChildren();return;}
     box.innerHTML=visible.map((url,i)=>'<button type="button" aria-label="Xem ảnh '+(i+1)+'"><img alt="" src="'+esc(url)+'">'+(i===calib.maxVisible-1&&overflow(images.length)?'<strong>+'+overflow(images.length)+'</strong>':'')+'</button>').join('');
     Array.from(box.children).forEach((btn,i)=>btn.onclick=()=>zoom(images,i));
     const imgs=Array.from(box.querySelectorAll('img'));
@@ -61,6 +62,7 @@
   const opt=(id,label,selected)=>'<option value="'+esc(id)+'"'+(String(id)===String(selected)?' selected':'')+'>'+esc(label)+'</option>';
   function init(el,source,initial={}){
     controls.get(el)?.destroy();
+    let localImages;
     let state={device:'desktop',dark:false,more:false,ups:false,seed:1,acc:'',gid:'',...initial},data,seq=0,timer,closed=false;
     el.classList.add('fb-host');
     const panel=document.createElement('div');
@@ -113,7 +115,7 @@
       cap.textContent=fresh.visible+fresh.hidden;
       const split=cut(r.text,c,moreLimit(cap,c));
       cap.innerHTML=htmlText(split.visible+(state.more?split.hidden:''))+(split.hidden?'<button type="button" data-fb="more">'+(state.more?' Thu gọn':'… Xem thêm')+'</button>':'');
-      photos(panel.querySelector('.fb-photos'),r.images,c);
+      photos(panel.querySelector('.fb-photos'),localImages??r.images,c);
       const hints=[...r.issues,...late(split.hidden,r.title)];
       panel.querySelector('.fb-issues').innerHTML=hints.map(h=>'<div class="'+(/giá gõ tay|chưa được điền/i.test(h)?'fb-error':'')+'">'+esc(h)+'</div>').join('')+
         (c.seeMoreLines===null&&c.seeMoreChars===null?'<small>Chưa đo mốc “Xem thêm” trên thiết bị này.</small>':'');
@@ -130,7 +132,11 @@
         };
       });
     }
-    const controller={refresh,edit(acc){if(acc)state.acc=acc;state.more=false;refresh(calib.debounce);},destroy(){closed=true;clearTimeout(timer);if(panel.parentElement?.tagName==='DIALOG')panel.parentElement.close();}};
+    const controller={refresh,setImages(urls){
+      localImages=urls;
+      const box=panel.querySelector('.fb-photos');
+      if (box && !closed) photos(box,urls,calib[state.device]);
+    },edit(acc){if(acc)state.acc=acc;state.more=false;refresh(calib.debounce);},destroy(){closed=true;clearTimeout(timer);if(panel.parentElement?.tagName==='DIALOG')panel.parentElement.close();}};
     controls.set(el,controller);refresh();return controller;
   }
   let editor;
