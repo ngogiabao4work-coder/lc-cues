@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.33.1 – Hiện số phiên bản, chặn tự mở lại sau khi tắt
+
+- Dưới nút **Tắt app** có dòng **Bản x.y.z**. Nếu máy chủ và giao diện khác bản, dòng này chuyển màu và nhắc tải lại trang.
+- Sau khi bấm Tắt app, trong 1 phút Radar không mở lại dù có chương trình nào tự gọi. Cần mở ngay thì chờ 1 phút (hoặc xoá `data/da-tat.json`).
+- Mỗi lần mở, nhật ký Vòng đời app ghi **Nguồn mở app** (chương trình nào đã mở Radar) để tìm thứ hay tự mở lại app.
+
 ## v5.33.0 – Hóa đơn có ảnh và chiết khấu
 
 - Vào **Quản trị web → Hóa đơn**. Mẫu A nền kem xanh và mẫu C nền đen vàng có ảnh từng món. Mẫu B tối giản đặt số tiền và QR ở đầu. Món thiếu ảnh vẫn hiện tên và mã nếu có.

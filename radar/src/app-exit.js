@@ -35,7 +35,7 @@ function recentExits(db) {
     : msg === 'Mở app' ? 'Mở app · bản cũ' : 'Tắt app · bản cũ không xác minh nguồn gửi'}));
 }
 
-function createAppExit({poster, db, shutdown, version, now = Date.now}) {
+function createAppExit({poster, db, shutdown, version, now = Date.now, markQuit = () => {}}) {
   let pending = null;
   const who = 'Radar ' + version + ' · PID ' + process.pid;
   function record(message) {
@@ -89,6 +89,7 @@ function createAppExit({poster, db, shutdown, version, now = Date.now}) {
       if (Array.isArray(runner.queue)) runner.queue.length = 0;
     }
     record('Tắt app ngay #' + id + ' · ' + source + ' · dừng ' + view.active + ' việc đang chạy, bỏ ' + view.queued + ' việc đang chờ');
+    try { markQuit(now()); } catch { }
     shutdown(0);
     return {ok:true, ...state()};
   }

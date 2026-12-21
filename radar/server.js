@@ -10,6 +10,18 @@ const { Viewer } = require('./src/viewer');
 const { startAIWorker, testProviders } = require('./src/ai');
 
 const PORT = Number(process.env.PORT || 5177);
+/* v5.32.9: em bấm Tắt app thì có thứ gì đó tự mở lại Radar sau ~10 giây. Trong 60 giây sau khi tắt, Radar không mở lại
+   (trừ khi khởi động lại để cập nhật). Muốn mở ngay thì xoá data/da-tat.json hoặc chờ 1 phút. */
+const QUIT_FLAG = path.join(DATA_DIR, 'da-tat.json');
+try {
+  const quitAt = JSON.parse(fs.readFileSync(QUIT_FLAG, 'utf8')).at, ago = Date.now() - quitAt;
+  if (ago >= 0 && ago < 60e3 && !process.env.LCR_NO_QUIT_GUARD) {
+    const msg = `Bỏ qua lần mở lại Radar ${Math.round(ago / 1000)} giây sau khi bấm Tắt app (cha PID ${process.ppid}). Chờ 1 phút rồi mở lại.`;
+    try { fs.appendFileSync(path.join(DATA_DIR, 'loi-khoi-dong.txt'), '[' + new Date().toISOString() + '] ' + msg + '\n'); } catch { }
+    console.log(msg);
+    process.exit(0);
+  }
+} catch { }
 const server = http.createServer();
 server.on('error', async e => {
   if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
@@ -242,7 +254,17 @@ const BOOT = Date.now(), APP_VERSION = require('./package.json').version;
 // v5.32.8: không chờ đồng bộ cả Kho khi mở lại; mỗi lượt đăng tự hỏi Notion đúng món đó (src/fresh-item.js)
 poster.freshItems = require('./src/fresh-item').createFreshCheck({ db });
 const { createAppExit, sourceOf, recentExits } = require('./src/app-exit');
-const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION });
+/* v5.32.9: ghi chương trình nào đã mở Radar (3 đời tiến trình cha) để tìm thứ tự mở lại app */
+function logLauncher() {
+  if (process.platform !== 'win32' || process.env.LCR_TEST) return;
+  const ps = `$p=${Number(process.ppid)}; foreach($i in 1..4){ $x=Get-CimInstance Win32_Process -Filter "ProcessId=$p"; if(!$x){break}; "$($x.Name) [$($x.ProcessId)]: $($x.CommandLine)"; $p=$x.ParentProcessId }`;
+  require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 10000, windowsHide: true }, (error, out) => {
+    if (error || !out) return;
+    try { exits.record('Nguồn mở app: ' + out.trim().split(/\r?\n/).map(l => l.slice(0, 160)).join(' ← ')); } catch { }
+  });
+}
+const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION,
+  markQuit: at => fs.writeFileSync(QUIT_FLAG, JSON.stringify({ at })) });
 const startWork = new Set(['/api/post/now', '/api/post/login', '/api/post/window',
   '/api/post/review/check', '/api/post/review/all']);
 function handleExit(body, url, headers) {
@@ -1113,8 +1135,9 @@ function start() {
   web.start();
   inventory.start();
   saleCheck.scan();
-  console.log(`\n  LC Radar đang chạy → mở http://localhost:${PORT}\n  (Dùng nút Tắt app trong Radar để chờ đăng xong)\n`);
+  console.log(`\n  LC Radar đang chạy → mở http://localhost:${PORT}\n  (Bấm Tắt app trong Radar để tắt hẳn)\n`);
   exits.record('Mở app');
+  logLauncher();
   // v1.8: dọn kho lúc mở app và 6 giờ/lần (bài trùng, bài ẩn cũ hơn cleanDays ngày)
   const clean = () => whenQuiet(meter.active, () => {
     let remaining = 4000;

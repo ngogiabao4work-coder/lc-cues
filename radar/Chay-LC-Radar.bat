@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title LC Radar - dung nut Tat app de cho dang xong
+title LC Radar - bam Tat app trong Radar de tat
 set "LCR_FAILURE=Khong mo duoc thu muc LC Radar"
 cd /d "%~dp0" || goto loi
 where /q node || set "PATH=%~dp0..\..;%PATH%"

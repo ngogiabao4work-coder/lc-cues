@@ -18,16 +18,18 @@ function setup(t) {
     sqlite.prepare('INSERT INTO logs VALUES(?,?,?)').run(clock,level,msg);
   }};
   const poster = {runners:{}}, results = [];
-  const exit = createAppExit({poster,db,version:'test',now:() => clock,shutdown:code => results.push(code)});
-  return {db,poster,results,exit,advance(ms) { clock += ms; exit.poll(); }};
+  const quits = [];
+  const exit = createAppExit({poster,db,version:'test',now:() => clock,shutdown:code => results.push(code),markQuit:at => quits.push(at)});
+  return {db,poster,results,exit,quits,advance(ms) { clock += ms; exit.poll(); }};
 }
 
 test('v5.32.3: tắt app thì dừng mọi máy đăng, bỏ hàng đợi và thoát ngay, không huỷ được', t => {
-  const {poster,exit,results,db} = setup(t);
+  const {poster,exit,results,db,quits} = setup(t);
   const a = {busy:true,queue:[{kind:'plan'},{kind:'run'}]}, b = {busy:true,queue:[]}, c = {cur:{runId:3},queue:[]};
   poster.runners = {a,b,c};
   const first = exit.request('quit','Tín hiệu SIGINT');
   assert.deepEqual(results,[0]);
+  assert.equal(quits.length,1);
   assert.equal(first.pending.closing,true);
   assert.equal(poster.draining,true);
   assert.ok([a,b,c].every(r => r.stopFlag === true));
@@ -119,4 +121,19 @@ test('không khởi tạo thêm phiên tự động khi đã nhận lệnh thoá
   });
   const {PostEngine} = require('../src/poster');
   await PostEngine.prototype.tick.call({draining:true,get store() { assert.fail('Không được đọc lịch'); }});
+});
+
+test('v5.32.9: trong 60 giây sau khi bấm Tắt app, Radar không tự mở lại', async t => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const {spawn} = require('node:child_process'), {once} = require('node:events');
+  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'lcr-quitguard-'));
+  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  fs.writeFileSync(path.join(dir,'da-tat.json'), JSON.stringify({at:Date.now()-5000}));
+  const child = spawn(process.execPath,['server.js'],{cwd:path.join(__dirname,'..'),windowsHide:true,stdio:'ignore',
+    env:{...process.env,LCR_TEST:'1',LCR_NO_OPEN:'1',LCR_DATA_DIR:dir,PORT:'0'}});
+  const timer = setTimeout(() => child.kill('SIGKILL'), 15000);
+  const [code] = await once(child,'exit');
+  clearTimeout(timer);
+  assert.equal(code,0);
+  assert.match(fs.readFileSync(path.join(dir,'loi-khoi-dong.txt'),'utf8'),/Bỏ qua lần mở lại Radar/);
 });
