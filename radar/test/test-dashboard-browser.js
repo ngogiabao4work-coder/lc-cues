@@ -9,6 +9,7 @@ const {chromium} = require('playwright-core');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(),'lc-dashboard-ui-'));
 process.env.LCR_DATA_DIR=dir;
 process.env.LCR_TEST='1';
+process.env.LCR_DB='';
 const {DB} = require('../src/db');
 const {PostStore} = require('../src/poster');
 const {SalesStore} = require('../src/sales');
@@ -21,10 +22,6 @@ test.before(async()=>{
   new SalesStore(db,{});
   new Consign({poster:{store}});
   seed(db);
-  db.db.exec(`INSERT INTO item_entry(ref,entered) VALUES ('i:k3',date('now','localtime','-31 days')),
-    ('i:k4',date('now','localtime','-30 days')),('i:2',date('now','localtime','-45 days'));
-    INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery) VALUES('o:1','store','','cod',0,'shipping');`);
-  db.db.exec("UPDATE ppost SET itemId='k11',text='Caption thử <b>mẫu</b>',groupName='Nhóm thử',gid='group',priceAt=1200000 WHERE id IN(2,3)");
   db.db.exec("UPDATE sales_order SET itemName='<img src=x onerror=alert(1)>' WHERE id=1");
   db.db.close();
   const socket=net.createServer();
@@ -58,18 +55,43 @@ async function open(t,width=1280) {
   page.setDefaultTimeout(6000);
   await page.route('**/*',r=>{
     const req=r.request(), url=new URL(req.url());
-    const preview=req.method()==='POST' && ['/api/post/groups','/api/post/fb-preview','/api/post/entry-date',
-      '/api/post/order-source','/api/post/web-day'].includes(url.pathname);
+    const preview=req.method()==='POST' && ['/api/post/groups','/api/post/fb-preview'].includes(url.pathname);
     return url.origin===base && (req.method()==='GET' || preview) ? r.continue() : r.abort();
   });
   await page.addInitScript(()=>localStorage.setItem('lcr_tab','post'));
   await page.goto(base);
-  await page.locator('#home.on .hm-totals').waitFor();
+  await page.locator('#home.on .hm-tasks').waitFor();
   return page;
 }
 const action=(p,a)=>p.locator('#home [data-home="'+a+'"]').first().click();
-test('Bản tin mở đúng COD và hàng tồn, lưu mục tiêu tháng qua lần mở sau',async t=>{
+async function showSales(p) {
+  await action(p,'layout');
+  await p.getByRole('checkbox',{name:'Doanh số'}).check();
+  await action(p,'save');
+  await p.locator('.hm-sales .hm-totals').waitFor();
+}
+
+test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng, doanh số chỉ hiện khi chọn',async t=>{
+  const p=await open(t);
+  assert.equal(new URL(p.url()).hash,'#home');
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài hôm nay']);
+  assert.equal(await p.isVisible('#hmPeriod'),false);
+  assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
+  assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
+  assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
+    [row.dataset.home,row.querySelector('b').textContent])),[['cust','3'],['review','1'],['prices','2']]);
+  assert.deepEqual(await p.locator('.hm-pulse b').allTextContents(),['32','29','2']);
+  assert.deepEqual(await p.locator('.hm-account progress').evaluateAll(nodes=>nodes.map(n=>[n.value,n.max])),
+    [[18,24],[10,20],[4,12]]);
+  assert.doesNotMatch(await p.innerText('#hmContent'),/PRIVATE|8\.700\.000/);
+  await showSales(p);
+  assert.equal(await p.isVisible('#hmPeriod'),true);
+  assert.match(await p.locator('.hm-totals').innerText(),/8\.700\.000/);
+});
+
+test('Doanh số lưu mục tiêu tháng qua lần mở sau trên màn hình hẹp',async t=>{
   const p=await open(t,390);
+  await showSales(p);
   await action(p,'goal');
   await p.fill('#hmGoal','-500');
   await p.press('#hmGoal','Enter');
@@ -93,27 +115,11 @@ test('Bản tin mở đúng COD và hàng tồn, lưu mục tiêu tháng qua l�
   await action(p,'goal');
   await action(p,'clearGoal');
   assert.equal(await p.locator('.hm-goal').count(),0);
-  await action(p,'pending');
-  await p.locator('#sale_finance[open] [data-index]').waitFor();
-  assert.equal(await p.locator('#sf_filter').inputValue(),'pending');
-  assert.equal(await p.isVisible('#sf_page'),false);
-  assert.match(await p.innerText('#sf_rows'),/Chờ COD 5\.300\.000 đ · Đã nhận cọc 100\.000/);
-  await p.route('**/api/sales/finance?*',r=>r.abort(),{times:1});
-  await p.selectOption('#sf_filter','received');
-  await p.locator('#sf_msg').getByText(/Bấm Làm mới/).waitFor();
-  assert.equal(await p.locator('#sf_rows article').count(),0);
-  await p.click('#sf_reload');
-  await p.locator('#sf_rows article').first().waitFor();
-  await p.keyboard.press('Escape');
-  await action(p,'older');
-  await p.locator('#stock.on [data-stock="i:k3"]').waitFor();
-  assert.equal(await p.locator('#stockRows article').count(),1);
-  assert.equal(await p.locator('#stockGroup').inputValue(),'own');
 });
 
-test('Trang mặc định, lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt cũ',async t=>{
+test('Lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt',async t=>{
   const p=await open(t);
-  assert.equal(new URL(p.url()).hash,'#home');
+  await showSales(p);
   assert.equal(await p.locator('.hm-bar i').count(),7);
   assert.ok(await p.locator('.hm-bar i').last().evaluate(el=>el.offsetHeight>0));
   await action(p,'orders');
@@ -132,9 +138,9 @@ test('Trang mặc định, lọc kỳ, đổi biểu đồ, chi tiết an toàn 
   await p.locator('#hmDates [name=to]').fill('2001-01-02');
   await p.locator('#hmDates button').click();
   await p.locator('.hm-empty').waitFor();
-  assert.match(await p.locator('.hm-posting').innerText(),/32 lượt gửi/);
+  assert.deepEqual(await p.locator('.hm-pulse b').allTextContents(),['32','29','2']);
   await p.keyboard.press('Alt+1');
-  await p.locator('#radar.on').waitFor();
+  await p.locator('#radar.on #r_body .empty').waitFor();
   await p.goBack();
   await p.locator('#home.on').waitFor();
 });
@@ -143,21 +149,41 @@ test('Bố cục lưu riêng, về mặc định, màn hình hẹp không tràn'
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await action(p,'layout');
   await action(p,'down');
-  await p.locator('input[data-row="1"]').uncheck();
+  await p.getByRole('checkbox',{name:'Cần xử lý'}).uncheck();
+  assert.equal(await p.locator('#hmDialog [data-home=save]').isEnabled(),true);
+  await p.getByRole('checkbox',{name:'Đăng bài hôm nay'}).uncheck();
+  assert.equal(await p.locator('#hmDialog [data-home=save]').isEnabled(),false);
+  await p.getByRole('checkbox',{name:'Đăng bài hôm nay'}).check();
+  await p.getByRole('checkbox',{name:'Doanh số'}).check();
   await action(p,'save');
   await p.reload();
-  await p.locator('.hm-grid').waitFor();
-  assert.equal(await p.locator('.hm-grid article h2').first().textContent(),'Cần xử lý');
-  assert.equal(await p.locator('.hm-sales').count(),0);
-  await action(p,'layout');
-  await action(p,'reset');
-  await action(p,'save');
   await p.locator('.hm-sales').waitFor();
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Đăng bài hôm nay','Doanh số']);
   await p.selectOption('#hmPeriod','days30');
   await p.locator('.hm-bar').nth(9).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
-test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, hóa đơn và khớp hàng',async t=>{
+test('Bố cục cũ loại thẻ Kho, giữ thứ tự và lựa chọn còn dùng, đặt lại về mặc định',async t=>{
+  const p=await open(t);
+  await p.evaluate(()=>localStorage.setItem('lc_home_layout_v1',JSON.stringify([
+    {id:'sales',visible:true},{id:'stock',visible:true},{id:'posting',visible:false},{id:'tasks',visible:true}
+  ])));
+  await p.reload();
+  await p.locator('.hm-sales').waitFor();
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Doanh số','Cần xử lý']);
+  await p.selectOption('#hmPeriod','custom');
+  await p.locator('#hmDates').waitFor();
+  await action(p,'layout');
+  assert.equal(await p.locator('#hmDialog .hm-sort').count(),3);
+  await action(p,'reset');
+  await action(p,'save');
+  await p.locator('.hm-posting').waitFor();
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài hôm nay']);
+  assert.equal(await p.isVisible('#hmPeriod'),false);
+  assert.equal(await p.isVisible('#hmDates'),false);
+});
+
+test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo, web và tin cần mua',async t=>{
   const p=await open(t);
   const back = async()=>{await p.locator('#nav [data-t=home]').click();await p.locator('#home.on').waitFor();};
   await action(p,'create');
@@ -166,87 +192,42 @@ test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, hóa đơ
   await action(p,'create');
   await p.locator('#pe_title').waitFor();
   assert.equal(await p.locator('#pe_title').inputValue(),'Bài nháp');
-  for(const dest of ['cal','prices','cust','kg','wait','review']) {
+  for(const dest of ['cal','prices','cust','wait','review','rep']) {
     await back();
     await action(p,dest);
-    await p.waitForFunction(v=>location.hash.startsWith('#post/'+v),dest==='review'?'rep':dest);
+    const tab=dest==='review'?'rep':dest;
+    await p.locator('#post.on .popane.on[data-p="'+tab+'"]').waitFor();
+    assert.equal(new URL(p.url()).hash,'#post/'+tab);
   }
   await back();
-  await action(p,'invoice');
-  await p.locator('#web.on [data-index="3"][aria-pressed="true"]').waitFor();
+  await action(p,'web');
+  await p.locator('#web.on').waitFor();
   await back();
   await action(p,'match');
-  await p.locator('#radar.on #r_int [data-i="MATCH"].on').waitFor();
+  await p.locator('#radar.on #r_int [data-i="MUA"].on').waitFor();
+  await p.locator('#r_body .empty').waitFor();
 });
+
+test('Trang cũ Hiệu quả mở lại Lịch đăng, không tải báo cáo đã bỏ',async t=>{
+  const p=await open(t);
+  let count=0;
+  p.on('request',req=>{if(new URL(req.url()).pathname==='/api/post/insights')count++;});
+  await p.goto(base+'/#post/insights');
+  await p.locator('#post.on #pc_root.on').waitFor();
+  assert.equal(new URL(p.url()).hash,'#post/cal');
+  assert.equal(count,0);
+});
+
 test('Lỗi đọc giữ kết quả cũ, thử lại được, rời trang không đọc nền',async t=>{
   const p=await open(t);
   let requests=0;
   await p.route('**/api/home?*',r=>++requests===1?r.fulfill({status:503,body:'{}'}):r.continue());
   await action(p,'reload');
   await p.locator('#hmError').waitFor();
-  assert.match(await p.locator('.hm-totals').innerText(),/8.700.000/);
+  assert.deepEqual(await p.locator('.hm-pulse b').allTextContents(),['32','29','2']);
   await p.locator('#hmError button').click();
   await p.locator('#hmError').waitFor({state:'hidden'});
   await p.locator('#nav [data-t=ctl]').click();
   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   assert.equal(requests,2);
-});
-
-test('Hiệu quả · giữ lọc và lưu ngày thật trên máy, màn hẹp không tràn',async t=>{
-  const p=await open(t,390);
-  await p.goto(base+'/#post/insights');
-  await p.locator('#ie_find').fill('co mau 10');
-  const row=p.locator('#ie_list button').first();
-  await row.click();
-  await p.locator('#ie_date').fill('2025-01-01');
-  await p.locator('#ie_form button').click();
-  await p.getByText('Đã lưu ngày nhập trên máy.').waitFor();
-  await p.locator('#ie_close').click();
-  assert.equal(await p.locator('#ie_find').inputValue(),'co mau 10');
-  assert.equal(await p.locator('#ie_list button').count(),1);
-  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  await row.click();
-  assert.equal(await p.locator('#ie_date').inputValue(),'2025-01-01');
-});
-
-test('từ Kho vào Hiệu quả, xem các bảng so sánh và lọc tại chỗ',async t=>{
-  const p=await open(t);
-  let n=0;
-  p.on('request',req=>{if(new URL(req.url()).pathname==='/api/post/insights')n++;});
-  await action(p,'insights');
-  await p.locator('#ie_list button').first().waitFor();
-  await p.fill('#ie_find','co mau 11');
-  await p.locator('#ie_list button').first().click();
-  const captions=p.locator('[data-section=captions]');
-  await captions.locator('summary').click();
-  assert.match(await captions.innerText(),/Caption thử <b>mẫu<\/b>/);
-  assert.equal(await p.locator('.ie-part').count(),5);
-  await p.locator('[data-section=covers] summary').click();
-  assert.match(await p.locator('[data-section=covers]').innerText(),/Chưa ghi nhận ảnh/);
-  await p.keyboard.press('Escape');
-  await p.locator('#ie_focus').selectOption('wait');
-  assert.equal(n,2);
-  assert.equal(await p.locator('#ie_list button').count(),1);
-});
-
-test('Nguồn đơn · xác nhận một đơn từ web, nhập lượt xem độc lập, giữ bộ lọc',async t=>{
-  const p=await open(t,390);
-  await p.goto(base+'/#post/insights');
-  await p.locator('#ie_find').fill('co mau 10');
-  await p.locator('#ie_outcomes').click();
-  await p.locator('#ie_sources summary').click();
-  await p.locator('[data-order="1"]').click();
-  await p.locator('#ie_orders select').selectOption('web');
-  await p.locator('#ie_orders form button').click();
-  await p.locator('#ie_content').getByText(/1 từ web/).waitFor();
-  await p.locator('#ie_web summary').click();
-  await p.locator('#ie_traffic [name=views]').fill('15');
-  await p.locator('#ie_traffic [name=contacts]').fill('3');
-  await p.locator('#ie_traffic button').click();
-  await p.locator('#ie_detail').getByText('15 · 1 ngày').waitFor();
-  await p.locator('#ie_detail').getByText('3 · 1 ngày').waitFor();
-  assert.equal(await p.locator('#ie_content img[src=x]').count(),0);
-  assert.ok(await p.locator('#ie_detail').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await p.locator('#ie_close').click();
-  assert.equal(await p.locator('#ie_find').inputValue(),'co mau 10');
 });

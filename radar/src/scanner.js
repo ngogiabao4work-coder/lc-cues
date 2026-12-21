@@ -378,7 +378,6 @@ class Scanner {
         this.status.sourceIdx = Math.max(1, i + 1); this.status.source = (src.check ? '🔎 Kiểm bài vừa đăng · ' : src.hot ? '🔥 ' : '') + src.name;
         const blocked = await this.scanSource(src, s);
         if (blocked) { this.status.alert = blocked; this.log('alert', 'DỪNG HẲN: ' + blocked); this.stopFlag = true; break; }
-        await this.commentPass().catch(e => this.log('warn', 'Đọc bình luận lỗi: ' + (e && e.message || e)));
         if (i < sources.length - 1 && !this.stopFlag) {
           const rest = rnd(s.restMinMinutes, s.restMaxMinutes) * 60 * (s.mode === 'groups' && inHours(new Date().getHours(), s.quietFrom, s.quietTo) ? Math.max(1, Number(s.quietRestX) || 1) : 1);   // v4.0: giờ vắng nghỉ lâu hơn
           this.status.phase = `Nghỉ ${Math.round(rest / 60 * 10) / 10} phút trước nhóm tiếp theo`;
@@ -408,8 +407,6 @@ class Scanner {
       const blocked = await this.scanSource(src, { ...s, maxMinutesPerSource: Math.max(0.5, Number(s.homeMinutes) || 2), maxPostsPerSource: 100000 });
       if (blocked) { this.status.alert = blocked; this.log('alert', 'DỪNG HẲN: ' + blocked); this.stopFlag = true; break; }
       if (this.stopFlag) break;
-      await this.commentPass().catch(e => this.log('warn', 'Đọc bình luận lỗi: ' + (e && e.message || e)));
-      if (this.stopFlag) break;
       this.status.phase = 'F5 tải lại trang…';
       await this.sleep(rnd(3, 6));
     }
@@ -428,29 +425,6 @@ class Scanner {
       else keep.push(x);
     }
     this.pending = keep;
-  }
-
-  /* v1.9: đọc bình luận các bài BÁN ở HCM đã lọc. Chạy GIỮA 2 lượt quét, chỉ tài khoản "commentAcc", có giới hạn số bài / giờ, nghỉ vài giây giữa 2 bài.
-     Trang đang quét sẽ được mở lại ở lượt sau nên không ảnh hưởng. Gặp trang đăng nhập / checkpoint thì dừng việc này ngay. */
-  async commentPass() {
-    const s = this.cfg();
-    if (!s.commentBg || this.stopFlag || !this.page || (this.acc && this.acc.id) !== s.commentAcc) return;
-    const budget = Number(s.commentPerHour || 20) - this.db.commentReads(3600e3);
-    const todo = budget > 0 ? this.db.commentQueue(Math.min(budget, Number(s.commentBatch || 4))) : [];
-    if (!todo.length) return;
-    const { readComments } = require('./comments');
-    let got = 0;
-    for (const p of todo) {
-      if (this.stopFlag) break;
-      this.status.phase = 'Đọc bình luận ' + (p.product || '') ;
-      await this.page.goto(p.link, { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => { });
-      await this.sleep(rnd(2, 4));
-      if (/facebook\.com\/(login\.php|login\/|login\?|checkpoint|two_step_verification)/.test(this.page.url())) { this.log('warn', 'Đọc bình luận: Facebook chuyển sang trang đăng nhập / xác minh → dừng việc đọc bình luận lượt này'); break; }
-      const list = await readComments(this.page);
-      got += this.db.saveComments(p.id, list).added;
-      await this.sleep(rnd(4, 9));
-    }
-    this.log('info', `Đọc bình luận: ${todo.length} bài, ${got} bình luận mới`);
   }
 
   /* Quét 1 nguồn. Trả về chuỗi cảnh báo nếu bị chặn, ngược lại '' */

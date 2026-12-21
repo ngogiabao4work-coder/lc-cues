@@ -3,11 +3,12 @@ const path = require('node:path');
 const fs = require('node:fs/promises');
 const { createHash, randomUUID } = require('node:crypto');
 const sharp = require('sharp');
+const {JPEG} = require('./collage');
 
 const DIR = path.resolve(process.env.LCR_DATA_DIR || path.join(__dirname,'..','data'), 'watermark');
 const POSITIONS = ['tl','tc','tr','ml','mc','mr','bl','bc','br'];
 const DEFAULTS = Object.freeze({on:false, logo:'lc51', customFile:'', color:'auto', pos:'br',
-  sizePct:18, marginPct:4, opacity:0.85, apply:'all', n:3, jitter:true});
+  sizePct:18, marginPct:4, opacity:0.95, crisp:true, apply:'all', n:3, jitter:true});
 const CUSTOM = /^custom-[a-f0-9]{8}\.png$/;
 const files = {light:'lc51-light.png',dark:'lc51-dark.png'};
 const invalid = message => Object.assign(Error(message),{http:400});
@@ -31,6 +32,7 @@ function normal(input, job=false) {
   }
   choice('pos',POSITIONS);
   choice('color',['auto','light','dark']);
+  choice('crisp',[true,false]);
   number('sizePct',6,40); number('opacity',0.3,1);
   if (job) {
     choice('mode',['inherit','off','custom']);
@@ -77,7 +79,7 @@ function resolve(globalCfg,job,imageName,index) {
   const color=value('color');
   if (g.logo==='custom' && !CUSTOM.test(g.customFile)) throw invalid('Tên logo không hợp lệ');
   return {pos:override||value('pos'),sizePct:value('sizePct'),marginPct:g.marginPct,
-    opacity:value('opacity'),color,logoFile:g.logo==='custom' ? g.customFile : files[color]||'lc51',
+    opacity:value('opacity'),crisp:value('crisp'),color,logoFile:g.logo==='custom' ? g.customFile : files[color]||'lc51',
     jitter:g.jitter,required:custom && w.required===true};
 }
 
@@ -107,13 +109,20 @@ async function writeOnce(file,buf) {
     await fs.rename(tmp,target);
   } finally { await fs.rm(tmp,{force:true}).catch(()=>{}); }
 }
+const tone = shade => shade==='light' ? [250,245,231] : [20,20,20];
 function ensureLogos() {
   if (!initializing) initializing=(async()=>{
-    for (const [color,source] of Object.entries({light:'../public/logo-lc.svg',dark:'web/template/assets/img/mark-51-dark.webp'})) {
-      const file=files[color];
-      if (await fs.stat(path.join(DIR,file)).then(s=>s.isFile()&&s.size>0,()=>false)) continue;
-      const buffer=await sharp(path.join(__dirname,source)).resize({width:520}).png().toBuffer();
-      await writeOnce(file,buffer);
+    // SVG cũ chứa một PNG rộng 260 px. Dùng bản LC lớn hơn cho cả hai màu.
+    const source=path.join(__dirname,'web/template/assets/img/mark-51-dark.webp');
+    const {data,info}=await sharp(source).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    for (const [color,file] of Object.entries(files)) {
+      const existing=await sharp(path.join(DIR,file)).metadata().catch(()=>null);
+      if (existing?.width===info.width && existing.height===info.height && existing.hasAlpha) continue;
+      const [r,g,b]=tone(color);
+      for (let i=0;i<data.length;i+=4) {
+        data[i]=r; data[i+1]=g; data[i+2]=b;
+      }
+      await writeOnce(file,await sharp(data,{raw:info}).png().toBuffer());
     }
   })().catch(err=>{initializing=null; throw err;});
   return initializing;
@@ -121,10 +130,29 @@ function ensureLogos() {
 async function pickColor(img,box) {
   // stats() đo đầu vào, nên tạo vùng cắt thật trước khi lấy độ sáng.
   const frame=Buffer.isBuffer(img)||typeof img==='string' ? sharp(img) : img.clone();
-  const {data,info}=await frame.extract(box).removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
+  const {data,info}=await frame.extract(box).resize({width:64,height:64,fit:'inside',withoutEnlargement:true})
+    .removeAlpha().toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
   const {channels}=await sharp(data,{raw:info}).stats();
   const light=(0.2126*channels[0].mean+0.7152*channels[1].mean+0.0722*channels[2].mean)/255;
   return light<0.55?'light':'dark';
+}
+
+// Chỉ tạo đường viền tương phản ngoài nét logo. Dùng mặt nạ alpha để giữ lỗ
+// trong chữ và màu ảnh, kể cả khi nền có cả vùng sáng lẫn vùng tối.
+async function outline(logo, shade, opacity, side) {
+  const {width,height}=logo.info;
+  const radius=clamp(Math.round(side/740),1,4);
+  const [r,g,b]=tone(shade==='light'?'dark':'light');
+  const alpha=await sharp(logo.data,{raw:logo.info}).extractChannel('alpha').raw().toBuffer();
+  // erode của libvips thu vùng đen trên mặt nạ, tức nới vùng trắng.
+  const border=await sharp(alpha,{raw:{width,height,channels:1}})
+    .erode(radius).toColourspace('b-w').raw().toBuffer();
+  const data=Buffer.alloc(width*height*4);
+  for (let i=0;i<border.length;i++) {
+    data[i*4]=r; data[i*4+1]=g; data[i*4+2]=b;
+    data[i*4+3]=Math.round(Math.max(0,border[i]-alpha[i])*.64*opacity);
+  }
+  return {input:data,raw:{width,height,channels:4}};
 }
 
 async function render(srcPath,outPath,opts,{maxSide}={}) {
@@ -136,47 +164,51 @@ async function render(srcPath,outPath,opts,{maxSide}={}) {
   const {data,info}=await img.flatten({background:'#fff'}).toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
   const base=sharp(data,{raw:info}), {width:W,height:H}=info;
   if (opts && !small) {
-    const {logoFile='lc51',color='auto',pos='br',marginPct=4,opacity=.85,sizePct=18,jitter=false}=opts;
+    const {logoFile='lc51',color='auto',pos='br',marginPct=4,opacity=DEFAULTS.opacity,
+      sizePct=18,jitter=false,crisp=DEFAULTS.crisp}=opts;
     const builtin=logoFile==='lc51'||Object.values(files).includes(logoFile);
     if (builtin) await ensureLogos();
-    const source=key=>builtin ? path.join(DIR,files[key]) : CUSTOM.test(logoFile) ? path.join(DIR,logoFile) : logoFile;
+    const source=builtin ? path.join(DIR,files.dark) : CUSTOM.test(logoFile) ? path.join(DIR,logoFile) : logoFile;
     const side=Math.min(W,H);
     const width=Math.max(1,Math.min(Math.floor(side*.45),Math.round(side*sizePct/100*(jitter ? .95+Math.random()*.10 : 1))));
-    const read=shade=>sharp(source(shade)).resize({width,height:Math.max(1,Math.floor(side*.45)),fit:'inside'})
+    const logo=await sharp(source).resize({width,height:Math.max(1,Math.floor(side*.45)),fit:'inside',kernel:'lanczos3'})
       .toColourspace('srgb').ensureAlpha().raw().toBuffer({resolveWithObject:true});
-    let shade=color==='auto'?'dark':color;
-    let logo=await read(shade);
-    const seed=jitter?Math.random():null;
-    const position=()=>place(W,H,logo.info.width,logo.info.height,pos,marginPct,seed);
-    if (color==='auto') {
-      shade=await pickColor(base,{...position(),width:logo.info.width,height:logo.info.height});
-      if (builtin && shade==='light') logo=await read(shade);
-    }
-    const custom=CUSTOM.test(logoFile), tone=shade==='light'?[245,239,220]:[20,20,20];
+    const position=place(W,H,logo.info.width,logo.info.height,pos,marginPct,jitter?Math.random():null);
+    const shade=color==='auto'
+      ? await pickColor(base,{...position,width:logo.info.width,height:logo.info.height}) : color;
+    const monochrome=builtin || CUSTOM.test(logoFile);
+    const [r,g,b]=tone(shade);
+    const layers=[];
+    if (crisp) layers.push({...await outline(logo,shade,opacity,side),...position});
     for (let i=0;i<logo.data.length;i+=4) {
-      if (custom) {logo.data[i]=tone[0]; logo.data[i+1]=tone[1]; logo.data[i+2]=tone[2];}
-      logo.data[i+3]=Math.round(logo.data[i+3]*opacity);
+      if (monochrome) {logo.data[i]=r; logo.data[i+1]=g; logo.data[i+2]=b;}
+      const alpha=logo.data[i+3];
+      const edge=crisp && builtin ? clamp((alpha-128)*1.35+128,0,255) : alpha;
+      logo.data[i+3]=Math.round(edge*opacity);
     }
-    base.composite([{input:logo.data,raw:logo.info,...position()}]);
+    layers.push({input:logo.data,raw:logo.info,...position});
+    base.composite(layers);
   }
-  const output=base.jpeg({quality:90,mozjpeg:true});
+  const output=base.jpeg(JPEG);
   if (!outPath) return output.toBuffer();
   await output.toFile(outPath);
   return outPath;
 }
-async function apply(paths,job,cfg,tmpDir,{names=job.images||[], warn=()=>{}}={}) {
+async function apply(paths,job,cfg,tmpDir,{names=job.images||[], warn=()=>{},frames}={}) {
   const result=[];
   for (const [i,file] of paths.entries()) {
-    const options=resolve(cfg,job,names[i]||path.basename(file),i);
-    if (!options) {result.push(file);continue;}
+    const name=names[i]||path.basename(file);
+    const options=resolve(cfg,job,name,i);
+    const exportFrame=frames?.has(name) && path.extname(file)==='.png';
+    if (!options && !exportFrame) {result.push(file);continue;}
     try {
       const info=await sharp(file,{limitInputPixels:64000000}).metadata();
       if (Math.min(info.width,info.height)<300) {result.push(file);continue;}
       await fs.mkdir(tmpDir,{recursive:true});
       result.push(await render(file,path.join(tmpDir,'wm-'+i+'-'+randomUUID()+'.jpg'),options));
     } catch {
-      const msg='Không chèn được logo vào ảnh '+(i+1)+' của bài #'+job.id;
-      if (options.required) throw Object.assign(Error(msg+' · đã dừng lượt'),{required:true});
+      const msg=(!options?'Không xuất được JPEG cho khung ':'Không chèn được logo vào ảnh ')+(i+1)+' của bài #'+job.id;
+      if (options?.required) throw Object.assign(Error(msg+' · đã dừng lượt'),{required:true});
       warn(msg+' · dùng ảnh chưa chèn logo');
       result.push(file);
     }

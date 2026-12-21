@@ -202,7 +202,7 @@ function inPageComments(publication = null) {
       continue;
     }
     if (target) a.setAttribute('data-lcr-comment', target);
-    out.push(publication ? { ...comment, id, target } : comment);
+    out.push(publication ? { ...comment, id, target, parentId: permalink?.replyId ? permalink.commentId || '' : '' } : comment);
   }
   return publication ? { comments: out, ownComments, confirmed: !!root, unread, diagnostics } : out;
 }

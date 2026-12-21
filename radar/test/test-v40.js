@@ -41,6 +41,7 @@ ok('Radar xếp "Ưu tiên" vẫn chạy', q && Array.isArray(q.rows));
 const H = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
 ok('Radar có nhãn 🔥 cho bài dưới 30 phút', H.includes('${hotTag(r)}') && H.includes('const hotTag'));
 ok('Radar có vạch "Cũ hơn 24 giờ"', H.includes('function rSep()') && H.includes('rSep();'));
-ok('tự cập nhật không xoá vạch Cũ', H.includes("$$('#r_body tr.empty').forEach(x => x.remove())") && !H.includes("tr:not([data-id])').forEach(x => x.remove())"));
+const render = H.slice(H.indexOf('function renderRadar('),H.indexOf('async function loadRadar('));
+ok('vẽ lại vạch Cũ sau khi cập nhật danh sách', render.includes('syncRows(') && render.indexOf('rSep();') > render.indexOf('syncRows('));
 let pass = 0; for (const [nm, v] of checks) { if (v) pass++; else console.log('  ✗', nm); }
 console.log(`${pass}/${checks.length} kiểm tra đạt`); process.exit(pass === checks.length ? 0 : 1);

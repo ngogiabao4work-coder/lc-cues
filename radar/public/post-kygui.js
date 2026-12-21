@@ -34,201 +34,246 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 
-// Dùng lại màn hình cho liên kết cũ #post/wait/kg và kết quả Khớp hàng.
+/* Ký gửi dùng chung màn Chờ lên bài. Chỉ lấy danh sách khi mở đúng nguồn. */
 (() => {
-  const panel=document.createElement('div');
-  panel.className='kg-panel';
-  const dlg=document.createElement('dialog');
-  dlg.className='kg-dialog';
+  const panel = $('#pw_kg');
+  panel.className = 'kg-panel';
+  const dlg = document.createElement('dialog');
+  dlg.className = 'kg-dialog';
+  dlg.setAttribute('aria-labelledby', 'kg_title');
   document.body.append(dlg);
-  const cash=n=>n==null?'—':Number(n).toLocaleString('vi-VN')+' đ';
-  const time=t=>t?new Date(t).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}):'—';
-  const sum=(rows,key)=>rows.reduce((n,r)=>n+(r[key]||0),0);
-  const profit=r=>r.state==='sold' && r.final && r.due ? r.final-r.due : null;
-  const pending=r=>r.state==='sold' && !r.paidAt;
-  let data,seq=0,mode='items',owner='',query='',status='',busy=false;
-  const alias=name=>data.owners.find(o=>o.name===name)?.alias || name;
-  const btn=(action,id,text,pri=false)=>`<button type="button" class="btn${pri?' pri':''}" data-kg="${action}" data-id="${esc(id)}">${text}</button>`;
-  const meta=r=>`<small>${esc(r.code)} · ${esc(alias(r.owner))}</small>`;
-  const summary=rows=>{
-    const sold=rows.filter(r=>r.state==='sold');
-    return {sold:sold.length,open:rows.filter(r=>r.state==='open').length,
-      debt:sum(sold.filter(pending),'due'),profit:sold.reduce((n,r)=>n+(profit(r)||0),0)};
-  };
+  const cash = n => n == null ? '—' : Number(n).toLocaleString('vi-VN') + ' đ';
+  const time = t => t ? new Date(t).toLocaleString('vi-VN', {
+    hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'
+  }) : '—';
+  const normalize = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/đ/g,'d').trim();
+  const btn = (action,id,text,style='') =>
+    `<button type="button" class="btn ${style}" data-kg="${action}" data-id="${esc(id)}">${text}</button>`;
+  let data, seq = 0, posted = false, query = '', busy = false;
+  const active = row => !!row.job?.active;
+  const openItems = () => data.rows.filter(r => r.state === 'open');
+
   function draw() {
-    const {rows,owners}=data;
-    const nav=[['items','Sản phẩm'],['owners','Người gửi'],['ledger','Đối soát']];
-    const filters=[['','Còn hàng'],['active','Đang đăng'],['wait','Chờ đăng'],['sold','Đã bán'],['returned','Đã trả chủ']];
-    panel.innerHTML=`<div class="kg-line"><h2>Ký gửi</h2>${btn('sync','','Đồng bộ Drive')}</div>
-      <div class="kg-line"><div class="chips">${nav.map(([id,title])=>`<button type="button" data-kg="tab" data-id="${id}" class="${mode===id?'on':''}" aria-pressed="${mode===id}">${title}</button>`).join('')}</div>
-      <small id="kg_per">Ký gửi hôm nay <b>${data.today}/${data.total}</b> lượt gửi · Mục tiêu 1/8</small></div>
-      ${data.err?`<p class="warnline">${esc(data.err)}</p>`:''}
-      ${mode==='owners'?'':`<div class="kg-filters">
+    const rows = openItems();
+    const count = rows.filter(active).length;
+    const status = (on, label, n) => `<button type="button" class="${posted===on?'on':''}"
+      data-kg="tab" data-id="${on?'posted':'wait'}" aria-pressed="${posted===on}">${label} <span class="n">${n}</span></button>`;
+    panel.innerHTML = `<div class="kg-line">
+      <div class="chips" role="group" aria-label="Trạng thái bài ký gửi">
+        ${status(false,'Chưa đăng',rows.length-count)}${status(true,'Đã đăng',count)}
+      </div>
+      <div class="kg-filters">
         <input type="search" aria-label="Tìm ký gửi" placeholder="Tìm tên hoặc mã KG" value="${esc(query)}">
-        <select aria-label="Người gửi"><option value="">Tất cả người gửi</option>${owners.map(o=>`<option value="${esc(o.name)}" ${owner===o.name?'selected':''}>${esc(o.alias||o.name)}</option>`).join('')}</select>
-        ${mode==='items'?`<select aria-label="Trạng thái">${filters.map(([v,t])=>`<option value="${v}" ${v===status?'selected':''}>${t}</option>`).join('')}</select>`:''}</div>`}
-      <div class="kg-content"></div>
-      <div class="kg-line kg-foot"><small>Quét Drive · ${time(data.at)}</small><small>${esc(data.backup.err||('Kiểm tra sao lưu riêng · '+time(data.backup.at)))}</small></div>`;
-    const input=panel.querySelector('input');
-    if(input) {
-      input.oninput=()=>{query=input.value;content();};
-      const [people,states]=panel.querySelectorAll('select');
-      people.onchange=()=>{owner=people.value;content();};
-      if(states)states.onchange=()=>{status=states.value;content();};
-    }
+        ${btn('sync','','Đồng bộ Drive')}
+      </div>
+    </div>
+    ${data.err ? `<p class="warnline" role="status">${esc(data.err)}</p>` : ''}
+    <div class="kg-content"></div>
+    <div class="kg-line kg-foot">
+      <small id="kg_per">Hôm nay có <b>${data.today}/${data.total}</b> lượt ký gửi · Mục tiêu 1/8</small>
+      <small>${esc(data.backup.err || ('Quét Drive lúc ' + time(data.at)))}</small>
+    </div>`;
+    const input = panel.querySelector('input');
+    input.oninput = () => { query = input.value; content(); };
     content();
   }
-  function content() {
-    const rows=data.rows.filter(r=>(!owner||r.owner===owner) && (r.code+' '+r.name+' '+alias(r.owner)).toLowerCase().includes(query.toLowerCase().trim()));
-    const box=panel.querySelector('.kg-content');
-    let html='';
-    if(mode==='items') {
-      const list=rows.filter(r=>status==='active'?r.state==='open'&&r.job?.active:status==='wait'?r.state==='open'&&!r.job?.active:r.state===(status||'open'));
-      html=list.map(r=>{
-        const j=r.job;
-        const badge=r.state==='returned'?'Đã trả chủ':r.state==='sold'?'Đã bán':j?.active?'Đang đăng':[!r.price&&'Thiếu giá bán',!j?.caps&&'Chưa có caption'].filter(Boolean).join(' · ')||'Đang tắt';
-        const src=r.photos.length?'/drive-photo?dir='+encodeURIComponent(r.dir)+'&f='+encodeURIComponent(r.photos[0]):'';
-        return `<article class="kg-product pw-card pw-item-card" data-match-stock="${j?'kg:'+j.id:''}">
-          ${src?`<img loading="lazy" alt="" src="${esc(src)}">`:'<span class="kg-nophoto">Chưa có ảnh</span>'}
-          <div class="kg-main"><b>${esc(r.name)}</b>${meta(r)}
-          <small>${r.missing?'Mất liên kết Drive':r.nPhotos+' ảnh'} · ${badge} · ${r.today} lượt hôm nay</small></div>
-          <div class="kg-money"><b>${cash(r.price||null)}</b><small>Hoàn về ${cash(r.due)}</small></div>
-          <div class="kg-buttons">${r.state==='open'?btn('edit',r.id,'Chi tiết')+
-            (j?`<button type="button" class="btn" data-kg="compose" data-id="${r.id}" data-kged="${j.id}">Sửa bài</button>`:
-            r.nPhotos?btn('compose',r.id,'Tạo bài',true):'')+
-            (j?.active?btn('active',r.id,'Tạm dừng'):j?.caps&&j.images&&r.price?btn('active',r.id,'Bật đăng',true):'')
-            :r.state==='sold'?btn('tab','ledger','Đối soát'):`<small>${time(r.closedAt)}</small>`}</div>
-        </article>`;
-      }).join('');
-    } else if(mode==='owners') {
-      html=data.owners.map(o=>{
-        const info=summary(data.rows.filter(r=>r.owner===o.name));
-        return `<div class="kg-line kg-row"><div class="kg-main"><b>${esc(o.alias||o.name)}</b><small>${esc(o.contact||o.name)} · ${info.open} còn hàng · ${info.sold} đã bán</small></div>
-          <div class="kg-money"><b>${cash(info.debt)}</b><small>Cần trả chủ</small></div>
-          <div class="kg-buttons">${btn('owner',o.name,'Thông tin')}${btn('view',o.name,'Xem hàng')}${btn('debt',o.name,'Đối soát')}</div></div>`;
-      }).join('');
-    } else {
-      const sold=rows.filter(r=>r.state==='sold').sort((a,b)=>Number(!!a.paidAt)-Number(!!b.paidAt)||b.closedAt-a.closedAt);
-      const info=summary(sold);
-      if(sold.length)html=`<div class="kg-line kg-totals"><div><small>Chưa thanh toán</small><b>${cash(info.debt)}</b></div><div><small>Đã trả chủ</small><b>${cash(sum(sold.filter(r=>r.paidAt),'due'))}</b></div><div><small>Lãi gộp</small><b>${cash(info.profit)}</b></div></div>`+
-        sold.map(r=>`<div class="kg-line kg-row"><div class="kg-main"><b>${esc(r.name)}</b>${meta(r)}<small>Bán ${time(r.closedAt)} · ${cash(r.final)} · Lãi ${cash(profit(r))}</small></div>
-        <div class="kg-money"><b>${cash(r.due)}</b><small>${r.paidAt?'Đã trả '+time(r.paidAt):'Cần trả chủ'}</small></div>
-        ${pending(r)&&r.due?btn('paid',r.id,'Ghi đã trả'):''}</div>`).join('');
-    }
-    box.innerHTML=html||`<p class="mut">${mode==='ledger'?'Chưa có giao dịch bán phù hợp.':!data.rows.length?'Đặt ảnh trong Ký Gửi / Người gửi / Tên món rồi chọn Đồng bộ Drive.':'Không có kết quả phù hợp.'}</p>`;
+
+  function card(r) {
+    const j = r.job;
+    const info = [r.code, r.missing ? 'Chưa tìm thấy thư mục' : r.nPhotos + ' ảnh'];
+    if (!r.price) info.push('Thiếu giá bán');
+    if (!j?.caps) info.push('Chưa có caption');
+    if (r.today) info.push(r.today + ' lượt hôm nay');
+    const photo = r.photos.length ? `/drive-photo?dir=${encodeURIComponent(r.dir)}&f=${encodeURIComponent(r.photos[0])}` : '';
+    const edit = j ? `<button type="button" class="btn" data-kg="compose" data-id="${r.id}" data-kged="${j.id}">Sửa bài</button>`
+      : r.nPhotos ? btn('compose',r.id,'Tạo bài','pri') : '';
+    const toggle = active(r) ? btn('active',r.id,'Tạm dừng')
+      : j?.caps && j.images && r.price ? btn('active',r.id,'Bật đăng','pri') : '';
+    return `<article class="kg-product pw-card pw-item-card" data-match-stock="${j ? 'kg:'+j.id : ''}">
+      ${photo ? `<img loading="lazy" alt="" src="${esc(photo)}">` : '<span class="kg-nophoto">Chưa có ảnh</span>'}
+      <div class="kg-main"><b>${esc(r.name)}</b><small>${esc(info.join(' · '))}</small></div>
+      <div class="kg-money">${cash(r.price||null)}</div>
+      <div class="kg-buttons">
+        ${btn('edit',r.id,'Chi tiết')}${edit}${toggle}
+        ${!active(r) && !r.missing ? btn('remove',r.id,'Bỏ món','danger') : ''}
+      </div>
+    </article>`;
   }
-  function detail(r,o) {
-    const input=(field,title,value='')=>`<label>${title}<input name="${field}" value="${esc(value??'')}" maxlength="160"></label>`;
-    dlg.innerHTML=`<form><div class="kg-line"><h3>${esc(o?o.name:r.code+' · '+alias(r.owner))}</h3>${btn('close','','Đóng')}</div>
-      ${o?input('alias','Tên hiển thị',o.alias)+input('contact','Liên hệ',o.contact):
-      input('name','Tên sản phẩm',r.name)+`<div class="kg-line">${input('price','Giá đăng bán',r.price||'')}${input('due','Hoàn về chủ',r.due||'')}</div>
-      <small id="kg_margin"></small>
-      ${!r.due && r.suggested?btn('suggest','','Dùng gợi ý hoàn về '+cash(r.suggested)):''}
-      <small>${esc(r.dir)} · Lần gửi gần nhất ${time(r.last)}</small>`}
-      <label>Ghi chú riêng<textarea name="note" rows="2" maxlength="1000">${esc((o||r).note)}</textarea></label>
-      <div class="kg-line">${o?'':btn('return',r.id,'Trả chủ')+btn('sell',r.id,'Đã bán')}<button type="submit" class="btn pri">Lưu</button></div>
-      <p role="alert"></p></form>`;
-    const form=dlg.querySelector('form');
-    if(r){
-      const margin=()=>{
-        const a=saleInput.priceVnd(form.elements.price.value),b=saleInput.priceVnd(form.elements.due.value);
-        $('#kg_margin').textContent=a&&b?'Lãi dự kiến '+cash(a-b):'Nhập tiền theo đồng hoặc viết 2tr5, 950k.';
-      };
-      form.oninput=margin; margin();
-      const suggest=dlg.querySelector('[data-kg=suggest]');
-      if(suggest)suggest.onclick=()=>{form.elements.due.value=r.suggested;margin();};
-      const closeItem=async action=>{
-        if(!form.reportValidity())return;
-        const values=Object.fromEntries(new FormData(form));
-        if(action==='sell'&&!saleInput.priceVnd(values.due))throw Error('Cần giá hoàn về trước khi bán.');
-        const final=action==='sell'?prompt('Giá bán thực tế (đồng)',values.price):null;
-        if(action==='sell'&&final===null)return;
-        if(action==='sell'&&!saleInput.priceVnd(final))throw Error('Giá bán thực tế không hợp lệ.');
-        if(!confirm(action==='sell'?'Ghi bán '+r.code+' với giá '+cash(saleInput.priceVnd(final))+' và ngừng đăng? Cần trả chủ '+cash(saleInput.priceVnd(values.due))+'.':'Trả '+r.code+' cho chủ và ngừng đăng? Ảnh và lịch sử vẫn giữ nguyên.'))return;
-        await change(r,action,{...values,final});
-      };
-      for(const action of ['sell','return'])dlg.querySelector('[data-kg='+action+']').onclick=()=>run(()=>closeItem(action));
-    }
-    dlg.querySelector('[data-kg=close]').onclick=()=>dlg.close();
-    form.onsubmit=e=>{e.preventDefault();run(()=>change(o||r,o?'owner':'edit',Object.fromEntries(new FormData(form))));};
+
+  function content() {
+    const q = normalize(query);
+    const rows = openItems().filter(r => posted===active(r) && normalize(r.code+' '+r.name).includes(q));
+    const empty = q ? 'Không có món khớp. Thử tên hoặc mã khác.'
+      : posted ? 'Chưa có món ký gửi nào đang bật đăng.' : 'Không có món ký gửi chờ đăng.';
+    panel.querySelector('.kg-content').innerHTML = rows.map(card).join('') ||
+      `<p class="po-empty" role="status">${empty}</p>`;
+  }
+
+  async function removeDialog(row) {
+    const p = await api('/api/consign/remove?id='+row.id, 'GET', null, true);
+    if (panel.hidden || tab!=='post' || poSub!=='wait') return;
+    if (p.id!==row.id || p.dir!==row.dir || p.name!==row.name) throw Error('Món đã thay đổi. Đồng bộ Drive rồi kiểm tra lại.');
+    dlg.innerHTML = `<form>
+      <h3 id="kg_title">Bỏ ${esc(p.code)} · ${esc(p.name)}?</h3>
+      <p>Radar sẽ cất bài và chuyển cả thư mục gồm <b>${p.count} tệp</b> vào Thùng rác qua Google Drive cho máy tính.</p>
+      <p class="kg-folder">${esc(p.dir)}</p>
+      <div class="kg-line">
+        <button type="button" class="btn" data-kg="close" autofocus>Hủy</button>
+        <button class="btn danger" type="submit">Chuyển vào Thùng rác</button>
+      </div>
+      <p role="alert"></p>
+    </form>`;
+    const form = dlg.querySelector('form');
+    const cancel = form.querySelector('[data-kg=close]');
+    cancel.onclick = () => dlg.close();
+    form.onsubmit = e => {
+      e.preventDefault();
+      run(async () => {
+        cancel.disabled = true;
+        try {
+          await api('/api/consign/remove','POST',{id:p.id,token:p.token,confirm:true},true);
+        } catch (err) {
+          // Phiếu chỉ dùng một lần. Xem lại đúng thư mục trước lần thử kế tiếp.
+          form.querySelector('[type=submit]').hidden = true;
+          throw err;
+        } finally { cancel.disabled = false; }
+        dlg.close();
+        flash('Đã cất '+p.code+'. Drive sẽ đồng bộ Thùng rác.');
+        await load();
+        await loadPost();
+      },e.submitter);
+    };
     dlg.showModal();
   }
-  async function change(row,action,extra={}) {
-    await api('/api/consign/change','POST',{action,id:row.id,owner:row.name,rev:row.rev,expected:row.price,updatedAt:row.job?.updatedAt,...extra},true);
-    dlg.close();
-    if(action==='sell') {mode='ledger';query='';}
-    flash('Đã lưu');
-    await load();
+
+  function detail(r) {
+    const input = (field,title,value) => `<label>${title}<input name="${field}" value="${esc(value)}" maxlength="160"></label>`;
+    dlg.innerHTML = `<form>
+      <div class="kg-line"><h3 id="kg_title">${esc(r.code)} · Chi tiết</h3>${btn('close','','Đóng')}</div>
+      ${input('name','Tên sản phẩm',r.name)}
+      <div class="kg-line">${input('price','Giá đăng bán',r.price||'')}${input('due','Hoàn về chủ',r.due||'')}</div>
+      <small id="kg_margin"></small>
+      ${!r.due && r.suggested ? btn('suggest','','Dùng gợi ý hoàn về '+cash(r.suggested)) : ''}
+      <label>Ghi chú riêng<textarea name="note" rows="2" maxlength="1000">${esc(r.note)}</textarea></label>
+      <small>${esc(r.dir)} · Lần đăng gần nhất ${time(r.last)}</small>
+      <div class="kg-line">${btn('return',r.id,'Trả chủ')}${btn('sell',r.id,'Đã bán')}<button type="submit" class="btn pri">Lưu</button></div>
+      <p role="alert"></p>
+    </form>`;
+    const form = dlg.querySelector('form');
+    const margin = () => {
+      const a = saleInput.priceVnd(form.elements.price.value), b = saleInput.priceVnd(form.elements.due.value);
+      $('#kg_margin').textContent = a && b ? 'Lãi dự kiến '+cash(a-b) : 'Nhập tiền theo đồng hoặc viết 2tr5, 950k.';
+    };
+    form.oninput = margin;
+    margin();
+    const suggest = dlg.querySelector('[data-kg=suggest]');
+    if (suggest) suggest.onclick = () => { form.elements.due.value=r.suggested; margin(); };
+    async function save(action) {
+      if (!form.reportValidity()) return;
+      const values = Object.fromEntries(new FormData(form));
+      if (action==='sell') {
+        if (!saleInput.priceVnd(values.due)) throw Error('Cần giá hoàn về trước khi bán.');
+        values.final = prompt('Giá bán thực tế (đồng)',values.price);
+        if (values.final===null) return;
+        if (!saleInput.priceVnd(values.final)) throw Error('Giá bán thực tế không hợp lệ.');
+        if (!confirm('Ghi bán '+r.code+' với giá '+cash(saleInput.priceVnd(values.final))+' và ngừng đăng? Cần trả chủ '+cash(saleInput.priceVnd(values.due))+'.')) return;
+      }
+      if (action==='return' && !confirm('Trả '+r.code+' cho chủ và ngừng đăng? Ảnh và lịch sử vẫn được giữ.')) return;
+      await api('/api/consign/change','POST',{action,id:r.id,rev:r.rev,expected:r.price,updatedAt:r.job?.updatedAt,...values},true);
+      dlg.close();
+      flash('Đã lưu '+r.code);
+      await load();
+    }
+    for (const action of ['sell','return']) {
+      const button = dlg.querySelector('[data-kg='+action+']');
+      button.onclick = () => run(()=>save(action),button);
+    }
+    dlg.querySelector('[data-kg=close]').onclick = () => dlg.close();
+    form.onsubmit = e => { e.preventDefault(); run(()=>save('edit'),e.submitter); };
+    dlg.showModal();
   }
-  async function run(fn) {
-    if(busy)return;
-    busy=true;
-    try {await fn();} catch(e) {
-      if(dlg.open)dlg.querySelector('[role=alert]').textContent=e.message;
+
+  async function run(fn, button) {
+    if (busy) return;
+    busy = true;
+    try {
+      if (button) await ButtonUI.run(button,fn);
+      else await fn();
+    } catch (e) {
+      if (dlg.open) dlg.querySelector('[role=alert]').textContent = e.message;
       else flash(e.message,5000,true);
-    } finally {busy=false;}
+    } finally { busy = false; }
   }
-  panel.onclick=e=>{
-    const b=e.target.closest('button[data-kg]');
-    if(!b)return;
-    const {kg,id}=b.dataset;
-    const row=data.rows.find(r=>r.id===+id);
-    run(async()=>{
-      if(kg==='tab'||kg==='view'||kg==='debt'){
-        mode=kg==='tab'?id:kg==='view'?'items':'ledger';
-        query=status='';owner=kg==='tab'?'':id; draw();
-      }else if(kg==='sync')await ButtonUI.run(b,()=>load(true));
-      else if(kg==='edit')detail(row);
-      else if(kg==='owner')detail(null,data.owners.find(o=>o.name===id));
-      else if(kg==='compose'){
+  dlg.oncancel = e => { if (busy) e.preventDefault(); };
+  panel.onclick = e => {
+    const b = e.target.closest('button[data-kg]');
+    if (!b) return;
+    const {kg,id} = b.dataset;
+    run(async () => {
+      if (kg==='sync') return load(true);
+      if (kg==='tab') {
+        posted = id==='posted';
+        draw();
+        panel.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+        return;
+      }
+      const row = data.rows.find(r=>r.id===Number(id));
+      if (kg==='edit') detail(row);
+      if (kg==='remove') await removeDialog(row);
+      if (kg==='compose') {
         if (!row.job && poEd) {
           if (!poLeaveDraft()) return;
           poEdClose();
         }
-        const job=row.job||await ButtonUI.run(b,()=>api('/api/consign/create','POST',{id:row.id},true));
-        await loadPost(); poEdit(job.id);
-      }else if(kg==='active'){
+        const job = row.job || await api('/api/consign/create','POST',{id:row.id},true);
+        await loadPost();
+        poEdit(job.id);
+      }
+      if (kg==='active') {
         await api('/api/post/job/active','POST',{id:row.job.id,on:!row.job.active},true);
         await load();
-      }else if(kg==='paid'&&confirm('Xác nhận em đã trả '+cash(row.due)+' cho '+alias(row.owner)+' · '+row.code+'? Chỉ ghi sổ, không chuyển tiền.')){
-        await change(row,'paid');
+        flash(row.job.active ? 'Đã chuyển sang Chưa đăng' : 'Đã chuyển sang Đã đăng');
       }
-    });
+    },b);
   };
-  async function load(sync=false) {
-    const token=++seq;
-    const box=poSub==='wait'?$('#pw_kg'):$('#kg_home');
-    if(panel.parentElement!==box){box.append(panel);panel.innerHTML='<p class="mut">Đang đọc ký gửi…</p>';}
+
+  async function load(sync=false,quiet=false) {
+    if (quiet && (busy || dlg.open || panel.contains(document.activeElement))) return;
+    const token = ++seq;
+    if (!data) panel.innerHTML = '<p class="mut" role="status">Đang đọc ký gửi…</p>';
     try {
-      const result=await api(sync?'/api/consign/sync':'/api/consign',sync?'POST':'GET',sync?{}:null,true);
-      if(token!==seq)return;
-      data=result;
-      navBadge($('#pw_kgN'),data.rows.filter(r=>r.state==='open').length,'món ký gửi');
-      draw();
-      window.pwRevealMatch(true);
-    }catch(e){if(token===seq)panel.innerHTML='<p class="mut">Không tải được. Bấm lại Ký gửi để thử lại. '+esc(e.message)+'</p>';}
+      const result = await api(sync?'/api/consign/sync':'/api/consign', sync?'POST':'GET',sync?{}:null,true);
+      if (token!==seq || panel.hidden) return;
+      if (quiet && (busy || dlg.open || panel.contains(document.activeElement))) return;
+      data = result;
+      navBadge($('#pw_kgN'),openItems().length,'món ký gửi');
+      let revealed = false;
+      window.pwRevealMatch(true,id=>{
+        posted = openItems().some(r=>r.job && 'kg:'+r.job.id===id && active(r));
+        query = '';
+        draw();
+        revealed = true;
+      });
+      if (!revealed) draw();
+    } catch (e) {
+      if (token!==seq || quiet) return;
+      panel.innerHTML = '<p class="mut" role="alert">Không tải được. Bấm lại Ký gửi để thử lại. '+esc(e.message)+'</p>';
+    }
   }
-  window.kgOpen=()=>load();
-  window.kgLedger=selectedOwner=>{
-    mode='ledger';
-    owner=selectedOwner;
-    query=status='';
-    show('post','kg');
-  };
-  window.pwSelectSide=side=>{
-    for(const b of $$('#pw_side button')) {
+  window.kgLedger = () => show('post','wait','kg');
+  window.pwSelectSide = side => {
+    for (const b of $$('#pw_side button')) {
       b.classList.toggle('on',b.dataset.s===side);
       b.setAttribute('aria-pressed',String(b.dataset.s===side));
     }
     $('#pw_root').classList.toggle('pw-kgmode',side==='kg');
-    $('#pw_kg').hidden=side!=='kg';
-    if(side==='kg'){mode='items';owner=query=status='';}
+    panel.hidden = side!=='kg';
   };
-  for(const b of $$('#pw_side button'))b.onclick=()=>show('post','wait',b.dataset.s);
-  window.pwKgReload=()=>!$('#pw_kg').hidden && load();
-  const orig=window.pwLoad;
-  window.pwLoad=(source,quiet)=>{
-    if(!$('#pw_kg').hidden)load();
-    return orig(source,quiet);
+  for (const b of $$('#pw_side button')) b.onclick = () => show('post','wait',b.dataset.s);
+  const own = window.pwLoad;
+  window.pwLoad = (source,quiet) => {
+    if (panel.hidden || source) return own(source,quiet);
+    return load(false,quiet);
   };
 })();

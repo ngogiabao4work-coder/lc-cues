@@ -34,7 +34,7 @@ export async function desk(route,valid){
   const tabs={pocket:'Hộp thư',kho:'Kho cơ',hoso:'Hồ sơ'};
   if(state.context.web)tabs.web='Web';
   main.innerHTML=`<section class="desk">
-    <div class="line apart headline"><h1>${state.context.book?'Sổ Pocket':'LC Pocket'}</h1>
+    <div class="line apart headline"><h1>LC Pocket</h1>
     <div class="line"><a class="btn" href="#nhanh">${icon('edit')} Ghi nhanh</a>
       <a class="btn primary" href="#lap">${icon('plus')} Lập hóa đơn</a></div></div>
     ${state.context.local&&state.context.wifi?'<div class="grid"><button id="connect" class="btn">Kết nối iPhone của Long</button><button id="guest" class="btn">QR cho khách thử gửi cơ</button></div>':''}

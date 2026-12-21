@@ -39,7 +39,7 @@ function startRadar() {
   process.once('message', () => process.emit('SIGTERM'));
 }
 
-test('Bán hàng → LC Pocket mở tab riêng, đăng nhập một lần, vào Kho cơ và Web', async t => {
+test('LC Pocket chỉ có một lối vào, đăng nhập một lần vào sổ hồ sơ trên máy', async t => {
   const listener = createServer().listen(0, '127.0.0.1');
   await once(listener, 'listening');
   const port = listener.address().port;
@@ -80,6 +80,7 @@ test('Bán hàng → LC Pocket mở tab riêng, đăng nhập một lần, vào 
   const radar = await context.newPage();
   await radar.goto(base);
   const menu = radar.locator('#nav').getByRole('button', {name:'LC Pocket', exact:true});
+  assert.equal(await radar.locator('#nav button').filter({hasText:/Pocket/}).count(), 1);
   const [pocket, response] = await Promise.all([
     context.waitForEvent('page'),
     radar.waitForResponse(r => r.url() === base + '/api/pocket/open' && r.request().method() === 'POST'),
@@ -99,25 +100,16 @@ test('Bán hàng → LC Pocket mở tab riêng, đăng nhập một lần, vào 
     headers:{origin}, data:{key:entry.split('#login/')[1]}
   });
   assert.equal(replay.status(), 401);
+  await pocket.getByRole('heading',{name:'LC Pocket',exact:true}).waitFor();
   await pocket.locator('.tabs a[href="#kho"]').click();
-  await pocket.locator('#inventory-sync #sync-now').waitFor();
+  await pocket.locator('#backup-book').waitFor();
+  await pocket.locator('#reload-book').waitFor();
   assert.equal(pocket.url(), origin + '/#kho');
-  await pocket.locator('.tabs a[href="#web"]').click();
-  await pocket.locator('#web-filter').waitFor();
-  await pocket.locator('#web-count').getByText('Chưa có phiếu phù hợp.').waitFor();
-  assert.equal(pocket.url(), origin + '/#web');
+  await pocket.locator('.tabs a[href="#hoso"]').click();
+  await pocket.getByLabel('Số đơn Radar').fill('27');
+  await pocket.getByRole('button',{name:'Xem đơn'}).click();
+  await pocket.locator('#radar-order .error').waitFor();
+  assert.equal(pocket.url(), origin + '/#hoso');
   assert.equal(new URL(radar.url()).origin, base);
-  const [book] = await Promise.all([
-    context.waitForEvent('page'),
-    radar.locator('#openPocketBook').click()
-  ]);
-  await book.getByRole('heading',{name:'Sổ Pocket',exact:true}).waitFor();
-  await book.locator('.tabs a[href="#kho"]').click();
-  await book.locator('#backup-book').waitFor();
-  await book.locator('.tabs a[href="#hoso"]').click();
-  await book.getByLabel('Số đơn Radar').fill('27');
-  await book.getByRole('button',{name:'Xem đơn'}).click();
-  await book.locator('#radar-order .error').waitFor();
-  assert.notEqual(new URL(book.url()).origin,origin);
   assert.deepEqual(errors, []);
 });

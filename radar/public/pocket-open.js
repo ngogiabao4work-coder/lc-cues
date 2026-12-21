@@ -1,7 +1,6 @@
 'use strict';
 
 document.getElementById('openPocket').addEventListener('click', openPocketTab);
-document.getElementById('openPocketBook').addEventListener('click', openPocketTab);
 
 async function openPocketTab(event) {
   const button = event.currentTarget;
@@ -21,7 +20,7 @@ async function openPocketTab(event) {
   button.disabled = true;
   button.setAttribute('aria-busy', 'true');
   try {
-    const {entry} = await api('/api/pocket/open', 'POST', {book:button.id === 'openPocketBook'}, true);
+    const {entry} = await api('/api/pocket/open', 'POST', {book:true}, true);
     const match = typeof entry === 'string' && /^http:\/\/127\.0\.0\.1:([1-9]\d{0,4})\/#login\/[A-Za-z0-9_-]{32}$/.exec(entry);
     if (!match || Number(match[1]) > 65535) {
       throw new Error('Địa chỉ LC Pocket chưa hợp lệ. Hãy cập nhật Radar và thử lại.');

@@ -65,9 +65,10 @@ async function open(t,route,width=1280) {
   return p;
 }
 
-test('Mở từ ba nguồn ra cùng hồ sơ, đọc chi tiết đơn, văn bản an toàn',async t=>{
+test('Radar và Khách hỏi mở cùng hồ sơ, giữ lịch sử bình luận và đơn, văn bản an toàn',async t=>{
   const p=await open(t,'radar');
-  for(const [route,source] of [['radar','radar'],['cmt','comment'],['post/cust','publication']]) {
+  assert.equal(await p.locator('#nav [data-t=cmt]').count(),0);
+  for(const [route,source] of [['radar','radar'],['post/cust','publication']]) {
     await p.goto(base+'/#'+route);
     await p.click('[data-customer='+source+']');
     await p.locator('.cr-event').first().waitFor();

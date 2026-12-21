@@ -22,7 +22,7 @@ before(async () => {
   fs.mkdirSync(path.join(drive, 'Kho'), { recursive: true });
   fs.mkdirSync(path.join(drive, 'Đã Bán'));
   db.saveSettings({ postWaitDays: 5, postDeadGroups: 6, postAuto:false, driveRoot:drive, notionToken:'', aiKey:'' });
-  const ids = ['live','ten','caption','old','off','pending','empty','late','hidden','hidehold'];
+  const ids = ['live','ten','caption','old','off','pending','empty','late','hidden','hidehold','bundle','paused'];
   db.upsertItems(ids.map(id => ({ id, name: 'Món ' + id, status: 'Còn hàng' })), { replace:true });
   const add = db.db.prepare('INSERT INTO ppost (jobId,itemId,acc,gid,status,link,postedAt,publishedAt,confirmedAt) VALUES (?,?,?,?,?,?,?,?,?)');
   const now = Date.now();
@@ -43,6 +43,10 @@ before(async () => {
   submit('late',1,now-6*day,{publishedAt:recent});
   submit('hidden',1,recent);
   submit('pending',1,recent,{status:'cho_duyet',link:false});
+  for (const itemId of ['bundle','paused']) {
+    const id = st.saveJob({title:'Bài tổng thử',kind:'tong',active:itemId==='bundle'});
+    db.db.prepare('UPDATE pjob SET members=? WHERE id=?').run(JSON.stringify([{itemId},{itemId:'live'}]),id);
+  }
   db.saveSettings({ postWaitHide:['hidden','hidehold'] });
   db.db.close();
   const socket=net.createServer();
@@ -84,7 +88,13 @@ test('món có bài đang bật không nằm trong Cần lên bài, kể cả kh
   assert.equal(p.row('ten').groups,10);
   assert.equal(p.row('ten').posted,10);
   assert.equal(p.row('ten').buyers,0);
-  assert.ok(p.filters.caption.includes('caption'));
+  assert.equal(p.filters.caption,undefined);
+  assert.ok(p.filters.posted.includes('caption'));
+  assert.equal(p.filters.posted.length,8);
+  assert.ok(p.filters.posted.includes('bundle'));
+  assert.ok(p.row('bundle').inBundle);
+  assert.ok(p.filters.can.includes('paused'));
+  assert.deepEqual(Object.values(p.filters).flat().sort(),p.rows.map(r=>r.id).sort());
   assert.equal(p.filters.live,undefined);
   assert.equal(p.filters.an,undefined);
 });
@@ -107,9 +117,10 @@ test('tắt hết bài hoặc chưa có bài thì cần lên bài, kèm số lư
   assert.match(p.row('off').why,/tắt/);
 });
 
-test('Để sau bắt buộc có lý do hợp lệ; Đưa lại trả món về Cần lên bài', async () => {
+test('Ẩn một chạm, vẫn đọc lý do cũ và hiện lại trong Chưa đăng', async () => {
   const post=body=>fetch(base+'/api/post/waiting/later',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  assert.equal((await post({itemId:'empty'})).status,400);
+  assert.equal((await post({itemId:'empty'})).status,200);
+  assert.equal((await load()).row('empty').later.reason,'Ẩn');
   assert.equal((await post({itemId:'empty',reason:'tuỳ'})).status,400);
   assert.equal((await post({itemId:'empty',reason:'Giá thấp'})).status,200);
   let p=await load();

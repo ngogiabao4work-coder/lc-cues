@@ -50,6 +50,7 @@ test('giữ ảnh trong Drive và media, dùng cache 600px và loại ảnh cũ'
   const data='data:image/jpeg;base64,'+fs.readFileSync(outside).toString('base64');
   await service.avatar(acc,data);
   assert.match((await service.preview(input)).avatar,/fb-avatar/);
+  assert.equal((await service.preview({...input,includeAvatar:false})).avatar,'');
   assert.equal((await sharp(await service.avatar(acc)).metadata()).height,160);
 });
 test('bố cục 1–10 ảnh và mốc Xem thêm khi đã đo',()=>{

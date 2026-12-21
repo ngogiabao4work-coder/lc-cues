@@ -65,6 +65,7 @@ class Consign {
     schema(this.x);
     this.folders=new Map();
     this.backup={at:0}; this.creating=new Map();
+    this.removing=new Set();
   }
   tx(work) {
     this.x.exec('SAVEPOINT kg');
@@ -72,6 +73,7 @@ class Consign {
     catch(e){this.x.exec('ROLLBACK TO kg; RELEASE kg');throw e;}
   }
   sync() {
+    if(this.removing.size)return Promise.resolve();
     if(!this.scanning) this.scanning=this.refresh().finally(()=>{this.scanning=null;});
     return this.scanning;
   }
@@ -99,7 +101,7 @@ class Consign {
           let row=x.prepare('SELECT * FROM kg_item WHERE dir=?').get(f.dir);
           if(!row) {
             const prior=f.dir.slice(f.dir.indexOf('/')+1);
-            const matches=x.prepare("SELECT * FROM kg_item WHERE owner=? AND ((identity!='' AND identity=?) OR dir=?)")
+            const matches=x.prepare("SELECT * FROM kg_item WHERE state!='trashed' AND owner=? AND ((identity!='' AND identity=?) OR dir=?)")
               .all(f.owner,f.identity,prior).filter(r=>!current.has(r.dir));
             if(matches.length===1) {
               row=matches[0];
@@ -112,7 +114,7 @@ class Consign {
         }
       });
       this.folders=new Map(items.map(f=>[f.dir,f]));
-      this.error=partners.length?'':'Chưa tìm thấy thư mục Ký Gửi hoặc người gửi. Kiểm tra Drive rồi đồng bộ lại.';
+      this.error=partners.length?'':'Chưa tìm thấy thư mục hàng ký gửi. Kiểm tra Drive rồi đồng bộ lại.';
       this.scanned=Date.now();
     } catch(e) {
       this.error='Chưa đọc được Drive. Đang giữ dữ liệu lần trước. Kiểm tra ổ đĩa rồi đồng bộ lại.';
@@ -123,7 +125,7 @@ class Consign {
   }
   view() {
     const stats=this.store.consignHistory();
-    const rows=this.all().map(i=>{
+    const rows=this.all().filter(i=>i.state!=='trashed').map(i=>{
       const f=this.folders.get(i.dir), job=i.job && !i.archivedAt ? {id:i.job,active:!!i.active,price:i.price,updatedAt:i.updatedAt,title:i.title,caps:Object.keys(JSON.parse(i.captions||'{}')).length,images:JSON.parse(i.images||'[]').length}:null;
       return {id:i.id,code:consignCode(i.id),owner:i.owner,dir:i.dir,name:i.title||i.name,job,
         price:job?i.price:i.asking,due:i.due,suggested:f?.suggested,rev:i.rev,note:i.note,state:i.state,final:i.final,
@@ -136,6 +138,7 @@ class Consign {
   get(id) {
     const row=this.x.prepare('SELECT * FROM kg_item WHERE id=?').get(id);
     if(!row)fail('Không tìm thấy món.');
+    if(this.removing.has(row.id))fail('Đang chuyển món vào Thùng rác. Hãy tải lại sau.',409);
     return row;
   }
   change(b) {
@@ -188,7 +191,8 @@ class Consign {
   guard(jobId,action,b={}) {
     const row=this.x.prepare('SELECT * FROM kg_item WHERE job=?').get(jobId);
     if(!row)return;
-    if(row.state!=='open'||!['edit','active'].includes(action)) fail('Quản lý món này trong Đăng bài → Ký gửi để giữ đúng công nợ.');
+    if(this.removing.has(row.id))fail('Đang chuyển món vào Thùng rác. Hãy tải lại sau.',409);
+    if(row.state!=='open'||!['edit','active'].includes(action)) fail('Quản lý món ở Chờ lên bài → Ký gửi để giữ đúng công nợ.');
     const j=this.store.job(jobId);
     if(action==='edit'){
       if(b.kind!=='kygui'||b.itemId)fail('Không thể đổi nguồn bài ký gửi.');

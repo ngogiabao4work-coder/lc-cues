@@ -21,6 +21,9 @@
 .pr-row{display:grid;grid-template-columns:minmax(160px,2fr) repeat(3,minmax(100px,1fr)) minmax(92px,1fr) 82px;gap:var(--s2);align-items:center;padding:var(--s3) 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .pr-row [hidden],#pr_dialog:not([open]){display:none!important}
 .pr-head{font-size:var(--fs-sm);color:var(--mut);font-weight:600;border-top:0}
+.pr-row:has(.pr-category){border-top:0;padding-top:var(--s1)}
+#prices .pr-category{display:flex;align-items:baseline;gap:12px;grid-column:1/-1;background:var(--card2);border-radius:var(--r2);padding:9px 12px;margin:0 0 4px;font-size:var(--fs-md);font-weight:630}
+.pr-category small{font-size:var(--fs-sm);color:var(--mut);font-weight:450}
 .pr-product{flex-wrap:nowrap;min-width:0}
 .pr-product img,.pr-blank{width:42px;height:48px;flex:none;object-fit:cover;border-radius:var(--r2);background:var(--card2)}
 .pr-product small{display:block;color:var(--mut)}

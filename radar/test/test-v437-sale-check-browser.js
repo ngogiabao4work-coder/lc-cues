@@ -83,7 +83,7 @@ async function pageAt(t,width) {
   return page;
 }
 
-test('chip, thẻ, nhắc trong Hôm nay và thanh Đăng bài ở 1280px và 390px',async t=>{
+test('chip, thẻ và nhắc trên thanh Đăng bài ở 1280px và 390px',async t=>{
   const shots=process.env.LCR_437_SCREENSHOTS;
   if(shots)fs.mkdirSync(shots,{recursive:true});
   for (const width of [1280,390]){
@@ -103,7 +103,7 @@ test('chip, thẻ, nhắc trong Hôm nay và thanh Đăng bài ở 1280px và 39
     assert.ok(await cards.evaluateAll(list=>list.every(el=>el.scrollWidth<=el.clientWidth+1)));
     if(shots)await p.screenshot({path:path.join(shots,'thieu-thong-tin-'+width+'.png'),animations:'disabled'});
     await p.locator('#po_sub [data-p=cal]').click();
-    assert.match(await p.locator('#pc_saleTask').innerText(),/3 món đã bán thiếu thông tin/);
+    assert.match(await p.locator('#po_saleBtn').innerText(),/Thiếu thông tin bán · 3/);
     assert.equal(await p.locator('#po_saleBtn').isVisible(),true);
     await p.locator('#nav [data-t=ctl]').click();
     await p.locator('#ctl_syncNow').waitFor();

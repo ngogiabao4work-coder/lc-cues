@@ -8,7 +8,7 @@ const tmp = fs.realpathSync(os.tmpdir());
 process.env.LCR_DB = '';
 process.env.LCR_DATA_DIR = fs.mkdtempSync(path.join(tmp, 'lc-tong-'));
 const { DB } = require('../src/db');
-const { PostStore } = require('../src/poster');
+const { PostStore, AccountRunner } = require('../src/poster');
 const db = new DB(), st = new PostStore(db), x = db.db;
 const root = fs.mkdtempSync(path.join(tmp, 'lc-drive-'));
 const MEDIA = path.join(process.env.LCR_DATA_DIR, 'media');
@@ -40,12 +40,16 @@ function snapshot(id) {
   };
 }
 
-test('tạo bài tổng 4 món, 7 ảnh, 2 khung → 2 ảnh 1080×1350, số 1–4 đúng thứ tự, {ds} ra 4 dòng tên + giá mập mờ', async () => {
+test('tạo bài tổng 4 món, 7 ảnh → 2 khung PNG 2048×2560, số 1–4 đúng thứ tự và giá mập mờ', async () => {
   tongId = await st.saveTong({ title: 'Ngọn JF', acc: 'ba', captions: { ba: 'Ngọn JF mới về:\n{ds}\nib e' }, members: members(), frames: 2 }, root);
   const j = st.job(tongId);
   assert.equal(j.kind, 'tong'); assert.equal(j.members.length, 4); assert.deepEqual(j.members.map(m => m.n), [1, 2, 3, 4]);
   assert.equal(j.collage.files.length, 2);
-  for (const f of j.collage.files) { const m = await sharp(path.join(MEDIA, String(tongId), f)).metadata(); assert.equal(m.width, 1080); assert.equal(m.height, 1350); }
+  for (const f of j.collage.files) {
+    const m = await sharp(path.join(MEDIA, String(tongId), f)).metadata();
+    assert.deepEqual([m.width,m.height,m.format],[2048,2560,'png']);
+  }
+  assert.equal(j.collage.revision,collage.REVISION);
   assert.deepEqual(j.images, j.collage.files);
   const cap = st.captionFor(j, 'ba').text;
   const lines = cap.split('\n').filter(l => /^\d\. /.test(l));
@@ -74,7 +78,7 @@ test('ghép lỗi giữa các khung: giữ nguyên bài, ảnh và logo cũ, kh�
   const draft = { title: 'Bản sửa', members: members().slice(1), frames: 2, active: false, wm: { mode: 'off' } };
   t.mock.method(collage, 'makeCollage', async (files, { outDir, prefix }) => {
     fs.mkdirSync(outDir, { recursive: true });
-    fs.writeFileSync(path.join(outDir, prefix + '-1.jpg'), 'khung đầu');
+    fs.writeFileSync(path.join(outDir, prefix + '-1.png'), 'khung đầu');
     throw Error('Lỗi khung sau');
   });
   await assert.rejects(st.saveTong({ ...draft, id: tongId }, root), /Lỗi khung sau/);
@@ -112,8 +116,8 @@ test('ghép lại trả về thiếu tệp: giữ bài cũ và dọn ảnh tạm
   const prior = snapshot(tongId);
   t.mock.method(collage, 'makeCollage', async (files, { outDir, prefix }) => {
     fs.mkdirSync(outDir, { recursive: true });
-    fs.writeFileSync(path.join(outDir, prefix + '-1.jpg'), 'khung đầu');
-    return [{ file: prefix + '-1.jpg' }, { file: prefix + '-2.jpg' }];
+    fs.writeFileSync(path.join(outDir, prefix + '-1.png'), 'khung đầu');
+    return [{ file: prefix + '-1.png' }, { file: prefix + '-2.png' }];
   });
   await assert.rejects(st.rebuildTong(tongId, root), /chưa đủ số khung/);
   assert.deepEqual(snapshot(tongId), prior);
@@ -178,4 +182,52 @@ test('món không có ảnh / trùng món / quá 24 món bị từ chối', asyn
 
 test('thống kê bài tổng / bài lẻ trong 7 ngày', () => {
   const m = st.tongMix(); assert.ok(m.tong >= 1 && m.le >= 1);
+});
+
+test('khung bài tổng tới lúc gửi vẫn đủ viền và độ nét, bật hay tắt logo đều nén JPEG một lần', async t => {
+  const runner=new AccountRunner({store:st,db},{id:'ba',name:'Thử'});
+  let cropped=false;
+  runner.ctx={newPage(){cropped=true;throw Error('Không được cắt khung');}};
+  const j=st.job(tongId), before=snapshot(tongId);
+  for(const on of [false,true]) {
+    const job={...j,wm:{mode:'inherit'}};
+    const {imgs,tmp}=await runner.prepareImages(job,'ba',{...st.settings(),imgVary:true,watermark:{on,jitter:false}});
+    t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+    for(const file of imgs) {
+      assert.equal(path.dirname(file),tmp);
+      const meta=await sharp(file).metadata();
+      assert.deepEqual([meta.width,meta.height,meta.format,meta.chromaSubsampling],[2048,2560,'jpeg','4:4:4']);
+      const edge=await sharp(file).extract({left:19,top:1200,width:1,height:1}).raw().toBuffer();
+      assert.ok(edge[0]>150);
+    }
+  }
+  assert.equal(cropped,false);
+  assert.deepEqual(snapshot(tongId),before);
+});
+
+test('bài cũ nâng độ nét từ Drive khi ảnh khớp, ảnh đã đổi thì dùng bản lưu', async t=>{
+  const source=members().slice(0,1);
+  const id=await st.saveTong({members:source,frames:1,acc:'ba'},root);
+  const {revision,...legacy}=st.job(id).collage;
+  assert.equal(revision,collage.REVISION);
+  const folder=path.join(MEDIA,String(id));
+  const file=path.join(folder,'tong-cu.jpg');
+  await sharp(path.join(folder,legacy.files[0])).resize(1080,1350).jpeg().toFile(file);
+  legacy.files=[path.basename(file)];
+  x.prepare('UPDATE pjob SET collage=?,images=? WHERE id=?').run(JSON.stringify(legacy),JSON.stringify(legacy.files),id);
+  const saved=snapshot(id), job=st.job(id);
+  db.saveSettings({driveRoot:root});
+  const runner=new AccountRunner({store:st,db},{id:'ba',name:'Thử'});
+  const prepare=async()=>{
+    const {tmp,imgs}=await runner.prepareImages(job,'ba',st.settings());
+    t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+    assert.deepEqual(snapshot(id),saved);
+    return (await sharp(imgs[0]).metadata()).width;
+  };
+  assert.equal(await prepare(),2048);
+  const changed=path.join(root,source[0].photos[0]);
+  const now=new Date(Date.now()+60000);
+  fs.utimesSync(changed,now,now);
+  assert.equal(await prepare(),1080);
+  assert.ok(db.logs().some(l=>l.level==='warn' && l.msg.includes('dùng khung đã lưu')));
 });

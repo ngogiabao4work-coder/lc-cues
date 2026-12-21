@@ -108,17 +108,17 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
   for (const width of [1280, 390]) {
     const page = await pageAt(t, width), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    // Bản 5.7 gộp hàng đã có bài vào Thiếu caption nếu chưa đủ ba tài khoản.
-    const caption = page.locator('#pw_chips [data-k=caption]');
-    await caption.waitFor({ timeout: 5000 });
-    assert.match(await caption.innerText(), /Thiếu caption\s+2/);
+    const posted = page.locator('#pw_chips [data-k=posted]');
+    await posted.waitFor({ timeout: 5000 });
+    assert.match(await posted.innerText(), /Đã đăng\s+2/);
+    assert.equal(await page.locator('#pw_chips [data-k=caption]').count(),0);
     const waiting = await (await page.request.get(base+'/api/post/waiting')).json();
     assert.deepEqual(waiting.rows.filter(r=>r.live).map(r=>r.id),[published.id]);
-    await caption.click();
+    await posted.click();
     assert.match(await page.locator('#pw_list').innerText(), /Chuôi thử đã lên/);
     await page.locator('#pw_chips [data-k=can]').click();
     assert.doesNotMatch(await page.locator('#pw_list').innerText(), /Chuôi thử đã lên/);
-    await caption.click();
+    await posted.click();
     const card = page.locator('.pw-card').filter({ hasText: stock.name });
     await card.getByRole('button', { name:'Xoá', exact:true }).click();
     await page.locator('#pw_rm').waitFor();
@@ -167,7 +167,7 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
 test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử riêng bước Notion', async t => {
   await schema(true);
   const page = await pageAt(t, 1280), sent = [];
-  await page.locator('#pw_chips [data-k=caption]').click();
+  await page.locator('#pw_chips [data-k=posted]').click();
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().startsWith(base + '/api/sales/record')) sent.push(request.postDataJSON());
   });
@@ -251,15 +251,9 @@ test('ghi bán Zalo, xuất hóa đơn từ đơn đã bán, đối chiếu COD 
   page.on('dialog',d=>d.accept(d.type()==='prompt'?'Hoàn đơn mẫu':undefined));
   await action('receive');
   await sale.getByText(/Đã nhận đủ/).waitFor();
-  await sale.locator('#sr_close').click();
-  await page.locator('#pw_root').getByText('Đơn và dòng tiền').click();
-  const book=page.locator('#sale_finance');
-  await book.locator('[data-filter=received]').click();
-  await book.locator('article').filter({hasText:other.name}).getByText('Xem đơn').click();
+  assert.equal(await page.locator('#pw_root').getByText('Đơn và dòng tiền').count(),0);
   await action('return');
   await sale.getByText(/Đã hoàn tác đơn/).waitFor({timeout:18000});
   await sale.locator('#sr_close').click();
-  await book.locator('#sf_filter').selectOption('returned');
-  await book.getByText(/Đã hoàn hàng/).waitFor();
   assert.deepEqual(errors,[]);
 });

@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.31.0 – Radar, lịch đăng và khách hỏi
+
+- **Trang chủ** mở ngay việc cần xử lý và số lượt đăng. Bật Doanh số trong Tùy chỉnh. LC Pocket mở thẳng sổ hồ sơ. Duyệt đồng bộ kho ở **Điều khiển → Drive → Notion**.
+- **Radar** ưu tiên bài khớp hàng trong Tổng, Mua, Bán. Chọn 1 giờ hoặc 3 ngày. Mở Soạn bình luận để sửa và chép câu gợi ý.
+- **Đăng bài → Khách hỏi** dùng ↑/↓ chọn, T mở bình luận, E soạn, R xóa và Z hoàn tác. Xóa hết dọn danh sách trong Radar, có 6 giây hoàn tác. Nếu tự trả lời thủ công, đánh dấu đã gửi sau khi trả lời.
+- **Lịch đăng** phân màu bài lẻ, bài tổng và ký gửi. **Chờ lên bài** có cả ký gửi. Kiểm tra tên, mã và thư mục trước khi xác nhận chuyển vào Thùng rác Drive. Chỉ bỏ được món riêng đã dừng đăng.
+- **Giá** chia theo loại món. **Báo cáo vận hành** cho bấm vào từng chỉ số để xem chi tiết và theo dõi thanh tiến độ khi đối soát. Trong **Cài đặt đăng bài → Logo trên ảnh**, chọn mức Nhẹ hoặc Rõ trên Facebook. Bài tổng có viền mới, ưu tiên ghép từ ảnh gốc.
+
 ## v5.30.2 – Giữ cây và nhận yêu cầu từ lccues.com
 
 - Khách có thể giữ cây trong 30 phút, xem lịch sử giá, đăng ký theo dõi rồi dùng mã riêng trong **Tra cứu yêu cầu** để xem phản hồi, tin giảm giá hoặc hủy yêu cầu còn được phép hủy.

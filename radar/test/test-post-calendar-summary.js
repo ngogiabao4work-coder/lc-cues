@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { DB } = require('../src/db');
 const { PostEngine, dayKey } = require('../src/poster');
+const { itemStats } = require('../src/post-report');
 
 function setup(t) {
   const db = new DB(':memory:');
@@ -11,6 +12,55 @@ function setup(t) {
   t.after(() => db.db.close());
   return { db, engine, st: engine.store };
 }
+
+test('lịch đếm mã riêng, gộp nhóm trùng, giữ bài lẻ, tổng và ký gửi trong một phiên', t => {
+  const { engine, st } = setup(t);
+  const from = new Date().setHours(0, 0, 0, 0);
+  const at = from + 10 * 3600e3;
+  const insert = st.x.prepare("INSERT INTO pjob(id,title,acc,kind,itemId,members) VALUES(?, 'Bao', 'ba', ?, ?, ?)");
+  insert.run(1, '', 'A', '[]');
+  insert.run(2, '', 'B', '[]');
+  insert.run(3, 'tong', '', JSON.stringify(['A', 'C', 'D', 'E'].map(itemId => ({ itemId }))));
+  insert.run(4, 'kygui', '', '[]');
+  const tasks = [1, 1, 2, 3, 3, 4, 4].map((jobId, i) => ({ jobId, gid: 'g' + i }));
+  st.x.prepare("INSERT INTO pplan(acc,day,at,size,status,tasks) VALUES('ba', ?, ?, ?, 'cho', ?)")
+    .run(dayKey(at), at, tasks.length, JSON.stringify(tasks));
+  st.x.prepare("INSERT INTO prun(jobId,acc,kind,status,createdAt,total) VALUES(3,'ba','ngay','xong',?,9)").run(at + 1);
+  st.x.prepare("INSERT INTO prun(jobId,acc,kind,status,createdAt,total) VALUES(1,'ba','lich','xong',?,8)").run(at + 2);
+  const events = engine.calendar(from, 1).events;
+  assert.deepEqual(events.map(e => [e.type, e.itemCount, e.postKinds]), [
+    ['phien', 6, ['le', 'tong', 'kygui']], ['ngay', 4, ['tong']], ['lich', 1, ['le']]
+  ]);
+  assert.equal(events[0].n, 7);
+  assert.equal(events[0].tasks.length, 7);
+});
+
+test('thống kê bỏ món bán, đơn còn hiệu lực, ký gửi đã đóng, bài tổng có mã đã bán và bài lưu trữ', t => {
+  const { db, st } = setup(t);
+  db.upsertItems([{ id:'sold', name:'Cơ', status:'Đã bán' }]);
+  st.x.exec(`
+    CREATE TABLE IF NOT EXISTS sales_order(itemId TEXT, cancelledAt INTEGER);
+    CREATE TABLE IF NOT EXISTS kg_item(job INTEGER, state TEXT);
+    INSERT INTO sales_order(itemId,cancelledAt) VALUES ('order',0),('cancelled',1);
+    INSERT INTO kg_item(job,state) VALUES (5,'sold'),(6,'open');
+    INSERT INTO pjob(id,acc,title,itemId,kind,status,active,archivedAt) VALUES
+      (1,'ba','Kho','sold','','dang',1,0),
+      (2,'ba','Đơn','order','','dang',1,0),
+      (3,'ba','Đã huỷ','cancelled','','dang',1,0),
+      (4,'ba','Đã bán','','','daban',0,0),
+      (5,'ba','Hết ký gửi','','kygui','dang',0,0),
+      (6,'ba','Còn ký gửi','','kygui','dang',1,0),
+      (7,'ba','Lưu trữ','','','dang',1,1),
+      (8,'ba','Tắt','','','dang',0,0),
+      (9,'ba','Tổng','','tong','dang',0,0),
+      (10,'ba','Drive','drive','','dang',1,0);
+    UPDATE pjob SET members='[{"itemId":"sold"}]' WHERE id=9;
+    INSERT INTO ppost(jobId,acc,status,postedAt) SELECT id,acc,'ok',100000 FROM pjob;
+  `);
+  st.dirSold = id => id === 'drive';
+  const { rows } = itemStats(st, 'ba');
+  assert.deepEqual(rows.map(r => r.jobId).sort(), [3, 6, 8]);
+});
 
 test('tóm tắt ngày không đổi khi chuyển tuần và đếm đúng các lượt đang chờ hoặc đang chạy', t => {
   const { db, engine, st } = setup(t);
