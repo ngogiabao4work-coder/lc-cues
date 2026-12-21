@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.5 – Dọn code cũ
+
+- Gỡ phần Catalog Notion / Firebase còn sót (đã ngừng từ 5.4.1) và nút "Khởi động lại để cập nhật" dành cho bản 5.6.x. App chạy như cũ.
+- Viết lại `AGENTS.md` theo đúng hiện trạng để AI sửa code không làm theo kế hoạch cũ.
+
 ## v5.32.4 – Caption tự theo giá Kho, nhóm hỏng tự nghỉ
 
 - Caption, bình luận đầu và câu up có giá gõ tay (vd "3mx nhỏ", "6xxk", "2m5") được app tự đổi sang ô `{giá}` / `{giá mx}` mỗi 10 phút. Từ đó đổi giá trong Kho Notion là bài tự đăng giá mới, không phải sửa caption. Nhật ký ghi "Đồng bộ giá: bài #…".
@@ -427,7 +432,7 @@ firebase hosting:disable --site lc-cues-catalog --project lc-cues
 
 - Trong bản clone, bấm **Cai-dat.bat** để cài đúng thư viện theo lockfile và kiểm tra Firebase CLI. Mở app bằng **Chay-LC-Radar.bat**.
 - Bấm **Cap-nhat.bat** để kéo bản mới từ `main`. Radar đang chạy sẽ tự khởi động lại khi rảnh sau khi cập nhật thành công.
-- Lần chuyển từ bản cũ, tắt Radar rồi chép `data` vào bản clone. Giữ thư mục cũ ít nhất hai tuần. Xem các bước trong [kế hoạch đóng gói](../docs/KE-HOACH-CATALOG.md#bước-7--đóng-gói).
+- Lần chuyển từ bản cũ, tắt Radar rồi chép `data` vào bản clone. Giữ thư mục cũ ít nhất hai tuần.
 - **Khách hàng** có bộ lọc lịch hẹn quá hạn, còn trong hôm nay và từ ngày mai. Biểu mẫu **Ghi bán** báo lỗi ngay dưới ô cần sửa, gồm giá dưới mức đã cọc và link Facebook khác hồ sơ khách.
 
 ## v5.0.5 – Test tự động và kiểm tra dữ liệu trong Git

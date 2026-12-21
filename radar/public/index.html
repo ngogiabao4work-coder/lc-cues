@@ -620,7 +620,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <main>
 <div id="rc_notice" class="rc-panel" role="region" aria-label="Phiên đang tạm dừng" hidden></div>
 <div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
-<div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span> <button type="button" class="btn" id="exitUpgrade" hidden>Khởi động lại để cập nhật</button></div>
+<div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span></div>
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
 
 <!-- ĐIỀU KHIỂN -->
@@ -1551,7 +1551,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.32.4';
+const UI_VERSION = '5.32.5';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

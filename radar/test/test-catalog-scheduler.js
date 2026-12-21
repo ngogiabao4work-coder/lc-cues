@@ -8,38 +8,18 @@ const os = require('node:os');
 const { once } = require('node:events');
 const { spawn } = require('node:child_process');
 const net = require('node:net');
-const { CatalogScheduler } = require('../src/catalog/scheduler');
-const { deployCatalog } = require('../src/catalog/deploy');
 const { scheduler, interval } = require('../src/web/deploy');
-
-test('Hàm đăng cũ từ chối cả lệnh trực tiếp và không khởi chạy tiến trình',async () => {
-  let calls=0;
-  await assert.rejects(deployCatalog({settings:{catalogOn:true},execute:()=>calls++}), e=>e.http===410);
-  assert.equal(calls,0);
-});
-
-test('Không đọc Catalog hoặc chạy nền khi tiện ích cũ gọi lại',async () => {
-  let calls=0;
-  const hook=()=>calls++;
-  const legacy=new CatalogScheduler({db:{getSettings:()=>({catalogOn:true})},ensure:hook,fetch:hook,deploy:hook});
-  legacy.start(); legacy.configure({catalogOn:true});
-  for (const reason of ['notion','drive','photo','pjob']) legacy.poke(reason);
-  await legacy.run(true);
-  assert.deepEqual(legacy.status(),{enabled:false,running:false,retired:true,nextAt:0});
-  legacy.stop();
-  assert.equal(calls,0);
-});
 
 test('Bộ cài không còn yêu cầu Firebase, cấu hình Hosting đã ngắt',async () => {
   const installer=await fs.readFile(path.join(__dirname,'../Cai-dat.bat'),'utf8');
   assert.doesNotMatch(installer,/firebase/i);
   assert.match(installer,/hostinger\.exe/);
-  assert.equal(require('../firebase.json').hosting,undefined);
+  await assert.rejects(fs.access(path.join(__dirname,'../firebase.json')));
 });
 
 test('Giao diện không còn nút đăng Catalog cũ, vẫn có tab Web',async () => {
   const html=await fs.readFile(path.join(__dirname,'../public/index.html'),'utf8');
-  assert.doesNotMatch(html,/catalogRun|catalogOn|CatalogUI|src="\/catalog.js"/);
+  assert.doesNotMatch(html,/catalogRun|catalogOn|CatalogUI|src="\/catalog.js"|exitUpgrade/);
   assert.match(html,/data-t="web"/);
   assert.match(html,/src="\/web.js"/);
 });
@@ -99,7 +79,7 @@ test('Server không nạp mô-đun lịch cũ hay móc chạy theo đồng bộ'
   assert.match(server,/web\.stop\(\)/);
 });
 
-test('API đăng cũ trả 410 kể cả khi dữ liệu nâng cấp có catalogOn, Radar vẫn chạy', async t => {
+test('API Catalog cũ đã gỡ, dữ liệu nâng cấp có catalogOn không làm Radar lỗi', async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'lc-catalog-api-'));
   const socket = net.createServer().listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -133,16 +113,14 @@ test('API đăng cũ trả 410 kể cả khi dữ liệu nâng cấp có catalog
     assert.equal(response.status, 200);
     return response.json();
   }
-  const legacy = await api('catalog/status');
-  assert.deepEqual(legacy,{enabled:false,running:false,retired:true,nextAt:0});
+  assert.equal((await fetch('http://127.0.0.1:' + port + '/api/catalog/status')).status, 404);
   const saved = await api('settings',{catalogOn:true,catalogMarkup:0.1,catalogSite:'test-cues'});
   assert.equal(saved.catalogOn,undefined);
   assert.equal(saved.catalogMarkup,undefined);
   const response=await fetch('http://127.0.0.1:'+port+'/api/catalog/run',{
     method:'POST',headers:{'Content-Type':'application/json'},body:'{}'
   });
-  assert.equal(response.status,410);
-  assert.deepEqual(await api('catalog/status'),legacy);
+  assert.equal(response.status,404);
   assert.equal((await api('web/status')).config.auto,false);
   assert.equal((await api('health')).ok,true);
 });

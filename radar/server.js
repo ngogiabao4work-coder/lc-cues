@@ -875,8 +875,6 @@ const routes = {
   'GET /api/authors': () => db.authorsOverview(),
   'POST /api/authors': body => { db.setAuthor(body.akey, body.list || '', body.name || '', body.reason || ''); return { ok: true }; },
   'GET /api/settings': () => publicSettings(),
-  'GET /api/catalog/status': () => ({enabled:false, running:false, retired:true, nextAt:0}),
-  'POST /api/catalog/run': () => { throw Object.assign(Error('Đã ngừng Catalog. Mở tab Web.'), {http:410}); },
   'POST /api/settings': body => { saveSettings(body); return publicSettings(); },
   'GET /api/scan/preset': () => ({ preset: db.getSettings().scanPreset || '', yield: db.scanYield(), groups: db.db.prepare(`SELECT COUNT(*) n, SUM(active = 1 AND COALESCE(removed, '') = '') on_ FROM groups`).get() }),
   'POST /api/scan/preset': b => { const v = ['', 'cham', 'san'].includes(b && b.preset) ? b.preset : null; if (v === null) throw Object.assign(new Error('Chế độ quét không hợp lệ'), { http: 400 });

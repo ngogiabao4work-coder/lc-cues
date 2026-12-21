@@ -15,7 +15,7 @@
   notice.hidden = true;
   document.body.appendChild(notice);
   let boot = 0, pending = null, checking = false, writing = false, revision = 0, historyVersion = 0;
-  const oldServer = 'Bản đang chạy chưa hỗ trợ chờ tắt. Hãy chờ hết phiên và hàng đợi rồi chọn “Khởi động lại để cập nhật” ở đầu trang.';
+  const oldServer = 'Bản Radar đang chạy đã cũ, chưa hỗ trợ nút này. Hãy tắt hẳn Radar rồi mở lại để dùng bản mới.';
   const source = e => ({control:'qQuit', page:tab, view,
     input:e.isTrusted ? (e.detail ? 'pointer' : 'key') : ''});
 
@@ -88,27 +88,6 @@
     }
   });
 
-  // Bản 5.6.0 trên máy có thể chạy ẩn. Chỉ cho người dùng chủ động cập nhật khi đã rảnh.
-  const upgrade = $('#exitUpgrade');
-  async function legacyIdle() {
-    const data = await api('/api/post/state', 'GET', null, true);
-    return Array.isArray(data.accs) && data.accs.every(a => a.busy === false && !a.cur && a.queue === 0)
-      && Array.isArray(data.runs) && !data.runs.some(r => r.status === 'dang' || r.status === 'cho');
-  }
-  upgrade.onclick = ButtonUI.action(async () => {
-    const busy = 'Radar còn việc đang chạy hoặc đang chờ. Chưa gửi lệnh khởi động lại.';
-    try {
-      if (!await legacyIdle()) return alert(busy);
-      if (!confirm('Khởi động lại để dùng bản ' + UI_VERSION + '? Hãy lưu nội dung đang sửa và chờ lượt quét xong trước khi xác nhận.')) return;
-      const v = await api('/api/app/version', 'GET', null, true);
-      if (v.boot !== boot || v.version === UI_VERSION || v.restarting) return check();
-      if (!await legacyIdle()) return alert(busy);
-      await api('/api/app/restart', 'POST', {}, true);
-      upgrade.hidden = true;
-      show('Đã gửi yêu cầu cập nhật. Trang sẽ tự kết nối lại.');
-    } catch { flash('Chưa xác nhận được trạng thái cập nhật. Hãy kiểm tra lại Radar.', 6000, true); }
-  });
-
   async function check() {
     if (document.hidden || checking || writing) return;
     const seq = revision;
@@ -127,7 +106,6 @@
       }
       boot = v.boot;
       window.postRecovery?.render(v.recovery || [], recoveryRevision);
-      upgrade.hidden = !['5.6.0','5.6.1'].includes(v.version) || !!v.restarting;
       if (v.exit) render(v.exit);
       else show(v.restarting ? 'Radar đang chờ cập nhật…' : '');
     } catch {
