@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.7 – Notion lỗi vẫn đăng bài
+
+- Mở lại app, Radar chỉ chờ lượt đồng bộ Kho Notion và Drive đầu tiên **tối đa 3 phút** rồi cho các phiên đăng chạy tiếp. Notion hoặc Drive lỗi thì không chờ: app đăng theo dữ liệu đồng bộ gần nhất.
+- Kho Notion có dòng thiếu Tên hoặc Trạng Thái không còn làm dừng việc đăng. Nhật ký ghi rõ STT và link từng dòng để em vào sửa.
+
 ## v5.32.6 – Gỡ LC Pocket
 
 - Gỡ LC Pocket (nút ở menu Bán hàng, server riêng và bản sao Showroom đi kèm). Hồ sơ, đơn và hoá đơn vẫn nằm trong Radar như cũ. Thư mục `data/pocket-standalone` cũ trên máy không bị xoá.
