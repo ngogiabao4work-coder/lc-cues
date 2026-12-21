@@ -1,0 +1,30 @@
+'use strict';
+// v5.35.0: khám tổng quát
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'lcr-kham-'));
+process.env.LCR_DATA_DIR=dir;
+const {DB}=require('../src/db');
+const {PostEngine}=require('../src/poster');
+const {runDoctor,formatReport}=require('../src/doctor');
+test('khám ra lỗi đăng lặp, món thiếu giá, bài không acc nào đăng được và in báo cáo',t=>{
+  const db=new DB(':memory:'),eng=new PostEngine(db,{recover:false}); clearInterval(eng.timer);
+  t.after(()=>db.db.close());
+  db.saveSettings({driveRoot:'',postAuto:false});
+  db.upsertItems([{id:'i1',name:'Ngọn A',status:'Còn hàng',price:0},{id:'i2',name:'Ngọn B',status:'Còn hàng',price:2e6}]);
+  const st=eng.store;
+  const list=st.saveList({name:'L',groups:[{url:'https://www.facebook.com/groups/g1'}]});
+  st.saveJob({title:'Không caption',acc:'ba',itemId:'i2',active:true,timeMode:'auto',groupMode:'list',lists:[list],captions:{}});
+  const log=db.db.prepare("INSERT INTO plog (runId,jobId,acc,gid,url,name,status,msg,text,t) VALUES (0,1,'ba','g1','','Nhóm 1','loi',?,'',?)");
+  for(let i=0;i<4;i++) log.run('Không thấy ô "Bạn viết gì đi…" (nhóm khoá đăng / giao diện khác) · ảnh: x.png',Date.now()-i*1000);
+  const r=runDoctor({engine:eng,db,dataDir:dir,version:require('../package.json').version,deep:false});
+  const titles=r.findings.map(f=>f.title).join('\n');
+  assert.match(titles,/Lỗi khi đăng 7 ngày qua: 4 lượt/);
+  assert.match(titles,/1 nhóm lỗi từ 3 lần/);
+  assert.match(titles,/1 món Còn hàng chưa có giá bán/);
+  assert.match(titles,/không acc nào đăng được/);
+  assert.ok(r.counts.loi>=2 && r.counts.mau_thuan>=1);
+  const text=formatReport(r);
+  assert.match(text,/^KHÁM LC RADAR/);
+  assert.match(text,/\[LỖI\]/);
+});

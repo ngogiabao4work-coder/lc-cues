@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.35.0 – Khám tổng quát
+
+- Chạy `npm run kham` trong thư mục `radar` khi Radar đang mở: in ra **lỗi, mâu thuẫn, điểm nghẽn** từ dữ liệu thật (lỗi đăng, nhóm hỏng, giá lệch, món thiếu giá/ảnh, phiên kẹt, lượt bị bỏ, tác vụ chậm, dung lượng…) và lưu vào `data/kham-<ngày giờ>.txt`. Cũng mở được ở `http://localhost:5177/api/app/kham`.
+- Sửa nút **Tìm giờ trống** trong trình sửa bài: trước đây báo lỗi `estMin is not defined`.
+
 ## v5.34.0 – Nút Cập nhật ngay trong Radar
 
 - Radar tự kiểm tra GitHub (15 phút một lần). Có bản mới thì dưới dòng **Bản x.y.z** hiện nút **Cập nhật lên …**. Bấm, xác nhận là xong: Radar tải bản mới, tự khởi động lại khi rảnh, giữ phiên đăng và trang tự tải lại.

@@ -396,6 +396,7 @@ const routes = {
   },
   'GET /api/app/exit-log': () => ({ rows: recentExits(db) }),
   'GET /api/app/update': (b, u) => selfUpdate.check({ force: u.searchParams.get('force') === '1' }),
+  'GET /api/app/kham': () => require('./src/doctor').runDoctor({ engine: poster, db, dataDir: DATA_DIR, version: APP_VERSION, drive, inventory }),
   'POST /api/app/update': b => {
     if (b?.control !== 'appUpdate') throw Object.assign(Error('Bấm Cập nhật trong giao diện Radar'), { http: 403 });
     return selfUpdate.update();

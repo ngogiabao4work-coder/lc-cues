@@ -453,7 +453,9 @@
     if (!poEd) return; const acc = $('#pe_acc').value, days = poEd.days || [];
     if (!days.length) return flash('Chọn ngày lặp trước đã');
     if (!CAL || pcWk !== 0) { pcWk = 0; CAL = await api('/api/post/calendar?from=' + monday().getTime()); }
-    const j = poEd.id && PO.jobs.find(x => x.id === poEd.id); const n = j ? j.nGroups || 15 : 15, need = estMin(n);
+    const j = poEd.id && PO.jobs.find(x => x.id === poEd.id); const n = j ? j.nGroups || 15 : 15;
+    // v5.35.0: estMin chỉ có ở máy chủ – trước đây nút Tìm giờ trống báo lỗi "estMin is not defined"
+    const speed = Number(CAL.speed) || 25, need = Math.max(5, Math.round(n * speed / 5 + Math.floor(Math.max(0, n - 1) / 9) * 17 * Math.min(1, speed / 25)));
     const [w0, w1] = (CAL.win || ['07:00', '23:30']).map(t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; });
     const busy = dw => CAL.events.filter(e => e.acc === acc && new Date(e.start).getDay() === dw && !(e.type === 'lich' && e.jobId === poEd.id) && stateOf(e).cls !== 'gone')
       .map(e => [minOf(e.start) - 15, minOf(e.start) + (e.end - e.start) / 60e3 + 15]);
