@@ -161,11 +161,11 @@ window.homePanel = (() => {
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],
       [needs.drop,'needDrop','Khách khớp giá vừa giảm','tag'],
       [tasks.review,'check','Món cần kiểm tra bán','clipboard-list'],
-      [stock.missingPrice,'prices','Món thiếu giá bán','tag'],
+      [stock.missingPrice,'missingPrice','Món thiếu giá bán','tag'],
       [tasks.backlog,'ctl','Đơn chờ đồng bộ Notion','refresh-cw'],
       [Number(systems.notion.error)+Number(systems.drive.error),'ctl','Nguồn kho báo lỗi','triangle-alert']
     ].filter(row=>row[0]);
-    return `<div class="hm-head"><h2>Cần xử lý</h2><span class="hm-caption">Theo độ gấp</span></div>
+    return `<div class="hm-head"><h2>Cần xử lý</h2></div>
       <div class="hm-taskList">${rows.map(([n,act,label,sym])=>
         button(act,`<span>${label}</span><b>${n}</b>${arrow}`,sym,'hm-task')).join('') ||
         `<p class="hm-clear">${icon('circle-check')} Không có việc đang chờ.</p>`}</div>
@@ -174,17 +174,18 @@ window.homePanel = (() => {
   }
   function posting({posting:p}) {
     const a = p.activity;
+    const showReview = p.uncertain && !layout.some(row=>row.id==='tasks' && row.visible);
     return `<div class="hm-head"><h2>Đăng bài hôm nay</h2>${link('cal','Lịch đăng')}</div>
       <div class="hm-pulse">
         <div><b>${p.sent}</b><span>Lượt gửi</span></div>
         <div><b>${p.live}</b><span>Có link</span></div>
         <div><b>${p.pending}</b><span>Chờ duyệt</span></div>
       </div>
-      <div class="hm-row"><b>${a.active} phiên chạy · ${a.queued} chờ</b></div>
+      ${a.active || a.queued ? `<div class="hm-row"><b>${a.active} phiên chạy · ${a.queued} chờ</b></div>` : ''}
       ${p.accounts.map(acc=>`<div class="hm-account"><span>${esc(String(acc.name))}${acc.paused?' · Tạm dừng':''}</span>
         ${acc.target?`<progress aria-label="Mục tiêu của ${esc(String(acc.name))}" value="${Math.min(acc.sent,acc.target)}" max="${acc.target}"></progress>`:
           '<small>Chưa đặt mục tiêu</small>'}<b>${acc.sent}${acc.target?' / '+acc.target:''}</b></div>`).join('')}
-      <div class="hm-foot"><span>${p.uncertain} lượt chưa rõ</span>${link('rep','Báo cáo vận hành')}</div>`;
+      <div class="hm-foot">${showReview ? link('review',p.uncertain+' lượt chưa rõ') : ''}${link('rep','Báo cáo vận hành')}</div>`;
   }
   function systems({systems:s,posting:p}) {
     const sync = x => x.error?'Có lỗi':x.busy?'Đang đồng bộ':x.configured?stamp(x.at):'Chưa cấu hình';
@@ -340,6 +341,7 @@ window.homePanel = (() => {
       case 'amount': case 'orders': metric=action; return paint();
       case 'check': return window.pwSaleOpen();
       case 'review': return window.poGoReview();
+      case 'missingPrice': case 'prices': return pricePanel.fromHome(action==='missingPrice');
       case 'match': radarIntent('MUA'); return show('radar');
       case 'careDue': return window.customerDesk.open('due');
       case 'needDue': return window.needPanel.open('due');

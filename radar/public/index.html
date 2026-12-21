@@ -168,6 +168,7 @@ main{padding:0 var(--s-28px) calc(var(--s1) * 18);width:100%;max-width:1440px;mi
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .top h1{font-size:var(--fs-xl);line-height:var(--lh-title);margin:0;font-weight:680;letter-spacing:-.025em;white-space:nowrap}
 .top .sub{color:var(--mut);font-size:var(--fs-md);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .sub:empty,#densBtn[hidden]{display:none}
 .top .hbtn{margin-left:auto}
 section{display:none}section.on{display:block}
 
@@ -351,7 +352,24 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 
 /* Thanh Hoàn tác */
 .r-matches { display:flex; flex-wrap:wrap; gap:6px; margin-block:6px; }
-.radar-tools { gap:var(--s2) }
+.radar-bar, .radar-tools, .radar-scope { gap:var(--s2) }
+.radar-bar > input { flex:1 1 180px; min-width:0 }
+.radar-bar > .radar-tools { margin-left:auto }
+.radar-scope { flex-wrap:nowrap }
+#r_options[hidden] { display:none }
+#r_options { margin-top:var(--s3); gap:var(--s2) var(--s4) }
+#r_more[aria-expanded=true],#r_more.active { background:var(--card2); border-color:var(--mut) }
+#r_more svg { transition:transform .15s }
+#r_more[aria-expanded=true] svg { transform:rotate(180deg) }
+@media(max-width:700px) {
+  .radar-bar > #r_int { width:100% }
+  #r_int button { flex:1; padding-inline:4px; white-space:nowrap }
+  .radar-bar > input { flex-basis:100% }
+  .radar-scope { flex-wrap:wrap; width:100% }
+  .radar-scope select { flex:1 }
+  .radar-bar > .radar-tools { margin-left:0 }
+}
+@media(prefers-reduced-motion:reduce) { #r_more svg { transition:none } }
 .r-draft { width:100%; font-size:var(--fs-sm) }
 .r-draft summary { width:fit-content; color:var(--ok); font-weight:580; cursor:pointer }
 .r-draft > div { display:flex; align-items:center; gap:var(--s2); margin-block:var(--s1) }
@@ -462,6 +480,8 @@ main > section{scroll-margin-top:100px}
   #po_rep td:empty{display:none}
 }
 .radar-table table,.comment-table{table-layout:fixed}
+.radar-table:has(#r_body > .empty) thead { display:none }
+#r_body .empty .btn { margin-top:var(--s3) }
 /* v4.3.30: dòng Radar ngoài màn hình thì trình duyệt chưa vẽ → mở tab và tự cập nhật nhanh hơn */
 #r_body>tr[data-id],#c_body>tr[data-cid]{content-visibility:auto;contain-intrinsic-size:auto 110px}
 .radar-table .r-pick{width:40px;text-align:center}
@@ -684,19 +704,27 @@ tr.rsep:hover td{background:var(--warnbg)}
 </section>
 <section id="radar">
   <div class="card flt">
-    <div class="row">
-      <input id="r_kw" placeholder="Tìm bài hoặc tên món" title="Có thể nhập nhiều từ khóa, cách nhau bằng dấu phẩy" style="flex:1;min-width:240px">
-      <select id="r_days" aria-label="Thời gian đăng"><option value="3" selected>3 ngày</option><option value="1h">1 giờ</option></select>
-      <div class="chips" id="r_sort"><button data-s="" title="Ưu tiên bài khớp hàng, sau đó xếp theo giờ đăng">Mới nhất</button><button data-s="prio" title="Trong cùng mức khớp, ưu tiên bài mới và bài ở HCM">Ưu tiên HCM</button></div>
-      <div class="chips"><button id="r_hcm" title="Chỉ hiện bài có chữ HCM / Sài Gòn / Thủ Đức / quận huyện / Dĩ An / Thuận An / Bình Dương / Biên Hòa…">📍 HCM</button></div>
-      <label class="mut"><input type="checkbox" id="r_dealer"> hiện cả Dealer</label>
-      <label class="mut" title="Ẩn bài ghi Hà Nội / quận huyện HN (bài nhắc cả HCM vẫn hiện)"><input type="checkbox" id="r_nohn"> ẩn bài HN</label>
+    <div class="row radar-bar">
+      <div class="chips" id="r_int" role="group" aria-label="Loại bài">
+        <button data-i="" class="on">Tổng <span class="n" data-n=""></span></button><button data-i="MUA">Mua <span class="n" data-n="MUA"></span></button><button data-i="BAN">Bán <span class="n" data-n="BAN"></span></button>
+      </div>
+      <input type="search" id="r_kw" placeholder="Tìm bài hoặc tên món" aria-label="Tìm bài hoặc tên món" title="Có thể nhập nhiều từ khóa, cách nhau bằng dấu phẩy">
+      <div class="row radar-scope">
+        <select id="r_days" aria-label="Thời gian đăng"><option value="3" selected>3 ngày</option><option value="1h">1 giờ</option></select>
+        <div class="chips"><button id="r_hcm" title="Chỉ hiện bài có chữ HCM / Sài Gòn / Thủ Đức / quận huyện / Dĩ An / Thuận An / Bình Dương / Biên Hòa…">📍 HCM</button></div>
+        <button class="btn" type="button" id="r_more" aria-expanded="false" aria-controls="r_options"><span>Bộ lọc</span><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+      </div>
+      <div class="row radar-tools">
+        <button type="button" class="btn btn-sm" id="ndOpen" aria-haspopup="dialog">Đã ghi nhớ</button>
+        <button type="button" class="btn btn-sm" id="customerOpen" aria-haspopup="dialog">Hồ sơ khách<span id="customerDue" hidden></span></button>
+      </div>
     </div>
-    <div class="row" style="margin-top:var(--s-10px);justify-content:space-between"><div class="row chips" id="r_int">
-      <button data-i="" class="on">Tổng <span class="n" data-n=""></span></button><button data-i="MUA">Mua <span class="n" data-n="MUA"></span></button><button data-i="BAN">Bán <span class="n" data-n="BAN"></span></button></div>
-      <div class="row radar-tools"><button type="button" class="btn btn-sm" id="ndOpen" aria-haspopup="dialog">Đã ghi nhớ</button>
-      <button type="button" class="btn btn-sm" id="customerOpen" aria-haspopup="dialog">Hồ sơ khách<span id="customerDue" hidden></span></button>
-    </div></div><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> chọn bài</span><span><kbd>T</kbd> mở bài đang chọn, bấm lần nữa để mở bài kế</span><span><kbd>R</kbd> bỏ bài</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>E</kbd> Dealer</span><span><kbd>K</kbd> bỏ qua mẫu</span></div>
+    <div class="row" id="r_options" role="group" aria-label="Sắp xếp và lọc thêm" hidden>
+      <div class="chips" id="r_sort"><button data-s="" title="Ưu tiên bài khớp hàng, sau đó xếp theo giờ đăng">Mới nhất</button><button data-s="prio" title="Trong cùng mức khớp, ưu tiên bài mới và bài ở HCM">Ưu tiên HCM</button></div>
+      <label class="mut"><input type="checkbox" id="r_dealer"> Hiện cả Dealer</label>
+      <label class="mut" title="Ẩn bài ghi Hà Nội / quận huyện HN (bài nhắc cả HCM vẫn hiện)"><input type="checkbox" id="r_nohn"> Ẩn bài Hà Nội</label>
+    </div>
+    <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> chọn bài</span><span><kbd>T</kbd> mở bài đang chọn, bấm lần nữa để mở bài kế</span><span><kbd>R</kbd> bỏ bài</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>E</kbd> Dealer</span><span><kbd>K</kbd> bỏ qua mẫu</span></div>
     <details class="help"><summary>Cách dùng</summary>Bài mua khớp hàng lên đầu. Bấm tên món để xem trong Chờ lên bài, hoặc sửa và chép bình luận gợi ý. Bấm ✓ khi đã nhắn khách. Khi có bài mới, thanh vàng trở về đầu danh sách.</details>
   </div>
   <div class="bulk" id="r_bulk"><span id="r_selN"></span><button class="pri" onclick="ButtonUI.run(this, () => bulk('r','xong'))">✓ Đã nhắn</button><button class="danger" onclick="ButtonUI.run(this, () => bulk('r','xoa'))">🗑 Xoá</button><button onclick="clearSel('r')">Hủy chọn</button></div>
@@ -820,9 +848,9 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="popane" data-p="prices">
     <div class="card" id="prices">
       <div class="pr-top"><h2>Giá bán</h2>
-        <label><input type="checkbox" id="pr_old" disabled> Tồn lâu trước</label>
+        <label hidden><input type="checkbox" id="pr_old" disabled> Tồn lâu trước</label>
         <button class="btn" type="button" id="pr_cost" aria-pressed="false">Xem vốn và lãi</button>
-        <button class="btn pri" type="button" id="pr_saveAll" disabled>Lưu tất cả</button></div>
+        <button class="btn pri" type="button" id="pr_saveAll" disabled hidden>Lưu tất cả</button></div>
       <div class="pr-tabs" role="tablist" aria-label="Trạng thái đăng bài">
         <button type="button" role="tab" id="pr_active" aria-controls="pr_table" aria-selected="true">Đang đăng <span>0</span></button>
         <button type="button" role="tab" id="pr_idle" aria-controls="pr_table" aria-selected="false" tabindex="-1">Chưa đăng <span>0</span></button>
@@ -830,9 +858,9 @@ tr.rsep:hover td{background:var(--warnbg)}
       <div class="pr-bar">
         <input type="search" id="pr_find" aria-label="Tìm tên hoặc mã" placeholder="Tìm tên hoặc mã">
         <select id="pr_type" aria-label="Loại"><option value="">Tất cả loại</option></select>
-        <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
+        <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="missing">Thiếu giá bán</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
       </div>
-      <p class="mut">Nhập 7m5, 900k hoặc 1tr2. Nếu bỏ trống, giá up bằng giá đăng và giá web được tính tự động.</p>
+      <p class="mut">Nhập 7m5, 900k hoặc 1tr2. Nếu bỏ trống, giá up bằng giá đăng và Radar tự tính giá web.</p>
       <div id="pr_table" role="tabpanel" aria-labelledby="pr_active"></div><p id="pr_status" class="mut" role="status"></p>
     </div>
   </div>
@@ -961,7 +989,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="popane" data-p="tong" id="pt_root">
     <div class="po-head" style="display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap">
-      <div><h2 style="margin:0">Bài tổng</h2><div class="mut" style="font-size:var(--fs-sm)">Gộp nhiều món vào một bài, ảnh ghép giữ nguyên tỉ lệ. Em tự chọn món, app không tự gộp. <span id="pt_mix"></span></div></div>
+      <div><h2 style="margin:0">Bài tổng</h2><div class="mut" style="font-size:var(--fs-sm)" id="pt_mix"></div></div>
       <button class="btn pri" data-pt-new>➕ Tạo bài tổng</button>
     </div>
     <div id="pt_list"></div>
@@ -1479,7 +1507,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.31.0';
+const UI_VERSION = '5.31.1';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1560,7 +1588,7 @@ function refreshRestMinutes() {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { home: ['Trang chủ', 'Kinh doanh và vận hành'], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { home: ['Trang chủ', ''], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', 'Cái gì đang được tìm nhiều · cây Hãng → Loại → Model'],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', 'AI, cây sản phẩm, nhóm'] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
@@ -1880,8 +1908,12 @@ const validIntent = value => ['MUA','BAN'].includes(value) ? value : '';
 let rInt = '';
 try { rInt = validIntent(localStorage.getItem('lcr_rint')); } catch {}
 let rHcm = false; try { rHcm = localStorage.getItem('lcr_rhcm') === '1'; } catch {}
-$('#r_hcm').classList.toggle('on', rHcm);
-$('#r_hcm').onclick = () => { rHcm = !rHcm; $('#r_hcm').classList.toggle('on', rHcm); try { localStorage.setItem('lcr_rhcm', rHcm ? '1' : '0'); } catch {} loadRadar(); };
+$('#r_hcm').onclick = () => {
+  rHcm = !rHcm;
+  try { localStorage.setItem('lcr_rhcm', rHcm ? '1' : '0'); } catch {}
+  paintRadarOptions();
+  loadRadar();
+};
 const sel = { r: new Set() };
 function paintRadarIntent() {
   for (const button of $$('#r_int button[data-i]')) {
@@ -1899,11 +1931,56 @@ function radarIntent(value) {
 $$('#r_int button[data-i]').forEach(b => b.onclick = () => { radarIntent(b.dataset.i); loadRadar(); });
 let kwT; $('#r_kw').addEventListener('input', () => { clearTimeout(kwT); kwT = setTimeout(loadRadar, 300); try { localStorage.setItem('lcr_kw', $('#r_kw').value); } catch {} });
 try { $('#r_kw').value = localStorage.getItem('lcr_kw') || ''; } catch {}
-$('#r_days').onchange = loadRadar; $('#r_dealer').onchange = loadRadar;
+$('#r_days').onchange = loadRadar;
 try { $('#r_nohn').checked = localStorage.getItem('lcr_nohn') === '1'; } catch {}
-$('#r_nohn').onchange = () => { try { localStorage.setItem('lcr_nohn', $('#r_nohn').checked ? '1' : '0'); } catch {} loadRadar(); };
-let rSort = ''; try { rSort = localStorage.getItem('lcr_rsort') || ''; } catch {}
-$$('#r_sort button').forEach(b => { b.classList.toggle('on', (b.dataset.s || '') === rSort); b.onclick = () => { rSort = b.dataset.s; try { localStorage.setItem('lcr_rsort', rSort); } catch {} $$('#r_sort button').forEach(x => x.classList.toggle('on', x === b)); loadRadar(); }; });
+let rSort = '';
+try { if (localStorage.getItem('lcr_rsort') === 'prio') rSort = 'prio'; } catch {}
+function radarOptions() {
+  const labels = [];
+  if (rSort) labels.push('Ưu tiên HCM');
+  if ($('#r_dealer').checked) labels.push('Hiện cả Dealer');
+  if ($('#r_nohn').checked) labels.push('Ẩn bài Hà Nội');
+  return labels;
+}
+function paintRadarOptions() {
+  const labels = radarOptions(), more = $('#r_more');
+  more.querySelector('span').textContent = labels.length ? 'Bộ lọc · ' + labels.length : 'Bộ lọc';
+  more.title = labels.join(' · ') || 'Sắp xếp, Dealer và khu vực';
+  more.classList.toggle('active', labels.length > 0);
+  $('#r_hcm').classList.toggle('on', rHcm);
+  $('#r_hcm').setAttribute('aria-pressed', String(rHcm));
+  for (const b of $$('#r_sort button')) {
+    const selected = b.dataset.s === rSort;
+    b.classList.toggle('on', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  }
+}
+paintRadarOptions();
+$('#r_more').onclick = () => {
+  const options = $('#r_options');
+  options.hidden = !options.hidden;
+  $('#r_more').setAttribute('aria-expanded', String(!options.hidden));
+};
+$('#r_options').onkeydown = event => {
+  if (event.key === 'Escape') {
+    $('#r_more').click();
+    $('#r_more').focus();
+  }
+};
+$('#r_options').onchange = () => {
+  try { localStorage.setItem('lcr_nohn', $('#r_nohn').checked ? '1' : '0'); } catch {}
+  paintRadarOptions();
+  loadRadar();
+};
+for (const b of $$('#r_sort button')) {
+  b.onclick = () => {
+    if (rSort === b.dataset.s) return;
+    rSort = b.dataset.s;
+    try { localStorage.setItem('lcr_rsort', rSort); } catch {}
+    paintRadarOptions();
+    loadRadar();
+  };
+}
 function rParams() {
   return new URLSearchParams({
     sort:rSort, keywords:$('#r_kw').value, days:$('#r_days').value === '1h' ? 1 / 24 : 3,
@@ -1964,17 +2041,32 @@ function rRowHtml(r) {
       <button class="ic del" aria-label="Bỏ bài" title="Không hợp → thùng rác" data-act="xoa">🗑</button></div>
     </div></div></td></tr>`;
 }
-// v3.9: Radar trống → nói rõ và gợi ý tắt bộ lọc nào để xem thêm
 function rEmpty() {
-  const f = [];
-  try { if (rInt) f.push('bấm nút <b>Tổng</b>'); if (rHcm) f.push('tắt lọc <b>📍 HCM</b>'); if ($('#r_kw').value.trim()) f.push('xoá ô <b>từ khoá</b>'); if ($('#r_nohn').checked) f.push('bỏ tích <b>ẩn bài HN</b>'); } catch { }
-  if ($('#r_days').value === '1h') f.push('chọn 3 ngày');
-  return `<tr class="empty"><td colspan="2"><b>Đã duyệt hết bài.</b><br>${f.length ? 'Để xem thêm, ' + f.join(' hoặc ') + '.' : 'Radar sẽ hiện bài mới tại đây.'}</td></tr>`;
+  const filtered = rInt || rHcm || $('#r_kw').value.trim() || $('#r_nohn').checked || $('#r_days').value === '1h';
+  const content = filtered
+    ? '<b>Không có bài khớp bộ lọc.</b><br><button type="button" class="btn" data-r-reset>Bỏ lọc và xem 3 ngày</button>'
+    : '<b>Đã duyệt hết bài.</b><br>Radar sẽ hiện bài mới tại đây.';
+  return `<tr class="empty"><td colspan="2">${content}</td></tr>`;
+}
+function resetRadarFilters() {
+  clearTimeout(kwT);
+  radarIntent('');
+  $('#r_days').value = '3';
+  $('#r_kw').value = '';
+  $('#r_nohn').checked = false;
+  rHcm = false;
+  try {
+    for (const key of ['lcr_kw','lcr_rhcm','lcr_nohn']) localStorage.removeItem(key);
+  } catch {}
+  paintRadarOptions();
+  $('#r_int .on').focus();
+  return loadRadar();
 }
 function rCounts(d) {
   const bi = d.byIntent || {};
   $$('#r_int .n').forEach(e => { const k = e.dataset.n; e.textContent = k ? k.split(',').reduce((a, x) => a + (bi[x] || 0), 0) : (d.all ?? d.total); });
   $('#r_cnt').innerHTML = `${d.total} bài chưa duyệt` + (rHcm ? ' ở HCM' : '') + (d.total > 300 ? ' · hiển thị 300 bài đầu' : '')
+    + radarOptions().map(label => ' · ' + label).join('')
     + ` <span class="rlive" title="Radar tự cập nhật 10 giây/lần khi đang mở tab này">● tự cập nhật · ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>`;
 }
 let rVersion, rVersionQuery = '', rVersionUntil = 0, rLoadId = 0, rLiveBusy = false, rGen = 0;
@@ -2186,6 +2278,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'e' || k === 'r') { e.preventDefault(); rAct(k); }
 });
 $('#r_body').addEventListener('click', e => {
+  if (e.target.closest('[data-r-reset]')) return resetRadarFilters();
   const copy = e.target.closest('[data-copy-match]');
   if (copy) {
     const field = copy.closest('.r-draft').querySelector('textarea');
@@ -3607,7 +3700,7 @@ setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
   if (!document.hidden && tab === 'post' && poSub === 'jobs') updateJobsAge();
   if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : 60000)) refreshPostBadges(false).catch(() => {}); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-  if (!poEd && !typing && !poCfgTouched && !$('#po_jobs .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
+  if (!poEd && !typing && !poCfgTouched && !$('#post .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
   else if (Date.now() - poLastLoad > 8000) refreshPostBadges(true).catch(() => {}); }, 3000);
 
 // ===================== v3.2 giao diện: icon + khung Hướng dẫn =====================

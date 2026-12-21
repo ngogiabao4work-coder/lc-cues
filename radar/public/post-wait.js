@@ -262,7 +262,7 @@
     pwRenderList(cards.length ? cards.join('') : `<p class="mut" style="padding:var(--s-18px) var(--s1)">${pwFilter === 'can' ? 'Không có món cần lên bài.' : 'Không có món nào trong mục này.'}</p>`);
     postLayout.filterWaiting(rows);
     if (pwFilter === 'sales') pwBindSale();
-    $$('#pw_root [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick)));
+    $$('#pw_root [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick, {trigger:b})));
     $$('#pw_root [data-mkdir]').forEach(b => b.onclick = ButtonUI.action(() => pwMkdir(b.dataset.mkdir, b)));
     $$('#pw_list [data-later]').forEach(b => b.onclick = ButtonUI.action(() => pwLater(b.dataset.later, b.dataset.back === '1')));
     $$('#pw_list [data-remove]').forEach(b => b.onclick = () => pwOpenRemove(b));
@@ -288,27 +288,35 @@
       </div></article>`;
   }
 
-  function pwCard(r) {
+  function pwCard(r, index) {
     const target = PW.captionTarget;
     const cover = r.jobs.find(j => j.active && j.cover)?.cover || r.jobs.find(j => j.cover)?.cover;
     const noPhotos = r.jobs.filter(j => !j.imgs).length;
     const needs = [];
     if (noPhotos && (r.nPhotos || cover)) needs.push(r.jobs.length === 1 ? 'Chưa gắn ảnh vào bài' : `${noPhotos} bài chưa gắn ảnh`);
     if (r.captionMissing > 0 && (!r.inBundle || r.jobs.length)) needs.push(`Thiếu ${r.captionMissing} caption${r.draft ? ' · có bản nháp' : ''}`);
-    const state = r.hasActive ? poTag(r.inBundle ? 'Có trong bài tổng' : 'Đang bật', 'mua') : poTag(r.why, 'ban');
+    const state = r.hasActive ? poTag(r.inBundle ? 'Có trong bài tổng' : 'Đang bật', 'mua')
+      : r.jobs.length || r.later ? poTag(r.why, 'ban') : '';
+    const pick = !r.dir && !cover && !r.photos.length && !r.heic;
+    const menuId = 'pw_more_' + index;
     return `<article data-match-stock="${esc(r.id)}" class="pw-card pw-item-card${r.later ? ' hid' : ''}">
-      <div class="pw-ph">${pwPhotos(r, cover)}</div>
+      <div class="pw-ph">${pick
+        ? `<button class="noph pw-pick" type="button" data-pick="${esc(r.id)}" title="Chưa nối thư mục ảnh">${svgIco('folder')} Chọn thư mục ảnh</button>`
+        : pwPhotos(r, cover)}</div>
       <div class="pw-bd">
         <div class="pw-h"><button type="button" class="pr-name" data-price-id="${esc(r.id)}">${esc(r.name)}</button>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : '<span class="pw-pr pw-missing" title="Điền Giá bán đề xuất trên Notion">Thiếu giá</span>'}</div>
         <div class="pw-why">${state}${r.later ? ` <span class="mut">Đã ẩn ${esc(dm(r.later.at))}</span>` : ''}${!r.hasActive && r.posted ? ` <span class="mut">đã đăng ${r.posted} lượt, bài cuối ${esc(dm(r.lastAt))}</span>` : ''}${r.lastAt && r.hasActive ? ` <span class="mut">${r.groups} nhóm · ${r.buyers} khách</span>` : ''}${r.shared && r.nPhotos ? ' <span class="mut">Ảnh Drive dùng chung</span>' : ''}</div>
         ${needs.length ? `<ul class="pw-needs" aria-label="Việc còn thiếu">${needs.map(need => `<li>${esc(need)}</li>`).join('')}</ul>` : ''}
         <div class="row pw-act">
           ${r.jobs.length ? r.jobs.map(j => `<button class="btn${j.active ? '' : ' pri'}" data-job="${j.id}" data-item="${esc(r.id)}">${r.draft && j.caps < target ? 'Sửa caption nháp' : j.active ? 'Sửa bài' : 'Sửa bài (đang tắt)'}</button>`).join('') : `<button class="btn pri" data-new="${esc(r.id)}">${r.draft ? 'Sửa caption nháp' : 'Tạo bài'}</button>`}
-          ${r.dir ? '' : `<button class="btn" data-pick="${esc(r.id)}">Chọn thư mục</button>`}
+          ${r.dir || pick ? '' : `<button class="btn" data-pick="${esc(r.id)}">Chọn thư mục</button>`}
           <button class="btn" type="button" data-record-sale="${esc(r.id)}">Ghi bán</button>
-          <button class="btn danger" data-remove="${esc(r.id)}" title="Trả chủ, nhập nhầm hoặc lý do khác">Xoá</button>
-          <button class="btn pw-gh" type="button" data-later="${esc(r.id)}" data-back="${r.later ? '1' : '0'}"
-            title="${r.later ? 'Hiện lại trong danh sách' : 'Chỉ ẩn khỏi danh sách, giữ lịch đăng'}">${r.later ? 'Hiện lại' : 'Ẩn'}</button>
+          <button class="btn pw-more" type="button" popovertarget="${menuId}" aria-label="Thêm thao tác cho ${esc(r.name)}">Thêm ${svgIco('chevron-down')}</button>
+          <div popover class="po-menu" role="group" id="${menuId}" aria-label="Thao tác khác">
+            <button class="btn" type="button" data-later="${esc(r.id)}" data-back="${r.later ? '1' : '0'}"
+              title="${r.later ? 'Hiện lại trong danh sách' : 'Chỉ ẩn khỏi danh sách, giữ lịch đăng'}">${r.later ? 'Hiện lại' : 'Ẩn'}</button>
+            <button class="btn danger" type="button" data-remove="${esc(r.id)}" title="Trả chủ, nhập nhầm hoặc lý do khác">Xoá</button>
+          </div>
         </div>
       </div></article>`;
   }
@@ -323,7 +331,7 @@
 
   async function pwOpenRemove(trigger) {
     const itemId = trigger.dataset.remove, complete = trigger.dataset.complete === '1';
-    const pick = { trigger, busy: false, refresh: false };
+    const pick = { trigger: trigger.closest('.po-menu')?.previousElementSibling || trigger, busy: false, refresh: false };
     pwPick = pick;
     trigger.disabled = true; ButtonUI.busy(trigger, true);
     let pv;
@@ -333,7 +341,7 @@
     if (pwPick !== pick) return;
     if (pv.recordOrderId) {
       pwPick = null;
-      saleRecord.view(pv.recordOrderId, trigger);
+      saleRecord.view(pv.recordOrderId, pick.trigger);
       return;
     }
 
@@ -489,9 +497,9 @@
   }
 
   /* chọn thư mục cho 1 món */
-  function pwOpenPick(itemId, { row, dirs = PW?.dirs, orderId = 0, onClose } = {}) {
+  function pwOpenPick(itemId, { row, dirs = PW?.dirs, orderId = 0, onClose, trigger } = {}) {
     const r = row || PW.rows.find(x => x.id === itemId) || { id: itemId, name: (PW.warns.find(w => w.itemId === itemId) || {}).text || itemId, dir: '' };
-    pwPick = { itemId, q: '', onClose }; const dlg = $('#pw_dlg'); dlg.hidden = false;
+    pwPick = { itemId, q: '', onClose, trigger }; const dlg = $('#pw_dlg'); dlg.hidden = false;
     const draw = () => {
       const q = pwPick.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
       const key = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');

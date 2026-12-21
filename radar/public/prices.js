@@ -13,6 +13,7 @@ window.pricePanel = (() => {
   const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll');
   const rows = new Map(), edits = new Map(), saving = new Set(), panels = new Map();
   const tabs = [$('#pr_active'),$('#pr_idle')];
+  const priceFilter = $('#pr_filter');
   let bulk = false, loading = 0, posting = true, visible = [];
   const reveal = $('#pr_cost');
   const oldFirst = $('#pr_old');
@@ -25,6 +26,7 @@ window.pricePanel = (() => {
     reveal.textContent = 'Xem vốn và lãi';
     oldFirst.checked = false;
     oldFirst.disabled = true;
+    oldFirst.parentElement.hidden = true;
     for (const el of table.querySelectorAll('[data-pr-margin]')) el.textContent = '';
   }
 
@@ -57,6 +59,7 @@ window.pricePanel = (() => {
       if (detailsId !== id) return;
       costInfo = new Map(data.map(row => [row.id,row]));
       oldFirst.disabled = false;
+      oldFirst.parentElement.hidden = false;
       draw();
     } catch (error) {
       if (detailsId !== id) return;
@@ -102,6 +105,7 @@ window.pricePanel = (() => {
     }
     all.title='Lưu các dòng đang hiển thị';
     all.disabled = bulk || !n || !!saving.size;
+    all.hidden = !bulk && !n;
     all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả'+(n ? ' ('+n+')' : '');
   }
   const views = id => document.querySelectorAll('[data-pr-row="'+CSS.escape(id)+'"]');
@@ -180,10 +184,30 @@ window.pricePanel = (() => {
       node.querySelector('button').onclick = ()=>mount(node,id,onLoad);
     }
   }
-  function draw() {
-    const search = normalize($('#pr_find').value.trim()), type = $('#pr_type').value, filter = $('#pr_filter').value;
+  function fromHome(missing) {
+    if (missing) {
+      $('#pr_find').value = '';
+      $('#pr_type').value = '';
+      priceFilter.value = 'missing';
+    } else if (priceFilter.value==='missing') priceFilter.value = '';
+    if (rows.size) draw({pickTab:true});
+    show('post','prices');
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  function matchesPrice(row) {
+    // Số món thiếu giá trên Trang chủ chỉ tính hàng nhà.
+    switch (priceFilter.value) {
+      case 'missing': return !row.kg && !(row.dang > 0);
+      case 'up': return !row.up;
+      case 'web': return !row.kg && !row.web;
+      default: return true;
+    }
+  }
+  function draw({pickTab=false} = {}) {
+    const search = normalize($('#pr_find').value.trim()), type = $('#pr_type').value;
     const matches = [...rows.values()].filter(r=>(!type || r.category===type) &&
-      normalize(r.code+' '+r.name).includes(search) && (!filter || (filter==='up'?!r.up:!r.kg && !r.web)));
+      normalize(r.code+' '+r.name).includes(search) && matchesPrice(r));
+    if (pickTab && matches.length && !matches.some(r=>r.posting===posting)) posting = !posting;
     for (const [i,button] of tabs.entries()) {
       const selected = posting===(i===0);
       button.setAttribute('aria-selected',String(selected));
@@ -205,7 +229,7 @@ window.pricePanel = (() => {
     }
     if (oldFirst.checked) shown.sort((a,b) => (costInfo.get(b.id)?.age ?? -1) - (costInfo.get(a.id)?.age ?? -1));
     visible = shown.map(r=>r.id);
-    const empty = search || type || filter ? 'Không có món khớp bộ lọc trong tab này.' :
+    const empty = search || type || priceFilter.value ? 'Không có món khớp bộ lọc trong tab này.' :
       posting ? 'Chưa có món nào bật đăng.' : 'Tất cả món đều đang bật đăng.';
     if (!shown.length) table.innerHTML = '<p class="mut">'+empty+'</p>';
     else {
@@ -234,7 +258,7 @@ window.pricePanel = (() => {
     try {
       const data = await api('/api/prices','GET',null,true);
       if (loading!==seq) return;
-      if (!rows.size && !data.some(r=>r.posting) && data.length) posting=false;
+      const pickTab = !rows.size || priceFilter.value==='missing';
       rows.clear();
       for (const r of data) {
         if (!categories.has(r.category)) r.category='khac';
@@ -247,7 +271,7 @@ window.pricePanel = (() => {
       for (const [key,label] of categories) if (present.has(key)) types.add(new Option(label,key));
       types.value = [...types.options].some(o=>o.value===old) ? old : '';
       status.textContent='';
-      draw();
+      draw({pickTab});
     } catch (err) {
       if (loading!==seq) return;
       status.innerHTML=esc(err.message)+' <button class="btn" type="button">Thử lại</button>';
@@ -296,6 +320,10 @@ window.pricePanel = (() => {
         if (it && option) option.textContent=it.name+' · '+fmt(row.dang);
       }
       window.dispatchEvent(new CustomEvent('pricesaved',{detail:row}));
+      if (!bulk && priceFilter.value==='missing' && visible.includes(id) && !matchesPrice(row)) {
+        status.textContent = row.name + ' · ' + (result.message || 'Đã lưu giá');
+        draw({pickTab:true});
+      }
       if (typeof tab!=='undefined' && tab==='post' && poSub==='wait') { pwLoad(); window.pwKgReload?.(); }
       return true;
     } catch (err) {
@@ -327,7 +355,8 @@ window.pricePanel = (() => {
   $('#pr_close').onclick=()=>$('#pr_dialog').close();
   $('#pr_dialog').onclose=()=>mount($('#pr_item'),'');
   $('#pr_find').oninput=draw;
-  $('#pr_filter').onchange=$('#pr_type').onchange=draw;
+  priceFilter.onchange=()=>draw({pickTab:true});
+  $('#pr_type').onchange=draw;
   all.onclick=async ()=>{
     const ids=draftIds();
     bulk=true;count();
@@ -338,7 +367,11 @@ window.pricePanel = (() => {
         if (await save(id)) n++;
       }
       status.textContent='Đã lưu '+n+' / '+ids.length+' món.'+(n<ids.length?' Kiểm tra các dòng chưa lưu.':'');
-    } finally {bulk=false;count();}
+    } finally {
+      bulk=false;
+      if (priceFilter.value==='missing') draw({pickTab:true});
+      else count();
+    }
   };
-  return {open,mount,mask};
+  return {open,mount,mask,fromHome};
 })();

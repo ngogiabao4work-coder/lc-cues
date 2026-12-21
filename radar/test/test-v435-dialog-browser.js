@@ -120,10 +120,16 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
     assert.doesNotMatch(await page.locator('#pw_list').innerText(), /Chuôi thử đã lên/);
     await posted.click();
     const card = page.locator('.pw-card').filter({ hasText: stock.name });
+    const more = card.locator('.pw-more');
+    await more.click();
+    await page.keyboard.press('Escape');
+    assert.equal(await card.locator('[data-remove]').isVisible(),false);
+    await more.click();
     await card.getByRole('button', { name:'Xoá', exact:true }).click();
     await page.locator('#pw_rm').waitFor();
     assert.equal(await page.locator('#pw_rm input[value=ban]').count(), 0);
     await page.locator('#pw_rm').getByRole('button', { name:'Huỷ' }).click();
+    assert.equal(await more.evaluate(b=>b===document.activeElement),true);
     const trigger = card.getByRole('button', { name:'Ghi bán', exact:true });
     await trigger.click();
     const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Lưu đơn', exact:true });

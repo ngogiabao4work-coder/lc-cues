@@ -202,9 +202,12 @@ for (const width of [1280, 390]) {
     const card = id => page.locator('#pw_list .pw-card').filter({ has: page.locator('[data-new="' + id + '"], [data-item="' + id + '"]') });
     const visible = card(itemId);
     await visible.waitFor();
+    assert.equal(await visible.locator('[data-remove]').isVisible(),false);
+    await visible.locator('.pw-more').click();
     await visible.getByRole('button',{name:'Ẩn',exact:true}).click();
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=later]').click();
+    await visible.locator('.pw-more').click();
     await visible.getByRole('button',{name:'Hiện lại',exact:true}).click();
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=can]').click();
@@ -217,7 +220,15 @@ for (const width of [1280, 390]) {
     } else assert.match(await visible.innerText(), /Thư mục chưa có ảnh/);
     const noPrice = await card('no-price').innerText();
     assert.match(noPrice, /Thiếu giá/);
-    assert.match(noPrice, /Chưa nối thư mục ảnh/);
+    assert.doesNotMatch(noPrice, /Chưa có bài/);
+    const pick = card('no-price').getByRole('button',{name:'Chọn thư mục ảnh'});
+    await pick.click();
+    await page.locator('#pw_q:focus').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await pick.evaluate(b=>b===document.activeElement),true);
+    await page.fill('#pw_find','Ghi bán');
+    assert.equal(await card('no-price').isVisible(),false);
+    await page.fill('#pw_find','');
     const savedLocally = card('saved').locator('.pw-ph img');
     assert.match(await savedLocally.getAttribute('src'), /^\/media\//);
     await savedLocally.scrollIntoViewIfNeeded();
@@ -425,6 +436,7 @@ test('Random nhanh trên màn hẹp và ký gửi không lấy tiêu đề nội
 test('Random bài tổng xem đúng danh sách và chèn riêng cho tài khoản được chọn', async t => {
   const page = await open(t);
   await page.locator('#po_sub [data-p=tong]').click();
+  await page.locator('#po_quickCreate').waitFor({state:'hidden'});
   await page.locator('[data-pt-new]').click();
   await page.locator('[data-pt-groups]').click();
   const range=page.locator('#pt_group option').filter({hasText:'2 đến dưới 5 triệu'});

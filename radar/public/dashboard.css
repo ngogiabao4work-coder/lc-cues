@@ -24,6 +24,7 @@
 .hm-pulse div:nth-child(2) b { color:var(--mua) }
 .hm-pulse div:nth-child(3) b { color:light-dark(#99600d,#f2c36c) }
 .hm-posting .hm-foot { margin-top:auto }
+.hm-posting [data-home="rep"] { margin-left:auto }
 .hm-tools,#hmDates,.hm-head,.hm-row,.hm-foot,.hm-sort,.hm-sort label {
   display:flex; align-items:center; gap:10px;
 }

@@ -84,6 +84,56 @@ test('Radar · chỉ Tổng, Mua, Bán. Khớp trước, HCM, 1 giờ, Đã nh�
   assert.equal(new URL(page.url()).hash,'#post/wait');
 });
 
+test('Radar · thu bộ lọc vẫn thấy điều kiện đang áp dụng và dùng được bàn phím',async t=>{
+  const page=await open(t,'radar');
+  const options=page.locator('#r_options'), more=page.locator('#r_more');
+  assert.equal(await options.isVisible(),false);
+  assert.equal(await page.locator('#densBtn').isVisible(),true);
+  await more.click();
+  await page.locator('#r_sort [data-s=prio]').click();
+  await page.locator('#r_nohn').check();
+  await page.locator('#r_dealer').check();
+  await page.keyboard.press('Escape');
+  assert.equal(await more.getAttribute('aria-expanded'),'false');
+  assert.equal(await more.evaluate(b=>b===document.activeElement),true);
+  assert.equal(await more.innerText(),'Bộ lọc · 3');
+  await page.locator('#r_cnt').filter({hasText:/Ưu tiên HCM.*Hiện cả Dealer.*Ẩn bài Hà Nội/}).waitFor();
+  await page.reload();
+  await page.locator('#r_cnt').filter({hasText:/Ưu tiên HCM.*Ẩn bài Hà Nội/}).waitFor();
+  assert.equal(await more.innerText(),'Bộ lọc · 2');
+  await more.click();
+  assert.equal(await page.locator('#r_sort [data-s=prio]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#r_nohn').isChecked(),true);
+  assert.equal(await page.locator('#r_dealer').isChecked(),false);
+});
+
+test('Radar · một lần bỏ lọc khi trống, chỉ tải lại một lần và giữ thứ tự ưu tiên',async t=>{
+  const page=await open(t,'radar');
+  await page.locator('#r_more').click();
+  await page.locator('#r_sort [data-s=prio]').click();
+  await page.locator('#r_nohn').check();
+  await page.locator('#r_hcm').click();
+  await page.locator('#r_int [data-i=BAN]').click();
+  await page.locator('#r_days').selectOption('1h');
+  await page.locator('#r_kw').fill('mẫu không tồn tại');
+  const reset=page.locator('[data-r-reset]');
+  await reset.waitFor();
+  assert.equal(await page.locator('#r_all').isVisible(),false);
+  const calls=[];
+  page.on('request',request=>{
+    if (new URL(request.url()).pathname==='/api/posts') calls.push(request.url());
+  });
+  await reset.click();
+  await page.waitForFunction(()=>document.querySelectorAll('#r_body tr[data-id]').length===4);
+  assert.equal(calls.length,1);
+  assert.equal(await page.locator('#r_kw').inputValue(),'');
+  assert.equal(await page.locator('#r_days').inputValue(),'3');
+  assert.equal(await page.locator('#r_sort [data-s=prio]').getAttribute('aria-pressed'),'true');
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelectorAll('#r_body tr[data-id]').length===4);
+  assert.equal(await page.locator('#r_nohn').isChecked(),false);
+});
+
 test('Radar · vạch Cũ còn đúng sau nhiều lần làm mới xen bài khớp',async t=>{
   const page=await open(t,'radar');
   const data=await (await page.request.get(base+'/api/posts?prioritizeMatches=1&status=new')).json();
