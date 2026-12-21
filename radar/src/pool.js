@@ -66,11 +66,12 @@ class ScannerPool {
   sync() {
     const accs = this.accounts();
     const on = accs.filter(a => a.enabled).length || 1;
-    const onIds = accs.filter(a => a.enabled).map(a => a.id);
+    // v5.37.0: acc Trang cá nhân không quét nhóm → không nhận phần nhóm ở chế độ Chấm điểm
+    const onIds = accs.filter(a => a.enabled && a.mode !== 'home').map(a => a.id);
     accs.forEach((a, i) => {
       let sc = this.map.get(a.id);
       if (!sc) { sc = new Scanner(this.db, a); this.map.set(a.id, sc); }
-      sc.acc = a; sc.accIdx = i; sc.accTotal = on; sc.onIdx = Math.max(0, onIds.indexOf(a.id)); sc.tag = on > 1 || accs.length > 1 ? `[${a.name}] ` : '';
+      sc.acc = a; sc.accIdx = i; sc.accTotal = onIds.length || 1; sc.onIdx = Math.max(0, onIds.indexOf(a.id)); sc.tag = on > 1 || accs.length > 1 ? `[${a.name}] ` : '';
     });
     return accs;
   }

@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.37.0 – Quét Radar gọn và đúng hơn
+- Chế độ quét (Săn khách / Chấm điểm) **không còn đè** acc đặt riêng *Trang cá nhân*. Từ 18/12 acc Bá Long bị ép quét nhóm nên mất nguồn bài từ bảng tin cá nhân; giờ nó quét trang cá nhân lại như cài đặt.
+- Acc vào một nhóm mà **3 lần liền đọc 0 bài** (thường do acc chưa vào nhóm hoặc đang chờ duyệt) → riêng acc đó bỏ qua nhóm 7 ngày, có dòng cảnh báo trong nhật ký. Acc khác vẫn quét nhóm đó, và không còn phải chờ 30 phút sau lượt hỏng.
+- Mở trang nhóm bị lỗi → bỏ qua lượt đó (trước đây đọc nhầm trang của nhóm trước, ghi sai nhóm).
+- Nhật ký quét gọn hơn: bỏ dòng "Làm mới tab", mỗi lượt vào nhóm chỉ 1 dòng (kèm lý do dừng), lượt không có bài mới thì không ghi; "Bắt đầu vòng quét" chỉ ghi vòng đầu.
+
 ## v5.36.1 – Sửa Chuyen-data.bat
 - Thư mục đích đã có sẵn (trống) không còn báo lỗi EEXIST.
 

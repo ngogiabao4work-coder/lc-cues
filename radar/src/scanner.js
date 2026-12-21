@@ -168,6 +168,25 @@ const VISIT = new Map();   // groupId → { acc, t }
 const inHours = (h, a, b) => { a = Number(a); b = Number(b); if (!(a >= 0) || !(b >= 0) || a === b) return false; return a < b ? h >= a && h < b : h >= a || h < b; };
 const takenByOther = (gid, accId, ms = 30 * 60e3) => { const v = VISIT.get(gid); return !!(v && v.acc !== accId && Date.now() - v.t < ms); };
 
+/* v5.37.0: nhóm mà TỪNG acc vào không đọc được bài nào (thường do acc chưa vào nhóm / chờ duyệt).
+   3 lần liền đọc 0 bài → acc đó bỏ qua nhóm 7 ngày; acc khác vẫn quét bình thường. Đọc được bài là xoá. */
+const SKIP_AFTER = 3, SKIP_DAYS = 7;
+function skipTable(x) { x.exec(`CREATE TABLE IF NOT EXISTS scan_skip (acc TEXT, gid TEXT, name TEXT DEFAULT '', zeros INTEGER DEFAULT 0, until INTEGER DEFAULT 0, PRIMARY KEY (acc, gid))`); }
+function skippedGroups(db, acc, now = Date.now()) {
+  try { skipTable(db.db); return new Set(db.db.prepare('SELECT gid FROM scan_skip WHERE acc = ? AND until > ?').all(acc, now).map(r => r.gid)); }
+  catch { return new Set(); }
+}
+/* trả về true nếu vừa chuyển sang bỏ qua */
+function noteRead(db, acc, gid, name, read, now = Date.now()) {
+  const x = db.db; skipTable(x);
+  if (read > 0) { x.prepare('DELETE FROM scan_skip WHERE acc = ? AND gid = ?').run(acc, gid); return false; }
+  const row = x.prepare('SELECT zeros, until FROM scan_skip WHERE acc = ? AND gid = ?').get(acc, gid);
+  const zeros = (row && row.until <= now && row.until ? 0 : (row ? row.zeros : 0)) + 1;
+  const until = zeros >= SKIP_AFTER ? now + SKIP_DAYS * 86400e3 : 0;
+  x.prepare('INSERT INTO scan_skip (acc, gid, name, zeros, until) VALUES (?, ?, ?, ?, ?) ON CONFLICT(acc, gid) DO UPDATE SET name = excluded.name, zeros = excluded.zeros, until = excluded.until').run(acc, gid, name || '', until ? 0 : zeros, until);
+  return !!until;
+}
+
 class Scanner {
   constructor(db, acc) {
     this.db = db;
@@ -204,6 +223,8 @@ class Scanner {
     const s = this.db.getSettings(), a = this.acc || {};
     for (const k of ['mode', 'speed', 'groupsPerRound', 'maxPostsPerSource', 'maxMinutesPerSource', 'repeatEveryMinutes', 'homeMinutes', 'restMinMinutes', 'restMaxMinutes', 'daysBack'])
       if (a[k] !== undefined && a[k] !== null && a[k] !== '') s[k] = a[k];
+    // v5.37.0: chế độ quét (Săn khách / Chấm điểm) chỉ áp cho acc quét nhóm; acc đặt riêng Trang cá nhân giữ nguyên
+    if (a.mode === 'home') return s;
     return applyPreset(s);
   }
 
@@ -247,7 +268,6 @@ class Scanner {
       p.on('response', r => this.onResponse(r));
       this.page = p; this.pageBorn = Date.now();
       await old.close().catch(() => { });
-      this.log('info', `Làm mới tab trình duyệt (sau ${m} phút) cho đỡ tốn RAM`);
     } catch (e) { this.log('warn', 'Không làm mới được tab: ' + e.message); }
   }
   async closeBrowser() { if (this.ctx) { await this.ctx.close().catch(() => { }); } this.ctx = null; this.page = null; this.status.browserOpen = false; }
@@ -263,8 +283,9 @@ class Scanner {
     const x = inHours(h, s.quietFrom, s.quietTo) ? 4 : inHours(h, s.peakFrom, s.peakTo) ? 1 : 1.5;
     const every = Math.max(5, Number(s.hotEveryMinutes) || 20) * x * 60e3, now = Date.now(), top = hot[0].n || 1, me = this.acc && this.acc.id;
     let best = null, bestW = 0;
+    const skip = skippedGroups(this.db, me);
     for (const g of hot) {
-      if (takenByOther(g.id, me, 20 * 60e3)) continue;
+      if (takenByOther(g.id, me, 20 * 60e3) || skip.has(g.id)) continue;
       const v = VISIT.get(g.id), last = Math.max(g.lastScanned || 0, v ? v.t : 0), late = (now - last) / every;
       if (late < 1) continue;
       const w = Math.min(late, 1e6) * (1 + g.n / top);
@@ -280,7 +301,8 @@ class Scanner {
       x.exec(`CREATE TABLE IF NOT EXISTS scancheck (gid TEXT PRIMARY KEY, name TEXT DEFAULT '', dueAt INTEGER, until INTEGER, tries INTEGER DEFAULT 0)`);
       x.prepare('DELETE FROM scancheck WHERE until < ? OR tries >= 2').run(now);
       const me = this.acc && this.acc.id;
-      const row = x.prepare('SELECT * FROM scancheck WHERE dueAt <= ? ORDER BY dueAt').all(now).find(r => !takenByOther(r.gid, me, 10 * 60e3));
+      const skip = skippedGroups(this.db, me);
+      const row = x.prepare('SELECT * FROM scancheck WHERE dueAt <= ? ORDER BY dueAt').all(now).find(r => !takenByOther(r.gid, me, 10 * 60e3) && !skip.has(r.gid));
       if (!row) return null;
       x.prepare('UPDATE scancheck SET tries = tries + 1, dueAt = ? WHERE gid = ?').run(now + 90 * 60e3, row.gid);   // chưa thấy thì 1,5 giờ sau ghé lần 2
       const g = this.db.listGroups().find(z => z.id === row.gid);
@@ -320,6 +342,7 @@ class Scanner {
     this.status.alert = '';
     this.status.running = true;
     this.status.startedAt = Date.now();
+    this.rounds = 0;
     this.status.session = { new: 0, dup: 0, known: 0, skip: 0, off: 0, black: 0, noLink: 0, read: 0, gql: 0, linkAnh: 0, linkGql: 0, linkFiber: 0, linkHover: 0, lateLink: 0 };
     this.run().catch(e => { this.log('error', 'Lỗi: ' + (e && e.message || e)); this.status.alert = 'Lỗi: ' + (e && e.message || e); })
       .finally(() => { this.status.running = false; this.status.phase = this.status.alert ? 'Đã dừng vì cảnh báo' : 'Đang nghỉ'; this.status.nextRoundAt = null; });
@@ -332,7 +355,8 @@ class Scanner {
       const s = this.cfg();
       let sources;
       if (s.mode === 'groups') {
-        let list = this.db.listGroups().filter(g => g.active && !g.removed);
+        const skip = skippedGroups(this.db, this.acc && this.acc.id);
+        let list = this.db.listGroups().filter(g => g.active && !g.removed && !skip.has(g.id));
         if (s.groupOrder === 'fixed') {
           // v5.11.0 Chấm điểm: phần nhóm cố định của acc này, nhóm lâu chưa vào nhất đi trước
           list = list.filter(g => shareOf(g.id, this.accTotal) === (this.onIdx ?? this.accIdx)).sort((a, b) => (a.lastScanned || 0) - (b.lastScanned || 0));
@@ -360,11 +384,13 @@ class Scanner {
           .map(g => ({ url: g.url.replace(/\/$/, '') + '/?sorting_setting=CHRONOLOGICAL', groupId: g.id, name: g.name }));
       } else sources = [{ url: 'https://www.facebook.com/groups/feed/', groupId: null, name: 'Bảng tin nhóm' }];
       this.status.sourcesTotal = sources.length;
-      this.log('info', `Bắt đầu vòng quét: ${sources.length} nguồn, tốc độ ${s.speed}`);
+      // v5.37.0: chỉ ghi nhật ký vòng đầu (chế độ Săn khách lặp mỗi phút → trước đây ~6.000 dòng/tuần)
+      const firstRound = !this.rounds; this.rounds = (this.rounds || 0) + 1;
+      if (firstRound) this.log('info', `Bắt đầu vòng quét: ${sources.length} nguồn, tốc độ ${s.speed}` + (skip && skip.size ? ` · bỏ qua ${skip.size} nhóm acc này chưa đọc được` : ''));
       // v4.0: làn NHÓM NÓNG chen vào giữa các nhóm thường; nhóm acc khác vừa vào thì bỏ qua (không tốn lượt, không vào trùng)
       const hotIds = new Set();
       if (s.mode === 'groups' && s.hotOn !== false) { try { for (const g of this.db.hotGroups(Number(s.hotDays) || 14, Number(s.hotN) || 20)) hotIds.add(g.id); } catch { } }
-      if (hotIds.size) this.log('info', `Làn nhóm nóng: ${hotIds.size} nhóm nhiều bài cần mua HCM, vào lại mỗi ~${Number(s.hotEveryMinutes) || 20} phút lúc cao điểm`);
+      if (hotIds.size && firstRound) this.log('info', `Làn nhóm nóng: ${hotIds.size} nhóm nhiều bài cần mua HCM, vào lại mỗi ~${Number(s.hotEveryMinutes) || 20} phút lúc cao điểm`);
       let hotRun = 0;
       for (let i = 0; i < sources.length && !this.stopFlag; i++) {
         let src = sources[i];
@@ -433,7 +459,9 @@ class Scanner {
     const page = this.page;
     if (!page) { this.stopFlag = true; return ''; }   // cửa sổ trình duyệt bị đóng giữa chừng
     this.status.phase = 'Mở ' + src.name;
-    await page.goto(src.url, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => this.log('warn', 'Không mở được ' + src.name + ': ' + e.message));
+    // v5.37.0: mở lỗi thì bỏ qua nhóm – trước đây vẫn đọc trang của nhóm TRƯỚC rồi ghi bài vào nhóm này (sai link)
+    const opened = await page.goto(src.url, { waitUntil: 'domcontentloaded', timeout: 60000 }).then(() => true, e => { this.log('warn', 'Không mở được ' + src.name + ', bỏ qua lượt này: ' + e.message); return false; });
+    if (!opened) { if (src.groupId) VISIT.delete(src.groupId); return ''; }
     await this.sleep(rnd(3, 5));
     if (/facebook\.com\/(login\.php|login\/|login\?|checkpoint|two_step_verification)/.test(page.url())) return 'Chưa đăng nhập Facebook (hoặc bị yêu cầu xác minh) ở tài khoản này';
     let blocked = await page.evaluate(inPageBlocked, { words: BLOCK_WORDS }).catch(() => '');
@@ -441,7 +469,7 @@ class Scanner {
     await page.mouse.move(640, 450).catch(() => { });
 
     const t0 = Date.now();
-    let read = 0, known = 0, old = 0, idle = 0, found = 0, lastHeight = 0;
+    let read = 0, known = 0, old = 0, idle = 0, found = 0, lastHeight = 0, why = '';
     const maxMs = s.maxMinutesPerSource * 60e3;
     const cutoff = Date.now() - s.daysBack * 86400e3;
     const knownLimit = src.home ? Infinity : s.mode === 'groups' ? (Number(s.knownLimit) || 10) : 30; // trang cá nhân: lướt đủ thời gian rồi F5
@@ -514,10 +542,10 @@ class Scanner {
         }
         this.fillPending();
       });
-      if (s.mode === 'groups' && old >= 5) { this.log('info', `${src.name}: đã tới bài cũ hơn ${s.daysBack} ngày`); break; }
-      if (known >= knownLimit) { this.log('info', `${src.name}: gặp ${known} bài đã có liên tiếp → tới chỗ quét lần trước`); break; }
-      if (read >= s.maxPostsPerSource) { this.log('info', `${src.name}: đủ ${s.maxPostsPerSource} bài`); break; }
-      if (Date.now() - t0 > maxMs) { this.log('info', `${src.name}: hết ${s.maxMinutesPerSource} phút`); break; }
+      if (s.mode === 'groups' && old >= 5) { why = `tới bài cũ hơn ${s.daysBack} ngày`; break; }
+      if (known >= knownLimit) { why = `gặp ${known} bài đã có liên tiếp`; break; }
+      if (read >= s.maxPostsPerSource) { why = `đủ ${s.maxPostsPerSource} bài`; break; }
+      if (Date.now() - t0 > maxMs) { why = `hết ${s.maxMinutesPerSource} phút`; break; }
 
       blocked = await page.evaluate(inPageBlocked, { words: BLOCK_WORDS }).catch(() => '');
       if (blocked) return blocked;
@@ -527,13 +555,21 @@ class Scanner {
       const [a, b] = SPEED[s.speed] || SPEED[2];
       await this.sleep(rnd(a, b));
       const h = await page.evaluate(() => document.body.scrollHeight).catch(() => 0);
-      if (!items.length && h === lastHeight) { if (++idle >= 6) { this.log('info', `${src.name}: không tải thêm bài`); break; } } else idle = 0;
+      if (!items.length && h === lastHeight) { if (++idle >= 6) { why = 'không tải thêm bài'; break; } } else idle = 0;
       lastHeight = h;
     }
     this.fillPending();
     if (src.groupId) this.db.touchGroup(src.groupId, found);
-    this.log('info', `${src.name}: đọc ${read} bài, ${found} bài mới/gộp`);
+    // v5.37.0: 1 dòng mỗi lượt vào nhóm (gộp lý do dừng); lượt không có gì mới thì không ghi
+    if (found || !read || src.home) this.log('info', `${src.name}: đọc ${read} bài, ${found} bài mới/gộp` + (why ? ` · dừng: ${why}` : ''));
+    if (src.groupId && !src.home && !this.stopFlag) {
+      const me = this.acc && this.acc.id;
+      try {
+        if (!read) VISIT.delete(src.groupId);   // acc này không đọc được → acc khác vào được ngay, không phải chờ 30 phút
+        if (noteRead(this.db, me, src.groupId, src.name, read)) this.log('warn', `${src.name}: ${SKIP_AFTER} lần liền không đọc được bài nào (có thể acc chưa vào nhóm hoặc đang chờ duyệt) → acc này bỏ qua nhóm ${SKIP_DAYS} ngày, acc khác vẫn quét`);
+      } catch { }
+    }
     return '';
   }
 }
-module.exports = { PRESETS, applyPreset, shareOf, Scanner, inPageCollect, inPageRead, inPageBlocked, MSG_SEL, VISIT, inHours };
+module.exports = { noteRead, skippedGroups, SKIP_AFTER, PRESETS, applyPreset, shareOf, Scanner, inPageCollect, inPageRead, inPageBlocked, MSG_SEL, VISIT, inHours };
