@@ -66,8 +66,8 @@ function checkout({db,cart,notion,remover,consign,runSaleSync}) {
     const method=pay.mode==='coc' ? 'cod' : pay.mode;
     const held=new Set();
     const parts=items.map((item,index)=>{
-      const data={...sale, price:item.price, itemId:item.id, recordKey:draft.key+'-'+index, confirm:true,
-        method, deposit:0, ship:index===0 ? pay.ship : 0};
+      const data={...sale, price:draft.prices[index], itemId:item.id, recordKey:draft.key+'-'+index, confirm:true,
+        method, deposit:0, ship:index===0 ? pay.total-sale.price : 0};
       if (item.kind==='home') {
         if (remover.removing.has(item.id)) throw Error('Món đang được xử lý. Kiểm tra lại kho.');
         const {lead}=remover.sales.newSaleTerms(data,link);
@@ -100,18 +100,30 @@ function checkout({db,cart,notion,remover,consign,runSaleSync}) {
       const id=Number(item.id.slice(3));
       const record=consign.get(id);
       if (!record.due) x.prepare('UPDATE kg_item SET due=? WHERE id=?').run(data.due,id);
-      consign.change({action:'sell',id,rev:item.rev,updatedAt:item.updatedAt,expected:item.listed,final:item.price});
+      consign.change({action:'sell',id,rev:item.rev,updatedAt:item.updatedAt,expected:item.listed,final:data.price});
       ref='k:'+id+':'+consign.get(id).closedAt;
       const title=item.code+' · '+item.name+' · LC-'+draft.number;
       x.prepare(`INSERT INTO invoice_consigned(ref,batch,title,source,customerSource,customerId,date,due,price)
         VALUES(?,?,?,?,?,?,?,?,?)`).run(ref,draft.key,title,draft.source,draft.customers,customerId,data.date,data.due,data.price);
     } else {
       ref='m:'+draft.key+':'+index;
-      x.prepare('INSERT INTO sales_extra(ref,name,price,at) VALUES(?,?,?,?)').run(ref,item.name,item.price,now);
+      x.prepare('INSERT INTO sales_extra(ref,name,price,at) VALUES(?,?,?,?)').run(ref,item.name,data.price,now);
     }
     const paid=data.method!=='cod' || data.deposit===data.price+data.ship;
     x.prepare(`INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery,receivedAt,deposit)
       VALUES(?,'facebook','',?,?,'new',?,?)`).run(ref,data.method,data.ship,paid ? now : 0,data.deposit);
+  }
+
+  // Đơn một món cũ và giỏ nhiều món dùng cùng giao dịch để xuất lại
+  // đúng giá gốc, phí giao và chiết khấu đã chốt.
+  function recordOrder(data, originalPrice, originalShip) {
+    if (data.price===originalPrice && data.ship===originalShip) return remover.record(data);
+    return remover.sales.transaction(()=>{
+      const order = remover.record(data);
+      x.prepare('INSERT INTO invoice_discount(orderId,amount,shipping) VALUES(?,?,?)')
+        .run(order.id,originalPrice-data.price,originalShip-data.ship);
+      return order;
+    });
   }
 
   async function confirm(input) {
@@ -135,7 +147,7 @@ function checkout({db,cart,notion,remover,consign,runSaleSync}) {
         const now=Date.now();
         for (const [index,{item,data}] of parts.entries()) {
           if (item.kind==='home') {
-            const order=remover.record(data);
+            const order=recordOrder(data,item.price,index===0 ? draft.pay.ship : 0);
             ids.push(order.id);
             if (customerId) x.prepare('UPDATE item_sold_local SET notionCustomerId=? WHERE orderId=?').run(customerId,order.id);
           } else saveExtra(draft,item,data,index,customerId,now);
@@ -148,7 +160,7 @@ function checkout({db,cart,notion,remover,consign,runSaleSync}) {
     }
     return sync(key);
   }
-  return {pending,confirm,sync};
+  return {pending,confirm,sync,recordOrder};
 }
 
 module.exports = {checkout};

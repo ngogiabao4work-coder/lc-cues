@@ -48,8 +48,8 @@
       const canUndo = order.canCancel || order.notionState==='sent';
       controls = `<div class="row">${actions(p)}${canUndo ? btn('return',p.delivery==='new'?'Hủy đơn':'Hoàn hàng') : ''}</div>`;
       if (order.unified) controls += `<div class="row sf-bill">
-        <select name="template" aria-label="Mẫu hóa đơn"><option value="bien-nhan">Biên nhận</option>
-          <option value="the-san-pham">Thẻ sản phẩm</option><option value="chuan">Hóa đơn chuẩn</option></select>
+        <select name="template" aria-label="Mẫu hóa đơn"><option value="bien-nhan">A · Kem xanh có ảnh</option>
+          <option value="chuan">B · Tối giản</option><option value="the-san-pham">C · Đen vàng có ảnh</option></select>
         <label><input type="checkbox" name="hidePrice"> Che giá</label>${btn('invoice','Xuất hóa đơn',true)}
         </div><div id="sf_receipt"></div>`;
     } else if (['undo_queued','undo_blocked'].includes(order.notionState)) controls=btn('retry','Thử lại hoàn đơn');

@@ -395,7 +395,8 @@ window.webPanel = (() => {
     const c=state.config;
     return `<details class="card"><summary>QR và câu đổi trả trên hóa đơn</summary>
       <form data-form="receipt">${area('returns','Câu đổi trả đã duyệt',c.returns)}
-      <label>QR nhận tiền · tối đa 3 MB<input type="file" name="qr" accept="image/png,image/jpeg,image/webp"></label>
+      <label>QR nhận tiền · tự cắt phần mã · tối đa 3 MB<input type="file" name="qr" accept="image/png,image/jpeg,image/webp"></label>
+      ${c.qrUnreadable?'<p class="warn">Chưa đọc được mã. Chọn ảnh rõ, đủ bốn góc.</p>'+check('clearQr','Bỏ QR hiện tại',false):''}
       ${c.qr?`<div class="wa"><img class="wqr" alt="QR hiện tại" src="${safe(c.qr)}">${check('clearQr','Bỏ QR hiện tại',false)}</div>`:''}
       <div class="wa wend">${save('Lưu thông tin hóa đơn')}</div></form></details>`;
   }
@@ -441,10 +442,13 @@ window.webPanel = (() => {
         ${field('facebookLink','Link Facebook khách','','text','placeholder="facebook.com/…" maxlength="300"')}
       </div>
       <div class="wfields">
-        ${select('template','Mẫu hóa đơn',[['bien-nhan','Biên nhận'],['the-san-pham','Thẻ sản phẩm'],['chuan','Hóa đơn chuẩn'],['','Đơn giản']],billPref('template','bien-nhan'))}
+        ${select('template','Mẫu hóa đơn',[['bien-nhan','A · Kem xanh có ảnh'],['chuan','B · Tối giản'],['the-san-pham','C · Đen vàng có ảnh'],['','Đơn giản']],billPref('template','bien-nhan'))}
         ${select('payMode','Thanh toán',[['ck','Chuyển khoản đủ'],['coc','Đặt cọc, còn lại COD'],['cod','COD toàn bộ'],['tm','Tiền mặt']],billPref('payMode','ck'))}
-        ${field('deposit','Đã cọc (đ)','','text','inputmode="numeric" placeholder="0"')}
+      </div>
+      <div class="wfields wbillMoney">
         ${field('ship','Phí ship (đ)','','text','inputmode="numeric" placeholder="0"')}
+        ${field('discount','Chiết khấu (đ)','','text','inputmode="numeric" placeholder="0"')}
+        ${field('deposit','Đã cọc (đ)','','text','inputmode="numeric" placeholder="0"')}
       </div>
       <div id="wbillTotal" aria-live="polite"></div>
       <div class="wbar">${check('hidePrice','Che giá',billPref('hidePrice','')==='1')}${save('Xuất ảnh PNG')}</div>
@@ -477,14 +481,21 @@ window.webPanel = (() => {
     const prices=billLines().map(l=>saleInput.priceVnd(l.price));
     const cost = el=>el.value.trim() && el.value.trim()!=='0' ? saleInput.priceVnd(el.value) : 0;
     const ship=cost(control('ship')), deposit=cost(control('deposit')), mode=control('payMode').value;
-    const valid=prices.every(Boolean) && ship!==null && deposit!==null;
-    const sum=prices.reduce((a,b)=>a+b,0), total=sum+ship;
+    const discount=saleInput.invoiceDiscount(control('discount').value);
+    const sum=prices.reduce((a,b)=>a+b,0);
+    const total=sum+ship-discount;
+    const valid=prices.every(Boolean) && ship!==null && deposit!==null && discount!==null && total>=0;
     const show=n=>valid?n.toLocaleString('vi-VN')+' đ':'—';
     const due=mode==='coc' || mode==='cod';
-    const error = deposit>total ? 'Tiền cọc lớn hơn tổng đơn.' :
+    const error = discount===null ? 'Nhập chiết khấu bằng đồng, ví dụ 200k.' :
+      prices.every(Boolean) && total<0 ? 'Chiết khấu lớn hơn tổng đơn.' :
+      valid && discount && total<prices.length ? 'Mỗi món cần còn ít nhất 1 đ.' :
+      valid && deposit>total ? 'Tiền cọc lớn hơn tổng đơn.' :
       mode==='cod' && deposit ? 'Chọn Đặt cọc nếu khách đã cọc.' : '';
     q('#wbillTotal').innerHTML=`<div class="wbar"><span>Tiền hàng</span><span>${show(sum)}</span></div>
-      <div class="wbar"><b>Tổng đơn</b><b>${show(total)}</b></div>
+      ${ship ? `<div class="wbar"><span>Phí vận chuyển</span><span>${show(ship)}</span></div>` : ''}
+      ${discount ? `<div class="wbar up"><span>Chiết khấu</span><b>−${show(discount)}</b></div>` : ''}
+      <div class="wbar wbillGrand"><b>Tổng đơn</b><b>${show(total)}</b></div>
       ${error ? `<div class="down">${error}</div>` :
         due ? `<div class="wbar"><span>Còn thu COD</span><b>${show(total-deposit)}</b></div>` : ''}`;
   }
@@ -516,7 +527,7 @@ window.webPanel = (() => {
   async function exportBill(form) {
     const f = new FormData(form);
     const data = {lines:billLines(),hidePrice:f.has('hidePrice')};
-    for (const key of ['buyer','date','contact','facebookLink','template','payMode','deposit','ship']) data[key]=f.get(key);
+    for (const key of ['buyer','date','contact','facebookLink','template','payMode','deposit','ship','discount']) data[key]=f.get(key);
     try {
       localStorage.setItem('lcr_bill_template',data.template);
       localStorage.setItem('lcr_bill_payMode',data.payMode);
@@ -568,15 +579,19 @@ window.webPanel = (() => {
       }
     }
     const lines=billLines();
-    const summary=lines.map(line=>{
+    const allocation=receipt.allocation;
+    const summary=lines.map((line,index)=>{
       const product=billItems().find(item=>item.id===line.id);
       const name=product ? '#'+product.code+' '+product.name : line.name;
-      return name+' · '+money(saleInput.priceVnd(line.price));
+      const price=allocation ? allocation.prices[index] : saleInput.priceVnd(line.price);
+      return name+' · '+money(price);
     }).join('\n');
     const hasKg=lines.some(l=>l.id?.startsWith('kg:'));
     const question=sold ? 'Ghi bán '+lines.length+' món và lưu tổng giá hàng vào CSKH?' : 'Chỉ ghi tên khách và tổng giá hàng vào CSKH?';
     const explain=sold && hasKg ? '\nMỗi món ký gửi sẽ tạo một dòng Đã bán trong Kho Notion với giá thu bằng tiền hoàn về chủ.' : '';
-    if (!confirm(question+'\n'+summary+explain)) return;
+    const net=allocation ? '\nGiá sau chiết khấu '+money(allocation.discount)+'\n' : '\n';
+    const amount=allocation ? '\nTiền hàng ghi CSKH '+money(allocation.net)+' · Ship '+money(allocation.ship) : '';
+    if (!confirm(question+net+summary+amount+explain)) return;
     const form=q('[data-form=invoice]');
     form.inert=true;
     try {
@@ -807,7 +822,7 @@ window.webPanel = (() => {
     if (e.target.name==='markText') draft.prefs.profile.marks[Number(e.target.dataset.index)].label=e.target.value;
     if (e.target.closest('[data-form=invoice]')) {
       invalidateBill();
-      if (['price','ship','deposit','payMode'].includes(e.target.name)) updateBillTotal();
+      if (['price','ship','discount','deposit','payMode'].includes(e.target.name)) updateBillTotal();
     }
     if (e.target.closest('[data-form=site]')) previewDraft();
     if (e.target.name==='seoTitle') q('.wseoTitle').textContent=e.target.value;

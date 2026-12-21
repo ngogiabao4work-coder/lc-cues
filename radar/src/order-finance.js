@@ -35,6 +35,9 @@ function terms(input, price, priorDeposit = 0) {
 
 function schema(x) {
   x.exec(`
+    CREATE TABLE IF NOT EXISTS invoice_discount (
+      orderId INTEGER PRIMARY KEY REFERENCES sales_order(id), amount INTEGER NOT NULL, shipping INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS sales_payment (
       ref TEXT PRIMARY KEY, channel TEXT NOT NULL, contact TEXT NOT NULL, method TEXT NOT NULL,
       ship INTEGER NOT NULL, delivery TEXT NOT NULL, receivedAt INTEGER NOT NULL DEFAULT 0,
@@ -106,7 +109,8 @@ function reviseLocalPrice(x, itemId) {
 
 function details(x, order) {
   const ref = 'o:'+order.id;
-  const p = x.prepare('SELECT * FROM sales_payment WHERE ref=?').get(ref);
+  const p = x.prepare(`SELECT p.*,d.amount discount,d.shipping shipDiscount FROM sales_payment p
+    LEFT JOIN invoice_discount d ON d.orderId=? WHERE p.ref=?`).get(order.id,ref);
   // resale là giá lúc chốt để đối chiếu khi gửi lại đơn. Giá hiện tại lấy từ Kho.
   const trade = x.prepare(`SELECT t.itemId,t.name,t.value,t.resale,t.originalCost,i.status,i.price FROM sales_trade t
     LEFT JOIN items i ON i.id=t.itemId WHERE t.orderId=?`).get(order.id);
@@ -125,6 +129,7 @@ function details(x, order) {
   }
   return {
     ref, channel:p?.channel || 'facebook', contact:p?.contact || '', method:p?.method || 'unknown',
+    discount:p?.discount || 0, shipDiscount:p?.shipDiscount || 0,
     ship:p?.ship || 0, revision:p?.revision || 0, receivedAt:p?.receivedAt || 0, received,
     delivery:order.cancelledAt ? (p?.delivery === 'returned' ? 'returned' : 'cancelled') : p?.delivery || 'new',
     left:reversed ? 0 : Math.max(0,due-received), expense,

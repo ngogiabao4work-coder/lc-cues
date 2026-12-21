@@ -497,3 +497,82 @@ test('Khách đã cọc được tính một lần ngay trên ảnh COD, giữ �
   assert.equal(totals().pending,5030000);
   assert.equal(x.prepare('SELECT deposit FROM sales_order').get().deposit,500000);
 });
+
+test('Chiết khấu lưu đúng hàng nhà, ký gửi, món tự nhập, CSKH và lần xuất lại',async t=>{
+  const {preview,confirm,remover,x,pages,writes,consign,totals}=mixedInvoice(t);
+  const bill=await preview({discount:'575k'});
+  assert.deepEqual(bill.allocation,{prices:[3600000,1350000,45000,180000],net:5175000,ship:30000,discount:575000});
+  assert.match(bill.message,/Chiết khấu 575\.000 đ/);
+  assert.match(bill.message,/5\.205\.000/);
+  assert.match(bill.message,/4\.705\.000/);
+  assert.equal(writes.length,0);
+  const result=await confirm(bill.key,{discount:1,prices:[1]});
+  assert.equal(writes[0].properties['Giá chốt LC'].number,5175000);
+  assert.equal(pages[0].properties['Giá Thu'].number,1200000);
+  assert.equal(pages[0].properties['Giá Bán'].number,1350000);
+  assert.equal(consign.get(1).final,1350000);
+  assert.equal(x.prepare('SELECT price FROM sales_extra').get().price,45000);
+  assert.deepEqual(x.prepare('SELECT amount FROM sales_order ORDER BY id').all().map(r=>r.amount),[3600000,180000]);
+  assert.equal(totals().received,500000);
+  assert.equal(totals().pending,4705000);
+  assert.equal(totals().owed,1200000);
+  const order=remover.sales.orderSync(result.orderIds[0]);
+  const again=await orderInvoice(remover,{id:order.id,revision:order.payment.revision,discount:1},{},
+    {render:async()=>Buffer.from('png')});
+  assert.match(again.message,/Chiết khấu 400\.000 đ/);
+  assert.match(again.message,/3\.130\.000 đ thu COD/);
+  assert.deepEqual(await confirm(bill.key),result);
+  assert.equal(writes.length,2);
+});
+
+test('Chiết khấu giữ cọc của từng mã và phân bổ lẻ đến đồng cuối cùng',async t=>{
+  const {preview,confirm,lines,x,totals}=mixedInvoice(t);
+  x.prepare("INSERT INTO sales_lead(name,personId,stage,itemId,quote,deposit,createdAt,updatedAt) VALUES ('Khách mẫu','demo.buyer','deposit',?,4000000,3800000,1,1)").run(ITEM);
+  const bill=await preview({discount:'500.001',lines:lines.slice(0,2),deposit:'',payMode:'cod'});
+  assert.deepEqual(bill.allocation.prices,[3800000,1199999]);
+  await confirm(bill.key);
+  assert.equal(totals().received,3800000);
+  assert.equal(totals().pending,1229999);
+});
+
+test('Từ chối chiết khấu sai và bảo toàn giá khi thử lại đồng bộ ký gửi',async t=>{
+  const {preview,confirm,lines,remote,pages,writes,create}=mixedInvoice(t);
+  for (const discount of ['-12','2%','5.000k','6m']) await assert.rejects(preview({discount}),/chiết khấu/i);
+  await assert.rejects(preview({discount:'5m5'}),/cọc/i);
+  assert.equal(writes.length,0);
+  const bill=await preview({lines:[lines[1]],discount:'100k',hidePrice:true});
+  assert.doesNotMatch(bill.message,/100\.000|1\.400\.000|1\.500\.000|chiết khấu/i);
+  remote.drop=true;
+  assert.equal((await confirm(bill.key)).pending,1);
+  assert.equal((await create()['POST /api/web/invoice-retry']({key:bill.key})).pending,0);
+  assert.equal(pages.length,1);
+  assert.equal(pages[0].properties['Giá Bán'].number,1400000);
+});
+
+test('Cọc đủ sau chiết khấu giảm phần ship phải thu, xuất lại đúng tổng',async t=>{
+  const {preview,confirm,lines,totals,remover}=mixedInvoice(t);
+  const bill=await preview({lines:[lines[0]],discount:'530k',deposit:'3m5'});
+  assert.deepEqual(bill.allocation,{net:3500000,prices:[3500000],ship:0,discount:530000});
+  const result=await confirm(bill.key);
+  const order=remover.sales.orderSync(result.orderIds[0]);
+  assert.equal(totals().received,3500000);
+  assert.equal(totals().pending,0);
+  assert.equal(order.payment.ship,0);
+  const again=await orderInvoice(remover,{id:order.id,revision:order.payment.revision},{},
+    {render:async()=>Buffer.from('png')});
+  assert.match(again.message,/Chiết khấu 530\.000/);
+  assert.match(again.message,/Đã thanh toán đủ 3\.500\.000/);
+});
+
+test('Phân bổ giữ tổng chính xác cho 30 món và số tiền lớn',()=>{
+  const {netPrices}=require('../src/web/invoice-cart');
+  for(const size of [1,2,3,29,30]) {
+    const lines=Array.from({length:size},(_,i)=>({price:i%2===0?1000000000-i:i+1}));
+    const gross=lines.reduce((sum,item)=>sum+item.price,0);
+    for(const net of [size,size+1,Math.floor(gross/3),gross-1,gross]) {
+      const result=netPrices(lines,net,new Map());
+      assert.equal(result.reduce((a,b)=>a+b,0),net);
+      assert.ok(result.every((price,i)=>Number.isSafeInteger(price) && price>0 && price<=lines[i].price));
+    }
+  }
+});

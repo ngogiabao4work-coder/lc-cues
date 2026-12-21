@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.33.0 – Hóa đơn có ảnh và chiết khấu
+
+- Vào **Quản trị web → Hóa đơn**. Mẫu A nền kem xanh và mẫu C nền đen vàng có ảnh từng món. Mẫu B tối giản đặt số tiền và QR ở đầu. Món thiếu ảnh vẫn hiện tên và mã nếu có.
+- Nhập **Chiết khấu (đ)**, ví dụ **200k**. Tổng đơn bằng tiền hàng cộng phí vận chuyển trừ chiết khấu. Tiền còn thu trừ thêm cọc. Bấm **Xuất ảnh PNG** để xem trước.
+- Khi xác nhận, kiểm tra giá từng món sau giảm. Radar chia theo tỷ lệ giá, làm tròn tới đồng và giữ cọc từng mã. Mỗi giá bán tối thiểu 1 đ. Phần giảm vượt mức có thể trừ vào hàng được trừ vào phí giao. CSKH nhận tổng giá hàng sau giảm. Giá thu ký gửi là tiền hoàn chủ.
+- Trong **QR và câu đổi trả trên hóa đơn**, tải ảnh có một mã rõ nét, đủ bốn góc. Radar cắt và quét lại mã trên máy. Hóa đơn che giá hoặc đã thu đủ tự ẩn QR. Mở lại đơn hàng nhà để xuất lại theo số tiền đã ghi.
+
 ## v5.32.3 – Tắt app là tắt ngay
 
 - Bấm **Tắt app** (hoặc đóng cửa sổ lệnh / Ctrl+C) thì Radar dừng mọi việc ngay: dừng phiên đăng đang chạy, bỏ hàng đợi, đóng trình duyệt Facebook rồi thoát. Không còn chờ hết phiên và không có nút huỷ.

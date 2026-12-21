@@ -171,7 +171,9 @@
 #web .wbillAdd button{font-size:14px}
 #web .wbillText{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55;font-size:14px}
 #web #wbillTotal{display:grid;gap:5px;padding:14px 0;margin-bottom:14px;border-block:1px solid var(--line)}
-#web #wbillTotal .wbar:nth-child(2){font-size:19px}
+#web #wbillTotal .wbillGrand{font-size:19px}
+#web .wbill .wbillMoney{grid-template-columns:repeat(3,minmax(0,1fr))}
+#web .wbillMoney input{font-variant-numeric:tabular-nums}
 #web #wbillActions{border-top:1px solid var(--line);padding-top:14px}
 #web #wresult{scroll-margin-top:80px;min-width:0}
 #web #wresult p{margin:12px 0}

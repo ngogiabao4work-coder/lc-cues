@@ -99,3 +99,89 @@ test('Cả ba mẫu và mẫu dự phòng in đủ món, ẩn giá từng dòng 
   assert.match(bill.message,/Phấn/);
   assert.match(bill.image,/^data:image\/png/);
 });
+
+async function sampleQr() {
+  const sharp = require('sharp');
+  const png = await require('qrcode').toBuffer('LC Cues - Ma kiem thu 533', {width:390});
+  const caption = Buffer.from('<svg width="400" height="40"><text x="20" y="28" font-size="26" fill="#E00000">THONG TIN MAU</text></svg>');
+  const card = await sharp({create:{width:690,height:960,channels:3,background:'#e09898'}})
+    .composite([{input:png,left:105,top:180},{input:caption,left:105,top:594}]).png().toBuffer();
+  return 'data:image/png;base64,'+card.toString('base64');
+}
+
+async function scan(png) {
+  const {data,info} = await require('sharp')(png).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  return require('jsqr')(new Uint8ClampedArray(data),info.width,info.height)?.data;
+}
+
+test('Cắt QR lệch tâm, bỏ chữ và nền thẻ, mã lỗi được bỏ qua, che giá và đã thu đủ ẩn mã', async()=>{
+  const {invoiceQr} = require('../src/web/invoice-qr');
+  const qr = await sampleQr();
+  const cropped = Buffer.from((await invoiceQr(qr)).split(',')[1],'base64');
+  const sharp = require('sharp');
+  const meta = await sharp(cropped).metadata();
+  assert.equal(meta.width,meta.height);
+  assert.equal(await scan(cropped),'LC Cues - Ma kiem thu 533');
+  const channels = (await sharp(cropped).stats()).channels;
+  assert.equal(channels[0].sum,channels[1].sum);
+  for (const patch of [{hidePrice:true,payMode:'cod'},{payMode:'ck'},{payMode:'coc',deposit:'2m5'}]) {
+    let html;
+    await invoice(row,{...base,template:'bien-nhan',...patch},{qr},{render:async source=>{
+      html=source;
+      return Buffer.from('png');
+    }});
+    assert.doesNotMatch(html,/QR chuyển khoản/);
+    assert.ok(!html.includes(qr));
+  }
+  const bad = 'data:image/png;base64,QUJD';
+  const result=await invoice(row,{...base,template:'chuan',payMode:'cod'},{qr:bad},{
+    render:async html=>{
+      assert.doesNotMatch(html,/QR chuyển khoản/);
+      assert.ok(!html.includes(bad));
+      return Buffer.from('png');
+    }
+  });
+  assert.match(result.note,/QR/);
+});
+
+test('A và C lấy đúng ảnh từng món, B gọn, QR trên PNG quét lại đúng sau chiết khấu',
+  {skip:!chrome && 'chưa có LCR_CHROME'},async t=>{
+    const path=require('node:path');
+    const sharp=require('sharp');
+    const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'bill-photos-'));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    const dir='Kho/Co/Test';
+    fs.mkdirSync(path.join(root,dir),{recursive:true});
+    for(const color of ['red','green']) {
+      await sharp({create:{width:210,height:180,channels:3,background:color}}).jpeg().toFile(path.join(root,dir,color+'.jpg'));
+    }
+    const lines=[
+      {...row,price:3500000,dir,photos:['missing.jpg','red.jpg']},
+      {code:'KG001',name:'Ngọn mẫu',price:2000000,dir,photos:['green.jpg'],photoRoot:root},
+      {name:'Phấn',price:50000}
+    ];
+    const qr=await sampleQr();
+    for (const template of Object.keys(H.TEMPLATES)) {
+      let markup;
+      const r=await invoice(lines,{...base,template,payMode:'coc',deposit:'500k',ship:'30k',discount:'200k'},
+        {qr,driveRoot:root},{render:async html=>{
+          markup=html;
+          return H.renderPng(html);
+        }});
+      const imgs=[...markup.matchAll(/<img class="product-img" alt="" src="([^"]+)"/g)];
+      assert.equal(imgs.length,template==='chuan' ? 0 : 2);
+      if(imgs.length) assert.notEqual(imgs[0][1],imgs[1][1]);
+      assert.ok(!markup.includes(qr));
+      assert.equal(r.note,'');
+      assert.equal(r.pay.left,4880000);
+      assert.equal(r.sale.price,5350000);
+      for(const text of [markup,r.message]) {
+        assert.match(text,/Chiết khấu/);
+        assert.match(text,/5\.380\.000/);
+        assert.match(text,/4\.880\.000/);
+      }
+      const png=Buffer.from(r.image.split(',')[1],'base64');
+      assert.equal((await sharp(png).metadata()).width,1080);
+      assert.equal(await scan(png),'LC Cues - Ma kiem thu 533',template);
+    }
+  });

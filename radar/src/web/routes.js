@@ -9,6 +9,7 @@ const { build } = require('./build');
 const { comparisons } = require('./comparisons');
 const { deploy, scheduler } = require('./deploy');
 const { invoice, orderInvoice } = require('./invoice');
+const { invoiceQr } = require('./invoice-qr');
 const { invoiceCart, consignedProducts } = require('./invoice-cart');
 const { missing } = require('./validate');
 const { ffmpegPath } = require('./video');
@@ -125,6 +126,10 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       if (url?.searchParams.get('invoice')==='1') {
         state.consigned = consignedProducts(consign);
         state.pendingInvoices = checkout.pending();
+        if (config.qr) {
+          config.qr = await invoiceQr(config.qr);
+          config.qrUnreadable = !config.qr;
+        }
       }
       if (url?.searchParams.get('compact')==='1') {
         config.hasQr = !!config.qr;
@@ -136,11 +141,15 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     'POST /api/web/refresh': exclusive(async () => { await refresh(); return {ok:true}; }),
     'POST /api/web/compare': exclusive(async b => links.create(b.ids, (await rows()).rows)),
     'POST /api/web/compare/revoke': exclusive(b => links.revoke(b.token)),
-    'POST /api/web/config': exclusive(b => {
+    'POST /api/web/config': exclusive(async b => {
+      if (b.qr && !await invoiceQr(b.qr)) throw Error('Chưa đọc được mã QR. Chọn ảnh rõ có một mã, đủ bốn góc.');
       const saved = settings.save(b);
       if (b.compact === true) {
         saved.hasQr = !!saved.qr;
         delete saved.qr;
+      } else if (saved.qr) {
+        saved.qr = await invoiceQr(saved.qr);
+        saved.qrUnreadable = !saved.qr;
       }
       return saved;
     }),
@@ -205,20 +214,20 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       const row = await find(b.id);
       const options = {channel:db.getSettings().browserChannel};
       const config = settings.config();
-      const {sale,image,message,note} = await invoice(row,b,config,options);
+      const {sale,image,message,note,pay} = await invoice(row,b,config,options);
       let order;
       if (customers) {
         if (b.confirm !== true || row.sold) throw Error('Kiểm tra trạng thái cây và xác nhận ghi khách');
         const record = b.sold === true ? {
           ...sale, method:b.payMode==='coc' ? 'cod' : b.payMode, deposit:b.deposit,
-          ship:b.ship, recordKey:randomUUID(), confirm:true
+          ship:pay.total-sale.price, recordKey:randomUUID(), confirm:true
         } : null;
         await customers.customer(sale, link => {
           if (record) remover.sales.newSaleTerms(record, link);
         });
         if (record) {
           try {
-            order = remover.record(record);
+            order = checkout.recordOrder(record,pay.price,pay.ship);
             runSaleSync();
           } catch (e) { throw Error('Đã ghi CSKH, chưa ghi bán. '+safeMessage(e)); }
         }
