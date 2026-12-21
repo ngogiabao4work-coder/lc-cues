@@ -40,14 +40,14 @@ function snapshot(id) {
   };
 }
 
-test('tạo bài tổng 4 món, 7 ảnh → 2 khung PNG 2048×2560, số 1–4 đúng thứ tự và giá mập mờ', async () => {
+test('tạo bài tổng 4 món, 7 ảnh → 2 khung PNG 1638×2048, số 1–4 đúng thứ tự và giá mập mờ', async () => {
   tongId = await st.saveTong({ title: 'Ngọn JF', acc: 'ba', captions: { ba: 'Ngọn JF mới về:\n{ds}\nib e' }, members: members(), frames: 2 }, root);
   const j = st.job(tongId);
   assert.equal(j.kind, 'tong'); assert.equal(j.members.length, 4); assert.deepEqual(j.members.map(m => m.n), [1, 2, 3, 4]);
   assert.equal(j.collage.files.length, 2);
   for (const f of j.collage.files) {
     const m = await sharp(path.join(MEDIA, String(tongId), f)).metadata();
-    assert.deepEqual([m.width,m.height,m.format],[2048,2560,'png']);
+    assert.deepEqual([m.width,m.height,m.format],[1638,2048,'png']);
   }
   assert.equal(j.collage.revision,collage.REVISION);
   assert.deepEqual(j.images, j.collage.files);

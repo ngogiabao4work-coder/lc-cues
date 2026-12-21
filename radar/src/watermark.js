@@ -208,7 +208,7 @@ async function apply(paths,job,cfg,tmpDir,{names=job.images||[], warn=()=>{},fra
     if (!options && !exportFrame) {result.push(file);continue;}
     try {
       const info=await sharp(file,{limitInputPixels:64000000}).metadata();
-      if (Math.min(info.width,info.height)<300) {result.push(file);continue;}
+      if (!exportFrame && Math.min(info.width,info.height)<300) {result.push(file);continue;}
       await fs.mkdir(tmpDir,{recursive:true});
       // v5.38.0: xuất đúng 2048 px cạnh dài – Facebook giữ tối đa 2048 px, ảnh lớn hơn bị Facebook tự thu nhỏ + nén lại nên mờ cả ảnh lẫn logo
       result.push(await render(file,path.join(tmpDir,'wm-'+i+'-'+randomUUID()+'.jpg'),options,{maxSide:FB_SIDE}));
@@ -222,9 +222,10 @@ async function apply(paths,job,cfg,tmpDir,{names=job.images||[], warn=()=>{},fra
   return result;
 }
 /* v5.38.0: ảnh gửi lên Facebook – lớn hơn 2048 px, quá nặng hoặc không phải JPEG thì xuất lại 2048 px; ảnh đã vừa thì giữ nguyên (tránh nén 2 lần) */
-async function fbReady(paths,tmpDir) {
+async function fbReady(paths,tmpDir,exported=new Set()) {
   const out=[];
   for (const [i,file] of paths.entries()) {
+    if (exported.has(file)) { out.push(file); continue; }
     try {
       const meta=await sharp(file,{limitInputPixels:64000000}).metadata();
       const big=Math.max(meta.width||0,meta.height||0)>FB_SIDE, heavy=(meta.size||(await fs.stat(file)).size)>3*1024*1024;

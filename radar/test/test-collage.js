@@ -19,18 +19,22 @@ before(async () => {
 });
 const ratioOK = (c, w, h) => Math.abs(c.w / c.h - w / h) / (w / h) <= 0.01;
 
-test('1,2,3,5,7,10 ảnh: khung 2048×2560 có viền, giữ tỉ lệ ≤ 1%, không chồng nhau', async () => {
+test('1,2,3,5,7,10 ảnh: khung 1638×2048 có viền, giữ tỉ lệ ≤ 1%, không chồng nhau', async () => {
   for (const n of [1, 2, 3, 5, 7, 10]) {
     const files = imgs.slice(0, n);
     const [fr] = await makeCollage(files, { frames: 1 });
     const m = await sharp(fr.buf).metadata();
-    assert.equal(m.width,2048); assert.equal(m.height,2560);
+    assert.equal(m.width,1638); assert.equal(m.height,2048);
     assert.equal(m.chromaSubsampling,'4:4:4');
     assert.equal(fr.cells.length, n);
+    const shared=require('../public/collage-layout');
+    const ratios=files.map((_,i)=>spec[kinds[i]][0]/spec[kinds[i]][1]);
+    const plan=shared.geometry(ratios,shared.dimensions('4x5'));
+    assert.deepEqual(fr.cells.map(({x,y,w,h},i)=>({i,x,y,w,h})),plan.cells);
     for (const c of fr.cells) {
       const [w, h] = spec[kinds[files.indexOf(c.src)]];
       assert.ok(ratioOK(c, w, h), `n=${n} tỉ lệ ô ${c.w}x${c.h}`);
-      assert.ok(c.x >= 30 && c.y >= 30 && c.x + c.w <= 2018 && c.y + c.h <= 2530);
+      assert.ok(c.x >= 30 && c.y >= 30 && c.x + c.w <= 1608 && c.y + c.h <= 2018);
     }
     for (let i = 0; i < fr.cells.length; i++) for (let j = i + 1; j < fr.cells.length; j++) {
       const a = fr.cells[i], b = fr.cells[j];
@@ -67,7 +71,7 @@ test('ghi file ra thư mục: tong-1.jpg, tong-2.jpg; ảnh dọc không bị qu
   const out = path.join(dir, 'out'), r = await makeCollage(imgs.slice(0, 6), { frames: 2, outDir: out, prefix: 'tong-12' });
   assert.deepEqual(r.map(f => f.file), ['tong-12-1.jpg', 'tong-12-2.jpg']);
   for (const f of r) assert.ok(fs.statSync(path.join(out, f.file)).size > 2000);
-  for (const f of r) for (const c of f.cells) assert.ok(c.h >= 0.15 * 2560 * 0.6, 'ô quá nhỏ ' + c.h);
+  for (const f of r) for (const c of f.cells) assert.ok(c.h >= 0.15 * 2048 * 0.6, 'ô quá nhỏ ' + c.h);
 });
 
 test('24 món × 4 ảnh giữ đúng thứ tự, tính được cả khi gộp vào 1 khung',async()=>{
@@ -84,7 +88,7 @@ test('dựng viền thực, giữ đủ ảnh gốc và vùng hiển thị của
   const [full]=await makeCollage(imgs.slice(0,4),{lossless:true});
   const [preview]=await makeCollage(imgs.slice(0,4),{scale:.5});
   const pixel=async x=>(await sharp(full.buf).extract({left:x,top:1200,width:1,height:1}).raw().toBuffer())[0];
-  assert.ok(await pixel(19)>170);
+  assert.ok(await pixel(15)>170);
   assert.ok(await pixel(3)<50);
   assert.equal((await sharp(full.buf).metadata()).format,'png');
   for(const [i,c] of full.cells.entries()) {

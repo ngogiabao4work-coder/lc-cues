@@ -1956,7 +1956,8 @@ class AccountRunner {
       }
       // Tên tệp sau khi cắt khác tên media. Tra ghi đè bằng tên gốc theo đúng thứ tự tải lên.
       if (mark || frames.size) imgs=await watermark.apply(imgs,j,s.watermark,tmp,{names,warn,frames});
-      imgs=await watermark.fbReady(imgs,tmp);
+      const exported = new Set(imgs.filter((file,i)=>frames.has(names[i]) && path.dirname(file)===tmp && file.endsWith('.jpg')));
+      imgs=await watermark.fbReady(imgs,tmp,exported);
       return {imgs,tmp};
     } catch (e) {
       if (tmp) await fs.promises.rm(tmp,{recursive:true,force:true}).catch(()=>{});
