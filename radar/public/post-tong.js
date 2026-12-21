@@ -178,7 +178,6 @@
       dlg.replaceChildren();
       S=null;
     };
-    dlg.oncancel=e=>{if (state.saving) e.preventDefault();};
     $('#pt_find').oninput=e=>{
       state.find=e.target.value;
       clearTimeout(timer);
@@ -222,9 +221,9 @@
     const error=tongCaption.check(draft.lineTemplate);
     if (error) {message.textContent=error;return;}
     const start=performance.now(), progress=$('#pt_progress'), progressKey=crypto.randomUUID();
-    const form=$('#pt_form');
+    const controls=$$('#pt_form .pt-grid,#pt_form .pt-options,#pt_form [data-pt-save]');
     state.saving=true;
-    form.inert=true;
+    for (const control of controls) control.inert=true;
     progress.hidden=false;
     message.textContent='Đang ghép và lưu…';
     const timer=setInterval(async()=>{
@@ -239,17 +238,20 @@
       const result=await api('/api/post/job','POST',{...draft,progressKey,id:state.id,updatedAt:state.updatedAt,
         active:state.active,timeMode:'auto'});
       captionMaker.saved(state,result.id,'tong');
-      $('#pt_dlg').close();
+      if (state===S) $('#pt_dlg').close();
       flash('Đã lưu bài tổng'+(result.report?.changed?' · Đã đổi '+result.report.changed+' chỗ giá':''));
       await loadPost();
       list();
-    } catch(e) { message.textContent=e.message; }
+    } catch(e) {
+      if (state===S) message.textContent=e.message;
+      else flash(e.message);
+    }
     finally {
       clearInterval(timer);
       progress.hidden=true;
       progress.removeAttribute('value');
       state.saving=false;
-      form.inert=false;
+      for (const control of controls) control.inert=false;
       window.tongTiming?.('save',start);
     }
   }

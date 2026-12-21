@@ -1069,20 +1069,21 @@ class PostStore {
     }
     return false;
   }
-  collageFiles(members, root) {
-    const files = [], order = [];
-    for (const m of members) for (const rel of m.photos || []) {
-      const abs = path.resolve(root, ...String(rel).split('/'));
-      if (!abs.startsWith(path.resolve(root) + path.sep)) throw Object.assign(new Error('Ảnh nằm ngoài thư mục Drive'), { http: 400 });
-      if (!watermark.validName(path.basename(abs)) || !fs.existsSync(abs)) throw Object.assign(new Error('Không thấy ảnh: ' + rel), { http: 400 });
-      files.push(abs); order.push(m.n);
+  async collageFiles(members,root) {
+    const {drivePhotoFile}=require('./drive');
+    const files=[], order=[];
+    for (const m of members) for (const rel of m.photos||[]) {
+      const abs=path.resolve(root,...String(rel).split('/'));
+      if (!abs.startsWith(path.resolve(root)+path.sep) || !watermark.validName(path.basename(abs)))
+        throw Object.assign(Error('Ảnh nằm ngoài thư mục Drive hoặc tên không hợp lệ.'),{http:400});
+      const dir=path.dirname(path.relative(root,abs));
+      const real=await drivePhotoFile(root,dir,path.basename(abs));
+      if (!real) throw Object.assign(Error('Không thấy ảnh: '+rel),{http:400});
+      // Giữ đường dẫn đã chọn để đối chiếu chữ ký của bài cũ trên ổ Drive.
+      files.push(abs);
+      order.push(m.n);
     }
-    return { files, order };
-  }
-  collageSig(files, frames) {
-    const h = require('node:crypto').createHash('sha1'); h.update(String(frames));
-    for (const f of files) { let m = 0; try { m = fs.statSync(f).mtimeMs; } catch { } h.update(f + ':' + m); }
-    return h.digest('hex').slice(0, 16);
+    return {files,order};
   }
   /* Chỉ lưu bài tổng khi đã có đủ ảnh của đúng danh sách món. */
   async saveTong(b, root, report) {
@@ -1111,7 +1112,7 @@ class PostStore {
     });
     const {frames} = options;
     const draft = { ...b, id: previous?.id, members, frames, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` };
-    const key = previous?.id ?? JSON.stringify(draft);
+    const key = previous?.id ?? JSON.stringify({...draft,progressKey:undefined});
     return this.buildCollage(previous, { members, root, options, extra: b.extraPhotos, key, onProgress:b.onProgress }, () => {
       if (members.some(m => this.itemStockIssue(m.itemId))) {
         throw Object.assign(new Error('Có món không còn đăng được. Kiểm tra lại bài tổng.'), { http: 409 });
@@ -1121,29 +1122,30 @@ class PostStore {
   }
   async buildCollage(previous, { members, root, options, extra, key = previous?.id, force = false, onProgress }, save) {
     const {frames,mode,size} = options;
-    const { files, order } = this.collageFiles(members, root);
-    const count = mode==='muc-luc' ? 1+members.length : Math.min(frames, files.length);
-    const extraPhotos = mode==='khung' && Array.isArray(extra) ? extra.slice(0,10-count) : [];
-    const { files: extras } = this.collageFiles([{ photos: extraPhotos }], root);
-    const signature = () => this.collageSig([...files, ...extras], frames) + ':' + order.join(',');
-    const sig = signature(), prior = previous?.collage;
-    const cached = !force && prior?.revision === collageRenderer.REVISION
-      && prior.sig === sig && prior.size===size && prior.mode===mode
-      && prior.files?.length === count && prior.files.every((f, i) => previous.images[i] === f)
-      && previous.images.length >= count + extras.length
-      && previous.images.every(f => watermark.validName(f) && fs.existsSync(path.join(MEDIA_DIR, String(previous.id), f)));
-
     this._savingTong ||= new Set();
     if (this._savingTong.has(key)) throw Object.assign(new Error('Bài tổng đang được lưu.'), { http: 409 });
     this._savingTong.add(key);
     let stage, id, dir, createdDir;
+    const discardStage=()=>{
+      if (stage) try { fs.rmSync(stage,{recursive:true,force:true}); } catch {}
+    };
     const moved = [], images = [], names = [];
     try {
-      await tong.verifySources(root,[...files,...extras]);
+      const {files,order} = await this.collageFiles(members,root);
+      const count = mode==='muc-luc' ? 1+members.length : Math.min(frames,files.length);
+      const extraPhotos = mode==='khung' && Array.isArray(extra) ? extra.slice(0,10-count) : [];
+      const {files:extras} = await this.collageFiles([{photos:extraPhotos}],root);
+      const signature = () => tong.signature([...files,...extras],order,options);
+      const sig = await signature(), prior = previous?.collage;
+      const cached = !force && prior?.revision === collageRenderer.REVISION && prior.sig === sig
+        && prior.files?.length === count && prior.files.every((f,i)=>previous.images[i]===f)
+        && previous.images.length >= count + extras.length
+        && previous.images.every(f=>watermark.validName(f) && fs.existsSync(path.join(MEDIA_DIR,String(previous.id),f)));
       if (!cached) {
         // Tên mới cho từng lượt ghép để lỗi giữa chừng không ghi đè ảnh bài đang dùng.
         const token = require('node:crypto').randomUUID();
         stage = path.join(MEDIA_DIR, '.tong-' + token);
+        process.once('exit',discardStage);
         const prefix = 'tong-' + token;
         const shots = await timedJob(this.db,'tong.build',()=>collageRenderer.makeCollage(files, {
           frames,order,mode,size,outDir:stage,prefix,lossless:true,onProgress,seed:seedThumbnail
@@ -1166,13 +1168,14 @@ class PostStore {
         }
       }
 
+      if (await signature() !== sig) throw Object.assign(Error('Ảnh nguồn vừa thay đổi. Ghép lại để lưu.'),{http:409});
+      if (this.closing) throw Object.assign(Error('Đang tắt app, đã bỏ lượt ghép.'),{http:409});
       this.x.exec('BEGIN IMMEDIATE');
       try {
         // So cả updatedAt, danh sách món và các thay đổi xảy ra trong cùng mili giây.
         if (previous && !JP.eq(previous, this.job(previous.id))) {
           throw Object.assign(new Error('Bài tổng vừa thay đổi. Mở lại bài trước khi lưu.'), { http: 409 });
         }
-        if (signature() !== sig) throw Object.assign(new Error('Ảnh nguồn vừa thay đổi. Ghép lại để lưu.'), { http: 409 });
         id = save();
         if (cached) {
           this.x.prepare('UPDATE pjob SET collage=? WHERE id=?').run(JSON.stringify({...prior,...options}),id);
@@ -1186,7 +1189,7 @@ class PostStore {
           }
           const wm = this.job(id).wm, positions = {};
           for (const [i, name] of names.entries()) {
-            const pos = wm.images?.[prior?.files?.[i]];
+            const pos = wm.images?.[tong.previousFile(previous,mode,members,i)];
             if (pos) positions[name] = pos;
           }
           const collage = { ...options, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION };
@@ -1210,7 +1213,8 @@ class PostStore {
       return id;
     } finally {
       this._savingTong.delete(key);
-      if (stage) try { fs.rmSync(stage, { recursive: true, force: true }); } catch { }
+      process.off('exit',discardStage);
+      discardStage();
     }
   }
   // Bài cũ lưu JPEG nhỏ. Ghép lại vào thư mục tạm chỉ khi đúng ảnh Drive
@@ -1219,14 +1223,13 @@ class PostStore {
     const root = this.db.getSettings().driveRoot?.trim();
     const {frames, files:stored, sig} = job.collage;
     if (!root || !sig || !stored?.length) return null;
-    const {files,order} = this.collageFiles(job.members, root);
-    const signature = () => this.collageSig(files, frames) + ':' + order.join(',');
-    if (signature() !== sig) return null;
-    await tong.verifySources(root,files);
+    const {files,order} = await this.collageFiles(job.members,root);
+    const signature = () => tong.signature(files,order,job.collage,!sig.startsWith('v3:'));
+    if (await signature() !== sig) return null;
     const output = await timedJob(this.db,'tong.build',()=>collageRenderer.makeCollage(files, {
       frames,order,size:job.collage.size,mode:job.collage.mode,outDir:tmp,lossless:true
     }));
-    if (stored.length !== output.length || signature() !== sig) return null;
+    if (stored.length !== output.length || await signature() !== sig) return null;
     return new Map(stored.map((name,i) => [name,path.join(tmp,output[i].file)]));
   }
   /* nút "Bỏ món đã bán và ghép lại": chỉ chạy khi Long bấm */

@@ -31,12 +31,10 @@ function priceSpin(price) {
   return price >= 1e4 ? choices('xxk', 'xx nghìn') : '';
 }
 
-
 const validPrice = value => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
 };
-
 
 /* giá ẩn số lẻ = priceSpin của bản nháp, thêm "chưa tới 1m" cho món 900k–999k */
 function priceMx(value) {
@@ -46,7 +44,6 @@ function priceMx(value) {
   if (price >= 9e5 && price < 1e6) return group.replace(/\}$/, '|chưa tới 1m}');
   return group || priceLong(price);
 }
-
 
 function exactLabel(value) {
   const price=validPrice(value);

@@ -223,6 +223,7 @@ const storeBackup = () => {
 let shuttingDown = false;
 async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại (file .bat tự chạy lại)
   if (shuttingDown) return; shuttingDown = true;
+  poster.store.closing = true;
   web.stop();
   inventory.stop();
   timing.close();
@@ -670,7 +671,7 @@ const routes = {
     return { ok: true, id }; },
   'GET /api/post/drive-photos': (_, u) => {
     const ids = u.searchParams.get('itemIds');
-    if (ids !== null) return thumbs.batch(drive.root(),ids,postPhotoDir);
+    if (ids !== null) return thumbs.batch(drive.root(),ids,postPhotoDir,u.searchParams.get('warm'));
     const itemId = u.searchParams.get('itemId') || '';
     const jobId = u.searchParams.get('jobId');
     const job = jobId ? poster.store.job(positiveId(jobId, 'Mã bài')) : null;

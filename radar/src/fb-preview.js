@@ -67,7 +67,7 @@ function createPreview({store,mediaDir,dataDir,drive}){
     const order=refs.map(r=>r.n);
     const id=String(j.id||0);
     const dir=await directory(mediaDir,id,'fbprev');
-    const name=j.collage?.files?.[index]||'collage-'+index+'.png';
+    const name=tong.previousFile(j,mode,body.members,index)||'collage-'+index+'.png';
     const opts=wm.resolve(cfg,j,name,index);
     if (opts) opts.jitter=false;
     const signature=async()=>Promise.all(files.map(async f=>{
@@ -115,12 +115,12 @@ function createPreview({store,mediaDir,dataDir,drive}){
     }
     let inputs=[];
     for(const name of names){
-        const media=j.id&&j.images.includes(name);
-        if(media&&!wm.validName(name))invalid('Tên ảnh không hợp lệ');
-        if(!media&&(!b.images||typeof name!=='string'||!name.includes('/')&&!name.includes('\\')))invalid('Ảnh không thuộc bài');
-        const file=media?await safeFile(mediaDir,path.join(id,name)):await safeFile(root,name);
-        if(media&&path.dirname(file)!==path.join(await fs.realpath(mediaDir),id))invalid('Ảnh không thuộc bài');
-        inputs.push({file,name:path.basename(file)});
+      const media=j.id&&j.images.includes(name);
+      if(media&&!wm.validName(name))invalid('Tên ảnh không hợp lệ');
+      if(!media&&(!b.images||typeof name!=='string'||!name.includes('/')&&!name.includes('\\')))invalid('Ảnh không thuộc bài');
+      const file=media?await safeFile(mediaDir,path.join(id,name)):await safeFile(root,name);
+      if(media&&path.dirname(file)!==path.join(await fs.realpath(mediaDir),id))invalid('Ảnh không thuộc bài');
+      inputs.push({file,name:path.basename(file)});
     }
     if(!inputs.length)return [];
     if(inputs.length>30){issues.push('Vượt giới hạn 30 ảnh, chỉ dùng 30 ảnh đầu');inputs=inputs.slice(0,30);}

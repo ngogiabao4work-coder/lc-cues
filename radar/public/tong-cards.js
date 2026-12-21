@@ -50,6 +50,7 @@
       for (const input of cards.get(m).querySelectorAll('[data-pt-photo]')) {
         const at=m.photos.indexOf(input.value);
         input.checked=at!==-1;
+        if (input.checked) input.nextElementSibling.loading='eager';
         input.closest('.pt-photo').querySelector('small').textContent=at===0?'Bìa':at>0?at+1:'';
       }
     }
@@ -93,14 +94,13 @@
           if (!current(m)) return;
           state.preview.loaded(entry);
           if (selectFirst && photo===detail[0]) window.tongTiming?.('add',start);
-          if (state.opened && !state.awaiting && [...state.photos.values()].every(p=>p.image.complete)) {
+          if (state.opened && !state.awaiting && [...state.photos.values()].every(p=>p.image.loading!=='eager' || p.image.complete)) {
             window.tongTiming?.('open',state.opened);
             state.opened=0;
           }
         };
         image.onerror=()=>{image.alt='Lỗi ảnh';};
         image.src=photo.thumb;
-        if (m.photos.includes(rel)) image.loading='eager';
         tile.querySelector('button').onclick=()=>tongPreview.zoom(tongPreview.zoomUrl(photo,1280),photo.name);
         tile.querySelector('input').onchange=e=>pick(m,rel,e.target.checked);
         tile.ondragstart=e=>{
@@ -137,6 +137,10 @@
     async function run({members,selectFirst,start}) {
       active++;
       const query=new URLSearchParams({itemIds:members.map(m=>m.itemId).join(',')});
+      // Chỉ chuẩn bị trước đúng những ảnh đã chọn, đối chiếu theo tên trong từng thư mục.
+      const selected=members.map(m=>m.photos.map(rel=>rel.split('/').pop()));
+      const warm=JSON.stringify(selected);
+      if (!selectFirst && encodeURIComponent(warm).length<6000) query.set('warm',warm);
       try {
         const results=await api('/api/post/drive-photos?'+query,'GET',null,true).catch(()=>({}));
         for (const m of members) if (current(m)) thumbnails(m,results[m.itemId],selectFirst,start);

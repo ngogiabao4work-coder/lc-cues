@@ -169,9 +169,9 @@ test('bài tổng và bài lẻ cùng món không lên cùng nhóm trong ngày; 
   assert.equal(st.tongClash(st.job(le), 'gX', Date.now()), false, 'chính bài đã đăng không tự chặn mình');
 });
 
-test('đường dẫn ảnh ngoài thư mục Drive bị chặn (400)', () => {
-  assert.throws(() => st.collageFiles([{ n: 1, photos: ['../../etc/passwd'] }], root), e => e.http === 400);
-  assert.throws(() => st.collageFiles([{ n: 1, photos: ['Kho/khong-co.jpg'] }], root), e => e.http === 400);
+test('đường dẫn ảnh ngoài thư mục Drive bị chặn (400)', async () => {
+  await assert.rejects(st.collageFiles([{ n: 1, photos: ['../../etc/passwd'] }], root), e => e.http === 400);
+  await assert.rejects(st.collageFiles([{ n: 1, photos: ['Kho/khong-co.jpg'] }], root), e => e.http === 400);
 });
 
 test('món không có ảnh / trùng món / quá 24 món bị từ chối', async () => {
@@ -215,6 +215,15 @@ test('bài cũ nâng độ nét từ Drive khi ảnh khớp, ảnh đã đổi t
   const file=path.join(folder,'tong-cu.jpg');
   await sharp(path.join(folder,legacy.files[0])).resize(1080,1350).jpeg().toFile(file);
   legacy.files=[path.basename(file)];
+  const hash=require('node:crypto').createHash('sha1').update('1');
+  for (const rel of source[0].photos) {
+    const src=path.resolve(root,rel);
+    hash.update(src+':'+fs.statSync(src).mtimeMs);
+  }
+  legacy.sig=hash.digest('hex').slice(0,16)+':1,1';
+  delete legacy.size;
+  delete legacy.mode;
+  delete legacy.lineTemplate;
   x.prepare('UPDATE pjob SET collage=?,images=? WHERE id=?').run(JSON.stringify(legacy),JSON.stringify(legacy.files),id);
   const saved=snapshot(id), job=st.job(id);
   db.saveSettings({driveRoot:root});
@@ -284,4 +293,34 @@ test('Từ cấm, link, xuống dòng, giá gõ tay và ô lạ bị phát hiệ
     await assert.rejects(st.saveTong({members:[{...members()[0],...fields}]},root),{http:400});
   }
   await assert.rejects(st.saveTong({members:members(),lineTemplate:'{số}. {tên} {khác}'},root),{http:400});
+});
+
+test('Bài bản 2 giữ nguyên caption và giá khi mở lưu, lên bản 3 và dùng lại ảnh đã ghép',async()=>{
+  const draft={title:'Thử giữ chữ',acc:'ba',active:false,members:[members()[0]],frames:1,
+    captions:{ba:'{Mời xem|Xem qua}\n{ds}',gb:'{ds chi tiết}'}};
+  const id=await st.saveTong(draft,root);
+  const prior=st.job(id);
+  const legacy={...prior.collage,revision:2};
+  delete legacy.lineTemplate;
+  delete legacy.mode;
+  delete legacy.size;
+  x.prepare('UPDATE pjob SET collage=? WHERE id=?').run(JSON.stringify(legacy),id);
+  const before=st.job(id);
+  await st.saveTong({...draft,id,updatedAt:before.updatedAt},root);
+  const next=st.job(id);
+  assert.equal(next.active,0);
+  assert.equal(next.collage.revision,3);
+  assert.notEqual(next.images[0],before.images[0]);
+  assert.deepEqual(before.captions,next.captions);
+  for (const account of ['ba','gb']) assert.equal(st.captionFor(before,account).text,st.captionFor(next,account).text);
+  await st.saveTong({...draft,id,updatedAt:next.updatedAt},root);
+  assert.deepEqual(st.job(id).images,next.images);
+});
+
+test('Gợi ý chỉ lấy thông số hiển thị công khai và để người bán tự sửa',async()=>{
+  const {suggest}=require('../src/tong-tasks');
+  const spec={condition:95,conditionNote:'Ít dùng',joint:'Radial',tipMm:12.4,internal:'PRIVATE'};
+  x.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify(spec),'it1');
+  const answer=await suggest(db,root,new URLSearchParams({itemId:'it1',acc:'ba'}));
+  assert.equal(answer.note,'95% · Ít dùng · Radial · 12.4 mm');
 });

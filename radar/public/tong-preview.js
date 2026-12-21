@@ -97,14 +97,20 @@
     function loaded(photo) {
       if (closed) return;
       for (const f of frames) if (f.rows.some(r=>r.photo===photo)) f.dirty=true;
+      if (!frames.some(f=>f.dirty)) return;
       if (!pending) pending=requestAnimationFrame(render);
     }
     function enhance() {
       if (closed) return;
       const current=frames[choice.selectedIndex];
       if (!current) return;
-      const rows=current.rows.concat(frames.flatMap(f=>f.rows).filter(r=>!r.photo.image.naturalWidth));
-      for (const {photo} of rows) {
+      // Ưu tiên ảnh 160 của cả danh sách trước khi tải bản lớn cho khung đang xem.
+      if (frames.some(f=>f.rows.some(r=>!r.photo.image.complete && r.photo.image.loading==='eager'))) {
+        clearTimeout(enhanceTimer);
+        enhanceTimer=setTimeout(enhance,150);
+        return;
+      }
+      for (const {photo} of current.rows) {
         if (loading>=2) return;
         if (large.has(photo.thumb)) continue;
         const image=new Image();

@@ -39,7 +39,7 @@ function createThumbs(dataDir) {
     return {src,key,size,mtimeMs};
   }
 
-  async function photo(folder, dir, name) {
+  async function photo(folder, dir, name, warm) {
     // postFolderPhotos đã kiểm tra đường dẫn thật của thư mục và loại liên kết.
     const src=path.join(folder,name);
     const stat=await fs.lstat(src);
@@ -51,22 +51,31 @@ function createThumbs(dataDir) {
         orientation >= 5 ? {w:height,h:width} : {w:width,h:height});
       metadata.set(key,meta.catch(error => { metadata.delete(key); throw error; }));
     }
+    if (warm && pending.size<96) {
+      const hash=hashOf(key,160);
+      void thumbnail(src,hash,160).catch(()=>{});
+    }
     const thumb = '/drive-thumb?' + new URLSearchParams({dir,f:name,w:160,v:mtimeMs,s:size});
     return {name,...await metadata.get(key),size,mtimeMs,thumb};
   }
 
-  function folder(root,dir) {
+  function folder(root,dir,selected=[]) {
     return list(()=>postFolderPhotos(root,dir,async (base,names)=>{
       const entries=await Promise.all(names.map(name=>
-        inspect(()=>photo(base,dir,name)).catch(()=>null)));
+        inspect(()=>photo(base,dir,name,selected.includes(name))).catch(()=>null)));
       return entries.filter(Boolean);
     }));
   }
 
-  async function batch(root,ids,dirOf) {
+  async function batch(root,ids,dirOf,warm) {
     const keys = [...new Set(ids.split(',').filter(Boolean))];
     if (!keys.length || keys.length > 24) throw Object.assign(Error('Chọn 1–24 món.'),{http:400});
-    return Object.fromEntries(await Promise.all(keys.map(async id => [id,await folder(root,dirOf(id))])));
+    let selected;
+    try { selected=JSON.parse(warm); } catch { selected=null; }
+    return Object.fromEntries(await Promise.all(keys.map(async (id,i)=>{
+      const names=Array.isArray(selected?.[i]) ? selected[i].slice(0,4) : [];
+      return [id,await folder(root,dirOf(id),names)];
+    })));
   }
 
   async function persist(dest,data) {
@@ -75,7 +84,10 @@ function createThumbs(dataDir) {
     try {
       await fs.writeFile(tmp,data,{flag:'wx'});
       await fs.rename(tmp,dest);
-    } finally { await fs.rm(tmp,{force:true}).catch(()=>{}); }
+    } catch (e) {
+      await fs.rm(tmp,{force:true}).catch(()=>{});
+      throw e;
+    }
     return data;
   }
 
@@ -104,6 +116,14 @@ function createThumbs(dataDir) {
     });
   }
 
+  function thumbnail(src,hash,w) {
+    if (!pending.has(hash)) {
+      const dest=path.join(cache,hash+'.jpg');
+      pending.set(hash,load(src,dest,w).finally(()=>pending.delete(hash)));
+    }
+    return pending.get(hash);
+  }
+
   async function get(root, params, match) {
     const w = Number(params.get('w'));
     if (!widths.has(w)) return {status:400};
@@ -118,11 +138,7 @@ function createThumbs(dataDir) {
       'Cross-Origin-Resource-Policy':'same-origin'
     };
     if (match === headers.ETag) return {status:304,headers};
-    if (!pending.has(hash)) {
-      const dest = path.join(cache,hash+'.jpg');
-      pending.set(hash, load(info.src,dest,w).finally(()=>pending.delete(hash)));
-    }
-    return {status:200,headers,body:await pending.get(hash)};
+    return {status:200,headers,body:await thumbnail(info.src,hash,w)};
   }
 
   async function clean() {

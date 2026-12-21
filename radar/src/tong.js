@@ -46,16 +46,28 @@ function previewMembers(members) {
   }));
 }
 
-async function verifySources(root,files) {
-  const fs = require('node:fs/promises'), path = require('node:path');
-  const base = await fs.realpath(root);
-  for (const file of files) {
-    const real = await fs.realpath(file);
-    const rel = path.relative(base,real);
-    if (!rel || rel.startsWith('..'+path.sep) || rel==='..' || path.isAbsolute(rel) ||
-        !/\.(jpe?g|png|webp)$/i.test(real))
-      invalid('Ảnh phải thuộc thư mục Drive.');
+async function signature(files,order,{frames,size,mode},legacy=false) {
+  const fs=require('node:fs/promises');
+  const stats=await Promise.all(files.map(file=>fs.stat(file)));
+  const hash=require('node:crypto').createHash('sha1');
+  // Trước bản 3 chữ ký chỉ có số khung, đường dẫn, mốc sửa và số thứ tự.
+  hash.update(legacy ? String(frames) : JSON.stringify([frames,size,mode]));
+  for (const [i,file] of files.entries()) {
+    const stat=stats[i];
+    hash.update(file+':'+stat.mtimeMs+(legacy?'':':'+stat.size));
   }
+  return (legacy?'':'v3:')+hash.digest('hex').slice(0,16)+':'+order.join(',');
 }
 
-module.exports={verifySources,options,fields,previewMembers};
+function previousFile(job,mode,members,index) {
+  if (!job?.collage?.files) return;
+  if (index===0) return job.collage.files[0];
+  const wasIndex=job.collage.mode==='muc-luc';
+  if (mode!=='muc-luc') return wasIndex ? undefined : job.collage.files[index];
+  if (!wasIndex) return;
+  const itemId=members[index-1]?.itemId;
+  const old=job.members.findIndex(m=>m.itemId===itemId);
+  if (old>=0) return job.collage.files[old+1];
+}
+
+module.exports={signature,previousFile,options,fields,previewMembers};

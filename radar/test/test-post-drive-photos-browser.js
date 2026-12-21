@@ -603,3 +603,20 @@ test('Bài tổng giữ thẻ khi đổi thứ tự, chỉnh dòng tại chỗ, 
   assert.equal(await page.locator('#pt_limit').inputValue(),'12');
   assert.equal(await note.inputValue(),'{lướt|đẹp} 95%');
 });
+
+test('API Drive trả kích thước đã xoay, ảnh nhỏ có ETag và đường dẫn được bảo vệ',async()=>{
+  const folder=await (await fetch(base+'/api/post/drive-photos?itemIds=curated,mobile')).json();
+  const meta=folder.curated.details[0];
+  assert.equal(meta.w,1);
+  assert.equal(meta.h,1);
+  assert.ok(meta.size>0 && meta.mtimeMs>0);
+  const resp=await fetch(base+meta.thumb);
+  assert.equal(resp.status,200);
+  assert.equal(resp.headers.get('content-type'),'image/jpeg');
+  assert.match(resp.headers.get('cache-control'),/private, max-age=31536000, immutable/);
+  const tag=resp.headers.get('etag');
+  assert.ok(tag);
+  await resp.arrayBuffer();
+  assert.equal((await fetch(base+meta.thumb,{headers:{'If-None-Match':tag}})).status,304);
+  assert.equal((await fetch(base+'/drive-thumb?w=160&dir=..&f=x.jpg')).status,404);
+});
