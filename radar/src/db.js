@@ -11,7 +11,7 @@ const C = require('./core');
 const M = require('./match');
 const { StockIndex } = require('./radar-stock');
 
-const DATA_DIR = path.resolve(process.env.LCR_DATA_DIR || path.join(__dirname, '..', 'data'));
+const DATA_DIR = require('./data-dir').resolveDataDir();
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const DEFAULT_SETTINGS = {

@@ -88,7 +88,7 @@ function runPackage(action, { radar = RADAR, dataDir = process.env.LCR_DATA_DIR,
   if (action === 'update') pullMain(radar);
   ensureDependencies(radar, action === 'install', install);
   if (action === 'update') {
-    const dir = path.resolve(dataDir || path.join(radar, 'data'));
+    const dir = path.resolve(dataDir || require('../src/data-dir').configuredDir(path.join(radar, 'data-dir.txt')) || path.join(radar, 'data'));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'khoi-dong-lai.flag'), '');
   }

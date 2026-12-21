@@ -15,7 +15,7 @@ const PORT = Number(process.env.PORT || 5177);
   }
   const text = formatReport(r);
   console.log(text);
-  const dir = path.resolve(process.env.LCR_DATA_DIR || path.join(__dirname, '..', 'data'));
+  const dir = require('../src/data-dir').resolveDataDir();
   try {
     const f = path.join(dir, 'kham-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.txt');
     fs.writeFileSync(f, text + '\n'); console.log('\nĐã lưu ' + f);

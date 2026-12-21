@@ -5,7 +5,7 @@ const { createHash, randomUUID } = require('node:crypto');
 const sharp = require('sharp');
 const {JPEG} = require('./collage');
 
-const DIR = path.resolve(process.env.LCR_DATA_DIR || path.join(__dirname,'..','data'), 'watermark');
+const DIR = path.join(require('./data-dir').resolveDataDir(), 'watermark');
 const POSITIONS = ['tl','tc','tr','ml','mc','mr','bl','bc','br'];
 const DEFAULTS = Object.freeze({on:false, logo:'lc51', customFile:'', color:'auto', pos:'br',
   sizePct:18, marginPct:4, opacity:0.95, crisp:true, apply:'all', n:3, jitter:true});

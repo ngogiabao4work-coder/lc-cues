@@ -262,6 +262,8 @@ function handleExit(body, url, headers) {
 }
 function watchExit() {
   const flag = path.join(DATA_DIR, 'khoi-dong-lai.flag');
+  // v5.36.0: cờ ghi lúc app đang tắt thì app vừa mở đã là bản mới – bỏ cờ, không khởi động lại thừa
+  try { if (fs.statSync(flag).mtimeMs < BOOT) { fs.unlinkSync(flag); db.log('info', '[Vòng đời app] Bỏ cờ cập nhật cũ: app vừa mở đã là bản mới'); } } catch { }
   setInterval(() => {
     if (poster.draining || !fs.existsSync(flag)) return;
     try { fs.unlinkSync(flag); } catch { return; }

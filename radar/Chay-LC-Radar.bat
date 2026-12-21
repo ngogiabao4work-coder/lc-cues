@@ -13,15 +13,9 @@ rem v5.14.1: Radar dang chay ngam thi chi mo lai giao dien, khong chuan bi thu v
 node scripts\mo-neu-dang-chay.js 2>nul && exit /b 0
 set "LCR_FAILURE=Chuan bi thu vien that bai. Kiem tra mang va chay Cai-dat.bat"
 node scripts\package-radar.js prepare || goto loi
-rem v4.3.34: app tu mo trinh duyet khi da san sang; ma 75 = tu khoi dong lai de cap nhat
-:chay
-node server.js
+rem v5.36.0: vong chay/khoi dong lai nam trong scripts\chay.js (cap nhat khong lam hong .bat dang chay)
+node scripts\chay.js
 set "LC_RADAR_EXIT=%errorlevel%"
-if not "%LC_RADAR_EXIT%"=="75" goto het
-set LCR_NO_OPEN=1
-echo.
-echo   Dang khoi dong lai LC Radar de cap nhat...
-goto chay
 :het
 if not "%LC_RADAR_EXIT%"=="0" (
   set "LCR_FAILURE=May chu LC Radar dung voi ma %LC_RADAR_EXIT%"
@@ -33,9 +27,11 @@ exit /b %LC_RADAR_EXIT%
 
 :loi
 if not defined LCR_HIDDEN goto hienloi
-if not defined LCR_DATA_DIR set "LCR_DATA_DIR=%~dp0data"
-if not exist "%LCR_DATA_DIR%" mkdir "%LCR_DATA_DIR%"
->>"%LCR_DATA_DIR%\loi-khoi-dong.txt" echo [%date% %time%] %LCR_FAILURE%
+set "LCR_LOG_DIR=%~dp0data"
+if defined LCR_DATA_DIR set "LCR_LOG_DIR=%LCR_DATA_DIR%"
+if not defined LCR_DATA_DIR for /f "delims=" %%d in ('node -e "process.stdout.write(require('./src/data-dir').resolveDataDir())" 2^>nul') do set "LCR_LOG_DIR=%%d"
+if not exist "%LCR_LOG_DIR%" mkdir "%LCR_LOG_DIR%"
+>>"%LCR_LOG_DIR%\loi-khoi-dong.txt" echo [%date% %time%] %LCR_FAILURE%
 if not defined LCR_TEST powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "$null=(New-Object -ComObject WScript.Shell).Popup(($env:LCR_FAILURE + [Environment]::NewLine + 'Mo Chay-LC-Radar.bat de xem chi tiet.'),60,'LC Radar',16)"
 exit /b 1
 :hienloi

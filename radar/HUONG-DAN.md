@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.36.0 – Khởi động lại khi cập nhật ổn định + data ở ổ khác
+- Vòng "tự mở lại sau cập nhật" chuyển từ `Chay-LC-Radar.bat` sang `scripts/chay.js`. Từ nay cập nhật không làm hỏng cửa sổ Radar đang chạy nữa. **Lần cập nhật lên bản này** có thể phải mở lại Radar bằng tay một lần.
+- Cờ cập nhật cũ (ghi lúc app đang tắt) bị bỏ khi mở app, không khởi động lại thừa.
+- Thư mục data có thể nằm ở ổ khác: tệp `radar\data-dir.txt` (không lên GitHub) ghi đường dẫn, vd `E:\Long\LC-Radar-data`.
+- Chuyển data: **Tắt app**, rồi chạy `Chuyen-data.bat` (mặc định sang `E:\Long\LC-Radar-data`). Script chép, so từng tệp, ghi `data-dir.txt`, đổi tên data cũ thành `data-cu-<ngày>` (không xoá). Mở Radar lại như thường; chạy ổn vài ngày thì xoá `data-cu-...`.
+
 ## v5.35.0 – Khám tổng quát
 
 - Chạy `npm run kham` trong thư mục `radar` khi Radar đang mở: in ra **lỗi, mâu thuẫn, điểm nghẽn** từ dữ liệu thật (lỗi đăng, nhóm hỏng, giá lệch, món thiếu giá/ảnh, phiên kẹt, lượt bị bỏ, tác vụ chậm, dung lượng…) và lưu vào `data/kham-<ngày giờ>.txt`. Cũng mở được ở `http://localhost:5177/api/app/kham`.

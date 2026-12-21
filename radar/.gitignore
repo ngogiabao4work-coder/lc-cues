@@ -1,6 +1,8 @@
 # LC Radar – những thứ KHÔNG được đưa lên git
 # Dữ liệu cá nhân: cookie đăng nhập Facebook (profile*), DB, ảnh, bản chụp trang thật
 data/
+# v5.36.0: đường dẫn thư mục data riêng của máy (vd E:\\...)
+data-dir.txt
 
 # Thư viện cài bằng npm (cài lại được bằng Cai-dat.bat)
 node_modules/
