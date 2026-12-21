@@ -74,6 +74,7 @@ const navigation = (() => {
     const [title, subtitle] = PAGES[tab];
     $('#pgT').textContent = title;
     $('#pgS').textContent = subtitle;
+    $('#densBtn').hidden = tab === 'home' || (tab === 'post' && ['prices','wait','cfg'].includes(lastPost));
     document.title = 'LC Radar · ' + title;
     if (entering) helpSync();
 

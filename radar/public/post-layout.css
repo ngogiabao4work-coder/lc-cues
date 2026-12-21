@@ -177,9 +177,18 @@
 #post .pw-card { border-color: var(--po-hair); border-radius: var(--po-radius); min-width: 0; }
 #post .pw-bd { padding: 16px; gap: 8px; flex: 1; grid-template-columns: minmax(0,1fr); }
 #post .pw-bd .pw-act { align-self: end; margin-top: 4px; gap: 8px; }
+#post .pw-act .pw-more { margin-left:auto; background:transparent; border-color:transparent; color:var(--mut); }
+#post .pw-act .pw-more:hover { background:var(--card2); color:var(--ink); }
+#post .pw-ph .pw-pick {
+  display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;
+  background:transparent; border:0; color:var(--ink); font-weight:550;
+}
+#post .pw-ph .pw-pick:hover { text-decoration:underline; text-underline-offset:3px; }
+#post .pw-ph .pw-pick:focus-visible { outline-offset:-3px; }
 #post .pw-item-card :is([data-remove],[data-hide]) { border: 0; background: transparent; }
 #post .pw-item-card [data-remove]:hover { background: var(--banbg); }
 #post .pw-why { flex-wrap: wrap; }
+#post .pw-why:empty { display:none; }
 #post .po-library-bar { justify-content: space-between; margin: 16px 0 12px; }
 #post :is(#po_jobs, #po_runs, #po_cust, #po_review, .po-list) { overflow-x: auto; }
 #post #po_jobs th { position: static; white-space: nowrap; }

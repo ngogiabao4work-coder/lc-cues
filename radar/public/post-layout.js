@@ -23,7 +23,7 @@ const postLayout = (() => {
     } finally { readingCodes = false; }
   }
   const controls = $('#po_controlsDetails');
-  const jobs = $('#po_jobs');
+  const post = $('#post');
   const create = $('#po_quickCreate');
   create.addEventListener('click', () => {
     if (poEd) {
@@ -49,6 +49,7 @@ const postLayout = (() => {
   // Chỉ dựng phần đang xem. Giữ tìm kiếm và bộ lọc khi dữ liệu nền thay đổi.
   function show(pane) {
     if (!PO) return;
+    create.hidden = pane === 'tong' && !poEd;
     if (pane === 'jobs' && !poEd) {
       jobIndex = new Map(PO.jobs.map(j => [String(j.id), {item:j.itemId, text:normalize([j.title, j.item?.name, codeOf(j.srcDir)].join(' '))}]));
       poJobs();
@@ -109,7 +110,7 @@ const postLayout = (() => {
     if (Array.isArray(rows)) rememberCodes(rows);
     const query = normalize($('#pw_find').value);
     filter($$('#pw_list .pw-card'), row => !query ||
-      normalize(row.querySelector('.pw-h b')?.textContent || row.textContent).includes(query) ||
+      normalize(row.querySelector('.pw-h .pr-name, .pw-h b')?.textContent || row.textContent).includes(query) ||
       codes.get(row.querySelector('[data-record-sale]')?.dataset.recordSale)?.includes(query), '#pw_empty');
   }
   function toggleList(id) {
@@ -138,13 +139,13 @@ const postLayout = (() => {
     menu.style.bottom = above ? (innerHeight - r.top + 4) + 'px' : 'auto';
     menu.style.maxHeight = Math.max(80, (above ? r.top : innerHeight - r.bottom) - 12) + 'px';
   }
-  jobs.addEventListener('beforetoggle', e => {
+  post.addEventListener('beforetoggle', e => {
     if (!e.target.matches('.po-menu')) return;
     activeMenu = e.newState === 'open' ? e.target : null;
     if (activeMenu) positionMenu();
   }, true);
   function closeMenu() { if (activeMenu?.matches(':popover-open')) activeMenu.hidePopover(); }
-  jobs.addEventListener('click', e => { if (e.target.closest('.po-menu button')) closeMenu(); });
+  post.addEventListener('click', e => { if (e.target.closest('.po-menu button')) closeMenu(); });
   window.addEventListener('scroll', positionMenu, {passive:true});
   window.addEventListener('resize', positionMenu);
   return {show, edit, status, filterJobs, filterWaiting, filterLists, toggleList};

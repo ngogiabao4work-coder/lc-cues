@@ -2,21 +2,56 @@
 /* v5.11.0 – THỊ TRƯỜNG 2 KHU: 👥 Khách (người mua / bán lẻ) · 🌐 Tổng (mọi bài mua bán gậy, chia lớp).
    Mỗi khu có tab nhỏ; biểu đồ có nút đổi kiểu (MiniChart). Bộ lọc thời gian / HCM / loại dùng chung với phần cũ. */
 const market2 = (() => {
-  const TABS = {
-    khach: [['tq', 'Tổng quan'], ['co', 'Cơ hội gom / bán'], ['xh', 'Xếp hạng model'], ['cay', 'Cây nhu cầu'],
-      ['offers', 'Rao giá thấp'], ['valuation', 'Định giá thu mua'], ['capital', 'Hiệu suất vốn']],
-    tong: [['tq', 'Tổng quan'], ['hang', 'Hãng & loại'], ['model', 'Model & giá'], ['nguoi', 'Người bán']]
+  const groups = {
+    khach: [
+      {label:'Tổng quan', views:{tq:'Tổng quan'}},
+      {label:'Nhu cầu', views:{co:'Cơ hội gom / bán', xh:'Xếp hạng model', cay:'Cây nhu cầu'}},
+      {label:'Thu mua và vốn', views:{offers:'Rao giá thấp', valuation:'Định giá thu mua', capital:'Hiệu suất vốn'}}
+    ],
+    tong: [
+      {label:'Tổng quan', views:{tq:'Tổng quan'}},
+      {label:'Sản phẩm', views:{hang:'Hãng và loại', model:'Model và giá'}},
+      {label:'Người bán', views:{nguoi:'Người bán'}}
+    ]
   };
   const LAYER_SLOT = { le: 1, dealer: 2, em: 3, black: 4 };
-  let zone = 'khach', sub = { khach: 'tq', tong: 'tq' }, data = null, req = 0;
-  try { zone = localStorage.getItem('lcr_mk_zone') === 'tong' ? 'tong' : 'khach'; Object.assign(sub, JSON.parse(localStorage.getItem('lcr_mk_sub') || '{}')); } catch { }
+  const sub = {khach:'tq', tong:'tq'};
+  let zone = 'khach', req = 0;
+  // Dùng lại mã báo cáo đã chọn ở các bản trước, kể cả báo cáo nay nằm trong nhóm con.
+  try {
+    zone = localStorage.getItem('lcr_mk_zone') === 'tong' ? 'tong' : 'khach';
+    const stored = JSON.parse(localStorage.getItem('lcr_mk_sub') || '{}');
+    for (const [key, list] of Object.entries(groups)) {
+      const view = stored?.[key];
+      if (typeof view === 'string' && list.some(group=>Object.hasOwn(group.views,view))) sub[key] = view;
+    }
+  } catch {}
   const n = v => Number(v || 0).toLocaleString('vi-VN');
   const money = v => v ? (v >= 1e6 ? (Math.round(v / 1e5) / 10).toLocaleString('vi-VN') + ' tr' : Math.round(v / 1e3) + 'k') : '–';
   const short = d => d.slice(8, 10) + '/' + d.slice(5, 7);
 
+  function press(button, active) {
+    button.classList.toggle('on',active);
+    button.setAttribute('aria-pressed',String(active));
+  }
   function drawTabs() {
-    $$('#mk_zone button').forEach(b => { const on = b.dataset.z === zone; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-    $('#mk_tabs').innerHTML = TABS[zone].map(([k, l]) => `<button type="button" role="tab" data-k="${k}" class="${sub[zone] === k ? 'on' : ''}" aria-selected="${sub[zone] === k}">${l}</button>`).join('');
+    $$('#mk_zone button').forEach(b=>press(b,b.dataset.z===zone));
+    const tabs = $('#mk_tabs'), view = $('#mk_view');
+    if (tabs.dataset.zone !== zone) {
+      tabs.dataset.zone = zone;
+      tabs.innerHTML = groups[zone].map((group,index)=>
+        `<button type="button" data-group="${index}">${group.label}</button>`).join('');
+    }
+    const current = groups[zone].find(group=>Object.hasOwn(group.views,sub[zone]));
+    current.last = sub[zone];
+    groups[zone].forEach((group,i)=>press(tabs.children[i],group===current));
+    const options = Object.entries(current.views);
+    view.hidden = options.length === 1;
+    if (view.dataset.group !== current.label) {
+      view.dataset.group = current.label;
+      view.replaceChildren(...options.map(([key,label])=>new Option(label,key)));
+    }
+    view.value = sub[zone];
     $$('#mkt .mkp').forEach(p => { p.hidden = !(p.dataset.z === zone && p.dataset.k === sub[zone]); });
   }
   function save() { try { localStorage.setItem('lcr_mk_zone', zone); localStorage.setItem('lcr_mk_sub', JSON.stringify(sub)); } catch { } }
@@ -98,22 +133,36 @@ const market2 = (() => {
     try {
       const d = await api('/api/market2?' + p, 'GET', null, true);
       if (id !== req) return;
-      data = d; $('#mk_status').textContent = '';
+      $('#mk_status').textContent = '';
       overview(d);
       if (zone === 'tong') { brandsTab(d); modelsTab(d); sellersTab(d); }
     } catch (e) { if (id === req) $('#mk_status').textContent = 'Chưa tải được: ' + e.message; }
   }
 
+  function choose(key) {
+    if (key === sub[zone]) return;
+    sub[zone] = key;
+    save();
+    drawTabs();
+    marketDesk.open(zone,key);
+  }
+
   function init() {
-    $('#mk_zone').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.z === zone) return; zone = b.dataset.z; save(); drawTabs(); load(); });
-    $('#mk_tabs').addEventListener('click', e => {
-      const b=e.target.closest('button');
-      if(!b)return;
-      sub[zone]=b.dataset.k;
+    $('#mk_zone').addEventListener('click', event=>{
+      const button = event.target.closest('button');
+      if (!button || button.dataset.z === zone) return;
+      zone = button.dataset.z;
       save();
       drawTabs();
-      marketDesk.open(zone,sub[zone]);
+      load();
     });
+    $('#mk_tabs').addEventListener('click', event=>{
+      const button = event.target.closest('button');
+      if (!button) return;
+      const group = groups[zone][button.dataset.group];
+      choose(group.last || Object.keys(group.views)[0]);
+    });
+    $('#mk_view').onchange = event=>choose(event.target.value);
     drawTabs();
   }
   return { init, load, get zone() { return zone; } };

@@ -168,6 +168,7 @@ main{padding:0 var(--s-28px) calc(var(--s1) * 18);width:100%;max-width:1440px;mi
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .top h1{font-size:var(--fs-xl);line-height:var(--lh-title);margin:0;font-weight:680;letter-spacing:-.025em;white-space:nowrap}
 .top .sub{color:var(--mut);font-size:var(--fs-md);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top .sub:empty,#densBtn[hidden]{display:none}
 .top .hbtn{margin-left:auto}
 section{display:none}section.on{display:block}
 
@@ -205,6 +206,30 @@ input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none;box
 input[type=file]{min-height:0}
 label.f{display:flex;flex-direction:column;gap:var(--s-5px);font-size:var(--fs-sm);font-weight:500;color:var(--mut)}
 label.f input,label.f select,label.f textarea{color:var(--ink);font-weight:400}
+#set .set-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 20px }
+#set .set-fields :is(input,select) { width:100%; max-width:100%; margin-top:auto }
+#set .set-fields label { min-width:0 }
+#set .set-main h2 { margin-bottom:16px }
+#set .set-fold > summary { display:flex; align-items:center; gap:10px; cursor:pointer; list-style:none; font-weight:620; font-size:var(--fs-lg); min-height:42px }
+#set .set-fold > summary::-webkit-details-marker { display:none }
+#set .set-fold > summary span { color:var(--mut); font-size:var(--fs-sm); font-weight:400 }
+#set .set-fold > summary::after { content:''; width:7px; height:7px; border:solid currentColor; border-width:0 1.5px 1.5px 0; margin:0 5px 3px auto; transform:rotate(45deg); flex:none }
+#set .set-fold[open] > summary::after { transform:rotate(225deg); margin-block:4px 0 }
+#set .set-fold[open] > summary { margin-bottom:12px }
+#set details.card:not([open]) { padding-block:9px }
+#setAdvanced,.set-actions,.set-block + .set-block { margin-top:16px; border-top:1px solid var(--line); padding-top:16px }
+#setAdvanced { padding-top:8px }
+#set .set-block h3 { margin:0 0 12px }
+#set .set-block .set-fields + button { margin-top:12px }
+#set .set-actions { justify-content:flex-end; margin-top:8px }
+#setMsg { font-size:var(--fs-sm) }
+#set .set-fold .tx { overflow-x:auto }
+@media(max-width:700px) {
+  #set .set-fields { grid-template-columns:1fr }
+  #set .set-fold > summary { flex-wrap:wrap; gap:3px }
+  #set .set-fold > summary span:not(:empty) { order:1; flex-basis:100% }
+  #set .set-block :is(input,button), #set .set-fold .row > * { min-width:0; max-width:100% }
+}
 
 /* phân đoạn (chips) */
 .chips{display:inline-flex;gap:var(--s-2px);flex-wrap:wrap;background:var(--card2);border:1px solid var(--line);padding:var(--s-3px);border-radius:var(--r-panel);width:fit-content;max-width:100%}
@@ -351,7 +376,24 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 
 /* Thanh Hoàn tác */
 .r-matches { display:flex; flex-wrap:wrap; gap:6px; margin-block:6px; }
-.radar-tools { gap:var(--s2) }
+.radar-bar, .radar-tools, .radar-scope { gap:var(--s2) }
+.radar-bar > input { flex:1 1 180px; min-width:0 }
+.radar-bar > .radar-tools { margin-left:auto }
+.radar-scope { flex-wrap:nowrap }
+#r_options[hidden] { display:none }
+#r_options { margin-top:var(--s3); gap:var(--s2) var(--s4) }
+#r_more[aria-expanded=true],#r_more.active { background:var(--card2); border-color:var(--mut) }
+#r_more svg { transition:transform .15s }
+#r_more[aria-expanded=true] svg { transform:rotate(180deg) }
+@media(max-width:700px) {
+  .radar-bar > #r_int { width:100% }
+  #r_int button { flex:1; padding-inline:4px; white-space:nowrap }
+  .radar-bar > input { flex-basis:100% }
+  .radar-scope { flex-wrap:wrap; width:100% }
+  .radar-scope select { flex:1 }
+  .radar-bar > .radar-tools { margin-left:0 }
+}
+@media(prefers-reduced-motion:reduce) { #r_more svg { transition:none } }
 .r-draft { width:100%; font-size:var(--fs-sm) }
 .r-draft summary { width:fit-content; color:var(--ok); font-weight:580; cursor:pointer }
 .r-draft > div { display:flex; align-items:center; gap:var(--s2); margin-block:var(--s1) }
@@ -462,6 +504,8 @@ main > section{scroll-margin-top:100px}
   #po_rep td:empty{display:none}
 }
 .radar-table table,.comment-table{table-layout:fixed}
+.radar-table:has(#r_body > .empty) thead { display:none }
+#r_body .empty .btn { margin-top:var(--s3) }
 /* v4.3.30: dòng Radar ngoài màn hình thì trình duyệt chưa vẽ → mở tab và tự cập nhật nhanh hơn */
 #r_body>tr[data-id],#c_body>tr[data-cid]{content-visibility:auto;contain-intrinsic-size:auto 110px}
 .radar-table .r-pick{width:40px;text-align:center}
@@ -684,19 +728,27 @@ tr.rsep:hover td{background:var(--warnbg)}
 </section>
 <section id="radar">
   <div class="card flt">
-    <div class="row">
-      <input id="r_kw" placeholder="Tìm bài hoặc tên món" title="Có thể nhập nhiều từ khóa, cách nhau bằng dấu phẩy" style="flex:1;min-width:240px">
-      <select id="r_days" aria-label="Thời gian đăng"><option value="3" selected>3 ngày</option><option value="1h">1 giờ</option></select>
-      <div class="chips" id="r_sort"><button data-s="" title="Ưu tiên bài khớp hàng, sau đó xếp theo giờ đăng">Mới nhất</button><button data-s="prio" title="Trong cùng mức khớp, ưu tiên bài mới và bài ở HCM">Ưu tiên HCM</button></div>
-      <div class="chips"><button id="r_hcm" title="Chỉ hiện bài có chữ HCM / Sài Gòn / Thủ Đức / quận huyện / Dĩ An / Thuận An / Bình Dương / Biên Hòa…">📍 HCM</button></div>
-      <label class="mut"><input type="checkbox" id="r_dealer"> hiện cả Dealer</label>
-      <label class="mut" title="Ẩn bài ghi Hà Nội / quận huyện HN (bài nhắc cả HCM vẫn hiện)"><input type="checkbox" id="r_nohn"> ẩn bài HN</label>
+    <div class="row radar-bar">
+      <div class="chips" id="r_int" role="group" aria-label="Loại bài">
+        <button data-i="" class="on">Tổng <span class="n" data-n=""></span></button><button data-i="MUA">Mua <span class="n" data-n="MUA"></span></button><button data-i="BAN">Bán <span class="n" data-n="BAN"></span></button>
+      </div>
+      <input type="search" id="r_kw" placeholder="Tìm bài hoặc tên món" aria-label="Tìm bài hoặc tên món" title="Có thể nhập nhiều từ khóa, cách nhau bằng dấu phẩy">
+      <div class="row radar-scope">
+        <select id="r_days" aria-label="Thời gian đăng"><option value="3" selected>3 ngày</option><option value="1h">1 giờ</option></select>
+        <div class="chips"><button id="r_hcm" title="Chỉ hiện bài có chữ HCM / Sài Gòn / Thủ Đức / quận huyện / Dĩ An / Thuận An / Bình Dương / Biên Hòa…">📍 HCM</button></div>
+        <button class="btn" type="button" id="r_more" aria-expanded="false" aria-controls="r_options"><span>Bộ lọc</span><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+      </div>
+      <div class="row radar-tools">
+        <button type="button" class="btn btn-sm" id="ndOpen" aria-haspopup="dialog">Đã ghi nhớ</button>
+        <button type="button" class="btn btn-sm" id="customerOpen" aria-haspopup="dialog">Hồ sơ khách<span id="customerDue" hidden></span></button>
+      </div>
     </div>
-    <div class="row" style="margin-top:var(--s-10px);justify-content:space-between"><div class="row chips" id="r_int">
-      <button data-i="" class="on">Tổng <span class="n" data-n=""></span></button><button data-i="MUA">Mua <span class="n" data-n="MUA"></span></button><button data-i="BAN">Bán <span class="n" data-n="BAN"></span></button></div>
-      <div class="row radar-tools"><button type="button" class="btn btn-sm" id="ndOpen" aria-haspopup="dialog">Đã ghi nhớ</button>
-      <button type="button" class="btn btn-sm" id="customerOpen" aria-haspopup="dialog">Hồ sơ khách<span id="customerDue" hidden></span></button>
-    </div></div><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> chọn bài</span><span><kbd>T</kbd> mở bài đang chọn, bấm lần nữa để mở bài kế</span><span><kbd>R</kbd> bỏ bài</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>E</kbd> Dealer</span><span><kbd>K</kbd> bỏ qua mẫu</span></div>
+    <div class="row" id="r_options" role="group" aria-label="Sắp xếp và lọc thêm" hidden>
+      <div class="chips" id="r_sort"><button data-s="" title="Ưu tiên bài khớp hàng, sau đó xếp theo giờ đăng">Mới nhất</button><button data-s="prio" title="Trong cùng mức khớp, ưu tiên bài mới và bài ở HCM">Ưu tiên HCM</button></div>
+      <label class="mut"><input type="checkbox" id="r_dealer"> Hiện cả Dealer</label>
+      <label class="mut" title="Ẩn bài ghi Hà Nội / quận huyện HN (bài nhắc cả HCM vẫn hiện)"><input type="checkbox" id="r_nohn"> Ẩn bài Hà Nội</label>
+    </div>
+    <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> chọn bài</span><span><kbd>T</kbd> mở bài đang chọn, bấm lần nữa để mở bài kế</span><span><kbd>R</kbd> bỏ bài</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>E</kbd> Dealer</span><span><kbd>K</kbd> bỏ qua mẫu</span></div>
     <details class="help"><summary>Cách dùng</summary>Bài mua khớp hàng lên đầu. Bấm tên món để xem trong Chờ lên bài, hoặc sửa và chép bình luận gợi ý. Bấm ✓ khi đã nhắn khách. Khi có bài mới, thanh vàng trở về đầu danh sách.</details>
   </div>
   <div class="bulk" id="r_bulk"><span id="r_selN"></span><button class="pri" onclick="ButtonUI.run(this, () => bulk('r','xong'))">✓ Đã nhắn</button><button class="danger" onclick="ButtonUI.run(this, () => bulk('r','xoa'))">🗑 Xoá</button><button onclick="clearSel('r')">Hủy chọn</button></div>
@@ -820,9 +872,9 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="popane" data-p="prices">
     <div class="card" id="prices">
       <div class="pr-top"><h2>Giá bán</h2>
-        <label><input type="checkbox" id="pr_old" disabled> Tồn lâu trước</label>
+        <label hidden><input type="checkbox" id="pr_old" disabled> Tồn lâu trước</label>
         <button class="btn" type="button" id="pr_cost" aria-pressed="false">Xem vốn và lãi</button>
-        <button class="btn pri" type="button" id="pr_saveAll" disabled>Lưu tất cả</button></div>
+        <button class="btn pri" type="button" id="pr_saveAll" disabled hidden>Lưu tất cả</button></div>
       <div class="pr-tabs" role="tablist" aria-label="Trạng thái đăng bài">
         <button type="button" role="tab" id="pr_active" aria-controls="pr_table" aria-selected="true">Đang đăng <span>0</span></button>
         <button type="button" role="tab" id="pr_idle" aria-controls="pr_table" aria-selected="false" tabindex="-1">Chưa đăng <span>0</span></button>
@@ -830,9 +882,9 @@ tr.rsep:hover td{background:var(--warnbg)}
       <div class="pr-bar">
         <input type="search" id="pr_find" aria-label="Tìm tên hoặc mã" placeholder="Tìm tên hoặc mã">
         <select id="pr_type" aria-label="Loại"><option value="">Tất cả loại</option></select>
-        <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
+        <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="missing">Thiếu giá bán</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
       </div>
-      <p class="mut">Nhập 7m5, 900k hoặc 1tr2. Nếu bỏ trống, giá up bằng giá đăng và giá web được tính tự động.</p>
+      <p class="mut">Nhập 7m5, 900k hoặc 1tr2. Nếu bỏ trống, giá up bằng giá đăng và Radar tự tính giá web.</p>
       <div id="pr_table" role="tabpanel" aria-labelledby="pr_active"></div><p id="pr_status" class="mut" role="status"></p>
     </div>
   </div>
@@ -961,7 +1013,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="popane" data-p="tong" id="pt_root">
     <div class="po-head" style="display:flex;justify-content:space-between;align-items:center;gap:var(--s2);flex-wrap:wrap">
-      <div><h2 style="margin:0">Bài tổng</h2><div class="mut" style="font-size:var(--fs-sm)">Gộp nhiều món vào một bài, ảnh ghép giữ nguyên tỉ lệ. Em tự chọn món, app không tự gộp. <span id="pt_mix"></span></div></div>
+      <div><h2 style="margin:0">Bài tổng</h2><div class="mut" style="font-size:var(--fs-sm)" id="pt_mix"></div></div>
       <button class="btn pri" data-pt-new>➕ Tạo bài tổng</button>
     </div>
     <div id="pt_list"></div>
@@ -1036,7 +1088,15 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="card" id="po_reviewPanel">
     <div class="row" style="justify-content:space-between"><h2 id="po_reviewTitle" tabindex="-1" style="margin:0">Đối soát lượt gửi</h2>
-      <div class="row" style="gap:var(--s-6px)"><button type="button" class="btn pri" id="po_reviewAll">Đối soát hết ngay</button><button type="button" class="btn danger" id="po_reviewSkip">Bỏ qua tất cả</button><button type="button" class="btn" onclick="ButtonUI.run(this, () => poReview())">Làm mới</button></div></div>
+      <div class="row">
+        <button type="button" class="btn pri" id="po_reviewAll">Đối soát hết ngay</button>
+        <button type="button" class="btn po-disclosure" id="po_reviewMore" popovertarget="po_reviewMenu" aria-label="Thêm thao tác đối soát">Thêm</button>
+        <div popover class="po-menu" role="group" id="po_reviewMenu" aria-label="Thao tác đối soát">
+          <button type="button" class="btn" onclick="ButtonUI.run(this, () => poReview())">Làm mới</button>
+          <button type="button" class="btn danger" id="po_reviewSkip">Bỏ qua tất cả</button>
+        </div>
+      </div>
+    </div>
     <details class="po-explain"><summary>Cách đối soát</summary><p class="mut">Đối soát hết: mỗi tài khoản mở trang "Nội dung của bạn" của từng nhóm 1 lần, khớp từng thẻ bài với đúng lượt gửi (mã bài → chữ + giờ gửi). Lượt nào 2 lần không thấy hoặc đã quá 3 ngày → chuyển "Không tìm thấy" và mở khoá nhóm. Em vẫn có thể dán link tay.</p></details>
     <div id="po_reviewBulk" class="po-report-meta" role="status" aria-live="polite"></div>
     <div id="po_review" aria-live="polite"></div>
@@ -1233,14 +1293,19 @@ tr.rsep:hover td{background:var(--warnbg)}
 .viz-root,.mk-nav{--viz-1:#257de0;--viz-2:#f47230;--viz-3:#00b894;--viz-4:#f2a600;--viz-5:#ee7fac;--viz-6:#008a17;--viz-7:#6a4ce2;--viz-8:#ec4647}
 :root[data-theme="dark"] .viz-root,:root[data-theme="dark"] .mk-nav{--viz-1:#338ced;--viz-2:#e76624;--viz-3:#00a888;--viz-4:#d28e05;--viz-5:#e24d8b;--viz-6:#0aac23;--viz-7:#9887ef;--viz-8:#eb6263}
 .mk-nav{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:center;margin:0 0 var(--s3)}
-.mk-zone{display:flex;gap:var(--s1)}
-.mk-zone button{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:var(--card);border-radius:var(--r-panel);padding:var(--s1) var(--s3);cursor:pointer;font-weight:600;color:inherit}
-.mk-zone button small{font-weight:400;color:var(--mut);font-size:var(--fs-xs)}
-.mk-zone button.on{border-color:var(--acc);background:var(--accbg)}
-.mk-tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
-.mk-tabs button{border:0;background:none;padding:var(--s1) var(--s2);cursor:pointer;color:var(--mut);border-bottom:2px solid transparent;font:inherit}
-.mk-tabs button.on{color:inherit;border-bottom-color:var(--acc);font-weight:600}
-.mk-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--s3);margin-top:var(--s3)}
+.mk-tabs{display:flex;gap:var(--s1);max-width:100%;border-bottom:1px solid var(--line)}
+.mk-tabs button{border:0;background:none;padding:var(--s2) var(--s3);cursor:pointer;color:var(--mut);border-bottom:2px solid transparent;font:inherit;min-height:var(--btn-md)}
+.mk-tabs button.on{color:var(--ink);border-bottom-color:var(--acc);font-weight:600}
+#mk_view{margin-left:auto;max-width:100%}
+#mk_view[hidden],#mk_status:empty{display:none}
+#mk_status{font-size:var(--fs-sm)}
+.mk-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--s3);margin-top:var(--s3)}
+.mk-two > .card,.mkp > .card{min-width:0;overflow-x:auto}
+#mkt .grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr))}
+@media(max-width:700px){
+  .mk-tabs,#mk_zone,#mk_view{width:100%}
+  .mk-tabs button,#mk_zone button{flex:1 1 auto;min-width:0;padding-inline:4px;font-size:var(--fs-sm);min-height:40px}
+}
 .mk-funnel{width:100%}.mk-funnel td{padding:3px 6px}.mk-funnel .mk-strong td{font-weight:700;border-top:1px solid var(--line)}
 .mk-fbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.mk-fbar i{display:block;height:100%;background:var(--viz-1);border-radius:4px}
 .mk-layer{background:color-mix(in srgb,var(--c) 18%,transparent);border:1px solid var(--c)}
@@ -1266,14 +1331,15 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f">Ẩn dòng dưới (bài bán)<input type="number" min="0" id="m_min" title="0 = hiện hết"></label>
       <div class="chips" id="m_type"><button data-p="" class="on">Mọi loại</button><button data-p="Nguyên cây">Nguyên cây</button><button data-p="Ngọn">Ngọn</button><button data-p="Chuôi">Chuôi</button><button data-p="Phá">Phá</button><button data-p="Nhảy">Nhảy</button><button data-p="Phá nhảy">Phá nhảy</button><button data-p="Bao">Bao</button></div>
     </div>
-    <details class="help"><summary>Thị trường đếm thế nào?</summary><span id="m_note"></span>
+    <details class="help"><summary>Thị trường đếm thế nào?</summary><span id="m_note"></span></details>
   </div>
   <div class="mk-nav">
-    <div class="mk-zone" id="mk_zone" role="tablist" aria-label="Khu thị trường">
-      <button type="button" role="tab" data-ui-icons data-z="khach">👥 Thị trường khách<small>người mua / bán lẻ</small></button>
-      <button type="button" role="tab" data-ui-icons data-z="tong">🌐 Thị trường tổng<small>mọi bài mua bán gậy</small></button>
+    <div class="chips" id="mk_zone" role="group" aria-label="Phạm vi thị trường">
+      <button type="button" data-z="khach" title="Chỉ người mua và bán lẻ">Khách lẻ</button>
+      <button type="button" data-z="tong" title="Mọi bài mua bán gậy">Toàn thị trường</button>
     </div>
-    <div class="mk-tabs" id="mk_tabs" role="tablist"></div>
+    <div class="mk-tabs" id="mk_tabs" role="group" aria-label="Nhóm phân tích"></div>
+    <select id="mk_view" aria-label="Báo cáo trong nhóm" hidden></select>
     <span class="mut" id="mk_status" role="status"></span>
   </div>
   <div class="mkp viz-root" data-z="khach" data-k="tq"><div id="mk_khach_tq"></div>
@@ -1281,7 +1347,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="grid" id="d_kpi" style="margin-bottom:var(--s4)"></div>
   </div>
   <div class="mkp" data-z="khach" data-k="co" hidden>
-  <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:var(--s4);margin-bottom:var(--s4)">
+  <div class="grid2" style="display:grid;gap:var(--s4);margin-bottom:var(--s4)">
     <div class="card" style="margin:0"><h2 style="margin:0 0 var(--s1)">📦 Hàng em đang có · bao nhiêu người tìm</h2><div class="mut" style="margin-bottom:var(--s2)">Model của các món Còn hàng trong kho Notion</div><table class="rank"><tbody id="d_mine"></tbody></table></div>
     <div class="card" style="margin:0"><h2 style="margin:0 0 var(--s1)">🔥 Khách tìm nhiều · ít người bán</h2><div class="mut" style="margin-bottom:var(--s2)">Cần mua ≥ 2 và số bài bán ≤ số người tìm → dễ ra hàng, đáng gom</div><table class="rank"><tbody id="d_scarce"></tbody></table></div>
   </div>
@@ -1369,74 +1435,91 @@ tr.rsep:hover td{background:var(--warnbg)}
 
 <!-- CÀI ĐẶT -->
 <section id="set">
-  <div class="card">
-    <h2>Độ chính xác phân loại</h2>
-    <p class="mut">Bấm vào nhãn ý định ở Radar / Kho gốc để sửa nhãn sai (chọn lại đúng nhãn = xác nhận). Ở đây chị so luật với nhãn của em.</p>
-    <div id="acc" class="mut"></div>
-    <div class="row" style="margin-top:var(--s2)"><button class="btn" onclick="ButtonUI.run(this, () => loadAcc())">↻ Đo lại</button><button class="btn" onclick="ButtonUI.run(this, () => reclass())">Chạy lại luật cho toàn bộ kho</button></div>
-  </div>
-  <div class="card">
-    <h2>Kho hàng Notion</h2>
-    <div class="row">
-      <label class="f" style="flex:1">Khoá tích hợp Notion (bắt đầu bằng ntn_ hoặc secret_)<input type="password" id="s_notionToken" placeholder="dán khoá vào đây" style="width:100%"></label>
-      <label class="f" style="flex:1">ID hoặc link database kho<input id="s_notionDb" style="width:100%"></label>
-      <label class="f" style="flex:1">ID data source (nếu database có nhiều nguồn)<input id="s_notionSource" style="width:100%"></label>
-      <label class="f">Khớp với bài trong (ngày)<input type="number" min="1" max="30" id="s_matchDays"></label>
-      <button class="btn" data-task="settings" onclick="ButtonUI.run(this, async () => { if (await saveSet(this)) await mhSync(); })">Lưu + đồng bộ</button>
-    </div>
-    <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ Kho với tích hợp Notion. Radar đọc Kho mỗi 90 giây khi chạy. Cấp quyền cập nhật để ghi bán. Bật tự ghi bán từ ảnh ở Điều khiển → Drive → Notion.</p>
-  </div>
-  <div class="card">
-    <h2>Gộp bài trùng (nội dung giống nhau)</h2>
-    <div class="row" style="align-items:center;gap:var(--s-14px)">
-      <span>Cùng người đăng: gộp khi giống ≥</span>
-      <input type="range" id="s_dupThreshold" min="0.3" max="0.8" step="0.05" style="width:260px" oninput="$('#dupv').textContent = Math.round(this.value * 100) + '%'">
-      <b id="dupv" style="min-width:48px"></b><button class="btn" data-task="settings" onclick="ButtonUI.run(this, () => saveSet(this))">Lưu</button>
-    </div>
-    <p class="mut" style="margin:var(--s-6px) 0 0">Ngưỡng càng thấp càng dễ gộp bài đã sửa vài chữ. Radar còn so sánh mã người đăng và thông tin từng món để tách các bài dùng chung mẫu.</p>
-  </div>
-  <div class="card">
-    <h2>Sao lưu hằng tuần</h2>
-    <div class="row">
-      <label class="f">Chép bản sao lên Drive<select id="s_driveBackupOn"><option value="false">Tắt</option><option value="true">Bật</option></select></label>
-      <label class="f" style="flex:1">Thư mục Drive riêng tư trên máy<input type="text" id="s_driveBackupDir" placeholder="G:\My Drive\LC-Radar-backup"></label>
-    </div>
-    <p class="mut">Khi bật, Radar chép bản sao mới nhất, sau đó mỗi tuần một lần và giữ 2 bản. Tệp chứa dữ liệu khách và cấu hình đăng nhập. Chọn thư mục chỉ mình em truy cập được.</p>
-  </div>
-  <div class="card">
-    <h2>Chung</h2>
-    <div class="row">
-      <label class="f">Tên tài khoản của em (bỏ khỏi thống kê), cách nhau dấu phẩy<input id="s_ownAuthors" style="width:420px"></label>
-      <label class="f">Dọn bài trùng cũ hơn (ngày, 0 = tắt)<input type="number" min="0" id="s_cleanDays"></label>
-      <label class="f">Làm mới tab Facebook mỗi (phút, 0 = tắt)<input type="number" min="0" id="s_browserRefreshMinutes"></label>
-      <label class="f">Giữ bài rác / không liên quan (ngày)<input type="number" min="1" max="30" id="s_junkDays"></label>
-      <label class="f">Tự bấm "Xem thêm"<select id="s_expandSeeMore"><option value="true">Có</option><option value="false">Không</option></select></label>
-      <label class="f">Trình duyệt<select id="s_browserChannel"><option value="chrome">Google Chrome</option><option value="msedge">Microsoft Edge</option></select></label>
+  <div class="card set-main">
+    <h2>Tài khoản và sao lưu</h2>
+    <div class="set-fields">
+      <label class="f">Tài khoản loại khỏi thống kê, cách nhau bằng dấu phẩy<input id="s_ownAuthors"></label>
       <label class="f">Ẩn cửa sổ trình duyệt<select id="s_hideWindow"><option value="false">Không (khuyên dùng)</option><option value="true">Có (dễ bị Facebook nghi hơn)</option></select></label>
+      <label class="f">Thư mục Drive riêng tư trên máy<input type="text" id="s_driveBackupDir" placeholder="G:\My Drive\LC-Radar-backup"></label>
+      <label class="f">Sao lưu hằng tuần lên Drive<select id="s_driveBackupOn"><option value="false">Tắt</option><option value="true">Bật</option></select></label>
+    </div>
+    <p class="mut">Khi bật sao lưu, Radar giữ 2 bản gần nhất. Chọn thư mục riêng tư vì bản sao chứa dữ liệu khách và cấu hình đăng nhập.</p>
+    <details id="setAdvanced" class="set-fold">
+      <summary>Nâng cao <span>Notion, trình duyệt, dọn bài và AI</span></summary>
+      <div class="set-block">
+        <h3>Kết nối kho Notion</h3>
+        <div class="set-fields">
+          <label class="f">Khoá tích hợp Notion (bắt đầu bằng ntn_ hoặc secret_)<input type="password" id="s_notionToken" placeholder="dán khoá vào đây"></label>
+          <label class="f">ID hoặc link database kho<input id="s_notionDb"></label>
+          <label class="f">ID data source (nếu database có nhiều nguồn)<input id="s_notionSource"></label>
+          <label class="f">Khớp với bài trong (ngày)<input type="number" min="1" max="30" id="s_matchDays"></label>
+        </div>
+        <button class="btn" data-task="settings" onclick="ButtonUI.run(this, async () => { if (await saveSet(this)) await mhSync(); })">Lưu và đồng bộ kho</button>
+        <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ Kho với tích hợp Notion. Radar đọc Kho mỗi 90 giây khi chạy. Cấp quyền cập nhật để ghi bán. Bật tự ghi bán từ ảnh ở Điều khiển → Drive → Notion.</p>
+      </div>
+      <div class="set-block">
+        <h3>Trình duyệt và thời gian giữ bài</h3>
+        <div class="set-fields">
+          <label class="f">Dọn bài trùng cũ hơn (ngày, 0 = tắt)<input type="number" min="0" id="s_cleanDays"></label>
+          <label class="f">Làm mới tab Facebook mỗi (phút, 0 = tắt)<input type="number" min="0" id="s_browserRefreshMinutes"></label>
+          <label class="f">Giữ bài rác / không liên quan (ngày)<input type="number" min="1" max="30" id="s_junkDays"></label>
+          <label class="f">Tự bấm "Xem thêm"<select id="s_expandSeeMore"><option value="true">Có</option><option value="false">Không</option></select></label>
+          <label class="f">Trình duyệt<select id="s_browserChannel"><option value="chrome">Google Chrome</option><option value="msedge">Microsoft Edge</option></select></label>
+        </div>
+      </div>
+      <div class="set-block">
+        <h3>Gộp bài trùng</h3>
+        <div class="row" style="align-items:center;gap:var(--s-14px)">
+          <span>Cùng người đăng: gộp khi giống ≥</span>
+          <input type="range" id="s_dupThreshold" min="0.3" max="0.8" step="0.05" style="width:260px" oninput="$('#dupv').textContent = Math.round(this.value * 100) + '%'">
+          <b id="dupv" style="min-width:48px"></b><button class="btn" data-task="settings" onclick="ButtonUI.run(this, () => saveSet(this))">Lưu</button>
+        </div>
+        <p class="mut" style="margin:var(--s-6px) 0 0">Ngưỡng càng thấp càng dễ gộp bài đã sửa vài chữ. Radar còn so sánh mã người đăng và thông tin từng món để tách các bài dùng chung mẫu.</p>
+      </div>
+      <div class="set-block">
+        <h3>Độ chính xác phân loại</h3>
+        <p class="mut">Bấm vào nhãn ý định ở Radar / Kho gốc để sửa nhãn sai (chọn lại đúng nhãn = xác nhận). Ở đây chị so luật với nhãn của em.</p>
+        <div id="acc" class="mut"></div>
+        <div class="row" style="margin-top:var(--s2)"><button class="btn" onclick="ButtonUI.run(this, () => loadAcc())">↻ Đo lại</button><button class="btn" onclick="ButtonUI.run(this, () => reclass())">Chạy lại luật cho toàn bộ kho</button></div>
+      </div>
+      <div class="set-block">
+        <h3>AI hỗ trợ phân loại</h3>
+        <p class="mut">AI chỉ đọc những bài luật chưa chắc chắn. Bên nào hết lượt miễn phí thì app tự chuyển sang bên tiếp theo; để trống key bên nào thì bỏ qua bên đó.
+          Lấy key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a> · <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a> · <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a>.
+          Lưu ý: bản miễn phí, bên cung cấp có thể dùng nội dung gửi lên để cải thiện mô hình (bài đăng nhóm công khai nên rủi ro thấp). Gói Claude Pro không kèm API nên không gắn vào đây được.</p>
+        <div class="set-fields">
+          <label class="f">Gemini key<input type="password" id="s_geminiKey" autocomplete="off"></label>
+          <label class="f">Gemini model<input id="s_geminiModel"></label>
+          <label class="f">Groq key<input type="password" id="s_groqKey" autocomplete="off"></label>
+          <label class="f">Groq model<input id="s_groqModel"></label>
+          <label class="f">OpenRouter key<input type="password" id="s_openrouterKey" autocomplete="off"></label>
+          <label class="f">OpenRouter model<input id="s_openrouterModel"></label>
+          <label class="f">Hỏi AI khi độ chắc dưới<input type="number" min="0" max="1" step="0.05" id="s_aiMinConfidence"></label>
+          <label class="f">Mỗi lần gọi cách (giây)<input type="number" min="0" id="s_aiDelaySeconds"></label>
+        </div>
+        <div class="row" style="margin-top:var(--s3)"><button class="btn" id="aiTest" data-task="settings">Lưu và thử khóa AI</button><span class="mut" id="aiTestMsg">Radar tự chọn model miễn phí nếu model đã nhập gặp lỗi.</span></div>
+        <div class="prov" id="aiProv"></div>
+        <div class="mut" id="aiState" style="margin-top:var(--s2)"></div>
+      </div>
+    </details>
+    <div class="row set-actions">
+      <span class="mut" id="setMsg" role="status"></span>
+      <button class="btn pri" data-task="settings" onclick="ButtonUI.run(this, () => saveSet())">Lưu cài đặt</button>
     </div>
   </div>
-  <div class="card">
-    <h2>AI miễn phí (dùng lần lượt: Gemini → Groq → OpenRouter)</h2>
-    <p class="mut">AI chỉ đọc những bài luật chưa chắc chắn. Bên nào hết lượt miễn phí thì app tự chuyển sang bên tiếp theo; để trống key bên nào thì bỏ qua bên đó.
-      Lấy key: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Gemini</a> · <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a> · <a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a>.
-      Lưu ý: bản miễn phí, bên cung cấp có thể dùng nội dung gửi lên để cải thiện mô hình (bài đăng nhóm công khai nên rủi ro thấp). Gói Claude Pro không kèm API nên không gắn vào đây được.</p>
-    <div class="row">
-      <label class="f">Gemini key<input type="password" id="s_geminiKey" style="width:240px" autocomplete="off"></label>
-      <label class="f">Gemini model<input id="s_geminiModel" style="width:170px"></label>
-      <label class="f">Groq key<input type="password" id="s_groqKey" style="width:240px" autocomplete="off"></label>
-      <label class="f">Groq model<input id="s_groqModel" style="width:200px"></label>
-      <label class="f">OpenRouter key<input type="password" id="s_openrouterKey" style="width:240px" autocomplete="off"></label>
-      <label class="f">OpenRouter model<input id="s_openrouterModel" style="width:280px"></label>
-      <label class="f">Hỏi AI khi độ chắc dưới<input type="number" min="0" max="1" step="0.05" id="s_aiMinConfidence"></label>
-      <label class="f">Mỗi lần gọi cách (giây)<input type="number" min="0" id="s_aiDelaySeconds"></label>
-    </div>
-    <div class="row" style="margin-top:var(--s3)"><button class="btn pri" id="aiTest" data-task="settings">🧪 Thử key & tự chọn model miễn phí</button><span class="mut" id="aiTestMsg">Lưu key xong bấm nút này: app thử từng bên, model nào không dùng được thì tự tìm model khác còn miễn phí.</span></div>
-    <div class="prov" id="aiProv"></div>
-    <div class="mut" id="aiState" style="margin-top:var(--s2)"></div>
-  </div>
-  <div class="row"><button class="btn pri" data-task="settings" onclick="ButtonUI.run(this, () => saveSet())">💾 Lưu cài đặt</button><span class="mut" id="setMsg"></span></div>
-  <div class="card" style="margin-top:var(--s-14px)">
-    <h2>🌳 Cây sản phẩm (Hãng → Loại → Model)</h2>
+  <details class="card set-fold" id="setGroups">
+    <summary>Danh sách nhóm <span id="gCnt"></span></summary>
+    <p class="mut">Chế độ "Từng nhóm" quét nhóm lâu chưa quét nhất trước. Bỏ tích để không quét nhóm đó.</p>
+    <div style="max-height:320px;overflow:auto"><table><thead><tr><th></th><th>Nhóm</th><th>Lần quét cuối</th><th class="num">Bài lấy được</th></tr></thead><tbody id="gBody"></tbody></table></div>
+    <h3>Thêm nhóm (dán: tên nhóm xuống dòng link nhóm)</h3>
+    <textarea id="gImp" style="min-height:80px"></textarea>
+    <button class="btn" onclick="ButtonUI.run(this, () => impGroups())">Thêm</button>
+    <h3>Nhóm gợi ý <span class="mut">(chưa có trong danh sách, nhưng trang cá nhân hay gặp bài gậy ở đó – 7 ngày)</span></h3>
+    <p class="mut">Bấm link xem nhóm, tham gia bằng các acc quét rồi bấm ➕ để đưa vào danh sách "Từng nhóm".</p>
+    <div style="max-height:320px;overflow:auto"><table><thead><tr><th>Nhóm</th><th class="num">Bài gậy</th><th class="num">Mua</th><th class="num">Bán</th><th>Bài gần nhất</th><th></th></tr></thead><tbody id="gSug"></tbody></table></div>
+  </details>
+  <details class="card set-fold" id="setProducts">
+    <summary>Cây sản phẩm <span>Hãng, loại và model</span></summary>
     <p class="mut">Mỗi model có một <b>loại mặc định</b>, dùng khi bài không ghi rõ (vd: SVB → Nguyên cây). Bài ghi rõ "ngọn svb" thì app theo bài.
       <b>Tên gọi khác</b> = cách người ta hay viết (cách nhau dấu phẩy). Đổi "Hãng" ở cột cuối = chuyển model sang thư mục hãng khác. Bấm Lưu → app phân tích lại toàn bộ kho (mất khoảng nửa phút).</p>
     <div class="row" style="margin-bottom:var(--s2)">
@@ -1446,22 +1529,11 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button class="btn pri" id="txSave" data-task="dict-save" disabled onclick="ButtonUI.run(this, () => saveDict())">💾 Lưu cây</button><span class="mut" id="dictMsg"></span>
     </div>
     <div class="tx" id="tx"></div>
-    <details style="margin-top:var(--s-10px)"><summary class="mut">Nâng cao: sửa thẳng file JSON (loại hàng, chữ chất liệu ngọn…)</summary>
+    <details style="margin-top:var(--s-10px)"><summary class="mut">Sửa trực tiếp JSON</summary>
       <textarea id="dict" style="min-height:300px" disabled></textarea>
       <button class="btn" id="txJsonSave" data-task="dict-save" disabled onclick="ButtonUI.run(this, () => saveDictJson())">Lưu JSON</button>
       <button class="btn" id="txReset" data-task="dict-save" data-confirm="Bỏ chỉnh sửa JSON và lấy lại nội dung từ cây đang sửa?" hidden>Dùng lại cây đang sửa</button></details>
-  </div>
-  <div class="card">
-    <h2>Danh sách nhóm (<span id="gCnt"></span>)</h2>
-    <p class="mut">Chế độ "Từng nhóm" quét nhóm lâu chưa quét nhất trước. Bỏ tích để không quét nhóm đó.</p>
-    <div style="max-height:320px;overflow:auto"><table><thead><tr><th></th><th>Nhóm</th><th>Lần quét cuối</th><th class="num">Bài lấy được</th></tr></thead><tbody id="gBody"></tbody></table></div>
-    <h3>Thêm nhóm (dán: tên nhóm xuống dòng link nhóm)</h3>
-    <textarea id="gImp" style="min-height:80px"></textarea>
-    <button class="btn" onclick="ButtonUI.run(this, () => impGroups())">Thêm</button>
-    <h3>Nhóm gợi ý <span class="mut">(chưa có trong danh sách, nhưng trang cá nhân hay gặp bài gậy ở đó – 7 ngày)</span></h3>
-    <p class="mut">Bấm link xem nhóm, tham gia bằng các acc quét rồi bấm ➕ để đưa vào danh sách "Từng nhóm".</p>
-    <div style="max-height:320px;overflow:auto"><table><thead><tr><th>Nhóm</th><th class="num">Bài gậy</th><th class="num">Mua</th><th class="num">Bán</th><th>Bài gần nhất</th><th></th></tr></thead><tbody id="gSug"></tbody></table></div>
-  </div>
+  </details>
 </section>
 </main>
 
@@ -1479,7 +1551,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.31.0';
+const UI_VERSION = '5.31.2';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1560,9 +1632,9 @@ function refreshRestMinutes() {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { home: ['Trang chủ', 'Kinh doanh và vận hành'], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', 'Lịch, bài viết và khách hỏi mua'], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', 'Bài mua / bán mới chưa duyệt'], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
-  reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', 'Cái gì đang được tìm nhiều · cây Hãng → Loại → Model'],
-  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', 'AI, cây sản phẩm, nhóm'] };
+const PAGES = { home: ['Trang chủ', ''], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+  reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', ''],
+  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
 function navBadge(el, value, label) {
   const n = Math.max(0, Number(value) || 0);
@@ -1880,8 +1952,12 @@ const validIntent = value => ['MUA','BAN'].includes(value) ? value : '';
 let rInt = '';
 try { rInt = validIntent(localStorage.getItem('lcr_rint')); } catch {}
 let rHcm = false; try { rHcm = localStorage.getItem('lcr_rhcm') === '1'; } catch {}
-$('#r_hcm').classList.toggle('on', rHcm);
-$('#r_hcm').onclick = () => { rHcm = !rHcm; $('#r_hcm').classList.toggle('on', rHcm); try { localStorage.setItem('lcr_rhcm', rHcm ? '1' : '0'); } catch {} loadRadar(); };
+$('#r_hcm').onclick = () => {
+  rHcm = !rHcm;
+  try { localStorage.setItem('lcr_rhcm', rHcm ? '1' : '0'); } catch {}
+  paintRadarOptions();
+  loadRadar();
+};
 const sel = { r: new Set() };
 function paintRadarIntent() {
   for (const button of $$('#r_int button[data-i]')) {
@@ -1899,11 +1975,56 @@ function radarIntent(value) {
 $$('#r_int button[data-i]').forEach(b => b.onclick = () => { radarIntent(b.dataset.i); loadRadar(); });
 let kwT; $('#r_kw').addEventListener('input', () => { clearTimeout(kwT); kwT = setTimeout(loadRadar, 300); try { localStorage.setItem('lcr_kw', $('#r_kw').value); } catch {} });
 try { $('#r_kw').value = localStorage.getItem('lcr_kw') || ''; } catch {}
-$('#r_days').onchange = loadRadar; $('#r_dealer').onchange = loadRadar;
+$('#r_days').onchange = loadRadar;
 try { $('#r_nohn').checked = localStorage.getItem('lcr_nohn') === '1'; } catch {}
-$('#r_nohn').onchange = () => { try { localStorage.setItem('lcr_nohn', $('#r_nohn').checked ? '1' : '0'); } catch {} loadRadar(); };
-let rSort = ''; try { rSort = localStorage.getItem('lcr_rsort') || ''; } catch {}
-$$('#r_sort button').forEach(b => { b.classList.toggle('on', (b.dataset.s || '') === rSort); b.onclick = () => { rSort = b.dataset.s; try { localStorage.setItem('lcr_rsort', rSort); } catch {} $$('#r_sort button').forEach(x => x.classList.toggle('on', x === b)); loadRadar(); }; });
+let rSort = '';
+try { if (localStorage.getItem('lcr_rsort') === 'prio') rSort = 'prio'; } catch {}
+function radarOptions() {
+  const labels = [];
+  if (rSort) labels.push('Ưu tiên HCM');
+  if ($('#r_dealer').checked) labels.push('Hiện cả Dealer');
+  if ($('#r_nohn').checked) labels.push('Ẩn bài Hà Nội');
+  return labels;
+}
+function paintRadarOptions() {
+  const labels = radarOptions(), more = $('#r_more');
+  more.querySelector('span').textContent = labels.length ? 'Bộ lọc · ' + labels.length : 'Bộ lọc';
+  more.title = labels.join(' · ') || 'Sắp xếp, Dealer và khu vực';
+  more.classList.toggle('active', labels.length > 0);
+  $('#r_hcm').classList.toggle('on', rHcm);
+  $('#r_hcm').setAttribute('aria-pressed', String(rHcm));
+  for (const b of $$('#r_sort button')) {
+    const selected = b.dataset.s === rSort;
+    b.classList.toggle('on', selected);
+    b.setAttribute('aria-pressed', String(selected));
+  }
+}
+paintRadarOptions();
+$('#r_more').onclick = () => {
+  const options = $('#r_options');
+  options.hidden = !options.hidden;
+  $('#r_more').setAttribute('aria-expanded', String(!options.hidden));
+};
+$('#r_options').onkeydown = event => {
+  if (event.key === 'Escape') {
+    $('#r_more').click();
+    $('#r_more').focus();
+  }
+};
+$('#r_options').onchange = () => {
+  try { localStorage.setItem('lcr_nohn', $('#r_nohn').checked ? '1' : '0'); } catch {}
+  paintRadarOptions();
+  loadRadar();
+};
+for (const b of $$('#r_sort button')) {
+  b.onclick = () => {
+    if (rSort === b.dataset.s) return;
+    rSort = b.dataset.s;
+    try { localStorage.setItem('lcr_rsort', rSort); } catch {}
+    paintRadarOptions();
+    loadRadar();
+  };
+}
 function rParams() {
   return new URLSearchParams({
     sort:rSort, keywords:$('#r_kw').value, days:$('#r_days').value === '1h' ? 1 / 24 : 3,
@@ -1964,17 +2085,32 @@ function rRowHtml(r) {
       <button class="ic del" aria-label="Bỏ bài" title="Không hợp → thùng rác" data-act="xoa">🗑</button></div>
     </div></div></td></tr>`;
 }
-// v3.9: Radar trống → nói rõ và gợi ý tắt bộ lọc nào để xem thêm
 function rEmpty() {
-  const f = [];
-  try { if (rInt) f.push('bấm nút <b>Tổng</b>'); if (rHcm) f.push('tắt lọc <b>📍 HCM</b>'); if ($('#r_kw').value.trim()) f.push('xoá ô <b>từ khoá</b>'); if ($('#r_nohn').checked) f.push('bỏ tích <b>ẩn bài HN</b>'); } catch { }
-  if ($('#r_days').value === '1h') f.push('chọn 3 ngày');
-  return `<tr class="empty"><td colspan="2"><b>Đã duyệt hết bài.</b><br>${f.length ? 'Để xem thêm, ' + f.join(' hoặc ') + '.' : 'Radar sẽ hiện bài mới tại đây.'}</td></tr>`;
+  const filtered = rInt || rHcm || $('#r_kw').value.trim() || $('#r_nohn').checked || $('#r_days').value === '1h';
+  const content = filtered
+    ? '<b>Không có bài khớp bộ lọc.</b><br><button type="button" class="btn" data-r-reset>Bỏ lọc và xem 3 ngày</button>'
+    : '<b>Đã duyệt hết bài.</b><br>Radar sẽ hiện bài mới tại đây.';
+  return `<tr class="empty"><td colspan="2">${content}</td></tr>`;
+}
+function resetRadarFilters() {
+  clearTimeout(kwT);
+  radarIntent('');
+  $('#r_days').value = '3';
+  $('#r_kw').value = '';
+  $('#r_nohn').checked = false;
+  rHcm = false;
+  try {
+    for (const key of ['lcr_kw','lcr_rhcm','lcr_nohn']) localStorage.removeItem(key);
+  } catch {}
+  paintRadarOptions();
+  $('#r_int .on').focus();
+  return loadRadar();
 }
 function rCounts(d) {
   const bi = d.byIntent || {};
   $$('#r_int .n').forEach(e => { const k = e.dataset.n; e.textContent = k ? k.split(',').reduce((a, x) => a + (bi[x] || 0), 0) : (d.all ?? d.total); });
   $('#r_cnt').innerHTML = `${d.total} bài chưa duyệt` + (rHcm ? ' ở HCM' : '') + (d.total > 300 ? ' · hiển thị 300 bài đầu' : '')
+    + radarOptions().map(label => ' · ' + label).join('')
     + ` <span class="rlive" title="Radar tự cập nhật 10 giây/lần khi đang mở tab này">● tự cập nhật · ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>`;
 }
 let rVersion, rVersionQuery = '', rVersionUntil = 0, rLoadId = 0, rLiveBusy = false, rGen = 0;
@@ -2186,6 +2322,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'e' || k === 'r') { e.preventDefault(); rAct(k); }
 });
 $('#r_body').addEventListener('click', e => {
+  if (e.target.closest('[data-r-reset]')) return resetRadarFilters();
   const copy = e.target.closest('[data-copy-match]');
   if (copy) {
     const field = copy.closest('.r-draft').querySelector('textarea');
@@ -2607,23 +2744,43 @@ async function loadSet() {
   const request = ++settingRequest;
   const s = await api('/api/settings');
   if (request === settingRequest) showSettings(s);
-  await loadDict();
-  const g = await api('/api/groups'); $('#gCnt').textContent = g.length + ' nhóm';
+  const tasks = [];
+  if ($('#setProducts').open) tasks.push(loadDict());
+  if ($('#setGroups').open) tasks.push(loadScanGroups());
+  if ($('#setAdvanced').open) tasks.push(loadAcc());
+  await Promise.all(tasks);
+}
+for (const [selector,load] of [['#setGroups',loadScanGroups], ['#setProducts',loadDict], ['#setAdvanced',loadAcc]]) {
+  $(selector).addEventListener('toggle',event=>{
+    if (event.target.open) load().catch(()=>flash('Chưa tải được dữ liệu. Mở lại mục này để thử lại.'));
+  });
+}
+let scanGroupRequest = 0;
+async function loadScanGroups() {
+  const request = ++scanGroupRequest;
+  const g = await api('/api/groups');
+  if (request !== scanGroupRequest) return;
+  $('#gCnt').textContent = g.length + ' nhóm';
   $('#gBody').innerHTML = g.map(x => `<tr><td><input type="checkbox" data-g="${esc(x.id)}" ${x.active ? 'checked' : ''}></td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="mut">${x.lastScanned ? new Date(x.lastScanned).toLocaleString('vi-VN') : 'chưa'}</td><td class="num">${x.found}</td></tr>`).join('');
   $$('#gBody input').forEach(i => i.onchange = () => api('/api/groups/active', 'POST', { id: i.dataset.g, on: i.checked }));
   const sg = await api('/api/groups/suggest');
+  if (request !== scanGroupRequest) return;
   $('#gSug').innerHTML = sg.length ? sg.map(x => `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.groupId)}</a></td><td class="num">${x.n}</td><td class="num">${x.mua}</td><td class="num">${x.ban}</td><td class="mut">${esc(x.sample)}</td><td><button class="btn" data-sg="${esc(x.url)}">➕</button></td></tr>`).join('')
     : '<tr><td colspan="6" class="mut">Chưa có – cần chạy acc ở nguồn "Trang cá nhân" vài giờ.</td></tr>';
-  $$('#gSug [data-sg]').forEach(b => b.onclick = ButtonUI.action(async () => { const name = prompt('Tên nhóm (để dễ nhận ra):', '') || ''; await api('/api/groups/import', 'POST', { text: (name ? name + '\n' : '') + b.dataset.sg }); loadSet(); }));
-  loadAcc();
+  $$('#gSug [data-sg]').forEach(b => b.onclick = ButtonUI.action(async () => { const name = prompt('Tên nhóm (để dễ nhận ra):', '') || ''; await api('/api/groups/import', 'POST', { text: (name ? name + '\n' : '') + b.dataset.sg }); await loadScanGroups(); }));
 }
 async function saveSet(button) {
-  const section = button?.closest('.card') || $('#set');
+  const section = button?.closest('.set-block') || $('#set');
   const changes = {};
   for (const key of settingEdits) {
     const field = $('#s_' + key);
     if (!section.contains(field)) continue;
-    if (!field.reportValidity()) return false;
+    if (!field.validity.valid) {
+      const fold = field.closest('details');
+      if (fold) fold.open = true;
+      field.reportValidity();
+      return false;
+    }
     changes[key] = field.tagName === 'SELECT' && ['true','false'].includes(field.value)
       ? field.value === 'true' : field.value;
   }
@@ -3607,7 +3764,7 @@ setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
   if (!document.hidden && tab === 'post' && poSub === 'jobs') updateJobsAge();
   if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : 60000)) refreshPostBadges(false).catch(() => {}); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
-  if (!poEd && !typing && !poCfgTouched && !$('#po_jobs .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
+  if (!poEd && !typing && !poCfgTouched && !$('#post .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
   else if (Date.now() - poLastLoad > 8000) refreshPostBadges(true).catch(() => {}); }, 3000);
 
 // ===================== v3.2 giao diện: icon + khung Hướng dẫn =====================

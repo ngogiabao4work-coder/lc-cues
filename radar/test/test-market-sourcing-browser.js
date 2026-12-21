@@ -87,13 +87,13 @@ test('Săn hàng ở Đã ghi nhớ, mở thêm khách, đánh dấu rồi xem l
 test('Thị trường mở bài nguồn, so giá và tính giá thu tại chỗ, đổi nhóm hiệu suất vốn',async t=>{
   const {p,calls}=await open(t);
   assert.deepEqual(calls,[]);
-  await p.click('#mk_tabs [data-k=offers]');
+  await p.getByRole('button',{name:'Thu mua và vốn'}).click();
   const low=p.locator('.mkp[data-k=offers] .ms-entry').first();
   await low.waitFor();
   assert.match(await low.innerText(),/Thấp hơn 33%/);
   await low.locator('summary').click();
   assert.equal(await low.locator('a').count(),4);
-  await p.click('#mk_tabs [data-k=valuation]');
+  await p.selectOption('#mk_view','valuation');
   await p.click('[data-ms=quote]');
   assert.equal(await p.inputValue('[name=resale]'),'10.000.000');
   await p.fill('[name=expense]','200k');
@@ -104,7 +104,7 @@ test('Thị trường mở bài nguồn, so giá và tính giá thu tại chỗ,
   await p.fill('[name=resale]','1tr');
   assert.match(await p.innerText('.ms-calculator output'),/chưa đủ/);
   assert.deepEqual(calls,['offers','valuation']);
-  await p.click('#mk_tabs [data-k=capital]');
+  await p.selectOption('#mk_view','capital');
   const cap=p.locator('.mkp[data-k=capital]');
   await cap.locator('.ms-entry').first().waitFor();
   assert.match(await cap.innerText(),/25%/);

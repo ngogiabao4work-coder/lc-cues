@@ -64,6 +64,35 @@ async function open(t,width=1280) {
   return page;
 }
 const action=(p,a)=>p.locator('#home [data-home="'+a+'"]').first().click();
+
+test('Năm trạng thái chung một dòng, hiện lỗi ngay cả khi đã thu gọn',async t=>{
+  const page=await open(t,1366);
+  const data=await (await page.request.get(base+'/api/home?period=today')).json();
+  const at=Date.now();
+  Object.assign(data.systems,{notion:{configured:true,at},drive:{configured:true,at},published:at});
+  await page.route('**/api/home?*',route=>route.fulfill({json:data}));
+  await action(page,'reload');
+  const sources=page.locator('#hmSources'), toggle=page.locator('.hm-system-toggle');
+  await toggle.waitFor({state:'attached'});
+  assert.equal(await toggle.isVisible(),false);
+  const tops=await sources.locator('button').evaluateAll(nodes=>nodes.map(b=>b.offsetTop));
+  assert.equal(tops.length,5);
+  assert.equal(new Set(tops).size,1);
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await sources.isVisible(),false);
+  await toggle.click();
+  assert.equal(await sources.isVisible(),true);
+  await toggle.click();
+  data.systems.drive.error=true;
+  data.systems.notion.busy=true;
+  await action(page,'reload');
+  await sources.locator('.hm-error').waitFor();
+  assert.match(await sources.locator('.hm-error').innerText(),/Drive\s*Có lỗi/);
+  assert.match(await sources.innerText(),/Đang đồng bộ/);
+  assert.equal(await toggle.isVisible(),false);
+  await sources.locator('.hm-error').click();
+  await page.locator('#ctl.on').waitFor();
+});
 async function showSales(p) {
   await action(p,'layout');
   await p.getByRole('checkbox',{name:'Doanh số'}).check();
@@ -79,7 +108,9 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
   assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
   assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
   assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
-    [row.dataset.home,row.querySelector('b').textContent])),[['cust','3'],['review','1'],['prices','2']]);
+    [row.dataset.home,row.querySelector('b').textContent])),[['cust','3'],['review','1'],['missingPrice','2']]);
+  assert.equal(await p.locator('.hm-posting').getByText(/lượt chưa rõ/i).count(),0);
+  assert.equal(await p.locator('#densBtn').isVisible(),false);
   assert.deepEqual(await p.locator('.hm-pulse b').allTextContents(),['32','29','2']);
   assert.deepEqual(await p.locator('.hm-account progress').evaluateAll(nodes=>nodes.map(n=>[n.value,n.max])),
     [[18,24],[10,20],[4,12]]);
@@ -159,6 +190,7 @@ test('Bố cục lưu riêng, về mặc định, màn hình hẹp không tràn'
   await p.reload();
   await p.locator('.hm-sales').waitFor();
   assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Đăng bài hôm nay','Doanh số']);
+  assert.match(await p.locator('.hm-posting [data-home=review]').innerText(),/1 lượt chưa rõ/);
   await p.selectOption('#hmPeriod','days30');
   await p.locator('.hm-bar').nth(9).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -181,6 +213,47 @@ test('Bố cục cũ loại thẻ Kho, giữ thứ tự và lựa chọn còn d�
   assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài hôm nay']);
   assert.equal(await p.isVisible('#hmPeriod'),false);
   assert.equal(await p.isVisible('#hmDates'),false);
+});
+
+test('Món thiếu giá mở đúng hàng nhà, giữ nháp và chuyển sang tab có kết quả',async t=>{
+  const p = await open(t);
+  const prices = await (await p.request.get(base+'/api/prices')).json();
+  const missing = prices.filter(r=>!r.kg && !r.dang);
+  assert.equal(missing.length,2);
+  prices.push({...missing[0],id:'kg:999',kg:true,name:'Ký gửi thiếu giá'});
+  await p.route('**/api/prices',async route=>{
+    const request = route.request();
+    if (request.method()==='GET') return route.fulfill({json:prices});
+    const {id,prices:values} = request.postDataJSON();
+    const row = prices.find(r=>r.id===id);
+    Object.assign(row,values);
+    return route.fulfill({json:{...values,message:'Đã lưu giá'}});
+  });
+  await action(p,'prices');
+  await p.locator('#pr_idle[aria-selected=true]').waitFor();
+  const draft = p.locator('[data-pr-row="k2"] [data-pr-key=dang]');
+  await draft.fill('3m6');
+  await p.fill('#pr_find','không khớp');
+  await p.locator('#nav [data-t=home]').click();
+  missing[0].posting=true;
+  await action(p,'missingPrice');
+  await p.locator('#pr_active span:text-is("1")').waitFor();
+  assert.equal(await p.locator('#pr_filter').inputValue(),'missing');
+  assert.equal(await p.locator('#pr_find').inputValue(),'');
+  assert.equal(await p.locator('#pr_idle span').textContent(),'1');
+  assert.equal(await p.locator('#pr_saveAll').isVisible(),false);
+  const shown = p.locator('#pr_table [data-pr-row]');
+  assert.equal(await shown.count(),1);
+  await shown.locator('[data-pr-key=dang]').fill('2m5');
+  assert.equal(await p.locator('#pr_saveAll').isVisible(),true);
+  await shown.locator('[data-pr-save]').click();
+  await p.locator('#pr_active[aria-selected=true]').waitFor();
+  assert.equal(await shown.getAttribute('data-pr-row'),missing[0].id);
+  await p.locator('#nav [data-t=home]').click();
+  await action(p,'prices');
+  assert.equal(await p.locator('#pr_filter').inputValue(),'');
+  await p.locator('#pr_idle').click();
+  assert.equal(await draft.inputValue(),'3m6');
 });
 
 test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo, web và tin cần mua',async t=>{

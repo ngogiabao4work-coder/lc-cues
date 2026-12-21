@@ -10,8 +10,8 @@
   function list() {
     const rows = jobsTong(), box = $('#pt_list'); if (!box) return;
     const mix = PO.mixInfo;
-    $('#pt_mix').textContent = mix ? `Tuần này: ${mix.tong} bài tổng · ${mix.le} bài lẻ` : '';
-    if (!rows.length) { box.innerHTML = '<p class="mut">Chưa có bài tổng. Bấm Tạo bài tổng, chọn các món muốn gộp chung một bài.</p>'; return; }
+    $('#pt_mix').textContent = mix && (mix.tong || mix.le) ? `Tuần này · ${mix.tong} bài tổng · ${mix.le} bài lẻ` : '';
+    if (!rows.length) { box.innerHTML = '<p class="mut">Chọn các món để ghép ảnh và đăng chung một bài.</p>'; return; }
     box.innerHTML = `<table><thead><tr><th>Ảnh</th><th>Bài</th><th>Món</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${rows.map(j => {
       const blocked = j.blockedMembers || [];
       const sold = blocked.length && blocked.every(m=>m.sold);

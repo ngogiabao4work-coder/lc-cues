@@ -1,5 +1,18 @@
 # LC Radar – Hướng dẫn
 
+## v5.31.2 – Thị trường, Trang chủ, Cài đặt và Báo cáo
+
+- **Thị trường** có 3 nhóm trong mỗi phạm vi. Ở Khách lẻ, chọn **Nhu cầu** để xem xếp hạng và cây nhu cầu, hoặc **Thu mua và vốn** để tìm giá thấp, định giá và xem hiệu suất vốn. Chọn báo cáo trong danh sách bên cạnh.
+- **Trang chủ** gom trạng thái quét, đăng, Notion, Drive và website trên một dòng. Màn hình nhỏ cho mở chi tiết. Lỗi đồng bộ hiện trực tiếp.
+- **Cài đặt → Nâng cao** chứa kết nối Notion, trình duyệt, dọn bài, gộp trùng, phân loại và AI. Mở **Danh sách nhóm** hoặc **Cây sản phẩm** khi cần sửa.
+- **Báo cáo vận hành → Đối soát lượt gửi → Thêm** có Làm mới và Bỏ qua tất cả. Radar yêu cầu xác nhận trước khi bỏ qua hàng loạt.
+
+## v5.31.1 – Gọn màn hình bán hàng
+
+- **Radar** giữ Tổng, Mua, Bán, tìm kiếm, thời gian và HCM trên thanh chính. Mở **Bộ lọc** để ưu tiên HCM, hiện Dealer hoặc ẩn bài Hà Nội. Khi danh sách trống, bấm **Bỏ lọc và xem 3 ngày** để xem lại các loại bài và khu vực.
+- **Trang chủ → Món thiếu giá bán** mở đúng danh sách hàng nhà cần điền giá. Bấm **Chỉnh giá** để xem lại bảng giá thông thường. Nút lưu hàng loạt hiện khi có giá cần lưu.
+- **Đăng bài → Chờ lên bài** cho chọn thư mục ngay chỗ trống của ảnh. Mở **Thêm** trên thẻ món để ẩn, hiện lại hoặc xoá. Nhấn Esc để đóng.
+
 ## v5.31.0 – Radar, lịch đăng và khách hỏi
 
 - **Trang chủ** mở ngay việc cần xử lý và số lượt đăng. Bật Doanh số trong Tùy chỉnh. LC Pocket mở thẳng sổ hồ sơ. Duyệt đồng bộ kho ở **Điều khiển → Drive → Notion**.
