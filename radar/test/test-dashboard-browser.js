@@ -64,6 +64,35 @@ async function open(t,width=1280) {
   return page;
 }
 const action=(p,a)=>p.locator('#home [data-home="'+a+'"]').first().click();
+
+test('Năm trạng thái chung một dòng, hiện lỗi ngay cả khi đã thu gọn',async t=>{
+  const page=await open(t,1366);
+  const data=await (await page.request.get(base+'/api/home?period=today')).json();
+  const at=Date.now();
+  Object.assign(data.systems,{notion:{configured:true,at},drive:{configured:true,at},published:at});
+  await page.route('**/api/home?*',route=>route.fulfill({json:data}));
+  await action(page,'reload');
+  const sources=page.locator('#hmSources'), toggle=page.locator('.hm-system-toggle');
+  await toggle.waitFor({state:'attached'});
+  assert.equal(await toggle.isVisible(),false);
+  const tops=await sources.locator('button').evaluateAll(nodes=>nodes.map(b=>b.offsetTop));
+  assert.equal(tops.length,5);
+  assert.equal(new Set(tops).size,1);
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await sources.isVisible(),false);
+  await toggle.click();
+  assert.equal(await sources.isVisible(),true);
+  await toggle.click();
+  data.systems.drive.error=true;
+  data.systems.notion.busy=true;
+  await action(page,'reload');
+  await sources.locator('.hm-error').waitFor();
+  assert.match(await sources.locator('.hm-error').innerText(),/Drive\s*Có lỗi/);
+  assert.match(await sources.innerText(),/Đang đồng bộ/);
+  assert.equal(await toggle.isVisible(),false);
+  await sources.locator('.hm-error').click();
+  await page.locator('#ctl.on').waitFor();
+});
 async function showSales(p) {
   await action(p,'layout');
   await p.getByRole('checkbox',{name:'Doanh số'}).check();

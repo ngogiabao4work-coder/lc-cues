@@ -233,6 +233,9 @@ test('Cài đặt giữ nháp, chỉ ghi phần đã sửa và giữ thay đổi
   const url=base+'/api/settings';
   const write=data=>page.request.post(url,{headers:{origin:base},data});
   await page.waitForFunction(()=>document.querySelector('#s_cleanDays').value);
+  const advanced=page.locator('#setAdvanced > summary');
+  assert.equal(await clean.isVisible(),false);
+  await advanced.click();
   await clean.fill('21');
   await page.evaluate(()=>loadSet());
   assert.equal(await clean.inputValue(),'21');
@@ -244,6 +247,8 @@ test('Cài đặt giữ nháp, chỉ ghi phần đã sửa và giữ thay đổi
   assert.equal((await saved.json()).matchDays,11);
   await page.waitForFunction(()=>document.querySelector('#s_matchDays').value==='11');
   await match.fill('');
+  await advanced.click();
+  assert.equal(await match.isVisible(),false);
   await save.click();
   assert.equal(await match.evaluate(el=>el===document.activeElement&&!el.validity.valid),true);
   for(const invalid of [{matchDays:''},{commentDays:15},{commentPerHour:0},{junkDays:null},{ownAuthors:true}]) {
@@ -258,6 +263,7 @@ test('Cây sản phẩm giữ nháp khi làm mới và khi máy chủ từ chố
   const page=await open(t,'set');
   const tree=page.locator('#tx details').first(), name=tree.locator('.b-name');
   const raw=page.locator('#dict');
+  await page.locator('#setProducts > summary').click();
   await tree.locator('summary').click();
   await name.fill('Hãng đang chỉnh');
   await page.evaluate(()=>loadSet());
@@ -275,4 +281,67 @@ test('Cây sản phẩm giữ nháp khi làm mới và khi máy chủ từ chố
   await page.getByRole('button',{name:'Dùng lại cây đang sửa'}).click();
   assert.equal(await name.inputValue(),'Hãng đang chỉnh');
   assert.ok(Array.isArray(JSON.parse(await raw.inputValue()).brands[0].aliases));
+});
+
+test('Thị trường giữ mã báo cáo cũ và mở đủ ba nhóm trong từng phạm vi',async t=>{
+  const page=await open(t,'home');
+  await page.evaluate(()=>localStorage.setItem('lcr_mk_sub',JSON.stringify({khach:'cay',tong:'model'})));
+  await page.goto(base+'/#mkt');
+  await page.reload();
+  const groups=page.locator('#mk_tabs button'), reports=page.locator('#mk_view');
+  const selected=()=>page.locator('#mkt .mkp:not([hidden])').getAttribute('data-k');
+  await page.locator('#mk_tabs button.on').waitFor();
+  assert.equal(await groups.count(),3);
+  assert.equal(await selected(),'cay');
+  assert.equal(await reports.inputValue(),'cay');
+  await reports.selectOption('xh');
+  assert.equal(await selected(),'xh');
+  await groups.nth(0).click();
+  assert.equal(await reports.isVisible(),false);
+  await groups.nth(1).click();
+  assert.equal(await selected(),'xh');
+  await page.locator('#mk_zone [data-z=tong]').click();
+  assert.equal(await groups.count(),3);
+  assert.equal(await selected(),'model');
+  await reports.selectOption('hang');
+  await groups.nth(2).click();
+  assert.equal(await selected(),'nguoi');
+  await page.reload();
+  await page.locator('#mk_tabs button.on').waitFor();
+  assert.equal(await selected(),'nguoi');
+  await page.locator('#mk_zone [data-z=khach]').click();
+  assert.equal(await selected(),'xh');
+  await page.evaluate(()=>localStorage.setItem('lcr_mk_sub','{"khach":"__proto__","tong":42}'));
+  await page.reload();
+  await page.locator('#mk_tabs button.on').waitFor();
+  assert.equal(await selected(),'tq');
+});
+
+test('Cài đặt chỉ tải từng phần khi mở và nút Lưu trong nhóm chỉ gửi phần đã sửa',async t=>{
+  const page=await open(t,'home');
+  const seen=[];
+  page.on('request',request=>{
+    const path=new URL(request.url()).pathname;
+    if (['/api/accuracy','/api/dict','/api/taxonomy/meta','/api/groups','/api/groups/suggest'].includes(path))
+      seen.push(path);
+  });
+  await page.locator('#nav [data-t=set]').click();
+  await page.waitForFunction(()=>document.querySelector('#s_matchDays').value);
+  assert.deepEqual(seen,[]);
+  const own=page.locator('#s_ownAuthors');
+  await own.fill('Tên mẫu chưa lưu');
+  await page.locator('#setAdvanced > summary').click();
+  await page.locator('#acc:not(:empty)').waitFor();
+  assert.deepEqual(seen,['/api/accuracy']);
+  const threshold=page.locator('#s_dupThreshold');
+  await threshold.press('Home');
+  const saved=page.waitForRequest(r=>r.method()==='POST' && r.url().endsWith('/api/settings'));
+  await page.locator('#setAdvanced').getByRole('button',{name:'Lưu',exact:true}).click();
+  assert.deepEqual((await saved).postDataJSON(),{dupThreshold:'0.3'});
+  await page.locator('#setMsg').filter({hasText:'Còn thay đổi chưa lưu'}).waitFor();
+  assert.equal(await own.inputValue(),'Tên mẫu chưa lưu');
+  await page.locator('#setGroups > summary').click();
+  await page.locator('#gSug:not(:empty)').waitFor();
+  assert.ok(seen.includes('/api/groups') && seen.includes('/api/groups/suggest'));
+  assert.equal(seen.includes('/api/dict'),false);
 });

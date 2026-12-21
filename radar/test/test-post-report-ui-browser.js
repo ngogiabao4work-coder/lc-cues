@@ -158,10 +158,35 @@ for (const width of [1280, 390]) {
     assert.match(await page.locator('#po_reviewBulk').innerText(),/1\/4 nhóm · 25%/);
     assert.equal(await page.locator('#po_reviewBulk > b').count(),0);
     assert.equal(await page.locator('#po_reviewAll').isDisabled(),true);
+    const more=page.locator('#po_reviewMore'), skip=page.locator('#po_reviewSkip');
+    assert.equal(await skip.isVisible(),false);
+    await more.click();
+    assert.equal(await skip.isDisabled(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await skip.isVisible(),false);
     done = 4;
     await page.evaluate(()=>window.poReview());
     assert.equal(await bar.getAttribute('value'),'4');
     assert.match(await page.locator('#po_reviewBulk').innerText(),/4\/4 nhóm · 100%/);
     assert.equal(await page.locator('#po_reviewAll').isEnabled(),true);
+    let skipped=0, confirmations=0;
+    await page.route('**/api/post/review/skip',route=>{
+      skipped++;
+      return route.fulfill({json:{n:2}});
+    });
+    page.on('dialog',async dialog=>{
+      confirmations++;
+      if (confirmations===1) await dialog.dismiss();
+      else await dialog.accept();
+    });
+    await more.click();
+    await skip.click();
+    assert.equal(confirmations,1);
+    assert.equal(skipped,0);
+    assert.equal(await skip.isVisible(),false);
+    await more.click();
+    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/post/review/skip')),skip.click()]);
+    assert.equal(confirmations,2);
+    assert.equal(skipped,1);
   });
 }

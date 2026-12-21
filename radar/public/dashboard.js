@@ -187,12 +187,32 @@ window.homePanel = (() => {
           '<small>Chưa đặt mục tiêu</small>'}<b>${acc.sent}${acc.target?' / '+acc.target:''}</b></div>`).join('')}
       <div class="hm-foot">${showReview ? link('review',p.uncertain+' lượt chưa rõ') : ''}${link('rep','Báo cáo vận hành')}</div>`;
   }
+  let sourcesOpen = false;
   function systems({systems:s,posting:p}) {
-    const sync = x => x.error?'Có lỗi':x.busy?'Đang đồng bộ':x.configured?stamp(x.at):'Chưa cấu hình';
-    return `<div class="hm-systems">${[['ctl','Quét nhóm',s.scanning?'Đang quét':'Đang nghỉ'],
-      ['cal','Tự đăng',p.activity.on?'Đang bật':'Đang tắt'],['ctl','Notion',sync(s.notion)],['ctl','Drive',sync(s.drive)],
-      ['web','Website',s.published?stamp(s.published):'Chưa xuất bản']].map(([act,name,status])=>
-        button(act,`<b>${name}</b><span>${status}</span>`)).join('')}</div>`;
+    const today = new Date().toDateString();
+    const dateLabel = at => new Date(at).toDateString() === today ? time(at) : stamp(at);
+    const sync = source => {
+      if (source.error) return 'Có lỗi';
+      if (source.busy) return 'Đang đồng bộ';
+      if (!source.configured) return 'Chưa cấu hình';
+      return source.at ? dateLabel(source.at) : 'Chưa có dữ liệu';
+    };
+    const rows = [
+      ['ctl','Quét nhóm',s.scanning?'Đang quét':'Đang nghỉ'],
+      ['cal','Tự đăng',p.activity.on?'Bật':'Tắt'],
+      ['ctl','Notion',sync(s.notion),s.notion.error],
+      ['ctl','Drive',sync(s.drive),s.drive.error],
+      ['web','Website',s.published?dateLabel(s.published):'Chưa xuất bản']
+    ];
+    const items = rows.map(([act,name,status,error])=>
+      button(act,`<b>${name}</b> <span>${status}</span>`,null,error?'hm-error':'')).join('');
+    const compact = s.published && [s.notion,s.drive].every(source=>
+      source.configured && source.at && !source.busy && !source.error);
+    const toggle = compact ? `<button class="hm-system-toggle" type="button" data-home="systems"
+      aria-controls="hmSources" aria-expanded="${sourcesOpen}">
+      ${s.scanning?'Đang quét':'Quét nghỉ'} · ${p.activity.on?'Đăng bật':'Đăng tắt'} · Kho và web ${icon('chevron-down')}
+    </button>` : '';
+    return `${toggle}<div class="hm-systems" id="hmSources" role="group" aria-label="Trạng thái hệ thống">${items}</div>`;
   }
   function paint() {
     if (!data) return;
@@ -318,6 +338,10 @@ window.homePanel = (() => {
     const {home:action,from,to,page,row} = el.dataset;
     switch (action) {
       case 'reload': return refresh();
+      case 'systems':
+        sourcesOpen = !sourcesOpen;
+        el.setAttribute('aria-expanded',String(sourcesOpen));
+        return;
       case 'layout': draft=layout.map(r=>({...r})); return customize();
       case 'close': return modal.close();
       case 'reset': draft=defaults(); return customize();
