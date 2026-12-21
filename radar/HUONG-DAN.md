@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.6 – Gỡ LC Pocket
+
+- Gỡ LC Pocket (nút ở menu Bán hàng, server riêng và bản sao Showroom đi kèm). Hồ sơ, đơn và hoá đơn vẫn nằm trong Radar như cũ. Thư mục `data/pocket-standalone` cũ trên máy không bị xoá.
+- Gỡ nốt phần dựng web Catalog Firebase cũ; xử lý ảnh web chuyển về `src/web/images.js`.
+
 ## v5.32.5 – Dọn code cũ
 
 - Gỡ phần Catalog Notion / Firebase còn sót (đã ngừng từ 5.4.1) và nút "Khởi động lại để cập nhật" dành cho bản 5.6.x. App chạy như cũ.

@@ -40,7 +40,6 @@ if (require.main === module) {
 server.listen(PORT, '127.0.0.1');
 
 function initializeRadar() {
-const { createPocketLauncher } = require('./src/pocket');
 const db = new DB(process.env.LCR_DB || undefined);
 const scanner = new ScannerPool(db);
 const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
@@ -94,7 +93,6 @@ const { InventorySync } = require('./src/inventory-sync');
 const { SaleCheck } = require('./src/sale-check');
 const { notionId } = require('./src/match');
 const sales = new SalesStore(db, drive);
-const book = createPocketLauncher({dataDir:DATA_DIR, book:true, readOrder:id=>sales.orderSync(id)});
 const { calendarDays } = require('./src/calendar-days');
 const { stateReader } = require('./src/post-state');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
@@ -235,7 +233,6 @@ async function shutdown(code = 0) {   // v4.3.34: code 75 = khởi động lại
   for (const r of Object.values(poster.runners || {})) { try { await r.close(); } catch { } }
   try { await viewer.close(); } catch { }
   try { server.close(); } catch { }
-  await Promise.allSettled([book.close()]);
   try { await needs.close(); } catch { }
   try { await marketReader.close(); } catch { }
   try { db.db.exec('PRAGMA wal_checkpoint(TRUNCATE)'); db.db.close(); } catch { }
@@ -346,7 +343,6 @@ const dashboard = require('./src/dashboard').createDashboard({db, poster, invent
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const inbox = require('./src/showroom-inbox').createDesktopInbox(process.env, path.join(DATA_DIR, 'web-dist'));
 const routes = {
-  'POST /api/pocket/open': () => book.open(),
   'GET /api/needs/summary': () => needs.run('summary'),
   'GET /api/needs/counts': () => needs.run('counts'),
   'POST /api/needs': body => needs.run(body.action,body),
@@ -1026,8 +1022,6 @@ server.on('request', async (req, res) => {
       }
       if (req.method !== 'POST' || !sameOrigin) return send(res,403,{error:'Hãy mở hộp thư trong Radar'});
     }
-    if (u.pathname === '/api/pocket/open' && (!sameOrigin || req.headers['sec-fetch-site']==='cross-site' || shuttingDown))
-      return send(res,403,{error:'Mở LC Pocket từ menu Bán hàng khi Radar đang chạy.'});
     if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock')) && ((req.method==='POST' && !sameOrigin) ||
         (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
       return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});

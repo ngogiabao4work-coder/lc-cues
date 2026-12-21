@@ -597,7 +597,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
-    <button type="button" id="openPocket" title="Mở hồ sơ và hóa đơn đã lưu trên máy"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-external-link"/></svg></span>LC Pocket</button>
     <div class="grp">Phân tích</div>
     <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
     <button data-t="grp"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-trophy"/></svg></span>Chấm điểm nhóm</button>
@@ -1551,7 +1550,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.32.5';
+const UI_VERSION = '5.32.6';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -4023,6 +4022,5 @@ document.addEventListener('keydown', e => {
 <script src="/assistant.js"></script>
 <script src="/stock.js"></script>
 <script src="/navigation.js"></script>
-<script src="/pocket-open.js"></script>
 </body>
 </html>
