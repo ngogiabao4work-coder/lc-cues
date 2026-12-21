@@ -114,6 +114,63 @@ async function scan(png) {
   return require('jsqr')(new Uint8ClampedArray(data),info.width,info.height)?.data;
 }
 
+test('QR xoay 15°, 30°, 45° chỉ còn mã, logo và lề trắng, đọc lại được sau khi lưu', async () => {
+  const {invoiceQr} = require('../src/web/invoice-qr');
+  const sharp = require('sharp');
+  const card = Buffer.from((await sampleQr()).split(',')[1],'base64');
+  const logo = Buffer.from('<svg width="42" height="42"><circle cx="21" cy="21" r="20" fill="blue"/></svg>');
+  const label = Buffer.from('<svg width="290" height="30"><text y="22" font-size="21" fill="red">1234 5678 THONG TIN MAU</text></svg>');
+  const original = await sharp(card).composite([
+    {input:logo,left:279,top:354}, {input:label,left:154,top:538}
+  ]).png().toBuffer();
+  for (const angle of [15,30,45]) {
+    const rotated = await sharp(original).rotate(angle,{background:'white'}).png().toBuffer();
+    const saved = await invoiceQr('data:image/png;base64,'+rotated.toString('base64'));
+    assert.ok(saved, 'Không đọc được ảnh xoay '+angle);
+    const cropped = Buffer.from(saved.split(',')[1],'base64');
+    const {data,info} = await sharp(cropped).removeAlpha().raw().toBuffer({resolveWithObject:true});
+    assert.deepEqual([info.width,info.height],[540,540]);
+    const center = 3*(270*540+270);
+    assert.deepEqual([...data.subarray(center,center+3)],[0,0,255], 'Mất logo');
+    const pad = Math.ceil(540*4/(25+8)); // Mã mẫu có 25 ô mỗi cạnh.
+    for (let i=0; i<data.length; i+=3) {
+      const x = i/3%540, y = Math.floor(i/3/540);
+      if (data[i] !== data[i+1]) assert.fail('Lộ chữ đỏ hoặc nền thẻ ở góc '+angle);
+      if (x<pad || x>=540-pad || y<pad || y>=540-pad) {
+        if (data[i] !== 255 || data[i+2] !== 255) assert.fail('Mất lề trắng');
+      }
+    }
+    const reprocessed = await invoiceQr(saved);
+    assert.ok(reprocessed);
+    const printed = await sharp(Buffer.from(reprocessed.split(',')[1],'base64')).resize(270).png().toBuffer();
+    assert.equal(await scan(printed),'LC Cues - Ma kiem thu 533');
+  }
+});
+
+test('QR có kích thước ô lẻ trong ảnh nguồn quét được cả ở cỡ lưu và cỡ in', async () => {
+  const {invoiceQr} = require('../src/web/invoice-qr');
+  const sharp = require('sharp');
+  const payload = 'exampleexampleex';
+  const png = await require('qrcode').toBuffer(payload,{width:370});
+  const saved = await invoiceQr('data:image/png;base64,'+png.toString('base64'));
+  assert.ok(saved);
+  const image = Buffer.from(saved.split(',')[1],'base64');
+  assert.equal(await scan(image),payload);
+  assert.equal(await scan(await sharp(image).resize(270).png().toBuffer()),payload);
+});
+
+test('Từ chối ảnh có hai mã QR đọc được', async () => {
+  const {invoiceQr} = require('../src/web/invoice-qr');
+  const sharp = require('sharp');
+  const qrcode = require('qrcode');
+  const first = await qrcode.toBuffer('LC Cues - Ma kiem thu 533',{width:390});
+  const second = await qrcode.toBuffer('SECOND',{width:240});
+  const pair = await sharp({create:{width:1000,height:520,channels:3,background:'white'}})
+    .composite([{input:first,left:20,top:20},{input:second,left:550,top:40}]).png().toBuffer();
+  assert.ok(await scan(pair));
+  assert.equal(await invoiceQr('data:image/png;base64,'+pair.toString('base64')),'');
+});
+
 test('Cắt QR lệch tâm, bỏ chữ và nền thẻ, mã lỗi được bỏ qua, che giá và đã thu đủ ẩn mã', async()=>{
   const {invoiceQr} = require('../src/web/invoice-qr');
   const qr = await sampleQr();

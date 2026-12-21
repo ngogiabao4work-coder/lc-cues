@@ -83,7 +83,7 @@ function itemLabel(item) {
   return (item.code ? '#' + item.code + ' ' : '') + item.name;
 }
 
-function billData(rows, b, trade = 0) {
+function billData(rows, b, trade = 0, minimumPrice = rows.length) {
   const date = b.date || new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
   const buyer = trim(b.buyer,80), facebookLink = trim(b.facebookLink,300);
   const contact = trim(b.contact || facebookLink,120);
@@ -101,7 +101,7 @@ function billData(rows, b, trade = 0) {
   const hidePrice = b.hidePrice === true || b.hidePrice === 'on' || b.hidePrice === '1';
   // Giá bán trên Kho luôn dương và bao gồm cọc đã giữ. Nếu vượt phần
   // có thể giảm trên hàng, chiết khấu trừ tiếp vào phí giao khách trả.
-  const net = discount ? Math.max(price-discount, deposit, items.length) : price;
+  const net = discount ? Math.max(price-discount, deposit, minimumPrice) : price;
   if (discount && (net > price || net > pay.total + trade)) throw Error('Chiết khấu quá lớn. Mỗi món cần còn ít nhất 1 đ.');
   const sale = {date,buyer,price:net,facebookLink,itemId:items.length===1 ? rows[0].id : undefined};
   return {items, buyer, contact, date, pay, hidePrice, sale};
@@ -111,7 +111,7 @@ async function invoice(row, b, config, opts = {}) {
   if (!Array.isArray(row) && !row.code) throw Error('Kiểm tra mã cây');
   const rows = Array.isArray(row) ? row : [{...row, price:b.price}];
   const template = Object.hasOwn(H.TEMPLATES,b.template) ? b.template : '';
-  const bill = billData(rows,b,opts.trade);
+  const bill = billData(rows,b,opts.trade,opts.minimumPrice);
   const {items,buyer,contact,date,pay,hidePrice,sale} = bill;
   const legacy = !template && !b.payMode && !Array.isArray(row) && !pay.discount;
   const message = legacy

@@ -535,6 +535,65 @@ test('Chiết khấu giữ cọc của từng mã và phân bổ lẻ đến đ�
   assert.equal(totals().pending,1229999);
 });
 
+function invoiceWithHold(t) {
+  const env=mixedInvoice(t);
+  env.x.prepare(`INSERT INTO sales_lead(name,personId,stage,itemId,quote,deposit,createdAt,updatedAt)
+    VALUES ('Khách mẫu','demo.buyer','deposit',?,4000000,500000,1,1)`).run(ITEM);
+  const lines=[env.lines[0],{manual:true,name:'Bao cơ',price:'1m'}];
+  return {...env,preview:patch=>env.preview({lines,...patch})};
+}
+
+test('Chiết khấu giữ nguyên cọc cũ và dành đủ giá bán cho cọc mới trên món viết tay',async t=>{
+  const {preview,confirm,x,totals,writes}=invoiceWithHold(t);
+  const bill=await preview({discount:'500k',deposit:'1m5'});
+  assert.equal(bill.prior,500000);
+  assert.deepEqual(bill.allocation,{prices:[3500000,1000000],net:4500000,ship:30000,discount:500000});
+  const result=await confirm(bill.key);
+  assert.deepEqual(await confirm(bill.key),result);
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].properties['Giá chốt LC'].number,4500000);
+  const order=x.prepare('SELECT amount,deposit FROM sales_order').get();
+  assert.equal(order.amount,3500000);
+  assert.equal(order.deposit,500000);
+  const manual=x.prepare('SELECT price,deposit FROM sales_extra JOIN sales_payment USING(ref)').get();
+  assert.equal(manual.price,1000000);
+  assert.equal(manual.deposit,1000000);
+  assert.equal(totals().received,1500000);
+  assert.equal(totals().pending,3030000);
+});
+
+test('Giảm vào phí giao khi tiền hàng vừa đủ cọc cũ và 1 đồng cho món còn lại',async t=>{
+  const {preview,confirm,remover,totals,writes,x}=invoiceWithHold(t);
+  const bill=await preview({discount:'4m5',payMode:'cod',deposit:''});
+  assert.deepEqual(bill.allocation,{prices:[500000,1],net:500001,ship:29999,discount:4500000});
+  assert.match(bill.message,/30\.000 đ thu COD/);
+  const result=await confirm(bill.key);
+  assert.equal(writes[0].properties['Giá chốt LC'].number,500001);
+  const order=remover.sales.orderSync(result.orderIds[0]);
+  assert.equal(order.amount,500000);
+  assert.equal(order.deposit,500000);
+  assert.equal(order.payment.ship,29999);
+  assert.equal(order.payment.shipDiscount,1);
+  assert.equal(x.prepare('SELECT price FROM sales_extra').get().price,1);
+  assert.equal(totals().received,500000);
+  assert.equal(totals().pending,30000);
+  const again=await orderInvoice(remover,{id:order.id,revision:order.payment.revision},{},
+    {render:async()=>Buffer.from('png')});
+  assert.match(again.message,/Chiết khấu 3\.500\.001 đ/);
+  assert.match(again.message,/29\.999 đ thu COD/);
+});
+
+test('Từ chối cọc và chiết khấu không thể chia ngay khi xem trước',async t=>{
+  const {preview,writes,totals}=invoiceWithHold(t);
+  await assert.rejects(preview({deposit:499999}),/cọc/);
+  await assert.rejects(preview({deposit:1500001,discount:'500k'}),/cọc/);
+  await assert.rejects(preview({deposit:1500001}),/cọc/);
+  await assert.rejects(preview({lines:[{id:ITEM,price:'490k'}]}),/cọc/);
+  await assert.rejects(preview({discount:4530000}),/chiết khấu/i);
+  assert.equal(writes.length,0);
+  assert.equal(totals().deposit,500000);
+});
+
 test('Từ chối chiết khấu sai và bảo toàn giá khi thử lại đồng bộ ký gửi',async t=>{
   const {preview,confirm,lines,remote,pages,writes,create}=mixedInvoice(t);
   for (const discount of ['-12','2%','5.000k','6m']) await assert.rejects(preview({discount}),/chiết khấu/i);

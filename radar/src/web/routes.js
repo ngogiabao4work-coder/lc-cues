@@ -123,17 +123,17 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       try { state = await rows(); }
       catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Drive và đường dẫn ở mục Từ Drive.'}; }
       const config = settings.config();
-      if (url?.searchParams.get('invoice')==='1') {
+      const forInvoice = url?.searchParams.get('invoice')==='1';
+      if (forInvoice) {
         state.consigned = consignedProducts(consign);
         state.pendingInvoices = checkout.pending();
-        if (config.qr) {
-          config.qr = await invoiceQr(config.qr);
-          config.qrUnreadable = !config.qr;
-        }
       }
-      if (url?.searchParams.get('compact')==='1') {
+      if (!forInvoice || url?.searchParams.get('compact')==='1') {
         config.hasQr = !!config.qr;
         delete config.qr;
+      } else if (config.qr) {
+        config.qr = await invoiceQr(config.qr);
+        config.qrUnreadable = !config.qr;
       }
       return { ...state, config, comparisons:links.read(), published:settings.get('published',null), log:settings.get('log',[]),
         connected:!!inventory.writableScope() && !inventory.notions.error, busy };
@@ -142,12 +142,13 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     'POST /api/web/compare': exclusive(async b => links.create(b.ids, (await rows()).rows)),
     'POST /api/web/compare/revoke': exclusive(b => links.revoke(b.token)),
     'POST /api/web/config': exclusive(async b => {
-      if (b.qr && !await invoiceQr(b.qr)) throw Error('Chưa đọc được mã QR. Chọn ảnh rõ có một mã, đủ bốn góc.');
-      const saved = settings.save(b);
+      const cropped = b.qr && await invoiceQr(b.qr);
+      if (b.qr && !cropped) throw Error('Chưa đọc được mã QR. Chọn ảnh rõ có một mã, đủ bốn góc.');
+      const saved = settings.save(cropped ? {...b,qr:cropped} : b);
       if (b.compact === true) {
         saved.hasQr = !!saved.qr;
         delete saved.qr;
-      } else if (saved.qr) {
+      } else if (saved.qr && !cropped) {
         saved.qr = await invoiceQr(saved.qr);
         saved.qrUnreadable = !saved.qr;
       }

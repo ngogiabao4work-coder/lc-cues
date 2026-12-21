@@ -47,14 +47,10 @@ function resolveLines(lines, stock, consign) {
 
 // Chia giá sau giảm theo tỷ lệ từng dòng. Ưu tiên các món đã giữ cọc cao,
 // tính bằng đồng nguyên và dồn sai số làm tròn vào phần còn lại.
-function netPrices(items, total, deposits) {
-  const prices = items.map(item=>item.price);
-  let weight = prices.reduce((sum,price)=>sum+price,0);
-  if (weight === total) return prices;
-  const rows = items.map((item,index)=>({
-    index, price:item.price, floor:deposits.get(item.id) || 1
-  }));
+function splitPrices(rows, total, prices) {
+  let weight = rows.reduce((sum,row)=>sum+row.price,0);
   let minimum = rows.reduce((sum,row)=>sum+row.floor,0);
+  if (total > weight) throw Error('Tiền cọc thêm vượt giá các món chưa giữ cọc.');
   if (total < minimum) throw Error('Giảm chiết khấu để giữ đủ tiền cọc và giá bán từng món.');
   rows.sort((a,b)=>b.floor/b.price - a.floor/a.price);
   for (const {index,price,floor} of rows) {
@@ -64,6 +60,21 @@ function netPrices(items, total, deposits) {
     prices[index] = Math.min(total-minimum,Math.max(floor,rounded));
     total -= prices[index];
     weight -= price;
+  }
+}
+
+function netPrices(items, total, deposits, extraDeposit = 0) {
+  const prices = [];
+  const rows = items.map((item,index)=>({
+    index, price:item.price, held:deposits.has(item.id), floor:deposits.get(item.id) || 1
+  }));
+  splitPrices(rows,total,prices);
+  // Chỉ món chưa giữ cọc mới nhận được cọc thêm. Nếu chia theo tỷ lệ
+  // chưa đủ, dành đúng khoản này cho cả nhóm rồi chia lại trong từng nhóm.
+  const available = rows.filter(row=>!row.held);
+  if (available.reduce((sum,row)=>sum+prices[row.index],0) < extraDeposit) {
+    splitPrices(available,extraDeposit,prices);
+    splitPrices(rows.filter(row=>row.held),total-extraDeposit,prices);
   }
   return prices;
 }
@@ -105,10 +116,10 @@ function invoiceCart({rows,consign,settings,db,remover}) {
     const key = randomUUID();
     const number = key.slice(0,8).toUpperCase();
     const {image,message,note,pay,sale} = await invoice(items,b,settings.config(),{
-      number,channel:db.getSettings().browserChannel
+      number,channel:db.getSettings().browserChannel,minimumPrice:prior+items.length-deposits.size
     });
     if (pay.deposit<prior) throw Error('Tiền cọc thấp hơn khoản đã giữ trong hồ sơ khách.');
-    const prices=netPrices(items,sale.price,deposits);
+    const prices=netPrices(items,sale.price,deposits,pay.deposit-prior);
     for (const [id,draft] of previews) {
       if (Date.now()-draft.at > maxAge || previews.size >= 30) previews.delete(id);
     }
