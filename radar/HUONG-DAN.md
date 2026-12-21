@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.1 – Giới hạn nhóm tính riêng từng tài khoản
+
+- **Số bài mỗi nhóm mỗi ngày** (mặc định 3) giờ tính riêng cho từng tài khoản. Nhóm đã có 3 bài của Gia Bảo vẫn nhận được bài của Bá Long. Khoảng nghỉ giữa hai bài của cùng một acc trong một nhóm vẫn giữ như cũ.
+- **Lịch đăng → Mục tiêu gửi mỗi ngày** ghi rõ lý do thiếu lượt của tài khoản đang xem: số lượt bị bỏ vì app không chạy lúc tới giờ, hết nhóm tới hạn hay hết chỗ trong khung giờ.
+
 ## v5.32.0 – Một hóa đơn cho nhiều món
 
 - Vào **Quản trị web → Hóa đơn**. Chọn hàng nhà hoặc ký gửi, bấm **Thêm món** để thêm dòng. Với phụ kiện ngoài kho, chọn **Tự nhập món** rồi điền tên và giá. Mỗi hóa đơn tối đa 30 món.
@@ -283,7 +288,7 @@ Lịch tự xếp tính trước từng khoảng nghỉ giữa các phiên. Khi 
 - Nút **Ẩn** đổi thành **Để sau**, chọn lý do: Giá thấp, Chờ chụp lại hoặc Chờ ghép bộ. Món Để sau nằm ở nhãn riêng, bấm **Đưa lại** để về Cần lên bài. Món đã ẩn trước đây chuyển thành Để sau (Chờ chụp lại), trừ món đang có bài chạy.
 - Đã bỏ nút **Đổi thư mục** trên thẻ món. **Chọn thư mục** vẫn còn cho món chưa có thư mục.
 - **Ký gửi** có nút **Xoá**: ngừng đăng, xoá ảnh tạm và xoá thư mục trên Drive (Google Drive đưa vào Thùng rác, khôi phục trong 30 ngày). Chỉ xoá trong thư mục SGC, lịch sử đăng vẫn giữ trong Báo cáo.
-- **Cài đặt đăng bài**: mỗi nhóm nhận tối đa **3 bài mỗi ngày** (cả 3 acc cộng lại, chỉnh 1 đến 10). Nhóm đã đủ thì bỏ qua trong ngày, không tính là lỗi.
+- **Cài đặt đăng bài**: mỗi nhóm nhận tối đa **3 bài mỗi ngày cho mỗi tài khoản** (từ v5.32.1 tính riêng từng acc, chỉnh 1 đến 10). Nhóm đã đủ thì bỏ qua trong ngày, không tính là lỗi.
 - **Báo cáo**: danh sách từng lượt gửi gập sẵn, mở bằng **Xem từng lượt gửi** hoặc bấm ô **Cần đối soát**. Thêm mục **Vì sao có lượt chưa rõ** và cờ cho nhóm có hơn 30% lượt chưa rõ.
 - **Đối soát tự động** mỗi acc tối đa 6 lượt mỗi giờ (chỉnh trong Cài đặt), ưu tiên lượt mới. Lượt thử đủ 3 lần sau 72 giờ vẫn chưa rõ, hoặc quá 7 ngày, chuyển sang **Không rõ** và thôi tính là cần đối soát. Nút **Đối soát hết ngay** vẫn dùng như trước.
 

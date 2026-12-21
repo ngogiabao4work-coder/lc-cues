@@ -771,7 +771,7 @@ const routes = {
     const cur = db.getSettings().postAccTargets;
     db.saveSettings({ postAccTargets: { ...(cur && typeof cur === 'object' ? cur : {}), [b.acc]: b.target }, postDailyTarget: 0 });
     const report = poster.replan(undefined, { fresh: true });
-    return { ok: true, daily: poster.store.withPlanContext(() => poster.dailyPlan()), report };
+    return { ok: true, daily: { ...poster.store.withPlanContext(() => poster.dailyPlan()), notes: poster.shortNotes() }, report };
   },
   'POST /api/post/job/move': b => ({ ok: true, job: poster.jobMove(b) }),
   'POST /api/post/replan': b => { const report = poster.replan(b && b.acc, { fresh: true }); return { ok: true, report: report || poster.planReport() }; },

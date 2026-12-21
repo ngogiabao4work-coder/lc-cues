@@ -431,9 +431,11 @@ class PostStore {
       if (!ctx.postedDay.has(key)) ctx.postedDay.set(key, new Set());
       ctx.postedDay.get(key).add(r.jobId);
     }
-    for (const r of this.statement('planLogDay', `SELECT gid,date(t/1000,'unixepoch','localtime') d,COUNT(*) n
-      FROM plog WHERE t>=? AND t<? AND status IN ('ok','cho_duyet','khong_ro') GROUP BY gid,d`).all(from, until)) {
-      ctx.plogDay.set(r.gid + '|' + r.d, r.n);
+    for (const r of this.statement('planLogDay', `SELECT acc,gid,date(t/1000,'unixepoch','localtime') d,COUNT(*) n
+      FROM plog WHERE t>=? AND t<? AND status IN ('ok','cho_duyet','khong_ro') GROUP BY acc,gid,d`).all(from, until)) {
+      // v5.32.1: đếm riêng từng acc (khoá acc|gid|ngày) và tổng mọi acc (gid|ngày)
+      ctx.plogDay.set(r.acc + '|' + r.gid + '|' + r.d, r.n);
+      ctx.plogDay.set(r.gid + '|' + r.d, (ctx.plogDay.get(r.gid + '|' + r.d) || 0) + r.n);
     }
     ctx.from = from;
   }
@@ -474,7 +476,7 @@ class PostStore {
       upShare: Math.max(0.1, Math.min(1, Number(s.postUpShare) || 0.6)), upPause: s.postUpPause && typeof s.postUpPause === 'object' ? s.postUpPause : {},
       upPriceTexts: Array.isArray(s.postUpPriceTexts) && s.postUpPriceTexts.length ? s.postUpPriceTexts : UP_PRICE_DEFAULT,
       reviewPerHour: Math.max(1, Math.min(60, Number.isFinite(Number(s.postReviewPerHour)) ? Math.round(Number(s.postReviewPerHour)) : 6)),
-      groupDayMax: Math.max(0, Math.min(10, Number.isFinite(Number(s.postGroupDayMax)) ? Math.round(Number(s.postGroupDayMax)) : 3)),   // v5.9.1: tối đa N bài / nhóm / ngày, cả 3 acc cộng lại (0 = không giới hạn)
+      groupDayMax: Math.max(0, Math.min(10, Number.isFinite(Number(s.postGroupDayMax)) ? Math.round(Number(s.postGroupDayMax)) : 3)),   // v5.9.1: tối đa N bài / nhóm / ngày; v5.32.1: tính riêng từng acc (0 = không giới hạn)
       gapHours: Number(s.postGroupGapHours) || 6, repostMin: Number(s.postRepostMin) || 24, repostMax: Math.max(Number(s.postRepostMax) || 36, Number(s.postRepostMin) || 24),
       autoGroups: Number(s.postAutoGroupsMax) || 30, dailyTarget: Number(s.postDailyTarget) || 0,
       accTargets: s.postAccTargets && typeof s.postAccTargets === 'object' ? s.postAccTargets : {},   // v4.3.33: mục tiêu gửi/ngày riêng từng acc
@@ -942,12 +944,14 @@ class PostStore {
     if (this._planCtx) return this._planCtx.lastInGroup.get(acc + '|' + gid) || 0;
     return this.statement('lastInGroup', `SELECT MAX(t) t FROM plog WHERE acc = ? AND gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(acc, gid).t || 0;
   }
-  /* v5.9.1: số bài đã gửi vào nhóm này trong ngày (giờ máy) của mốc `at`, mọi acc cộng lại; sim = bài đã xếp trên lịch chưa chạy */
-  groupDayCount(gid, at = Date.now(), sim = null) {
+  /* v5.9.1: số bài đã gửi vào nhóm này trong ngày (giờ máy) của mốc `at`; sim = bài đã xếp trên lịch chưa chạy.
+     v5.32.1: có `acc` thì chỉ đếm bài của acc đó (giới hạn N bài/nhóm/ngày tính riêng từng acc); không có thì cộng mọi acc. */
+  groupDayCount(gid, at = Date.now(), sim = null, acc = null) {
     const { from, key, regular } = this.planDayInfo(at), to = from + DAY;
-    let n = this._planCtx && regular ? (this._planCtx.plogDay.get(gid + '|' + key) || 0)
+    let n = this._planCtx && regular ? (this._planCtx.plogDay.get((acc ? acc + '|' : '') + gid + '|' + key) || 0)
+      : acc ? this.statement('groupDayAcc', `SELECT COUNT(*) n FROM plog WHERE acc = ? AND gid = ? AND t >= ? AND t < ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(acc, gid, from, to).n
       : this.statement('groupDay', `SELECT COUNT(*) n FROM plog WHERE gid = ? AND t >= ? AND t < ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid, from, to).n;
-    for (const t of sim?.gd?.get(gid) || []) if (t >= from && t < to) n++;
+    for (const t of (acc ? sim?.g?.get(acc + '|' + gid) : sim?.gd?.get(gid)) || []) if (t >= from && t < to) n++;
     return n;
   }
   lastInGroupAny(gid) { return this.statement('lastInGroupAny', `SELECT MAX(t) t FROM plog WHERE gid = ? AND status IN ('ok', 'cho_duyet', 'khong_ro')`).get(gid).t || 0; }
@@ -1703,7 +1707,7 @@ class PostStore {
       const last = cache ? row.last : this.lastPost(j.id, g.gid);
       if (last && now - last < (cache ? row.gap : this.repostGap(j, g.gid, last, s))) continue;
       if (now - (cache ? row.inGroup : this.lastInGroup(acc, g.gid)) < s.gapHours * H) continue;
-      if (s.groupDayMax && this.groupDayCount(g.gid, now, sim) >= s.groupDayMax) continue;   // nhóm đã đủ bài trong ngày
+      if (s.groupDayMax && this.groupDayCount(g.gid, now, sim, acc) >= s.groupDayMax) continue;   // acc này đã đủ bài trong nhóm hôm nay
       if (this.tongClash(j, g.gid, now, sim)) continue;   // v5.10.0: bài tổng và bài lẻ cùng món không lên cùng nhóm trong ngày
       if (sim) {
         if (sim.omitted?.has(j.id + '|' + g.gid)) continue;
@@ -1947,7 +1951,7 @@ class AccountRunner {
       const limit = st.sendLimitReason(acc);
       if (limit) return { status: 'dung', msg: limit };
       if (st.gstate(acc, g.gid)) return { status: 'bo', msg: 'Nhóm đang tạm nghỉ' };
-      if (s.groupDayMax && st.groupDayCount(g.gid, Date.now()) >= s.groupDayMax) return { status: 'bo', msg: `Nhóm đã đủ ${s.groupDayMax} bài hôm nay` };
+      if (s.groupDayMax && st.groupDayCount(g.gid, Date.now(), null, acc) >= s.groupDayMax) return { status: 'bo', msg: `Tài khoản đã đăng đủ ${s.groupDayMax} bài vào nhóm này hôm nay` };
       if (st.tongClash(j, g.gid, Date.now())) return { status: 'bo', msg: 'Cùng món đã lên nhóm này hôm nay (bài tổng / bài lẻ)' };
       if (current.kind==='kygui' && !consignMix.room(st.consignHistory()))
         return { status:'bo', msg:'Đã đủ tỷ lệ ký gửi 1/8 trên tất cả tài khoản' };
@@ -3090,6 +3094,20 @@ class PostEngine {
     const assignedCapacity = s.accs.filter(a => assigned.has(a.id)).reduce((n, a) => n + st.limitFor(a.id, s), 0);
     return { day, target: s.dailyTarget, ...totals, assignedCapacity, refreshAt, byAcc: Object.fromEntries(accounts) };
   }
+  /* v5.32.1: vì sao từng acc chưa đủ mục tiêu hôm nay – lượt bị bỏ vì app không chạy lúc tới giờ + lý do của planReport.
+     Lưu tạm 10 phút / tới lần xếp lại kế tiếp để không làm chậm màn Lịch. */
+  shortNotes(date = new Date()) {
+    const day = dayKey(date), key = day + '|' + (this._lastReplan || 0) + '|' + Math.floor(Date.now() / 600e3);
+    if (this._notes?.key === key) return this._notes.value;
+    const missed = new Map(this.store.x.prepare(`SELECT acc, SUM(size) n FROM pplan WHERE day = ? AND status = 'bo' AND msg = 'Quá giờ' GROUP BY acc`).all(day).map(r => [r.acc, r.n]));
+    let report = { accs: [] };
+    try { report = this.store.withPlanContext(() => this.planReport(date)); } catch (e) { this.db.log('warn', 'Lịch: không tính được lý do thiếu lượt: ' + e.message); }
+    const value = {};
+    for (const a of report.accs) value[a.acc] = { missed: missed.get(a.acc) || 0, why: a.why, dueLeft: a.dueLeft };
+    for (const [acc, n] of missed) value[acc] ||= { missed: n, why: '', dueLeft: 0 };
+    this._notes = { key, value };
+    return value;
+  }
   /* giờ bận của acc trong 1 ngày: lượt giờ em chọn + phiên đã khoá / đang chạy (phút trong ngày) */
   busyOf(acc, date, s, keep = []) {
     const st = this.store, dow = date.getDay(), out = [], dk = dayKey(date);
@@ -3496,7 +3514,7 @@ class PostEngine {
     // mức tối đa / ngày từng acc (cho ô "còn trống")
     const caps = {};
     for (const a of s.accs) caps[a.id] = Array.from({ length: days }, (_, k) => { const t = from + k * DAY + 12 * H; return t < now - DAY ? null : st.limitFor(a.id, s, t); });
-    return { from, days, now, speed: s.speed, win: s.winTxt, daily: this.dailyPlan(new Date(now)), events: ev.sort((a, b) => a.start - b.start), live, caps,
+    return { from, days, now, speed: s.speed, win: s.winTxt, daily: { ...this.dailyPlan(new Date(now)), notes: this.shortNotes(new Date(now)) }, events: ev.sort((a, b) => a.start - b.start), live, caps,
       done: Object.fromEntries(s.accs.map(a => [a.id, st.doneToday(a.id)])), paused: Object.fromEntries(s.accs.map(a => [a.id, Number(s.pausedUntil[a.id] || 0)])),
       warns: this.calWarns(jobs, s), on: s.on };
   }

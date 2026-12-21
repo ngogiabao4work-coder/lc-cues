@@ -17,6 +17,25 @@ test('đếm bài trong ngày của nhóm, cộng cả 3 acc và bài đã xếp
   assert.equal(st.groupDayCount('g1', noon, sim), 3);
 });
 
+test('v5.32.1: có acc thì chỉ đếm bài của acc đó, kể cả bài đã xếp lịch', () => {
+  log('ba', 'g4', noon - 3600e3); log('ba', 'g4', noon - 7200e3); log('gb', 'g4', noon - 1000); log('er', 'g4', noon - 2000);
+  assert.equal(st.groupDayCount('g4', noon), 4);
+  assert.equal(st.groupDayCount('g4', noon, null, 'ba'), 2);
+  assert.equal(st.groupDayCount('g4', noon, null, 'gb'), 1);
+  const sim = { gd: new Map([['g4', [noon + 3600e3, noon + 7200e3]]]), g: new Map([['ba|g4', [noon + 3600e3]], ['gb|g4', [noon + 7200e3]]]) };
+  assert.equal(st.groupDayCount('g4', noon, sim, 'ba'), 3);
+  assert.equal(st.groupDayCount('g4', noon, sim, 'er'), 1);
+  assert.deepEqual(st.withPlanContext(() => [st.groupDayCount('g4', noon, null, 'ba'), st.groupDayCount('g4', noon, null, 'gb'), st.groupDayCount('g4', noon)]), [2, 1, 4]);
+});
+
+test('v5.32.1: nhóm đủ 3 bài của acc khác vẫn còn chỗ cho acc này', () => {
+  db.saveSettings({ postGroupDayMax: 3 });
+  for (const acc of ['gb', 'er']) for (let i = 1; i <= 3; i++) log(acc, 'g5', noon - i * 600e3);
+  const s = st.settings();
+  assert.ok(st.groupDayCount('g5', noon, null, 'ba') < s.groupDayMax);
+  assert.ok(st.groupDayCount('g5', noon, null, 'gb') >= s.groupDayMax);
+});
+
 test('qua ngày mới thì đếm lại từ đầu', () => {
   log('ba', 'g3', noon - 26 * 3600e3);
   assert.equal(st.groupDayCount('g3', noon), 0);

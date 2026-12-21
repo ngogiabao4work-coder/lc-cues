@@ -1145,7 +1145,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <details class="po-fold pb" name="po-settings" id="po_groups">
       <summary>Nhóm và đối soát<small id="pc_summaryGroups">Tần suất và số nhóm tự chọn</small></summary>
       <div class="settings-fields">
-        <label>Số bài mỗi nhóm mỗi ngày, gồm mọi tài khoản<input type="number" id="pc_gday" min="1" max="10" required></label>
+        <label>Số bài mỗi nhóm mỗi ngày, tính riêng từng tài khoản<input type="number" id="pc_gday" min="1" max="10" required></label>
         <label>Giờ nghỉ giữa hai món trong nhóm<input type="number" id="pc_gap" min="1" max="72" required></label>
         <label>Số nhóm tự chọn tối đa cho mỗi món<input type="number" id="pc_ag" min="3" max="150" required></label>
         <label>Lượt đối soát mỗi giờ, mỗi tài khoản<input type="number" id="pc_rph" min="1" max="60" required></label>
@@ -1551,7 +1551,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.32.0';
+const UI_VERSION = '5.32.1';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2967,7 +2967,7 @@ $('#post .popane[data-p="cfg"]').addEventListener('input', event => {
 });
 function postSettingsSummary() {
   $('#pc_summaryHours').textContent = $('#pc_w0').value + ' – ' + $('#pc_w1').value + ' · Tối đa ' + ($('#pc_rm').value || '…') + ' lượt/ngày mỗi tài khoản';
-  $('#pc_summaryGroups').textContent = ($('#pc_gday').value || '…') + ' bài/nhóm mỗi ngày · ' + ($('#pc_rph').value || '…') + ' lượt đối soát/giờ mỗi tài khoản';
+  $('#pc_summaryGroups').textContent = ($('#pc_gday').value || '…') + ' bài/nhóm/ngày mỗi tài khoản · ' + ($('#pc_rph').value || '…') + ' lượt đối soát/giờ mỗi tài khoản';
   $('#pc_summaryReply').textContent = ($('#pc_notify').checked ? 'Bật' : 'Tắt') + ' thông báo · ' + ($('#pc_reply').checked ? 'Tự trả lời' : 'Trả lời thủ công');
 }
 function postSettingsChanged() { poCfgTouched = true; $('#pc_msg').textContent = 'Chưa lưu'; }

@@ -46,14 +46,17 @@ const n300 = sum('');
 const ba = plans.length ? x.prepare(`SELECT at, size FROM pplan WHERE day = ? AND acc = 'ba' ORDER BY at`).all(day) : [];
 const gaps = ba.slice(1).map((p, i) => (p.at - ba[i].at) / 60e3);
 ok(n300 > n100, `tăng mục tiêu → xếp thêm: ${n300}`);
-// Từ 5.9.1, trần 3 bài tính chung cho cả ba tài khoản trong từng nhóm.
-const byGroup = new Map();
-for (const row of x.prepare("SELECT tasks FROM pplan WHERE day = ? AND status = 'cho'").all(day)) {
-  for (const {gid} of JSON.parse(row.tasks)) byGroup.set(gid,(byGroup.get(gid) || 0) + 1);
+// Từ 5.32.1, trần 3 bài/nhóm/ngày tính riêng từng tài khoản (trước đó cộng chung cả ba).
+const byGroup = new Map(), byAccGroup = new Map();
+for (const row of x.prepare("SELECT acc, tasks FROM pplan WHERE day = ? AND status = 'cho'").all(day)) {
+  for (const {gid} of JSON.parse(row.tasks)) {
+    byGroup.set(gid,(byGroup.get(gid) || 0) + 1);
+    byAccGroup.set(row.acc + '|' + gid,(byAccGroup.get(row.acc + '|' + gid) || 0) + 1);
+  }
 }
-ok(byGroup.size === 80 && Math.max(...byGroup.values()) <= 3, 'cả 80 nhóm đều có bài và không nhóm nào quá 3 lượt');
-ok(n300 >= 238 && n300 <= 240 && ['ba','gb','er'].every(acc => sum(acc) > 0 && sum(acc) <= 120),
-  `xếp gần trần 80 nhóm, cả ba tài khoản trong giới hạn: ${n300}/240`);
+ok(byGroup.size === 80 && Math.max(...byAccGroup.values()) <= 3, 'cả 80 nhóm đều có bài và không acc nào quá 3 lượt trong một nhóm');
+ok(n300 > 240 && ['ba','gb','er'].every(acc => sum(acc) > 0 && sum(acc) <= 120),
+  `vượt trần chung cũ 240 vì mỗi acc có 3 lượt/nhóm riêng, cả ba tài khoản trong giới hạn: ${n300}`);
 ok(gaps.length > 5 && Math.max(...gaps) < 240, `phiên ba nối tiếp nhau (khoảng cách lớn nhất ${Math.round(Math.max(...gaps))} phút)`);
 ok(rep.target === 300 && rep.short === 300 - n300 && rep.reasons.length > 0, 'báo "mục tiêu 300 → xếp được Y, thiếu Z vì…": ' + rep.reasons.join(' · '));
 console.log('Giữ giờ phiên khi lưu món / đối soát');

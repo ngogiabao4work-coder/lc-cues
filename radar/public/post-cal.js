@@ -129,7 +129,13 @@
     const total = (row.sent || 0) + (row.auto || 0) + (row.manual || 0);
     let note = '';
     if (row.target && row.limit < row.target) note = `Mức an toàn tuần này của ${aName(pcAcc)} là ${row.limit} nhóm/ngày, máy chỉ xếp tới ${row.limit}. Mức tự tăng 30% sau mỗi tuần không bị Facebook cảnh báo.`;
-    else if (row.target && total < row.target) note = `Hôm nay xếp được ${total}/${row.target}, thiếu ${row.target - total} vì hết nhóm tới hạn hoặc hết khung giờ.`;
+    else if (row.target && total < row.target) {
+      const info = (daily.notes || {})[pcAcc] || {};
+      const parts = [];
+      if (info.missed) parts.push(`${info.missed} lượt bị bỏ vì app không chạy lúc tới giờ`);
+      if (info.why) parts.push(info.why);
+      note = `Hôm nay xếp được ${total}/${row.target}, thiếu ${row.target - total}: ${parts.join('; ') || 'hết nhóm tới hạn hoặc hết khung giờ'}.`;
+    }
     const line = $('#pc_targetPlan');
     if (line.textContent !== note) line.textContent = note;
   }

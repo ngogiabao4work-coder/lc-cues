@@ -58,10 +58,13 @@ function rollback(x,fn) {
 }
 // Đường tham chiếu 5.14.1 đọc từng dòng độc lập với truy vấn gom nhóm mới.
 function oldDays(st) {
-  st.groupDayCount = function(gid,at=Date.now(),sim) {
+  st.groupDayCount = function(gid,at=Date.now(),sim,acc=null) {
     const start = new Date(at).setHours(0,0,0,0);
-    const posted = this.x.prepare("SELECT COUNT(*) n FROM plog WHERE gid=? AND t>=? AND t<? AND status IN ('ok','cho_duyet','khong_ro')").get(gid,start,start+DAY).n;
-    return posted+(sim?.gd?.get(gid)||[]).filter(t=>t>=start && t<start+DAY).length;
+    // v5.32.1: có acc thì đếm riêng acc đó
+    const posted = acc
+      ? this.x.prepare("SELECT COUNT(*) n FROM plog WHERE acc=? AND gid=? AND t>=? AND t<? AND status IN ('ok','cho_duyet','khong_ro')").get(acc,gid,start,start+DAY).n
+      : this.x.prepare("SELECT COUNT(*) n FROM plog WHERE gid=? AND t>=? AND t<? AND status IN ('ok','cho_duyet','khong_ro')").get(gid,start,start+DAY).n;
+    return posted+((acc ? sim?.g?.get(acc+'|'+gid) : sim?.gd?.get(gid))||[]).filter(t=>t>=start && t<start+DAY).length;
   };
   st.tongClash = function(j,gid,at=Date.now(),sim) {
     const mine=new Set(this.jobItems(j)), start=new Date(at).setHours(0,0,0,0);
