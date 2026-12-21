@@ -1,5 +1,25 @@
 # LC Radar – Hướng dẫn
 
+## v5.39.0 – Bài tổng có ghi chú từng món và ảnh chi tiết
+
+- Vào **Đăng bài → Bài tổng**, chọn tối đa 24 món, mỗi món 1–4 ảnh. Kéo tên món hoặc bấm ▲▼ để đổi số. Kéo ảnh lên ảnh khác trong cùng món để đặt làm bìa. Bấm ⤢ để xem ảnh lớn.
+- Sửa tên hiển thị, ghi chú hay bỏ chọn **Hiện giá** ngay trên thẻ. **Gợi ý** lấy thông số trong Kho, nếu trống sẽ tìm ghi chú caption trên Drive. Đọc lại và sửa trước khi lưu. Ghi chú dùng chung cho các tài khoản, có thể viết `{lướt|đẹp}`.
+- Mỗi tài khoản vẫn có caption riêng. **Chèn {ds}** tạo dòng theo mẫu `1. Tên · giá mx — ghi chú`. Chỗ thiếu giá hoặc ghi chú tự ẩn. Dùng `{ds chi tiết}` để hiện giá đầy đủ. Giá lấy từ Kho lúc đăng. Nếu app báo giá gõ tay trong tên hay ghi chú, xoá giá đó và dùng ô giá trong mẫu dòng.
+- Mặc định là khung ghép dọc 4:5, có thể chọn vuông. Chọn **Mục lục + chi tiết** để thêm một ảnh lớn có số cho mỗi món. Mặc định tối đa 12 ảnh gồm bìa và 11 món. Có thể chỉnh giới hạn đến 30 ảnh. Khi báo ảnh nhỏ, tăng số khung hoặc bớt ảnh phụ.
+- Bản nhanh dùng ảnh nhỏ. Chọn khung rồi bấm **Xem bản đăng thật** để xem ảnh từ Drive kèm logo theo cài đặt. Bấm lên ảnh để soi ở kích thước gốc. Bài cũ sẽ được ghép lại khi lưu. Khi đăng, nếu ảnh Drive cũ đã đổi hoặc bị mất, app cảnh báo và dùng khung đã lưu.
+
+**Đo trên máy với 24 món × 4 ảnh giả, mỗi tệp 4,29 MB**
+
+| Thao tác | Bản 5.38.1 | Bản 5.39.0 |
+| --- | ---: | ---: |
+| Lần đầu mở đủ 96 ảnh của bài vừa lưu | 14,50 giây | 0,74 giây |
+| Mở lại | 2,28 giây | 0,15 giây |
+| Ghép và lưu 4 khung | 12,06 giây | 8,39 giây |
+
+App chuẩn bị ảnh nhỏ trong lúc lưu. Khi xoá kho ảnh nhỏ thử nghiệm, mở đủ ảnh mất 1,65 giây, vượt mục tiêu 1,5 giây. Bỏ chọn một ảnh và đổi vị trí món mất 28 ms, thêm lại món mất 36 ms, mẫu caption hiện sau 335 ms. Các thao tác này gọi ghép ảnh gốc 0 lần. Khi lưu, bộ nhớ máy chủ tăng tối đa khoảng 92 MiB. Tắt máy chủ thử nghiệm giữa lúc ghép mất 75 ms, bài và ảnh cũ còn nguyên.
+
+**Chất lượng ảnh** đã kiểm tra trên tệp chuẩn bị gửi. Khung dọc là JPEG 1638 × 2048 px, khung vuông 2048 × 2048 px, màu sRGB. Thời gian tải lên, kích thước sau khi tải lại từ Facebook và độ rõ số trên điện thoại còn chờ Long thử ở một nhóm.
+
 ## v5.38.1 – Sửa lỗi quét "skip is not defined"
 - Bản 5.37.0 làm acc quét nhóm dừng ngay với lỗi "skip is not defined". Đã sửa, thêm test chạy thử cả vòng quét.
 
