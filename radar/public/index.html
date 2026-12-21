@@ -597,7 +597,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
-    <button type="button" id="openPocket" title="Mở hồ sơ và hóa đơn đã lưu trên máy"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-external-link"/></svg></span>LC Pocket</button>
     <div class="grp">Phân tích</div>
     <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
     <button data-t="grp"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-trophy"/></svg></span>Chấm điểm nhóm</button>
@@ -620,7 +619,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <main>
 <div id="rc_notice" class="rc-panel" role="region" aria-label="Phiên đang tạm dừng" hidden></div>
 <div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
-<div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span> <button type="button" class="btn" id="exitUpgrade" hidden>Khởi động lại để cập nhật</button></div>
+<div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span></div>
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
 
 <!-- ĐIỀU KHIỂN -->
@@ -4023,6 +4022,5 @@ document.addEventListener('keydown', e => {
 <script src="/assistant.js"></script>
 <script src="/stock.js"></script>
 <script src="/navigation.js"></script>
-<script src="/pocket-open.js"></script>
 </body>
 </html>

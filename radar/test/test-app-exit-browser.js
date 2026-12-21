@@ -150,25 +150,8 @@ test('Chrome cho xem nguồn, bấm Tắt app thì thoát ngay và giữ nhật 
   const quit = page.locator('#qQuit');
   await quit.click();
   await page.waitForFunction(() => !document.querySelector('#qQuit').hasAttribute('aria-busy'));
-  assert.match(dialogs[0],/chưa hỗ trợ/);
+  assert.match(dialogs[0],/đã cũ, chưa hỗ trợ/);
   assert.equal(posted.some(r => /quit|exit|restart/.test(r)),false);
-  // Phục vụ UI mới từ máy chủ cũ, kiểm tra hai lần để tránh một phiên vừa chạy sau khi xác nhận.
-  await page.evaluate(() => document.querySelector('#verAlert').classList.add('on'));
-  let idle = false;
-  await page.route('**/api/post/state',r => {
-    const busy = !idle;
-    idle = false;
-    return r.fulfill({json:{accs:[{busy,queue:0}],runs:[]}});
-  });
-  const tryUpgrade = () => page.locator('#exitUpgrade').evaluate(b => b.onclick());
-  await tryUpgrade();
-  assert.match(dialogs.at(-1),/Chưa gửi lệnh/);
-  idle = true;
-  await tryUpgrade();
-  assert.match(dialogs.at(-2),/Khởi động lại để dùng bản/);
-  assert.match(dialogs.at(-1),/Chưa gửi lệnh/);
-  assert.equal(posted.some(r => /quit|exit|restart/.test(r)),false);
-  await page.unroute('**/api/post/state');
   legacy = false;
   await page.locator('#exitHistory summary').click();
   await page.locator('#exitLog').getByText(/Mở app/).first().waitFor();
@@ -241,8 +224,7 @@ test('ngắt tiến trình, mở lại, giữ phiên trên Chrome rồi lưu và
   await page.locator('#rc_pause [type="submit"]').click();
   await page.locator('#rc_pause').waitFor({state:'hidden'});
   assert.equal((await get('/api/post/recovery')).rows[0].type,'manual');
-  await route.fulfill({json:{...beforePause,version:'5.6.1'}});
-  await page.waitForFunction(() => !document.querySelector('#exitUpgrade').hidden);
+  await route.fulfill({json:beforePause});
   assert.match(await held.innerText(),/Đã giữ phiên đăng/);
   await page.setViewportSize({width:390,height:840});
   assert.ok(await held.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
