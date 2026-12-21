@@ -123,17 +123,3 @@ test('không khởi tạo thêm phiên tự động khi đã nhận lệnh thoá
   await PostEngine.prototype.tick.call({draining:true,get store() { assert.fail('Không được đọc lịch'); }});
 });
 
-test('v5.32.9: trong 60 giây sau khi bấm Tắt app, Radar không tự mở lại', async t => {
-  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-  const {spawn} = require('node:child_process'), {once} = require('node:events');
-  const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'lcr-quitguard-'));
-  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
-  fs.writeFileSync(path.join(dir,'da-tat.json'), JSON.stringify({at:Date.now()-5000}));
-  const child = spawn(process.execPath,['server.js'],{cwd:path.join(__dirname,'..'),windowsHide:true,stdio:'ignore',
-    env:{...process.env,LCR_TEST:'1',LCR_NO_OPEN:'1',LCR_DATA_DIR:dir,PORT:'0'}});
-  const timer = setTimeout(() => child.kill('SIGKILL'), 15000);
-  const [code] = await once(child,'exit');
-  clearTimeout(timer);
-  assert.equal(code,0);
-  assert.match(fs.readFileSync(path.join(dir,'loi-khoi-dong.txt'),'utf8'),/Bỏ qua lần mở lại Radar/);
-});

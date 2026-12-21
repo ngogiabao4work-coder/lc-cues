@@ -1,9 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.33.2 – Bỏ chặn mở lại sau khi tắt
+
+- Bỏ quy tắc "1 phút sau khi tắt không mở lại" của bản 5.33.1: icon LC Radar trên Desktop luôn mở được app ngay. Icon mở app chạy ẩn nên mất khoảng 10–20 giây trước khi trình duyệt hiện lên.
+
 ## v5.33.1 – Hiện số phiên bản, chặn tự mở lại sau khi tắt
 
 - Dưới nút **Tắt app** có dòng **Bản x.y.z**. Nếu máy chủ và giao diện khác bản, dòng này chuyển màu và nhắc tải lại trang.
-- Sau khi bấm Tắt app, trong 1 phút Radar không mở lại dù có chương trình nào tự gọi. Cần mở ngay thì chờ 1 phút (hoặc xoá `data/da-tat.json`).
 - Mỗi lần mở, nhật ký Vòng đời app ghi **Nguồn mở app** (chương trình nào đã mở Radar) để tìm thứ hay tự mở lại app.
 
 ## v5.33.0 – Hóa đơn có ảnh và chiết khấu

@@ -10,18 +10,6 @@ const { Viewer } = require('./src/viewer');
 const { startAIWorker, testProviders } = require('./src/ai');
 
 const PORT = Number(process.env.PORT || 5177);
-/* v5.32.9: em bấm Tắt app thì có thứ gì đó tự mở lại Radar sau ~10 giây. Trong 60 giây sau khi tắt, Radar không mở lại
-   (trừ khi khởi động lại để cập nhật). Muốn mở ngay thì xoá data/da-tat.json hoặc chờ 1 phút. */
-const QUIT_FLAG = path.join(DATA_DIR, 'da-tat.json');
-try {
-  const quitAt = JSON.parse(fs.readFileSync(QUIT_FLAG, 'utf8')).at, ago = Date.now() - quitAt;
-  if (ago >= 0 && ago < 60e3 && !process.env.LCR_NO_QUIT_GUARD) {
-    const msg = `Bỏ qua lần mở lại Radar ${Math.round(ago / 1000)} giây sau khi bấm Tắt app (cha PID ${process.ppid}). Chờ 1 phút rồi mở lại.`;
-    try { fs.appendFileSync(path.join(DATA_DIR, 'loi-khoi-dong.txt'), '[' + new Date().toISOString() + '] ' + msg + '\n'); } catch { }
-    console.log(msg);
-    process.exit(0);
-  }
-} catch { }
 const server = http.createServer();
 server.on('error', async e => {
   if (e.code !== 'EADDRINUSE') { console.error(e); process.exit(1); }
@@ -263,8 +251,7 @@ function logLauncher() {
     try { exits.record('Nguồn mở app: ' + out.trim().split(/\r?\n/).map(l => l.slice(0, 160)).join(' ← ')); } catch { }
   });
 }
-const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION,
-  markQuit: at => fs.writeFileSync(QUIT_FLAG, JSON.stringify({ at })) });
+const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION });
 const startWork = new Set(['/api/post/now', '/api/post/login', '/api/post/window',
   '/api/post/review/check', '/api/post/review/all']);
 function handleExit(body, url, headers) {

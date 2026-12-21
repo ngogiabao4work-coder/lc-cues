@@ -83,7 +83,7 @@
     if (!v.exit) return alert(oldServer);
     if (v.exit.pending) return render(v.exit);
     const detail = v.exit.busy ? 'Có ' + v.exit.active + ' việc đang chạy và ' + v.exit.queued + ' việc đang chờ. ' : '';
-    if (confirm('Tắt Radar ngay?\n\n' + detail + 'Radar dừng mọi việc ngay lập tức (kể cả bài đang đăng dở), đóng trình duyệt Facebook rồi thoát. Lượt đang gửi dở sẽ chuyển sang cần đối soát.\n\nTrong 1 phút sau khi tắt, Radar không tự mở lại.')) {
+    if (confirm('Tắt Radar ngay?\n\n' + detail + 'Radar dừng mọi việc ngay lập tức (kể cả bài đang đăng dở), đóng trình duyệt Facebook rồi thoát. Lượt đang gửi dở sẽ chuyển sang cần đối soát.')) {
       await send('/api/app/exit', source(e));
     }
   });
