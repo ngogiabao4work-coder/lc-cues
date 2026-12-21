@@ -242,6 +242,7 @@ const BOOT = Date.now(), APP_VERSION = require('./package.json').version;
 // v5.32.8: không chờ đồng bộ cả Kho khi mở lại; mỗi lượt đăng tự hỏi Notion đúng món đó (src/fresh-item.js)
 poster.freshItems = require('./src/fresh-item').createFreshCheck({ db });
 const { createAppExit, sourceOf, recentExits } = require('./src/app-exit');
+const selfUpdate = require('./src/self-update').createSelfUpdate({ radar: __dirname, dataDir: DATA_DIR, version: APP_VERSION, log: (level, msg) => db.log(level, msg) });
 /* v5.32.9: ghi chương trình nào đã mở Radar (3 đời tiến trình cha) để tìm thứ tự mở lại app */
 function logLauncher() {
   if (process.platform !== 'win32' || process.env.LCR_TEST) return;
@@ -394,6 +395,11 @@ const routes = {
       restarting: exit.pending?.action === 'restart' ? (exit.busy ? 'cho' : 'ngay') : '' };
   },
   'GET /api/app/exit-log': () => ({ rows: recentExits(db) }),
+  'GET /api/app/update': (b, u) => selfUpdate.check({ force: u.searchParams.get('force') === '1' }),
+  'POST /api/app/update': b => {
+    if (b?.control !== 'appUpdate') throw Object.assign(Error('Bấm Cập nhật trong giao diện Radar'), { http: 403 });
+    return selfUpdate.update();
+  },
   'POST /api/app/exit': handleExit,
   'POST /api/app/cancel-exit': handleExit,
   'POST /api/app/restart': handleExit,
@@ -1074,7 +1080,7 @@ server.on('request', async (req, res) => {
         if (u.pathname.startsWith('/api/perf/') && !sameOrigin) return send(res,403,{error:'Chỉ ghi trong Radar'});
         const body = req.method === 'POST' ? await readBody(req,u.pathname==='/api/perf/report'?32000:logoRoute ? 3*1024*1024 : undefined) : null;
         if (req.method==='POST' && sameOrigin) meter.touch();
-        if (['/api/post/entry-date','/api/post/recovery','/api/stock/import','/api/web/create'].includes(u.pathname) && req.method==='POST' && !sameOrigin)
+        if (['/api/post/entry-date','/api/post/recovery','/api/stock/import','/api/web/create','/api/app/update'].includes(u.pathname) && req.method==='POST' && !sameOrigin)
           return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
         if (!sameOrigin && ((u.pathname==='/api/post/job' && body?.wm!==undefined) ||
           (u.pathname==='/api/post/settings' && body?.postWatermark!==undefined))) {

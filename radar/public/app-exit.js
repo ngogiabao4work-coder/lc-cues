@@ -119,6 +119,35 @@
         'Đã mất kết nối sau lệnh tắt. Mở lại Radar để tiếp tục.' : 'Chưa kết nối được với Radar. Trang sẽ tự kết nối lại.');
     } finally { checking = false; }
   }
+  // v5.34.0: nút Cập nhật – hỏi máy chủ có bản mới trên GitHub không (máy chủ tự nhớ 15 phút)
+  const upd = document.getElementById('appUpdate');
+  let updInfo = null;
+  async function checkUpdate(force = false) {
+    if (!upd || document.hidden) return;
+    try {
+      const r = await fetch('/api/app/update' + (force ? '?force=1' : ''), { cache: 'no-store' });
+      if (!r.ok) return;
+      updInfo = await r.json();
+    } catch { return; }
+    const i = updInfo;
+    upd.disabled = !!i.running;
+    if (i.running) { upd.hidden = false; upd.textContent = 'Đang tải bản mới…'; return; }
+    if (i.lastError) { upd.hidden = false; upd.textContent = 'Cập nhật lỗi · thử lại'; upd.title = i.lastError; return; }
+    upd.hidden = !(i.behind > 0) || !!i.dirty || !!i.error;
+    upd.textContent = 'Cập nhật lên ' + i.latest;
+    upd.title = i.behind + ' thay đổi mới trên GitHub';
+  }
+  if (upd) upd.onclick = ButtonUI.action(async () => {
+    if (!updInfo || updInfo.running) return;
+    if (!confirm('Cập nhật LC Radar lên ' + updInfo.latest + '?\n\nRadar tải bản mới rồi tự khởi động lại khi rảnh. Các phiên đăng được giữ và chạy tiếp.')) return;
+    try {
+      const r = await api('/api/app/update', 'POST', { control: 'appUpdate' }, true);
+      if (r.running) { upd.textContent = 'Đang tải bản mới…'; upd.disabled = true; flash('Đang tải bản mới. Radar sẽ tự khởi động lại, trang tự tải lại.', 8000); }
+    } catch (e) { flash('Chưa cập nhật được: ' + e.message, 7000, true); }
+    setTimeout(() => checkUpdate(), 5000);
+  });
+  checkUpdate();
+  setInterval(() => checkUpdate(), 60e3);
   setInterval(check, 4000);
   document.addEventListener('visibilitychange', check);
   check();

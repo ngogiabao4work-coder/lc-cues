@@ -558,7 +558,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 .po-hbar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:var(--s2);align-items:center;font-size:var(--fs-sm);margin:var(--s-5px) 0}
 .po-hbar .tr{height:12px;border-radius:var(--r-chip);background:var(--card2);overflow:hidden;display:flex}.po-hbar .tr span{height:100%}
 .po-hbar .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.appver{display:block;margin-top:6px;font-size:11px;opacity:.65;text-align:center}.appver.old{opacity:1;color:var(--warn,#b45309);font-weight:600}
+.appver{display:block;margin-top:6px;font-size:11px;opacity:.65;text-align:center}.appver.old{opacity:1;color:var(--warn,#b45309);font-weight:600}.appupd{display:block;width:100%;margin-top:6px;font-size:12px}
 </style>
 <link rel="stylesheet" href="/post-cal.css">
 <link rel="stylesheet" href="/sale-record.css">
@@ -616,6 +616,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="qa"><button class="go" id="qStart" data-task="scan-start" title="Bắt đầu quét"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Quét</button><button class="st" id="qStop" data-task="scan-stop" title="Dừng quét"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-square"/></svg>Dừng</button></div>
     <button class="quit danger" id="qQuit" title="Dừng mọi việc và tắt Radar ngay"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Tắt app</button>
     <small class="appver" id="appVer" title="Phiên bản LC Radar">Bản …</small>
+    <button type="button" class="btn appupd" id="appUpdate" hidden></button>
   </div>
 </aside>
 <main>
@@ -1552,7 +1553,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.33.2';
+const UI_VERSION = '5.34.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

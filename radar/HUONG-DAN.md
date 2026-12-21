@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.34.0 – Nút Cập nhật ngay trong Radar
+
+- Radar tự kiểm tra GitHub (15 phút một lần). Có bản mới thì dưới dòng **Bản x.y.z** hiện nút **Cập nhật lên …**. Bấm, xác nhận là xong: Radar tải bản mới, tự khởi động lại khi rảnh, giữ phiên đăng và trang tự tải lại.
+- Nếu không cập nhật được (máy có sửa đổi riêng, mất mạng…) nút đổi thành **Cập nhật lỗi · thử lại**, rê chuột để xem lý do. `Cap-nhat.bat` vẫn dùng được như cũ.
+
 ## v5.33.2 – Bỏ chặn mở lại sau khi tắt
 
 - Bỏ quy tắc "1 phút sau khi tắt không mở lại" của bản 5.33.1: icon LC Radar trên Desktop luôn mở được app ngay. Icon mở app chạy ẩn nên mất khoảng 10–20 giây trước khi trình duyệt hiện lên.
