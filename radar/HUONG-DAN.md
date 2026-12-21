@@ -1,5 +1,8 @@
 # LC Radar – Hướng dẫn
 
+## v5.36.1 – Sửa Chuyen-data.bat
+- Thư mục đích đã có sẵn (trống) không còn báo lỗi EEXIST.
+
 ## v5.36.0 – Khởi động lại khi cập nhật ổn định + data ở ổ khác
 - Vòng "tự mở lại sau cập nhật" chuyển từ `Chay-LC-Radar.bat` sang `scripts/chay.js`. Từ nay cập nhật không làm hỏng cửa sổ Radar đang chạy nữa. **Lần cập nhật lên bản này** có thể phải mở lại Radar bằng tay một lần.
 - Cờ cập nhật cũ (ghi lúc app đang tắt) bị bỏ khi mở app, không khởi động lại thừa.

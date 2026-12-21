@@ -26,6 +26,7 @@ test('chuyen-data chép, so, ghi data-dir.txt, giữ data cũ', async t=>{
   const from=path.join(tmp,'data'), to=path.join(tmp,'E','LC'), cfg=path.join(tmp,'data-dir.txt');
   fs.mkdirSync(path.join(from,'media'),{recursive:true}); fs.writeFileSync(path.join(from,'radar.db'),'db'); fs.writeFileSync(path.join(from,'media','a.jpg'),'xyz');
   await assert.rejects(move(to,{from,config:cfg,checkRunning:async()=>true,log(){}}),/đang chạy/);
+  fs.mkdirSync(to,{recursive:true}); // thư mục đích trống có sẵn vẫn chuyển được
   const r=await move(to,{from,config:cfg,checkRunning:async()=>false,log(){}});
   assert.equal(r.files,2); assert.equal(fs.readFileSync(path.join(to,'media','a.jpg'),'utf8'),'xyz');
   assert.equal(configuredDir(cfg),to); assert.ok(!fs.existsSync(from)); assert.ok(fs.existsSync(r.old));

@@ -26,7 +26,9 @@ async function move(target, { from = resolveDataDir(), config = CONFIG, checkRun
   if (fs.existsSync(target) && fs.readdirSync(target).length) throw Error('Thư mục mới đã có tệp: ' + target + ' (chọn thư mục trống)');
   const src = walk(from); let bytes = 0; for (const n of src.values()) bytes += n;
   log(`Chép ${src.size} tệp (${(bytes / 1e9).toFixed(2)} GB) từ ${from} sang ${target} ...`);
-  fs.mkdirSync(target, { recursive: true });
+  // v5.36.1: thư mục đích trống (vd lần chạy trước tạo sẵn) thì bỏ đi để cpSync tự tạo, tránh EEXIST
+  if (fs.existsSync(target)) fs.rmdirSync(target);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.cpSync(from, target, { recursive: true, preserveTimestamps: true, errorOnExist: true, force: false });
   const dst = walk(target), bad = [];
   for (const [rel, size] of src) if (dst.get(rel) !== size) bad.push(rel);
