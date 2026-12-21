@@ -746,7 +746,7 @@ const routes = {
         rec.log('Đã huỷ phiên và hàng đợi theo yêu cầu');
       } else if (b.action==='saveQuit' && b.acc==='*') {
         rec.pause('*');
-        exits.request('quit','Lưu phiên và đóng Radar');
+        exits.request('save','Lưu phiên và đóng Radar');
       } else throw Object.assign(Error('Thao tác không hợp lệ'),{http:400});
     }
     return {ok:true,rows:rec.view()};

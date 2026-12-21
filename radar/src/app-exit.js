@@ -57,22 +57,40 @@ function createAppExit({poster, db, shutdown, version, now = Date.now}) {
       id: pending.id, action:pending.action, requestedAt:pending.at, closing:pending.closing
     }};
   }
-  const label = action => action === 'restart' ? 'khởi động lại' : 'tắt app';
+  const label = action => action === 'restart' ? 'khởi động lại' : action === 'save' ? 'lưu phiên và tắt app' : 'tắt app';
   function request(action, source) {
+    // v5.32.3: Tắt app = tắt ngay, không ngoại lệ. Dừng mọi máy đăng, bỏ hàng đợi, đóng Chrome và thoát.
+    // Khởi động lại để cập nhật và Lưu phiên rồi đóng vẫn chờ điểm dừng an toàn như cũ.
+    if (action === 'quit') return quitNow(source);
     if (pending) {
       record('Giữ yêu cầu ' + pending.id + ', bỏ yêu cầu trùng ' + label(action) + ' · ' + source);
       return {ok:true, duplicate:true, ...state()};
     }
     const id = randomUUID().slice(0, 8);
     pending = {id, action, source, at:now(), closing:false};
-    // Tắt thường chạy hết hàng đợi. Khởi động lại giữ hàng đợi để bàn giao.
     poster.draining = true;
+    // 'save' (Lưu phiên và đóng Radar) chờ các phiên đã tạm dừng nằm trên đĩa như cũ; 'restart' bàn giao hàng đợi.
     poster.updating = action === 'restart' && !!poster.store;
     const view = state();
     record('Yêu cầu ' + label(action) + ' #' + id + ' · ' + source + ' · ' +
       view.active + ' đang chạy, ' + view.queued + ' đang chờ' +
       (poster.updating ? ' · chờ điểm dừng an toàn' : view.busy ? ' · chờ hoàn tất' : ''));
     return {ok:true, ...view};
+  }
+  function quitNow(source) {
+    if (pending?.closing) return {ok:true, duplicate:true, ...state()};
+    const view = state();
+    const id = pending?.id || randomUUID().slice(0, 8);
+    pending = {id, action:'quit', source, at:now(), closing:true};
+    poster.draining = true;
+    poster.updating = false;
+    for (const runner of Object.values(poster.runners || {})) {
+      runner.stopFlag = true;
+      if (Array.isArray(runner.queue)) runner.queue.length = 0;
+    }
+    record('Tắt app ngay #' + id + ' · ' + source + ' · dừng ' + view.active + ' việc đang chạy, bỏ ' + view.queued + ' việc đang chờ');
+    shutdown(0);
+    return {ok:true, ...state()};
   }
   function cancel(id, source) {
     if (!pending || pending.closing || id !== pending.id) {

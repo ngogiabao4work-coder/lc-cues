@@ -614,7 +614,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="sidefoot">
     <span class="pill" id="pill">Đang nghỉ</span>
     <div class="qa"><button class="go" id="qStart" data-task="scan-start" title="Bắt đầu quét"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Quét</button><button class="st" id="qStop" data-task="scan-stop" title="Dừng quét"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-square"/></svg>Dừng</button></div>
-    <button class="quit danger" id="qQuit" title="Chờ xong các phiên đã nhận rồi tắt Radar"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Tắt app</button>
+    <button class="quit danger" id="qQuit" title="Dừng mọi việc và tắt Radar ngay"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-power"/></svg>Tắt app</button>
   </div>
 </aside>
 <main>
@@ -1551,7 +1551,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.32.2';
+const UI_VERSION = '5.32.3';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

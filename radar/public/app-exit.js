@@ -51,7 +51,7 @@
     quit.disabled = !!pending;
     if (before !== pending?.id) loadHistory();
     if (!pending) return show('');
-    const verb = pending.action === 'restart' ? 'khởi động lại' : 'tắt Radar';
+    const verb = pending.action === 'restart' ? 'khởi động lại' : pending.action === 'save' ? 'lưu phiên và tắt Radar' : 'tắt Radar';
     if (pending.closing || !state.busy) return show('Đang ' + verb + '…');
     const id = pending.id;
     if (pending.action === 'restart' && state.parked != null) {
@@ -83,7 +83,7 @@
     if (!v.exit) return alert(oldServer);
     if (v.exit.pending) return render(v.exit);
     const detail = v.exit.busy ? 'Có ' + v.exit.active + ' việc đang chạy và ' + v.exit.queued + ' việc đang chờ. ' : '';
-    if (confirm('Tắt Radar?\n\n' + detail + 'Radar sẽ ngừng nhận việc mới, chờ xong các phiên đã nhận rồi dừng quét và đóng trình duyệt Facebook.')) {
+    if (confirm('Tắt Radar ngay?\n\n' + detail + 'Radar dừng mọi việc ngay lập tức (kể cả bài đang đăng dở), đóng trình duyệt Facebook rồi thoát. Lượt đang gửi dở sẽ chuyển sang cần đối soát.')) {
       await send('/api/app/exit', source(e));
     }
   });
@@ -131,7 +131,7 @@
       if (v.exit) render(v.exit);
       else show(v.restarting ? 'Radar đang chờ cập nhật…' : '');
     } catch {
-      if (boot && seq === revision) show(pending?.action === 'quit' ?
+      if (boot && seq === revision) show(pending?.action !== 'restart' ?
         'Đã mất kết nối sau lệnh tắt. Mở lại Radar để tiếp tục.' : 'Chưa kết nối được với Radar. Trang sẽ tự kết nối lại.');
     } finally { checking = false; }
   }

@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.3 – Tắt app là tắt ngay
+
+- Bấm **Tắt app** (hoặc đóng cửa sổ lệnh / Ctrl+C) thì Radar dừng mọi việc ngay: dừng phiên đăng đang chạy, bỏ hàng đợi, đóng trình duyệt Facebook rồi thoát. Không còn chờ hết phiên và không có nút huỷ.
+- Bài đang gửi dở lúc tắt chuyển sang **cần đối soát**. Phiên đang chạy dở ghi "App tắt giữa chừng" khi mở lại.
+- **Lưu phiên và đóng Radar** (ở thẻ phiên đăng) và **khởi động lại để cập nhật** vẫn chờ điểm dừng an toàn như cũ.
+
 ## v5.32.2 – Không bỏ lượt vì ký gửi, tự mở lại Chrome
 
 - Tới lượt ký gửi mà chưa đủ 7 lượt hàng nhà trước đó (tỷ lệ 1/8), app đổi sang một món hàng nhà đang tới hạn ở đúng nhóm đó thay vì bỏ trống lượt. Không có món phù hợp thì mới bỏ như cũ. Nhật ký ghi rõ món nào được đổi.

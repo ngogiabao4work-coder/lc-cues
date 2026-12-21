@@ -22,45 +22,40 @@ function setup(t) {
   return {db,poster,results,exit,advance(ms) { clock += ms; exit.poll(); }};
 }
 
-test('ba phiên lần lượt xong, chờ qua cả khoảng nghỉ trước khi máy đăng lấy việc tiếp', t => {
-  const {poster,exit,advance,results,db} = setup(t);
-  const a = {busy:true,queue:[{kind:'plan'}]}, b = {busy:true}, c = {busy:true};
+test('v5.32.3: tắt app thì dừng mọi máy đăng, bỏ hàng đợi và thoát ngay, không huỷ được', t => {
+  const {poster,exit,results,db} = setup(t);
+  const a = {busy:true,queue:[{kind:'plan'},{kind:'run'}]}, b = {busy:true,queue:[]}, c = {cur:{runId:3},queue:[]};
   poster.runners = {a,b,c};
   const first = exit.request('quit','Tín hiệu SIGINT');
-  assert.equal(first.active,3);
-  assert.equal(first.queued,1);
-  assert.equal(poster.draining,true);
-  advance(7200000);
-  assert.deepEqual(results,[]);
-  b.busy = c.busy = false;
-  advance(5000);
-  assert.deepEqual(results,[]);
-  a.busy = false;
-  advance(500);
-  assert.deepEqual(results,[]);
-  a.work = a.queue.shift();
-  advance(500);
-  assert.deepEqual(results,[]);
-  a.work = null;
-  a.cur = {runId:3};
-  advance(500);
-  assert.deepEqual(results,[]);
-  a.cur = null;
-  advance(500);
-  advance(3000);
   assert.deepEqual(results,[0]);
+  assert.equal(first.pending.closing,true);
+  assert.equal(poster.draining,true);
+  assert.ok([a,b,c].every(r => r.stopFlag === true));
+  assert.equal(a.queue.length,0);
   assert.equal(exit.cancel(first.pending.id,'test').ok,false);
+  const again = exit.request('quit','UI');
+  assert.equal(again.duplicate,true);
+  assert.deepEqual(results,[0]);
   const rows = recentExits(db);
-  assert.match(rows[0].msg,/Bắt đầu tắt app/);
-  assert.ok(rows.every(r => r.msg.includes(first.pending.id) && r.msg.includes('SIGINT')));
-  assert.match(rows[1].msg,/3 đang chạy, 1 đang chờ/);
+  assert.match(rows[0].msg,/Tắt app ngay/);
+  assert.match(rows[0].msg,/SIGINT/);
+  assert.match(rows[0].msg,/dừng 3 việc đang chạy, bỏ 2 việc đang chờ/);
 });
 
-test('cập nhật không ép thoát sau 45 phút và không bị đổi thành tắt bởi yêu cầu trùng', t => {
+test('v5.32.3: đang chờ cập nhật mà bấm tắt app thì tắt ngay', t => {
+  const {poster,exit,results} = setup(t);
+  poster.runners.a = {busy:true,queue:[]};
+  exit.request('restart','Cờ cập nhật');
+  assert.deepEqual(results,[]);
+  exit.request('quit','UI');
+  assert.deepEqual(results,[0]);
+});
+
+test('cập nhật không ép thoát sau 45 phút và không bị đổi bởi yêu cầu lưu phiên trùng', t => {
   const {poster,exit,advance,results} = setup(t);
   poster.runners.a = {busy:true};
   const {pending} = exit.request('restart','Cờ cập nhật');
-  const other = exit.request('quit','API');
+  const other = exit.request('save','API');
   assert.deepEqual(other.pending,pending);
   assert.equal(other.duplicate,true);
   advance(86400000);
@@ -70,22 +65,21 @@ test('cập nhật không ép thoát sau 45 phút và không bị đổi thành 
   assert.deepEqual(results,[75]);
 });
 
-test('huỷ đúng mã mở lại việc nhận phiên, không huỷ nhầm từ cửa sổ khác', t => {
+test('lưu phiên và đóng vẫn chờ việc đang chạy; huỷ đúng mã mở lại việc nhận phiên', t => {
   const {poster,exit,advance,results,db} = setup(t);
-  const old = exit.request('quit','API').pending;
+  poster.runners.a = {busy:true,queue:[]};
+  const old = exit.request('save','API').pending;
+  advance(7200000);
+  assert.deepEqual(results,[]);
   assert.equal(exit.cancel('stale','test').ok,false);
   assert.equal(poster.draining,true);
   assert.equal(exit.cancel(old.id,'UI').ok,true);
   assert.equal(poster.draining,false);
-  advance(7000);
-  assert.deepEqual(results,[]);
-  assert.match(recentExits(db)[0].msg,/Đã huỷ/);
-  exit.request('restart','API');
-  assert.equal(exit.cancel(old.id,'test').ok,false);
-  advance(200);
-  assert.deepEqual(results,[]);
+  assert.match(recentExits(db)[0].msg,/Đã huỷ yêu cầu lưu phiên và tắt app/);
+  exit.request('save','API');
+  poster.runners.a.busy = false;
   advance(500);
-  assert.deepEqual(results,[75]);
+  assert.deepEqual(results,[0]);
 });
 
 test('nguồn giao diện cần dấu hiệu cùng origin và đường dẫn mới, không lưu nội dung tự do', () => {

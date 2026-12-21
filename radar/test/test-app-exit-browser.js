@@ -79,7 +79,7 @@ async function setup(t,program=fixture) {
   return {dir,base,child,exited,post,get,state,signal,openAgain,reboot};
 }
 
-test('mở lần hai, lệnh cũ, tín hiệu, cờ cập nhật và huỷ đều giữ ba phiên', {timeout:30000}, async t => {
+test('mở lần hai, lệnh cũ, cờ cập nhật và huỷ đều giữ ba phiên', {timeout:30000}, async t => {
   const {child,state,post,signal,openAgain,dir,exited,get} = await setup(t);
   await openAgain();
   // Cổng đã có Radar thì việc mở lại phải xong trước khi khởi tạo bất kỳ DB nào.
@@ -94,16 +94,11 @@ test('mở lần hai, lệnh cũ, tín hiệu, cờ cập nhật và huỷ đề
     const response = await post('/api/app/cancel-exit',{id:s.pending.id});
     assert.equal((await response.json()).ok,true);
   };
-  for (const route of ['/api/quit','/api/app/quit','/api/app/restart']) {
-    const result = await (await post(route)).json();
-    assert.equal(result.pending.action,route.endsWith('restart')?'restart':'quit');
-    assert.equal((await post('/api/post/now')).status,409);
-    assert.equal((await post('/api/post/review/all')).status,409);
-    await cancel();
-  }
-  await signal('signal');
-  assert.equal((await state()).pending.action,'quit');
-  assert.match((await get('/api/app/exit-log')).rows[0].msg,/SIGINT/);
+  // v5.32.3: tắt app thì tắt ngay (bài riêng bên dưới). Chỉ khởi động lại để cập nhật mới chờ và huỷ được.
+  const result = await (await post('/api/app/restart')).json();
+  assert.equal(result.pending.action,'restart');
+  assert.equal((await post('/api/post/now')).status,409);
+  assert.equal((await post('/api/post/review/all')).status,409);
   await cancel();
   fs.writeFileSync(path.join(dir,'khoi-dong-lai.flag'),'test');
   for (let i=0; i<50 && !(await state()).pending; i++) await wait(100);
@@ -117,7 +112,21 @@ test('mở lần hai, lệnh cũ, tín hiệu, cờ cập nhật và huỷ đề
   assert.equal((await exited)[0],75);
 });
 
-test('Chrome cho xem nguồn, huỷ, chờ hết việc rồi mới thoát và giữ nhật ký sau khi đóng DB', {timeout:35000}, async t => {
+for (const how of ['/api/quit','/api/app/quit','SIGINT']) {
+  test('v5.32.3: tắt app bằng ' + how + ' thì thoát ngay dù còn 3 việc đang chạy', {timeout:20000}, async t => {
+    const {post,signal,exited,dir} = await setup(t);
+    if (how === 'SIGINT') await signal('signal');
+    else await post(how).catch(() => {});
+    assert.equal((await exited)[0],0);
+    const db = new DatabaseSync(path.join(dir,'radar.db'),{readOnly:true});
+    try {
+      const row = db.prepare("SELECT msg FROM logs WHERE msg LIKE '%Tắt app ngay%'").get();
+      assert.match(row.msg,/dừng 3 việc đang chạy, bỏ 1 việc đang chờ/);
+    } finally { db.close(); }
+  });
+}
+
+test('Chrome cho xem nguồn, bấm Tắt app thì thoát ngay và giữ nhật ký sau khi đóng DB', {timeout:35000}, async t => {
   const {base,state,signal,exited,dir,get} = await setup(t);
   const browser = await chromium.launch({headless:true,executablePath:process.env.LCR_CHROME||undefined});
   t.after(() => browser.close());
@@ -163,29 +172,15 @@ test('Chrome cho xem nguồn, huỷ, chờ hết việc rồi mới thoát và g
   legacy = false;
   await page.locator('#exitHistory summary').click();
   await page.locator('#exitLog').getByText(/Mở app/).first().waitFor();
+  // v5.32.3: bấm Tắt app là tắt ngay, không chờ phiên đang chạy, không có nút huỷ
   await quit.click();
-  const cancel = page.locator('#exitAction');
-  await cancel.waitFor();
-  assert.match(dialogs.at(-1),/3 việc đang chạy và 1 việc đang chờ/);
-  assert.match(await page.locator('.app-update').innerText(),/Huỷ yêu cầu/);
-  await page.locator('#exitLog').getByText(/Giao diện · Điều khiển · cửa sổ .*chuột/).first().waitFor();
-  await cancel.click();
-  await page.locator('#exitLog').getByText(/Đã huỷ yêu cầu/).first().waitFor();
-  assert.equal((await state()).pending,null);
-  await quit.press('Enter');
-  await cancel.waitFor();
-  const {pending} = await state();
-  await signal('finish');
-  await wait(1100);
-  assert.equal((await state()).queued,1);
-  await signal('empty');
   assert.equal((await exited)[0],0);
+  assert.match(dialogs.at(-1),/Tắt Radar ngay/);
+  assert.match(dialogs.at(-1),/3 việc đang chạy và 1 việc đang chờ/);
   const db = new DatabaseSync(path.join(dir,'radar.db'),{readOnly:true});
   try {
-    const rows = db.prepare('SELECT msg FROM logs WHERE msg LIKE ? ORDER BY rowid').all('%#'+pending.id+'%');
-    assert.equal(rows.length,2);
-    assert.match(rows[0].msg,/bàn phím/);
-    assert.match(rows[1].msg,/đã hết việc đăng/);
+    const row = db.prepare("SELECT msg FROM logs WHERE msg LIKE '%Tắt app ngay%'").get();
+    assert.match(row.msg,/Giao diện · Điều khiển · cửa sổ .*chuột/);
   } finally { db.close(); }
   assert.deepEqual(errors,[]);
 });
