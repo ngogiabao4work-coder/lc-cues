@@ -270,6 +270,11 @@ async function checkPrices(page,url,snap){
   await page.setViewportSize({width:1366,height:900});
   await snap('prices-desktop');
   await kg.locator('[data-pr-key=up]').fill('900k');
+  await box.locator('#pr_type').selectOption('chuoi');
+  assert.equal(await rows.count(),1);
+  assert.match(await item.locator('.pr-category').innerText(),/Chuôi.*1 món/s);
+  await box.locator('#pr_type').selectOption('');
+  assert.equal(await kg.locator('[data-pr-key=up]').inputValue(),'900k');
   await idle.click();
   assert.equal(await rows.count(),2);
   assert.equal(await kg.count(),0);

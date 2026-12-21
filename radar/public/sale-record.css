@@ -43,30 +43,7 @@
 #sr_finance{display:grid;gap:var(--s2);overflow-wrap:anywhere}
 .sf-bill{border-top:1px solid var(--line);padding-top:var(--s2)}
 #sf_receipt img{display:block;width:min(100%,360px);margin:var(--s2) auto}
-#sale_finance{width:min(900px,calc(100vw - 24px));margin:auto;background:var(--card);color:var(--ink)}
-#sale_finance:not([open]){display:none}
-#sale_finance::backdrop{background:rgba(var(--black-rgb),.5)}
-#sale_finance>.row:first-child,#sf_rows article{justify-content:space-between}
-#sale_finance #sf_title{font-size:19px;line-height:1.35;color:var(--ink);margin:0}
-#sf_totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2)}
-@media(max-width:720px){
-  #sf_totals{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-#sf_totals button:focus-visible{outline:2px solid var(--t-ngon);outline-offset:2px}
-#sf_totals button{background:var(--card2);color:var(--ink);font:inherit;text-align:left;border:1px solid var(--line);border-radius:var(--r2);padding:10px 12px;cursor:pointer;font-size:var(--fs-sm);overflow-wrap:anywhere}
-#sf_totals button:hover{border-color:var(--mut)}
-#sf_totals button[aria-pressed=true]{border-color:var(--t-ngon);background:color-mix(in srgb,var(--t-ngon) 10%,var(--card))}
-#sf_totals b{display:block;font-variant-numeric:tabular-nums;font-size:16px;margin-top:4px}
-#sale_finance #sf_page{margin-left:auto;font-size:var(--fs-sm);color:var(--mut)}
-#sf_rows p{line-height:1.65;margin-top:4px}
-#sf_rows[aria-busy=true]{opacity:.6}
-#sale_finance p{margin:0;color:var(--mut);font-size:var(--fs-sm);overflow-wrap:anywhere}
-#sf_rows article{border-top:1px solid var(--line);display:flex;align-items:center;flex-wrap:wrap;padding:var(--s3) 0;gap:var(--s2);overflow-wrap:anywhere}
-#sf_rows article>div:first-child{flex:1 1 300px;min-width:0}
-#sf_rows article .row{max-width:100%}
-#sf_rows{min-width:0}
-#sale_finance [hidden]{display:none}
-#sale_finance>.row,#sf_rows .row,#sr_finance .row{flex-wrap:wrap}
+#sr_finance .row{flex-wrap:wrap}
 @media(max-width:520px){
   .sales-fields{grid-template-columns:minmax(0,1fr)}
   #sale_record .sales-actions .btn{min-height:44px}

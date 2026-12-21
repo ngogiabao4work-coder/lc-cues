@@ -98,6 +98,8 @@ for (const width of [1280, 390]) {
     assert.equal(await page.locator('#po_reportLive').innerText(), '3');
     assert.equal(await page.locator('#po_reportPending').innerText(), '2');
     assert.match(await page.locator('#po_reportMeta').innerText(), /4 bài từng lên/);
+    assert.match(await page.locator('#po_linkRate').innerText(), /7,5\s*%/);
+    assert.equal(await page.locator('#po_reportGroups').count(), 0);
     // Danh sách nằm trong mục thu gọn. Mở trước khi kiểm tra phần chữ và kích thước.
     const list = page.locator('#po_reportList');
     if (!await list.evaluate(el => el.open)) await list.locator(':scope > summary').click();
@@ -140,9 +142,26 @@ for (const width of [1280, 390]) {
     await waitForCount(page, 'po_reportSent', 106);
     assert.equal(await matching.innerText(), '105 lượt · Cần đối soát');
     assert.ok((await ids()).every(id => !yesterdayReview.includes(id)));
-    await page.locator('#po_repStatus').selectOption('pending');
+    await page.locator('#po_reportPending').click();
     await page.getByText('Kỳ này chưa có lượt gửi thuộc trạng thái đã chọn.', { exact: true }).waitFor();
     assert.deepEqual(await ids(), []);
     assert.equal(await matching.innerText(), '0 lượt · Chờ duyệt');
+    let done = 1;
+    await page.route('**/api/post/review*', route => route.fulfill({json:{
+      total:2, rows:[], bulk:{done, total:4, running:done<4, found:done, missing:0,
+        skipped:1, current:['<b>nhóm mẫu</b>'], endedAt:done===4 ? Date.now() : 0}
+    }}));
+    await page.evaluate(()=>window.poReview());
+    const bar = page.getByRole('progressbar',{name:'Tiến độ đối soát'});
+    assert.equal(await bar.getAttribute('value'),'1');
+    assert.equal(await bar.getAttribute('max'),'4');
+    assert.match(await page.locator('#po_reviewBulk').innerText(),/1\/4 nhóm · 25%/);
+    assert.equal(await page.locator('#po_reviewBulk > b').count(),0);
+    assert.equal(await page.locator('#po_reviewAll').isDisabled(),true);
+    done = 4;
+    await page.evaluate(()=>window.poReview());
+    assert.equal(await bar.getAttribute('value'),'4');
+    assert.match(await page.locator('#po_reviewBulk').innerText(),/4\/4 nhóm · 100%/);
+    assert.equal(await page.locator('#po_reviewAll').isEnabled(),true);
   });
 }

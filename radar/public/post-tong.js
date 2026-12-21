@@ -5,6 +5,7 @@
   const accName = id => (PO.settings.accs.find(a => a.id === id) || {}).name || id || '—';
   const photoUrl = (dir, f) => `/drive-photo?dir=${encodeURIComponent(dir)}&f=${encodeURIComponent(f)}`;
   const jobsTong = () => (PO?.jobs || []).filter(j => j.kind === 'tong');
+  const frameHint = 'Ảnh ghép có viền, giữ đủ ảnh gốc. Logo được chèn khi đăng.';
 
   function list() {
     const rows = jobsTong(), box = $('#pt_list'); if (!box) return;
@@ -68,6 +69,7 @@
   }
   function drawMembers() {
     const box = $('#pt_members'); if (!box) return;
+    clearPreview();
     box.innerHTML = S.members.map((m, i) => {
       const info = S.photosOf[m.itemId], dir = info?.dir || '';
       const blocked=S.blocked.find(b=>b.itemId===m.itemId);
@@ -90,7 +92,7 @@
       <div style="display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:var(--s2)">
         <div><b>1. Chọn món</b><div id="pt_groups">${groupControl()}</div><input type="search" id="pt_find" placeholder="Tìm món còn hàng" value="${esc(S.find)}" style="width:100%;margin:6px 0"><div id="pt_pick" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:4px">${pickList()}</div></div>
         <div><b>2. Chọn ảnh cho từng món</b> <span class="mut">(mặc định ảnh đầu, tick thêm tối đa 4)</span><div id="pt_members" style="max-height:340px;overflow:auto;margin-top:6px"></div></div></div>
-      <div><b>3. Ghép ảnh</b> <button type="button" class="btn" data-pt-prev>Xem trước</button> <span class="mut" id="pt_prevmsg">Ảnh giữ nguyên tỉ lệ, không cắt. Logo gắn lúc đăng theo cài đặt logo của bài.</span>
+      <div><b>3. Ghép ảnh</b> <button type="button" class="btn" data-pt-prev>Xem trước</button> <span class="mut" id="pt_prevmsg" role="status">${frameHint}</span>
         <div id="pt_prev" class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:6px"></div></div>
       <div><b>4. Caption từng tài khoản</b> <button type="button" class="btn" data-pt-ds>Chèn danh sách {ds}</button> <span class="mut">{ds} = “1. tên · giá mx” theo thứ tự số; {ds chi tiết} dùng giá đăng.</span>
         ${accs.map(a => `<div class="row" style="margin:8px 0 4px;gap:10px"><span>${esc(a.name)}</span><button type="button" class="btn btn-sm" data-pt-random="${esc(a.id)}" aria-haspopup="dialog">Random caption</button></div><div class="f"><div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea aria-label="Caption ${esc(a.name)}" data-pt-cap="${esc(a.id)}" style="min-height:90px;font-family:inherit">${esc(S.caps[a.id] || '')}</textarea></div></div><div data-pt-review></div>`).join('')}</div>
@@ -123,16 +125,51 @@
     for (const t of $$('#pt_dlg [data-pt-cap]')) S.caps[t.dataset.ptCap] = t.value;
     S.lists = $$('#pt_dlg [data-pt-list]').filter(c => c.checked).map(c => isNaN(c.dataset.ptList) ? c.dataset.ptList : Number(c.dataset.ptList));
   }
+  function clearPreview() {
+    const box = $('#pt_prev');
+    if (!box) return;
+    S.preview = null;
+    box.replaceChildren();
+    $('[data-pt-prev]').disabled = false;
+    $('#pt_prevmsg').textContent = frameHint;
+  }
   async function preview() {
     readForm();
     const members = S.members.map(m => ({ itemId: m.itemId, photos: m.photos }));
     if (!members.length || members.some(m => !m.photos.length)) { $('#pt_prevmsg').textContent = 'Mỗi món cần ít nhất 1 ảnh để xem trước.'; return; }
+    const token = S.preview = Symbol();
+    const button = $('[data-pt-prev]');
+    button.disabled = true;
     $('#pt_prevmsg').textContent = 'Đang ghép…';
     try {
       const r = await api('/api/post/collage/preview', 'POST', { members, frames: S.frames });
-      $('#pt_prev').innerHTML = r.frames.map(f => `<img src="${f.image}" alt="Khung ghép" style="height:300px;border-radius:8px;border:1px solid var(--line)">`).join('');
-      $('#pt_prevmsg').textContent = `${r.frames.length} khung 1080×1350.`;
-    } catch (e) { $('#pt_prevmsg').textContent = e.message; }
+      if (S.preview !== token || !$('#pt_dlg').open) return;
+      const box = $('#pt_prev');
+      box.replaceChildren(...r.frames.map((f, i) => {
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.style.cssText = 'background:none;border:none;padding:0;max-width:100%;cursor:zoom-in';
+        const img = document.createElement('img');
+        img.alt = 'Khung ghép ' + (i + 1);
+        img.src = f.image;
+        img.style.cssText = 'display:block;width:240px;max-width:100%;height:auto;border-radius:6px';
+        toggle.append(img);
+        const resize = expanded => {
+          toggle.setAttribute('aria-expanded',String(expanded));
+          toggle.setAttribute('aria-label',(expanded ? 'Thu nhỏ khung ' : 'Phóng to khung ') + (i + 1));
+          toggle.style.cursor = expanded ? 'zoom-out' : 'zoom-in';
+          img.style.width = expanded ? 'min(100%,720px)' : '240px';
+        };
+        resize(false);
+        toggle.onclick = () => resize(toggle.getAttribute('aria-expanded') !== 'true');
+        return toggle;
+      }));
+      $('#pt_prevmsg').textContent = `${r.frames.length} khung · Ảnh đăng ${r.width} × ${r.height} px. Bấm ảnh để xem lớn.`;
+    } catch (e) {
+      if (S.preview === token) $('#pt_prevmsg').textContent = e.message;
+    } finally {
+      if (S.preview === token) button.disabled = false;
+    }
   }
   async function save() {
     readForm();
@@ -140,12 +177,20 @@
     if (!members.length) { $('#pt_msg').textContent = 'Chọn ít nhất 1 món.'; return; }
     if (members.some(m=>S.blocked.some(b=>b.itemId===m.itemId))) { $('#pt_msg').textContent='Bỏ các món có cảnh báo trước khi lưu.'; return; }
     if (members.some(m => !m.photos.length)) { $('#pt_msg').textContent = 'Mỗi món cần ít nhất 1 ảnh.'; return; }
+    const current=S;
+    const saveButton=$('[data-pt-save]');
+    saveButton.disabled=true;
     $('#pt_msg').textContent = 'Đang ghép và lưu…';
     try {
       const result=await api('/api/post/job', 'POST', {ignoredPrices:S.ignored, id: S.id || undefined, updatedAt:S.updatedAt, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members, frames: S.frames, timeMode: 'auto', groupMode: 'list', active: true });
-      captionMaker.saved(S, result.id, 'tong');
+      captionMaker.saved(current, result.id, 'tong');
+      if(current!==S) return loadPost();
       $('#pt_dlg').close(); flash('Đã lưu bài tổng'+(result.report?.changed?' · Đã đổi '+result.report.changed+' chỗ giá':'')); await loadPost(); list();
-    } catch (e) { $('#pt_msg').textContent = e.message; }
+    } catch (e) {
+      if (current===S) $('#pt_msg').textContent = e.message;
+    } finally {
+      saveButton.disabled=false;
+    }
   }
 
   document.addEventListener('click', async ev => {
@@ -217,6 +262,7 @@
   });
   document.addEventListener('input', ev => { if (ev.target.id === 'pt_find' && S) { S.find = ev.target.value; $('#pt_pick').innerHTML = pickList(); } });
   document.addEventListener('change', ev => {
+    if (ev.target.id==='pt_frames' && S) clearPreview();
     if (ev.target.id==='pt_group' && S) {
       S.group=ev.target.value;
       $('#pt_groups').innerHTML=groupControl();

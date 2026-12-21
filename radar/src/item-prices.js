@@ -1,5 +1,20 @@
 'use strict';
 const M = require('./match');
+const { catOf, stripNum } = require('./drive');
+
+function categoryOf(name, spec) {
+  const explicit = M.norm(spec?.type || '').replace(/^co /, '').trim();
+  const title = M.norm(stripNum(name)).replace(/^co /, '').trim();
+  const kind = catOf(explicit) || catOf(title);
+  if (kind) return kind;
+  if (spec?.full || /^(full|nguyen cay|co danh|danh|play)\b/.test(explicit || title)) return 'nguyen bo';
+  const source = explicit + ' ' + title;
+  if (/\b(shaft|can)\b/.test(source)) return 'ngon';
+  if (/\bbutt\b/.test(source)) return 'chuoi';
+  if (/\b(tui|case)\b/.test(source)) return 'bao';
+  if (/\b(phu kien|gang tay|lo|phan|dau tay|tip|noi dai|bao ve ren|chalk)\b/.test(source)) return 'phu kien';
+  return 'khac';
+}
 const { connection } = require('./web/notion');
 const { priceVnd } = require('../public/sale-input');
 const { consignCode, openConsignJobs } = require('./consign-stock');
@@ -66,11 +81,12 @@ function createPrices({db,inventory,settings,request}) {
     return [...stock,...kg].map(row => {
       const consign = typeof row.id === 'number', id = consign ? 'kg:'+row.id : row.id;
       const name = consign ? row.title : row.name;
-      const label = consign ? 'Ký gửi' : JSON.parse(row.webSpec || '{}').type || name.split(' ')[0] || 'Khác';
+      const spec = consign ? null : JSON.parse(row.webSpec || '{}');
+      const label = consign ? 'Ký gửi' : spec?.type || name.split(' ')[0] || 'Khác';
       const image = consign && JSON.parse(row.images || '[]')[0];
       const code = consign ? (row.consignId ? consignCode(row.consignId) : 'KG'+row.id)
         : row.stt ? String(row.stt).padStart(3,'0') : '—';
-      return { id, name, type:label, code, kg:consign, posting:consign ? !!row.active : posting.has(id), ...numbers(row), at:latest.get(id)?.at || 0,
+      return { id, name, type:label, category:categoryOf(name,spec), code, kg:consign, posting:consign ? !!row.active : posting.has(id), ...numbers(row), at:latest.get(id)?.at || 0,
         legacy:!consign && legacy(id) || null, cover:image ? '/media/'+row.id+'/'+encodeURIComponent(image) : '' };
     });
   }

@@ -111,7 +111,7 @@ function stockAnswer(engine,q,now) {
   return {
     title,
     note:join('Kho hiện tại',scope(q),kind,'Gồm cả món giữ cọc',q.byAge && !q.operator && current.length+' món'),
-    warning:undated ? undated+' món thiếu ngày nhập. Mở chi tiết món để bổ sung.' : '',
+    warning:undated ? undated+' món thiếu ngày nhập.' : '',
     ...proof(q,rows,r=>({
       label:nameOf(r),itemKey:r.key,value:Number.isFinite(r.age) ? r.age+' ngày' : 'Thiếu ngày nhập',
       detail:join(r.kind==='kg'?'Ký gửi':'Hàng nhà',r.state==='held' && 'Giữ cọc',r.entered && 'Nhập '+date(r.entered))
@@ -137,7 +137,7 @@ function ledgerAnswer(x,{filter}) {
   const incomplete = ['pending','received'].includes(filter) && totals.unknown;
   return {
     title,filter,
-    note:join('Sổ dòng tiền hiện tại',rows.length>12 && 'Hiện 12 dòng đầu, mở sổ để xem tất cả'),
+    note:join('Theo đơn đã ghi',rows.length>12 && 'Hiện 12 dòng đầu'),
     warning:join(incomplete && incomplete+' đơn chưa đối chiếu',
       filter==='capital' && totals.missingCost && totals.missingCost+' món thiếu vốn'),
     rows:rows.slice(0,12).map(r=>{
@@ -156,7 +156,7 @@ function ledgerAnswer(x,{filter}) {
 
 function orderAnswer(x,{id}) {
   const order = x.prepare('SELECT id,itemName,amount,deposit,cancelledAt,notionState FROM sales_order WHERE id=?').get(id);
-  if (!order) return {title:'Chưa tìm thấy đơn #'+id, note:'Kiểm tra lại số đơn trong sổ dòng tiền.',filter:'all'};
+  if (!order) return {title:'Chưa tìm thấy đơn #'+id, note:'Kiểm tra lại mã trên đơn hàng.',filter:'all'};
   const p = finance.details(x,order);
   const states = {new:'Chưa giao',shipping:'Đang giao',delivered:'Đã giao',returned:'Đã hoàn',cancelled:'Đã hủy'};
   return {

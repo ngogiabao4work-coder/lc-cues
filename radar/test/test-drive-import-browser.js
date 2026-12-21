@@ -83,8 +83,10 @@ async function open(t, width) {
     }
     return route.fulfill({json:data});
   });
-  await page.goto(base + '/#stock');
-  await page.locator('#stockImportBtn').waitFor();
+  await page.goto(base + '/#home');
+  await page.click('#nav [data-t=ctl]');
+  await page.locator('#ctl.on #driveControls #stockImportBtn').waitFor();
+  assert.equal(await page.locator('#nav [data-t=stock]').count(), 0);
   assert.equal(requests.length, 0);
   await page.click('#stockImportBtn');
   await page.locator('#stockImportList article').first().waitFor();
@@ -92,13 +94,12 @@ async function open(t, width) {
   assert.match(await page.innerText('#stockImportList'), /#009 · Bao <img src=x>/);
   assert.match(await page.innerText('#stockImportList'), /Chưa rõ Notion/);
   assert.equal(await page.locator('#stockImportList [data-action=create]').count(), 1);
-  assert.ok(await page.locator('#stock .card').evaluate(el => el.scrollWidth <= el.clientWidth+1));
+  assert.ok(await page.locator('#driveControls').evaluate(el => el.scrollWidth <= el.clientWidth+1));
   return {page,requests};
 }
 
-test('Duyệt riêng trong Kho, bật tự động, hoàn tác bỏ qua, giữ bộ lọc và xác nhận trước khi ghi',async t => {
+test('Duyệt trong Điều khiển, bật tự động, hoàn tác bỏ qua và xác nhận trước khi ghi',async t => {
   const {page,requests} = await open(t, 1280);
-  await page.fill('#stockFind','mẫu');
   page.once('dialog',d => d.accept());
   await page.click('#stockImportAuto');
   await page.waitForFunction(() => document.querySelector('#stockImportAuto').checked);
@@ -118,7 +119,8 @@ test('Duyệt riêng trong Kho, bật tự động, hoàn tác bỏ qua, giữ b
   assert.match(message,/tương tự/);
   assert.deepEqual(requests.at(-1), {action:'create',dir:'Kho/Bao/Bao thử',revision:'rev-2'});
   assert.match(await page.innerText('#stockImportList'), /#011 · Bao thử/);
-  assert.equal(await page.inputValue('#stockFind'),'mẫu');
+  assert.equal(await page.isChecked('#stockImportAuto'),true);
+  assert.equal(await page.getAttribute('#stockImportBtn','aria-expanded'),'true');
 });
 
 test('Màn hình hẹp và mất phản hồi khi tạo, đối chiếu lại mà không gửi lần hai',async t => {

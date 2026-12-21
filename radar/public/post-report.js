@@ -3,7 +3,7 @@
 (() => {
   const el = id => document.getElementById(id);
   const review = el('po_review'), filter = el('po_repStatus'), output = el('po_rep');
-  const reportData = el('po_reportData'), reportNotice = el('po_reportNotice'), reviewShortcut = el('po_reportReview');
+  const reportData = el('po_reportData'), reportNotice = el('po_reportNotice'), shortcuts = el('po_reportSummary').querySelectorAll('[data-status]');
   let period = 'today', offset = 0, reportSeq = 0, reviewSeq = 0, reviewId = 0, reviewFocus = false;
   let refreshAt = 0, reportKey = '', reviewKey = '', displayedPeriod = '';
 
@@ -26,8 +26,15 @@
     el('po_reportLive').textContent = number.format(t.posts);
     el('po_reportPending').textContent = number.format(t.pending);
     el('po_reportUncertain').textContent = number.format(t.uncertain);
-    reviewShortcut.setAttribute('aria-pressed', String(r.filter === 'review'));
-    const meta = [t.attempts ? rate(t.posts, t.attempts) + ' đã lên có link' : '',
+    for (const button of shortcuts) {
+      button.setAttribute('aria-pressed', String(button.dataset.status === r.filter));
+    }
+    el('po_linkRate').textContent = rate(t.posts, t.attempts);
+    const bar = el('po_linkBar');
+    bar.hidden = !t.attempts;
+    const counts = [t.posts, t.pending, t.uncertain, t.attempts - t.posts - t.pending - t.uncertain];
+    [...bar.children].forEach((part, i) => { part.style.flexGrow = Math.max(0, counts[i]); });
+    const meta = [
       t.approved !== t.posts ? number.format(t.approved) + ' bài từng lên' : '',
       t.notPublished ? number.format(t.notPublished) + ' từ chối / không lên' : '',
       t.removed ? number.format(t.removed) + ' đã gỡ / link lỗi' : '',
@@ -42,7 +49,7 @@
       const source = { facebook: 'mã Facebook', radar: 'Radar', manual: 'dán tay' }[row.confirmationSource];
       const detail = row.reason || (status === 'cho_duyet' ? 'Lượt gửi đã được ghi nhận là chờ duyệt.' : '');
       return `<tr role="row" data-attempt-id="${row.id}"><td role="cell">${stamp(row.postedAt)}<div class="po-report-meta">${esc(row.accName)}</div></td>
-        <td role="cell"><b>${esc(row.title || 'Bài đăng')}</b><div class="po-report-meta">${esc(row.groupName || row.gid)}</div></td>
+        <td role="cell"><b>${esc(row.title || 'Bài đăng')}</b><div class="po-report-meta">${esc(row.groupName || row.gid || 'Chưa rõ nhóm')}</div></td>
         <td role="cell">${poTag(...(POST_ST[status] || POST_ST.khong_ro))}
           ${row.publishedAt ? `<div class="po-report-meta">Giờ lên${row.confirmationSource === 'radar' ? ' (ước lượng)' : ''} ${stamp(row.publishedAt)}</div>` : ''}
           ${row.confirmedAt ? `<div class="po-report-meta">App xác nhận ${stamp(row.confirmedAt)}${source ? ' · ' + source : ''}</div>` : ''}</td>
@@ -57,17 +64,10 @@
       `<p class="mut">${r.filter === 'review' ? 'Kỳ này không có lượt cần đối soát.' : 'Kỳ này chưa có lượt gửi thuộc trạng thái đã chọn.'}</p>`;
     if (r.more || r.offset) output.insertAdjacentHTML('beforeend', `<div class="row po-report-actions"><button type="button" class="btn" data-offset="${Math.max(0,r.offset - r.limit)}" ${r.offset ? '' : 'disabled'}>Trang trước</button>
       <span class="mut">${r.offset + 1}–${r.offset + r.attempts.length} / ${number.format(r.matched)}</span><button type="button" class="btn" data-offset="${r.offset + r.limit}" ${r.more ? '' : 'disabled'}>Trang sau</button></div>`);
-    const groupRows = r.byGroup.map(g => `<tr><td>${esc(g.name || g.gid)}</td><td>${g.attempts}</td><td>${g.posts}</td>
-      <td>${rate(g.posts,g.attempts)}</td><td>${g.pending}</td><td>${g.notPublished}</td><td>${g.buyers}</td></tr>`).join('');
-    el('po_reportGroups').innerHTML = `<h3>Theo nhóm</h3>${groupRows ? `<div class="po-report-table"><table><thead><tr>
-        <th>Nhóm</th><th>Gửi</th><th>Đã lên</th><th>Tỷ lệ</th><th>Chờ</th><th>Không lên</th><th>Hỏi mua</th></tr></thead><tbody>${groupRows}</tbody></table></div>` : '<p class="mut">Chưa có dữ liệu trong kỳ.</p>'}
-      <div class="po-report-rank"><div><h3>Theo tài khoản</h3>${reportBreakdown(r.byAcc, a => a.accName)}</div>
-      <div><h3>Theo giờ gửi</h3>${reportBreakdown(r.byHour, a => String(a.hour).padStart(2,'0') + ':00')}</div></div>
-      ${r.byJob.length ? `<h3>Theo món và tài khoản</h3>${reportBreakdown(r.byJob, a => (a.title || 'Món #' + a.jobId) + ' · ' + a.accName)}` : ''}
-      ${r.beforeSend.length ? `<h3>Lượt dừng trước khi gửi</h3><ul>${r.beforeSend.map(f => `<li>${esc(reason(f.msg))} · ${f.n}</li>`).join('')}</ul>` : ''}`;
     const whyRows = (r.uncertainWhy || []).map(w => `<li>${esc(w.accName)}: ${esc(reason(w.why))} · <b>${w.n}</b></li>`).join('');
-    const weak = (r.weakGroups || []).map(g => `<li>${esc(g.name || g.gid)}: ${g.unclear}/${g.attempts} lượt chưa rõ (${rate(g.unclear, g.attempts)})</li>`).join('');
-    el('po_reportWhy').innerHTML = whyRows || weak ? `<details class="po-report-section"><summary>Vì sao có lượt chưa rõ</summary>${whyRows ? `<ul>${whyRows}</ul>` : ''}${weak ? `<h3>Nhóm hay không rõ (trên 30%)</h3><ul>${weak}</ul>` : ''}</details>` : '';
+    const stopped = (r.beforeSend || []).map(row => `<li>${esc(reason(row.msg))} · <b>${row.n}</b></li>`).join('');
+    el('po_reportWhy').innerHTML = (whyRows ? `<details class="po-report-section"><summary>Vì sao có lượt chưa rõ</summary><ul>${whyRows}</ul></details>` : '') +
+      (stopped ? `<details class="po-report-section"><summary>Lượt dừng trước khi gửi</summary><ul>${stopped}</ul></details>` : '');
     const commentCounts = r.commentTotals || {};
     const totals = Object.entries({first:'Bình luận đầu', up:'Up bài', reply:'Trả lời khách'}).map(([kind, label]) => {
       const count = commentCounts[kind] || { attempted: 0, published: 0 };
@@ -81,7 +81,7 @@
   }
 
   /* ===== v4.3.19: biểu đồ (SVG thuần, không cần mạng) ===== */
-  const C_LIVE = 'var(--mua)', C_WAIT = 'var(--hoi)', C_FAIL = 'var(--ban)', C_OTHER = 'var(--mut)';
+  const C_LIVE = 'var(--mua)', C_WAIT = 'var(--report-wait)', C_FAIL = 'var(--ban)', C_OTHER = 'var(--mut)';
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const legend = items => `<div class="po-legend">${items.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`;
   const bands = [['posts', C_LIVE, 'Đã lên có link'], ['pending', C_WAIT, 'Chờ duyệt'],
@@ -124,23 +124,6 @@
       <div class="row" style="gap:var(--s3);align-items:center"><svg viewBox="0 0 160 160" style="width:130px;flex:none">${arcs}<text x="80" y="78" text-anchor="middle" style="font-size:var(--fs-lg);font-weight:700;fill:var(--ink)">${rate(t.posts, all)}</text><text x="80" y="96" text-anchor="middle">đã lên có link</text></svg>
       <div style="font-size:var(--fs-sm);line-height:var(--lh-body)">${parts.map(([n, c, lab]) => `<div><i style="display:inline-block;width:10px;height:10px;border-radius:calc(var(--r-xs) - var(--r-step));background:${c};margin-right:var(--s-6px)"></i>${lab} · <b>${number.format(n)}</b> <span class="mut">(${rate(n, all)})</span></div>`).join('')}</div></div></div>`;
   }
-  function hbars(title, sub, rows, label) {   // thanh ngang: gửi + phần đã lên
-    if (!rows.length) return '';
-    const max = Math.max(1, ...rows.map(x => x.attempts));
-    return `<div class="po-chart"><h4>${title}</h4><div class="sub">${sub}</div>${rows.map(x => `<div class="po-hbar" title="${esc(label(x))} · ${number.format(x.attempts)} lượt · ${number.format(x.posts)} đã lên có link (${rate(x.posts, x.attempts)})">
-      <span class="nm">${esc(label(x))}</span><span class="tr" style="width:${Math.max(4, 100 * x.attempts / max)}%"><span style="width:${pct(x.posts, x.attempts)}%;background:${C_LIVE}"></span><span style="flex:1;background:${C_OTHER}"></span></span>
-      <b>${rate(x.posts, x.attempts)}</b></div>`).join('')}${legend([[C_LIVE, 'Đã lên có link'], [C_OTHER, 'Trạng thái khác']])}</div>`;
-  }
-  function hours(r) {   // giờ gửi: cột = số lượt, chấm = tỷ lệ lên
-    if (!r.byHour.length) return '';
-    const by = new Map(r.byHour.map(h => [Number(h.hour), h])), max = Math.max(1, ...r.byHour.map(h => h.attempts));
-    const W = 420, H = 150, bw = W / 24; let g = '';
-    for (let h = 0; h < 24; h++) { const x = by.get(h); const n = x?.attempts || 0, hh = (H - 30) * n / max, p = x ? pct(x.posts, n) : 0;
-      g += `<rect x="${(h * bw + 2).toFixed(1)}" y="${(H - 20 - hh).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${hh.toFixed(1)}" rx="2" fill="${n ? C_WAIT : 'transparent'}" opacity=".35"><title>${h}h · ${number.format(n)} lượt gửi</title></rect>`;
-      if (n) g += `<circle cx="${(h * bw + bw / 2).toFixed(1)}" cy="${(H - 20 - (H - 30) * p / 100).toFixed(1)}" r="3.5" fill="${C_LIVE}"><title>${h}h · ${rate(x.posts, n)} đã lên có link</title></circle>`;
-      if (h % 3 === 0) g += `<text x="${(h * bw + bw / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle">${h}h</text>`; }
-    return `<div class="po-chart"><h4>Theo giờ gửi</h4><div class="sub">Cột = số lượt gửi · chấm xanh = % bài lên</div><svg viewBox="0 0 ${W} ${H}">${g}</svg></div>`;
-  }
   function commentChart(r) {   // bình luận đầu / up / trả lời: đã thử vs đã thấy trên FB, theo ngày
     const ct = r.commentTotals || {}; const kinds = [['first', 'Bình luận đầu', 'var(--acc)'], ['up', 'Up bài', 'var(--mua)'], ['reply', 'Trả lời khách', 'var(--ban)']];
     if (!kinds.some(([k]) => (ct[k]?.attempted || 0) > 0)) return '';
@@ -153,15 +136,7 @@
   }
   function renderCharts(r) {
     const box = el('po_reportCharts'); if (!box) return;
-    const topGroups = [...r.byGroup].sort((a, b) => b.attempts - a.attempts).slice(0, 8);
-    box.innerHTML = stackedDays(r) + donut(r.total) + hbars('Theo tài khoản', 'Độ dài thanh = số lượt gửi · phần xanh = đã lên', r.byAcc, a => a.accName) + hours(r) + commentChart(r)
-      + hbars('8 nhóm gửi nhiều nhất', 'Nhóm nào hay duyệt bài, nhóm nào hay chặn', topGroups, g => g.name || g.gid);
-  }
-
-  function reportBreakdown(rows, label) {
-    if (!rows.length) return '<p class="mut">Chưa có dữ liệu trong kỳ.</p>';
-    return `<table><thead><tr><th>Phân nhóm</th><th>Gửi</th><th>Đã lên</th><th>Tỷ lệ</th></tr></thead><tbody>
-      ${rows.map(r => `<tr><td>${esc(label(r))}</td><td>${r.attempts}</td><td>${r.posts}</td><td>${rate(r.posts,r.attempts)}</td></tr>`).join('')}</tbody></table>`;
+    box.innerHTML = stackedDays(r) + donut(r.total) + commentChart(r);
   }
 
   function showReportNotice(text) {
@@ -193,7 +168,7 @@
       showReportNotice('Đang tải báo cáo…');
     }
     try {
-      const query = new URLSearchParams({ days: period, offset, status: filter.value });
+      const query = new URLSearchParams({ compact: 1, days: period, offset, status: filter.value });
       const response = await api('/api/post/report?' + query, 'GET', null, true);
       if (request !== reportSeq) return;
       const data = response.dayKeys ? response : legacyReport(response, period, filter.value);
@@ -247,12 +222,13 @@
       const data = await api('/api/post/review' + query, 'GET', null, true);
       if (request !== reviewSeq) return;
       renderBulk(data.bulk, data.total);
-      const key = JSON.stringify(data);
+      if (document.activeElement?.closest('.po-review-row form')) return;
+      const key = JSON.stringify([data.total, data.rows]);
       if (key !== reviewKey) {
         const open = new Map([...review.querySelectorAll('details[open]')].map(d => [d.id, d.querySelector('input')?.value || '']));
         review.innerHTML = data.rows.map(row => {
           const [label, color] = POST_ST[row.status === 'cho_duyet' ? 'cho_duyet' : 'khong_ro'];
-          return `<details class="po-review-row" id="po-review-${row.id}"><summary><b>${esc(row.title || 'Bài đăng')}</b> · ${esc(row.groupName || row.gid)}
+          return `<details class="po-review-row" id="po-review-${row.id}"><summary><b>${esc(row.title || 'Bài đăng')}</b> · ${esc(row.groupName || row.gid || 'Chưa rõ nhóm')}
               · ${esc(row.accName)} · ${stamp(row.postedAt)} ${poTag(label,color)}</summary>
             <p class="po-review-caption">${esc(row.text)}</p>
             ${row.reason || row.reviewNote ? `<p class="po-report-meta">${esc(row.reviewNote || row.reason)}${row.reviewedAt ? ' · ' + stamp(row.reviewedAt) : ''}</p>` : ''}
@@ -302,12 +278,24 @@
     ButtonUI.busy(all, bulkRunning);
     all.textContent = bulkRunning ? 'Đang đối soát…' : `Đối soát hết ngay${total ? ' (' + total + ')' : ''}`;
     if (!b) { box.textContent = ''; return; }
-    const head = bulkRunning ? `Đang đối soát: ${b.done}/${b.total} nhóm` : `Đối soát xong ${b.done}/${b.total} nhóm lúc ${stamp(b.endedAt)}`;
-    box.textContent = `${b.viaRadar ? `Radar xác nhận ${b.viaRadar} lượt · ` : ''}${head} · tìm thấy ${b.found} lượt · chưa thấy ${b.missing}${b.skipped ? ` · ${b.skipped} nhóm bỏ qua vì tài khoản đang tạm nghỉ` : ''}${b.current?.length ? ' · ' + b.current.join(' · ') : ''}`;
+    const done = Math.min(b.done, b.total);
+    const percent = b.total ? Math.floor(100 * done / b.total) : 0;
+    const label = bulkRunning ? 'Đang đối soát' : 'Đã đối soát' + (b.endedAt ? ' lúc ' + stamp(b.endedAt) : '');
+    const notes = [
+      b.viaRadar && 'Radar xác nhận ' + b.viaRadar + ' lượt',
+      b.total && 'Tìm thấy ' + b.found + ' lượt',
+      b.total && 'Chưa thấy ' + b.missing,
+      b.skipped && 'Bỏ qua ' + b.skipped + ' nhóm do tài khoản tạm nghỉ hoặc đã gỡ',
+      bulkRunning && b.current?.join(' · ')
+    ].filter(Boolean);
+    box.innerHTML = (b.total ? `<div class="review-count"><b>${esc(label)}</b><span>${done}/${b.total} nhóm · ${percent}%</span></div>
+      <progress aria-label="Tiến độ đối soát" value="${done}" max="${b.total}"></progress>` : '') +
+      esc(notes.join(' · ') || 'Không có nhóm nào cần đối soát.');
   }
   el('po_reviewAll').addEventListener('click', ButtonUI.action(async () => {
     try {
       const r = await api('/api/post/review/all', 'POST', {}, true);
+      renderBulk(r.bulk, r.bulk?.posts);
       flash((r.bulk?.viaRadar ? `Radar xác nhận ${r.bulk.viaRadar} lượt. ` : '') + (r.bulk?.total ? `Đã xếp đối soát ${r.bulk.total} nhóm (${r.bulk.posts} lượt)` : 'Không còn nhóm nào cần mở Facebook đối soát'));
       refreshAt = 0; await poReview();
     } catch (err) { flash(err.message); }
@@ -334,8 +322,8 @@
     offset = 0;
     loadReportList();
   });
-  reviewShortcut.addEventListener('click', () => {
-    filter.value = 'review';
+  for (const button of shortcuts) button.addEventListener('click', () => {
+    filter.value = button.dataset.status;
     offset = 0;
     loadReportList();
     revealReportTarget(el('po_reportListTitle'));
@@ -375,7 +363,7 @@
     } finally { ButtonUI.busy(e.submitter, false); }
   });
   setInterval(() => {
-    if (tab !== 'post' || poSub !== 'rep' || document.activeElement?.closest('.po-review-row form')) return;
+    if (tab !== 'post' || poSub !== 'rep') return;
     if (Date.now() < refreshAt) return;
     refreshAt = Date.now() + (bulkRunning ? 4000 : 15000);
     poReview();

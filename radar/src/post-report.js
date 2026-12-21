@@ -80,17 +80,19 @@ function publicationReport(store, params, now = Date.now()) {
   return {
     ...range, dayKeys, filter, total: { ...total }, matched, more: offset + limit < matched, offset, limit,
     attempts: nameRows(store, s, detail).map(r => ({ ...r, confirmationSource: confirmationSource(r), link: publicationLink(r.link, r.gid) })),
-    byGroup: q(`SELECT gid, MAX(groupName) name, ${COUNTS} FROM ppost p WHERE ${postedInRange}
-      GROUP BY gid ORDER BY approved DESC, attempts DESC, gid LIMIT 60`),
-    byHour: q(`SELECT CAST(strftime('%H', p.postedAt / 1000, 'unixepoch', '+7 hours') AS INTEGER) hour, ${COUNTS}
-      FROM ppost p WHERE ${postedInRange} GROUP BY 1 ORDER BY 1`),
-    byAcc: nameRows(store, s, q(`SELECT acc, ${COUNTS} FROM ppost p WHERE ${postedInRange} GROUP BY acc ORDER BY attempts DESC`)),
-    byJob: nameRows(store, s, q(`SELECT p.jobId, MAX(COALESCE(NULLIF(p.title,''),j.title)) title, p.acc, ${COUNTS}
-      FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId WHERE ${postedInRange} GROUP BY p.jobId,p.acc ORDER BY attempts DESC LIMIT 60`)),
+    ...(params.get('compact') === '1' ? {} : {
+      byGroup: q(`SELECT gid, MAX(groupName) name, ${COUNTS} FROM ppost p WHERE ${postedInRange}
+        GROUP BY gid ORDER BY approved DESC, attempts DESC, gid LIMIT 60`),
+      byHour: q(`SELECT CAST(strftime('%H', p.postedAt / 1000, 'unixepoch', '+7 hours') AS INTEGER) hour, ${COUNTS}
+        FROM ppost p WHERE ${postedInRange} GROUP BY 1 ORDER BY 1`),
+      byAcc: nameRows(store, s, q(`SELECT acc, ${COUNTS} FROM ppost p WHERE ${postedInRange} GROUP BY acc ORDER BY attempts DESC`)),
+      byJob: nameRows(store, s, q(`SELECT p.jobId, MAX(COALESCE(NULLIF(p.title,''),j.title)) title, p.acc, ${COUNTS}
+        FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId WHERE ${postedInRange} GROUP BY p.jobId,p.acc ORDER BY attempts DESC LIMIT 60`)),
+      weakGroups: q(`SELECT gid, MAX(groupName) name, COUNT(*) attempts, COALESCE(SUM(${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}),0) unclear FROM ppost p WHERE ${postedInRange}
+        GROUP BY gid HAVING attempts >= 5 AND unclear * 10 > attempts * 3 ORDER BY unclear DESC LIMIT 10`),
+    }),
     uncertainWhy: nameRows(store, s, q(`SELECT p.acc, COALESCE(NULLIF(substr(p.reason, 1, 90), ''), 'Chưa có lý do') why, COUNT(*) n FROM ppost p
       WHERE ${postedInRange} AND (${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}) GROUP BY p.acc, why ORDER BY n DESC LIMIT 12`)),
-    weakGroups: q(`SELECT gid, MAX(groupName) name, COUNT(*) attempts, COALESCE(SUM(${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}),0) unclear FROM ppost p WHERE ${postedInRange}
-      GROUP BY gid HAVING attempts >= 5 AND unclear * 10 > attempts * 3 ORDER BY unclear DESC LIMIT 10`),
     commentTotals,
     byDay: q(`SELECT date(p.postedAt / 1000, 'unixepoch', '+7 hours') day, p.acc, ${COUNTS}
       FROM ppost p WHERE ${postedInRange} GROUP BY day, p.acc ORDER BY day`),
@@ -106,15 +108,29 @@ function itemStats(store, acc, now = Date.now()) {
   const x = store.x; acc = String(acc || '');
   if (!acc || acc === 'all') return { acc, rows: [] };
   const d0 = new Date(now); d0.setHours(0, 0, 0, 0);
-  const rows = x.prepare(`SELECT j.id jobId, j.title, j.active, COALESCE(j.kind,'') kind, COALESCE(j.status,'') status,
+  const hasTable = x.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?");
+  const sold = new Set(x.prepare("SELECT id FROM items WHERE status='Đã bán'").all().map(r => r.id));
+  if (hasTable.get('sales_order')) {
+    for (const row of x.prepare('SELECT itemId FROM sales_order WHERE cancelledAt=0').all()) sold.add(row.itemId);
+  }
+  const closedConsign = hasTable.get('kg_item')
+    ? new Set(x.prepare("SELECT job FROM kg_item WHERE state!='open'").all().map(r => r.job))
+    : new Set();
+  const available = row => {
+    if (row.kind === 'kygui') return !closedConsign.has(row.jobId);
+    const ids = row.kind === 'tong' ? store.jobItems(store.dejob(row)) : [row.itemId];
+    return !ids.some(id => id && (sold.has(id) || store.dirSold?.(id)));
+  };
+  const rows = x.prepare(`SELECT j.id jobId, j.title, j.itemId, j.members, j.active, COALESCE(j.kind,'') kind, COALESCE(j.status,'') status,
       MIN(p.postedAt) firstAt, MAX(p.postedAt) lastAt, COUNT(p.id) sends,
       COALESCE(SUM(${LIVE}),0) live, COALESCE(SUM(p.postedAt >= ?),0) today, COALESCE(SUM(p.postedAt >= ?),0) week,
       COALESCE(SUM(CASE WHEN ${LIVE} THEN p.buyers END),0) buyers, COALESCE(SUM(CASE WHEN ${LIVE} THEN p.cmts END),0) cmts
     FROM pjob j LEFT JOIN ppost p ON p.jobId = j.id AND p.acc = ?
-    WHERE (j.acc = ? AND j.active = 1) OR p.id IS NOT NULL
+    WHERE j.archivedAt=0 AND COALESCE(j.status,'')!='daban'
+      AND ((j.acc = ? AND j.active = 1) OR p.id IS NOT NULL)
     GROUP BY j.id`).all(d0.getTime(), now - 7 * DAY, acc, acc)
-    .filter(r => r.active || r.sends)
-    .map(r => ({ ...r, days: r.firstAt ? Math.floor((d0.getTime() - new Date(r.firstAt).setHours(0, 0, 0, 0)) / DAY) + 1 : 0 }))
+    .filter(available)
+    .map(({ itemId, members, ...r }) => ({ ...r, days: r.firstAt ? Math.floor((d0.getTime() - new Date(r.firstAt).setHours(0, 0, 0, 0)) / DAY) + 1 : 0 }))
     .sort((a, b) => (b.active - a.active) || (b.days - a.days) || (b.sends - a.sends));
   return { acc, accName: store.accName(acc, store.settings()), rows };
 }

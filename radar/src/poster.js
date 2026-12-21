@@ -35,6 +35,7 @@ const { execFile } = require('child_process');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
 const watermark = require('./watermark');
+const collageRenderer = require('./collage');
 const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
@@ -803,7 +804,7 @@ class PostStore {
         else row = x.prepare('UPDATE ppost SET ups = ups + 1, nextUpAt = ? WHERE id = ? AND ups < upsMax AND nextUpAt <= ?')
           .run(now + rnd(...this.settings().upGap) * H, p.id, now);
       }
-      if (action === 'reply') row = x.prepare('UPDATE pcmt SET replied = -1, replyText = ?, replyAt = 0 WHERE id = ? AND postId = ? AND handled = 0 AND replied = 0 AND verified = 1 AND dismissedAt = 0')
+      if (action === 'reply') row = x.prepare('UPDATE pcmt SET replied = -1, replyText = ?, replyAt = 0 WHERE id = ? AND postId = ? AND buyer = 1 AND handled = 0 AND replied = 0 AND verified = 1 AND dismissedAt = 0')
         .run(text, targetId, p.id);
       const event = row.changes ? x.prepare('INSERT INTO pact (acc, kind, t, postId, text, scheduledAt) VALUES (?, ?, ?, ?, ?, ?)')
         .run(p.acc, action, now, p.id, text, scheduledAt || 0) : null;
@@ -822,7 +823,7 @@ class PostStore {
       const event = x.prepare("UPDATE OR IGNORE pact SET facebookCommentId=?,confirmedAt=? WHERE rowid=? AND postId=? AND facebookCommentId='' RETURNING kind")
         .get(commentId, Date.now(), eventId, postId);
       if (event?.kind === 'first') x.prepare('UPDATE ppost SET firstDone = 1 WHERE id = ?').run(postId);
-      if (event?.kind === 'reply') x.prepare('UPDATE pcmt SET replied = 1 WHERE id = ? AND postId = ? AND replied = -1').run(targetId, postId);
+      if (event?.kind === 'reply') x.prepare('UPDATE pcmt SET replied = 1, handled = 1 WHERE id = ? AND postId = ? AND replied = -1').run(targetId, postId);
       x.exec('COMMIT');
       return !!event;
     } catch (e) {
@@ -836,19 +837,50 @@ class PostStore {
     ) WHERE id = ?`).run(postId, postId);
     this._ss = null;
   }
-  dismissCustomers(id, unverified = false) {
+  dismissCustomers(id, unverified = false, through = 0) {
     const x = this.x;
     x.exec('BEGIN IMMEDIATE');
     try {
+      const at = Date.now();
       const rows = x.prepare(`UPDATE pcmt SET dismissedAt = ?, replyAt = 0 WHERE buyer = 1 AND dismissedAt = 0
-        AND ((? = 1 AND verified = 0) OR id = ?) RETURNING postId`).all(Date.now(), Number(unverified), id);
+        AND ((? = 1 AND verified = 0) OR id = ? OR id <= ?) RETURNING id, postId`).all(at, Number(unverified), id, through);
       for (const postId of new Set(rows.map(row => row.postId))) this.updateCommentCounts(postId);
       x.exec('COMMIT');
+      if (rows.length) this.lastBuyerRemoval = { at, ids: rows.map(row => row.id), token: require('node:crypto').randomUUID() };
       return rows.length;
     } catch (e) {
       x.exec('ROLLBACK');
       throw e;
     }
+  }
+  restoreCustomers(token) {
+    const batch = this.lastBuyerRemoval;
+    if (!batch || batch.token !== token || Date.now() - batch.at > 30000) {
+      throw Object.assign(new Error('Đã hết thời gian hoàn tác. Tải lại danh sách.'), { http: 409 });
+    }
+    const x = this.x;
+    x.exec('BEGIN IMMEDIATE');
+    try {
+      // Khôi phục vào danh sách, không phát lại lịch trả lời cũ.
+      const rows = x.prepare(`UPDATE pcmt SET dismissedAt = 0 WHERE buyer = 1 AND dismissedAt = ?
+        AND id IN (SELECT value FROM json_each(?)) RETURNING postId`).all(batch.at, JSON.stringify(batch.ids));
+      for (const postId of new Set(rows.map(row => row.postId))) this.updateCommentCounts(postId);
+      x.exec('COMMIT');
+      this.lastBuyerRemoval = null;
+      return rows.length;
+    } catch (e) {
+      x.exec('ROLLBACK');
+      throw e;
+    }
+  }
+  manualReply(id, confirm) {
+    // Tranh quyền với reserveComment bằng cùng điều kiện ở thời điểm ghi.
+    // Nếu đã bấm gửi tự động, chỉ cho khách xem kết quả và tự xác nhận sau khi kiểm tra.
+    const result = this.x.prepare(`UPDATE pcmt SET handled=1, replyAt=0, replyText='',
+      replied=CASE WHEN ? THEN 1 ELSE replied END
+      WHERE id=? AND buyer=1 AND verified=1 AND dismissedAt=0
+        AND (replied=0 OR (? AND replied=-1))`).run(Number(confirm), id, Number(confirm));
+    if (!result.changes) throw Object.assign(new Error('Bình luận đã thay đổi. Kiểm tra lại trước khi trả lời.'), { http:409 });
   }
   observePublicationComments(p, list, s) {
     const x = this.x, visible = new Map(), ownTexts = new Set([p.firstText, ...x.prepare('SELECT text FROM pact WHERE postId = ?').all(p.id).map(r => r.text)].filter(Boolean).map(commentKey));
@@ -1060,7 +1092,8 @@ class PostStore {
     const { files: extras } = this.collageFiles([{ photos: extraPhotos }], root);
     const signature = () => this.collageSig([...files, ...extras], frames) + ':' + order.join(',');
     const sig = signature(), prior = previous?.collage;
-    const cached = !force && prior?.sig === sig && JP.eq(previous.members, members)
+    const cached = !force && prior?.revision === collageRenderer.REVISION
+      && prior.sig === sig && JP.eq(previous.members, members)
       && prior.files?.length === count && prior.files.every((f, i) => previous.images[i] === f)
       && previous.images.length >= count + extras.length
       && previous.images.every(f => watermark.validName(f) && fs.existsSync(path.join(MEDIA_DIR, String(previous.id), f)));
@@ -1076,11 +1109,11 @@ class PostStore {
         const token = require('node:crypto').randomUUID();
         stage = path.join(MEDIA_DIR, '.tong-' + token);
         const prefix = 'tong-' + token;
-        const shots = await require('./collage').makeCollage(files, { frames, order, outDir: stage, prefix });
+        const shots = await collageRenderer.makeCollage(files, { frames, order, outDir: stage, prefix, lossless:true });
         // Chỉ nhận đúng các tệp của lượt này, kể cả khi bộ ghép trả về thiếu hoặc lặp khung.
         if (shots.length !== count) throw new Error('Ghép ảnh chưa đủ số khung');
         for (let i = 0; i < count; i++) {
-          const name = `${prefix}-${i + 1}.jpg`;
+          const name = `${prefix}-${i + 1}.png`;
           if (shots[i]?.file !== name || !fs.statSync(path.join(stage, name), { throwIfNoEntry: false })?.size) {
             throw new Error('Ghép ảnh chưa đủ số khung');
           }
@@ -1090,7 +1123,7 @@ class PostStore {
         for (const [i, src] of extras.entries()) {
           const name = 'ct-' + token + '-' + i + path.extname(src);
           if (!watermark.validName(name)) throw Object.assign(new Error('Ảnh chi tiết không hợp lệ'), { http: 400 });
-          fs.copyFileSync(src, path.join(stage, name));
+          await fs.promises.copyFile(src, path.join(stage, name));
           images.push(name);
         }
       }
@@ -1116,7 +1149,7 @@ class PostStore {
             const pos = wm.images?.[prior?.files?.[i]];
             if (pos) positions[name] = pos;
           }
-          const collage = { frames, files: names, builtAt: Date.now(), sig };
+          const collage = { frames, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION };
           this.x.prepare('UPDATE pjob SET images = ?, wm = ?, collage = ? WHERE id = ?')
             .run(JSON.stringify(images), JSON.stringify({ ...wm, images: positions }), JSON.stringify(collage), id);
         }
@@ -1139,6 +1172,19 @@ class PostStore {
       this._savingTong.delete(key);
       if (stage) try { fs.rmSync(stage, { recursive: true, force: true }); } catch { }
     }
+  }
+  // Bài cũ lưu JPEG nhỏ. Ghép lại vào thư mục tạm chỉ khi đúng ảnh Drive
+  // mà chủ bài đã chọn, giữ nguyên bản lưu và mốc cập nhật của phiên đang chạy.
+  async upgradeCollage(job, tmp) {
+    const root = this.db.getSettings().driveRoot?.trim();
+    const {frames, files:stored, sig} = job.collage;
+    if (!root || !sig || !stored?.length) return null;
+    const {files,order} = this.collageFiles(job.members, root);
+    const signature = () => this.collageSig(files, frames) + ':' + order.join(',');
+    if (signature() !== sig) return null;
+    const output = await collageRenderer.makeCollage(files, {frames, order, outDir:tmp, lossless:true});
+    if (stored.length !== output.length || signature() !== sig) return null;
+    return new Map(stored.map((name,i) => [name,path.join(tmp,output[i].file)]));
   }
   /* nút "Bỏ món đã bán và ghép lại": chỉ chạy khi Long bấm */
   async rebuildTong(id, root) {
@@ -1829,8 +1875,10 @@ class AccountRunner {
         !names.includes(name) && watermark.resolve(s.watermark,j,name,i))) {
       throw Object.assign(Error('Thiếu ảnh gốc để chèn logo bắt buộc, đã dừng lượt'),{required:true});
     }
-    const mark=names.some((name,i)=>watermark.resolve(s.watermark,j,name,i));
-    if (!originals.length || (!mark && !(s.imgVary && this.ctx))) return {imgs:originals,tmp:''};
+    const frames=new Set(j.kind==='tong' ? j.collage?.files : []);
+    const marked=names.map((name,i)=>!!watermark.resolve(s.watermark,j,name,i));
+    const mark=marked.some(Boolean);
+    if (!originals.length || (!frames.size && !mark && !(s.imgVary && this.ctx))) return {imgs:originals,tmp:''};
     const warn=msg=>this.log('warn',msg);
     const required=mark && j.wm?.mode==='custom' && j.wm.required;
     let imgs=originals, tmp='';
@@ -1838,12 +1886,19 @@ class AccountRunner {
       const root=path.join(DATA_DIR,'post-tmp');
       await fs.promises.mkdir(root,{recursive:true});
       tmp=await fs.promises.mkdtemp(path.join(root,String(acc).replace(/[^\w-]/g,'_')+'-'));
-      if (s.imgVary && this.ctx) {
-        try { imgs=await varyImages(this.ctx,originals,tmp); }
+      if (frames.size && j.collage.revision !== collageRenderer.REVISION) {
+        const hd=await this.st.upgradeCollage(j,tmp).catch(()=>null);
+        if (hd) imgs=originals.map((file,i)=>hd.get(names[i])||file);
+        else warn('Không đối chiếu được ảnh Drive để ghép nét hơn, dùng khung đã lưu của bài #'+j.id);
+      }
+      // Không cắt viền, số món hoặc thêm nhiễu lên khung đã ghép.
+      const vary=names.map(name=>!frames.has(name));
+      if (s.imgVary && this.ctx && vary.some(Boolean)) {
+        try { imgs=await varyImages(this.ctx,imgs,tmp,{vary,marked}); }
         catch { warn('Không đổi nhẹ được ảnh, dùng ảnh gốc để xử lý tiếp.'); }
       }
       // Tên tệp sau khi cắt khác tên media. Tra ghi đè bằng tên gốc theo đúng thứ tự tải lên.
-      if (mark) imgs=await watermark.apply(imgs,j,s.watermark,tmp,{names,warn});
+      if (mark || frames.size) imgs=await watermark.apply(imgs,j,s.watermark,tmp,{names,warn,frames});
       return {imgs,tmp};
     } catch (e) {
       if (tmp) await fs.promises.rm(tmp,{recursive:true,force:true}).catch(()=>{});
@@ -2260,8 +2315,18 @@ class AccountRunner {
     const st = this.st;
     const before = await this.page.evaluate(inPageComments, p.link).catch(() => null);
     if (!before?.confirmed) return { attempted: false, confirmed: false };
-    const reply = target && before.comments.find(c => c.id === target.id);
+    if (target && !/^\d+$/.test(target.id)) return { attempted: false, confirmed: false };
+    const reply = target && before.comments.find(c => !c.reply && c.id === target.id && c.authorId === target.authorId && c.text === target.text);
     if (target && !reply) return { attempted: false, confirmed: false };
+    if (target && before.ownComments.some(c => c.parentId === target.id)) {
+      st.x.prepare(`UPDATE pcmt SET replied=1, handled=1, replyAt=0
+        WHERE id=? AND postId=? AND facebookId=? AND dismissedAt=0 AND replied=0`).run(target.rowId, p.id, target.id);
+      return { attempted: false, confirmed: true };
+    }
+    if (target && before.comments.some(c => c.parentId === target.id && C.strip(c.author) === C.strip(this.acc.name))) {
+      // Tên trùng chưa đủ để xác nhận chủ bài. Giữ lại cho người dùng xem, tránh phản hồi hai lần.
+      return { attempted: false, confirmed: false };
+    }
     const allowed = () => (!snapshot?.extra || JP.eq(snapshot.extra,st.job(p.jobId)?.extraPrices)) &&
       this.commentAllowed(p, action, target?.rowId) &&
       (action === 'up' ? st.canSendUp(st.job(p.jobId),snapshot) : st.priceOf(st.job(p.jobId)) === price);
@@ -2286,7 +2351,9 @@ class AccountRunner {
       // v4.3.10: FB thật – không đọc được người đăng bài trong hộp thoại nên bình luận của mình bị xếp vào "comments"; nhận lại theo tên acc
       const cfg = st.settings(), names = new Set([this.acc.name, ...(cfg.ownAuthors || []), ...(cfg.accs || []).map(a => a.name)].filter(Boolean).map(C.strip));
       const mine = [...after.ownComments, ...after.comments.filter(c => names.has(C.strip(c.author)))];
-      matches = mine.filter(c => c.id && !existing.has(c.id) && commentKey(c.text) === commentKey(text) &&
+      const matchesText = c => commentKey(c.text) === commentKey(text) ||
+        (target && commentKey(c.text) === commentKey(target.author + ' ' + text));
+      matches = mine.filter(c => c.id && !existing.has(c.id) && matchesText(c) &&
         (target ? c.parentId === target.id : !c.reply));
     }
     const confirmed = matches.length === 1 && st.confirmPublicationComment(p.id, eventId, matches[0].id, target?.rowId);
@@ -2356,10 +2423,13 @@ class AccountRunner {
     const firsts = s.firstOn && inWin && budget > 0 ? st.dueFirst(acc, now, firstOnly ? 1 : 3) : [];
     const check = firstOnly ? [] : x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.nextCheckAt <= ? AND p.postedAt > ? ORDER BY p.nextCheckAt LIMIT ?`).all(acc, now, now - 4 * DAY, rint(2, 4));
     // 3) trả lời tới hạn
-    const replies = !firstOnly && s.replyOn && inWin && budget > 0 ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
-      WHERE p.acc = ? AND p.status = 'ok' AND p.link != '' AND j.active = 1 AND j.status != 'daban' AND j.itemId != ''
+    const replies = s.replyOn && inWin && budget > 0 && (!firstOnly || budget === 1) ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
+      WHERE p.acc = ? AND p.status = 'ok' AND p.link != '' AND j.active = 1 AND j.status != 'daban'
+        AND (j.itemId != '' OR j.kind IN ('tong','kygui')) AND p.itemId=j.itemId
         AND p.postedAt > ? AND EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer = 1 AND c.verified = 1 AND c.dismissedAt = 0 AND c.handled = 0
-          AND c.replied = 0 AND c.replyAt > 0 AND c.replyAt <= ?) LIMIT 3`).all(acc, now - 4 * DAY, now) : [];
+          AND c.replied = 0 AND c.facebookId != '' AND c.replyAt > 0 AND c.replyAt <= ?)
+        ORDER BY p.lastCheckAt, p.id LIMIT 3`).all(acc, now - 4 * DAY, now) : [];
+    if (firstOnly && replies.length) return; // Để lượt cuối cho khách trong vòng kiểm tra định kỳ.
     // 4) up tới hạn (chỉ bài chưa ai bình luận)
     const allowUp = !firstOnly && inWin && budget > 0 && st.upAllowedNow(acc, s, now);
     const ups = allowUp ? st.selectUps(acc, s, now, 2) : [];
@@ -2373,7 +2443,8 @@ class AccountRunner {
     }
     if (!check.length && !replies.length && !ups.length && !firsts.length) return;
     await this.launch(); const page = this.page;
-    for (const p of firsts) {
+    // Giữ lượt cuối trong hạn mức hiện có cho khách đang đợi.
+    for (const p of firsts.slice(0, Math.max(0, budget - replies.length))) {
       if (this.eng.updating || this.stopFlag || st.commentBudget(acc, st.settings()) <= 0) break;
       const j = st.job(p.jobId);
       const defer = () => x.prepare('UPDATE ppost SET firstAt = ? WHERE id = ? AND firstDone = 0').run(Date.now() + 5 * 60e3, p.id);
@@ -2390,7 +2461,7 @@ class AccountRunner {
       await sleep(rnd(5, 12) * 1000);
     }
     const posts = new Map();
-    for (const p of [...check, ...replies, ...ups]) posts.set(p.id, p);
+    for (const p of [...replies, ...check, ...ups]) posts.set(p.id, p);
     for (const p of posts.values()) {
       if (this.eng.updating || this.stopFlag) break;
       this.phase = 'Xem bài: ' + (p.groupName || p.gid);
@@ -2423,13 +2494,18 @@ class AccountRunner {
       if (!inWin || st.stockIssue(j)) continue;
       const price = st.priceOf(j);
       // trả lời khách tới hạn trên bài này
-      for (const r of x.prepare(`SELECT id FROM pcmt WHERE postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0
+      for (const r of x.prepare(`SELECT id, facebookId FROM pcmt WHERE postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0
         AND handled = 0 AND replied = 0 AND replyAt > 0 AND replyAt <= ?`).all(p.id, Date.now())) {
         if (this.eng.updating || !s.replyOn || st.commentBudget(acc, st.settings()) <= 0) break;
         const target = visible.get(r.id);
-        if (!target) continue;
+        if (!target || !target.id || target.id !== r.facebookId) continue;
         const txt = st.commentText(pp, 'reply', s, price);
-        if (txt) await this.sendPublicationComment(pp, 'reply', txt, price, { ...target, rowId: r.id });
+        if (!txt) continue;
+        const result = await this.sendPublicationComment(pp, 'reply', txt, price, { ...target, rowId: r.id });
+        if (!result.confirmed) {
+          this.log('info', result.attempted ? 'Trả lời khách chưa xác nhận. Kiểm tra trong Khách hỏi.' :
+            'Chưa gửi được dưới đúng bình luận. Mở Khách hỏi để trả lời thủ công.');
+        }
       }
       // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
       if (this.eng.updating) break;
@@ -2540,15 +2616,16 @@ function gapPlan(s, done, cap) {
 }
 /* v3.6: đổi nhẹ ảnh cho từng nhóm bằng canvas của chính Chrome đang mở (không cần cài thêm gì):
    cắt mép 0,5–2,5% mỗi cạnh, sáng / tương phản / bão hoà lệch ≤ 4%, nhiễu nhỏ, lưu lại JPEG 88–94% → mất hết thông tin máy chụp. KHÔNG lật gương. */
-async function varyImages(ctx, files, dir) {
+async function varyImages(ctx, files, dir, {vary,marked}={}) {
   fs.mkdirSync(dir, { recursive: true });
   const pg = await ctx.newPage(); const out = [];
   try {
     await pg.setContent('<!doctype html><html><body></body></html>');
     for (let i = 0; i < files.length; i++) {
+      if (vary && !vary[i]) { out.push(files[i]); continue; }
       const f = files[i], ext = path.extname(f).toLowerCase(), mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
       const p = { cl: rnd(0.005, 0.025), cr: rnd(0.005, 0.025), ct: rnd(0.005, 0.025), cb: rnd(0.005, 0.025), br: rnd(-0.04, 0.04), co: rnd(-0.04, 0.04), sa: rnd(-0.04, 0.04), noise: rnd(1.5, 4), q: rnd(0.88, 0.94), seed: rint(1, 1e9) };
-      const data = await pg.evaluate(async ({ src, p }) => {
+      const data = await pg.evaluate(async ({ src, p, lossless }) => {
         const im = new Image(); im.src = src; await im.decode();
         const W = im.naturalWidth, Hh = im.naturalHeight, sx = Math.round(W * p.cl), sy = Math.round(Hh * p.ct);
         const sw = Math.max(1, W - sx - Math.round(W * p.cr)), sh = Math.max(1, Hh - sy - Math.round(Hh * p.cb));
@@ -2556,9 +2633,13 @@ async function varyImages(ctx, files, dir) {
         g.filter = `brightness(${1 + p.br}) contrast(${1 + p.co}) saturate(${1 + p.sa})`; g.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh); g.filter = 'none';
         const id = g.getImageData(0, 0, sw, sh), d = id.data; let x = p.seed >>> 0;
         for (let k = 0; k < d.length; k += 4) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; const n = ((x >>> 0) % 1000 / 1000 - 0.5) * 2 * p.noise; d[k] += n; d[k + 1] += n; d[k + 2] += n; }
-        g.putImageData(id, 0, 0); return c.toDataURL('image/jpeg', p.q);
-      }, { src: `data:${mime};base64,${fs.readFileSync(f).toString('base64')}`, p });
-      const fn = path.join(dir, `${i + 1}-${Date.now().toString(36)}.jpg`); fs.writeFileSync(fn, Buffer.from(data.split(',')[1], 'base64')); out.push(fn);
+        g.putImageData(id, 0, 0);
+        return lossless ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', p.q);
+      }, { src: `data:${mime};base64,${await fs.promises.readFile(f,'base64')}`, p, lossless:marked?.[i] });
+      const extension = data.startsWith('data:image/png;') ? 'png' : 'jpg';
+      const fn = path.join(dir, `${i + 1}-${Date.now().toString(36)}.${extension}`);
+      await fs.promises.writeFile(fn, Buffer.from(data.split(',')[1], 'base64'));
+      out.push(fn);
     }
   } finally { await pg.close().catch(() => { }); }
   return out;
@@ -2793,20 +2874,42 @@ async function findPostLink(page, gid, text, { reload = true, exclude = [] } = {
 async function commentOnPost(page, text, target = null, beforeSend = () => true, reserve = () => true, publication = '') {
   await checkWarn(page);
   if (!beforeSend()) return null;
-  let box = null;
+  let box = null, sameComment;
   const EDIT = 'div[role="textbox"][contenteditable="true"]';
   if (target) {
+    if (/[\r\n]/.test(text)) return false;
     const selector = target.target === undefined ? '[role="article"]:not(:has([role="article"]))' : `[role="article"][data-lcr-comment="${target.target}"]`;
-    const arts = page.locator(selector)
-      .filter({ has: page.getByText(target.author, { exact: true }) })
-      .filter({ has: page.getByText(target.text, { exact: true }) });
-    if (await arts.count() !== 1) return false;
-    const art = arts;
+    // Khi đã đọc được mã, dùng đúng link bình luận. Tên và nội dung có thể nằm ở nhiều span.
+    const art = target.id && target.target !== undefined
+      ? page.locator(selector)
+      : page.locator(selector).filter({ has: page.getByText(target.author, { exact: true }) })
+          .filter({ has: page.getByText(target.text, { exact: true }) });
+    if (await art.count() !== 1) return false;
+    if (target.id) {
+      sameComment = () => art.evaluate((el, id) => [...el.querySelectorAll('a[href]')].some(a => {
+        if (a.closest('[role="article"]') !== el) return false;
+        const params = new URL(a.href).searchParams;
+        return params.get('comment_id') === id && !params.has('reply_comment_id');
+      }), target.id, {timeout:1500});
+      if (!await sameComment()) return false;
+    }
     const own = art.locator(`:scope :not(${selector} [role="article"] *)`);
-    const rep = art.getByRole('button', { name: /^(Phản hồi|Trả lời|Reply)$/i }).and(own).first();
-    if (!(await rep.isVisible().catch(() => false))) return false;
+    const rep = art.getByRole('button', { name: /^(Phản hồi|Trả lời|Reply)$/i }).and(own).filter({ visible:true });
+    if (await rep.count() !== 1) return false;
     await rep.click(); await page.waitForTimeout(rnd(900, 1800));
     box = art.locator(EDIT).and(own).filter({ visible: true });
+    // Có bố cục đặt ô ở cạnh bình luận. Chỉ theo liên kết aria-controls của đúng nút vừa bấm.
+    if (!await box.count()) {
+      const control = await rep.getAttribute('aria-controls', {timeout:1000});
+      if (!/^[\w:-]+$/.test(control || '')) return false;
+      const linked = `[id="${control}"]`;
+      box = page.locator(`${EDIT}${linked}, ${linked} ${EDIT}`).filter({ visible:true });
+      if (await box.count() !== 1 || !await box.evaluate((el, selector) => {
+        const owner = document.querySelector(selector), scope = '[role="dialog"], main, [role="main"]';
+        return owner && !el.hasAttribute('data-lcr-comment-box') &&
+          el.closest(scope) === owner.closest(scope) && /^(trả lời|phản hồi|reply)/i.test(el.getAttribute('aria-label') || '');
+      }, selector)) return false;
+    }
   } else if (publication) {
     if (!(await page.evaluate(inPageComments, publication)).confirmed) return false;
     box = page.locator(`${EDIT}[data-lcr-comment-box]`).filter({ visible: true });
@@ -2822,17 +2925,23 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
   }
   if (await box.count() !== 1) return false;
   await box.scrollIntoViewIfNeeded();
-  if ((await box.innerText()).trim()) return false;
-  await box.click();
+  const normalize = value => C.lower(value).replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+  const prefix = normalize(await box.innerText());
+  // Facebook có thể chèn sẵn thẻ tên khách. Giữ nguyên thẻ, tuyệt đối không ghi đè một bản nháp.
+  if (prefix && (!target || prefix !== normalize(target.author) ||
+      !await box.locator('[contenteditable="false"],a[href]').count())) return false;
+  if (prefix) {
+    await box.focus();
+    await box.press('End');
+  } else await box.click();
   await page.waitForTimeout(rnd(500, 1200));
-  await humanType(page, text);
+  if (target && !await box.evaluate(el => el === document.activeElement || el.contains(document.activeElement))) return false;
+  await humanType(page, prefix ? ' ' + text : text);
   await page.waitForTimeout(rnd(600, 1500));
-  if (C.lower(await box.innerText()).replace(/\s+/g, ' ') !== C.lower(text).replace(/\s+/g, ' ')) {
-    await box.fill('').catch(() => { });
-    return false;
-  }
+  if (normalize(await box.innerText()) !== normalize(prefix + ' ' + text)) return false;
+  if (sameComment && !await sameComment()) return false;
   if (!beforeSend() || !reserve()) {
-    await box.fill('').catch(() => { });
+    if (!prefix) await box.fill('').catch(() => { });
     return null;
   }
   await box.press('Enter', { timeout: 10000 });
@@ -3315,6 +3424,29 @@ class PostEngine {
     const st = this.store, s = st.settings(), x = st.x, to = from + days * DAY, now = Date.now();
     const jobs = st.jobs(), jobById = new Map(jobs.map(j => [j.id, j])), nG = new Map();
     const groupsN = j => { if (!nG.has(j.id)) nG.set(j.id, st.groupsOf(j, s).length); return nG.get(j.id); };
+    // Một phiên có thể gửi một bài tới nhiều nhóm, hoặc một món vừa có bài lẻ vừa nằm trong bài tổng.
+    const summarize = tasks => {
+      const kinds = new Set(), items = new Set(), seen = new Set();
+      for (const task of tasks) {
+        const id = Number(task.jobId);
+        if (id && seen.has(id)) continue;
+        seen.add(id);
+        if (id && !jobById.has(id)) {
+          const archived = st.statement('calendarJob', 'SELECT id, title, itemId, kind, members FROM pjob WHERE id = ?').get(id);
+          jobById.set(id, archived ? st.dejob(archived) : null);
+        }
+        const job = jobById.get(id) || task;
+        const kind = job.kind === 'tong' || job.kind === 'kygui' ? job.kind : 'le';
+        kinds.add(kind);
+        const ids = st.jobItems(job).filter(Boolean);
+        if (ids.length) {
+          for (const item of ids) items.add((kind === 'kygui' ? 'kg:' : 'kho:') + item);
+        } else {
+          items.add('job:' + (id || task.title || ''));
+        }
+      }
+      return { itemCount: items.size, postKinds: [...kinds] };
+    };
     const runs = x.prepare(`SELECT * FROM prun WHERE (COALESCE(startedAt, createdAt) >= ? AND COALESCE(startedAt, createdAt) < ?)
       OR (kind = 'lich' AND slot >= ? AND slot < ?)`).all(from - DAY, to + DAY, dayKey(from) + ' ', dayKey(to) + ' ');
     const bySlot = new Map(runs.filter(r => r.kind === 'lich').map(r => [r.jobId + '|' + r.slot, r]));
@@ -3333,7 +3465,7 @@ class PostEngine {
           if (!r && (!j.active || j.status === 'daban' || at.getTime() < (j.createdAt || 0) - 5 * 60e3)) continue;
           const lo = !r && at.getTime() + s.lateMin * 60e3 < now;   // đã qua giờ mà không có lượt nào (máy tắt / app không chạy)
           const n = r && r.total ? r.total : groupsN(j), start = r && r.startedAt ? r.startedAt : at.getTime();
-          ev.push({ type: 'lich', key: 'l' + j.id + '|' + slot, jobId: j.id, title: j.title, acc: r ? r.acc : (st.accFor(j, s) || j.acc), mainAcc: j.acc, slot, time: t,
+          ev.push({ type: 'lich', ...summarize([{ jobId: j.id }]), key: 'l' + j.id + '|' + slot, jobId: j.id, title: j.title, acc: r ? r.acc : (st.accFor(j, s) || j.acc), mainAcc: j.acc, slot, time: t,
             start, plannedAt: at.getTime(), end: r && r.endedAt ? r.endedAt : start + estMin(n, s) * 60e3, n, lists: j.groupMode === 'auto' ? ['App tự chọn'] : LS.filter(l => j.lists.includes(l.id)).map(l => l.name),
             run: runInfo(r) || (lo ? { status: 'lo', total: 0, ok: 0, pending: 0, fail: 0, msg: 'Không có lượt nào lúc này (máy tắt / app không mở / tự chạy đang tắt)' } : null), active: !!j.active, sold: j.status === 'daban' });
         }
@@ -3344,16 +3476,18 @@ class PostEngine {
       let tasks = []; try { tasks = JSON.parse(p.tasks || '[]'); } catch { }
       const r = p.runId ? runs.find(z => z.id === p.runId) || x.prepare('SELECT * FROM prun WHERE id = ?').get(p.runId) : null; if (r) used.add(r.id);
       const start = r && r.startedAt ? r.startedAt : p.at;
-      const titles = [...new Set(tasks.map(t => (jobById.get(t.jobId) || t).title))];
-      ev.push({ type: 'phien', key: 'p' + p.id, planId: p.id, acc: p.acc, title: titles.length === 1 ? titles[0] : titles.length ? `${titles.length} món` : 'Phiên tự xếp', titles,
+      const summary = summarize(tasks);
+      const titles = [...new Set(tasks.map(t => (jobById.get(Number(t.jobId)) || t).title).filter(Boolean))];
+      ev.push({ type: 'phien', ...summary, key: 'p' + p.id, planId: p.id, acc: p.acc, title: titles.length === 1 ? titles[0] : summary.itemCount ? `${summary.itemCount} món` : 'Phiên tự xếp', titles,
         start, plannedAt: p.at, end: r && r.endedAt ? r.endedAt : start + estMin(p.size || tasks.length || 1, s) * 60e3, n: p.size, done: p.done, status: p.userDel ? 'xoa' : p.status, msg: p.msg,
-        locked: !!p.locked, tasks: tasks.map(t => ({ ...t, title: (jobById.get(t.jobId) || t).title })), run: runInfo(r) });
+        locked: !!p.locked, tasks: tasks.map(t => ({ ...t, title: (jobById.get(Number(t.jobId)) || t).title })), run: runInfo(r) });
     }
     // 3) đăng ngay / chạy thử / lượt giờ em chọn đã đổi giờ sau đó
     for (const r of runs) {
       if (r.hiddenAt || used.has(r.id) || r.kind === 'tu') continue; const start = r.startedAt || r.createdAt; if (start < from || start >= to) continue;
+      const summary = summarize([r]);
       const j = jobById.get(r.jobId);
-      ev.push({ type: r.kind === 'lich' ? 'lich' : r.kind, key: 'r' + r.id, jobId: r.jobId, title: j ? j.title : '(món đã xoá)', acc: r.acc, start, plannedAt: start,
+      ev.push({ ...summary, type: r.kind === 'lich' ? 'lich' : r.kind, key: 'r' + r.id, jobId: r.jobId, title: j ? j.title : '(món đã xoá)', acc: r.acc, start, plannedAt: start,
         end: r.endedAt || (r.status === 'dang' ? Math.max(now, start + estMin(r.total || 1, s) * 60e3) : start + estMin(Math.max(1, r.total), s) * 60e3), n: r.total, run: runInfo(r), slot: r.slot, old: r.kind === 'lich' });
     }
     // đang chạy: món / nhóm / tiến độ từng acc
@@ -3472,6 +3606,7 @@ class PostEngine {
   }
   /* v4.3: nút "Đối soát hết ngay" – mỗi acc đi lần lượt các nhóm có lượt chưa rõ (14 ngày), mỗi nhóm 1 lần */
   reviewAll() {
+    if (this.bulk?.left.size) return this.bulkStatus();
     const st = this.store, s = st.settings();
     const viaRadar = (() => { try { return st.matchRadar(); } catch { return 0; } })();
     const groups = st.reviewGroups(14);

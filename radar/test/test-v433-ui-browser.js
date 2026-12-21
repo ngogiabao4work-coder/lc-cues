@@ -226,19 +226,21 @@ test('Dừng quét cần xác nhận, hai nơi bấm chỉ gửi một lệnh, x
 test('Thẻ khách vẽ lại khi đang xoá vẫn chặn bấm lặp, có thể thử lại sau lỗi', async t => {
   const page = await pageFor(t);
   await page.route('**/*', r => new URL(r.request().url()).origin === base && r.request().method() === 'GET' ? r.continue() : r.abort());
-  await page.goto(base + '/#post');
-  await page.locator('#pc_tabs button').first().waitFor();
+  await page.goto(base + '/#post/cust');
+  await page.waitForFunction(() => !!PO?.customers);
   const actual = await page.evaluate(async () => {
-    const host = document.createElement('div'), row = { id: 9, seenAt: Date.now(), author: '🔥 An', text: '✅ Còn không?', groupName: '📦 Nhóm' };
-    document.body.append(host);
+    const host = document.querySelector('#po_cust');
+    const row = { id: 9, verified: 1, replied: 0, seenAt: Date.now(), author: '🔥 An', text: '✅ Còn không?', groupName: '📦 Nhóm' };
+    const originalRows = PO.customers;
     const draw = () => {
-      host.innerHTML = poCustTable([row]);
+      PO.customers = [{...row, seenAt: row.seenAt + calls}];
+      poCust();
       return host.querySelector('button[data-task="poCustDismiss:9"]');
     };
     let resolve, calls = 0, confirms = 0;
     const original = window.confirm, originalApi = window.api;
     try {
-      window.confirm = () => ++confirms > 1;
+      window.confirm = () => { confirms++; return false; };
       window.api = (url, ...args) => {
         if (url !== '/api/post/cmt/dismiss') return originalApi(url, ...args);
         calls++;
@@ -246,7 +248,7 @@ test('Thẻ khách vẽ lại khi đang xoá vẫn chặn bấm lặp, có thể
       };
       const first = draw();
       first.click();
-      const cancelled = calls === 0;
+      const immediate = calls === 1;
       first.click();
       const next = draw();
       await new Promise(requestAnimationFrame);
@@ -254,11 +256,15 @@ test('Thẻ khách vẽ lại khi đang xoá vẫn chặn bấm lặp, có thể
       const busy = next.getAttribute('aria-busy');
       resolve();
       await new Promise(requestAnimationFrame);
-      return { cancelled, calls, confirms, busy, ready: !next.hasAttribute('aria-busy'),
+      const ready = !next.hasAttribute('aria-busy');
+      next.click();
+      resolve();
+      await new Promise(requestAnimationFrame);
+      return { immediate, calls, confirms, busy, ready, redrawn: next !== first,
         texts: [row.author, row.text, row.groupName].every(x => host.textContent.includes(x)) };
-    } finally { window.confirm = original; window.api = originalApi; host.remove(); }
+    } finally { window.confirm = original; window.api = originalApi; PO.customers = originalRows; poCust(); }
   });
-  assert.deepEqual(actual, { cancelled: true, calls: 1, confirms: 2, busy: 'true', ready: true, texts: true });
+  assert.deepEqual(actual, { immediate: true, calls: 2, confirms: 0, busy: 'true', ready: true, redrawn: true, texts: true });
 });
 
 test('Nút lưu mục tiêu chỉ áp dụng cho tài khoản đã chọn, giữ nháp riêng khi chuyển tài khoản', async t => {
@@ -413,10 +419,17 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
   await page.evaluate(() => { location.hash = 'post/missing'; });
   await expectPage(page, 'post/cal');
   await page.evaluate(() => { location.hash = 'raw'; });
-  for (const hash of ['sales','sales/inbox','sales/leads']) {
+  for (const hash of ['sales','sales/inbox','sales/leads','cmt']) {
     await page.goto(base + '/#' + hash);
     await expectPage(page, 'radar');
   }
+  await page.goto(base + '/#stock');
+  await expectPage(page, 'ctl');
+  await page.locator('#driveControls').waitFor();
+  await page.goto(base + '/#post/kg');
+  await expectPage(page, 'post/wait/kg');
+  await page.goto(base + '/#post/insights');
+  await expectPage(page, 'post/cal');
   await page.goto(base + '/#raw');
   await expectPage(page, 'raw');
   assert.equal(await page.locator('#navMoreBtn').getAttribute('aria-expanded'), 'true');
@@ -424,10 +437,10 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
   await expectPage(page, 'radar');
 });
 
-test('Alt+1…8 theo menu, đúng gợi ý phím và không đổi trang khi có hộp thoại', async t => {
+test('Alt+1…7 theo menu, đúng gợi ý phím và không đổi trang khi có hộp thoại', async t => {
   const page = await navigationPage(t);
   await page.goto(base + '/#radar');
-  const expected = ['radar','cmt','post/cal','web','mkt','grp','ctl','set'];
+  const expected = ['radar','post/cal','web','mkt','grp','ctl','set'];
   for (const [i, path] of expected.entries()) {
     const key = 'Alt+' + (i + 1);
     const b = page.locator('#nav > button[data-t="' + path.split('/')[0] + '"]');
@@ -436,7 +449,7 @@ test('Alt+1…8 theo menu, đúng gợi ý phím và không đổi trang khi có
     await page.keyboard.press(key);
     await expectPage(page, path);
   }
-  for (const key of ['Alt+9', 'Control+Alt+2', 'Alt+Shift+2']) await page.keyboard.press(key);
+  for (const key of ['Alt+8', 'Alt+9', 'Control+Alt+2', 'Alt+Shift+2']) await page.keyboard.press(key);
   await expectPage(page, 'set');
   await page.evaluate(() => document.getElementById('sale_record').showModal());
   await page.keyboard.press('Alt+2');
@@ -462,8 +475,9 @@ test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã 
   }
   for (const width of [320,390,700,701,900,1366]) {
     await page.setViewportSize({width,height:844});
-    await page.keyboard.press('Alt+8');
-    await page.keyboard.press('Alt+3');
+    await page.keyboard.press('Alt+7');
+    await expectPage(page, 'set');
+    await page.keyboard.press('Alt+2');
     await expectPage(page, 'post/lists');
     const metrics = await page.evaluate(() => {
       const box = document.querySelector('aside');
@@ -506,20 +520,18 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
     assert.equal(layout.fits,true);
     assert.deepEqual(layout.first.slice(0,2), ['cal','cust']);
     if (width === 1366) {
-      assert.equal(layout.first.length,7);
+      assert.deepEqual(layout.first,['cal','cust','wait','jobs','tong','prices']);
       assert.match(layout.status,/3 đang chạy/);
     }
     assert.equal(await advanced.locator('button:visible').count(),0);
     await more.press('Enter');
-    assert.equal(await advanced.locator('button:visible').count(),4);
-    assert.equal(await page.evaluate(()=>document.activeElement.id),'po_tab_insights');
+    assert.deepEqual(await advanced.locator('button:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.p)),['rep','lists','cfg']);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'po_tab_rep');
     await page.keyboard.press('Escape');
     assert.equal(await more.getAttribute('aria-expanded'),'false');
     assert.equal(await more.evaluate(el=>document.activeElement===el),true);
   }
-  await more.click();
-  await advanced.getByRole('tab',{name:'Hiệu quả bán hàng'}).click();
-  await expectPage(page,'post/insights');
+  assert.equal(await page.locator('#po_tab_insights, #po_tab_kg').count(), 0);
   await more.click();
   await advanced.getByRole('tab',{name:'Báo cáo vận hành'}).click();
   await page.reload();
@@ -529,27 +541,30 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
   await expectPage(page,'post/cal');
 });
 
-test('Lối tắt Kho hàng và Tạo bài giữ bộ lọc kho và bài đang soạn', async t => {
+test('Tạo bài giữ bản nháp và bộ lọc Chờ lên bài khi đi qua Điều khiển', async t => {
   const page = await navigationPage(t, {viewport:{width:390,height:844}});
   await page.route(base + '/api/post/groups', r => r.continue());
   await page.route(base + '/api/post/preview', r => r.continue());
   await page.route(base + '/api/post/fb-preview', r => r.continue());
   await page.goto(base + '/#post/cal');
-  const stock = page.locator('.po-shortcuts a[href="#stock"]');
+  assert.equal(await page.locator('.po-shortcuts a[href="#stock"]').count(), 0);
+  const waiting = page.locator('#po_tab_wait');
   const create = page.locator('#po_quickCreate');
-  await stock.click();
-  await expectPage(page,'stock');
-  await page.locator('#stockFind').fill('Món thử');
-  await page.locator('#stockGroup').selectOption('own');
-  await page.keyboard.press('Alt+3');
-  await expectPage(page,'post/cal');
+  await waiting.click();
+  await expectPage(page,'post/wait');
+  await page.locator('#pw_find').fill('Món thử');
+  await page.keyboard.press('Alt+6');
+  await expectPage(page,'ctl');
+  await page.keyboard.press('Alt+2');
+  await expectPage(page,'post/wait');
+  assert.equal(await page.locator('#pw_find').inputValue(),'Món thử');
   await create.click();
   await page.locator('#pe_title').fill('Nháp thử');
   await page.locator('#po_tab_cust').click();
   await expectPage(page,'post/cust');
-  await stock.click();
-  assert.equal(await page.locator('#stockFind').inputValue(),'Món thử');
-  assert.equal(await page.locator('#stockGroup').inputValue(),'own');
+  await waiting.click();
+  await expectPage(page,'post/wait');
+  assert.equal(await page.locator('#pw_find').inputValue(),'Món thử');
   await page.goBack();
   await expectPage(page,'post/cust');
   assert.match(await create.innerText(),/Soạn tiếp/);
@@ -709,7 +724,37 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
   });
 }
 
-test('màu lịch bám theo loại món ở cả hai giao diện, phiên tự xếp có viền riêng',async t=>{
+test('hai lượt ngắn sát nhau bấm riêng được, thống kê bỏ món đã bán', async t => {
+  const page = await pageFor(t);
+  await page.route('**/api/post/calendar?*', async route => {
+    const response = await route.fetch(), data = await response.json();
+    if (!data.same) {
+      data.events = [0, 15].map(minute => {
+        const start = new Date(data.from).setHours(9, minute, 0, 0);
+        return { key:'short' + minute, type:'ngay', title:'Món thử', acc:'ba', start,
+          end:start + 5 * 60000, itemCount:1, n:1, postKinds:['le'] };
+      });
+      Object.assign(data, require('../src/calendar-days').calendarDays(data, ''));
+    }
+    await route.fulfill({ response, json:data });
+  });
+  await page.route('**/api/post/itemstats?*', route => route.fulfill({ json:{ rows:[
+    { jobId:1, title:'Cơ còn', active:1, sends:2, live:1 },
+    { jobId:2, title:'Cơ bán', active:0, status:'daban', sends:3, live:2 }
+  ] } }));
+  await page.goto(base + '/#post/cal');
+  await page.locator('#pc_tabs [data-a="ba"]').click();
+  const events = page.locator('#pc_grid .pc-ev');
+  const a = await events.nth(0).boundingBox(), b = await events.nth(1).boundingBox();
+  assert.ok(a.x + a.width <= b.x);
+  assert.match(await events.first().getAttribute('title'), /09:00–09:05/);
+  await page.locator('#pc_root .pc-box summary').click();
+  await page.locator('#pc_items tr[data-j]').first().waitFor();
+  assert.equal(await page.locator('#pc_items tr[data-j]').count(), 1);
+  assert.equal(await page.locator('#pc_items .t').textContent(), 'Cơ còn');
+});
+
+test('màu lịch theo ba loại bài, phiên hỗn hợp có đủ màu và số món ở cả hai giao diện',async t=>{
   const page=await pageFor(t,{viewport:{width:1450,height:930}});
   const titles=['Ngọn Revo','Chuôi Peri','Cơ nguyên cây','Phá nhảy','Bao cơ','Phụ kiện'];
   await page.route('**/api/post/calendar?*', async route=>{
@@ -719,8 +764,9 @@ test('màu lịch bám theo loại món ở cả hai giao diện, phiên tự x�
         const day=i%7, slot=Math.floor(i/7);
         const d=new Date(data.from); d.setDate(d.getDate()+day);d.setHours(9+slot*2,day%2*25,0,0);
         const start=d.getTime(),title=titles[i%titles.length],auto=i%3===1;
+        const postKinds=i===1?['le','tong','kygui']:[['le','tong','kygui'][i%3]];
         return {key:'test'+i,type:auto?'phien':'lich',title,acc:'ba',start,end:start+75*60000,
-          n:3,done:0,status:'cho',titles:[title],tasks:[],
+          n:3,done:0,status:'cho',titles:[title],tasks:[],postKinds,itemCount:i===1?6:1,
           run:start<Date.now()?{status:'xong',ok:3,pending:0,uncertain:0,fail:0}:null};
       });
       // Từ 5.15, chỉ mục từng ngày phải được tính lại cho 21 sự kiện giả lập.
@@ -746,11 +792,19 @@ test('màu lịch bám theo loại món ở cả hai giao diện, phiên tự x�
         return .2126*r+.7152*g+.0722*b;
       }
       const bg=luminance(css.backgroundColor), fg=luminance(getComputedStyle(el.querySelector('b')).color);
-      return [css.borderLeftColor,css.borderLeftStyle,(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)];
+      return [css.borderLeftColor,(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)];
     }));
-    assert.equal(new Set(sample.map(r=>r[0])).size,6);
-    assert.ok(sample.some(r=>r[1]==='dashed'));
-    assert.ok(sample.every(r=>r[2]>=4.5),JSON.stringify(sample));
+    assert.equal(await events.count(),21);
+    assert.deepEqual(await page.locator('#pc_legend span').allTextContents(),['Bài lẻ','Bài tổng','Ký gửi']);
+    assert.equal(await page.locator('#pc_today, #pc_warns').count(),0);
+    const mixed=page.locator('#pc_grid .mixed');
+    assert.equal(await mixed.locator('b').textContent(),'6 món');
+    assert.match(await mixed.getAttribute('aria-label'),/Bài lẻ \+ Bài tổng \+ Ký gửi/);
+    assert.equal(await events.first().locator('b').textContent(),'1 món');
+    const strip=await mixed.locator('.pc-strip i').evaluateAll(nodes=>nodes.map(i=>getComputedStyle(i).backgroundColor));
+    assert.equal(new Set(strip).size,3);
+    assert.deepEqual(new Set(sample.map(r=>r[0])),new Set(strip));
+    assert.ok(sample.every(r=>r[1]>=4.5),JSON.stringify(sample));
     if(process.env.LCR_CAL_SHOT) await page.screenshot({path:path.join(process.env.LCR_CAL_SHOT,'calendar-'+theme+'.png'),animations:'disabled'});
   }
 });
@@ -791,6 +845,7 @@ test('khung Facebook đổi theo caption trong một giây, máy tính và đi�
   await page.locator('[data-job-row="'+id+'"] [title="Sửa"]').click();
   const box=page.locator('#pe_fb');
   await box.locator('.fb-card').waitFor();
+  assert.equal(await page.locator('#fb_avatar_config, #fb_avatars, #pe_fb .fb-face').count(), 0);
   assert.equal(await box.locator('.fb-photos strong').textContent(),'+2');
   await box.locator('.fb-photos button').last().click();
   await page.locator('.fb-lightbox [aria-label="Ảnh kế"]').click();

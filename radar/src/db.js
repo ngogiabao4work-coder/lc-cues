@@ -1519,7 +1519,10 @@ class DB {
     this.writeBatch(() => {
       if (fromMatch && status==='xong') {
         const add=this.db.prepare("INSERT OR REPLACE INTO radar_contact SELECT id, ? FROM posts WHERE id=? AND intent='MUA' AND COALESCE(status,'')=''");
-        for (const id of [].concat(ids)) add.run(Date.now(),id);
+        const subset = Array.isArray(fromMatch) ? new Set(fromMatch) : null;
+        for (const id of [].concat(ids)) {
+          if (!subset || subset.has(id)) add.run(Date.now(),id);
+        }
       } else if (status!=='xong') {
         const undo=this.db.prepare('DELETE FROM radar_contact WHERE postId=?');
         for (const id of [].concat(ids)) undo.run(id);
@@ -1587,8 +1590,16 @@ class DB {
     return this.stockIndex;
   }
   query(o = {}) {
+    if (o.prioritizeMatches && !o.match) {
+      // Màn Radar mới chỉ cần một truy vấn. Tab Bán không có nhu cầu tìm hàng.
+      if (o.pick?.length && !o.pick.includes('MUA')) return this._posts({...o,prioritizeMatches:false});
+      const index = this.stockMatches(o.days ?? 14);
+      const result = this._posts(o);
+      index.decorate(result.rows);
+      return result;
+    }
     if (!o.match && !o.withMatch) return this._posts(o);
-    // Đếm các nút cũ đúng theo bộ lọc ban đầu. Chỉ Khớp hàng mở rộng HCM.
+    // Giữ cách đếm và lọc riêng cho các màn hình cũ trong lúc cập nhật.
     const base=this._posts({...o,limit:o.match?0:o.limit});
     const index=this.stockMatches(o.days??14);
     const found=this._posts({...o,stockOnly:true,pick:[],includeDealer:false,
@@ -1608,6 +1619,19 @@ class DB {
     const needText = !!(String(keywords || '').trim() || q);
     const cols = needText ? `*, ${AKEY} akey` : `id, author, intent, source, confidence, product, ${AKEY} akey`;
     let order = status === 'tiemnang' || status === 'xong' ? 'statusAt' : o.sort === 'prio' ? `COALESCE(postedApprox, capturedAt) + (CASE WHEN region = 'HCM' THEN 43200000 ELSE 0 END) + (CASE WHEN COALESCE(postedApprox, capturedAt) >= ${Date.now() - 30 * 60e3} THEN 172800000 ELSE 0 END)` : 'COALESCE(postedApprox, capturedAt)';
+    const orderArgs = [];
+    if (o.prioritizeMatches && !o.stockOnly) {
+      // Xếp trước khi giới hạn trang, cả khi người dùng tìm theo từ khoá.
+      let rank = "COALESCE((SELECT matchLevel FROM radar_stock WHERE postId=posts.id),'Z')";
+      if (includeDealer || status === 'tiemnang' || status === 'xong') {
+        const skip = [...new Set([...this.dealerSet(s), ...this.authorList('black')])];
+        if (skip.length) {
+          rank = `CASE WHEN ${AKEY} IN (SELECT value FROM json_each(?)) THEN 'Z' ELSE ${rank} END`;
+          orderArgs.push(JSON.stringify(skip));
+        }
+      }
+      order = rank + ' ASC, ' + order + ' DESC, rowid';
+    }
     if (o.stockOnly) {
       where.push("intent='MUA' AND id IN (SELECT postId FROM radar_stock WHERE matchLevel IS NOT NULL)");
       if (o.matchHcm) where.push("COALESCE(region,'') IN ('HCM','')");
@@ -1615,7 +1639,7 @@ class DB {
     }
     // 14/12 (Mít): không tìm chữ thì lọc Dealer/black list, đếm theo ý định và phân trang ngay trong SQLite.
     // Trước đây tải hết mọi dòng khớp vào JS (Kho gốc = 117 nghìn dòng, 30 ngày = 44 nghìn) rồi mới lọc → /api/posts mất 1–3 giây trên máy.
-    if (!needText) return this._queryFast(o, where, args, order, s);
+    if (!needText) return this._queryFast(o, where, args, order, s, orderArgs);
     if (this.search?.ready) {
       try {
         const match = this.search.match(q, keywords);
@@ -1624,14 +1648,14 @@ class DB {
           args.push(match);
           // SQLite duyệt chỉ mục thời gian theo chiều ngược. Giữ thứ tự rowid khi cùng giờ.
           if (order === 'COALESCE(postedApprox, capturedAt)' && (!status || status==='all' || status==='new' || status==='notrash')) order += ' DESC, rowid';
-          if (!String(keywords || '').trim()) return this._queryFast(o, where, args, order, s);
+          if (!String(keywords || '').trim()) return this._queryFast(o, where, args, order, s, orderArgs);
         }
       } catch {
         this.search = null;
         return this._posts(o);
       }
     }
-    let rows = this.db.prepare(`SELECT ${cols} FROM posts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} DESC`).all(...args);   // v3.5: "Ưu tiên" = bài HCM được tính như đăng sớm hơn 12 giờ
+    let rows = this.db.prepare(`SELECT ${cols} FROM posts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} DESC`).all(...args, ...orderArgs);   // v3.5: "Ưu tiên" = bài HCM được tính như đăng sớm hơn 12 giờ
     const dealers = this.dealerSet(s);
     const black = this.authorList('black'), manual = this.authorList('dealer');
     // v1.8.1: người TRÙNG TÊN với một Dealer nhưng khác mã (có thể là acc khác của dealer, cũng có thể là người khác trùng tên) → chỉ gắn nhãn, không tự ẩn
@@ -1657,7 +1681,7 @@ class DB {
     return { total: rows.length, all, byIntent, rows: page };
   }
 
-  _queryFast(o, where, args, order, s) {
+  _queryFast(o, where, args, order, s, orderArgs) {
     const { includeDealer = false, status = 'all', limit = 300, offset = 0, review = '', pick = [] } = o;
     const dealers = this.dealerSet(s), black = this.authorList('black'), manual = this.authorList('dealer');
     const w = [...where], a = [...args];
@@ -1673,7 +1697,7 @@ class DB {
     if (pick.length) { pw.push(`intent IN (${pick.map(() => '?').join(',')})`); pa.push(...pick); }
     const total = pick.length ? pick.reduce((n, k) => n + (byIntent[k] || 0), 0) : all;
     if (!(limit > 0) || offset >= total) return { total, all, byIntent, rows: [] };
-    const rows = this.db.prepare(`SELECT *, ${AKEY} akey FROM posts ${pw.length ? 'WHERE ' + pw.join(' AND ') : ''} ORDER BY ${order} DESC LIMIT ? OFFSET ?`).all(...pa, limit, offset);
+    const rows = this.db.prepare(`SELECT *, ${AKEY} akey FROM posts ${pw.length ? 'WHERE ' + pw.join(' AND ') : ''} ORDER BY ${order} DESC LIMIT ? OFFSET ?`).all(...pa, ...orderArgs, limit, offset);
     const dNames = this.dealerNames();
     for (const r of rows) { r.dealer = dealers.has(r.akey) ? 1 : 0; r.dealerManual = manual.has(r.akey) ? 1 : 0; r.black = black.has(r.akey) ? 1 : 0; r.review = 0;
       r.dealerLike = !r.dealer && r.author && dNames.has(String(r.author).trim()) ? 1 : 0; }

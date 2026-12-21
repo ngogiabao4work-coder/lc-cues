@@ -41,7 +41,6 @@
   function row(r) {
     let action = '';
     if (r.orderId) action = '<button class="btn" data-order="'+esc(r.orderId)+'">Đơn #'+esc(r.orderId)+'</button>';
-    if (r.itemKey) action = '<button class="btn" data-item="'+esc(r.itemKey)+'">Chi tiết</button>';
     if (r.needId) action = '<button class="btn" data-need="'+esc(r.needId)+'">Nhu cầu</button>';
     if (r.url) action = link(r.url,'Bài gốc');
     const sources = r.sources?.length ? '<details><summary>Bài đối chiếu</summary>'+
@@ -57,12 +56,11 @@
     const ranks = data.ranking?.length>1 ?
       '<details><summary>Xếp hạng · Tối đa 5 kết quả</summary><ol>'+
         data.ranking.map(r=>'<li>'+esc(r)+'</li>').join('')+'</ol></details>' : '';
-    const ledger = data.filter ? '<button class="btn" data-ledger="'+esc(data.filter)+'">Mở sổ dòng tiền</button>' : '';
     const page = total>limit ? '<div class="ask-page"><button class="btn" data-offset="'+(offset-limit)+'" '+
       (offset?'':'disabled')+'>Trước</button><span>'+(offset+1)+'–'+(offset+rows.length)+' / '+total+
       '</span><button class="btn" data-offset="'+(offset+limit)+'" '+(offset+limit>=total?'disabled':'')+'>Sau</button></div>' : '';
     suggestions.open = !!data.clarify;
-    answer.innerHTML = header+warning+ranks+ledger+rows.map(row).join('')+page;
+    answer.innerHTML = header+warning+ranks+rows.map(row).join('')+page;
     scroll.scrollTop = data.clarify ? scroll.scrollHeight : 0;
   }
 
@@ -112,11 +110,9 @@
   answer.onclick = event=>{
     const button = event.target.closest('button');
     if (!button) return;
-    const {order,item,need,ledger,offset} = button.dataset;
+    const {order,need,offset} = button.dataset;
     if (order) return window.saleRecord.view(Number(order),button);
-    if (item) return itemInsights.detail(item);
     if (need) return window.needPanel.openRecord(need);
-    if (ledger) return window.saleFinance.open(ledger);
     if (offset!==undefined) return ask(Number(offset));
   };
 })();

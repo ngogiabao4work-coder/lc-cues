@@ -1,16 +1,11 @@
 'use strict';
 
 (() => {
-  const dialog = document.getElementById('sale_finance');
   const el = id => document.getElementById('sf_'+id);
   const cash = value => value==null ? 'Chưa rõ' : value.toLocaleString('vi-VN')+' đ';
-  const date = value => value ? new Date(value).toLocaleDateString('vi-VN') : '';
   const channel = {facebook:'Facebook',zalo:'Zalo',store:'Cửa hàng'};
   const delivery = {new:'Chưa giao',shipping:'Đang giao',delivered:'Đã giao',returned:'Đã hoàn hàng',cancelled:'Đã hủy'};
   const waitingForSync = 'Đã hoàn đơn · Chờ đồng bộ Notion';
-  const labels = {all:'Tất cả giao dịch',received:'Đã nhận (gồm cọc)',deposit:'Trong đó, cọc đang giữ',
-    pending:'Chờ thu COD',owed:'Cần trả chủ',paidOwner:'Đã trả chủ',expense:'Chi phí',capital:'Vốn tồn',
-    unknown:'Chưa đối chiếu',shipping:'Đang giao',delivered:'Đã giao',returned:'Đã hoàn hoặc hủy'};
   const btn = (action,label,primary=false) =>
     `<button type="button" class="btn${primary?' pri':''}" data-finance="${action}">${label}</button>`;
   function actions(p) {
@@ -67,6 +62,13 @@
   }
   document.getElementById('sr_finance').addEventListener('change',()=>el('receipt')?.replaceChildren());
 
+  function reference(ref) {
+    const [kind,id]=ref.split(':');
+    if (kind==='o') return 'Đơn #'+id;
+    if (kind==='k') return 'KG'+id.padStart(3,'0');
+    if (kind==='h') return 'Cọc #'+id;
+    return 'Giao dịch cũ · '+ref.slice(2);
+  }
   async function change(action,p) {
     const payload = {ref:p.ref,revision:p.revision,action};
     if (action==='return') {
@@ -134,120 +136,5 @@
     return change(action,p);
   }
 
-  function reference(ref) {
-    const [kind,id]=ref.split(':');
-    if (kind==='o') return 'Đơn #'+id;
-    if (kind==='k') return 'KG'+id.padStart(3,'0');
-    if (kind==='h') return 'Cọc #'+id;
-    return 'Giao dịch cũ · '+ref.slice(2);
-  }
-  function entry(r,index,filter) {
-    let title, detail, buttons='';
-    if (filter==='capital') {
-      title=(r.stt ? '#'+String(r.stt).padStart(3,'0') : r.itemId)+' · '+r.name;
-      detail='Vốn '+cash(r.cost>0?r.cost:null);
-      if (r.itemId.startsWith('trade:')) buttons=btn('sell','Ghi bán cây đổi');
-    } else if (filter==='expense') {
-      title=reference(r.ref)+' · '+r.note;
-      detail=date(r.at)+' · '+cash(r.amount);
-      if (r.ref.startsWith('o:')) buttons=btn('order','Xem đơn');
-    } else {
-      title=reference(r.ref)+' · '+(r.name || r.itemId);
-      const active = !r.reversed;
-      const paid = r.receivedAt ? 'Đã nhận đủ' : r.method==='cod' ? 'Chờ COD '+cash(r.remaining) : 'Chưa đối chiếu';
-      const status = active ? delivery[r.delivery] : !r.cancelledAt ? waitingForSync :
-        r.delivery==='returned' ? 'Đã hoàn hàng' : 'Đã hủy';
-      const lines = [date(r.at),status,'Giá '+cash(r.price),active && paid,active && (r.held && r.held===r.received?'Đã nhận cọc ':'Đã nhận ')+cash(r.received),
-        active && r.held && r.received!==r.held && 'Trong đó cọc '+cash(r.held),r.owner,r.owed && 'Nợ chủ '+cash(r.owed),
-        r.paidOwner && 'Đã trả chủ '+cash(r.paidOwner)];
-      detail=lines.filter(Boolean).join(' · ');
-      if (r.orderId) buttons=btn('order','Xem đơn');
-      else if (r.ref.startsWith('h:')) detail=date(r.at)+' · Giữ cọc '+cash(r.held)+' · '+r.itemId;
-      else if (active) {
-        buttons=actions({...r,left:r.remaining});
-        if (r.ref.startsWith('k:') && !r.paidOwner && r.price) buttons+=btn('return','Hoàn hàng');
-        if (r.ref.startsWith('k:')) buttons+=btn('ledger','Đối soát ký gửi');
-      }
-    }
-    return `<article data-index="${index}"><div><b>${esc(title)}</b><p>${esc(detail)}</p></div>
-      <div class="row">${buttons}</div></article>`;
-  }
-  let rows=[],offset=0,seq=0;
-  const filter=el('filter');
-  filter.innerHTML=Object.entries(labels).map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
-  async function refresh() {
-    const token=++seq, key=filter.value;
-    el('msg').textContent='Đang tải…';
-    el('rows').inert=true;
-    el('rows').setAttribute('aria-busy','true');
-    el('prev').disabled=el('next').disabled=true;
-    try {
-      const data=await api('/api/sales/finance?filter='+key+'&offset='+offset,'GET',null,true);
-      if (token!==seq) return;
-      const totals=data.totals;
-      const buttons=Object.keys(labels).filter(k=>Object.hasOwn(totals,k)).map(k=>
-        `<button type="button" data-filter="${k}" aria-pressed="${k===key}">${labels[k]}
-          <b>${k==='unknown'?totals[k]+' đơn':cash(totals[k])}</b></button>`);
-      el('totals').innerHTML=buttons.join('');
-      el('msg').textContent='Thu sau khi trừ chi phí và tiền đã trả chủ '+cash(totals.net)+
-        (totals.missingCost?' · '+totals.missingCost+' cây thiếu vốn':'');
-      rows=data.rows;
-      el('prev').disabled=!offset;
-      el('next').disabled=!data.more;
-      for (const name of ['prev','next','page']) el(name).hidden=!offset && !data.more;
-      el('page').textContent='Trang '+(1+offset/40);
-      el('rows').innerHTML=rows.map((r,i)=>entry(r,i,key)).join('') || '<p>Chưa có giao dịch phù hợp.</p>';
-    } catch(error) {
-      if (token!==seq) return;
-      rows=[];
-      el('rows').replaceChildren();
-      el('totals').replaceChildren();
-      el('page').textContent='';
-      el('msg').textContent=error.message+' Bấm Làm mới để thử lại.';
-    } finally {
-      if (token===seq) {
-        el('rows').inert=false;
-        el('rows').removeAttribute('aria-busy');
-      }
-    }
-  }
-  function select(key) {
-    filter.value=Object.hasOwn(labels,key)?key:'all';
-    offset=0;
-    dialog.scrollTop=0;
-    return refresh();
-  }
-  el('prev').onclick=()=>{ offset=Math.max(0,offset-40); refresh(); };
-  el('next').onclick=()=>{ offset+=40; refresh(); };
-  filter.onchange=()=>select(filter.value);
-  el('reload').onclick=refresh;
-  el('close').onclick=()=>dialog.close();
-  el('totals').onclick=e=>{
-    const button=e.target.closest('[data-filter]');
-    if (button) select(button.dataset.filter);
-  };
-  el('rows').onclick=async event=>{
-    const button=event.target.closest('[data-finance]');
-    if (!button || button.disabled) return;
-    const r=rows[button.closest('[data-index]').dataset.index], action=button.dataset.finance;
-    if (action==='ledger') {
-      dialog.close();
-      window.kgLedger(r.owner);
-      return;
-    }
-    if (action==='order' || action==='sell') {
-      document.getElementById('sale_record').addEventListener('close',refresh,{once:true});
-      if (action==='sell') return saleRecord.open(r.itemId,{trigger:button});
-      return saleRecord.view(r.orderId || Number(r.ref.slice(2)),button);
-    }
-    button.disabled=true;
-    try {
-      if (await change(action,{...r,left:r.remaining})) await refresh();
-    } catch(error) { el('msg').textContent=error.message; }
-    finally { button.disabled=false; }
-  };
-  window.saleFinance={ paint,act,open(key='all') {
-    if (!dialog.open) dialog.showModal();
-    return select(key);
-  }};
+  window.saleFinance = { paint, act };
 })();

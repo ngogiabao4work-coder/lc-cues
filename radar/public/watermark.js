@@ -8,10 +8,14 @@ const postLogo = (() => {
     bl:'Dưới bên trái', bc:'Dưới ở giữa', br:'Dưới bên phải'
   };
   const entries = Object.entries(positions);
-  const range = (key, label, min, max) => `
+  const range = (key, label, min, max, step = 1) => `
     <label class="wm-range">${label}<output data-output="${key}"></output>
-      <input type="range" data-key="${key}" min="${min}" max="${max}" aria-label="${label}">
+      <input type="range" data-key="${key}" min="${min}" max="${max}" step="${step}" aria-label="${label}">
     </label>`;
+  const presets = {
+    soft:{label:'Nhẹ', sizePct:14, opacity:.60, crisp:false},
+    clear:{label:'Rõ trên Facebook', sizePct:21, opacity:.98, crisp:true}
+  };
   const grid = `<div class="wm-grid" role="group" aria-label="Vị trí logo">
     ${entries.map(([pos,label]) => `<button type="button" data-pos="${pos}" title="${label}" aria-label="${label}"></button>`).join('')}
   </div>`;
@@ -22,7 +26,7 @@ const postLogo = (() => {
       <button type="button" class="btn wm-upload">Tải logo của em</button>
       <input type="file" accept="image/png,image/webp" hidden>
     </div>
-    <span class="mut wm-feedback" role="status">PNG hoặc WebP nền trong, mỗi cạnh từ 200 px, tối đa 2 MB. Radar dùng hình logo với một màu sáng hoặc tối.</span>`;
+    <span class="mut wm-feedback" role="status">PNG hoặc WebP nền trong, tối đa 2 MB. Nên dùng tệp rộng từ 600 px.</span>`;
   const settingsTail = `
     <div class="wm-line">
       <label>Áp cho<select data-key="apply"><option value="all">Tất cả ảnh</option><option value="first">Ảnh đầu</option><option value="firstN">N ảnh đầu</option></select></label>
@@ -51,20 +55,24 @@ const postLogo = (() => {
         <div class="wm-fields">
           ${isJob ? jobHead : settingsHead}
           <div class="wm-adjust">
+            <div class="wm-presets" role="group" aria-label="Chỉnh nhanh logo">
+              ${Object.entries(presets).map(([key,preset]) => `<button type="button" data-wm-preset="${key}">${preset.label}</button>`).join('')}
+            </div>
             <div class="wm-arrange">
               <div><span>Vị trí</span>${grid}</div>
               <div class="wm-sliders">
-                ${range('sizePct','Kích thước',6,40)}
+                ${range('sizePct','Kích thước',6,40,.5)}
                 ${range('opacity','Độ đậm',30,100)}
-                ${isJob ? '' : range('marginPct','Lề',3,15)}
+                ${isJob ? '' : range('marginPct','Lề',3,15,.5)}
               </div>
             </div>
+            <label class="wm-check"><input type="checkbox" data-key="crisp">Viền mảnh để logo nổi trên nền sáng và tối</label>
             <label>Màu<select data-key="color"><option value="auto">Tự động</option><option value="light">Sáng</option><option value="dark">Tối</option></select></label>
             ${isJob ? jobTail : settingsTail}
           </div>
         </div>
         <div class="wm-sample">
-          <strong>Xem trước</strong>
+          <div class="wm-heading"><strong>Xem trước</strong><button type="button" class="wm-zoom" aria-pressed="false" hidden>Phóng to logo</button></div>
           <div class="wm-stage"><img alt="Ảnh xem trước khi đăng" hidden><span class="mut"></span></div>
           <span class="wm-note mut" role="status"></span>
           ${isJob ? individual : ''}
@@ -74,6 +82,13 @@ const postLogo = (() => {
     const fields = [...root.querySelectorAll('[data-key]')];
     const photo = find('.wm-stage img'), status = find('.wm-stage span');
     const note = find('.wm-note'), strip = find('.wm-strip');
+    const zoom = find('.wm-zoom');
+    zoom.onclick = () => {
+      const active = zoom.getAttribute('aria-pressed') !== 'true';
+      zoom.setAttribute('aria-pressed', String(active));
+      zoom.textContent = active ? 'Xem toàn ảnh' : 'Phóng to logo';
+      photo.classList.toggle('wm-zoomed',active);
+    };
     let model, job, selected, timer, lastUrl, visible = false, pending = false;
     const defaults = () => isJob ? PO.settings.watermark : model;
     const value = key => model[key] ?? defaults()[key];
@@ -83,6 +98,7 @@ const postLogo = (() => {
       lastUrl = '';
       photo.removeAttribute('src');
       photo.hidden = true;
+      zoom.hidden = true;
       status.textContent = note.textContent = '';
     }
     function preview() {
@@ -107,11 +123,18 @@ const postLogo = (() => {
           status.textContent = '';
           const g = defaults(), i = example.images.indexOf(name);
           const on = isJob ? model.mode === 'custom' || (model.mode === 'inherit' && g.on) : g.on;
+          const pos = model.images?.[name] || (isJob && model.mode === 'inherit' ? g.pos : model.pos || g.pos);
+          const anchor = ['0%','50%','100%'];
+          if (positions[pos]) photo.style.setProperty('--wm-anchor',anchor['lcr'.indexOf(pos[1])]+' '+anchor['tmb'.indexOf(pos[0])]);
           if (!on) note.textContent = isJob && model.mode === 'inherit' ? 'Cài đặt chung đang tắt. Chọn Tuỳ chỉnh để bật riêng cho bài.' : 'Đang tắt logo.';
           else if (model.images?.[name] === 'off') note.textContent = 'Ảnh này đã tắt logo.';
           else if ((g.apply === 'first' && i > 0) || (g.apply === 'firstN' && i >= g.n)) note.textContent = 'Ảnh này nằm ngoài phạm vi đã chọn trong Cài đặt.';
           else if (Math.min(photo.naturalWidth,photo.naturalHeight) < 300 && Math.max(photo.naturalWidth,photo.naturalHeight) < 900) note.textContent = 'Ảnh nhỏ hơn 300 px nên được bỏ qua.';
-          else note.textContent = 'Vị trí trước khi cắt hoặc xê dịch. Ảnh gốc được giữ nguyên.';
+          else {
+            zoom.hidden = false;
+            note.textContent = 'Ảnh xem trước đã thu nhỏ. Logo được chèn trên bản đăng.';
+          }
+          if (zoom.hidden && photo.classList.contains('wm-zoomed')) zoom.click();
         };
         photo.onerror = () => {
           if (url !== lastUrl) return;
@@ -163,11 +186,20 @@ const postLogo = (() => {
         else {
           const v = k === 'opacity' ? Math.round(value(k)*100) : value(k);
           if (field.value !== String(v)) field.value = v;
-          if (field.type === 'range') find('[data-output="'+k+'"]').textContent = v + '%';
+          if (field.type === 'range') {
+            const pct = v.toLocaleString('vi-VN') + '%';
+            find('[data-output="'+k+'"]').textContent = pct;
+            field.setAttribute('aria-valuetext',pct);
+          }
         }
       }
       for (const button of root.querySelectorAll('[data-pos]')) {
         button.setAttribute('aria-pressed',String(button.dataset.pos === value('pos')));
+      }
+      for (const button of root.querySelectorAll('[data-wm-preset]')) {
+        const preset=presets[button.dataset.wmPreset];
+        const active=['sizePct','opacity','crisp'].every(k=>value(k)===preset[k]);
+        button.setAttribute('aria-pressed',String(active));
       }
       let caption;
       if (isJob) {
@@ -198,13 +230,20 @@ const postLogo = (() => {
         model[key] = el.type === 'checkbox' ? el.checked : key === 'opacity' ? el.valueAsNumber/100 :
           ['number','range'].includes(el.type) ? el.valueAsNumber : el.value;
         if (key === 'mode' && model.mode === 'custom') {
-          for (const k of ['pos','color','sizePct','opacity']) model[k] ??= defaults()[k];
+          for (const k of ['pos','color','sizePct','opacity','crisp']) model[k] ??= defaults()[k];
         }
       } else return;
       changed();
     });
     for (const button of root.querySelectorAll('[data-pos]')) {
       button.onclick = () => { model.pos = button.dataset.pos; changed(); };
+    }
+    for (const button of root.querySelectorAll('[data-wm-preset]')) {
+      button.onclick=()=>{
+        const {sizePct,opacity,crisp}=presets[button.dataset.wmPreset];
+        Object.assign(model,{sizePct,opacity,crisp});
+        changed();
+      };
     }
     if (isJob) {
       find('.wm-all').onclick = () => {
@@ -272,6 +311,7 @@ const postLogo = (() => {
       },
       close() {
         cancel();
+        if (photo.classList.contains('wm-zoomed')) zoom.click();
         root.open = false;
         selected = model = job = null;
         strip.replaceChildren();

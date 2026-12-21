@@ -104,7 +104,9 @@ class StockIndex {
   }
   decorate(rows) {
     for(const r of rows) {
+      if (r.intent !== 'MUA' || r.dealer || r.black) continue;
       const hit=this.get.get(r.id);
+      if (!hit) continue;
       r.matchLevel=hit.matchLevel;
       r.matchItems=JSON.parse(hit.matchItems);
     }

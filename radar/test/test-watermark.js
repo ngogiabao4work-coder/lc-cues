@@ -180,3 +180,20 @@ test('ảnh lỗi có cảnh báo và dùng ảnh gốc, yêu cầu bắt buộc
   assert.match(missing.msg,/Thiếu ảnh gốc/);
   assert.deepEqual(fs.readdirSync(path.join(dir,'post-tmp')),[]);
 });
+
+test('logo rõ có viền tương phản, giữ độ đậm cũ và kết xuất JPEG không giảm mẫu màu',async()=>{
+  const old=wm.normal({on:true,opacity:.85,sizePct:18});
+  assert.equal(old.crisp,true);
+  assert.equal(old.opacity,.85);
+  assert.equal(wm.resolve(old,{wm:{mode:'custom',crisp:false}},'anh.jpg',0).crisp,false);
+  assert.throws(()=>wm.normal({crisp:'true'}));
+  const image=await sample(1200,1000,'#808080').png().toBuffer();
+  const render=crisp=>wm.render(image,null,{crisp,opacity:.98,sizePct:21,color:'light'});
+  const plain=await render(false), clear=await render(true);
+  assert.equal((await sharp(clear).metadata()).chromaSubsampling,'4:4:4');
+  const localStats=async bytes=>(await sharp(await sharp(bytes).extract({left:930,top:805,width:250,height:180}).png().toBuffer()).stats()).channels[0];
+  const a=await localStats(plain), b=await localStats(clear);
+  assert.ok(b.min+30<a.min, 'viền tối bao quanh phần logo sáng');
+  assert.ok(b.max>230);
+  assert.equal(await pixel(clear,100,100),128);
+});

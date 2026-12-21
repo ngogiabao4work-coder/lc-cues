@@ -1,0 +1,74 @@
+#po_custCard .buyer-head, #po_custKeys, .buyer-actions, .buyer-edit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+#po_custCard .buyer-head { justify-content: space-between; }
+#po_custTitle { margin: 0; }
+#po_custN { font-size: var(--fs-sm); color: var(--mut); font-weight: 500; margin-left: var(--s1); }
+#po_custKeys { gap: var(--s1) var(--s4); color: var(--mut); font-size: var(--fs-sm); margin-block: var(--s2) var(--s3); }
+#po_custKeys[hidden] { display: none; }
+#po_custKeys kbd { padding: 1px 5px; font: inherit; font-weight: 600; color: var(--ink); background: var(--card2); border: 1px solid var(--line2); border-radius: var(--r-xs); }
+#po_custClear, .buyer-remove { color: var(--ban); }
+#po_custEmpty { margin: var(--s3) 0; }
+#po_oldCustomers { margin-top: var(--s3); }
+#po_oldCustomers summary { color: var(--mut); cursor: pointer; }
+.buyer-line, .buyer-log {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  gap: var(--s2) var(--s4);
+  align-items: center;
+  padding: var(--s3);
+  border-top: 1px solid var(--po-hair);
+  scroll-margin-block: 90px;
+  overflow-wrap: anywhere;
+}
+.buyer-line:hover { background: var(--card2); }
+.buyer-line[aria-current] { border-radius: var(--r-sm); background: var(--cur); outline: 1px solid var(--curEdge); outline-offset: -1px; }
+.buyer-line[aria-current], .buyer-line[aria-current] + .buyer-line { border-color: transparent; }
+.buyer-copy { min-width: 0; }
+#post .buyer-name { display: inline; padding: 0; border: 0; background: transparent; color: var(--ink); font-weight: 650; cursor: pointer; margin-right: var(--s-6px); white-space: normal; }
+#post .buyer-name:hover { text-decoration: underline; }
+.buyer-copy small, .buyer-log small { display: block; color: var(--mut); margin-top: 3px; font-size: var(--fs-sm); }
+.buyer-text, .buyer-sent { white-space: pre-wrap; }
+.buyer-sent { color: var(--mua); margin-top: var(--s1); }
+.buyer-status { font-weight: 550; font-size: var(--fs-sm); }
+.buyer-status.answered { color: var(--mua); }
+.buyer-status.uncertain { color: var(--ban); }
+.buyer-actions { gap: var(--s1); }
+.buyer-actions a, .buyer-actions .buyer-remove {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.buyer-actions a { color: var(--mut); }
+.buyer-actions a:hover { color: var(--acc); background: var(--accbg); }
+.buyer-actions .buyer-remove:hover { background: var(--banbg); }
+.buyer-edit { grid-column: 1 / -1; }
+.buyer-edit textarea, .buyer-edit p { margin: 0; flex: 1 1 100%; }
+#post .buyer-edit textarea { font-family: var(--f); resize: vertical; }
+#po_my { max-height: min(60vh, 500px); overflow-y: auto; margin-top: var(--s2); }
+.buyer-log { grid-template-columns: minmax(16ch, auto) minmax(0, 1fr) auto; padding-inline: 0; }
+#po_oldRows .buyer-line { grid-template-columns: minmax(0, 1fr) auto; }
+
+@media (max-width: 960px) {
+  .buyer-line, .buyer-log { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1); }
+  .buyer-copy, .buyer-log > span { grid-column: 1 / -1; }
+  .buyer-log > span { grid-row: 2; }
+  .buyer-actions { justify-content: flex-end; }
+  .buyer-line { padding: var(--s2); }
+}
+@media (max-width: 540px) {
+  #po_custKeys { gap: 5px var(--s2); font-size: var(--fs-xs); }
+  .buyer-line { grid-template-columns: minmax(0, 1fr); }
+  .buyer-actions { justify-content: flex-start; }
+  .buyer-edit { align-items: stretch; flex-direction: column; }
+  .buyer-edit textarea, .buyer-edit p { flex: auto; }
+}

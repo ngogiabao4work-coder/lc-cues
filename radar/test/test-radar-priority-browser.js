@@ -16,14 +16,10 @@ test.before(async()=>{
   const insert=x.prepare(`INSERT INTO posts(id,text,intent,author,akey,link,capturedAt,postedApprox,status,own,region,
     brand,model,ptype,product,price,confidence,evidence) VALUES(?,?,?,?,?,?,?,?,'',0,?,'Peri','PS','Chuôi','Chuôi Peri PS05',7500000,1,'[]')`);
   for(const [id,intent,region] of [['buy','MUA','HCM'],['unknown','MUA',''],['sell','BAN','HCM'],['busy','BAN','HCM']]) {
-    insert.run(id,'Chuôi Peri PS05',intent,'Tác giả',id,'https://example.invalid/'+id,Date.now(),Date.now(),region);
+    const posted = Date.now() - ({buy:7200000,unknown:1800000,sell:360000,busy:60000})[id];
+    const message = 'Chuôi Peri PS05' + (id === 'sell' ? ' còn hàng'.repeat(40) : '');
+    insert.run(id,message,intent,'Tác giả',id,'https://example.invalid/'+id,Date.now(),posted,region);
   }
-  for(const k of ['a','b','c']) db.setAuthor(k,'dealer');
-  const put=x.prepare("INSERT INTO comments (id,postId,cAuthor,akey,text,kind,capturedAt) VALUES(?,?,?,?,?,'MUA',?)");
-  for(const k of ['a','b','c']) put.run('d'+k,'busy','Dealer',k,'còn k ạ',Date.now());
-  put.run('first','sell','Mẫu','client','xin giá ạ',Date.now());
-  put.run('second','busy','Mẫu','client','ib',Date.now());
-  put.run('anon','sell','Ẩn danh','anon:x','ib e lấy',Date.now());
   x.close();
   const socket=require('node:net').createServer().listen(0,'127.0.0.1');
   await once(socket,'listening');
@@ -54,68 +50,109 @@ async function open(t,tab) {
   await page.goto(base+'/#'+tab);
   return page;
 }
-test('Khớp hàng, HCM, huy hiệu và liên kết đúng món trong Chờ lên bài',async t=>{
+test('Radar · chỉ Tổng, Mua, Bán. Khớp trước, HCM, 1 giờ, Đã nhắn, hoàn tác và mở đúng món',async t=>{
   const page=await open(t,'radar');
+  const rows=page.locator('#r_body tr[data-id]');
+  const ids=()=>rows.evaluateAll(all=>all.map(row=>row.dataset.id));
+  const waitCount=n=>page.waitForFunction(n=>document.querySelectorAll('#r_body tr[data-id]').length===n,n);
+  await waitCount(4);
+  assert.equal(await page.locator('#nav [data-t=cmt], #cmt, #ctl_commentCoverage').count(),0);
+  assert.deepEqual(await page.locator('#r_int [data-i]').evaluateAll(all=>all.map(b=>b.dataset.i)),['','MUA','BAN']);
+  assert.deepEqual(await page.locator('#r_days option').allTextContents(),['3 ngày','1 giờ']);
+  assert.deepEqual(await ids(),['unknown','buy','busy','sell']);
+  await page.locator('#r_days').selectOption('1h');
+  await waitCount(3);
+  assert.deepEqual(await ids(),['unknown','busy','sell']);
+  await page.locator('#r_days').selectOption('3');
+  await waitCount(4);
   await page.locator('#r_hcm').click();
-  const filter=page.locator('#r_int [data-i=MATCH]');
-  await filter.click();
-  await page.locator('#r_body [data-stock=item]').first().waitFor();
-  assert.equal(await filter.locator('.n').textContent(),'2');
-  assert.equal(await page.locator('#r_body tr[data-id]').count(),2);
+  await waitCount(3);
+  assert.deepEqual(await ids(),['buy','busy','sell']);
   assert.equal(await page.locator('#r_int [data-n=MUA]').textContent(),'1');
-  assert.equal(await page.locator('#rdCnt').textContent(),'1');
-  const read=await page.request.get(base+'/api/posts?match=1&status=all');
-  assert.equal((await read.json()).byIntent.MATCH,2);
-  await page.locator('#r_body [data-act=xong]').first().click();
-  await page.waitForFunction(()=>document.querySelector('#r_int [data-n=MATCH]').textContent==='1');
-  assert.match(await page.locator('#r_cnt').innerText(),/1 bài đã nhắn/);
+  await page.locator('#r_int [data-i=MUA]').click();
+  await waitCount(1);
+  assert.equal(await page.locator('#r_int [data-n=BAN]').textContent(),'2');
+  const contacted=async()=> (await (await page.request.get(base+'/api/posts?match=1&status=all')).json()).contacted;
+  await page.locator('#r_body [data-act=xong]').click();
+  await page.locator('#r_body .empty').waitFor();
+  assert.equal(await contacted(),1);
   await page.keyboard.press('z');
-  await page.waitForFunction(()=>document.querySelector('#r_int [data-n=MATCH]').textContent==='2');
-  await page.locator('#r_body [data-stock=item]').first().click();
+  await waitCount(1);
+  assert.equal(await contacted(),0);
+  await page.locator('#r_body [data-stock=item]').click();
   await page.locator('#pw_list [data-match-stock=item]:focus').waitFor();
   assert.equal(new URL(page.url()).hash,'#post/wait');
 });
-test('Bình luận · Dealer, E và Z, bài chỉ còn Dealer, Shift+R, sắp xếp và Điều khiển',async t=>{
-  const page=await open(t,'cmt');
-  const buyer=page.locator('#c_body [data-cid=second]');
-  const head=page.locator('tr.cgrp[data-grp=busy]');
-  await buyer.waitFor();
-  assert.equal(await page.locator('#nav [data-t=cmt] .cnt').count(),0);
-  assert.equal(await page.locator('#c_kind [data-n=MUA]').textContent(),'3');
-  assert.equal(await page.locator('#c_sort .on').getAttribute('data-sort'),'prio');
-  assert.match(await head.innerText(),/4 người hỏi \(3 Dealer\)/);
-  assert.match(await head.innerText(),/Chuôi · Peri PS/);
-  await buyer.locator('.c-question').click();
-  await page.keyboard.press('e');
-  await head.getByText('chỉ có Dealer hỏi',{exact:false}).waitFor();
-  assert.equal(await page.locator('#c_body [data-k=client]').count(),0);
-  await page.keyboard.press('z');
-  await buyer.waitFor();
-  assert.equal(await page.locator('#c_body [data-k=client]').count(),2);
-  await buyer.locator('[data-ca=tho]').click();
-  await head.getByText('chỉ có Dealer hỏi',{exact:false}).waitFor();
-  await page.locator('#undoBar .ub').click();
-  await buyer.waitFor();
-  await page.locator('[data-cid=anon] [data-ca=tho]').click();
-  await page.getByText('Không đánh dấu được người ẩn danh',{exact:true}).waitFor();
-  await page.locator('#c_dealer').check();
-  await page.locator('[data-cid=da]').waitFor();
-  assert.equal(await page.locator('#c_body tr[data-cid]').count(),6);
-  await page.locator('#c_dealer').uncheck();
-  await page.locator('[data-cid=da]').waitFor({state:'detached'});
-  await buyer.locator('.c-question').click();
-  await page.keyboard.press('Shift+r');
-  await head.waitFor({state:'detached'});
-  await page.keyboard.press('z');
-  await head.waitFor();
-  await page.click('#c_sort [data-sort=new]');
-  await page.reload();
-  await page.locator('#c_sort [data-sort=new].on').waitFor();
-  await page.locator('#nav [data-t=ctl]').click();
-  await page.locator('#ctl_commentCoverage').waitFor();
-  assert.match(await page.locator('#ctl_commentCoverage').innerText(),/Độ trễ trung vị.*Độ phủ/);
+
+test('Radar · vạch Cũ còn đúng sau nhiều lần làm mới xen bài khớp',async t=>{
+  const page=await open(t,'radar');
+  const data=await (await page.request.get(base+'/api/posts?prioritizeMatches=1&status=new')).json();
+  const oldTime=Date.now()-26*3600e3;
+  const old={...data.rows.find(row=>row.id==='sell'),id:'old',postedApprox:oldTime,capturedAt:oldTime};
+  await page.route('**/api/posts?*',route=>route.fulfill({json:{
+    ...data,total:data.total+1,rows:[...data.rows,old]
+  }}));
+  for (let i=0;i<2;i++) {
+    await page.evaluate(()=>radarLive());
+    const divider=page.locator('#r_body tr.rsep');
+    assert.equal(await divider.count(),1);
+    assert.equal(await divider.evaluate(tr=>tr.nextElementSibling.dataset.id),'old');
+    assert.match(await divider.textContent(),/Cũ hơn 24 giờ · 1 bài/);
+  }
 });
 
+test('Radar · bài mới đưa thanh vàng lên đầu, không mất nội dung đang gõ, T mở đúng bài và R có thể hoàn tác',async t=>{
+  const page=await open(t,'radar');
+  const current=page.locator('#r_body tr.cur');
+  const field=page.locator('#r_body tr[data-id=buy] textarea');
+  const opened=[];
+  await page.route('**/api/open',async route=>{
+    opened.push(route.request().postDataJSON().id);
+    await route.fulfill({json:{ok:true}});
+  });
+  await page.locator('#r_body tr[data-id=buy] summary').click();
+  assert.match(await field.inputValue(),/Chuôi Peri PS05, giá 7m5/);
+  await field.fill('Đang soạn');
+  await page.keyboard.type(' rt');
+  const posts=await (await page.request.get(base+'/api/posts?prioritizeMatches=1&status=new')).json();
+  const fresh={...posts.rows[0],id:'fresh',link:'https://example.invalid/fresh'};
+  let refreshes=0;
+  await page.route('**/api/posts?*',route=>{
+    refreshes++;
+    return route.fulfill({json:{...posts,total:posts.total+1,rows:[fresh,...posts.rows]}});
+  });
+  await page.evaluate(()=>radarLive());
+  assert.equal(refreshes,0);
+  assert.equal(await field.inputValue(),'Đang soạn rt');
+  await page.locator('#r_body tr[data-id=sell] .r-full summary').click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await current.getAttribute('data-id'),'buy');
+  const previousOpen=page.waitForResponse(base+'/api/open');
+  await page.keyboard.press('t');
+  await previousOpen;
+  assert.deepEqual(opened,['buy']);
+  await page.evaluate(()=>radarLive());
+  assert.equal(await current.getAttribute('data-id'),'fresh');
+  assert.equal(await field.inputValue(),'Đang soạn rt');
+  assert.ok(await field.isVisible());
+  assert.equal(await page.locator('#r_body .r-full[open]').count(),1);
+  assert.deepEqual(opened,['buy']);
+  const nextOpen=page.waitForResponse(base+'/api/open');
+  await page.keyboard.press('t');
+  await nextOpen;
+  assert.deepEqual(opened,['buy','fresh']);
+  await page.unroute('**/api/posts?*');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await current.getAttribute('data-id'),'buy');
+  const saved=page.waitForResponse(base+'/api/posts/status');
+  await page.keyboard.press('r');
+  assert.equal((await saved).request().postDataJSON().status,'xoa');
+  await page.locator('#r_body tr[data-id=buy]').waitFor({state:'detached'});
+  await page.keyboard.press('z');
+  await page.locator('#r_body tr[data-id=buy]').waitFor();
+});
 test('Người đăng giữ ngưỡng đang nhập khi làm mới và chặn lưu ô trống',async t=>{
   const page=await open(t,'who');
   const min=page.locator('#w_dealerMin'), days=page.locator('#w_dealerDays');

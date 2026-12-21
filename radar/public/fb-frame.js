@@ -71,7 +71,7 @@
         const b=source();
         if(!b)return;
         const acc=state.acc||b.acc;
-        const result=await api('/api/post/fb-preview','POST',{...b,acc,gid:state.gid||b.gid,seed:state.seed},true);
+        const result=await api('/api/post/fb-preview','POST',{...b,acc,includeAvatar:false,gid:state.gid||b.gid,seed:state.seed},true);
         if(token!==seq||closed||!el.isConnected)return;
         state.acc=acc; state.gid=result.gid;data=result;draw();
       }catch(e){if(token===seq&&!closed)panel.innerHTML='<div role="status" class="fb-error">'+esc(e.message)+'</div>';}
@@ -88,19 +88,19 @@
       const r=data,c=calib[state.device],big=panel.parentElement!==el;
       el.dataset.caption=r.text;
       panel.dataset.theme=state.dark?'dark':'light';
-      panel.style.cssText='--fb-width:'+c.width+'px;--fb-text:'+c.fontSize+'px;--fb-line:'+c.lineHeight+'px;--fb-gap:'+c.imgGap+'px;--fb-pad:'+calib.padding+'px;--fb-avatar:'+calib.avatar+'px;--fb-ratio:'+calib.tileRatio+';--fb-lead:'+calib.leadRatio+'fr';
+      panel.style.cssText='--fb-width:'+c.width+'px;--fb-text:'+c.fontSize+'px;--fb-line:'+c.lineHeight+'px;--fb-gap:'+c.imgGap+'px;--fb-pad:'+calib.padding+'px;--fb-ratio:'+calib.tileRatio+';--fb-lead:'+calib.leadRatio+'fr';
       const accounts=PO?.settings?.accs||[];
-      const avatar=r.avatar?'<img class="fb-face" alt="" src="'+esc(r.avatar)+'">':'<span class="fb-face">'+esc(r.accName.split(/\s+/).map(x=>x[0]).slice(-2).join(''))+'</span>';
+
       panel.innerHTML='<div class="fb-tools"><select aria-label="Tài khoản xem trước" data-fb="acc">'+accounts.map(a=>opt(a.id,a.name,state.acc)).join('')+'</select>'+
       '<select aria-label="Nhóm xem trước" data-fb="gid">'+(r.groups.map(g=>opt(g.gid,g.name,state.gid)).join('')||opt('','Chưa chọn nhóm',''))+'</select>'+
       '<select aria-label="Thiết bị xem trước" data-fb="device">'+opt('desktop','Máy tính',state.device)+opt('mobile','Điện thoại',state.device)+'</select>'+
       '<button type="button" data-fb="theme">'+(state.dark?'Sáng':'Tối')+'</button><button type="button" data-fb="expand">'+(big?'Thu nhỏ':'Mở to')+'</button></div>'+
       '<div class="fb-options"><button type="button" data-fb="spin">Đổi bản khác</button><span>Bản '+((state.seed-1)%Math.max(1,r.combos)+1)+' / '+r.combos.toLocaleString('vi-VN')+' cách viết</span></div>'+
       '<div class="fb-stage"><article class="fb-card" data-device="'+state.device+'">'+
-      '<header>'+avatar+'<div><b>'+esc(r.groupName)+'</b><small>'+esc(r.accName)+' · Vừa xong · '+(/private|kín|riêng/i.test(r.groupPrivacy)?'🔒':'🌐')+'</small></div><span aria-hidden="true">···</span></header>'+
+      '<header><div><b>'+esc(r.groupName)+'</b><small>'+esc(r.accName)+' · Vừa xong · '+(/private|kín|riêng/i.test(r.groupPrivacy)?'🔒':'🌐')+'</small></div><span aria-hidden="true">···</span></header>'+
       '<div class="fb-caption"></div><div class="fb-photos"></div>'+
       '<footer><small>0 lượt</small><div class="fb-count"><span>👍 Thích</span><span>💬 Bình luận</span><span>↗ Chia sẻ</span></div>'+
-      (r.firstComment?'<div class="fb-comment">'+avatar+'<div><b>'+esc(r.accName)+'</b><br>'+htmlText(r.firstComment)+'</div></div><small>Sẽ bình luận sau 5–20 phút</small>':'')+
+      (r.firstComment?'<div class="fb-comment"><div><b>'+esc(r.accName)+'</b><br>'+htmlText(r.firstComment)+'</div></div><small>Sẽ bình luận sau 5–20 phút</small>':'')+
       '<details '+(state.ups?'open':'')+'><summary>Xem câu up</summary><b>Thường</b> · '+esc(r.upSamples[0]||'Chưa có câu phù hợp')+'<br><b>Có giá</b> · '+esc(r.upSamples[1]||'Chưa có giá')+'</details></footer></article></div>'+
       '<div class="fb-issues" role="status"></div>';
       const cap=panel.querySelector('.fb-caption');
@@ -144,20 +144,9 @@
   }
   function editorOpen(){editor=init($('#pe_fb'),editSource);}
   function edit(acc){editor?.edit(acc);}
-  function avatars(){
-    const box=$('#fb_avatars'),accs=PO.settings.accs;
-    box.innerHTML=accs.map(a=>'<label>'+esc(a.name)+'<input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Ảnh đại diện '+esc(a.name)+'"></label>').join('');
-    Array.from(box.querySelectorAll('input')).forEach((input,i)=>input.onchange=async()=>{
-      const f=input.files[0];if(!f)return;
-      if(f.size>2097152)return flash('Ảnh tối đa 2 MB');
-      const reader=new FileReader();
-      reader.onload=async()=>{try{await api('/api/post/fb-avatar','POST',{acc:accs[i].id,data:reader.result},true);flash('Đã lưu ảnh đại diện trên máy');}catch(e){flash(e.message);}};
-      reader.readAsDataURL(f);
-    });
-  }
   document.addEventListener('input',e=>{
     if(e.target.closest('#pe_logo,#pe_lists,#pe_title,#pe_item,#pe_acc'))edit();
   });
   document.addEventListener('click',e=>{if(e.target.closest('#pe_logo button'))edit();});
-  root.fbFrame={init,editorOpen,edit,avatars};
+  root.fbFrame={init,editorOpen,edit};
 })(globalThis);

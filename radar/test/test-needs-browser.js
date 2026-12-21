@@ -155,15 +155,17 @@ test('Vốn che khi chuyển tab và lãi đổi theo giá đang nhập',async t
   assert.equal(await info.textContent(),'');
 });
 
-test('Kho hàng mở từ menu, lọc theo mã và xem thiếu ảnh trên màn hình hẹp',async t=>{
+test('Mở Giá từ Trang chủ, lọc theo mã và xem món thiếu ảnh trên màn hình hẹp',async t=>{
   const p=await open(t,'#home',390);
-  await p.locator('#nav [data-t=stock]').click();
-  const card=p.locator('#stockRows article').first();
+  await p.locator('.hm-quick [data-home=prices]').click();
+  await p.waitForURL('**/#post/prices');
+  const card=p.locator('#pr_table [data-pr-row="item"]');
   await card.waitFor();
   assert.match(await card.innerText(),/Mezz EC9/);
-  await p.fill('#stockFind','không có');
-  assert.equal(await p.locator('#stockRows article').count(),0);
-  await p.fill('#stockFind','123');
+  assert.equal(await card.locator('.pr-blank').count(),1);
+  await p.fill('#pr_find','không có');
+  assert.equal(await p.locator('#pr_table [data-pr-row]').count(),0);
+  await p.fill('#pr_find','123');
   assert.match(await card.innerText(),/123/);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const res=await fetch(base+'/api/stock/share',{method:'POST',headers:{Origin:'https://example.invalid'},body:'{}'});

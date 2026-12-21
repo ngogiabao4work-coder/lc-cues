@@ -156,3 +156,45 @@ test('xóa khách hủy trả lời và ẩn nguồn bán hàng, quét lại hay
   assert.equal(sales.inbox('publication').rows.length, 1);
   assert.equal(x.prepare("SELECT COUNT(*) n FROM pcmt WHERE facebookId='456'").get().n, 1);
 });
+
+test('Xóa hết qua nhiều trang chỉ dọn câu hỏi cũ, hoàn tác đúng đợt, không chạy lại lịch cũ', t => {
+  const { x, store, publication } = fixture(t);
+  const p = publication('abc', '123');
+  const add = x.prepare(`INSERT INTO pcmt(postId,author,text,buyer,seenAt,verified,replyAt)
+    VALUES(?,?,?,1,?,?,?)`);
+  for (let i=1; i<=70; i++) add.run(p.id,'Người '+i,'Xin giá',i,Number(i>5),i);
+  const newId = add.run(p.id,'Người mới','Còn hàng?',71,1,71).lastInsertRowid;
+  x.prepare("INSERT INTO pcmt(postId,author,text,buyer,seenAt,verified) VALUES(?,'Khác','Đẹp',0,1,1)").run(p.id);
+  assert.equal(store.dismissCustomers(0, false, 70), 70);
+  const token = store.lastBuyerRemoval.token;
+  assert.equal(x.prepare('SELECT count(*) n FROM pcmt WHERE dismissedAt=0').get().n,2);
+  assert.equal(x.prepare('SELECT buyers FROM ppost WHERE id=?').get(p.id).buyers,1);
+  assert.equal(x.prepare('SELECT replyAt FROM pcmt WHERE id=?').get(newId).replyAt,71);
+  assert.throws(() => store.restoreCustomers('sai'), /hoàn tác/);
+  assert.equal(store.restoreCustomers(token),70);
+  assert.equal(x.prepare('SELECT count(*) n FROM pcmt WHERE replyAt>0').get().n,1);
+  assert.equal(x.prepare('SELECT buyers FROM ppost WHERE id=?').get(p.id).buyers,66);
+  assert.throws(() => store.restoreCustomers(token), /hoàn tác/);
+});
+
+test('Bấm trả lời thủ công dừng lịch và chỉ ghi đã trả lời sau xác nhận', t => {
+  const { x, store, publication } = fixture(t);
+  const p = publication('abc', '123');
+  const add = x.prepare(`INSERT INTO pcmt(postId,author,text,buyer,seenAt,verified,replyAt)
+    VALUES(?,?,'Xin giá',1,1,1,2)`);
+  const id = add.run(p.id,'Khách mẫu').lastInsertRowid;
+  const state = () => x.prepare('SELECT replied,replyAt FROM pcmt WHERE id=?').get(id);
+  store.manualReply(id,false);
+  assert.equal(state().replied,0);
+  assert.equal(state().replyAt,0);
+  assert.equal(store.reserveComment(p,'reply','Xin chào',id),0);
+  store.manualReply(id,true);
+  assert.equal(state().replied,1);
+  const other = add.run(p.id,'Khách khác').lastInsertRowid;
+  const event = store.reserveComment(p,'reply','Chào em',other);
+  assert.ok(event);
+  assert.throws(() => store.manualReply(other,false),/thay đổi/);
+  assert.equal(store.reserveComment(p,'reply','Chào em',other),0);
+  assert.equal(store.confirmPublicationComment(p.id,event,'2000',other),true);
+  assert.equal(x.prepare('SELECT handled FROM pcmt WHERE id=?').get(other).handled,1);
+});

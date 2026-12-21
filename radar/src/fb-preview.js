@@ -2,6 +2,7 @@
 const {spin,spinCount,capIssues}=require('./poster');
 const P=require('./price-sync');
 const wm=require('./watermark');
+const collage=require('./collage');
 const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto');
 const sharp=require('sharp');
 const invalid=msg=>{throw Object.assign(Error(msg),{http:400});};
@@ -79,7 +80,7 @@ function createPreview({store,mediaDir,dataDir,drive}){
     const urls=files=>files.map(f=>'/media/'+id+'/fbprev/'+path.basename(f));
     const frames=Math.min(4,Math.max(1,Math.round(Number(b.frames))||1));
     const sig=await Promise.all(inputs.map(async i=>{const f=await fs.stat(i.file);return [i.file,f.size,f.mtimeMs,i.n];}));
-    const key=hash([id,sig,j.wm,cfg,bundle,frames]);
+    const key=hash([id,sig,j.wm,cfg,bundle,frames,collage.REVISION]);
     return once(key,async()=>{
       const marker=path.join(dir,key+'.json');
       const cached=await fs.readFile(marker,'utf8').then(JSON.parse).catch(()=>null);
@@ -88,18 +89,26 @@ function createPreview({store,mediaDir,dataDir,drive}){
       try{
         let work=inputs;
         if(bundle){
-          const framesOut=await require('./collage').makeCollage(inputs.map(i=>i.file),{frames,order:inputs.map(i=>i.n),scale:.5});
+          const framesOut=await collage.makeCollage(inputs.map(i=>i.file),{frames,order:inputs.map(i=>i.n),scale:.5,lossless:true});
           work=[];
           for(const [i,shot] of framesOut.entries()){
-            const name=j.images?.[i]||'collage-'+i+'.jpg', file=path.join(tmp,i+'.jpg');
+            const name=j.images?.[i]||'collage-'+i+'.jpg', file=path.join(tmp,i+'.png');
             await fs.writeFile(file,shot.buf);work.push({file,name});
           }
         }
-        const files=await wm.apply(work.map(i=>i.file),j,cfg,tmp,{names:work.map(i=>i.name),warn:t=>issues.push(t)});
         const out=[];
-        for(const [i,file] of files.entries()){
+        for(const [i,input] of work.entries()){
           const result=key+'-'+i+'.jpg', target=path.join(dir,result);
-          await sharp(file,{limitInputPixels:64000000}).rotate().resize(600,600,{fit:'inside',withoutEnlargement:true}).jpeg({quality:88}).toFile(path.join(tmp,result));
+          const opts=wm.resolve(cfg,j,input.name,i);
+          if(opts)opts.jitter=false;
+          const preview=path.join(tmp,result);
+          try {
+            await wm.render(input.file,preview,opts,{maxSide:600});
+          } catch (error) {
+            if(!opts || opts.required)throw error;
+            issues.push('Không thể chèn logo lên ảnh '+(i+1)+', xem lại cài đặt logo.');
+            await wm.render(input.file,preview,null,{maxSide:600});
+          }
           await fs.rename(path.join(tmp,result),target);
           out.push(result);
         }
@@ -161,7 +170,7 @@ function createPreview({store,mediaDir,dataDir,drive}){
       for(const item of P.convertText(content,ctx).unsure)issues.push(label+' · Giá gõ tay '+item.text+' · '+item.why);
     }
     const images=await imageList(j,b,settings,issues);
-    const photo=await exists(avatarFile(acc.id));
+    const photo=b.includeAvatar!==false && await exists(avatarFile(acc.id));
     return {text,seed,combos,groups,gid:group?.gid||'',groupName:group?.name||'Nhóm Facebook',groupPrivacy:group?.privacy||'public',
       accName:acc.name,avatar:photo?'/api/post/fb-avatar?acc='+encodeURIComponent(acc.id)+'&v='+photo.mtimeMs:'',
       images,firstComment,upSamples,issues:[...new Set(issues)],priceUsed:{main:ctx.main||null,up:ctx.up||null,extra:ctx.extra},title:j.title};

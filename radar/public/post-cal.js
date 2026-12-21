@@ -1,27 +1,31 @@
 /* =====================================================================
    LC Radar v3.4 – 🗓 LỊCH ĐĂNG (tab con đầu tiên của Đăng bài)
-   Lấy cách bày của web lc-cues (tab theo acc, lịch tuần, cột Hôm nay, cảnh báo, còn trống, kéo thả, bấm ô trống để đặt giờ)
+   Lịch theo tài khoản, màu theo loại bài. Mỗi khối có thể mở chi tiết hoặc kéo để đổi giờ.
    nhưng nối thẳng với máy đăng: mỗi khối là 1 lượt THẬT – giờ em chọn, phiên máy tự xếp (đã chốt món → nhóm), đăng ngay / chạy thử –
    kèm tình trạng: đang chờ, đang đăng (nhóm mấy / tên nhóm), xong, lỡ giờ, lỗi.
    Dùng chung hàm của trang chính: $, $$, esc, api, flash, PO, loadPost, poEdit, poNow, poSubGo, POST_ST, poTag, tab, poSub.
    ===================================================================== */
 (() => {
   const DAY = 86400e3, DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DL = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-  const TYPES = [['ngon', 'Ngọn'], ['chuoi', 'Chuôi'], ['full', 'Cơ nguyên cây'], ['pha', 'Phá / Nhảy'], ['bao', 'Bao cơ'], ['khac', 'Khác']];
+  const TYPES = [
+    { kind: 'le', label: 'Bài lẻ', color: 'var(--t-ngon)' },
+    { kind: 'tong', label: 'Bài tổng', color: 'var(--t-full)' },
+    { kind: 'kygui', label: 'Ký gửi', color: 'var(--t-bao)' }
+  ];
   const KIND = { lich: 'Giờ em chọn', phien: 'Máy tự xếp', ngay: 'Đăng ngay', thu: 'Chạy thử' };
   const pad = n => String(n).padStart(2, '0');
   const fmt = m => { m = Math.round(m); return pad(Math.floor(((m % 1440) + 1440) % 1440 / 60)) + ':' + pad(((m % 60) + 60) % 60); };
   const minOf = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
   const dkey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-  const guessType = n => { n = String(n || '').toLowerCase();
-    if (/phá|nhảy|pha nhay|break|jump/.test(n)) return 'pha'; if (/^bao|bao cơ|bao |case/.test(n)) return 'bao';
-    if (/ngọn|shaft|revo|vigor/.test(n)) return 'ngon'; if (/chuôi|butt/.test(n)) return 'chuoi'; if (/cây|cơ|full|combo/.test(n)) return 'full'; return 'khac'; };
-  const typeOfEv = e => e.titles && e.titles.length > 1 ? (new Set(e.titles.map(guessType)).size === 1 ? guessType(e.titles[0]) : 'khac') : guessType(e.title);
+  function postTypes(event) {
+    const kinds = event.postKinds || [];
+    const types = TYPES.filter(type => kinds.includes(type.kind));
+    return types.length ? types : [TYPES[0]];
+  }
   const accs = () => (PO && PO.settings && PO.settings.accs) || [{ id: 'ba', name: 'Bá Long' }, { id: 'gb', name: 'Gia Bảo' }, { id: 'er', name: 'Eric Ngô' }];
   const accIdx = id => Math.max(0, accs().findIndex(a => a.id === id));
   const accCol = id => ['var(--ball1)', 'var(--ball2)', 'var(--ball3)'][accIdx(id) % 3];
   const aName = id => (accs().find(a => a.id === id) || { name: id || '—' }).name;
-  const estMin = n => { const sp = (CAL && CAL.speed) || 25; return Math.max(5, Math.round(n * sp / 5 + Math.floor(Math.max(0, n - 1) / 9) * 17 * Math.min(1, sp / 25))); };
   const dur = m => m >= 60 ? Math.floor(m / 60) + ' giờ' + (m % 60 ? ' ' + (m % 60) + ' phút' : '') : m + ' phút';
 
   let CAL = null, pcAcc = 'all', pcWk = 0, pcFull = false, pcDrag = null, pcJust = false, pcOpenKey = null, pcBusy = false, pcScrolled = false;
@@ -87,7 +91,7 @@
       const url = versionedPath('/api/post/calendar?from=' + from + '&parts=' + encodeURIComponent(keys), prior?.v);
       const next = await api(url, 'GET', null, quiet);
       if (from !== monday().getTime()) return;
-      if (next.same) { renderStats(); return; }
+      if (next.same) { renderStats(); renderItems(); return; }
       CAL = mergeCalendarDays(prior, next);
       pcRender(!!quiet);
       const dialog = $('#pc_dlg'), focused = document.activeElement;
@@ -107,7 +111,7 @@
   function pcRender(quiet = false) {
     if (!CAL) return;
     quietRender = quiet;
-    try { renderTabs(); renderStats(); renderTarget(CAL.daily); renderLegend(); renderGrid(); renderToday(); renderWarns(); renderItems(); navDot(); }
+    try { renderTabs(); renderStats(); renderTarget(CAL.daily); renderLegend(); renderGrid(); renderItems(); navDot(); }
     finally { quietRender = false; }
   }
 
@@ -189,38 +193,61 @@
     renderHTML($('#pc_stats'), html);
   }
   function renderLegend() {
-    const html = TYPES.map(([t, n]) => `<span><i style="--c:var(--t-${t})"></i>${n}</span>`).join('')
-      + '<span class="sep"></span><span><i style="--c:var(--t-khac)"></i>Giờ em chọn</span><span><i class="k-auto"></i>Máy tự xếp</span><span><i class="k-now"></i>Đăng ngay / chạy thử</span>'
-      + (pcAcc === 'all' ? '<span class="sep"></span>' + accs().map(a => `<span><i style="--c:${accCol(a.id)};border-radius:var(--r-circle)"></i>${esc(a.name)}</span>`).join('') : '');
+    const html = TYPES.map(t => `<span><i style="--c:${t.color}"></i>${t.label}</span>`).join('');
     renderHTML($('#pc_legend'), html);
   }
   /* xếp khối trùng giờ thành làn song song (như Google Calendar) */
   function lanes(items) {
     items.sort((a, b) => a.s - b.s || b.e - a.e); let cl = [], end = -1; const out = [];
-    const flush = () => { const L = []; cl.forEach(it => { let k = L.findIndex(x => x <= it.s); if (k < 0) { k = L.length; L.push(0); } L[k] = it.e; it.lane = k; }); cl.forEach(it => it.lanes = L.length); out.push(...cl); cl = []; };
-    items.forEach(it => { if (it.s >= end && cl.length) flush(); cl.push(it); end = Math.max(end, it.e); }); if (cl.length) flush(); return out;
+    const flush = () => { const L = []; cl.forEach(it => { let k = L.findIndex(x => x <= it.s); if (k < 0) { k = L.length; L.push(0); } L[k] = it.visualEnd; it.lane = k; }); cl.forEach(it => it.lanes = L.length); out.push(...cl); cl = []; };
+    items.forEach(it => { if (it.s >= end && cl.length) flush(); cl.push(it); end = Math.max(end, it.visualEnd); }); if (cl.length) flush(); return out;
   }
   function renderGrid() {
     const hh = HH(), [R0, R1] = range(), now = Date.now(), y = m => (m - R0) / 60 * hh, Hpx = (R1 - R0) / 60 * hh;
     const [w0, w1] = (CAL.win || ['07:00', '23:30']).map(t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; });
-    const clash = new Set(); for (const w of CAL.warns) if (w.kind === 'chong') (w.jobs || []).forEach(j => clash.add(j));
+    // Dùng cùng tập phiên cho tiêu đề và lưới. Khối ngắn vẫn cần 30px để bấm được.
+    const byDay = new Map();
+    const minHeight = 30;
+    for (const ev of mine()) {
+      const { dk, m } = evPos(ev.start);
+      const end = m + Math.max(0, (ev.end - ev.start) / 60e3);
+      if (end < R0 || m >= R1) continue;
+      if (!byDay.has(dk)) byDay.set(dk, []);
+      byDay.get(dk).push({ ev, s: m, e: end, visualEnd: Math.max(end, m + minHeight * 60 / hh) });
+    }
     let h = '<div class="pc-hd"></div>';
-    for (let k = 0; k < 7; k++) { const d = dayStart(k), ev = mine().filter(e => evPos(e.start).dk === dkey(d) && stateOf(e).cls !== 'gone');
+    for (let k = 0; k < 7; k++) {
+      const d = dayStart(k);
+      const ev = (byDay.get(dkey(d)) || []).map(item => item.ev).filter(e => stateOf(e).cls !== 'gone');
       h += `<div class="pc-hd${dkey(d) === dkey(now) ? ' today' : ''}"><span class="dn">${DN[d.getDay()]}</span><span class="dd">${d.getDate()}</span><span class="ds">${ev.length ? ev.reduce((a, e) => a + (e.n || 0), 0) + ' nhóm' : ''}</span></div>`; }
     h += `<div class="pc-gut" style="height:${Hpx}px">`; for (let m = R0 + 60; m < R1; m += 60) h += `<span style="top:${y(m)}px">${fmt(m)}</span>`; h += '</div>';
     for (let k = 0; k < 7; k++) {
       const d = dayStart(k), dk = dkey(d), past = d.getTime() + DAY <= now, isT = dk === dkey(now);
       h += `<div class="pc-col${isT ? ' today' : ''}${past ? ' past' : ''}" data-k="${k}" style="height:${Hpx}px">`;
       if (w0 > R0) h += `<div class="pc-off" style="top:0;height:${y(w0)}px"></div>`; if (w1 < R1) h += `<div class="pc-off" style="top:${y(w1)}px;height:${Hpx - y(w1)}px"></div>`;
-      const items = lanes(mine().filter(e => evPos(e.start).dk === dk).map(ev => { const s0 = evPos(ev.start).m; return { ev, s: s0, e: Math.min(s0 + Math.max(10, (ev.end - ev.start) / 60e3), R1) }; }))
-        .filter(it => it.e > R0 && it.s < R1);
+      const items = lanes(byDay.get(dk) || []);
       for (const it of items) {
-        const e = it.ev, st = stateOf(e), s = Math.max(it.s, R0), en = Math.min(it.e, R1), top = y(s), ht = Math.max(y(en) - top, 30), w = 100 / it.lanes, l = w * it.lane;
+        const e = it.ev, st = stateOf(e), s = Math.max(it.s, R0), en = Math.min(it.e, R1), top = y(s), ht = Math.max(y(en) - top, minHeight), w = 100 / it.lanes, l = w * it.lane;
         const L = live(e), prog = L ? L.cur.i / Math.max(1, L.cur.n) : st.cls === 'run' && e.run ? (e.run.ok + e.run.pending + (e.run.uncertain || 0) + e.run.fail) / Math.max(1, e.run.total) : 0;
-        const cls = ['pc-ev', e.type === 'phien' ? 'auto' : e.type === 'ngay' ? 'now' : e.type === 'thu' ? 'thu' : '', st.cls, e.jobId && clash.has(e.jobId) && e.type === 'lich' && !e.run ? 'clash' : ''].filter(Boolean).join(' ');
+        const types = postTypes(e);
+        const cls = ['pc-ev', st.cls, types.length > 1 ? 'mixed' : ''].filter(Boolean).join(' ');
+        const count = e.itemCount ?? (e.titles?.length || 1);
+        const names = e.titles?.length ? e.titles.join(', ') : e.title;
+        const description = esc([
+          count + ' món', types.map(t => t.label).join(' + '), names, KIND[e.type] || e.type,
+          aName(e.acc), fmt(it.s) + '–' + fmt(it.e), st.txt, e.locked ? 'Đã khoá' : ''
+        ].filter(Boolean).join(' · '));
+        const strip = types.length > 1
+          ? `<i class="pc-strip" aria-hidden="true">${types.map(t => `<i style="background:${t.color}"></i>`).join('')}</i>`
+          : '';
         const sub = L ? `${svgIco('play')} ${L.cur.i}/${L.cur.n}${L.cur.group ? ' · ' + esc(L.cur.group) : ''}` : st.txt ? esc(st.txt) : `${e.n || 0} nhóm${e.type === 'lich' && e.lists && e.lists.length ? ' · ' + esc(e.lists.join(', ')) : ''}`;
-        h += `<button type="button" class="${cls}" data-key="${esc(e.key)}" style="--c:var(--t-${typeOfEv(e)});--ac:${pcAcc === 'all' ? accCol(e.acc) : 'transparent'};top:${top}px;height:${ht}px;left:calc(${l}% + 2px);width:calc(${w}% - 5px)"
-          title="${esc(e.title)} · ${KIND[e.type] || e.type} · ${aName(e.acc)} · ${fmt(it.s)}–${fmt(it.e)}${st.txt ? ' · ' + esc(st.txt) : ''}">${e.locked ? '<span class="lk" aria-label="đã khoá">🔒</span>' : ''}<b>${st.cls === 'done' ? svgIco('check') : ''}${esc(e.title)}</b><span>${fmt(it.s)}–${fmt(it.e)}${pcAcc === 'all' ? ' · ' + esc(aName(e.acc)) : ''}</span>${ht > 46 ? `<span>${sub}</span>` : ''}${prog ? `<i class="bar"><i style="width:${Math.round(prog * 100)}%"></i></i>` : ''}</button>`;
+        h += `<button type="button" class="${cls}" data-key="${esc(e.key)}"
+          style="--c:${types[0].color};top:${top}px;height:${ht}px;left:calc(${l}% + 2px);width:calc(${w}% - 5px)"
+          title="${description}" aria-label="${description}">${strip}
+          ${e.locked ? '<span class="lk" aria-label="đã khoá">🔒</span>' : ''}<b>${count} món</b>
+          ${ht >= 36 ? `<span>${fmt(it.s)}–${fmt(it.e)}${pcAcc === 'all' ? ' · ' + esc(aName(e.acc)) : ''}</span>` : ''}
+          ${ht >= 50 ? `<span>${sub}</span>` : ''}
+          ${prog ? `<i class="bar"><i style="width:${Math.round(prog * 100)}%"></i></i>` : ''}</button>`;
       }
       { const np = evPos(now), nm = np.m; if (np.dk === dk && nm >= R0 && nm <= R1) h += `<div class="pc-now" style="top:${y(nm)}px"></div>`; }
       h += '</div>';
@@ -270,108 +297,23 @@
     await loadPost(); pcLoad();
   }
 
-  /* ---------- cột phải ---------- */
-  /* v4.3.33: chi tiết hôm nay gọn: phiên xong gom 1 dòng (bấm mở), mỗi phiên 1 dòng: giờ · món · số nhóm · trạng thái ngắn */
-  function shortState(e) {
-    const L = live(e), r = e.run, st = stateOf(e);
-    if (L) return { t: `▶ ${L.cur.i}/${L.cur.n}`, c: 'var(--ball1)' };
-    if (st.cls === 'gone') return { t: 'đã bỏ', c: 'var(--mut)' };
-    if (r) {
-      if (r.status === 'xong') return { t: `✓ ${r.ok}${r.pending ? ' · ⏳' + r.pending : ''}${(r.uncertain || 0) + r.fail ? ' · ✕' + ((r.uncertain || 0) + r.fail) : ''}`, c: 'var(--mua)' };
-      if (r.status === 'dang') return { t: `▶ ${r.ok + r.pending + (r.uncertain || 0) + r.fail}/${r.total}`, c: 'var(--ball1)' };
-      if (r.status === 'cho') return { t: 'chờ máy', c: 'var(--hoi)' };
-      return { t: { lo: 'lỡ giờ', loi: 'lỗi', chan: 'FB cảnh báo', dung: 'dừng', bo: 'bỏ' }[r.status] || r.status, c: 'var(--ban)' };
-    }
-    if (st.cls === 'done') return { t: `✓ ${e.done ?? e.n ?? ''}`, c: 'var(--mua)' };
-    if (st.cls === 'run') return { t: '▶', c: 'var(--ball1)' };
-    if (st.cls === 'miss') return { t: st.txt.toLowerCase(), c: 'var(--ban)' };
-    return { t: '', c: 'var(--mut)' };
-  }
-  function renderToday() {
-    const now = Date.now(), td = new Date(), all = pcAcc === 'all';
-    const ids = all ? accs().map(a => a.id) : [pcAcc];
-    const evs = (CAL.events || []).filter(e => (all || e.acc === pcAcc) && dkey(e.start) === dkey(now) && stateOf(e).cls !== 'gone').sort((a, b) => a.start - b.start);
-    const done = evs.filter(e => stateOf(e).cls === 'done'), rest = evs.filter(e => stateOf(e).cls !== 'done');
-    const sumN = l => l.reduce((n, e) => n + (e.n || 0), 0);
-    $('#pc_tdLbl').textContent = `${DL[td.getDay()]} ${td.getDate()}/${td.getMonth() + 1}` + (evs.length ? ` · ${evs.length} phiên · ${sumN(evs)} nhóm` : '');
-    let head = '';
-    for (const id of ids) { const L = CAL.live[id]; if (!L || !L.busy) continue; const c = L.cur;
-      head += `<div class="pc-next live"><div><b>${svgIco('play')} ${esc(aName(id))}</b>${c ? ` · ${esc(c.title || '')} · <b class="t">${c.i}/${c.n}</b>` : ''}</div>
-        ${c ? `<div class="pc-prog"><i style="width:${Math.round(c.i / Math.max(1, c.n) * 100)}%"></i></div>` : ''}
-        ${c && c.group || L.queue ? `<div class="mut">${c && c.group ? esc(c.group) : ''}${L.queue ? `${c && c.group ? ' · ' : ''}${L.queue} lượt chờ` : ''}</div>` : ''}</div>`; }
-    for (const id of ids.filter(id => CAL.paused[id] > now)) head += `<div class="pc-next" style="background:var(--warnbg)"><b>${svgIco('octagon-x')} ${esc(aName(id))} nghỉ tới ${new Date(CAL.paused[id]).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</b></div>`;
-    const row = e => { const s = shortState(e);
-      return `<li class="${stateOf(e).cls === 'run' ? 'run' : ''}" style="--c:var(--t-${typeOfEv(e)})" data-key="${esc(e.key)}" role="button" tabindex="0" title="${esc(e.title)} · ${KIND[e.type] || ''} · ${esc(aName(e.acc))}">
-        <span class="tt">${fmt(minOf(e.start))}</span>${all ? `<i class="ball" style="--c:${accCol(e.acc)}"></i>` : ''}<span class="nm">${esc(e.title)}</span><span class="n">${e.n || 0}</span><span class="st" data-ui-icons style="color:${s.c}">${esc(s.t)}</span></li>`; };
-    const doneOk = done.reduce((n, e) => n + (e.run ? e.run.ok : e.done || 0), 0);
-    const html = head + (evs.length ? (done.length ? `<details class="pc-done"><summary>✓ Đã xong ${done.length} phiên · ${doneOk} nhóm lên</summary><ul class="pc-tl pc-tl-c">${done.map(row).join('')}</ul></details>` : '')
-      + (rest.length ? `<ul class="pc-tl pc-tl-c">${rest.map(row).join('')}</ul>` : '<p class="mut" style="margin:0;font-size:var(--fs-sm)">Hết phiên hôm nay.</p>')
-      : `<p class="mut" style="margin:0;font-size:var(--fs-sm)">${pcWk ? 'Chọn Tuần này để xem từng lượt hôm nay.' : 'Hôm nay không có lượt nào trong lịch.'}</p>`);
-    if (renderHTML($('#pc_today'), html)) $$('#pc_today li[data-key]').forEach(li => {
-      li.onclick = () => pcOpen(li.dataset.key, false, li);
-      li.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); li.click(); } };
-    });
-  }
-  function renderWarns() {
-    const out = [], now = Date.now();
-    for (const w of CAL.warns) if (pcAcc === 'all' || w.acc === pcAcc || w.acc2 === pcAcc)
-      out.push({ html: `<b>${{ chong: 'Trùng giờ', day: 'List đăng dày', cap: 'Caption', list: 'Thiếu list', gio: 'Thiếu giờ', nghi: 'Acc nghỉ', gia: 'Giá đã đổi', giatay: 'Giá gõ tay', giaxem: 'Giá cần xem' }[w.kind] || 'Lưu ý'}:</b> ${esc(w.text)}`, job: (w.jobs || [])[0], convert: w.convert, info: w.kind === 'gia' ? 1 : 0 });
-    // vượt mức tối đa / ngày
-    const ids = pcAcc === 'all' ? accs().map(a => a.id) : [pcAcc];
-    for (let k = 0; k < 7; k++) { const d = dayStart(k); if (d.getTime() + DAY <= now) continue;
-      for (const id of ids) { const cap = (CAL.caps[id] || [])[k]; if (!cap) continue;
-        const n = CAL.events.filter(e => e.acc === id && dkey(e.start) === dkey(d) && !['gone', 'miss'].includes(stateOf(e).cls)).reduce((a, e) => a + (e.n || 0), 0);
-        const done = dkey(d) === dkey(now) ? 0 : 0;
-        if (n + done > cap) out.push({ html: `<b>Quá mức ngày:</b> ${DL[d.getDay()]} ${esc(aName(id))} xếp ${n} nhóm, mức tối đa ${cap} – các lượt sau sẽ bị cắt bớt nhóm` }); } }
-    // giờ em chọn nằm ngoài khung giờ được chạy
-    const [w0, w1] = (CAL.win || []).map(t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; });
-    const seen = new Set();
-    for (const e of mine()) if (e.type === 'lich' && !e.run && e.start > now) { const m = minOf(e.start); if ((m < w0 || m > w1) && !seen.has(e.jobId + e.time)) { seen.add(e.jobId + e.time);
-      out.push({ html: `<b>Ngoài khung giờ:</b> "${esc(e.title)}" lúc ${e.time} nằm ngoài ${CAL.win.join('–')} – vẫn đăng đúng giờ em chọn, nhưng khuya / sớm dễ bị để ý hơn`, job: e.jobId, info: 1 }); } }
-    $('#pc_wN').textContent = out.length ? out.length + ' mục' : '';
-    const html = out.length ? out.map((o, i) => `<li class="${o.info ? 'info' : ''}" data-i="${i}">${o.html}</li>`).join('') : '<li class="info">Không có lượt trùng giờ, list đăng dày hay caption lỗi.</li>';
-    if (renderHTML($('#pc_warns'), html)) $$('#pc_warns li[data-i]').forEach(li => li.onclick = async () => { const o = out[+li.dataset.i];
-      if (o && o.convert) {   // v5.1.0: đổi giá gõ tay sang {giá}
-        if (!confirm('Đổi các chỗ gõ giá tay đúng giá Kho sang {giá}? Sau này em sửa giá trên Notion là caption tự theo.')) return;
-        try { const r = await api('/api/post/price-convert', 'POST', { jobId: o.convert }, true); flash(`Đã đổi ${r.changed} chỗ sang {giá}` + (r.unsure.length ? ` · còn ${r.unsure.length} chỗ khác giá Kho, em xem lại` : '')); pcLoad(true); } catch (e) { flash('Chưa đổi được: ' + e.message); }
-        return;
-      }
-      if (o && o.job) poEdit(o.job); });
-  }
-  function renderCap() {
-    const ids = pcAcc === 'all' ? accs().map(a => a.id) : [pcAcc], now = Date.now();
-    const [w0, w1] = (CAL.win || ['07:00', '23:30']).map(t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; });
-    let rows = '';
-    for (let k = 0; k < 7; k++) { const d = dayStart(k); if (d.getTime() + DAY <= now) continue;
-      for (const id of ids) { const cap = (CAL.caps[id] || [])[k];
-        const evs = CAL.events.filter(e => e.acc === id && dkey(e.start) === dkey(d) && !['gone', 'miss'].includes(stateOf(e).cls));
-        const n = evs.reduce((a, e) => a + (e.n || 0), 0);
-        const from = dkey(d) === dkey(now) ? Math.max(w0, minOf(now)) : w0;
-        const iv = evs.map(e => [Math.max(minOf(e.start), from), Math.min(minOf(e.start) + (e.end - e.start) / 60e3, w1)]).filter(([a, b]) => b > a).sort((a, b) => a[0] - b[0]);
-        const u = []; iv.forEach(([a, b]) => { if (u.length && a <= u[u.length - 1][1]) u[u.length - 1][1] = Math.max(u[u.length - 1][1], b); else u.push([a, b]); });
-        const free = Math.max(0, (w1 - from) - u.reduce((a, [x, y]) => a + (y - x), 0));
-        rows += `<tr class="${cap && n > cap ? 'over' : ''}"><td>${DN[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}${ids.length > 1 ? `<div class="mut" style="font-size:var(--fs-xs)">${esc(aName(id))}</div>` : ''}</td><td class="n">${n}${cap ? ' / ' + cap : ''} nhóm</td><td class="n">${Math.floor(free / 60)}h${pad(Math.round(free % 60))} trống</td></tr>`; } }
-    const html = rows ? `<table class="pc-capt"><thead><tr><th>Ngày</th><th style="text-align:right">Đã xếp / tối đa</th><th style="text-align:right">Giờ trống</th></tr></thead><tbody>${rows}</tbody></table>
-      <p class="mut" style="font-size:var(--fs-xs);margin:var(--s-6px) 0 0">Khung giờ được chạy ${esc((CAL.win || []).join('–'))} · sửa ở tab Cài đặt. "Tối đa" là mức mỗi acc tự tăng dần (ngày CN nhẹ hơn).</p>` : '<p class="mut" style="margin:0">Tuần này đã qua.</p>';
-    renderHTML($('#pc_cap'), html);
-  }
   // v4.3.24: thống kê từng món của 1 acc (thay bảng "Còn trống") – chỉ hiện khi chọn 1 acc cụ thể
   let IS = { acc: '', t: 0, data: null, busy: false };
   function renderItems() {
-    if (!$('#pc_items').closest('details').open) return;
-    const box = $('#pc_items'); if (!box) return;
-    if (pcAcc === 'all') { $('#pc_isLbl').textContent = ''; renderHTML(box, '<p class="mut" style="font-size:var(--fs-sm);margin:var(--s-2px) 0">Chọn 1 acc ở thanh trên để xem từng món của acc đó đã đăng bao lâu, bao nhiêu lượt.</p>'); return; }
-    if (IS.acc === pcAcc && IS.data) drawItems(IS.data);
+    const box = $('#pc_items');
+    if (!box.closest('details').open) return;
+    if (pcAcc === 'all') { $('#pc_isLbl').textContent = ''; renderHTML(box, '<p class="mut" style="font-size:var(--fs-sm);margin:var(--s-2px) 0">Chọn một tài khoản ở trên để xem thống kê từng món.</p>'); return; }
+    if (IS.acc === pcAcc && IS.data && IS.t) drawItems(IS.data);
     else { $('#pc_isLbl').textContent = ''; renderHTML(box, '<p class="mut" style="font-size:var(--fs-sm);margin:var(--s-2px) 0">Đang tải…</p>'); }
     if (IS.busy || (IS.acc === pcAcc && Date.now() - IS.t < 60e3)) return;
     const acc = pcAcc; IS.busy = true;
     api('/api/post/itemstats?acc=' + encodeURIComponent(acc), 'GET', undefined, true)
-      .then(d => { IS = { acc, t: Date.now(), data: d, busy: false }; if (pcAcc === acc) drawItems(d); })
-      .catch(() => { IS.busy = false; if (pcAcc === acc) renderHTML(box, '<p class="mut" style="font-size:var(--fs-sm)">Chưa tải được thống kê – thử lại sau ít phút.</p>'); });
+      .then(d => { IS = { acc, t: Date.now(), data: d, busy: false }; if (pcAcc === acc) drawItems(d); else renderItems(); })
+      .catch(() => { IS.busy = false; if (pcAcc === acc) renderHTML(box, '<p class="mut" style="font-size:var(--fs-sm)">Chưa tải được thống kê – thử lại sau ít phút.</p>'); else renderItems(); });
   }
   function drawItems(d) {
-    const rows = (d && d.rows) || [], box = $('#pc_items');
-    const on = rows.filter(r => r.active && r.status !== 'daban'), off = rows.filter(r => !(r.active && r.status !== 'daban'));
+    const rows = (d.rows || []).filter(r => r.status !== 'daban'), box = $('#pc_items');
+    const on = rows.filter(r => r.active), off = rows.filter(r => !r.active);
     $('#pc_isLbl').textContent = on.length ? on.length + ' món đang đăng' : '';
     const dd = t => { const x = new Date(t); return x.getDate() + '/' + (x.getMonth() + 1); };
     const row = r => `<tr data-j="${r.jobId}" class="${r.active ? '' : 'off'}" title="Bấm để mở món"><td><div class="t">${esc(r.title || 'Món #' + r.jobId)}${r.kind === 'kygui' ? ' <span class="kg">ký gửi</span>' : ''}</div>
@@ -380,9 +322,9 @@
       <td class="n">${r.sends}<div class="mut s">${r.live} lên${r.today ? ' · nay ' + r.today : ''}</div></td>
       <td class="n">${r.buyers || r.cmts ? `${r.buyers}<div class="mut s">${r.cmts} cmt</div>` : '–'}</td></tr>`;
     const head = '<thead><tr><th>Món</th><th style="text-align:right">Đã đăng</th><th style="text-align:right">Lượt gửi</th><th style="text-align:right">Khách</th></tr></thead>';
-    const html = rows.length ? `<table class="pc-capt pc-items">${head}<tbody>${on.map(row).join('')}${off.length ? `<tr class="sep"><td colspan="4">Đã tắt / đã bán (${off.length})</td></tr>` + off.map(row).join('') : ''}</tbody></table>
-      <p class="mut" style="font-size:var(--fs-xs);margin:var(--s-6px) 0 0">"Đã đăng" tính từ lượt gửi đầu tiên của acc này (ngày đầu → ngày gần nhất). "Lên" là bài đã thấy trên nhóm. Số liệu cập nhật mỗi phút.</p>`
-      : '<p class="mut" style="font-size:var(--fs-sm);margin:var(--s-2px) 0">Acc này chưa có món nào.</p>';
+    const html = rows.length ? `<table class="pc-capt pc-items">${head}<tbody>${on.map(row).join('')}${off.length ? `<tr class="sep"><td colspan="4">Đã tắt (${off.length})</td></tr>` + off.map(row).join('') : ''}</tbody></table>
+      <p class="mut" style="font-size:var(--fs-xs);margin:var(--s-6px) 0 0">Số ngày tính từ lượt gửi đầu tiên. Số bài lên nhóm và lượt gửi được cập nhật mỗi phút.</p>`
+      : '<p class="mut" style="font-size:var(--fs-sm);margin:var(--s-2px) 0">Tài khoản này chưa có món nào.</p>';
     if (renderHTML(box, html)) $$('#pc_items tr[data-j]').forEach(tr => tr.onclick = () => poEdit(+tr.dataset.j));
   }
   function navDot() { const b = $('#nav button[data-t="post"]'); if (!b) return; const any = CAL && Object.values(CAL.live).some(L => L.busy); b.classList.toggle('pc-live', !!any); }
@@ -407,10 +349,14 @@
     let logRows = null; if (e.run && e.run.id) { try { logRows = (await api('/api/post/log?run=' + e.run.id)).rows; } catch { logRows = []; } }
     if (e.type === 'phien') {
       const editable = e.status === 'cho' && !e.run, doneG = new Map((logRows || []).map(r => [r.jobId + '|' + r.gid, r]));
-      const byJob = {}; for (const t of e.tasks) (byJob[t.title] = byJob[t.title] || []).push(t);
+      const byJob = new Map();
+      for (const task of e.tasks) {
+        if (!byJob.has(task.jobId)) byJob.set(task.jobId, []);
+        byJob.get(task.jobId).push(task);
+      }
       h += `<div><b style="font-size:var(--fs-md)">Máy đã chốt sẵn ${e.tasks.length} nhóm cho phiên này</b>${editable ? ' <span class="mut" style="font-size:var(--fs-sm)">– bấm ✕ để bỏ nhóm nào em thấy không hợp</span>' : ''}</div>
-        <ul class="pc-tasks">${Object.entries(byJob).map(([t, ts]) => ts.map(x => { const r = doneG.get(x.jobId + '|' + x.gid);
-          return `<li><span><b>${esc(t)}</b> → ${esc(x.name || x.gid)} <button type="button" class="btn btn-sm" data-fb-job="${x.jobId}" data-fb-gid="${esc(x.gid)}">Xem bài</button> <a class="g" href="${esc(x.url)}" target="_blank" rel="noopener">mở nhóm</a></span>${r ? poTag(...(POST_ST[r.status] || [r.status, 'khac'])) : editable ? `<button class="ic del" title="Bỏ nhóm này khỏi phiên" data-confirm="Bỏ nhóm này khỏi phiên và khóa phiên lại?" data-rm="${x.jobId}|${esc(x.gid)}">✕</button>` : e.run && e.run.status === 'dang' ? '<span class="mut" style="font-size:var(--fs-sm)">chờ</span>' : ''}</li>`; }).join('')).join('')}</ul>`;
+        <ul class="pc-tasks">${[...byJob.values()].map(ts => ts.map(x => { const r = doneG.get(x.jobId + '|' + x.gid);
+          return `<li><span><b>${esc(x.title)}</b> → ${esc(x.name || x.gid)} <button type="button" class="btn btn-sm" data-fb-job="${x.jobId}" data-fb-gid="${esc(x.gid)}">Xem bài</button> <a class="g" href="${esc(x.url)}" target="_blank" rel="noopener">mở nhóm</a></span>${r ? poTag(...(POST_ST[r.status] || [r.status, 'khac'])) : editable ? `<button class="ic del" title="Bỏ nhóm này khỏi phiên" data-confirm="Bỏ nhóm này khỏi phiên và khóa phiên lại?" data-rm="${x.jobId}|${esc(x.gid)}">✕</button>` : e.run && e.run.status === 'dang' ? '<span class="mut" style="font-size:var(--fs-sm)">chờ</span>' : ''}</li>`; }).join('')).join('')}</ul>`;
       if (e.status === 'cho' || e.status === 'xoa') {
         const dv = new Date(e.start - new Date(e.start).getTimezoneOffset() * 60e3).toISOString().slice(0, 16);
         h += `<div class="pc-btns">${e.status === 'cho' ? `<button class="btn" data-op="${e.locked ? 'unlock' : 'lock'}">${e.locked ? '🔓 Mở khoá (cho máy xếp lại)' : '🔒 Khoá phiên này'}</button>
@@ -517,7 +463,7 @@
   $('#pc_nowb').onclick = () => { if (pcWk) { pcWk = 0; pcLoad().then(() => pcScrollTo(evPos(Date.now()).m - 90)); } else pcScrollTo(evPos(Date.now()).m - 90); };
   $('#pc_add').onclick = () => { const m = Math.ceil((minOf(Date.now()) + 60) / 15) * 15; poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(Math.min(m, 1425))], days: [new Date().getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id }); };
 
-  $('#pc_items').closest('details').addEventListener('toggle', e => { if (e.target.open && CAL) renderItems(); });
+  $('#pc_items').closest('details').addEventListener('toggle', e => { if (e.target.open && CAL) { IS.t = 0; renderItems(); } });
   window.pcLoad = pcLoad; window.pcDirty = () => { if (typeof tab !== 'undefined' && tab === 'post' && poSub === 'cal') pcLoad(); };
   // cập nhật trực tiếp: 4 giây / lần khi đang xem lịch (không làm khi đang kéo khối)
   setInterval(() => { if (typeof tab === 'undefined' || tab !== 'post' || poSub !== 'cal' || pcDrag || document.hidden) return; pcLoad(true); }, 8000);

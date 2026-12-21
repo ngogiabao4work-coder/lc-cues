@@ -3,7 +3,7 @@
 window.homePanel = (() => {
   const root = document.getElementById('homeRoot');
   const q = selector => root.querySelector(selector);
-  const labels = {sales:'Hàng nhà và doanh số ký gửi', tasks:'Cần xử lý', posting:'Đăng bài hôm nay', stock:'Kho và ký gửi'};
+  const labels = {tasks:'Cần xử lý', posting:'Đăng bài hôm nay', sales:'Doanh số'};
   const periods = {today:'Hôm nay', yesterday:'Hôm qua', week:'7 ngày qua', days30:'30 ngày qua',
     month:'Tháng này', lastMonth:'Tháng trước', custom:'Chọn ngày…'};
   const icon = svgIco, arrow = icon('chevron-right');
@@ -16,15 +16,19 @@ window.homePanel = (() => {
   const button = (act,label,symbol,cls='') => `<button type="button" data-home="${act}" class="${cls}">${symbol?icon(symbol):''}${label}</button>`;
   const link = (act,label) => button(act,label + arrow,null,'hm-link');
   const key = 'lc_home_layout_v1';
-  const defaults = () => Object.keys(labels).map(id=>({id,visible:true}));
+  const defaults = () => Object.keys(labels).map(id=>({id,visible:id!=='sales'}));
   let layout = defaults(), draft, data, last, timer, loading, selection = 'period=today', metric = 'amount', detailId = 0;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (Array.isArray(saved) && saved.length === layout.length && saved.some(x=>x.visible) &&
-        layout.every(x=>saved.some(s=>s.id===x.id && typeof s.visible==='boolean'))) layout = saved;
+    if (Array.isArray(saved)) {
+      const valid = saved.filter(x => x && Object.hasOwn(labels,x.id) && typeof x.visible === 'boolean');
+      if (valid.length === layout.length && new Set(valid.map(x=>x.id)).size === layout.length && valid.some(x=>x.visible)) {
+        layout = valid;
+      }
+    }
   } catch {}
   root.innerHTML = `<div class="hm-tools">
-    <label class="hm-period">${icon('calendar-days')}<select id="hmPeriod" aria-label="Kỳ bán hàng">
+    <label class="hm-period" hidden>${icon('calendar-days')}<select id="hmPeriod" aria-label="Kỳ bán hàng">
       ${Object.entries(periods).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label>
     <span id="hmStamp" aria-live="polite"></span>
     <button type="button" data-home="reload" aria-label="Làm mới" title="Làm mới">${icon('refresh-cw')}</button>
@@ -135,7 +139,7 @@ window.homePanel = (() => {
     const {current:c, previous:p, range:r, consign:k} = d;
     const warnings = [c.missing && c.missing+' đơn thiếu vốn', c.unpriced && c.unpriced+' đơn thiếu giá bán'].filter(Boolean);
     const comparison = span(r.prevFrom,r.prevTo);
-    return `<div class="hm-head"><h2>Hàng nhà</h2>${link('ordersDetail','Xem đơn')}</div>
+    return `<div class="hm-head"><h2>Doanh số</h2>${link('ordersDetail','Xem đơn')}</div>
       <div class="hm-totals">
         <div><span>Doanh số</span><strong>${money(c.amount)}</strong><small>${delta(c.amount,p.amount)}</small></div>
         <div><span>Lãi gộp tạm tính</span><strong class="${c.gross<0?'hm-negative':''}">${c.orders && !c.priced ? 'Chưa rõ' : money(c.gross)}</strong>
@@ -148,18 +152,15 @@ window.homePanel = (() => {
       <div class="hm-foot"><span>Ký gửi · ${k.orders} đơn</span><b>${money(k.amount)}</b>
       <span>Chênh lệch ${k.orders && k.orders===k.missing?'chưa rõ':money(k.gross)}${k.missing?' (thiếu giá '+k.missing+' đơn)':''}</span></div>`;
   }
-  function tasks({posting,stock,kg,tasks,systems,needs={}}) {
+  function tasks({posting,stock,tasks,systems,needs={}}) {
     const rows = [
+      [tasks.buyers,'cust','Khách hỏi chưa trả lời','message-circle'],
       [posting.uncertain,'review','Lượt chưa rõ kết quả','circle-alert'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
       [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
-      [tasks.buyers,'cust','Bình luận hỏi mua mới','message-circle'],
-      [tasks.pending,'pending','Đơn chờ thu COD','package'],
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],
       [needs.drop,'needDrop','Khách khớp giá vừa giảm','tag'],
       [tasks.review,'check','Món cần kiểm tra bán','clipboard-list'],
-      [kg.unpaid,'owed','Món chưa trả tiền chủ','handshake'],
-      [stock.older30,'older','Hàng nhà tồn trên 30 ngày','hourglass'],
       [stock.missingPrice,'prices','Món thiếu giá bán','tag'],
       [tasks.backlog,'ctl','Đơn chờ đồng bộ Notion','refresh-cw'],
       [Number(systems.notion.error)+Number(systems.drive.error),'ctl','Nguồn kho báo lỗi','triangle-alert']
@@ -168,31 +169,22 @@ window.homePanel = (() => {
       <div class="hm-taskList">${rows.map(([n,act,label,sym])=>
         button(act,`<span>${label}</span><b>${n}</b>${arrow}`,sym,'hm-task')).join('') ||
         `<p class="hm-clear">${icon('circle-check')} Không có việc đang chờ.</p>`}</div>
-      <div class="hm-quick">${button('match','Khớp hàng','magnet')}${button('prices','Chỉnh giá','tag')}
-      ${button('invoice','Hóa đơn','file-text')}${button('sync','Đồng bộ kho','refresh-cw')}</div>`;
+      <div class="hm-quick">${button('match','Tin cần mua','magnet')}${button('prices','Chỉnh giá','tag')}
+      ${button('wait','Chờ lên bài','calendar-days')}${button('sync','Đồng bộ kho','refresh-cw')}</div>`;
   }
   function posting({posting:p}) {
     const a = p.activity;
     return `<div class="hm-head"><h2>Đăng bài hôm nay</h2>${link('cal','Lịch đăng')}</div>
-      <div class="hm-row"><b>${p.sent} lượt gửi</b><span>${a.active} phiên chạy · ${a.queued} chờ</span></div>
+      <div class="hm-pulse">
+        <div><b>${p.sent}</b><span>Lượt gửi</span></div>
+        <div><b>${p.live}</b><span>Có link</span></div>
+        <div><b>${p.pending}</b><span>Chờ duyệt</span></div>
+      </div>
+      <div class="hm-row"><b>${a.active} phiên chạy · ${a.queued} chờ</b></div>
       ${p.accounts.map(acc=>`<div class="hm-account"><span>${esc(String(acc.name))}${acc.paused?' · Tạm dừng':''}</span>
         ${acc.target?`<progress aria-label="Mục tiêu của ${esc(String(acc.name))}" value="${Math.min(acc.sent,acc.target)}" max="${acc.target}"></progress>`:
           '<small>Chưa đặt mục tiêu</small>'}<b>${acc.sent}${acc.target?' / '+acc.target:''}</b></div>`).join('')}
-      <div class="hm-foot"><span>${p.live} có link</span><span>${p.pending} chờ duyệt</span>${link('review',p.uncertain+' chưa rõ')}</div>`;
-  }
-  function stock({stock:s,kg:k}) {
-    const row = (label,value) => `<div class="hm-row"><span>${label}</span><b>${value}</b></div>`;
-    return `<div class="hm-head"><h2>Kho và ký gửi</h2>${link('wait','Chờ lên bài')}</div>
-      ${row('Có thể bán',(s.available-s.held)+' món')}
-      ${row('Vốn tồn kho',s.available && s.missingCost===s.available?'Chưa rõ':money(s.capital))}
-      ${row('Trên 30 ngày · '+s.older30+' món',money(s.capital30))}
-      ${row('Trong đó trên 60 ngày · '+s.older60+' món',money(s.capital60))}
-      <div class="hm-row">${link('insights','Hiệu quả từng cây')}<small>${s.undated?s.undated+' món chưa rõ ngày nhập':'Theo ngày nhập kho'}</small></div>
-      ${row('Giá bán niêm yết',s.available && s.missingPrice===s.available?'Chưa rõ':money(s.listed))}
-      ${s.held || s.missingCost || s.missingPrice?`<small>${[s.held && 'Gồm '+s.held+' món giữ cọc', s.missingCost && s.missingCost+' món thiếu vốn', s.missingPrice && s.missingPrice+' món thiếu giá bán'].filter(Boolean).join(' · ')}</small>`:''}
-      <div class="hm-sep">${row('Đang ký gửi',k.available+' món')}</div>
-      <div class="hm-row">${link('kg','Còn phải trả chủ')}<b>${money(k.owed)}</b></div>
-      ${k.unknown?`<small>${k.unknown} món đã bán chưa có tiền trả chủ</small>`:''}`;
+      <div class="hm-foot"><span>${p.uncertain} lượt chưa rõ</span>${link('rep','Báo cáo vận hành')}</div>`;
   }
   function systems({systems:s,posting:p}) {
     const sync = x => x.error?'Có lỗi':x.busy?'Đang đồng bộ':x.configured?stamp(x.at):'Chưa cấu hình';
@@ -205,8 +197,11 @@ window.homePanel = (() => {
     if (!data) return;
     const focus = document.activeElement, buttons = [...root.querySelectorAll('#hmContent button')];
     const index = buttons.indexOf(focus);
+    const showSales = layout.some(x=>x.id==='sales' && x.visible);
+    q('.hm-period').hidden = !showSales;
+    dates.hidden = !showSales || filter.value !== 'custom';
     const content = layout.filter(x=>x.visible).map(({id})=>
-      `<article class="hm-box hm-${id}">${({sales,tasks,posting,stock})[id](data)}</article>`).join('');
+      `<article class="hm-box hm-${id}">${({sales,tasks,posting})[id](data)}</article>`).join('');
     const html = '<div class="hm-grid">'+content+'</div>'+systems(data);
     if (html === last) return;
     last = html;
@@ -340,23 +335,18 @@ window.homePanel = (() => {
         return paint();
       case 'goal': return editGoal();
       case 'monthSales': return detail(data.range.today.slice(0,8)+'01',data.range.today);
-      case 'pending': case 'owed': return window.saleFinance.open(action);
-      case 'older': return window.stockPanel.showOlder();
       case 'ordersDetail': return detail(data.range.from,data.range.to);
       case 'day': return detail(from,to,Number(page)||0);
       case 'amount': case 'orders': metric=action; return paint();
       case 'check': return window.pwSaleOpen();
       case 'review': return window.poGoReview();
-      case 'match': radarIntent('MATCH'); return show('radar');
+      case 'match': radarIntent('MUA'); return show('radar');
       case 'careDue': return window.customerDesk.open('due');
       case 'needDue': return window.needPanel.open('due');
       case 'needNew': return window.needPanel.open('newStock');
       case 'needDrop': return window.needPanel.open('drop');
       case 'wait': return show('post','wait','mine');
       case 'web': case 'ctl': return show(action);
-      case 'invoice':
-        if (!window.webPanel.selectInvoices()) flash('Hãy hoàn tất phần quản trị web đang mở trước.');
-        return show('web');
       case 'sync':
         show('ctl');
         return $('#ctl_syncNow').click();
@@ -381,7 +371,6 @@ window.homePanel = (() => {
     if (document.hidden) clearTimeout(timer);
     else if (tab==='home' && !loading) refresh(true);
   });
-  document.getElementById('sale_finance').addEventListener('close',()=>refresh(true));
   window.addEventListener('needschanged',()=>{if(tab==='home')refresh();});
   return {open:()=>refresh(),close};
 })();

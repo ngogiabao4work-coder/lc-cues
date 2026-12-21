@@ -2,6 +2,10 @@
 window.pricePanel = (() => {
   const {formatPrice:fmt,priceVnd:parse} = saleInput;
   const labels = {dang:'Giá đăng',up:'Giá up',web:'Giá web'};
+  const categories = new Map([
+    ['nguyen bo','Cơ nguyên cây'], ['ngon','Ngọn'], ['chuoi','Chuôi'], ['pha','Phá'],
+    ['nhay','Nhảy'], ['pha nhay','Phá nhảy'], ['bao','Bao'], ['phu kien','Phụ kiện'], ['khac','Khác']
+  ]);
   const keys = row => row.kg ? ['dang','up'] : ['dang','up','web'];
   const time = n => n ? new Date(n).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'2-digit'}) : '—';
   const snapshot = r => ({dang:r.dang,up:r.up,web:r.web});
@@ -132,7 +136,7 @@ window.pricePanel = (() => {
     }
     if (!redraw) count();
   }
-  function form(r,inline) {
+  function form(r,inline,heading = null) {
     model(r);
     const fields = keys(r).map(k=>`<label class="pr-field"><span>${labels[k]}</span>
       <input type="text" autocomplete="off" maxlength="18" spellcheck="false" aria-label="${labels[k]}${inline?'':' · '+esc(r.name)}" data-pr-key="${k}"></label>`).join('');
@@ -142,6 +146,7 @@ window.pricePanel = (() => {
       <small data-pr-margin></small>
       <button type="button" data-nd-item="${esc(r.id)}" hidden aria-haspopup="dialog"></button></div></div>`;
     return `<div class="pr-row ${inline?'pr-inline':''}" data-pr-row="${esc(r.id)}">
+      ${heading ? `<h3 class="pr-category">${esc(categories.get(r.category))}<small>${heading} món</small></h3>` : ''}
       ${item}${fields}${r.kg && !inline?'<span class="mut pr-na">—</span>':''}
       ${inline?'':`<time class="mut" data-pr-time>${time(r.at)}</time>`}
       <div class="pr-submit"><button type="button" class="btn pri" data-pr-save>Lưu</button></div>
@@ -177,7 +182,7 @@ window.pricePanel = (() => {
   }
   function draw() {
     const search = normalize($('#pr_find').value.trim()), type = $('#pr_type').value, filter = $('#pr_filter').value;
-    const matches = [...rows.values()].filter(r=>(!type || r.type===type) &&
+    const matches = [...rows.values()].filter(r=>(!type || r.category===type) &&
       normalize(r.code+' '+r.name).includes(search) && (!filter || (filter==='up'?!r.up:!r.kg && !r.web)));
     for (const [i,button] of tabs.entries()) {
       const selected = posting===(i===0);
@@ -186,7 +191,18 @@ window.pricePanel = (() => {
       button.querySelector('span').textContent=matches.filter(r=>r.posting===(i===0)).length;
       if (selected) table.setAttribute('aria-labelledby',button.id);
     }
-    const shown = matches.filter(r=>r.posting===posting);
+    let shown = matches.filter(r=>r.posting===posting);
+    const headings = new Map();
+    if (!oldFirst.checked) {
+      const groups = new Map([...categories.keys()].map(key=>[key,[]]));
+      for (const item of shown) groups.get(item.category).push(item);
+      shown = [];
+      for (const items of groups.values()) {
+        if (!items.length) continue;
+        headings.set(items[0].id,items.length);
+        shown.push(...items);
+      }
+    }
     if (oldFirst.checked) shown.sort((a,b) => (costInfo.get(b.id)?.age ?? -1) - (costInfo.get(a.id)?.age ?? -1));
     visible = shown.map(r=>r.id);
     const empty = search || type || filter ? 'Không có món khớp bộ lọc trong tab này.' :
@@ -195,7 +211,9 @@ window.pricePanel = (() => {
     else {
       if (!table.querySelector('.pr-head')) table.innerHTML = `<div class="pr-row pr-head" aria-hidden="true"><span>Món</span><span>Giá đăng</span>
         <span>Giá up</span><span>Giá web</span><span>Đổi gần nhất</span></div><div style="display:contents"></div>`;
-      syncRows(table.lastElementChild,shown,r=>r.id,r=>JSON.stringify([r.name,!!r.cover,r.code,r.type,r.kg]),r=>form(r,false),'prRow');
+      syncRows(table.lastElementChild,shown,r=>r.id,
+        r=>JSON.stringify([r.name,!!r.cover,r.code,r.type,r.kg,r.category,headings.get(r.id)]),
+        r=>form(r,false,headings.get(r.id)),'prRow');
       for (const node of table.lastElementChild.children) {
         const id=node.dataset.prRow, r=rows.get(id);
         model(r);
@@ -219,12 +237,14 @@ window.pricePanel = (() => {
       if (!rows.size && !data.some(r=>r.posting) && data.length) posting=false;
       rows.clear();
       for (const r of data) {
+        if (!categories.has(r.category)) r.category='khac';
         rows.set(r.id,r);
         if (edits.has(r.id) && !dirty(edits.get(r.id)) && !saving.has(r.id)) edits.delete(r.id);
       }
       const types = $('#pr_type'), old = types.value;
       types.innerHTML='<option value="">Tất cả loại</option>';
-      for (const t of [...new Set(data.map(r=>r.type))].sort()) types.add(new Option(t,t));
+      const present = new Set(data.map(r=>r.category));
+      for (const [key,label] of categories) if (present.has(key)) types.add(new Option(label,key));
       types.value = [...types.options].some(o=>o.value===old) ? old : '';
       status.textContent='';
       draw();

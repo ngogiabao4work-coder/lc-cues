@@ -97,7 +97,7 @@ test('Chỉ nhận câu hỏi từ Radar, không ghi nhớ câu hỏi hay trả 
   assert.equal((await call({...body,question:'x'.repeat(241)})).status,400);
 });
 
-test('Hỏi từ Trang chủ, mở đơn gốc, sổ COD và món kho, phân trang và đóng bằng Esc',async t=>{
+test('Hỏi từ Trang chủ, mở đơn, tra cứu COD và tồn kho, phân trang và đóng bằng Esc',async t=>{
   const p = await open(t);
   await p.getByRole('button',{name:'Hãng nào lãi nhất tháng này?'}).click();
   assert.match(await p.innerText('#askAnswer h3'),/Mezz.*2\.000\.000/);
@@ -105,14 +105,14 @@ test('Hỏi từ Trang chủ, mở đơn gốc, sổ COD và món kho, phân tra
   await p.waitForFunction(()=>document.querySelector('#sr_title').innerText.includes('#1'));
   await p.click('#sr_close');
   assert.match(await ask(p,'COD còn bao nhiêu tiền?'),/5\.500\.000/);
-  await p.click('[data-ledger]');
-  assert.equal(await p.inputValue('#sf_filter'),'pending');
-  await p.click('#sf_close');
+  assert.equal(await p.locator('#askAnswer [data-ledger]').count(),0);
+  assert.equal(await p.locator('#askAnswer [data-order="1"]').count(),1);
+  assert.doesNotMatch(await p.innerText('#askAnswer'),/PRIVATE/);
   assert.match(await ask(p,'Cây nào tồn lâu nhất?'),/Peri PS05/);
-  await p.locator('#askAnswer [data-item]').first().click();
-  await p.locator('#ie_detail #ie_date').waitFor();
-  assert.equal(await p.inputValue('#ie_date'),'2024-02-10');
-  await p.click('#ie_close');
+  assert.equal(await p.locator('#askAnswer [data-item]').count(),0);
+  const oldest=p.locator('#askAnswer article').first();
+  assert.match(await oldest.innerText(),/Peri PS05/);
+  assert.match(await oldest.innerText(),/2024/);
   await p.click('[data-offset="12"]');
   await p.locator('#askAnswer .ask-page span').getByText('13–15 / 15').waitFor();
   assert.equal(await p.locator('#askAnswer article').count(),3);

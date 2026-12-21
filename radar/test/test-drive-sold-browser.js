@@ -71,10 +71,11 @@ async function open(t, width, kind = 'review') {
     if (width === 390 && body.action === 'approve') return route.abort();
     return route.fulfill({json:data});
   });
-  await page.goto(base + '/#stock');
-  await page.click('#stockImportBtn');
+  await page.goto(base + (width === 390 ? '/#stock' : '/#ctl'));
+  await page.waitForURL('**/#ctl');
+  await page.click('#ctl.on #driveControls #stockImportBtn');
   await page.locator('#stockSoldList article').waitFor();
-  assert.ok(await page.locator('#stock .card').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  assert.ok(await page.locator('#driveControls').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   assert.equal(await page.locator('#stockSoldList img').count(), 0);
   assert.match(await page.innerText('#stockSoldList'), /20\/12\/2026/);
   return {page, row, calls, sold};

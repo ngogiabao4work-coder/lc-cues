@@ -202,6 +202,12 @@ for (const width of [1280, 390]) {
     const card = id => page.locator('#pw_list .pw-card').filter({ has: page.locator('[data-new="' + id + '"], [data-item="' + id + '"]') });
     const visible = card(itemId);
     await visible.waitFor();
+    await visible.getByRole('button',{name:'Ẩn',exact:true}).click();
+    await visible.waitFor({state:'detached'});
+    await page.locator('#pw_chips [data-k=later]').click();
+    await visible.getByRole('button',{name:'Hiện lại',exact:true}).click();
+    await visible.waitFor({state:'detached'});
+    await page.locator('#pw_chips [data-k=can]').click();
     assert.match(await visible.innerText(), width === 390 ? /2m5/ : /2m3/);
     assert.match(await visible.getByRole('list', { name: 'Việc còn thiếu' }).innerText(), /Thiếu \d+ caption/);
     if (width === 390) {
@@ -278,18 +284,40 @@ for (const width of [1280, 390]) {
     }
   });
 }
-test('Ký gửi → nhập giá, soạn bài, bán và đối soát trên màn hình nhỏ',async t=>{
+test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món, nhập giá, soạn bài và bán',async t=>{
   const page=await open(t);
-  await page.locator('#po_sub [data-p=kg]').click();
-  const panel=page.locator('#kg_home');
+  assert.equal(await page.locator('#po_sub [data-p=kg]').count(),0);
+  await page.locator('#pw_side [data-s=kg]').click();
+  const panel=page.locator('#pw_kg');
   const row=panel.locator('.kg-product').filter({hasText:'Mẫu mới'});
   assert.equal(await row.locator('.kg-main b').innerText(),'Mẫu mới');
   if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT});
   await page.setViewportSize({width:390,height:820});
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  assert.doesNotMatch(await panel.innerText(),/Đối soát|Người gửi/);
+  const posted=[];
+  page.on('request',req=>{
+    if (req.method()==='POST' && req.url().endsWith('/api/consign/remove')) posted.push(req.postDataJSON());
+  });
+  await row.getByText('Bỏ món').click();
+  const dlg=page.locator('.kg-dialog');
+  assert.match(await dlg.locator('.kg-folder').innerText(), /Mẫu mới/);
+  assert.ok(await dlg.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
+  await dlg.getByText('Hủy').click();
+  assert.equal(posted.length,0);
+  await row.getByText('Bỏ món').click();
+  await dlg.getByText('Chuyển vào Thùng rác',{exact:true}).click();
+  await dlg.locator('[role=alert]').waitFor();
+  assert.match(await dlg.locator('[role=alert]').innerText(), /Google Drive/);
+  assert.equal(posted.length,1);
+  assert.ok(posted[0].confirm && posted[0].token && posted[0].id);
+  assert.equal(posted[0].dir,undefined);
+  await dlg.getByText('Hủy').click();
+  await panel.locator('[data-id=posted]').click();
+  assert.equal(await row.count(),0);
+  await panel.locator('[data-id=wait]').click();
   await page.setViewportSize({width:1280,height:900});
   await row.getByText('Chi tiết').click();
-  const dlg=page.locator('.kg-dialog');
   await dlg.locator('[name=price]').fill('2tr5');
   await dlg.locator('[data-kg=suggest]').click();
   assert.equal(await dlg.locator('[name=due]').inputValue(),'2000000');
@@ -301,21 +329,15 @@ test('Ký gửi → nhập giá, soạn bài, bán và đối soát trên màn h
   assert.equal(j.price,2500000);
   assert.equal(j.images.length,1);
   assert.ok(!j.active);
-  await page.locator('#po_sub [data-p=kg]').click();
+  await page.locator('#po_sub [data-p=wait]').click();
   await row.getByText('Chi tiết').click();
   page.on('dialog',d=>d.type()==='prompt'?d.accept('2tr4'):d.accept());
   await dlg.locator('[data-kg=sell]').click();
-  await panel.getByText('Ghi đã trả').waitFor();
+  await dlg.waitFor({state:'hidden'});
+  await row.waitFor({state:'detached'});
   assert.equal((await jobs()).find(i=>i.id===j.id).status,'daban');
   await page.setViewportSize({width:390,height:820});
-  await panel.getByText('Ghi đã trả').click();
-  await panel.getByText(/Đã trả \d/).waitFor();
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
-  await panel.getByText('Người gửi',{exact:true}).first().click();
-  await panel.locator('[data-kg=owner]').first().click();
-  await dlg.locator('[name=alias]').fill('Đối tác mới');
-  await dlg.locator('[type=submit]').click();
-  await panel.getByText('Đối tác mới',{exact:true}).waitFor();
 });
 
 test('Random caption cập nhật ngay, giữ cú pháp đúng tài khoản, hỗ trợ hoàn tác và lưu nháp', async t => {

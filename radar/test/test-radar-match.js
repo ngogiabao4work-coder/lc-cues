@@ -73,6 +73,37 @@ test('Khớp hàng · A, B, C theo thứ tự, đúng biên giá, từ khoá và
   post('F','tìm chuôi peri đặc biệt');
   assert.equal(query().rows.find(r=>r.id==='F').matchLevel,'A');
 });
+test('Radar · xếp bài khớp trước giới hạn trang, giữ đúng bộ lọc, từ khóa và mốc 1 giờ', t => {
+  const {db,post}=setup(t);
+  const hour = 3600e3;
+  db.upsertItems([item('stock','Ngọn Revo 12.4',900)]);
+  post('old','tìm ngọn revo 12.4',{age:2*hour,region:'HCM'});
+  post('new','tìm ngọn revo 12.4',{age:hour/2});
+  post('dealer','tìm ngọn revo 12.4',{age:200});
+  db.setAuthor('dealer','dealer');
+  post('other','tìm ngọn',{age:100});
+  post('sell','bán ngọn revo 12.4',{intent:'BAN'});
+  post('hidden','hỏi ngọn',{intent:'HOI'});
+  const radar = options => db.query({status:'new',intents:['MUA','BAN'],days:3,prioritizeMatches:true,...options});
+  assert.deepEqual(radar({limit:2}).rows.map(r=>r.id),['new','old']);
+  assert.deepEqual(radar({offset:1,limit:2,keywords:'ngọn'}).rows.map(r=>r.id),['old','sell']);
+  assert.deepEqual(radar({days:1/24}).rows.map(r=>r.id),['new','sell','other']);
+  assert.deepEqual(radar({region:'HCM'}).rows.map(r=>r.id),['old']);
+  assert.deepEqual(radar({pick:['BAN']}).rows.map(r=>r.id),['sell']);
+  assert.deepEqual(radar({pick:['BAN']}).byIntent,{MUA:3,BAN:1});
+  for (const keywords of ['', 'ngon']) {
+    const rows = radar({keywords,includeDealer:true}).rows;
+    assert.deepEqual(rows.slice(0,2).map(r=>r.id),['new','old']);
+    assert.equal(rows.find(r=>r.id==='dealer').matchLevel,undefined);
+  }
+  db.setStatus(['old','other','sell'],'xong',undefined,['old','sell','new']);
+  assert.deepEqual(db.db.prepare('SELECT postId FROM radar_contact').all().map(r=>r.postId),['old']);
+  db.setStatus(['old','other','sell'],'');
+  assert.equal(db.db.prepare('SELECT COUNT(*) n FROM radar_contact').get().n,0);
+  db.upsertItems([{...item('stock','Ngọn Revo 12.4',900),status:'Đã bán'}]);
+  assert.equal(radar({limit:1}).rows[0].id,'sell');
+  assert.ok(radar().rows.every(r=>!r.matchItems));
+});
 test('Khớp hàng · luôn loại bài của mình, trùng, Dealer, black list, bài bán, đơn chưa hủy',t=>{
   const {db,x,post,query}=setup(t);
   db.upsertItems([item('a','Ngọn Revo 12.4',900)]);

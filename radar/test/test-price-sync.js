@@ -217,6 +217,18 @@ function three(t) {
     save:(values,options)=>prices.setItemPrices(id,values,options)};
 }
 const trio = {dang:7500000,up:900000,web:1200000};
+test('Giá phân loại theo tên món và loại kho, bỏ qua mã đầu tên', t=>{
+  const {db,prices,item}=three(t);
+  const samples=[
+    ['Ngọn mẫu','ngon'], ['004 Bao xanh','bao'], ['Chuôi mới','chuoi'],
+    ['Cơ phá mẫu','pha'], ['Ngọn phá mẫu','pha'], ['Phá nhảy mẫu','pha nhay'],
+    ['Nhảy mẫu','nhay'], ['Găng tay mẫu','phu kien'], ['Nguyên bộ mẫu','nguyen bo'],
+    ['Tên chưa rõ','khac']
+  ];
+  db.upsertItems(samples.map(([name],index)=>({...item,id:'example-'+index,name})));
+  const result = new Map(prices.list().map(row=>[row.name,row.category]));
+  for (const [name,category] of samples) assert.equal(result.get(name),category,name);
+});
 test('ba giá ghi Notion trước, tạo đúng 2 cột số, nhật ký theo từng ô, đồng bộ lại không nhân đôi',async t=>{
   const {db,id,prices,read,save,fake,item} = three(t);
   assert.deepEqual(['7m5','900k','1tr2'].map(priceVnd),Object.values(trio));
