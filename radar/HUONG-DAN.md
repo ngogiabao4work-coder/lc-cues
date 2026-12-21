@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.32.0 – Một hóa đơn cho nhiều món
+
+- Vào **Quản trị web → Hóa đơn**. Chọn hàng nhà hoặc ký gửi, bấm **Thêm món** để thêm dòng. Với phụ kiện ngoài kho, chọn **Tự nhập món** rồi điền tên và giá. Mỗi hóa đơn tối đa 30 món.
+- Sửa giá từng dòng. Nhập phí ship và tiền cọc một lần. Radar giữ tiền cọc theo mã trong hồ sơ khách, phân bổ phần cọc mới theo thứ tự món và tính ship vào dòng đầu tiên.
+- **Xuất ảnh PNG** để xem trước, chép ảnh hoặc tin nhắn. Chỉnh thông tin rồi xuất lại tùy ý. **Che giá** áp dụng cho cả ảnh và tin nhắn.
+- Khi khách chốt, điền link Facebook trước khi xuất ảnh và bấm **Ghi bán** dưới ảnh, kiểm tra rồi xác nhận. **Chỉ ghi CSKH** lưu tổng giá hàng vào hồ sơ khách. Ghi bán còn tạo đơn cho từng mã hàng nhà, lưu món tự nhập tại Radar và ghi mỗi món ký gửi vào một dòng Đã bán trong Kho Notion.
+- Giá thu của ký gửi là tiền hoàn về chủ. Nếu thiếu, nhập ngay dưới ảnh trước khi chốt. Giá này chỉ dùng nội bộ. Khi Notion gián đoạn, mở lại Hóa đơn và bấm **Thử lại** ở dòng chờ. Radar đối chiếu mã hóa đơn trước khi tạo trang.
+
 ## v5.31.2 – Thị trường, Trang chủ, Cài đặt và Báo cáo
 
 - **Thị trường** có 3 nhóm trong mỗi phạm vi. Ở Khách lẻ, chọn **Nhu cầu** để xem xếp hạng và cây nhu cầu, hoặc **Thu mua và vốn** để tìm giá thấp, định giá và xem hiệu suất vốn. Chọn báo cáo trong danh sách bên cạnh.

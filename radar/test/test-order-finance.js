@@ -350,3 +350,150 @@ test('hồ sơ đã cọc được thay bằng đơn, xác nhận tiền cũ và
   assert.equal(totals().received,0);
   assert.equal(totals().pending,0);
 });
+
+function mixedInvoice(t) {
+  const env=fixture(t);
+  const {db,x,consign,remover}=env;
+  const driveRoot=fs.mkdtempSync(path.join(data,'invoice-'));
+  fs.mkdirSync(path.join(driveRoot,'Kho'));
+  new (require('../src/web/settings').Settings)(db).save({driveRoot});
+  db.saveSettings({driveRoot,notionSyncedSource:INVENTORY,notionCustomerSource:CSKH,driveAutoCreate:false});
+  const second='b'.repeat(32);
+  db.upsertItems([stock,{...stock,id:second,name:'Bao thử',stt:15,price:200000}]);
+  x.exec(`INSERT INTO kg_item(owner,dir,name,asking,due,note) VALUES
+    ('Nội bộ','Ký gửi/Mẫu/A','Chuôi mẫu hoàn về 1tr2',1500000,1200000,'Ghi chú kín'),
+    ('Nội bộ','Ký gửi/Mẫu/B','Ngọn thử',900000,NULL,'')`);
+  const inventory={writableScope:()=>INVENTORY,notions:{},notionWrites:0};
+  const writes=[], pages=[], customerId='c'.repeat(32);
+  const remote={drop:false,query:null};
+  const request=async(_,url,method,body)=>{
+    if (url.endsWith(CSKH)) return {properties:{'Giá chốt LC':{type:'number'}}};
+    if (url.endsWith(INVENTORY)) return {properties:{
+      'Tên':{type:'title'},'Giá Thu':{type:'number'},'Giá Bán':{type:'number'},'Ngày Bán':{type:'date'},
+      'Trạng Thái':{type:'select',select:{options:[{name:'Đã bán'}]}},
+      [RELATION]:{type:'relation',relation:{data_source_id:CSKH}}
+    }};
+    if (url.endsWith(CSKH+'/query')) {
+      remote.query?.();
+      return {results:[]};
+    }
+    if (url.endsWith(INVENTORY+'/query')) {
+      return {results:pages.filter(page=>page.properties['Tên'].title[0].text.content===body.filter.title.equals)};
+    }
+    assert.equal(url,'/v1/pages');
+    writes.push(body);
+    if (body.parent.data_source_id===CSKH) return {id:customerId};
+    const page={...body,id:String(pages.length+1).repeat(32)};
+    pages.push(page);
+    if (remote.drop) { remote.drop=false; throw Error('Mất phản hồi sau khi tạo'); }
+    return page;
+  };
+  const create=()=>require('../src/web/routes').createWeb({db,inventory,remover,consign,request,dataDir:data,runSaleSync(){}}).routes;
+  const routes=create();
+  const lines=[{id:ITEM,price:'4m'},{id:'kg:1',price:'1m5'},{manual:true,name:'Phấn',price:'50k'},{id:second,price:'200k'}];
+  const args={buyer:'Khách thử',date:'2026-12-18',facebookLink:'facebook.com/demo.buyer',template:'',
+    payMode:'coc',ship:'30k',deposit:'500k',lines};
+  const preview=patch=>routes['POST /api/web/invoice']({...args,...patch});
+  const confirm=(key,patch)=>routes['POST /api/web/invoice-confirm']({key,sold:true,confirm:true,...patch});
+  return {...env,lines,preview,confirm,create,remote,writes,pages,routes};
+}
+
+test('Hóa đơn hỗn hợp chỉ xem ảnh trước, ghi đúng từng mã, một lượt ship và cọc',async t=>{
+  const {preview,confirm,totals,writes,x,pages,consign,routes}=mixedInvoice(t);
+  const status=await routes['GET /api/web/status'](null,new URL('http://local/?invoice=1'));
+  assert.equal(status.consigned[0].code,'KG001');
+  assert.doesNotMatch(JSON.stringify(status.consigned),/Nội bộ|Ghi chú kín|1200000|hoàn về/);
+  const bill=await preview();
+  assert.match(bill.message,/Phấn/);
+  assert.match(bill.message,/5\.780\.000/);
+  assert.match(bill.message,/5\.280\.000/);
+  assert.doesNotMatch(bill.message,/Nội bộ|1\.200\.000|hoàn về/);
+  assert.equal(writes.length,0);
+  assert.equal(consign.get(1).state,'open');
+  await assert.rejects(confirm(bill.key,{confirm:false}),/Xác nhận/);
+  await assert.rejects(preview({sold:true}),/Xuất ảnh/);
+  const result=await confirm(bill.key,{price:1});
+  assert.equal(result.orderIds.length,2);
+  assert.equal(result.pending,0);
+  assert.equal(writes[0].properties['Giá chốt LC'].number,5750000);
+  assert.equal(pages.length,1);
+  const fields=pages[0].properties;
+  assert.equal(fields['Giá Thu'].number,1200000);
+  assert.equal(fields['Giá Bán'].number,1500000);
+  assert.equal(fields['Ngày Bán'].date.start,'2026-12-18');
+  assert.equal(fields['Trạng Thái'].select.name,'Đã bán');
+  assert.equal(fields[RELATION].relation[0].id,'c'.repeat(32));
+  assert.equal(consign.get(1).state,'sold');
+  assert.equal(totals().received,500000);
+  assert.equal(totals().pending,5280000);
+  assert.equal(totals().owed,1200000);
+  assert.equal(x.prepare("SELECT count(*) n FROM items WHERE status='Đã bán'").get().n,2);
+  assert.deepEqual(await confirm(bill.key),result);
+  assert.equal(writes.length,2);
+});
+
+test('Thử lại sau khi mất phản hồi tạo dòng ký gửi, mở lại Radar cũng không tạo trùng',async t=>{
+  const {preview,confirm,lines,create,remote,pages,writes}=mixedInvoice(t);
+  const {key}=await preview({lines:[lines[1],{id:'kg:2',price:'950k'}]});
+  await assert.rejects(confirm(key),/hoàn về/);
+  assert.equal(writes.length,0);
+  remote.drop=true;
+  assert.equal((await confirm(key,{dues:{'kg:2':'800k'}})).pending,2);
+  assert.equal(pages.length,1);
+  const routes=create();
+  assert.equal((await routes['POST /api/web/invoice-retry']({key})).pending,0);
+  assert.equal(pages.length,2);
+  assert.equal(pages[1].properties['Giá Thu'].number,800000);
+  assert.equal(writes.length,3);
+});
+
+test('Từ chối trùng món, giá sai, ghi khi kho đã đổi và cọc thuộc khách khác',async t=>{
+  const {preview,confirm,lines,writes,x,consign}=mixedInvoice(t);
+  await assert.rejects(preview({lines:[lines[0],lines[0]]}),/đã có/);
+  await assert.rejects(preview({lines:[{manual:true,name:'',price:'20k'}]}),/tên món/);
+  await assert.rejects(preview({lines:[{...lines[0],price:'-1'}]}),/giá chốt/);
+  const {key}=await preview();
+  x.exec("UPDATE kg_item SET rev=rev+1 WHERE id=1");
+  await assert.rejects(confirm(key),/thay đổi/);
+  const bill=await preview();
+  x.prepare(`INSERT INTO sales_lead(name,personId,stage,itemId,quote,deposit,createdAt,updatedAt)
+    VALUES ('Khách mẫu','other.buyer','deposit',?,4000000,500000,1,1)`).run(ITEM);
+  await assert.rejects(confirm(bill.key),/giữ cọc/);
+  assert.equal(writes.length,0);
+  assert.equal(consign.get(1).state,'open');
+});
+
+test('Lỗi khi ghi món cuối hoàn lại tồn kho, sổ ký gửi và giao dịch trên máy',async t=>{
+  const {preview,confirm,x,consign,pages}=mixedInvoice(t);
+  const {key}=await preview();
+  x.exec("CREATE TRIGGER fail_test BEFORE INSERT ON sales_extra BEGIN SELECT RAISE(ABORT,'lỗi thử'); END");
+  await assert.rejects(confirm(key),/chưa ghi bán/);
+  assert.equal(pages.length,0);
+  assert.equal(consign.get(1).state,'open');
+  for(const table of ['invoice_batch','sales_order','sales_payment','invoice_consigned','kg_event']) {
+    assert.equal(x.prepare('SELECT COUNT(*) n FROM '+table).get().n,0);
+  }
+});
+
+test('Hóa đơn tự nhập dùng được khi không có hàng trong kho',async t=>{
+  const {preview,confirm,lines,x,totals,pages}=mixedInvoice(t);
+  x.exec('DELETE FROM items;DELETE FROM kg_item');
+  const {key,message}=await preview({lines:[lines[2]],deposit:0,payMode:'ck'});
+  assert.match(message,/Phấn/);
+  assert.deepEqual((await confirm(key)).orderIds,[]);
+  assert.equal(pages.length,0);
+  assert.equal(totals().received,80000);
+});
+
+test('Khách đã cọc được tính một lần ngay trên ảnh COD, giữ đúng món khi chốt',async t=>{
+  const {preview,confirm,x,totals,lines}=mixedInvoice(t);
+  x.prepare(`INSERT INTO sales_lead(name,personId,stage,itemId,quote,deposit,createdAt,updatedAt)
+    VALUES ('Khách mẫu','demo.buyer','deposit',?,4000000,500000,1,1)`).run(ITEM);
+  const bill=await preview({lines:[lines[1],lines[0]],payMode:'cod',deposit:''});
+  assert.equal(bill.prior,500000);
+  assert.match(bill.message,/5\.030\.000/);
+  await confirm(bill.key);
+  assert.equal(totals().received,500000);
+  assert.equal(totals().pending,5030000);
+  assert.equal(x.prepare('SELECT deposit FROM sales_order').get().deposit,500000);
+});

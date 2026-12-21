@@ -252,6 +252,7 @@ test('ghi bán Zalo, xuất hóa đơn từ đơn đã bán, đối chiếu COD 
   await sale.locator('[name=hidePrice]').check();
   assert.equal(await sale.locator('#sf_receipt img').count(),0);
   await action('ship');
+  await sale.locator('#sr_finance b').getByText(/Đang giao/).waitFor();
   await action('deliver');
   await sale.locator('#sr_finance b').getByText(/Đã giao/).waitFor();
   page.on('dialog',d=>d.accept(d.type()==='prompt'?'Hoàn đơn mẫu':undefined));

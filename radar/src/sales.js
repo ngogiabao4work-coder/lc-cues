@@ -104,7 +104,10 @@ class SalesStore {
   }
 
   transaction(work) {
+    // Khi chốt hóa đơn, mọi recordSale cùng thuộc một giao dịch đồng bộ.
+    if (this.writing) return work();
     this.x.exec('BEGIN IMMEDIATE');
+    this.writing = true;
     try {
       const result = work();
       this.x.exec('COMMIT');
@@ -112,6 +115,8 @@ class SalesStore {
     } catch (e) {
       try { this.x.exec('ROLLBACK'); } catch { }
       throw e;
+    } finally {
+      this.writing = false;
     }
   }
 

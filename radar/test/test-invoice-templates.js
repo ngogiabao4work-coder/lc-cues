@@ -72,3 +72,30 @@ test('vẽ thật 3 mẫu ra PNG 1080 px (cần Chrome)', { skip: !chrome && 'ch
     if (process.env.LCR_SHOT_DIR) fs.writeFileSync(require('node:path').join(process.env.LCR_SHOT_DIR, t + '.png'), Buffer.from(r.image.split(',')[1], 'base64'));
   }
 });
+
+test('Cả ba mẫu và mẫu dự phòng in đủ món, ẩn giá từng dòng cùng tổng và QR', async () => {
+  const lines=[{...row,price:2500000},{code:'KG002',name:'Bao & ngọn',price:340000},{name:'Phấn <x>',price:50000}];
+  for(const template of Object.keys(H.TEMPLATES)) {
+    for(const hidePrice of [true,false]) {
+      let output;
+      const r=await invoice(lines,{...base,template,payMode:'cod',ship:'30k',hidePrice},cfg,{
+        render:async html=>{output=html;return Buffer.from('png');}
+      });
+      assert.match(output,/KG002/);
+      assert.match(output,/Bao &amp; ngọn/);
+      assert.match(output,/Phấn &lt;x&gt;/);
+      assert.ok(!output.includes('undefined'));
+      assert.equal(r.pay.total,2920000);
+      for(const text of [output,r.message]) {
+        for(const amount of ['2.500.000','340.000','50.000','2.920.000']) {
+          assert.equal(text.includes(amount),!hidePrice);
+        }
+      }
+    }
+  }
+  const bill=await invoice(lines,{...base,template:'chuan',payMode:'ck'},cfg,{render:async()=>{throw Error('offline');}});
+  assert.match(bill.note,/đơn giản/);
+  assert.match(bill.message,/KG002/);
+  assert.match(bill.message,/Phấn/);
+  assert.match(bill.image,/^data:image\/png/);
+});

@@ -156,3 +156,32 @@
   #wInbox .inbox-split:has(.inbox-detail:not([hidden])) { grid-template-columns:minmax(0,1fr); }
   #wInbox .inbox-detail { order:-1; }
 }
+
+/* Hóa đơn */
+#web .wbill{grid-template-columns:minmax(0,1.14fr) minmax(360px,1fr)}
+#web .wbill .wfields{grid-template-columns:repeat(2,minmax(0,1fr));margin:16px 0}
+#web .wbillLine{display:grid;grid-template-columns:minmax(0,1fr) minmax(108px,30%) auto;gap:8px;align-items:end;margin-top:12px}
+#web .wbillLine:only-child{grid-template-columns:minmax(0,1fr) minmax(112px,33%)}
+#web .wbillLine [hidden]{display:none}
+#web .wbillManual{grid-column:1/-1}
+#web .wbillLine [name=price],#web #wbillTotal{font-variant-numeric:tabular-nums}
+#web .wbillLine .btn{box-shadow:none;border:0;background:transparent;color:var(--mut);padding:7px 5px}
+#web .wbillLine .btn:hover{color:var(--down);background:var(--card2)}
+#web .wbillAdd{padding:12px 0 16px;border-bottom:1px solid var(--line)}
+#web .wbillAdd button{font-size:14px}
+#web .wbillText{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55;font-size:14px}
+#web #wbillTotal{display:grid;gap:5px;padding:14px 0;margin-bottom:14px;border-block:1px solid var(--line)}
+#web #wbillTotal .wbar:nth-child(2){font-size:19px}
+#web #wbillActions{border-top:1px solid var(--line);padding-top:14px}
+#web #wresult{scroll-margin-top:80px;min-width:0}
+#web #wresult p{margin:12px 0}
+#web .wbill :is(button,input,select):focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:1050px){#web .wbill{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:580px){
+  #web .wbill .wfields{grid-template-columns:minmax(0,1fr)}
+  #web .wbill .wbillLine{grid-template-columns:minmax(0,1fr) auto}
+  #web .wbillLine .wbillName{grid-column:1/-1}
+  #web .wbillLine:only-child label{grid-column:1/-1}
+  #web .wbillLine+.wbillLine{border-top:1px solid var(--line);padding-top:12px}
+  #web .wbill input,#web .wbill select,#web .wbill button{min-height:40px}
+}

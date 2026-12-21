@@ -195,8 +195,46 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       if (!page) {
         properties.Facebook = {url:link};
         if (cols['Ngày Chốt đơn ']) properties['Ngày Chốt đơn '] = {date:{start:sale.date}};
-        await call('/v1/pages','POST',{parent:parent(M.notionId(cfg.notionCustomerSource)), properties});
-      } else await call('/v1/pages/'+M.notionId(page.id),'PATCH',{properties});
+        const added = await call('/v1/pages','POST',{parent:parent(M.notionId(cfg.notionCustomerSource)), properties});
+        return added.id && M.notionId(added.id);
+      }
+      await call('/v1/pages/'+M.notionId(page.id),'PATCH',{properties});
+      return M.notionId(page.id);
+    },
+    async consignmentSchema() {
+      const cols = (await call(api)).properties;
+      M.requireNotionColumns(cols,{'Tên':'title','Giá Thu':'number','Giá Bán':'number','Ngày Bán':'date','Khách Hàng.':'relation'},'Kho Notion');
+      const status = cols['Trạng Thái'];
+      if (!['status','select'].includes(status?.type) || !status[status.type]?.options?.some(o=>o.name==='Đã bán')) {
+        throw Error('Kiểm tra trạng thái Đã bán trong Kho Notion.');
+      }
+      if (M.notionId(cols['Khách Hàng.'].relation.data_source_id)!==M.notionId(cfg.notionCustomerSource)) {
+        throw Error('Nguồn khách của Kho đã đổi. Đồng bộ lại Notion.');
+      }
+      return status.type;
+    },
+    async soldConsignment(line, statusType, beforeCreate) {
+      // Mỗi lần bán có mã riêng. Đọc lại cùng mã sau khi mất phản hồi tạo trang.
+      const query = await call(api+'/query','POST',{filter:{property:'Tên',title:{equals:line.title}},page_size:2});
+      if (query.has_more || query.results.length>1) throw Error('Trùng dòng ký gửi. Kiểm tra Kho Notion.');
+      let page = query.results[0];
+      if (!page) {
+        beforeCreate();
+        page = await call('/v1/pages','POST',{parent:parent(source),properties:{
+          'Tên':{title:rich(line.title)}, 'Trạng Thái':{[statusType]:{name:'Đã bán'}},
+          'Giá Thu':{number:line.due}, 'Giá Bán':{number:line.price}, 'Ngày Bán':{date:{start:line.date}},
+          'Khách Hàng.':{relation:[{id:line.customerId}]}
+        }});
+        inventory.notionWrites++;
+      }
+      const fields=page.properties;
+      if (page.archived || page.in_trash || M.notionId(page.parent?.data_source_id)!==source ||
+          fields?.['Trạng Thái']?.[statusType]?.name!=='Đã bán' || fields['Giá Thu']?.number!==line.due ||
+          fields['Giá Bán']?.number!==line.price || fields['Ngày Bán']?.date?.start!==line.date ||
+          !fields['Khách Hàng.']?.relation?.some(c=>M.notionId(c.id)===line.customerId)) {
+        throw Error('Dòng ký gửi trên Notion chưa khớp. Kiểm tra trước khi thử lại.');
+      }
+      return M.notionId(page.id);
     }
   };
 }
