@@ -1,0 +1,114 @@
+/* Mẫu 432 px xuất ở tỉ lệ 2,5 để được ảnh rộng 1080 px. */
+* {box-sizing:border-box}
+body,p {margin:0}
+body:has(.style-A) {background:#123e32}
+body:has(.style-C) {background:#1b1c1d}
+.paper {
+  font-family:Inter,Arial,sans-serif;overflow-wrap:anywhere;
+  width:432px;padding:0 26px;
+  display:flex;flex-direction:column;
+  font-size:15px;line-height:1.32;letter-spacing:-.018em;
+  background:var(--paper);color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.paper > * {flex-shrink:0}
+.client,.who,.pay-first,.paper footer,.line,.breakdown > div {gap:12px}
+.paper time,.client div:last-child,.breakdown > div > span:last-child {flex:none;white-space:nowrap}
+.paper .product-title {min-width:0;flex:1}
+.paper .policy {padding:12px 0 16px;line-height:1.48;font-size:12.5px;color:var(--soft);border-top:1px solid var(--rule)}
+.paper .remaining .medium {font-size:30px}
+.paper .remaining .wide {font-size:26px}
+.paper .contact {font-size:12.5px;margin-top:2px}
+.paper .payment-status {font-size:17px}
+.paper .product-img {flex:none}
+.paper header, .paper footer, .client, .who, .pay-first, .breakdown > div, .line, .columns {
+  display:flex;align-items:center;justify-content:space-between
+}
+.logo, .mark {display:block;mask-size:contain;mask-repeat:no-repeat;mask-position:left center;background:currentColor}
+.logo {width:72px;height:56px}
+.heading {text-align:right}
+.heading > span {display:block;line-height:1.22}
+.paper small {color:var(--soft);font-size:12.4px;line-height:1.45;display:block;font-weight:490;letter-spacing:.002em}
+.heading small {margin-top:5px}
+.paper b {font-weight:610}
+.style-B .product-title {display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 7px}
+.style-B .product-title b {max-width:100%}
+.line {font-size:16px;letter-spacing:-.025em}
+.price {font-size:15.5px;font-weight:590;white-space:nowrap}
+.breakdown {color:var(--soft);font-size:14.5px}
+.breakdown > div {min-height:25px}
+.breakdown > div > span:last-child {font-weight:540;letter-spacing:-.01em;color:var(--ink)}
+.breakdown .discount, .breakdown .discount > span:last-child {color:var(--accent);font-weight:660}
+.breakdown .total {color:var(--ink);font-weight:650}
+.breakdown .total > span:last-child {font-weight:700}
+.remaining > span {display:block;font-size:15px;font-weight:520}
+.remaining strong {font-size:37px;display:block;font-weight:670;letter-spacing:-.035em;line-height:1.18;margin-top:3px;white-space:nowrap}
+.qr {width:108px;height:108px;display:block;flex-shrink:0;background:#fff;border-radius:5px}
+.address {display:block;line-height:1.25;font-size:13px;font-weight:560;letter-spacing:0}
+
+
+/* A */
+.style-A {--paper:#fffaf0;--ink:#172e26;--soft:#5b6358;--accent:#116246;--rule:#deded0}
+.style-A header {height:98px;color:#123e32}
+.style-A .logo {width:76px;height:59px}
+.style-A .heading > span {font:italic 570 33px/1.17 'Playfair Display',serif;letter-spacing:-.023em}
+.inlay {display:flex;align-items:center;gap:7px;height:6px}
+.inlay::before,.inlay::after {content:"";flex:1;background:#a8ae97;height:1px}
+.inlay i {width:6px;height:6px;transform:rotate(45deg);background:#986432}
+.client {min-height:66px;padding:11px 0;font-size:16px}
+.client div:last-child {text-align:right}
+.client small {margin-bottom:2px}
+.columns {margin:0 -26px;background:#ebece0;padding:0 26px;height:32px;color:#49584a;font-size:12.5px;font-weight:570}
+.style-A .line small {font-size:13px;letter-spacing:-.025em}
+.style-A .line {min-height:55px;padding:9px 0;border-bottom:1px solid var(--rule)}
+.style-A .products {border-bottom:1px solid #bec3b2}
+.style-A .breakdown {padding:14px 0}
+.style-A .total {border-top:1px solid var(--rule);margin-top:5px;padding-top:6px}
+.style-A footer {min-height:134px;background:#123e32;color:#fffaf0;padding:0 26px;margin:0 -26px}
+.style-A .remaining > span {color:#e2eade}
+.style-A .address {margin-top:14px;color:#d6c6a0}
+
+/* B */
+.style-B {--paper:white;--ink:#17181b;--soft:#585d65;--accent:#12624b;--rule:#e1e4e7}
+.style-B header {height:74px}
+.wordmark {display:flex;align-items:center;font-size:21px;letter-spacing:-.035em;font-weight:710;gap:9px}
+.mark {height:32px;width:49px}
+.style-B time {font-size:14px;color:var(--soft);font-weight:510}
+.pay-first {min-height:126px;align-items:center;padding-bottom:17px;border-bottom:1px dashed #bdc1c6}
+.style-B .remaining > span {color:var(--soft);font-size:15.5px}
+.style-B .remaining strong {font-size:40px;letter-spacing:-.04em;font-weight:720}
+.pay-first p {margin-top:9px;font-size:14px;color:var(--soft)}
+.pay-first p b {font-weight:600;color:var(--ink);margin-left:8px}
+.style-B .qr {margin-right:-6px}
+.style-B .heading {height:65px;display:flex;align-items:center;justify-content:space-between}
+.style-B .heading > span {font-size:20px;letter-spacing:-.03em;font-weight:660}
+.style-B .heading small {margin:0;font-size:13px}
+.style-B .line {min-height:45px;padding:10px 0;border-top:1px solid var(--rule)}
+.style-B .line b {font-weight:530}
+.style-B .line small {font-size:12.5px}
+.style-B .breakdown {padding:12px 0 15px;border-top:1px solid #c0c6cc}
+.style-B .breakdown > div {min-height:27px}
+.style-B .total {color:#17181b;font-size:16px}
+.style-B footer {min-height:53px;margin-top:auto;border-top:1px solid var(--rule);font-size:13px;color:var(--soft)}
+.style-B .address {color:var(--ink)}
+
+/* C */
+.style-C {--paper:#1b1c1d;--ink:#fffaf2;--soft:#cac9c5;--accent:#ebc487;--rule:#393a3b}
+.style-C header {height:86px;color:#f5e5ca;border-bottom:1px solid #978266}
+.style-C .logo {width:65px;height:51px}
+.style-C .heading > span {font-size:19px;letter-spacing:.085em;font-weight:600;text-transform:uppercase}
+.style-C .heading small {color:#ded4c2}
+.who {min-height:46px;padding:9px 0;font-size:16px}
+.who time {color:var(--soft);font-size:14px}
+.style-C .line {min-height:68px;padding:9px 0;gap:14px;border-top:1px solid var(--rule)}
+.style-C .products {border-bottom:1px solid var(--rule)}
+.product-img {width:50px;height:50px;object-fit:cover;border-radius:7px}
+.style-C .product-title small {margin-top:3px}
+.style-C .line b {font-weight:540}
+.style-C .line .price {font-weight:570}
+.style-C .breakdown {padding:14px 0}
+.style-C .total {margin-top:3px}
+.style-C footer {flex-direction:row-reverse;min-height:134px;border-top:1px solid #978266;text-align:right}
+.style-C footer > div {margin-left:auto}
+.style-C .remaining > span {color:#efdbc0}
+.style-C .address {margin-top:12px;color:#d7c6a9}

@@ -217,6 +217,12 @@ async function check(url) {
     await input('deposit').fill('500k');
     await input('facebookLink').fill('facebook.com/demo.buyer');
     assert.match(await web.locator('#wbillTotal').innerText(),/5\.580\.000/);
+    await input('discount').fill('6m');
+    assert.match(await web.locator('#wbillTotal').innerText(),/Chiết khấu lớn hơn/);
+    await input('discount').fill('200k');
+    assert.match(await web.locator('#wbillTotal').innerText(),/5\.380\.000/);
+    assert.match(await web.locator('#wbillTotal').innerText(),/4\.880\.000/);
+    assert.equal(await input('template').inputValue(),'bien-nhan');
     const calls=[];
     page.on('request',r=>{if (r.url().endsWith('/invoice-confirm')) calls.push(r.url());});
     await exportButton.click();
@@ -224,11 +230,17 @@ async function check(url) {
     const text=await web.locator('.wbillText').innerText();
     assert.match(text,/KG001/);
     assert.match(text,/Phấn xanh/);
-    assert.match(text,/5\.080\.000/);
+    assert.match(text,/4\.880\.000/);
+    assert.match(text,/Chiết khấu 200\.000/);
     assert.doesNotMatch(text,/1\.350\.000|Nội bộ/);
     await snap('web-mixed');
     await btn('confirmBill').click();
     assert.equal(calls.length,0);
+    await input('discount').fill('0');
+    assert.equal(await web.locator('#wresult img').count(),0);
+    await input('discount').fill('200000');
+    await exportButton.click();
+    await btn('copyText').waitFor();
     for(const width of [320,390,768,1100,1366]) {
       await page.setViewportSize({width,height:900});
       assert.ok(await web.locator('.wbill').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tràn '+width);

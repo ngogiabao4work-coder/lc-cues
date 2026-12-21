@@ -45,6 +45,40 @@ function resolveLines(lines, stock, consign) {
   });
 }
 
+// Chia giá sau giảm theo tỷ lệ từng dòng. Ưu tiên các món đã giữ cọc cao,
+// tính bằng đồng nguyên và dồn sai số làm tròn vào phần còn lại.
+function splitPrices(rows, total, prices) {
+  let weight = rows.reduce((sum,row)=>sum+row.price,0);
+  let minimum = rows.reduce((sum,row)=>sum+row.floor,0);
+  if (total > weight) throw Error('Tiền cọc thêm vượt giá các món chưa giữ cọc.');
+  if (total < minimum) throw Error('Giảm chiết khấu để giữ đủ tiền cọc và giá bán từng món.');
+  rows.sort((a,b)=>b.floor/b.price - a.floor/a.price);
+  for (const {index,price,floor} of rows) {
+    if (floor > price) throw Error('Giá bán của món thấp hơn cọc đã giữ.');
+    minimum -= floor;
+    const rounded = Number((BigInt(total)*BigInt(price)+BigInt(Math.floor(weight/2)))/BigInt(weight));
+    prices[index] = Math.min(total-minimum,Math.max(floor,rounded));
+    total -= prices[index];
+    weight -= price;
+  }
+}
+
+function netPrices(items, total, deposits, extraDeposit = 0) {
+  const prices = [];
+  const rows = items.map((item,index)=>({
+    index, price:item.price, held:deposits.has(item.id), floor:deposits.get(item.id) || 1
+  }));
+  splitPrices(rows,total,prices);
+  // Chỉ món chưa giữ cọc mới nhận được cọc thêm. Nếu chia theo tỷ lệ
+  // chưa đủ, dành đúng khoản này cho cả nhóm rồi chia lại trong từng nhóm.
+  const available = rows.filter(row=>!row.held);
+  if (available.reduce((sum,row)=>sum+prices[row.index],0) < extraDeposit) {
+    splitPrices(available,extraDeposit,prices);
+    splitPrices(rows.filter(row=>row.held),total-extraDeposit,prices);
+  }
+  return prices;
+}
+
 // Lưu bản xem trước ngắn hạn trên máy. Lúc xác nhận, chỉ nhận mã bản xem trước
 // và đối chiếu lại tồn kho, không nhận lại tổng tiền hay tên hàng từ trình duyệt.
 function invoiceCart({rows,consign,settings,db,remover}) {
@@ -61,6 +95,7 @@ function invoiceCart({rows,consign,settings,db,remover}) {
     const items = await resolve(b.lines);
     const link=facebookProfile(b.facebookLink)?.url;
     let prior=0;
+    const deposits=new Map();
     if (link && remover?.sales?.saleLead) {
       const url=new URL(link);
       const person=url.searchParams.get('id') || url.pathname.slice(1);
@@ -68,7 +103,10 @@ function invoiceCart({rows,consign,settings,db,remover}) {
       for (const item of items) {
         if (item.kind!=='home') continue;
         const lead=remover.sales.saleLead({itemId:item.id},person);
-        if (lead?.deposit) held.set(lead.id,lead.deposit);
+        if (lead?.deposit && !held.has(lead.id)) {
+          held.set(lead.id,lead.deposit);
+          deposits.set(item.id,lead.deposit);
+        }
       }
       prior=[...held.values()].reduce((sum,value)=>sum+value,0);
     }
@@ -78,16 +116,18 @@ function invoiceCart({rows,consign,settings,db,remover}) {
     const key = randomUUID();
     const number = key.slice(0,8).toUpperCase();
     const {image,message,note,pay,sale} = await invoice(items,b,settings.config(),{
-      number,channel:db.getSettings().browserChannel
+      number,channel:db.getSettings().browserChannel,minimumPrice:prior+items.length-deposits.size
     });
     if (pay.deposit<prior) throw Error('Tiền cọc thấp hơn khoản đã giữ trong hồ sơ khách.');
+    const prices=netPrices(items,sale.price,deposits,pay.deposit-prior);
     for (const [id,draft] of previews) {
       if (Date.now()-draft.at > maxAge || previews.size >= 30) previews.delete(id);
     }
     const config = db.getSettings();
-    previews.set(key,{at:Date.now(), key, number, items, sale, pay,
+    previews.set(key,{at:Date.now(), key, number, items, sale, pay, prices,
       source:config.notionSyncedSource, customers:config.notionCustomerSource});
-    return {key, image, message, note, recorded:false, prior, deposit:pay.deposit, mode:pay.mode};
+    return {key, image, message, note, recorded:false, prior, deposit:pay.deposit, mode:pay.mode,
+      allocation:pay.discount ? {prices,net:sale.price,ship:pay.total-sale.price,discount:pay.discount} : undefined};
   }
 
   async function current(key) {
@@ -105,4 +145,4 @@ function invoiceCart({rows,consign,settings,db,remover}) {
   return {preview,current};
 }
 
-module.exports = {invoiceCart,consignedProducts};
+module.exports = {invoiceCart,consignedProducts,netPrices};

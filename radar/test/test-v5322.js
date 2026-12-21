@@ -41,7 +41,14 @@ test('launch lấy lại tab khi tab đăng bị đóng, mở lại Chrome khi t
   let closedCtx=0;
   runner.ctx={pages:()=>[],newPage:async()=>{throw new Error('Target closed');},close:async()=>{closedCtx++;}};
   runner.page=closed;
-  await runner.launch().catch(()=>{});   // môi trường test không có Chrome thật
+  // Giả lập Chrome mới để kiểm thử cả trên máy đã có trình duyệt mà không mở hồ sơ thật.
+  const {chromium}=require('playwright-core');
+  const replacement={pages:()=>[live],on(){}};
+  const launch=t.mock.method(chromium,'launchPersistentContext',async()=>replacement);
+  t.mock.method(runner,'placeWindow',async()=>{});
+  await runner.launch();
   assert.equal(closedCtx,1);
-  assert.ok(runner.ctx===null || runner.page!==closed);
+  assert.equal(launch.mock.callCount(),1);
+  assert.equal(runner.ctx,replacement);
+  assert.equal(runner.page,live);
 });

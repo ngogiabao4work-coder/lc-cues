@@ -463,6 +463,31 @@ test('Tổng quan không cần Drive, không gửi ảnh QR, giá hay thông tin
   assert(status.error);assert.equal(status.config.qr,undefined);
 });
 
+test('Chỉ lưu phần mã mới, chỉ trả QR khi mở hóa đơn và giữ được cấu hình cũ', async t=>{
+  const env = await fixture(t);
+  const {routes} = createWeb(env);
+  const status = routes['GET /api/web/status'];
+  const save = routes['POST /api/web/config'];
+  const url = new URL('http://localhost/?invoice=1');
+  const image = await require('qrcode').toBuffer('TEST-LC-533',{width:360});
+  const card = await sharp(image).extend({bottom:120,background:'#ff8888'}).png().toBuffer();
+  const qr = 'data:image/png;base64,'+card.toString('base64');
+  env.settings.save({qr});
+  assert.equal((await status()).config.qr,undefined);
+  const preview = (await status(null,url)).config.qr;
+  assert.match(preview,/^data:image\/png;base64,/);
+  assert.notEqual(preview,qr);
+  assert.equal(env.settings.config().qr,qr);
+  const saved = await save({qr});
+  assert.equal(saved.qr,preview);
+  assert.equal(env.settings.config().qr,preview);
+  assert.ok((await status(null,url)).config.qr);
+  await assert.rejects(save({qr:'data:image/png;base64,AA'}),/Chưa đọc được/);
+  assert.equal(env.settings.config().qr,preview);
+  await save({qr:''});
+  assert.equal(env.settings.config().qr,'');
+});
+
 test('Cấu hình cũ, giao diện kem và GA4 phải có công tắc cùng mã hợp lệ',async t=>{
   const {settings,generate}=await fixture(t);
   const s=siteConfig({font:'archivo',colors:{bg:'#123456'}});

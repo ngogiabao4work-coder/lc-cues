@@ -50,7 +50,12 @@
     return Number.isFinite(time.getTime()) && time.toISOString().startsWith(value);
   }
 
-  const input = { priceVnd, formatPrice, facebookProfile, validSaleDate };
+  function invoiceDiscount(value) {
+    const text = String(value ?? '').trim();
+    return text === '' || text === '0' ? 0 : priceVnd(value);
+  }
+
+  const input = { priceVnd, formatPrice, facebookProfile, validSaleDate, invoiceDiscount };
   if (typeof module === 'object' && module.exports) module.exports = input;
   else root.saleInput = input;
 })(globalThis);
