@@ -1,5 +1,14 @@
 # LC Radar – Hướng dẫn
 
+## v5.42.0 – Ảnh ghép bài tổng đẹp hơn
+
+- Khung ghép mới, học từ mẫu LC Studio: viền be, dải logo dưới cùng, khoảng **4 món một khung**. Ảnh trong khung được cắt cho kín ô; **ảnh riêng từng món vẫn trọn ảnh và nét như cũ**.
+- Số nằm ở góc dưới, Facebook cắt ảnh bìa thành ô vuông cũng không mất số.
+- **Chọn ảnh đẹp nhất cho từng món**: app tự tick ảnh rõ hoa văn nhất khi thêm món. Đã tự tick thì app không đổi, trừ khi bấm nút.
+- **Tự canh khung**: xoay cây cùng chiều, căn giữa, cân sáng nhẹ (không đổi màu). Chỉ áp dụng cho khung ghép, tắt được.
+- Món nào có nền sáng hoặc tối hơn hẳn các món khác thì app báo để đổi ảnh. App không tự sửa nền.
+- Bài đã lưu giữ nguyên ảnh cho tới khi mở ra sửa và lưu lại.
+
 ## v5.41.0 – Bài tổng: ghi chú từng món, kéo đổi số
 
 - Gộp phần hay của bản 5.39 trên máy vào 5.40.

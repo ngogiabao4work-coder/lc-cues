@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const sharp = require('sharp');
 const { makeCollage, makeDetail, smallestShown, splitEven, layout, GAP } = require('../src/collage');
+const photoLook = require('../src/photo-look');
 const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'lc-collage-'));
 after(() => fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
 const spec = { v: [600, 800], h: [800, 600], s: [700, 700], w: [1200, 500] };   // dọc 3:4, ngang 4:3, vuông, panorama
@@ -108,7 +109,7 @@ test('cỡ ảnh nhỏ nhất báo cho Long khớp cách xếp của bản đăn
 
 /* ---------- hai kiểu khung Long chọn ---------- */
 const mixed=n=>Array.from({length:n},(_,i)=>i%10);
-test('Lưới kín và Cây chủ lực: 1, 2, 5, 8, 13, 24 món đều trọn ảnh, không chồng, cạnh dài đúng 2048 px',async()=>{
+test('Lưới kín và Cây chủ lực: 1, 2, 5, 8, 13, 24 món đều kín ô, không chồng, cạnh dài đúng 2048 px',async()=>{
   for(const style of ['luoi','chuluc']) for(const n of [1,2,5,8,13,24]) {
     const pick=mixed(n), files=pick.map(i=>imgs[i]), hero=Math.min(n,5), frames=n>18?3:n>9?2:1;
     const out=await makeCollage(files,{style,hero,frames,order:files.map((_,i)=>i+1),lossless:true});
@@ -119,10 +120,8 @@ test('Lưới kín và Cây chủ lực: 1, 2, 5, 8, 13, 24 món đều trọn �
       assert.equal(format,'png');
       assert.equal(Math.max(width,height),2048,name+' cạnh dài');
       const area=cells.reduce((sum,c)=>sum+c.w*c.h,0)/(width*height);
-      assert.ok(area>(style==='luoi'?.9:.8),`${name} khung ${f+1} còn trống nhiều: ${area}`);
+      assert.ok(area>.86,`${name} khung ${f+1} còn trống nhiều: ${area}`);
       for(const [i,c] of cells.entries()) {
-        const [w,h]=spec[kinds[pick[c.n-1]]];
-        assert.ok(Math.abs(c.w/c.h/(w/h)-1)<.012,`${name} món ${c.n} méo ${c.w}x${c.h}`);
         assert.ok(c.x>=0&&c.y>=0&&c.x+c.w<=width&&c.y+c.h<=height,name);
         for(const b of cells.slice(i+1))assert.ok(c.x+c.w<=b.x||b.x+b.w<=c.x||c.y+c.h<=b.y||b.y+b.h<=c.y,`${name} chồng ${c.n}/${b.n}`);
         assert.equal(c.src,files[c.n-1],'số đi đúng ảnh');
@@ -139,26 +138,62 @@ test('Lưới kín và Cây chủ lực: 1, 2, 5, 8, 13, 24 món đều trọn �
   }
 });
 
-test('màu số và dải logo đúng mẫu đã chốt',async()=>{
-  const at=async(buf,x,y)=>[...await sharp(buf).extract({left:Math.round(x),top:Math.round(y),width:1,height:1}).raw().toBuffer()].slice(0,3);
-  const [a]=await makeCollage(imgs.slice(0,3),{style:'luoi',lossless:true}), c=a.cells[0];
-  const near=(got,want,why)=>assert.ok(got.every((v,i)=>Math.abs(v-want[i])<=3),`${why}: ${got}`);
-  near(await at(a.buf,2,2),[20,20,20],'nền');
-  near(await at(a.buf,c.x,c.y),[20,20,20],'góc bo');
-  near(await at(a.buf,c.x+30,c.y+Math.min(c.w,c.h)*.13*1.13),[240,180,0],'huy hiệu vàng');
-  const [b]=await makeCollage(imgs.slice(0,3),{style:'chuluc',hero:2,lossless:true}), h=b.cells[0], {width,height}=await sharp(b.buf).metadata();
-  near(await at(b.buf,h.x+4,h.y+h.h-4),[15,15,15],'ô số đen');
-  const strip=await sharp(await sharp(b.buf).extract({left:Math.round(width/2)-160,top:height-190,width:320,height:180}).toBuffer()).stats();
-  assert.ok(strip.channels[0].max>240,'có logo trong dải dưới');
+test('viền be, dải logo, và số nằm trong ô vuông Facebook cắt từ giữa khung',async()=>{
+  const near=(got,want,why)=>assert.ok(got.every((v,i)=>Math.abs(v-want[i])<=4),`${why}: ${got}`);
+  for(const style of ['luoi','chuluc']) {
+    const [a]=await makeCollage(imgs.slice(0,4),{style,hero:2,lossless:true}), {width,height}=await sharp(a.buf).metadata();
+    const raw=await sharp(a.buf).removeAlpha().raw().toBuffer(), at=(x,y)=>[...raw.subarray((y*width+x)*3,(y*width+x)*3+3)];
+    near(at(4,4),[250,245,231],'viền');
+    near(at(8,height-8),[23,26,25],'dải dưới');
+    const strip=await sharp(await sharp(a.buf).extract({left:width/2-160,top:height-150,width:320,height:140}).toBuffer()).stats();
+    assert.ok(strip.channels[0].max>240,'có logo trong dải dưới');
+    // Ảnh thử là một màu nên chỗ nào be trong ô cũng là chữ số.
+    for(const c of a.cells) {
+      let low=0, count=0;
+      for(let y=c.y+4;y<c.y+c.h-4;y++)for(let x=c.x+c.w/2|0;x<c.x+c.w-4;x++)if(at(x,y)[0]>235&&at(x,y)[2]>215){low=y;count++;}
+      assert.ok(count>80,`${style} món ${c.n} có số`);
+      assert.ok(low<(height+width)/2,`${style} món ${c.n} số bị cắt`);
+    }
+  }
+});
+
+test('tự canh khung: cây nghiêng về một góc, nằm giữa ô; tắt thì giữ như chụp; cân sáng không lệch màu',async()=>{
+  const cue=async(deg,fill)=>{
+    const f=path.join(dir,`cue${deg}.png`);
+    await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#16181a"/><rect x="330" y="-600" width="240" height="2400" fill="${fill}" transform="rotate(${deg} 450 600)"/></svg>`)).png().toFile(f);
+    return f;
+  };
+  const files=[await cue(20,'#a87848'),await cue(50,'#c8c0b0')], seen=[];
+  for(const f of files)seen.push(await photoLook.analyze(f));
+  assert.ok(Math.abs(seen[0].turn-15)<=2&&Math.abs(seen[1].turn+15)<=2,seen.map(s=>s.turn).join());
+  const [on]=await makeCollage(files,{style:'luoi',lossless:true}), [off]=await makeCollage(files,{style:'luoi',tidy:false,lossless:true});
+  const angle=async(shot,c)=>(await photoLook.analyze(await sharp(shot.buf).extract({left:c.x,top:c.y,width:c.w,height:c.h}).png().toBuffer())).turn;
+  for(const [i,c] of on.cells.entries()) {
+    assert.ok(Math.abs(await angle(on,c))<=2,'bật: đúng góc');
+    assert.ok(Math.abs(await angle(off,off.cells[i])-seen[i].turn)<=2,'tắt: như ảnh gốc');
+  }
+  const px=Buffer.from([100,60,20, 0,0,0, 255,255,255]);
+  photoLook.grade(px,.56);
+  assert.ok(px[0]>100&&px[0]<130);
+  assert.ok(Math.abs(px[0]/px[1]-100/60)<.05);
+  assert.deepEqual([...px.subarray(3)],[0,0,0,255,255,255]);
+  const [plain]=await makeCollage([imgs[0]],{style:'luoi',lossless:true});
+  assert.ok(plain.buf.length,'ảnh không có cây vẫn ghép được');
 });
 
 test('ảnh riêng: trọn ảnh gốc, đúng chiều, tối đa 2048 px và không phóng to',async()=>{
   const large=path.join(dir,'lon.jpg');
   await sharp({create:{width:4032,height:3024,channels:3,background:'#789'}}).jpeg().withMetadata({orientation:6}).toFile(large);
-  for(const style of ['luoi','chuluc']) {
-    const m=await sharp(await makeDetail(large,12,{style})).metadata();
-    assert.deepEqual([m.format,m.width,m.height],['png',1536,2048]);
-    const small=await sharp(await makeDetail(imgs[0],1,{style})).metadata();
-    assert.deepEqual([small.width,small.height],spec.v,'ảnh nhỏ giữ nguyên cỡ');
+  const m=await sharp(await makeDetail(large,12)).metadata();
+  assert.deepEqual([m.format,m.width,m.height],['png',1536,2048]);
+  // Hàng ba ảnh trên Facebook cắt còn khoảng 2:3 ở giữa, số vẫn phải trọn.
+  for(const i of [0,1,2]) {
+    const [w,h]=spec[kinds[i]], raw=await sharp(await makeDetail(imgs[i],1)).removeAlpha().raw().toBuffer();
+    const xs=[], ys=[];
+    for(let p=0;p<raw.length;p+=3)if(raw[p]>235&&raw[p+2]>215){xs.push(p/3%w);ys.push(p/3/w|0);}
+    const half=Math.min(w,h*.64)/2, tall=Math.min(w,h)/2;
+    assert.ok(xs.length>10&&xs.every(x=>Math.abs(x-w/2)<half)&&ys.every(y=>Math.abs(y-h/2)<tall),'số không bị cắt');
   }
+  const small=await sharp(await makeDetail(imgs[0],1)).metadata();
+  assert.deepEqual([small.width,small.height],spec.v,'ảnh nhỏ giữ nguyên cỡ');
 });

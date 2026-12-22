@@ -236,7 +236,7 @@ test('bài cũ giữ nguyên dáng và số ảnh khi bỏ món đã bán, chỉ
   assert.equal(j.images.length,2+j.members.length);
 });
 
-test('ảnh gửi đi: khung và ảnh riêng đều nén một lần, không cắt; Cây chủ lực không chèn logo lên khung đã có dải logo',async t=>{
+test('ảnh gửi đi: khung và ảnh riêng đều nén một lần, không cắt; không chèn logo lên khung đã có dải logo',async t=>{
   const runner=new AccountRunner({store:st,db},{id:'ba',name:'Thử'});
   runner.ctx={newPage(){throw Error('Không được cắt ảnh có số');}};
   const pixels=async file=>sharp(file).greyscale().raw().toBuffer();
@@ -244,7 +244,7 @@ test('ảnh gửi đi: khung và ảnh riêng đều nén một lần, không c�
     const id=await st.saveTong({acc:'ba',captions:{ba:'{ds}'},members:members().filter(m=>m.itemId!=='it2'),frames:1,style,hero:'it3'},root);
     const j={...st.job(id),wm:{mode:'inherit'}}, sent={};
     for(const on of [false,true]) {
-      const {imgs,tmp}=await runner.prepareImages(j,'ba',{...st.settings(),imgVary:true,watermark:{on,jitter:false,pos:style==='luoi'?'tl':'bl'}});
+      const {imgs,tmp}=await runner.prepareImages(j,'ba',{...st.settings(),imgVary:true,watermark:{on,jitter:false,pos:'br'}});
       t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
       assert.equal(imgs.length,4);
       assert.equal(fs.readdirSync(tmp).length,4,'mỗi ảnh một tệp, không nén chồng');
@@ -255,11 +255,14 @@ test('ảnh gửi đi: khung và ảnh riêng đều nén một lần, không c�
       sent[on]=await Promise.all(imgs.map(pixels));
     }
     const changed=i=>!sent[true][i].equals(sent[false][i]);
-    assert.equal(changed(0),style==='luoi',style+' khung');
+    assert.equal(changed(0),false,style+' khung');
     assert.ok([1,2,3].every(changed),style+' ảnh riêng có logo');
     // Logo đặt trùng góc số thì tự sang góc bên kia, số còn nguyên.
-    const wm=watermark.resolve({on:true,pos:style==='luoi'?'tl':'bl'},j,j.images[1],1);
-    assert.equal(wm.pos,style==='luoi'?'tr':'br');
+    assert.equal(watermark.resolve({on:true,pos:'br'},j,j.images[1],1).pos,'bl');
+    // Bài lưu từ 5.40: số ở góc trái, khung Lưới kín chưa có dải logo.
+    const {tidy,...before}=j.collage, old={...j,collage:before}, corner=style==='luoi'?'tl':'bl';
+    assert.equal(watermark.resolve({on:true,pos:corner},old,j.images[1],1).pos,style==='luoi'?'tr':'br');
+    assert.equal(!!watermark.resolve({on:true,pos:'br'},old,j.images[0],0),style==='luoi');
   }
 });
 

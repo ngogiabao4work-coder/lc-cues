@@ -115,8 +115,8 @@ test('tạo bài: món thiếu ảnh bỏ một lần bấm, thiếu nhóm thì 
   await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
   const saved = (await jobs()).find(j => j.id !== oldId);
   assert.deepEqual(saved.members.map(m => [m.itemId, m.photos.length]), [['m2', 1], ['m1', 4], ['m3', 1]]);
-  assert.deepEqual([saved.active, saved.nGroups, saved.setupIssue, saved.collage.frames], [1, 1, '', 1]);
-  assert.deepEqual([saved.collage.style, saved.images.length], ['luoi', 4], 'mặc định Lưới kín, một khung và ba ảnh riêng');
+  assert.deepEqual([saved.active, saved.nGroups, saved.setupIssue, saved.collage.frames], [1, 1, '', 2]);
+  assert.deepEqual([saved.collage.style, saved.images.length], ['luoi', 5], 'mặc định Lưới kín, sáu ảnh thành hai khung, thêm ba ảnh riêng');
 });
 
 test('bài cũ không đăng được hiện lý do, sửa xong thì hết', async t => {
@@ -136,9 +136,8 @@ test('số khung tự chia theo mật độ cho bài mới, báo ảnh nhỏ, t�
   await page.locator('[data-pt-new]').click();
   await add(page, 'm1', 'm2', 'm3', 'm6', 'm7', 'm8', 'm9');
   await page.locator('#pt_sizes').getByText(/Ảnh nhỏ nhất trong khung \d+ × \d+ px/).waitFor();
-  assert.equal(await page.locator('#pt_frames').inputValue(), '1');
+  assert.equal(await page.locator('#pt_frames').inputValue(), '2', 'bốn ảnh một khung');
   await page.locator('#pt_own').uncheck();
-  assert.equal(await page.locator('#pt_frames').inputValue(), '2', 'không có ảnh riêng thì chia khung thưa hơn');
   await page.locator('#pt_frames').selectOption('1');
   for (const card of await page.locator('.pt-card').all()) for (const i of [1, 2, 3]) await card.locator('[data-pt-photo]').nth(i).check();
   await page.locator('#pt_sizes.pt-tiny').waitFor();

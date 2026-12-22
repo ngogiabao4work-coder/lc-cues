@@ -50,6 +50,7 @@ const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
 const tong = require('./src/tong');
+const photoLook = require('./src/photo-look');
 
 // Giữ các lý do đã lưu ở bản cũ. Nút Ẩn chỉ đổi cách hiển thị, không tắt bài.
 const WAIT_LATER_REASONS = ['Ẩn', 'Giá thấp', 'Chờ chụp lại', 'Chờ ghép bộ'];
@@ -674,6 +675,17 @@ const routes = {
     const job = jobId ? poster.store.job(positiveId(jobId, 'Mã bài')) : null;
     const folder = await driveThumbs.versions(drive.root(), await postFolderPhotos(drive.root(), postPhotoDir(itemId, job)));
     return itemId ? { ...folder, issue: poster.store.itemStockIssue(itemId) } : folder;
+  },
+  /* Ảnh đáng đưa lên khung nhất của một món, và độ sáng nền từng ảnh. Đo trên bản nhỏ đã lưu sẵn. */
+  'GET /api/post/photo-look': async (_, u) => {
+    const {dir, photos} = await postFolderPhotos(drive.root(), postPhotoDir(u.searchParams.get('itemId') || '', null));
+    const looks = [];
+    for (const name of photos) {
+      const file = await drivePhotoFile(drive.root(), dir, name);
+      const {score, floor} = file ? await driveThumbs.read(file, 320).then(t => photoLook.analyze(t.body)).catch(() => ({})) : {};
+      looks.push({name, score:score || 0, floor:floor ?? null});
+    }
+    return { dir, looks };
   },
   'POST /api/post/images': b => {
     if (b.driveDir) {

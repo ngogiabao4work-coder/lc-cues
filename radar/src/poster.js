@@ -1135,7 +1135,7 @@ class PostStore {
     if (!b.style && previous && !old.style) return null;
     const style = b.style || old.style || 'luoi';
     if (!collageRenderer.isStyle(style)) throw Object.assign(new Error('Kiểu khung không hợp lệ'), { http: 400 });
-    return { style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false,
+    return { style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false, tidy: (b.tidy ?? old.tidy) !== false,
       max: Math.max(1, Math.min(MAX_IMAGES, Math.round(Number(b.max ?? old.max)) || TONG_IMAGES)) };
   }
   async buildCollage(previous, { members, root, frames, look, lineTemplate = previous?.collage?.lineTemplate, key = previous?.id, force = false }, save) {
@@ -1176,7 +1176,7 @@ class PostStore {
         images.push(...names);
         for (const { file, n } of own) {
           const name = `ct-${token}-${n}.png`;
-          await collageRenderer.makeDetail(file, n, { style: look.style, outFile: path.join(stage, name) });
+          await collageRenderer.makeDetail(file, n, { outFile: path.join(stage, name) });
           images.push(name);
         }
       }

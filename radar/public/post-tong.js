@@ -9,8 +9,8 @@
   const jobsTong = () => (PO?.jobs || []).filter(j => j.kind === 'tong');
   /* Hai kiểu khung, hình nhỏ vẽ đúng cách xếp thật. */
   const STYLES = {
-    luoi: ['Lưới kín', '<rect width="64" height="80" fill="#141414"/><g fill="#7d8a86"><rect x="2" y="2" width="19" height="25" rx="1"/><rect x="22.5" y="2" width="19" height="25" rx="1"/><rect x="43" y="2" width="19" height="25" rx="1"/><rect x="2" y="28.5" width="37" height="27" rx="1"/><rect x="40.5" y="28.5" width="21.5" height="27" rx="1"/><rect x="2" y="57" width="19" height="21" rx="1"/><rect x="22.5" y="57" width="39.5" height="21" rx="1"/></g><g fill="#f0b400"><circle cx="6.5" cy="6.5" r="3"/><circle cx="27" cy="6.5" r="3"/><circle cx="47.5" cy="6.5" r="3"/><circle cx="6.5" cy="33" r="3"/><circle cx="45" cy="33" r="3"/><circle cx="6.5" cy="61.5" r="3"/><circle cx="27" cy="61.5" r="3"/></g>'],
-    chuluc: ['Cây chủ lực', '<rect width="64" height="80" fill="#0f0f0f"/><g fill="#7d8a86"><rect width="42" height="50"/><rect x="43" width="21" height="24.5"/><rect x="43" y="25.5" width="21" height="24.5"/><rect y="51" width="20" height="21"/><rect x="21" y="51" width="43" height="21"/></g><g fill="#0f0f0f"><rect y="40" width="10" height="10"/><rect x="43" y="19.5" width="5" height="5"/><rect x="43" y="45" width="5" height="5"/><rect y="67" width="5" height="5"/><rect x="21" y="67" width="5" height="5"/></g><rect x="27" y="74" width="10" height="4" rx="1" fill="#f5efe0"/>']
+    luoi: ['Lưới kín', '<rect width="64" height="80" fill="#faf5e7"/><g fill="#58645f"><rect x="1" y="1" width="30.5" height="35.5"/><rect x="32.5" y="1" width="30.5" height="35.5"/><rect x="1" y="37.5" width="30.5" height="35.5"/><rect x="32.5" y="37.5" width="30.5" height="35.5"/></g><path d="M0 74h64v6H0z" fill="#171a19"/><path d="M27 77h10" stroke="#faf5e7" stroke-width="2"/>'],
+    chuluc: ['Cây chủ lực', '<rect width="64" height="80" fill="#faf5e7"/><g fill="#58645f"><rect x="1" y="1" width="40.5" height="72"/><rect x="42.5" y="1" width="20.5" height="23.3"/><rect x="42.5" y="25.3" width="20.5" height="23.3"/><rect x="42.5" y="49.6" width="20.5" height="23.4"/></g><path d="M0 74h64v6H0z" fill="#171a19"/><path d="M27 77h10" stroke="#faf5e7" stroke-width="2"/>']
   };
   const MAX_CHOICES = [12, 16, 20, 25, 30];
   const defaultCaption = () => RandomCaption.build({ price: 'mx' }, 5, true);
@@ -50,7 +50,7 @@
   const nameOf = id => itemOf(id)?.name || S.blocked.find(m => m.itemId === id)?.name || id;
   const payload = () => S.members.map(({ itemId, photos, label, note, showPrice }) => ({ itemId, photos, label, note, showPrice }));
   const nPhotos = () => S.members.reduce((n, m) => n + m.photos.length, 0);
-  const look = () => ({ frames: S.frames, style: S.style, hero: S.hero, own: S.own, max: S.max });
+  const look = () => ({ frames: S.frames, style: S.style, hero: S.hero, own: S.own, tidy: S.tidy, max: S.max });
   const nFrames = () => Math.min(S.frames, nPhotos() || 1);
   /* Bao nhiêu món đầu có ảnh riêng, sau khi trừ các khung trong mức ảnh một bài. */
   const nOwn = () => S.own ? Math.min(S.members.length, Math.max(0, S.max - nFrames())) : 0;
@@ -114,9 +114,9 @@
     S.frame.edit(acc || S.acc);
   }
   /* ---------- kiểu ảnh ----------
-     Số khung của bài mới tự chia cho tới khi Long chọn: có ảnh riêng thì khoảng 9 ảnh một khung, không có thì 6. */
+     Số khung của bài mới tự chia cho tới khi Long chọn: bốn ảnh một khung thì cây nào cũng rõ. */
   function photosChanged() {
-    if (S.autoFrames) S.frames = Math.min(4, Math.ceil(nPhotos() / (S.own ? 9 : 6))) || 1;
+    if (S.autoFrames) S.frames = Math.min(4, Math.ceil(nPhotos() / 4)) || 1;
     drawLook();
     clearTimeout(S.sizing);
     S.sizing = setTimeout(async () => {
@@ -137,6 +137,7 @@
     for (const el of $$('#pt_dlg [name=pt_style]')) el.checked = el.value === S.style;
     $('#pt_frames').value = S.frames;
     $('#pt_own').checked = S.own;
+    $('#pt_tidy').checked = S.tidy;
     const hero = $('#pt_hero'), at = Math.max(0, S.members.findIndex(m => m.itemId === S.hero));
     hero.closest('label').hidden = S.style !== 'chuluc' || !S.members.length;
     hero.innerHTML = S.members.map((m, i) => `<option value="${esc(m.itemId)}" ${i === at ? 'selected' : ''}>${i + 1}. ${esc(nameOf(m.itemId))}</option>`).join('');
@@ -279,7 +280,7 @@
   function noteCard(m, text) {
     const t = trouble(m), note = m.node.querySelector('.pt-note');
     markOwn(m, S.members.indexOf(m) < nOwn());
-    const say = t?.text || text || m.hint || '';
+    const say = t?.text || text || m.hint || m.tone || '';
     note.classList.toggle('warnline', !!t);
     note.innerHTML = esc(say) + (t?.retry ? ' <button type="button" class="btn btn-sm" data-pt-reload>Đọc lại ảnh</button>' : '');
   }
@@ -315,6 +316,7 @@
       if (current === S && S.members.includes(m)) {
         const info = await api('/api/post/drive-photos?itemId=' + encodeURIComponent(m.itemId), 'GET', null, true).catch(() => ({ dir: '', photos: [], v: [], state: 'error' }));
         if (current === S && S.members.includes(m)) loaded(m, info);
+        if (current === S && m.auto) await pickBest(m);
       }
       done();
     }));
@@ -335,9 +337,41 @@
     status();
     S.frame.edit(S.acc);
   }
+  /* Máy chấm ảnh của món rồi tick một ảnh rõ hoa văn nhất. Long đã tự tick thì không đụng vào. */
+  async function pickBest(m) {
+    const current = S, info = S.folders[m.itemId];
+    if (!info?.photos.length) return;
+    info.looks ||= (await api('/api/post/photo-look?itemId=' + encodeURIComponent(m.itemId), 'GET', null, true).catch(() => null))?.looks;
+    if (current !== S || !m.auto || !S.members.includes(m) || S.folders[m.itemId] !== info || !info.looks) return;
+    const best = info.looks.reduce((a, b) => b.score > a.score ? b : a);
+    if (best.score && info.photos.includes(best.name)) m.photos = [info.dir + '/' + best.name];
+    fillCard(m);
+    checkTone();
+    photosChanged();
+    status();
+    S.frame.edit(S.acc);
+  }
+  async function bestPhotos(button) {
+    const current = S, ready = S.members.filter(m => S.folders[m.itemId]?.photos.length);
+    button.disabled = true;
+    for (const m of ready) m.auto = true;
+    await Promise.all(ready.map(pickBest));
+    if (current !== S) return;
+    button.disabled = false;
+    touched();
+  }
+  /* Nền ảnh nào sáng hẳn so với các món còn lại thì báo Long, app không tự sửa nền. */
+  function checkTone() {
+    const tones = S.members.map(m => [m, S.folders[m.itemId]?.looks?.find(l => m.photos[0]?.endsWith('/' + l.name))?.floor]).filter(x => x[1] != null);
+    const sorted = tones.map(x => x[1]).sort((a, b) => a - b), middle = sorted[(sorted.length - 1) >> 1];
+    for (const [m, floor] of tones) {
+      m.tone = tones.length > 2 && Math.abs(floor - middle) > 45 ? `Nền ảnh này ${floor > middle ? 'sáng' : 'tối'} hơn hẳn các món khác. Chọn ảnh khác hoặc chụp lại nền giống cho đều.` : '';
+      noteCard(m);
+    }
+  }
   function add(ids) {
     if (S.members.length + ids.length > MAX_ITEMS) { $('#pt_pickmsg').textContent = `Mỗi bài tổng tối đa ${MAX_ITEMS} món.`; return; }
-    const added = ids.map(itemId => ({ itemId, photos: [] }));
+    const added = ids.map(itemId => ({ itemId, photos: [], auto: true }));
     S.members.push(...added);
     membersChanged();
     for (const m of added) loadPhotos(m);
@@ -408,7 +442,7 @@
   function open(job) {
     const accs = PO.settings.accs, acc = job?.acc || accs[0].id;
     S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc, frames: job?.collage?.frames || 1, autoFrames: !job,
-      style: job?.collage?.style || 'luoi', hero: job?.collage?.hero || '', own: job?.collage?.own !== false, max: job?.collage?.max || 12, active: !!job?.active,
+      style: job?.collage?.style || 'luoi', hero: job?.collage?.hero || '', own: job?.collage?.own !== false, tidy: job?.collage?.tidy !== false, max: job?.collage?.max || 12, active: !!job?.active,
       members: (job?.members || []).map(({ itemId, photos, label, note, showPrice }) => ({ itemId, photos: photos.slice(), label, note, showPrice })),
       lineTemplate: job?.collage?.lineTemplate || tongCaption.standard,
       caps: job ? { ...job.captions } : { [acc]: defaultCaption() }, ignored: [...(job?.ignoredPrices || [])],
@@ -432,12 +466,14 @@
         <div class="pt-part pt-col-pick"><h3><span>1</span>Chọn món</h3><div id="pt_groups">${groupControl()}</div>
           <input type="search" id="pt_find" aria-label="Tìm món" placeholder="Tìm món còn hàng"><div class="warnline" id="pt_pickmsg" role="status"></div><div id="pt_pick"></div></div>
         <div class="pt-part pt-col-photos"><h3><span>2</span>Ảnh từng món</h3><div class="mut">Thứ tự món là số trên ảnh. Mỗi món tối đa ${MAX_PHOTOS} ảnh.</div>
+          <div><button type="button" class="btn btn-sm" data-pt-best>Chọn ảnh đẹp nhất cho từng món</button></div>
           <div class="pt-drop" id="pt_drop" hidden></div><div id="pt_members" data-empty="Bấm món ở mục 1 để thêm vào bài."></div></div>
         <div class="pt-col-post">
           <div class="pt-part"><h3><span>3</span>Kiểu ảnh<b id="pt_set" role="status"></b></h3>
             <div class="pt-styles" role="radiogroup" aria-label="Kiểu khung">${Object.entries(STYLES).map(([key, [name, art]]) => `<label><input type="radio" name="pt_style" value="${key}"><svg viewBox="0 0 64 80" width="48" height="60" aria-hidden="true">${art}</svg><span>${name}</span></label>`).join('')}</div>
             ${job && !job.collage?.style ? '<div class="mut">Bài này đang dùng khung kiểu cũ. Lưu lại sẽ đổi sang kiểu đang chọn.</div>' : ''}
             <label class="f pt-hero" hidden><span>Cây chính</span><select id="pt_hero"></select></label>
+            <label class="pt-check"><input type="checkbox" id="pt_tidy"> Tự canh khung: xoay cây cùng chiều, căn giữa, cân sáng nhẹ</label>
             <label class="pt-check"><input type="checkbox" id="pt_own"> Kèm ảnh riêng từng món, đánh cùng số</label>
             <div class="pt-frames"><label class="f"><span>Số khung</span><select id="pt_frames">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join('')}</select></label>
               <label class="f"><span>Tối đa</span><select id="pt_max">${[...new Set([...MAX_CHOICES, S.max])].sort((a, b) => a - b).map(n => `<option value="${n}">${n} ảnh một bài</option>`).join('')}</select></label>
@@ -527,6 +563,7 @@
     else if (d.ptDrop !== undefined) remove(S.members.filter(x => trouble(x)?.drop));
     else if (d.ptRm !== undefined) remove([m]);
     else if (d.ptReload !== undefined) loadPhotos(m);
+    else if (d.ptBest !== undefined) await bestPhotos(t);
     else if (d.ptSuggest !== undefined) await suggest(m, t);
     else if (d.ptMv !== undefined) {
       const i = S.members.indexOf(m), k = i + +d.d;
@@ -576,7 +613,9 @@
       if (t.checked && m.photos.length >= MAX_PHOTOS) { t.checked = false; noteCard(m, `Mỗi món tối đa ${MAX_PHOTOS} ảnh. Bỏ tick một ảnh khác trước.`); return; }
       m.photos = t.checked ? [...m.photos, t.value] : m.photos.filter(p => p !== t.value);
       m.hint = '';
+      m.auto = false;
       noteCard(m);
+      checkTone();
       photosChanged();
     }
     else if (d.ptCap) { S.caps[d.ptCap] = t.value; captionSummary(); S.checkCap[d.ptCap](true); }
@@ -585,6 +624,7 @@
     else if (t.id === 'pt_frames') setFrames(+t.value);
     else if (t.name === 'pt_style') { S.style = t.value; photosChanged(); }
     else if (t.id === 'pt_hero') { S.hero = t.value; photosChanged(); }
+    else if (t.id === 'pt_tidy') S.tidy = t.checked;
     else if (t.id === 'pt_own') { S.own = t.checked; photosChanged(); }
     else if (t.id === 'pt_max') { S.max = +t.value; drawLook(); }
     else return;

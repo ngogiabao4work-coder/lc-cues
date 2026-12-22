@@ -75,18 +75,18 @@ function resolve(globalCfg,job,imageName,index) {
   const g={...DEFAULTS,...globalCfg}, w=job?.wm||{}, custom=w.mode==='custom';
   const override=Object.hasOwn(w.images||{},imageName) ? w.images[imageName] : null;
   const tong=job?.collage, frame=tong?.files?.includes(imageName);
-  // Khung Cây chủ lực đã có dải logo ở dưới, không chèn thêm lần nữa.
-  if (tong?.style==='chuluc' && frame) return null;
+  // Khung đã có dải logo ở dưới, không chèn thêm lần nữa. Khung Lưới kín lưu từ 5.40 chưa có dải này.
+  if (tong?.style && frame && (tong.style==='chuluc' || 'tidy' in tong)) return null;
   if (w.mode==='off' || override==='off' || (!g.on&&!custom) ||
       (g.apply==='first' && index!==0) || (g.apply==='firstN' && index>=g.n)) return null;
   const value=k=>custom ? w[k]??g[k] : g[k];
   const color=value('color');
   if (g.logo==='custom' && !CUSTOM.test(g.customFile)) throw invalid('Tên logo không hợp lệ');
-  // Góc đã có số món thì logo sang góc bên kia.
+  // Góc đã có số món thì logo sang góc bên kia. Ảnh riêng từ 5.42 đánh số ở dưới phải, bài lưu trước đó ở bên trái.
   let pos=override||value('pos');
   if (tong?.style && (frame || tong.details?.includes(imageName))) {
-    if (tong.style==='luoi' && pos==='tl') pos='tr';
-    if (tong.style==='chuluc' && pos==='bl') pos='br';
+    const taken='tidy' in tong?'br':tong.style==='luoi'?'tl':'bl';
+    if (pos===taken) pos=pos[0]+(pos[1]==='l'?'r':'l');
   }
   return {pos,sizePct:value('sizePct'),marginPct:g.marginPct,
     opacity:value('opacity'),crisp:value('crisp'),color,logoFile:g.logo==='custom' ? g.customFile : files[color]||'lc51',

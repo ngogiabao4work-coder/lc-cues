@@ -97,7 +97,7 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
           const shots=await collage.makeCollage(sources,{frames,order,scale:full?1:.5,lossless:true,...collage.coverOf(look,j.members)});
           const drawn=shots.map(shot=>()=>shot.buf);
           if(look?.own)for(const m of j.members.filter(m=>m.photos.length).slice(0,Math.max(0,look.max-shots.length)))
-            drawn.push(()=>collage.makeDetail(sources[order.indexOf(m.n)],m.n,{style:look.style}));
+            drawn.push(()=>collage.makeDetail(sources[order.indexOf(m.n)],m.n));
           work=[];
           for(const [i,draw] of drawn.entries()){
             const name=j.images?.[i]||'collage-'+i+'.jpg', file=path.join(tmp,i+'.png');
