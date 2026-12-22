@@ -129,7 +129,7 @@
     else if (row.target && total < row.target) {
       const info = (daily.notes || {})[pcAcc] || {};
       const parts = [];
-      if (info.missed) parts.push(`${info.missed} lượt bị bỏ vì app không chạy lúc tới giờ`);
+      if (info.missed) parts.push(`${info.missed} lượt bị bỏ vì quá giờ (app tắt, máy ngủ hoặc tạm dừng)`);
       if (info.why) parts.push(info.why);
       note = `Hôm nay xếp được ${total}/${row.target}, thiếu ${row.target - total}: ${parts.join('; ') || 'hết nhóm tới hạn hoặc hết khung giờ'}.`;
     }

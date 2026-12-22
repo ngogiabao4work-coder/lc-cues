@@ -125,6 +125,20 @@ class Recovery {
     }
     return {times,update};
   }
+  // Phiên đứt do app tắt / mất điện mà đã sang ngày khác hoặc quá hạn: đóng phiên cũ,
+  // không giữ tài khoản đứng im cả ngày. Phiên do Long bấm Tạm dừng thì vẫn giữ.
+  expired(h,now) { return h.type==='crash' && (now-h.since>this.prefs().hours*HOUR || day(h.since)!==day(now)); }
+  close(acc,items) {
+    const msg='App tắt giữa chừng, phiên đã quá hạn', now=Date.now();
+    for (const q of items) {
+      this.x.prepare("UPDATE prun SET status='dung',msg=?,endedAt=? WHERE id=? AND status IN ('cho','dang')")
+        .run(msg,now,q.kind==='run'?q.id:q.resume?.runId||0);
+      if (q.kind==='plan') this.x.prepare("UPDATE pplan SET status='bo',msg=? WHERE id=? AND status IN ('cho','dang')").run(msg,q.id);
+      this.forget(acc,q);
+    }
+    this.log('Đóng '+items.length+' phiên cũ của '+this.engine.runner(acc).acc.name+' vì đã quá hạn, tài khoản chạy tiếp lịch mới');
+    this.engine.markReplan();
+  }
   accept(work,context,now) {
     const x=this.x, prefs=this.prefs();
     const holds=new Map(x.prepare('SELECT * FROM phold').all().map(h=>[h.acc,h]));
@@ -143,12 +157,18 @@ class Recovery {
           const type=previous?.type || 'crash';
           let wake=previous?.wake??(now+prefs.seconds*1000);
           if (type==='crash') {
-            if (!prefs.automatic || now-since>prefs.hours*HOUR || day(since)!==day(now) || !this.engine.store.settings().on) wake=0;
+            if (!prefs.automatic || !this.engine.store.settings().on) wake=0;
             else if (wake) wake=now+prefs.seconds*1000;
           }
           accepted.set(acc,{type,since,wake});
         }
       }
+    }
+    for (const [acc,h] of accepted) {
+      if (!this.expired(h,now)) continue;
+      accepted.delete(acc);
+      this.close(acc,work.filter(w=>w.acc===acc && post(w.q)).map(w=>w.q));
+      for (let i=work.length;i--;) if (work[i].acc===acc && post(work[i].q)) work.splice(i,1);
     }
     for (const [acc,h] of accepted) this.setHold(this.engine.runner(acc),h);
     if (accepted.size) this.log('Giữ phiên sau khi mở lại · '+accepted.size+' tài khoản');
@@ -229,6 +249,12 @@ class Recovery {
         continue;
       }
       if (!this.pending(r)) { this.setHold(r,null); continue; }
+      if (!r.busy && this.expired(r.hold,now)) {
+        durable(this.x,()=>atomic(this.x,()=>this.close(r.acc.id,r.queue.filter(post))));
+        r.queue=r.queue.filter(q=>!post(q));
+        this.setHold(r,null);
+        continue;
+      }
       if (r.hold.wake && r.hold.wake<=now && !this.block(r,now)) this.resume(r.acc.id,false,now);
     }
   }

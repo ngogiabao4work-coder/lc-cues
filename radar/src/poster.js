@@ -1915,9 +1915,23 @@ class AccountRunner {
     }
     this.pump();
   }
+  /* phiên theo lịch chạy sát phiên trước vẫn phải nghỉ như giữa hai nhóm (đăng dồn dễ bị Facebook cảnh báo).
+     Đăng ngay / chạy thử là Long tự bấm; phiên khôi phục đã có mốc nghỉ riêng. */
+  restBefore(q) {
+    if (!q || q.resume || !(q.kind === 'plan' || (q.kind === 'run' && this.st.x.prepare('SELECT kind FROM prun WHERE id = ?').get(q.id)?.kind === 'lich'))) return 0;
+    const last = this.st.x.prepare("SELECT MAX(t) t FROM pact WHERE acc = ? AND kind = 'post'").get(this.acc.id).t || 0;
+    return last ? last + this.eng.recoveryGap(this.acc.id) - Date.now() : 0;
+  }
   async pump() {
     if (this.busy || this.eng.updating || this.hold) return;
     if (this.eng.recovery?.gate(this,this.queue[0])) return;
+    const rest = this.restBefore(this.queue[0]);
+    if (rest > 0) {
+      this.phase = `Nghỉ ${Math.ceil(rest / 60e3)} phút trước phiên kế tiếp`;
+      clearTimeout(this.restTimer);
+      this.restTimer = setTimeout(() => this.pump(), Math.min(rest, 30e3)); this.restTimer.unref?.();
+      return;
+    }
     const it = this.queue.shift(); if (!it) return;
     this.suspended = false;
     this.savedPoint = null;
@@ -1935,6 +1949,7 @@ class AccountRunner {
   }
   onBlocked(msg) {
     const h = this.st.onWarn(this.acc.id);
+    this.eng.markReplan();   // xếp lại để các ngày sau khi hết nghỉ và acc khác không bị trống lịch
     this.log('alert', `Facebook cảnh báo "${msg}" → acc nghỉ ${Math.round(h)} giờ, quay lại ~40% số nhóm; bài tự xếp giờ chuyển sang acc khác`);
     toast('LC Radar – acc bị Facebook cảnh báo', `${this.acc.name}: "${msg}". Acc nghỉ ${Math.round(h)} giờ.`);
   }
@@ -2234,6 +2249,8 @@ class AccountRunner {
       if (prior) x.prepare("UPDATE prun SET status='dung', msg=?, endedAt=? WHERE id=?").run(msg,Date.now(),prior.id);
       return upd({ status: 'bo', msg });
     }
+    const start0 = new Date();   // phiên chờ lâu trong hàng đợi có thể đã qua khung giờ hoặc sang ngày khác
+    if (!resume && (pl.day !== dayKey(start0) || start0.getHours() * 60 + start0.getMinutes() > s.win[1])) return upd({ status: 'bo', msg: 'Quá giờ' });
     const left = st.sendBudget(acc, s);
     let planned = []; try { planned = JSON.parse(pl.tasks || '[]'); } catch { }
     let tasks, skipped = resume?.skipped || 0;
@@ -3519,7 +3536,14 @@ class PostEngine {
           this.planning(()=>this.planAccounts(date,s),false);
       }
     }
+    // phiên ngày trước chưa chạy: đóng lại, không để giữ chỗ nhóm của hôm nay
+    x.prepare(`UPDATE pplan SET status = 'bo', msg = 'Quá giờ' WHERE status = 'cho' AND day < ?
+      AND NOT EXISTS (SELECT 1 FROM preshift w WHERE w.kind = 'plan' AND w.ref = pplan.id)`).run(day);
     for (const a of s.accs) {
+      let missed = 0, lost = 0;
+      // acc vừa hết nghỉ (Facebook cảnh báo): xếp lại, vì lúc đang nghỉ món đã chuyển sang acc khác
+      if (st.paused(a.id, s)) (this._resting ||= new Set()).add(a.id);
+      else if (this._resting?.delete(a.id)) this.markReplan();
       for (let k = 0; k < PLAN_DAYS; k++) {   // ngày nào chưa xếp thì xếp (sang ngày mới tự có thêm ngày thứ 3)
         const t = new Date(now); t.setDate(now.getDate() + k); if (k) t.setHours(0, 0, 0, 0);
         if (!x.prepare(`SELECT COUNT(*) n FROM pplan WHERE acc = ? AND day = ?`).get(a.id, dayKey(t)).n) this.planDay(a.id, k ? t : now);
@@ -3527,8 +3551,12 @@ class PostEngine {
       if (this.runners[a.id]?.hold || m < s.win[0] - 30) continue;
       for (const p of x.prepare(`SELECT * FROM pplan WHERE acc = ? AND day = ? AND status = 'cho' AND userDel = 0 AND hiddenAt = 0 AND at <= ?`).all(a.id, day, now.getTime())) {
         if (this.runners[a.id]?.queue.some(q => q.kind === 'plan' && q.id === p.id)) continue;
-        if (now - p.at > s.lateMin * 60e3) { x.prepare(`UPDATE pplan SET status = 'bo', msg = 'Quá giờ' WHERE id = ?`).run(p.id); continue; }
+        if (now - p.at > s.lateMin * 60e3) { x.prepare(`UPDATE pplan SET status = 'bo', msg = 'Quá giờ' WHERE id = ?`).run(p.id); missed++; lost += p.size; continue; }
         this.runner(a.id).enqueue({ kind: 'plan', id: p.id });
+      }
+      if (missed) {
+        this.db.log('warn', `Đăng bài · ${a.name}: bỏ ${missed} phiên (${lost} nhóm) vì trễ quá ${s.lateMin} phút (app tắt, máy ngủ hoặc tài khoản tạm dừng). Đang xếp lại phần còn lại của hôm nay trong mức an toàn.`);
+        this.markReplan();
       }
     }
     // 3) lúc rảnh: ưu tiên giờ riêng của bình luận đầu, các lượt đọc vẫn theo nhịp bảo trì.
@@ -3845,7 +3873,7 @@ class PostEngine {
         }
       }));
       r.queue = [];
-      if (r.busy) { r.stopFlag = true; r.updatePoint?.release(); r.phase = 'Đang dừng lượt'; }
+      if (r.busy) { r.stopFlag = true; r.updatePoint?.release(); r.phase = 'Đang dừng lượt'; } else r.phase = 'Rảnh';
     }
   }
   activity() {

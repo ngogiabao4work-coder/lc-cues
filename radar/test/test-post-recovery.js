@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {fixture,until}=require('./recovery-fixture');
+const {fixture,until,dayKey}=require('./recovery-fixture');
 const {durable}=require('../src/post-recovery');
 
 function restart(f) {
@@ -128,14 +128,13 @@ test('tạm dừng khi đang gửi, giữ giờ nghỉ và không huỷ lượt 
   assert.equal(b.sent.length,2);
 });
 
-for (const reason of ['quá hạn','ngày trước','tắt tự chạy','tắt tự khôi phục']) {
+for (const reason of ['tắt tự chạy','tắt tự khôi phục']) {
   test('không tự khởi động lại khi '+reason,async t=>{
     const f=fixture(t);
     f.ba.launch=freeze;
     f.ba.enqueue(f.run(f.job(),'lich'));
     if (reason==='tắt tự chạy') f.db.saveSettings({postAuto:false});
     if (reason==='tắt tự khôi phục') f.db.saveSettings({postRecoveryAuto:false});
-    if (reason==='quá hạn'||reason==='ngày trước') f.x.prepare('UPDATE preshift SET saved=?').run(Date.now()-(reason==='quá hạn'?3:24)*3600000);
     const b=restart(f);
     assert.equal(b.ba.hold.wake,0);
     b.e.recovery.poll(Date.now()+60000);
@@ -161,4 +160,66 @@ test('tạm dừng sống qua cập nhật, món đã bán không được đăn
   await until(()=>!b.ba.busy);
   assert.equal(b.sent.length,0);
   assert.equal(b.x.prepare('SELECT status FROM prun').get().status,'bo');
+});
+
+for (const [reason,hours] of [['quá hạn',3],['ngày trước',24]]) {
+  test('phiên đứt '+reason+' thì đóng, tài khoản không bị treo',async t=>{
+    const f=fixture(t), j=f.job();
+    f.ba.launch=freeze;
+    f.ba.enqueue(f.plan(j)); f.ba.enqueue(f.run(j,'lich'));
+    f.x.prepare('UPDATE preshift SET saved=?').run(Date.now()-hours*3600000);
+    const b=restart(f);
+    assert.equal(b.ba.hold??null,null);
+    assert.equal(b.ba.queue.length,0);
+    assert.deepEqual(b.e.recovery.view(),[]);
+    assert.equal(b.sent.length,0);
+    assert.equal(b.x.prepare('SELECT status FROM pplan').get().status,'bo');
+    assert.equal(b.x.prepare("SELECT count(*) n FROM prun WHERE status IN ('cho','dang')").get().n,0);
+    b.x.exec("UPDATE pplan SET status='cho'");
+    b.ba.enqueue({kind:'plan',id:b.x.prepare('SELECT id FROM pplan').get().id});
+    await until(()=>b.sent.length===3&&!b.ba.busy);
+  });
+}
+
+test('phiên theo lịch chạy sát phiên trước phải nghỉ đủ, Đăng ngay thì không',async t=>{
+  const f=fixture(t), j=f.job();
+  f.st.act('ba','post');
+  f.ba.enqueue(f.plan(j));
+  assert.equal(f.ba.busy,false);
+  assert.match(f.ba.phase,/Nghỉ \d+ phút trước phiên kế tiếp/);
+  assert.equal(f.ba.queue.length,1);
+  assert.equal(f.ba.restBefore(f.run(j,'ngay')),0);
+  assert.ok(f.ba.restBefore(f.run(j,'lich'))>60000);
+  f.x.prepare("UPDATE pact SET t=t-86400000").run();
+  f.ba.pump();
+  await until(()=>f.sent.length===3&&!f.ba.busy);
+});
+
+test('phiên quá giờ: ghi nhật ký, xếp lại; phiên hôm trước không giữ chỗ',async t=>{
+  const f=fixture(t), j=f.job();
+  const late=f.plan(j), old=f.plan(j);
+  const now=new Date(); now.setHours(12,0,0,0);
+  f.x.prepare('UPDATE pplan SET at=?,day=? WHERE id=?').run(now-3*3600000,dayKey(now),late.id);
+  f.x.prepare('UPDATE pplan SET at=?,day=? WHERE id=?').run(now-24*3600000,dayKey(now-24*3600000),old.id);
+  f.e._lastReplan=Date.now();
+  await f.e.tick(now);
+  for(const q of [late,old]) assert.deepEqual({...f.x.prepare('SELECT status,msg FROM pplan WHERE id=?').get(q.id)},{status:'bo',msg:'Quá giờ'});
+  assert.ok(f.e._pendingReplan);
+  assert.equal(f.x.prepare("SELECT count(*) n FROM logs WHERE msg LIKE '%bỏ 1 phiên (3 nhóm)%'").get().n,1);
+});
+
+test('Facebook cảnh báo và lúc hết nghỉ đều xếp lại lịch, không rút ngắn thời gian nghỉ',async t=>{
+  const f=fixture(t); f.job();
+  f.e._lastReplan=Date.now();
+  f.ba.onBlocked('thử');
+  assert.ok(f.e._pendingReplan);
+  const until=f.st.settings().pausedUntil.ba;
+  assert.ok(until-Date.now()>=23.9*3600000);
+  f.e._pendingReplan=null;
+  await f.e.tick();
+  assert.equal(f.e._pendingReplan??null,null);
+  assert.equal(f.st.settings().pausedUntil.ba,until);
+  f.db.saveSettings({postPausedUntil:{ba:Date.now()-1}});
+  await f.e.tick();
+  assert.ok(f.e._pendingReplan);
 });
