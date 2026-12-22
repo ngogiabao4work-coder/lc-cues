@@ -86,6 +86,17 @@ test('mở phiên bằng bàn phím, tự tải giữ đúng phần tử rồi t
   assert.equal(unchanged,true,'Lịch giữ các phần tử có dữ liệu không đổi');
 });
 
+test('tải lại trang khi đang ở Bài tổng vẫn chuyển mục được', async t=>{
+  const page=await pageFor(t), errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  await page.goto(base+'/#post/tong');
+  await page.locator('#pt_list p').waitFor();
+  assert.deepEqual(errors,[]);
+  await page.evaluate(()=>show('radar'));
+  assert.equal(new URL(page.url()).hash,'#radar');
+});
+
 test('thị trường bỏ qua phản hồi đến sau khi đổi tab', async t=>{
   const page=await pageFor(t), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
