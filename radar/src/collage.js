@@ -1,87 +1,14 @@
 'use strict';
-// Tạo khung 4:5 từ ảnh gốc. Bản lưu để đóng dấu là PNG, chỉ nén JPEG khi xuất.
+// Ghép khung và đánh số ảnh riêng từ ảnh gốc. Bản lưu để đóng dấu là PNG, chỉ nén JPEG khi xuất.
+// style 'luoi' (Lưới kín) và 'chuluc' (Cây chủ lực) là hai kiểu Long chọn. Không có style: khung viền
+// của bài lưu trước đó, giữ nguyên dáng cho tới khi Long sửa bài.
 const fs = require('node:fs/promises'), path = require('node:path');
 const sharp = require('sharp');
+const {bad, splitEven, layout, coverFrames, SIDE, STYLES} = require('./collage-layout');
+const digits = require('./collage-digits');
 const WIDTH = 2048, HEIGHT = 2560, GAP = 12, REVISION = 2;
 const MAX_PHOTOS = 24 * 4;
 const JPEG = Object.freeze({quality: 95, chromaSubsampling: '4:4:4'});
-const bad = message => Object.assign(new Error(message), {http:400});
-
-/* chia thành `frames` nhóm liên tiếp, đều nhất có thể (10/3 → 4+3+3) */
-function splitEven(n, frames) {
-  const k = Math.max(1, Math.min(frames, n)), base = Math.floor(n / k), extra = n % k, out = [];
-  let at = 0;
-  for (let i = 0; i < k; i++) { const size = base + (i < extra ? 1 : 0); out.push([at, at + size]); at += size; }
-  return out;
-}
-
-// Quy hoạch động theo số hàng và số ảnh đã xếp. Giữ thứ tự món, không liệt kê
-// mọi hoán vị cắt hàng (cách cũ có thể kẹt luồng giao diện chỉ với 24 ảnh).
-function bestRows(ratios, width, height, gap) {
-  const n = ratios.length;
-  const prefix = [0];
-  for (const ratio of ratios) prefix.push(prefix.at(-1) + ratio);
-  const maxPerRow = Math.max(4, Math.ceil(Math.sqrt(n) * 1.4));
-  const maxRows = Math.min(n, Math.ceil(Math.sqrt(n) * 2.5), Math.floor(height / (gap + 2)));
-  let best;
-  for (let count = Math.ceil(n / maxPerRow); count <= maxRows; count++) {
-    const target = (height - (count - 1) * gap) / count;
-    const states = Array.from({length:count + 1}, () => []);
-    states[0][0] = {cost:0};
-    for (let row = 1; row <= count; row++) {
-      const first = Math.max(row, n - maxPerRow * (count - row));
-      const last = Math.min(n - (count - row), row * maxPerRow);
-      for (let end = first; end <= last; end++) {
-        for (let size = 1; size <= Math.min(end, maxPerRow); size++) {
-          const prev = states[row - 1][end - size];
-          if (!prev) continue;
-          const sum = prefix[end] - prefix[end - size];
-          const h = (width - (size - 1) * gap) / sum;
-          const cost = prev.cost + Math.log(h / target) ** 2;
-          if (!states[row][end] || cost < states[row][end].cost) {
-            states[row][end] = {cost, prev, size, h};
-          }
-        }
-      }
-    }
-    const last = states[count][n];
-    if (!last) continue;
-    const rows = [];
-    for (let state = last; state.prev; state = state.prev) rows.unshift(state);
-    const sumH = rows.reduce((sum, row) => sum + row.h, 0);
-    const scale = Math.min(1, count * target / sumH);
-    const fill = Math.min(sumH / (count * target), scale);
-    const score = 1 - fill + .18 * Math.sqrt(last.cost / count);
-    if (!best || score < best.score) best = {rows, scale, score};
-  }
-  if (!best) throw bad('Khung quá nhỏ, hãy chia ảnh thành nhiều khung.');
-  return best;
-}
-
-function layout(ratios, {width, height, gap}) {
-  const {rows, scale} = bestRows(ratios, width, height, gap);
-  const heights = rows.map(row => Math.max(1, Math.floor(row.h * scale)));
-  const contentH = heights.reduce((a,b) => a + b, 0) + (rows.length - 1) * gap;
-  const cells = [];
-  let y = Math.round((height - contentH) / 2), at = 0;
-  for (const [r, row] of rows.entries()) {
-    const h = heights[r];
-    const widths = ratios.slice(at, at + row.size).map(ratio =>
-      Math.min(width, Math.max(1, Math.round(row.h * scale * ratio))));
-    const rowW = widths.reduce((a,b) => a + b, 0) + (row.size - 1) * gap;
-    if (rowW > width) {
-      const largest = widths.indexOf(Math.max(...widths));
-      widths[largest] -= rowW - width;
-    }
-    let x = Math.max(0, Math.round((width - rowW) / 2));
-    for (const w of widths) {
-      cells.push({i:at++, x, y, w, h});
-      x += w + gap;
-    }
-    y += h + gap;
-  }
-  return cells;
-}
 
 function badge(n, size) {
   const font = Math.round(size * (n > 9 ? .46 : .56));
@@ -105,16 +32,76 @@ function frameCells(ratios, {width, height, gap}) {
     .map(cell => ({...cell, x:cell.x + pad, y:cell.y + pad}));
 }
 
-/* Ảnh nhỏ nhất còn bao nhiêu px sau khi khung thu về `side` px cạnh dài, lần lượt cho 1, 2, 3, 4 khung.
+/* Ảnh nhỏ nhất trong khung còn bao nhiêu px khi lên Facebook, lần lượt cho 1, 2, 3, 4 khung.
    Dùng đúng cách xếp của bản đăng, chỉ đọc kích thước nên rất nhanh. */
-async function smallestShown(files, side) {
+async function smallestShown(files, {order = null, style, hero = 1}) {
   if (!files.length || files.length > MAX_PHOTOS) throw bad('Bài tổng tối đa 24 món, mỗi món 4 ảnh.');
-  const ratios = await Promise.all(files.map(ratioOf)), scale = Math.min(1, side / Math.max(WIDTH, HEIGHT));
+  const ratios = await Promise.all(files.map(ratioOf));
   return [1,2,3,4].map(frames => {
-    const cells = splitEven(files.length, frames).flatMap(([start,end]) => frameCells(ratios.slice(start,end), {width:WIDTH, height:HEIGHT, gap:GAP}));
+    const cells = coverFrames(ratios, {style, frames, first:firstOf(order, hero)}).flatMap(frame => frame.cells);
     const {w, h} = cells.reduce((min, cell) => cell.w * cell.h < min.w * min.h ? cell : min);
-    return {w:Math.round(w * scale), h:Math.round(h * scale)};
+    return {w, h};
   });
+}
+
+/* ---------- kiểu Lưới kín và Cây chủ lực ---------- */
+const LOOK = {luoi:{bg:'#141414', mark:'#f0b400', ink:'#141414', radius:10}, chuluc:{bg:'#0f0f0f', mark:'#0f0f0f', ink:'#fff', radius:0}};
+const LOGO = path.join(__dirname, 'web/template/assets/img/mark-51-dark.webp');
+const svg = (width, height, body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`);
+
+/* Số của món trên ô ảnh (x, y, w, h). `cap` = cỡ chữ. Lưới kín: huy hiệu tròn góc trên trái. Chủ lực: ô vuông góc dưới trái. */
+function tag(style, n, {x, y, w, h}, cap) {
+  const {mark, ink} = LOOK[style], wide = digits.width(n, cap);
+  if (style === 'luoi') {
+    const r = cap * .86, off = cap * .27 + r;
+    return `<circle cx="${x + off}" cy="${y + off}" r="${r}" fill="${mark}"/>` + digits.number(n, n > 9 ? cap * .86 : cap, x + off, y + off, ink);
+  }
+  const bh = cap * 1.36, bw = Math.max(bh, wide + cap * .8);
+  return `<rect x="${x}" y="${y + h - bh}" width="${bw}" height="${bh}" fill="${mark}"/>` + digits.number(n, cap, x + bw / 2, y + h - bh / 2, ink);
+}
+/* Thu một lần từ ảnh gốc, làm nét nhẹ như ảnh bài lẻ. */
+async function shrink(file, width, height, inside) {
+  const image = sharp(file, inputOptions).rotate();
+  const meta = await image.metadata(), long = Math.max(meta.width, meta.height);
+  image.resize(width, height, {fit:inside ? 'inside' : 'fill', withoutEnlargement:!!inside, kernel:'lanczos3', fastShrinkOnLoad:false});
+  if (long > Math.max(width, height) * 1.3) image.sharpen({sigma:.6});
+  return image.flatten({background:'#fff'}).toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
+}
+async function renderCover(files, order, frame, {style, lossless, quality, scale}) {
+  const {bg, radius} = LOOK[style], px = v => Math.max(1, Math.round(v * scale));
+  const width = px(frame.width), height = px(frame.height), layers = [];
+  const cells = frame.cells.map(c => {
+    const x = Math.round(c.x * scale), y = Math.round(c.y * scale);
+    return {src:files[c.i], n:order?.[c.i] ?? c.i + 1, hero:!!c.hero, x, y, w:Math.round((c.x + c.w) * scale) - x, h:Math.round((c.y + c.h) * scale) - y};
+  });
+  for (const c of cells) {
+    const {data, info} = await shrink(c.src, c.w, c.h);
+    layers.push({input:data, raw:info, left:c.x, top:c.y});
+  }
+  const k = scale * frame.scale, r = radius * k;
+  // Tô nền ngoài các ô bo góc trong một lớp, rồi đặt số lên trên.
+  let over = r ? `<path fill="${bg}" fill-rule="evenodd" d="M0 0H${width}V${height}H0Z${cells.map(({x, y, w, h}) =>
+    `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z`).join('')}"/>` : '';
+  const least = Math.min(...cells.map(c => Math.min(c.w, c.h))), clamp = (v, lo, hi) => Math.min(hi * k, Math.max(lo * k, v));
+  const cap = clamp(least * .13, style === 'luoi' ? 34 : 44, 54);
+  for (const c of cells) over += tag(style, c.n, c, c.hero ? clamp(Math.min(c.w, c.h) * .11, 54, 110) : cap);
+  layers.push({input:svg(width, height, over), left:0, top:0});
+  if (frame.strip) {
+    const h = px(frame.strip * .66), logo = await sharp(LOGO).resize({height:h, kernel:'lanczos3'}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    for (let i = 0; i < logo.data.length; i += 4) logo.data.set([250, 245, 231], i);
+    layers.push({input:logo.data, raw:logo.info, left:Math.round((width - logo.info.width) / 2), top:height - Math.round((frame.strip * scale + h) / 2)});
+  }
+  return {buf:await encode(sharp({create:{width, height, channels:3, background:bg}}).composite(layers), lossless, quality), cells};
+}
+const encode = (image, lossless, quality) => (lossless ? image.png({compressionLevel:2}) : image.jpeg({...JPEG, quality})).toBuffer();
+
+/* Ảnh riêng từng món: trọn ảnh gốc, cạnh dài tối đa 2048 px, không phóng to, cùng kiểu số với khung. */
+async function makeDetail(file, n, {style, outFile = '', lossless = true, quality = JPEG.quality}) {
+  const {data, info} = await shrink(file, SIDE, SIDE, true), {width, height} = info;
+  const mark = svg(width, height, tag(style, n, {x:0, y:0, w:width, h:height}, Math.min(width, height) * (style === 'luoi' ? .058 : .085)));
+  const buf = await encode(sharp(data, {raw:info}).composite([{input:mark}]), lossless, quality);
+  if (!outFile) return buf;
+  await fs.writeFile(outFile, buf);
 }
 
 async function renderFrame(files, order, start, {width, height, gap, bg, numbers, quality, lossless, scale}) {
@@ -154,17 +141,23 @@ async function renderFrame(files, order, start, {width, height, gap, bg, numbers
   return {buf,cells:record};
 }
 
+/* Kiểu khung và số của cây chính, từ dáng ảnh đã lưu của bài. Cây chính không còn trong bài thì lấy món đầu. */
+const coverOf = (look, members) => look && {style:look.style, hero:members.find(m => m.itemId === look.hero)?.n || members[0]?.n};
+const firstOf = (order, hero) => Math.max(0, order ? order.indexOf(hero) : hero - 1);
 async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, gap = GAP,
   bg = '#202321', numbers = true, order = null, quality = JPEG.quality, outDir = '', prefix = 'tong',
-  scale = 1, lossless = false} = {}) {
+  scale = 1, lossless = false, style = '', hero = 0} = {}) {
   if (!Array.isArray(files) || !files.length) throw bad('Chưa chọn ảnh để ghép');
   if (files.length > MAX_PHOTOS) throw bad('Bài tổng tối đa 24 món, mỗi món 4 ảnh.');
   frames = Math.max(1, Math.min(4, Math.round(Number(frames)) || 1));
   const options = {width,height,gap,numbers,bg,quality,lossless,scale};
   const out = [];
   if (outDir) await fs.mkdir(outDir,{recursive:true});
-  for (const [start,end] of splitEven(files.length, frames)) {
-    const frame = await renderFrame(files.slice(start,end), order, start, options);
+  // hero = số của cây chính, lấy ảnh đầu của cây đó.
+  const covers = style && coverFrames(await Promise.all(files.map(ratioOf)), {style, frames, first:firstOf(order, hero)});
+  for (const [f, [start,end]] of splitEven(files.length, frames).entries()) {
+    const frame = covers ? await renderCover(files, order, covers[f], {style, lossless, quality, scale})
+      : await renderFrame(files.slice(start,end), order, start, options);
     const file = outDir ? `${prefix}-${out.length+1}.${lossless ? 'png' : 'jpg'}` : '';
     if (file) await fs.writeFile(path.join(outDir,file),frame.buf);
     // Khi đã lưu bản PNG trên đĩa, nhả vùng nhớ ảnh trước khi dựng khung sau.
@@ -173,4 +166,4 @@ async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, g
   return out;
 }
 
-module.exports = {makeCollage, smallestShown, splitEven, layout, WIDTH, HEIGHT, GAP, REVISION, JPEG};
+module.exports = {makeCollage, makeDetail, smallestShown, coverOf, isStyle:style => Object.hasOwn(STYLES, style), splitEven, layout, WIDTH, HEIGHT, GAP, REVISION, JPEG};

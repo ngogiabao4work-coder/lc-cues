@@ -81,7 +81,8 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
     const urls=files=>files.map(f=>'/media/'+id+'/'+folder+'/'+path.basename(f));
     const frames=Math.min(4,Math.max(1,Math.round(Number(b.frames))||1));
     const sig=await Promise.all(inputs.map(async i=>{const f=await fs.stat(i.file);return [i.file,f.size,f.mtimeMs,i.n];}));
-    const key=hash([id,sig,j.wm,cfg,bundle,frames,collage.REVISION]);
+    const look=bundle?store.tongLook(b,j.id?j:null):null;
+    const key=hash([id,sig,j.wm,cfg,bundle,frames,look,collage.REVISION]);
     return once(key,async()=>{
       const marker=path.join(dir,key+'.json');
       const cached=await fs.readFile(marker,'utf8').then(JSON.parse).catch(()=>null);
@@ -92,12 +93,19 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
         if(bundle){
           const order=inputs.map(i=>i.n);
           // Khung xem chỉ rộng 600 px nên ghép từ bản thu nhỏ, không giải mã lại hàng chục ảnh gốc mỗi lần đổi món.
-          const framesOut=full ? await collage.makeCollage(inputs.map(i=>i.file),{frames,order,lossless:true})
-            : await collage.makeCollage(await Promise.all(inputs.map(async i=>(await thumbs.read(i.file,640)).body)),{frames,order,scale:.5,lossless:true});
+          const source=async file=>full?file:(await thumbs.read(file,640)).body, sources=await Promise.all(inputs.map(i=>source(i.file)));
+          const shots=await collage.makeCollage(sources,{frames,order,scale:full?1:.5,lossless:true,...collage.coverOf(look,j.members)});
+          const drawn=shots.map(shot=>()=>shot.buf);
+          if(look?.own)for(const m of j.members.filter(m=>m.photos.length).slice(0,Math.max(0,look.max-shots.length)))
+            drawn.push(()=>collage.makeDetail(sources[order.indexOf(m.n)],m.n,{style:look.style}));
           work=[];
-          for(const [i,shot] of framesOut.entries()){
+          for(const [i,draw] of drawn.entries()){
             const name=j.images?.[i]||'collage-'+i+'.jpg', file=path.join(tmp,i+'.png');
-            await fs.writeFile(file,shot.buf);work.push({file,name});
+            await fs.writeFile(file,await draw());work.push({file,name});
+          }
+          if(look){
+            const all=work.map(w=>w.name);
+            j={...j,collage:{...look,files:all.slice(0,shots.length),details:all.slice(shots.length)}};
           }
         }
         const out=[], maxSide=full?wm.FB_SIDE:600;
@@ -136,10 +144,10 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
     if(!Array.isArray(b.members)||b.members.length>24)invalid('Bài tổng tối đa 24 món');
     return b.members.map((m,i)=>({n:i+1,itemId:String(m.itemId),photos:m.photos||[]}));
   }
-  /* Các khung của bài tổng ở đúng cỡ gửi Facebook, trả đường dẫn tệp. */
+  /* Các khung và ảnh riêng của bài tổng ở đúng cỡ gửi Facebook, trả đường dẫn tệp. */
   async function bundleFrames(b){
     const j={images:[],...savedJob(b),members:draftMembers(b)}, issues=[];
-    const urls=await imageList(j,{kind:'tong',members:b.members,frames:b.frames},store.settings(),issues,true);
+    const urls=await imageList(j,{...b,kind:'tong',images:undefined},store.settings(),issues,true);
     if(!urls.length)invalid('Chưa chọn ảnh để ghép');
     return {issues,frames:await Promise.all(urls.map(async url=>{
       const {width,height}=await sharp(path.join(mediaDir,url.slice('/media/'.length))).metadata();
@@ -148,9 +156,9 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
   }
   /* Ảnh nhỏ nhất còn bao nhiêu px trên Facebook nếu chia 1, 2, 3, 4 khung. */
   async function bundleSizes(b){
-    const files=[];
-    for(const m of draftMembers(b))for(const rel of m.photos.slice(0,4))files.push(await safeFile(drive.root(),rel));
-    return {sizes:files.length?await collage.smallestShown(files,wm.FB_SIDE):[]};
+    const files=[],order=[],members=draftMembers(b);
+    for(const m of members)for(const rel of m.photos.slice(0,4)){files.push(await safeFile(drive.root(),rel));order.push(m.n);}
+    return {sizes:files.length?await collage.smallestShown(files,{order,...collage.coverOf(store.tongLook(b),members)}):[]};
   }
   async function preview(b){
     const settings=store.settings(),saved=savedJob(b);

@@ -663,7 +663,7 @@ const routes = {
   'POST /api/post/job/sold': b => { consign.guard(b.id,'sold',b); poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
   'POST /api/post/job/copy': b => { consign.guard(b.id,'copy',b); const st = poster.store, j = st.job(b.id); const id = st.saveJob({ ...j, wm:undefined, id: 0, title: j.title + ' (bản sao)', active: false });
     const src = path.join(MEDIA_DIR, String(j.id)), dst = path.join(MEDIA_DIR, String(id));
-    if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ? WHERE id = ?').run(JSON.stringify(j.images), id); }
+    if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ?, collage = ? WHERE id = ?').run(JSON.stringify(j.images), JSON.stringify(j.collage), id); }
     st.setWatermark(id,j.wm);
     return { ok: true, id }; },
   'GET /api/post/drive-photos': async (_, u) => {

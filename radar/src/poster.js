@@ -41,6 +41,7 @@ const { inPageComments, readComments } = require('./comments');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
+const MAX_IMAGES = 30, TONG_IMAGES = 12;   // mức ảnh một bài: tối đa cho mọi bài, mặc định của bài tổng
 const SHOT_DIR = path.join(DATA_DIR, 'post-shots');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -723,18 +724,18 @@ class PostStore {
     const imgs = j.images.slice();
     try {
       for (const f of files || []) {
-        if (imgs.length >= 30) break;
+        if (imgs.length >= MAX_IMAGES) break;
         const ext = (String(f.name || '').match(/\.(jpe?g|png|webp|gif)$/i) || ['.jpg'])[0].toLowerCase();
         const buf = Buffer.from(String(f.data || '').replace(/^data:[^,]+,/, ''), 'base64'); if (!buf.length) continue;
         const fn = Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + ext;
         fs.writeFileSync(path.join(dir, fn), buf); imgs.push(fn);
       }
-      this.x.prepare('UPDATE pjob SET images = ?, updatedAt = ? WHERE id = ?').run(JSON.stringify(imgs.slice(0, 30)), Date.now(), j.id);
+      this.x.prepare('UPDATE pjob SET images = ?, updatedAt = ? WHERE id = ?').run(JSON.stringify(imgs.slice(0, MAX_IMAGES)), Date.now(), j.id);
     } catch (error) {
       for (const name of imgs.slice(j.images.length)) try { fs.unlinkSync(path.join(dir, name)); } catch { }
       throw error;
     }
-    return imgs.slice(0, 30);
+    return imgs.slice(0, MAX_IMAGES);
   }
   setImages(id, list) { const j = this.job(id); const keep = (list || []).filter(f => j.images.includes(f));
     for (const f of j.images) if (!keep.includes(f)) try { fs.unlinkSync(path.join(MEDIA_DIR, String(id), f)); } catch { }
@@ -1084,10 +1085,10 @@ class PostStore {
     }
     return { files, order };
   }
-  collageSig(files, frames) {
+  collageSig(files, frames, order, look) {
     const h = require('node:crypto').createHash('sha1'); h.update(String(frames));
     for (const f of files) { let m = 0; try { m = fs.statSync(f).mtimeMs; } catch { } h.update(f + ':' + m); }
-    return h.digest('hex').slice(0, 16);
+    return h.digest('hex').slice(0, 16) + ':' + order.join(',') + (look ? ':' + JSON.stringify(look) : '');
   }
   /* Chỉ lưu bài tổng khi đã có đủ ảnh của đúng danh sách món. */
   async saveTong(b, root, report) {
@@ -1108,6 +1109,7 @@ class PostStore {
       return { itemId, n: i + 1, photos };
     });
     const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
+    const look = this.tongLook(b, previous);
     const draft = { ...b, id: previous?.id, members, frames, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` };
     // Giao diện gửi active rõ ràng. Không bật đăng một bài chắc chắn không lên được.
     if (b.active === true) {
@@ -1115,7 +1117,7 @@ class PostStore {
       if (issue) throw Object.assign(new Error(issue + '. Sửa rồi lưu lại, hoặc lưu nháp.'), { http: 400 });
     }
     const key = previous?.id ?? JSON.stringify(draft);
-    return this.buildCollage(previous, { members, root, frames, extra: b.extraPhotos, key }, () => {
+    return this.buildCollage(previous, { members, root, frames, look, key }, () => {
       const blocked = members.find(m => this.itemStockIssue(m.itemId));
       if (blocked) {
         throw Object.assign(new Error(`Món ${blocked.n} (${this.memberInfo(blocked).name}) không còn đăng được: ${this.itemStockIssue(blocked.itemId)}. Bỏ món này rồi lưu lại.`), { http: 409 });
@@ -1123,17 +1125,27 @@ class PostStore {
       return this.saveJob(draft, report);
     });
   }
-  async buildCollage(previous, { members, root, frames, extra, key = previous?.id, force = false }, save) {
+  /* Dáng ảnh của bài: kiểu khung, cây chính, có ảnh riêng từng món không, tối đa mấy ảnh một bài.
+     null = bài lưu trước khi có hai kiểu này, giữ nguyên dáng cho tới khi Long sửa bài. */
+  tongLook(b, previous) {
+    const old = previous?.collage || {};
+    if (!b.style && previous && !old.style) return null;
+    const style = b.style || old.style || 'luoi';
+    if (!collageRenderer.isStyle(style)) throw Object.assign(new Error('Kiểu khung không hợp lệ'), { http: 400 });
+    return { style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false,
+      max: Math.max(1, Math.min(MAX_IMAGES, Math.round(Number(b.max ?? old.max)) || TONG_IMAGES)) };
+  }
+  async buildCollage(previous, { members, root, frames, look, key = previous?.id, force = false }, save) {
     const { files, order } = this.collageFiles(members, root);
     const count = Math.min(frames, files.length);
-    const extraPhotos = (Array.isArray(extra) ? extra : []).slice(0, 10 - count);
-    const { files: extras } = this.collageFiles([{ photos: extraPhotos }], root);
-    const signature = () => this.collageSig([...files, ...extras], frames) + ':' + order.join(',');
+    // Ảnh riêng là ảnh đầu của từng món, theo đúng thứ tự số. Quá mức ảnh một bài thì các món cuối chỉ có trong khung.
+    const own = look?.own ? members.slice(0, Math.max(0, look.max - count)).map(m => ({ itemId: m.itemId, n: m.n, file: files[order.indexOf(m.n)] })) : [];
+    const signature = () => this.collageSig(files, frames, order, look);
     const sig = signature(), prior = previous?.collage;
     const cached = !force && prior?.revision === collageRenderer.REVISION
       && prior.sig === sig && JP.eq(previous.members, members)
       && prior.files?.length === count && prior.files.every((f, i) => previous.images[i] === f)
-      && previous.images.length >= count + extras.length
+      && previous.images.length === count + own.length
       && previous.images.every(f => watermark.validName(f) && fs.existsSync(path.join(MEDIA_DIR, String(previous.id), f)));
 
     this._savingTong ||= new Set();
@@ -1147,7 +1159,8 @@ class PostStore {
         const token = require('node:crypto').randomUUID();
         stage = path.join(MEDIA_DIR, '.tong-' + token);
         const prefix = 'tong-' + token;
-        const shots = await collageRenderer.makeCollage(files, { frames, order, outDir: stage, prefix, lossless:true });
+        const shots = await collageRenderer.makeCollage(files, { frames, order, outDir: stage, prefix, lossless:true,
+          ...collageRenderer.coverOf(look, members) });
         // Chỉ nhận đúng các tệp của lượt này, kể cả khi bộ ghép trả về thiếu hoặc lặp khung.
         if (shots.length !== count) throw new Error('Ghép ảnh chưa đủ số khung');
         for (let i = 0; i < count; i++) {
@@ -1158,10 +1171,9 @@ class PostStore {
           names.push(name);
         }
         images.push(...names);
-        for (const [i, src] of extras.entries()) {
-          const name = 'ct-' + token + '-' + i + path.extname(src);
-          if (!watermark.validName(name)) throw Object.assign(new Error('Ảnh chi tiết không hợp lệ'), { http: 400 });
-          await fs.promises.copyFile(src, path.join(stage, name));
+        for (const { file, n } of own) {
+          const name = `ct-${token}-${n}.png`;
+          await collageRenderer.makeDetail(file, n, { style: look.style, outFile: path.join(stage, name) });
           images.push(name);
         }
       }
@@ -1182,12 +1194,11 @@ class PostStore {
             fs.renameSync(path.join(stage, name), dest);
             moved.push(dest);
           }
-          const wm = this.job(id).wm, positions = {};
-          for (const [i, name] of names.entries()) {
-            const pos = wm.images?.[prior?.files?.[i]];
-            if (pos) positions[name] = pos;
-          }
-          const collage = { frames, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION };
+          const wm = this.job(id).wm, positions = {}, details = images.slice(count);
+          const keepPlace = (name, old) => { if (wm.images?.[old]) positions[name] = wm.images[old]; };
+          names.forEach((name, i) => keepPlace(name, prior?.files?.[i]));
+          details.forEach((name, i) => keepPlace(name, prior?.details?.[previous.members.findIndex(m => m.itemId === own[i].itemId)]));
+          const collage = { frames, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION, ...(look && { ...look, details }) };
           this.x.prepare('UPDATE pjob SET images = ?, wm = ?, collage = ? WHERE id = ?')
             .run(JSON.stringify(images), JSON.stringify({ ...wm, images: positions }), JSON.stringify(collage), id);
         }
@@ -1215,12 +1226,12 @@ class PostStore {
   // mà chủ bài đã chọn, giữ nguyên bản lưu và mốc cập nhật của phiên đang chạy.
   async upgradeCollage(job, tmp) {
     const root = this.db.getSettings().driveRoot?.trim();
-    const {frames, files:stored, sig} = job.collage;
+    const {frames, files:stored, sig} = job.collage, look = this.tongLook({}, job);
     if (!root || !sig || !stored?.length) return null;
     const {files,order} = this.collageFiles(job.members, root);
-    const signature = () => this.collageSig(files, frames) + ':' + order.join(',');
+    const signature = () => this.collageSig(files, frames, order, look);
     if (signature() !== sig) return null;
-    const output = await collageRenderer.makeCollage(files, {frames, order, outDir:tmp, lossless:true});
+    const output = await collageRenderer.makeCollage(files, {frames, order, outDir:tmp, lossless:true, ...collageRenderer.coverOf(look, job.members)});
     if (stored.length !== output.length || signature() !== sig) return null;
     return new Map(stored.map((name,i) => [name,path.join(tmp,output[i].file)]));
   }
@@ -1231,7 +1242,7 @@ class PostStore {
     const members = (j.members || []).filter(m => !sold.has(m.itemId)).map((m, i) => ({ ...m, n: i + 1 }));
     if (!members.length) throw Object.assign(new Error('Tất cả món đã bán – xoá bài tổng thay vì ghép lại'), { http: 400 });
     if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
-    await this.buildCollage(j, { members, root, frames: j.collage?.frames || 1, force: true }, () => {
+    await this.buildCollage(j, { members, root, frames: j.collage?.frames || 1, look: this.tongLook({}, j), force: true }, () => {
       if (!JP.eq([...sold], this.soldMembers(j).map(m => m.itemId))) {
         throw Object.assign(new Error('Danh sách món đã đổi. Mở lại bài tổng để kiểm tra.'), { http: 409 });
       }
@@ -1947,7 +1958,7 @@ class AccountRunner {
         !names.includes(name) && watermark.resolve(s.watermark,j,name,i))) {
       throw Object.assign(Error('Thiếu ảnh gốc để chèn logo bắt buộc, đã dừng lượt'),{required:true});
     }
-    const frames=new Set(j.kind==='tong' ? j.collage?.files : []);
+    const frames=new Set(j.kind==='tong' ? [...j.collage?.files||[], ...j.collage?.details||[]] : []);
     const marked=names.map((name,i)=>!!watermark.resolve(s.watermark,j,name,i));
     const mark=marked.some(Boolean);
     // v5.38.0: ảnh quá 2048 px / quá nặng (vd ảnh ký gửi chụp điện thoại 5712 px) cũng phải xuất lại, không gửi thẳng cho Facebook tự nén
@@ -2780,7 +2791,8 @@ async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(u
     if (!(await fi.count())) { await closeComposer(page); return { status: 'loi', msg: 'Không tìm thấy chỗ gắn ảnh' }; }
     await fi.setInputFiles(images);
     await page.waitForTimeout(2500 + images.length * rnd(700, 1300));
-    for (let k = 0; k < 90 && await dlg.locator('[role="progressbar"]').count(); k++) await page.waitForTimeout(1000);
+    // Đường truyền chậm mà bài nhiều ảnh thì chờ lâu hơn. Trước đây luôn dừng chờ sau 90 giây.
+    for (let k = 0; k < Math.max(90, images.length * 15) && await dlg.locator('[role="progressbar"]').count(); k++) await page.waitForTimeout(1000);
     const prev = await dlg.locator('img[src^="blob:"], img[src*="scontent"]').count().catch(() => 0);
     if (!prev && !(await dlg.locator('[aria-label*="đính kèm"], [aria-label*="Chỉnh sửa tất cả"], [aria-label*="attachment"], [aria-label*="Edit all"]').count().catch(() => 0))) {
       await closeComposer(page); return { status: 'loi', msg: 'Ảnh chưa hiện trong khung đăng – không đăng bài thiếu ảnh' };
