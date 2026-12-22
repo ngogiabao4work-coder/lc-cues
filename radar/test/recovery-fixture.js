@@ -70,4 +70,4 @@ function fixture(t) {
   return {...f,job,run,plan,gids};
 }
 
-module.exports={fixture,until};
+module.exports={fixture,until,dayKey};
