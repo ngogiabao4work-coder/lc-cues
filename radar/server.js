@@ -345,7 +345,8 @@ function jobCover(job) {
 
 const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer = 1 AND replied != 1 AND dismissedAt = 0 AND verified = 1`).get().n;
 
-const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive});
+const driveThumbs = require('./src/drive-thumbs').createThumbs({dataDir:DATA_DIR,mediaDir:MEDIA_DIR});
+const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive,thumbs:driveThumbs});
 const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const inbox = require('./src/showroom-inbox').createDesktopInbox(process.env, path.join(DATA_DIR, 'web-dist'));
@@ -382,7 +383,7 @@ const routes = {
     const photos = new Map(driveView.rows.map(r=>[r.id,r]));
     return web.prices.list().map(row => {
       const f = photos.get(row.id);
-      if (f?.photos?.[0]) row.cover = '/drive-photo?dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0])+'&v='+driveView.scannedAt;
+      if (f?.photos?.[0]) row.cover = '/drive-thumb?w=160&dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0]);
       return row;
     });
   },
@@ -643,22 +644,8 @@ const routes = {
     const saved=st.job(id);
     return {ok:true,id,report,captions:saved.captions,extraPrices:saved.extraPrices,firstTexts:saved.firstTexts,upTexts:saved.upTexts};
   },
-  'POST /api/post/collage/preview': async b => {
-    const root = drive.root(); if (!root) throw Object.assign(new Error('Chưa chọn thư mục Drive'), { http: 400 });
-    if (!Array.isArray(b?.members) || b.members.length > 24 || b.members.some(m =>
-      !Array.isArray(m?.photos) || !m.photos.length || m.photos.length > 4)) {
-      throw Object.assign(Error('Chọn tối đa 24 món, mỗi món từ 1 đến 4 ảnh.'), {http:400});
-    }
-    const members = b.members.map((m,i)=>({n:i+1,photos:m.photos}));
-    const { files, order } = poster.store.collageFiles(members, root);
-    if (!files.length) throw Object.assign(new Error('Chưa chọn ảnh để ghép'), { http: 400 });
-    const collage=require('./src/collage');
-    const shots=await collage.makeCollage(files,{frames:b.frames,order,scale:.5});
-    return {ok:true,width:collage.WIDTH,height:collage.HEIGHT,frames:shots.map(f=>({
-      image:'data:image/jpeg;base64,'+f.buf.toString('base64'),
-      cells:f.cells.map(({n,x,y,w,h})=>({n,x,y,w,h}))
-    }))};
-  },
+  'POST /api/post/collage/preview': b => fbPreview.bundleFrames(b),
+  'POST /api/post/collage/sizes': b => fbPreview.bundleSizes(b),
   'POST /api/post/job/rebuild': async b => {
     const id=positiveId(b && b.id,'Mã bài'), st=poster.store;
     if (b.sold) {
@@ -679,11 +666,12 @@ const routes = {
     if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ? WHERE id = ?').run(JSON.stringify(j.images), id); }
     st.setWatermark(id,j.wm);
     return { ok: true, id }; },
-  'GET /api/post/drive-photos': (_, u) => {
+  'GET /api/post/drive-photos': async (_, u) => {
     const itemId = u.searchParams.get('itemId') || '';
     const jobId = u.searchParams.get('jobId');
     const job = jobId ? poster.store.job(positiveId(jobId, 'Mã bài')) : null;
-    return postFolderPhotos(drive.root(), postPhotoDir(itemId, job));
+    const folder = await driveThumbs.versions(drive.root(), await postFolderPhotos(drive.root(), postPhotoDir(itemId, job)));
+    return itemId ? { ...folder, issue: poster.store.itemStockIssue(itemId) } : folder;
   },
   'POST /api/post/images': b => {
     if (b.driveDir) {
@@ -1073,6 +1061,7 @@ server.on('request', async (req, res) => {
       if (!f) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
       return send(res, 200, await fs.promises.readFile(f), { '.png': 'image/png', '.webp': 'image/webp' }[path.extname(f).toLowerCase()] || 'image/jpeg', { 'Cache-Control': 'private, no-cache' });
     }
+    if (u.pathname === '/drive-thumb') return await driveThumbs.handle(req, res, u, drive.root());
     const key = req.method + ' ' + u.pathname, fn = routes[key];
     if (fn) {
       const start = performance.now();
@@ -1143,6 +1132,7 @@ function start() {
     });
     if (!shuttingDown) void timing.timed('db.cleanup', () => db.cleanupAsync(false,pause))
       .catch(() => { if (!shuttingDown) db.log('warn', 'Chưa dọn xong kho.'); });
+    if (!shuttingDown) void driveThumbs.sweep();
   });
   setTimeout(clean, 15000).unref();
   setInterval(clean, 6 * 3600e3).unref();

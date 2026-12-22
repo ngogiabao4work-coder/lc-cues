@@ -8,6 +8,7 @@ const {createPreview,seededRandom}=require('../src/fb-preview');
 const {layout,overflow,cut,late}=require('../public/fb-frame');
 const calib=require('../public/fb-frame-calib');
 const sharp=require('sharp');
+const collage=require('../src/collage');
 sharp.cache(false);
 const db=new DB(':memory:'),store=new PostStore(db),mediaDir=path.join(temp,'media'),root=path.join(temp,'drive');
 fs.mkdirSync(root);
@@ -81,4 +82,24 @@ test('logo đúng cấu hình, ảnh gốc giữ nguyên, bài tổng dùng ản
   assert.match(result.text,/Ngọn mẫu · 2m4/);
   assert.equal(result.images.length,1);
   await assert.rejects(service.preview({...draft,members:[{itemId:'test-member',photos:['../ngoai.jpg']}]}),e=>e.http===400);
+});
+
+test('xem khung đúng cỡ đăng: ghép từ ảnh gốc, 1638×2048, trả tệp chứ không trả base64',async t=>{
+  db.upsertItems([{id:'full-member',name:'Ngọn cỡ thật',status:'Còn hàng',price:2400000}]);
+  await sharp({create:{width:2400,height:3000,channels:3,background:'#8a7040'}}).jpeg().toFile(path.join(root,'goc.jpg'));
+  const members=[{itemId:'full-member',photos:['goc.jpg']}], sources=[], make=collage.makeCollage;
+  t.mock.method(collage,'makeCollage',(files,options)=>{sources.push([files,options]);return make(files,options);});
+  const {frames}=await service.bundleFrames({members,frames:1});
+  assert.deepEqual(sources[0][0],[fs.realpathSync(path.join(root,'goc.jpg'))]);
+  assert.equal(sources[0][1].scale??1,1);
+  assert.match(frames[0].url,/^\/media\/0\/fbfull\/[a-f0-9]+-0\.jpg$/);
+  assert.deepEqual([frames.length,frames[0].width,frames[0].height],[1,1638,2048]);
+  await service.bundleFrames({members,frames:1});
+  assert.equal(sources.length,1,'xem lại không phải ghép lại');
+  const {sizes}=await service.bundleSizes({members});
+  assert.equal(sizes.length,4);
+  assert.ok(sizes[0].w>1500&&sizes[0].w<=1638);
+  assert.deepEqual(await service.bundleSizes({members:[]}),{sizes:[]});
+  for(const run of [service.bundleFrames,service.bundleSizes])
+    await assert.rejects(run({members:[{itemId:'full-member',photos:['../ngoai.jpg']}],frames:1}),e=>e.http===400);
 });

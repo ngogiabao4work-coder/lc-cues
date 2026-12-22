@@ -570,6 +570,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/post-layout.css">
+<link rel="stylesheet" href="/post-tong.css">
 <link rel="stylesheet" href="/post-buyers.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/assistant.css">
@@ -3481,9 +3482,8 @@ async function poOpenPhotoPicker() {
       return;
     }
     status.textContent = heic;
-    const fresh = '&v=' + Date.now();
-    list.innerHTML = folder.photos.map(name => '<label class="pe-photo-choice">' +
-      '<img alt="" loading="lazy" decoding="async" src="' + esc(poPhotoUrl(folder.dir, name) + fresh) + '">' +
+    list.innerHTML = folder.photos.map((name, i) => '<label class="pe-photo-choice">' +
+      '<img alt="" loading="lazy" decoding="async" src="' + esc('/drive-thumb?' + new URLSearchParams({ w: 320, dir: folder.dir, f: name, v: folder.v[i] })) + '">' +
       '<input type="checkbox" value="' + esc(name) + '"><span title="' + esc(name) + '">' + esc(name) + '</span></label>').join('');
     $('#pe_photo_add').hidden = list.hidden = false;
     poPhotoSelection();

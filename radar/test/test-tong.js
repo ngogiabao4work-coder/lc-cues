@@ -232,3 +232,61 @@ test('bài cũ nâng độ nét từ Drive khi ảnh khớp, ảnh đã đổi t
   assert.equal(await prepare(),1080);
   assert.ok(db.logs().some(l=>l.level==='warn' && l.msg.includes('dùng khung đã lưu')));
 });
+
+test('bài tổng không bao giờ lên được thì nói rõ lý do và không cho bật đăng',async ()=>{
+  const list=st.saveList({name:'Nhóm thử',groups:[{url:'https://www.facebook.com/groups/9001',name:'Nhóm 1'}]});
+  const empty=st.saveList({name:'Danh sách trống',groups:[]});
+  const draft={title:'Thiếu nhóm',acc:'ba',captions:{ba:'Có:\n{ds}'},members:members().slice(2),frames:1,lists:[],active:true};
+  const count=st.jobs().length;
+  const refused=(change,why)=>assert.rejects(st.saveTong({...draft,...change},root),error=>error.http===400&&why.test(error.message));
+  await refused({},/Chưa chọn danh sách nhóm đăng/);
+  await refused({lists:[empty]},/không còn nhóm nào đăng được/);
+  await refused({lists:[list],captions:{gb:'{ds}'}},/Tài khoản chính chưa có caption/);
+  await refused({lists:[list],captions:{ba:'{ds} xem www.example.test'}},/có link/);
+  await refused({lists:[list],captions:{ba:'{ds} {ib|nhắn em'}},/ngoặc/);
+  assert.equal(st.jobs().length,count,'không để lại bài dở');
+  const id=await st.saveTong({...draft,active:false},root);
+  assert.equal(st.job(id).active,0,'lưu nháp vẫn được');
+  st.setJobActive(id,true);
+  assert.equal(st.tongSetupIssue(st.job(id)),'Chưa chọn danh sách nhóm đăng');
+  assert.deepEqual(st.dueGroups(st.job(id),'ba'),[],'bộ xếp lịch không có nhóm nào để đăng');
+  await st.saveTong({...draft,id,lists:[list]},root);
+  assert.equal(st.tongSetupIssue(st.job(id)),'');
+  assert.equal(st.dueGroups(st.job(id),'ba').length,1);
+});
+
+test('món không còn đăng được thì báo đúng số và tên món',async ()=>{
+  x.prepare("UPDATE items SET status='Chờ kiểm tra' WHERE id='it4'").run();
+  await assert.rejects(st.saveTong({acc:'ba',members:members().slice(2),frames:1},root),/Món 2 \(Ngọn JF4\) không còn đăng được/);
+  x.prepare("UPDATE items SET status='Còn hàng' WHERE id='it4'").run();
+});
+
+test('khung lưu và khung đăng luôn ghép từ ảnh gốc Drive, giữ nét nhỏ, chỉ nén JPEG một lần',async t=>{
+  // Sọc 3 px chỉ có trong ảnh gốc 2400×3000. Bản thu nhỏ 640 px sẽ hoà thành một màu xám.
+  const w=2400,h=3000,px=Buffer.alloc(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)px[y*w+x]=x%6<3?255:0;
+  const rel='Kho/1/soc.png';
+  await sharp(px,{raw:{width:w,height:h,channels:1}}).png().toFile(path.join(root,rel));
+  const sources=[], make=collage.makeCollage;
+  t.mock.method(collage,'makeCollage',(files,options)=>{sources.push([files,options]);return make(files,options);});
+  const id=await st.saveTong({acc:'ba',members:[{itemId:'it1',photos:[rel]}],frames:1},root);
+  assert.deepEqual(sources[0][0],[path.join(root,rel)]);
+  assert.equal(sources[0][1].scale??1,1);
+  assert.equal(sources[0][1].lossless,true);
+  const job=st.job(id), frame=path.join(MEDIA,String(id),job.images[0]);
+  const {format,width,height}=await sharp(frame).metadata();
+  assert.deepEqual([format,width,height],['png',2048,2560]);
+  const contrast=async file=>{
+    const m=await sharp(file).metadata();
+    const box={left:Math.round(m.width*.4),top:Math.round(m.height*.4),width:200,height:200};
+    return (await sharp(await sharp(file).extract(box).greyscale().toBuffer()).stats()).channels[0].stdev;
+  };
+  assert.ok(await contrast(frame)>60,'khung lưu giữ được sọc 3 px của ảnh gốc');
+  const {imgs,tmp}=await new AccountRunner({store:st,db},{id:'ba',name:'Thử'}).prepareImages(job,'ba',st.settings());
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+  assert.deepEqual(fs.readdirSync(tmp),[path.basename(imgs[0])],'một tệp xuất duy nhất, không nén chồng');
+  const sent=await sharp(imgs[0]).metadata();
+  assert.deepEqual([sent.format,sent.width,sent.height],['jpeg',1638,2048]);
+  assert.ok(await contrast(imgs[0])>30,'ảnh gửi vẫn thấy sọc');
+  assert.equal(fs.existsSync(path.join(process.env.LCR_DATA_DIR,'thumbs')),false,'lưu và đăng không dùng ảnh thu nhỏ');
+});

@@ -40,6 +40,7 @@ function readPostState(poster, newBuyerCount, revision) {
           return {n:m.n,itemId:m.itemId,name:item.name,reason:sold?'Đã bán':reason,sold};
         });
       }
+      if (j.kind === 'tong') j.setupIssue = st.tongSetupIssue(j, s);
       return { ...j, priceWarnings: cached.warnings, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
         manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
         caps: cached.caps,

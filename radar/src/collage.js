@@ -98,13 +98,30 @@ async function ratioOf(file) {
   return orientation >= 5 ? height / width : width / height;
 }
 
+// Xếp đúng một lần theo kích thước xuất, chừa lề quanh khung.
+function frameCells(ratios, {width, height, gap}) {
+  const pad = Math.round(width * .018);
+  return layout(ratios, {width:width - 2 * pad, height:height - 2 * pad, gap})
+    .map(cell => ({...cell, x:cell.x + pad, y:cell.y + pad}));
+}
+
+/* Ảnh nhỏ nhất còn bao nhiêu px sau khi khung thu về `side` px cạnh dài, lần lượt cho 1, 2, 3, 4 khung.
+   Dùng đúng cách xếp của bản đăng, chỉ đọc kích thước nên rất nhanh. */
+async function smallestShown(files, side) {
+  if (!files.length || files.length > MAX_PHOTOS) throw bad('Bài tổng tối đa 24 món, mỗi món 4 ảnh.');
+  const ratios = await Promise.all(files.map(ratioOf)), scale = Math.min(1, side / Math.max(WIDTH, HEIGHT));
+  return [1,2,3,4].map(frames => {
+    const cells = splitEven(files.length, frames).flatMap(([start,end]) => frameCells(ratios.slice(start,end), {width:WIDTH, height:HEIGHT, gap:GAP}));
+    const {w, h} = cells.reduce((min, cell) => cell.w * cell.h < min.w * min.h ? cell : min);
+    return {w:Math.round(w * scale), h:Math.round(h * scale)};
+  });
+}
+
 async function renderFrame(files, order, start, {width, height, gap, bg, numbers, quality, lossless, scale}) {
   const ratios = [];
   for (const file of files) ratios.push(await ratioOf(file));
-  // Xếp đúng một lần theo kích thước xuất. Bản xem trước thu theo toạ độ đó
-  // để tránh đổi hàng khi làm tròn lề hoặc khoảng cách.
-  const pad = Math.round(width * .018);
-  const cells = layout(ratios, {width:width - 2 * pad, height:height - 2 * pad, gap});
+  // Bản xem trước thu theo toạ độ của kích thước xuất để tránh đổi hàng khi làm tròn lề hoặc khoảng cách.
+  const pad = Math.round(width * .018), cells = frameCells(ratios, {width, height, gap});
   const px = length => Math.max(1, Math.round(length * scale));
   width=px(width);
   height=px(height);
@@ -117,7 +134,7 @@ async function renderFrame(files, order, start, {width, height, gap, bg, numbers
   layers.push({input:border, left:0, top:0});
   for (const cell of cells) {
     const i = cell.i, w = px(cell.w), h = px(cell.h);
-    const x = px(cell.x + pad), y = px(cell.y + pad);
+    const x = px(cell.x), y = px(cell.y);
     const src = files[i], n = order?.[start + i] ?? start + i + 1;
     // Không chuyển ảnh con thành JPEG trước khi ghép. Chỉ giữ các ô đã thu nhỏ.
     const {data,info} = await sharp(src, inputOptions).rotate()
@@ -156,4 +173,4 @@ async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, g
   return out;
 }
 
-module.exports = {makeCollage, splitEven, layout, WIDTH, HEIGHT, GAP, REVISION, JPEG};
+module.exports = {makeCollage, smallestShown, splitEven, layout, WIDTH, HEIGHT, GAP, REVISION, JPEG};

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { test, before, after } = require('node:test');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const sharp = require('sharp');
-const { makeCollage, splitEven, layout, GAP } = require('../src/collage');
+const { makeCollage, smallestShown, splitEven, layout, GAP } = require('../src/collage');
 const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'lc-collage-'));
 after(() => fs.rmSync(dir,{recursive:true,force:true,maxRetries:3}));
 const spec = { v: [600, 800], h: [800, 600], s: [700, 700], w: [1200, 500] };   // dọc 3:4, ngang 4:3, vuông, panorama
@@ -91,4 +91,14 @@ test('dựng viền thực, giữ đủ ảnh gốc và vùng hiển thị của
     const small=preview.cells[i];
     for(const coord of ['x','y','w','h'])assert.ok(Math.abs(c[coord]-2*small[coord])<=4,coord);
   }
+});
+
+test('cỡ ảnh nhỏ nhất báo cho Long khớp cách xếp của bản đăng thật', async()=>{
+  const files=imgs.slice(0,6), sizes=await smallestShown(files,2048);
+  for(const frames of [1,2,4]) {
+    const cells=(await makeCollage(files,{frames})).flatMap(f=>f.cells);
+    const min=cells.reduce((a,b)=>b.w*b.h<a.w*a.h?b:a);
+    assert.deepEqual(sizes[frames-1],{w:Math.round(min.w*.8),h:Math.round(min.h*.8)});
+  }
+  assert.ok(sizes[3].w*sizes[3].h>sizes[0].w*sizes[0].h);
 });

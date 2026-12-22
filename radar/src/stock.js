@@ -51,7 +51,7 @@ function overview(x, folders = new Map(), now = Date.now()) {
     const files = folder.photos || [];
     const posts = jobs.get(r.key) || [];
     const withImage = posts.find(p => p.cover);
-    const cover = files.length ? '/drive-photo?' + new URLSearchParams({dir, f:files[0]})
+    const cover = files.length ? '/drive-thumb?' + new URLSearchParams({w:160, dir, f:files[0]})
       : withImage ? '/media/' + withImage.id + '/' + encodeURIComponent(withImage.cover) : '';
     const members = (shared.get(dir) || []).slice().sort();
     const signature = members.length > 1 ? JSON.stringify(members) : '';

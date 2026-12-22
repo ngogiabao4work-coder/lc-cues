@@ -34,22 +34,37 @@
     while(l<r){const mid=Math.ceil((l+r)/2);if(fits(mid))l=mid;else r=mid-1;}
     return l;
   }
-  function zoom(images,start){
+  /* full: hàm trả các ảnh ở đúng cỡ đăng [{url,width,height}]. Hiện bản nhỏ trước, có bản thật thì thay vào. */
+  function zoom(images,start,full){
     let i=start;
     const d=document.createElement('dialog');d.className='fb-lightbox';
-    d.innerHTML='<div><button type="button" aria-label="Ảnh trước">‹</button><img alt="Ảnh đầy đủ"><button type="button" aria-label="Ảnh kế">›</button></div><button type="button">Đóng</button>';
+    d.innerHTML='<div><button type="button" aria-label="Ảnh trước">‹</button><img alt="Ảnh đầy đủ"><button type="button" aria-label="Ảnh kế">›</button></div><small role="status"></small><button type="button">Đóng</button>';
     const [prev,next,close]=d.querySelectorAll('button');
-    const show=k=>{i=(k+images.length)%images.length;d.querySelector('img').src=images[i];};
-    prev.hidden=next.hidden=images.length<2;
+    const img=d.querySelector('img'),note=d.querySelector('small');
+    let real;
+    const show=k=>{
+      const n=(real||images).length;
+      prev.hidden=next.hidden=n<2;
+      img.hidden=!n;
+      if(!n)return;
+      i=(k+n)%n;
+      img.src=real?real[i].url:images[i];
+      if(real)note.textContent='Khung '+(i+1)+'/'+n+' · '+real[i].width+' × '+real[i].height+' px, đúng cỡ gửi Facebook. Bấm ảnh để '+(d.classList.contains('fb-real')?'thu vừa màn.':'xem từng điểm ảnh.');
+    };
+    if(full){
+      note.textContent='Đang ghép ảnh đúng cỡ đăng…';
+      full().then(list=>{real=list;show(i);},e=>{note.textContent=e.message;});
+      img.onclick=()=>{if(real){d.classList.toggle('fb-real');show(i);}};
+    }
     prev.onclick=()=>show(i-1);next.onclick=()=>show(i+1);
     d.onkeydown=e=>{if(e.key==='ArrowRight')next.click();if(e.key==='ArrowLeft')prev.click();};
     close.onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);show(i);d.showModal();
   }
-  function photos(box,images,c){
+  function photos(box,images,c,full){
     const visible=images.slice(0,calib.maxVisible);
     if(!visible.length)return;
     box.innerHTML=visible.map((url,i)=>'<button type="button" aria-label="Xem ảnh '+(i+1)+'"><img alt="" src="'+esc(url)+'">'+(i===calib.maxVisible-1&&overflow(images.length)?'<strong>+'+overflow(images.length)+'</strong>':'')+'</button>').join('');
-    Array.from(box.children).forEach((btn,i)=>btn.onclick=()=>zoom(images,i));
+    Array.from(box.children).forEach((btn,i)=>btn.onclick=()=>zoom(images,i,full));
     const imgs=Array.from(box.querySelectorAll('img'));
     function setLayout(){
       const sizes=imgs.map(im=>[im.naturalWidth||1,im.naturalHeight||1]);
@@ -59,7 +74,7 @@
     setLayout();for(const img of imgs)img.onload=setLayout;
   }
   const opt=(id,label,selected)=>'<option value="'+esc(id)+'"'+(String(id)===String(selected)?' selected':'')+'>'+esc(label)+'</option>';
-  function init(el,source,initial={}){
+  function init(el,source,initial={},full){
     controls.get(el)?.destroy();
     let state={device:'desktop',dark:false,more:false,ups:false,seed:1,acc:'',gid:'',...initial},data,seq=0,timer,closed=false;
     el.classList.add('fb-host');
@@ -113,7 +128,7 @@
       cap.textContent=fresh.visible+fresh.hidden;
       const split=cut(r.text,c,moreLimit(cap,c));
       cap.innerHTML=htmlText(split.visible+(state.more?split.hidden:''))+(split.hidden?'<button type="button" data-fb="more">'+(state.more?' Thu gọn':'… Xem thêm')+'</button>':'');
-      photos(panel.querySelector('.fb-photos'),r.images,c);
+      photos(panel.querySelector('.fb-photos'),r.images,c,full);
       const hints=[...r.issues,...late(split.hidden,r.title)];
       panel.querySelector('.fb-issues').innerHTML=hints.map(h=>'<div class="'+(/giá gõ tay|chưa được điền/i.test(h)?'fb-error':'')+'">'+esc(h)+'</div>').join('')+
         (c.seeMoreLines===null&&c.seeMoreChars===null?'<small>Chưa đo mốc “Xem thêm” trên thiết bị này.</small>':'');
@@ -130,7 +145,7 @@
         };
       });
     }
-    const controller={refresh,edit(acc){if(acc)state.acc=acc;state.more=false;refresh(calib.debounce);},destroy(){closed=true;clearTimeout(timer);if(panel.parentElement?.tagName==='DIALOG')panel.parentElement.close();}};
+    const controller={refresh,zoom(){zoom(data?.images||[],0,full);},edit(acc){if(acc)state.acc=acc;state.more=false;refresh(calib.debounce);},destroy(){closed=true;clearTimeout(timer);if(panel.parentElement?.tagName==='DIALOG')panel.parentElement.close();}};
     controls.set(el,controller);refresh();return controller;
   }
   let editor;

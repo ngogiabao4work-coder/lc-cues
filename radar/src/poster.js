@@ -1040,6 +1040,16 @@ class PostStore {
     const why = this.itemStockIssue(bad.itemId), sold = this.memberInfo(bad).status === 'Đã bán' || /bán/i.test(why || '');
     return `Món ${bad.n} (${this.memberInfo(bad).name}) ${sold ? 'đã bán' : String(why || 'không còn đăng được').toLowerCase()}. Sửa bài tổng trước khi đăng tiếp`;
   }
+  /* Bài tổng còn thiếu gì thì không bao giờ lên được nhóm nào. Rỗng = đủ để xếp lịch. */
+  tongSetupIssue(j, s = this.settings()) {
+    if (j.groupMode !== 'auto' && !(j.lists || []).length) return 'Chưa chọn danh sách nhóm đăng';
+    if (!this.groupsOf(j, s).length) return 'Danh sách nhóm đã chọn không còn nhóm nào đăng được';
+    const has = id => String(j.captions?.[id] || '').trim(), acc = has(j.acc) ? j.acc : s.accs.map(a => a.id).find(has);
+    if (!acc) return 'Chưa có caption';
+    const filled = this.captionFor(j, acc);
+    const issues = [...capIssues(filled.text, s.banned), ...(filled.missing ? ['có {giá} nhưng món chưa có giá bán'] : [])];
+    return issues.length ? 'Caption ' + issues.join('; ') : '';
+  }
   /* các món (itemId) mà một bài đăng mang: bài lẻ = 1 món, bài tổng = các món trong members */
   jobItems(j) { return j.kind === 'tong' ? (j.members || []).map(m => m.itemId) : (j.itemId ? [j.itemId] : []); }
   /* bài tổng và bài lẻ của cùng một món không lên cùng nhóm trong cùng ngày */
@@ -1099,10 +1109,16 @@ class PostStore {
     });
     const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
     const draft = { ...b, id: previous?.id, members, frames, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` };
+    // Giao diện gửi active rõ ràng. Không bật đăng một bài chắc chắn không lên được.
+    if (b.active === true) {
+      const issue = String(b.captions?.[b.acc] || '').trim() ? this.tongSetupIssue(draft) : 'Tài khoản chính chưa có caption';
+      if (issue) throw Object.assign(new Error(issue + '. Sửa rồi lưu lại, hoặc lưu nháp.'), { http: 400 });
+    }
     const key = previous?.id ?? JSON.stringify(draft);
     return this.buildCollage(previous, { members, root, frames, extra: b.extraPhotos, key }, () => {
-      if (members.some(m => this.itemStockIssue(m.itemId))) {
-        throw Object.assign(new Error('Có món không còn đăng được. Kiểm tra lại bài tổng.'), { http: 409 });
+      const blocked = members.find(m => this.itemStockIssue(m.itemId));
+      if (blocked) {
+        throw Object.assign(new Error(`Món ${blocked.n} (${this.memberInfo(blocked).name}) không còn đăng được: ${this.itemStockIssue(blocked.itemId)}. Bỏ món này rồi lưu lại.`), { http: 409 });
       }
       return this.saveJob(draft, report);
     });

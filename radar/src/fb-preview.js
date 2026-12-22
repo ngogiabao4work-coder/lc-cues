@@ -32,7 +32,7 @@ async function directory(root,...names){
   }
   return dir;
 }
-function createPreview({store,mediaDir,dataDir,drive}){
+function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thumbs').createThumbs({dataDir})}){
   const pending=new Map();
   async function once(key,fn){
     if(!pending.has(key))pending.set(key,Promise.resolve().then(fn).finally(()=>pending.delete(key)));
@@ -52,7 +52,8 @@ function createPreview({store,mediaDir,dataDir,drive}){
     await fs.writeFile(tmp,photo,{flag:'wx'});await fs.rename(tmp,file);
     return {ok:true};
   }
-  async function imageList(j,b,settings,issues){
+  // full: đúng tệp sẽ gửi Facebook (ghép từ ảnh gốc, cỡ thật). Không có full: bản nhỏ để xem trong khung.
+  async function imageList(j,b,settings,issues,full=false){
     const id=String(j.id||0), cfg=settings.watermark, root=drive.root();
     const names=b.images??j.images??[];
     if(!Array.isArray(names)||names.length>100)invalid('Danh sách ảnh không hợp lệ');
@@ -76,8 +77,8 @@ function createPreview({store,mediaDir,dataDir,drive}){
     }
     if(!inputs.length)return [];
     if(!bundle&&inputs.length>30){issues.push('Vượt giới hạn 30 ảnh, chỉ dùng 30 ảnh đầu');inputs=inputs.slice(0,30);}
-    const dir=await directory(mediaDir,id,'fbprev');
-    const urls=files=>files.map(f=>'/media/'+id+'/fbprev/'+path.basename(f));
+    const folder=full?'fbfull':'fbprev', dir=await directory(mediaDir,id,folder);
+    const urls=files=>files.map(f=>'/media/'+id+'/'+folder+'/'+path.basename(f));
     const frames=Math.min(4,Math.max(1,Math.round(Number(b.frames))||1));
     const sig=await Promise.all(inputs.map(async i=>{const f=await fs.stat(i.file);return [i.file,f.size,f.mtimeMs,i.n];}));
     const key=hash([id,sig,j.wm,cfg,bundle,frames,collage.REVISION]);
@@ -89,25 +90,28 @@ function createPreview({store,mediaDir,dataDir,drive}){
       try{
         let work=inputs;
         if(bundle){
-          const framesOut=await collage.makeCollage(inputs.map(i=>i.file),{frames,order:inputs.map(i=>i.n),scale:.5,lossless:true});
+          const order=inputs.map(i=>i.n);
+          // Khung xem chỉ rộng 600 px nên ghép từ bản thu nhỏ, không giải mã lại hàng chục ảnh gốc mỗi lần đổi món.
+          const framesOut=full ? await collage.makeCollage(inputs.map(i=>i.file),{frames,order,lossless:true})
+            : await collage.makeCollage(await Promise.all(inputs.map(async i=>(await thumbs.read(i.file,640)).body)),{frames,order,scale:.5,lossless:true});
           work=[];
           for(const [i,shot] of framesOut.entries()){
             const name=j.images?.[i]||'collage-'+i+'.jpg', file=path.join(tmp,i+'.png');
             await fs.writeFile(file,shot.buf);work.push({file,name});
           }
         }
-        const out=[];
+        const out=[], maxSide=full?wm.FB_SIDE:600;
         for(const [i,input] of work.entries()){
           const result=key+'-'+i+'.jpg', target=path.join(dir,result);
           const opts=wm.resolve(cfg,j,input.name,i);
           if(opts)opts.jitter=false;
           const preview=path.join(tmp,result);
           try {
-            await wm.render(input.file,preview,opts,{maxSide:600});
+            await wm.render(input.file,preview,opts,{maxSide});
           } catch (error) {
             if(!opts || opts.required)throw error;
             issues.push('Không thể chèn logo lên ảnh '+(i+1)+', xem lại cài đặt logo.');
-            await wm.render(input.file,preview,null,{maxSide:600});
+            await wm.render(input.file,preview,null,{maxSide});
           }
           await fs.rename(path.join(tmp,result),target);
           out.push(result);
@@ -123,18 +127,39 @@ function createPreview({store,mediaDir,dataDir,drive}){
       }finally{await fs.rm(tmp,{recursive:true,force:true});}
     });
   }
-  async function preview(b){
-    const settings=store.settings(),saved=b.jobId?store.job(Number(b.jobId)):null;
+  function savedJob(b){
+    const saved=b.jobId?store.job(Number(b.jobId)):null;
     if(b.jobId&&!saved)invalid('Bài đăng không còn tồn tại');
+    return saved;
+  }
+  function draftMembers(b){
+    if(!Array.isArray(b.members)||b.members.length>24)invalid('Bài tổng tối đa 24 món');
+    return b.members.map((m,i)=>({n:i+1,itemId:String(m.itemId),photos:m.photos||[]}));
+  }
+  /* Các khung của bài tổng ở đúng cỡ gửi Facebook, trả đường dẫn tệp. */
+  async function bundleFrames(b){
+    const j={images:[],...savedJob(b),members:draftMembers(b)}, issues=[];
+    const urls=await imageList(j,{kind:'tong',members:b.members,frames:b.frames},store.settings(),issues,true);
+    if(!urls.length)invalid('Chưa chọn ảnh để ghép');
+    return {issues,frames:await Promise.all(urls.map(async url=>{
+      const {width,height}=await sharp(path.join(mediaDir,url.slice('/media/'.length))).metadata();
+      return {url,width,height};
+    }))};
+  }
+  /* Ảnh nhỏ nhất còn bao nhiêu px trên Facebook nếu chia 1, 2, 3, 4 khung. */
+  async function bundleSizes(b){
+    const files=[];
+    for(const m of draftMembers(b))for(const rel of m.photos.slice(0,4))files.push(await safeFile(drive.root(),rel));
+    return {sizes:files.length?await collage.smallestShown(files,wm.FB_SIDE):[]};
+  }
+  async function preview(b){
+    const settings=store.settings(),saved=savedJob(b);
     const acc=settings.accs.find(a=>a.id===(b.acc||saved?.acc||settings.accs[0]?.id));
     if(!acc)invalid('Chọn tài khoản');
     const j={images:[],lists:[],groupMode:'auto',title:'',...saved};
     for(const k of ['title','itemId','groupMode','kind'])if(typeof b[k]==='string')j[k]=b[k];
     if(Array.isArray(b.lists))j.lists=b.lists;
-    if(b.members!==undefined){
-      if(!Array.isArray(b.members)||b.members.length>24)invalid('Bài tổng tối đa 24 món');
-      j.members=b.members.map((m,i)=>({n:i+1,itemId:String(m.itemId),photos:m.photos||[]}));
-    }
+    if(b.members!==undefined)j.members=draftMembers(b);
     if(b.wm)j.wm=wm.jobConfig(b.wm,j.images);
     if(b.extraPrices)j.extraPrices=P.extraPrices(b.extraPrices);
     if(Array.isArray(b.ignoredPrices))j.ignoredPrices=b.ignoredPrices;
@@ -175,6 +200,6 @@ function createPreview({store,mediaDir,dataDir,drive}){
       accName:acc.name,avatar:photo?'/api/post/fb-avatar?acc='+encodeURIComponent(acc.id)+'&v='+photo.mtimeMs:'',
       images,firstComment,upSamples,issues:[...new Set(issues)],priceUsed:{main:ctx.main||null,up:ctx.up||null,extra:ctx.extra},title:j.title};
   }
-  return {preview,avatar};
+  return {preview,avatar,bundleFrames,bundleSizes};
 }
 module.exports={createPreview,seededRandom};

@@ -446,6 +446,7 @@ test('Random bài tổng xem đúng danh sách và chèn riêng cho tài khoản
   assert.equal(await page.locator('#pt_members input').count(),0);
   await page.locator('[data-pt-add=curated]').click();
   await page.locator('[data-pt-add=mobile]').click();
+  await page.locator('#pt_others summary').click();
   await page.locator('[data-pt-random=gb]').click();
   await page.locator('#rc_suggest').click();
   await page.locator('#rc_results').getByText(/Chưa có mẫu đủ/).waitFor();
@@ -453,10 +454,10 @@ test('Random bài tổng xem đúng danh sách và chèn riêng cho tài khoản
   await page.locator('#rc_preview').getByText(/2\. Nhảy thử trên màn nhỏ · 2m5/).waitFor();
   await page.locator('#rc_use').click();
   assert.match(await page.locator('[data-pt-cap=gb]').inputValue(), /\{ds chi tiết\}/);
-  assert.equal(await page.locator('[data-pt-cap=ba]').inputValue(), '');
-  const before=await page.locator('#pt_members .stat').count();
+  assert.match(await page.locator('[data-pt-cap=ba]').inputValue(), /^\{Mời anh em[^\n]+\n\{ds\}\n/, 'tài khoản chính giữ caption mẫu');
+  const before=await page.locator('#pt_members .pt-card').count();
   await page.locator('[data-pt-add-group]').click();
-  assert.ok(await page.locator('#pt_members .stat').count()>before);
+  assert.ok(await page.locator('#pt_members .pt-card').count()>before);
   assert.equal(await page.locator('[data-pt-add-group]').count(),0);
   assert.match(await page.locator('[data-pt-cap=gb]').inputValue(), /\{ds chi tiết\}/);
 });
