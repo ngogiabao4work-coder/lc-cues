@@ -422,6 +422,10 @@ async function runLayoutSuite(port) {
     const p2b = x.prepare('SELECT * FROM pplan WHERE id = ?').get(p2.id); ok(p2b.locked === 1 && p2b.size === p2.size - 1, 'bỏ 1 nhóm khỏi phiên → phiên khoá, bớt 1');
     eng.planAhead('ba'); ok(!!x.prepare('SELECT id FROM pplan WHERE id = ?').get(p2.id), 'xếp lại không xoá phiên đã khoá');
     eng.planEdit({ id: p2.id, op: 'del' }); ok(x.prepare('SELECT status FROM pplan WHERE id = ?').get(p2.id).status === 'bo', 'bỏ phiên'); }
+  // 5.40.0: phiên chỉ chạy đúng ngày, trong khung giờ và sau khi nghỉ đủ từ lượt trước
+  winAll(); x.prepare('UPDATE pplan SET day = ?, at = ? WHERE id = ?').run(require('../src/poster').dayKey(Date.now()), Date.now(), pl.id);
+  ok(r.restBefore({ kind: 'plan', id: pl.id }) > 0, 'vừa đăng xong: phiên kế phải nghỉ trước');
+  x.prepare("UPDATE pact SET t = t - 3600000 WHERE acc = 'ba' AND kind = 'post'").run();
   r.enqueue({ kind: 'plan', id: pl.id }); await waitFor(() => x.prepare('SELECT status FROM pplan WHERE id = ?').get(pl.id).status === 'xong', 200e3, 'phiên tự xếp');
   ok(x.prepare('SELECT done FROM pplan WHERE id = ?').get(pl.id).done === 3 && FB.posted.filter(p => /^a\d+$/.test(p.gid)).length === 3, 'phiên tự xếp đăng đúng 3 nhóm');
 
