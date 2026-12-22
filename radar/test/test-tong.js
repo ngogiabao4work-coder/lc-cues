@@ -437,6 +437,64 @@ test('Chữ cấm, link, xuống dòng, giá gõ tay trong tên và ghi chú b�
   await assert.rejects(st.saveTong({members:members(),lineTemplate:'{số}. {tên} {khác}'},root),{http:400});
 });
 
+test('Sửa riêng từng dòng: giữ số và giá Kho, không ghép lại ảnh, chặn giá gõ tay và ô lạ, bán món thì dòng mất theo',async()=>{
+  const draft={acc:'ba',captions:{ba:'{ds}'},frames:1,members:[members()[0],members()[2]]}, id=await st.saveTong(draft,root), built=st.job(id).collage.builtAt;
+  const rows=[{...members()[0],showPrice:false,line:'{số}) JF1 {zin|đẹp}, {giá mx} nha'},members()[2]];
+  await st.saveTong({...draft,id,members:rows},root);
+  const j=st.job(id);
+  assert.equal(j.collage.builtAt,built);
+  assert.equal(st.dsLines(j,true),'1) JF1 {zin|đẹp}, 1m5 nha\n2. Ngọn JF3 · 2m5');
+  for(const line of ['JF1 giá 1m5','{số}. {khác}','{số}. www.test.com','a'.repeat(401)])
+    await assert.rejects(st.saveTong({...draft,id,members:[{...members()[0],line},members()[2]]},root),{http:400});
+  await st.saveTong({...draft,id,members:[members()[2],rows[0]]},root);
+  assert.equal(st.dsLines(st.job(id),true),'1. Ngọn JF3 · 2m5\n2) JF1 {zin|đẹp}, 1m5 nha');
+  x.prepare("UPDATE items SET status='Đã bán' WHERE id='it3'").run();
+  try {
+    await st.rebuildTong(id,root);
+    assert.equal(st.dsLines(st.job(id),true),'1) JF1 {zin|đẹp}, 1m5 nha');
+  } finally { x.prepare("UPDATE items SET status='Còn hàng' WHERE id='it3'").run(); }
+});
+
+test('Dòng nháp để sửa: ra đúng chữ như mẫu, ẩn giá thì không có ô giá',()=>{
+  const c=require('../public/tong-caption'), item={name:'Peri PS05',price:1500000};
+  assert.equal(c.draft('',{note:'95%'},item),'{số}. Peri PS05 · {giá mx} — 95%');
+  assert.equal(c.draft('',{showPrice:false},item),'{số}. Peri PS05');
+  for(const [,template] of c.presets) {
+    const m={n:3,label:'PS05',note:'ren {Uni|Radial}'};
+    assert.equal(c.line(template,{...m,line:c.draft(template,m,item)},item),c.line(template,m,item));
+    assert.equal(c.line(template,{...m,line:c.draft(template,m,item)},{...item,price:0}),c.line(template,m,{...item,price:0}));
+  }
+});
+
+test('Mẫu theo loại hàng: loại lấy từ thư mục Drive rồi tới tên, lưu và bỏ caption mẫu, nhớ kiểu ảnh',()=>{
+  const kit=require('../src/tong-kit');
+  new (require('../src/drive').DriveLink)(db);
+  x.prepare("INSERT INTO items (id,name,status,price) VALUES ('kit1','Peri PS05','Còn hàng',1),('kit2','Bao Uran 3x5','Còn hàng',1),('kit3','Lạ','Còn hàng',1)").run();
+  x.prepare("INSERT INTO drivedirs(dir,name,cat) VALUES('Kho/2. Chuôi/PS05','PS05','chuoi')").run();
+  x.prepare("INSERT INTO itemdir(itemId,dir) VALUES('kit1','Kho/2. Chuôi/PS05')").run();
+  const {cats}=kit.read(db);
+  assert.deepEqual([cats.kit1,cats.kit2,cats.kit3,cats.it1],['chuoi','bao',undefined,'ngon']);
+  kit.save(db,st,{type:'bao',caption:' Bao đẹp\n{ds} '});
+  kit.save(db,st,{look:{style:'chuluc',hero:'it1',edge:99,numbers:false,tint:'trang'}});
+  assert.deepEqual(kit.read(db).captions,{bao:'Bao đẹp\n{ds}'});
+  assert.deepEqual(kit.read(db).look,{style:'chuluc',own:true,tidy:true,max:12,numbers:false,edge:48,tint:'trang'});
+  assert.deepEqual(kit.save(db,st,{type:'bao',caption:''}).captions,{});
+  assert.throws(()=>kit.save(db,st,{type:'lạ',caption:'a'}),{http:400});
+  x.prepare("DELETE FROM items WHERE id LIKE 'kit%'").run();
+});
+
+test('Tắt số, đổi viền, lưới trắng: lưu lại đúng và mặc định không làm bài cũ đổi dáng',async()=>{
+  const draft={acc:'ba',captions:{ba:'{ds}'},frames:1,members:[members()[0],members()[2]]}, id=await st.saveTong(draft,root), first=st.job(id).collage;
+  assert.deepEqual(Object.keys(first).filter(k=>['numbers','edge','tint'].includes(k)),[]);
+  await st.saveTong({...draft,id,numbers:true,edge:12,tint:'be'},root);
+  assert.equal(st.job(id).collage.builtAt,first.builtAt);
+  await st.saveTong({...draft,id,numbers:false,edge:0,tint:'trang'},root);
+  const now=st.job(id).collage;
+  assert.deepEqual([now.numbers,now.edge,now.tint],[false,0,'trang']);
+  await st.saveTong({...draft,id},root);
+  assert.equal(st.job(id).collage.builtAt,now.builtAt);
+});
+
 test('Gợi ý chỉ lấy thông số công khai',async()=>{
   x.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify({condition:95,conditionNote:'Ít dùng',joint:'Radial',tipMm:12.4,internal:'PRIVATE'}),'it1');
   assert.equal((await require('../src/tong').suggest(db,root,new URLSearchParams({itemId:'it1',acc:'ba'}))).note,'95% · Ít dùng · Radial · 12.4 mm');

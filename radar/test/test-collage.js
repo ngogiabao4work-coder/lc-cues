@@ -157,6 +157,21 @@ test('viền be, dải logo, và số nằm trong ô vuông Facebook cắt từ 
   }
 });
 
+test('chỉnh viền 0 đến 48 px, lưới trắng, tắt số: ô vẫn kín khung, ảnh riêng không còn số',async()=>{
+  const plain=await sharp({create:{width:900,height:1200,channels:3,background:'#406080'}}).png().toBuffer(), files=Array(5).fill(plain);
+  const at=async(buf,x,y)=>[...await sharp(buf).extract({left:x,top:y,width:1,height:1}).removeAlpha().raw().toBuffer()];
+  for(const style of ['luoi','chuluc']) for(const edge of [0,48]) {
+    const [{buf,cells}]=await makeCollage(files,{style,edge,tint:'trang',numbers:false,tidy:false,lossless:true});
+    const area=cells.reduce((sum,c)=>sum+c.w*c.h,0);
+    if(!edge)assert.ok(Math.abs(area-1640*(2048-154))<4000);
+    assert.deepEqual(await at(buf,2,2),edge?[255,255,255]:[64,96,128]);
+    const c=cells[0], {channels}=await sharp(await sharp(buf).extract({left:c.x+2,top:c.y+2,width:c.w-4,height:c.h-4}).png().toBuffer()).stats();
+    assert.ok(channels.every(ch=>ch.max-ch.min<3),'không còn vòng số');
+  }
+  const own=await makeDetail(plain,0);
+  assert.ok((await sharp(own).stats()).channels.every(ch=>ch.max===ch.min));
+});
+
 test('tự canh khung: cây nghiêng về một góc, nằm giữa ô; tắt thì giữ như chụp; cân sáng không lệch màu',async()=>{
   const cue=async(deg,fill)=>{
     const f=path.join(dir,`cue${deg}.png`);

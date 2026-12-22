@@ -50,6 +50,7 @@ const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
 const tong = require('./src/tong');
+const tongKit = require('./src/tong-kit');
 const photoLook = require('./src/photo-look');
 
 // Giữ các lý do đã lưu ở bản cũ. Nút Ẩn chỉ đổi cách hiển thị, không tắt bài.
@@ -668,6 +669,8 @@ const routes = {
     if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ?, collage = ? WHERE id = ?').run(JSON.stringify(j.images), JSON.stringify(j.collage), id); }
     st.setWatermark(id,j.wm);
     return { ok: true, id }; },
+  'GET /api/post/tong-kit': () => tongKit.read(db),
+  'POST /api/post/tong-kit': b => tongKit.save(db, poster.store, b),
   'GET /api/post/tong-note': (_, u) => tong.suggest(db, drive.root(), u.searchParams),
   'GET /api/post/drive-photos': async (_, u) => {
     const itemId = u.searchParams.get('itemId') || '';
@@ -715,7 +718,8 @@ const routes = {
     if(b.ignoredPrices)ctx.ignored=b.ignoredPrices;
     const conversion=PriceSync.convertText(String(b.caption||''),ctx);
     const filled = PriceSync.fillPrices(bundle ? st.fillDs(conversion.text, bundle) : conversion.text, ctx), c = filled.text;
-    return { conversion, spins: spinCount(c), issues: [...capIssues(c, s.banned), ...(filled.missing ? ['có {giá} nhưng món chưa có giá bán trong Kho Notion'] : [])],
+    const lines = (bundle?.members || []).filter(m => m.line).map(m => [m.n, tong.lineIssue(m.line, [st.memberInfo(m).name, m.label], () => [])]).filter(r => r[1]);
+    return { conversion, spins: spinCount(c), issues: [...lines.map(([n, why]) => `dòng món ${n} ${why}`), ...capIssues(c, s.banned), ...(filled.missing ? ['có {giá} nhưng món chưa có giá bán trong Kho Notion'] : [])],
       samples: [spin(c, () => 0), spin(c), spin(c)], price }; },
   'GET /api/post/price-warnings': () => {
     const st=poster.store,s=st.settings();
@@ -970,7 +974,7 @@ function saveSettings(b) {
   KEYS.forEach(k => { if (s[k] === MASK) delete s[k]; });
   const old = db.getSettings();
   delete s.driveBackupState;
-  delete s.postWatermark; // Chỉ ghi qua API đăng bài có kiểm tra cấu hình logo.
+  delete s.postWatermark; delete s.postTong; // Chỉ ghi qua API đăng bài có kiểm tra cấu hình logo.
   if ('driveBackupDir' in s) s.driveBackupDir = folder(s.driveBackupDir);
   if ('driveBackupOn' in s) s.driveBackupOn = s.driveBackupOn === true;
   if ((s.driveBackupOn ?? old.driveBackupOn) && !(s.driveBackupDir ?? old.driveBackupDir)) {

@@ -34,21 +34,21 @@ function frameCells(ratios, {width, height, gap}) {
 }
 
 /* Ô nhỏ nhất trong khung khi lên Facebook, lần lượt cho 1, 2, 3, 4 khung. */
-function smallestShown(files, {order = null, style, hero = 1}) {
+function smallestShown(files, {order = null, style, hero = 1, edge}) {
   if (!files.length || files.length > MAX_PHOTOS) throw bad('Bài tổng tối đa 24 món, mỗi món 4 ảnh.');
   return [1,2,3,4].map(frames => {
-    const cells = coverFrames(files.length, {style, frames, first:firstOf(order, hero)}).flatMap(frame => frame.cells);
+    const cells = coverFrames(files.length, {style, frames, edge, first:firstOf(order, hero)}).flatMap(frame => frame.cells);
     const {w, h} = cells.reduce((min, cell) => cell.w * cell.h < min.w * min.h ? cell : min);
     return {w, h};
   });
 }
 
 /* Chỗ của từng ảnh trên mỗi khung, tính theo phần của bề rộng và chiều cao, để bấm được vào ô trong bản xem trước. */
-const coverMap = (order, {style, hero, frames}) => coverFrames(order.length, {style, frames, first:firstOf(order, hero)})
+const coverMap = (order, {style, hero, frames, edge}) => coverFrames(order.length, {style, frames, edge, first:firstOf(order, hero)})
   .map(f => f.cells.map(c => ({i:c.i, x:c.x / f.width, y:c.y / f.height, w:c.w / f.width, h:c.h / f.height})));
 
 /* ---------- kiểu Lưới kín và Cây chủ lực: viền be, nền than, dải logo dưới cùng ---------- */
-const EDGE = '#faf5e7', DARK = '#171a19';
+const EDGE = '#faf5e7', DARK = '#171a19', TINTS = {trang:'#ffffff'};   // lưới be trùng màu logo, hoặc trắng
 const LOGO = path.join(__dirname, 'web/template/assets/img/mark-51-dark.webp');
 const svg = (width, height, body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`);
 
@@ -65,7 +65,7 @@ async function shrink(file) {
   return image.flatten({background:'#fff'}).toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
 }
 /* look[i] = số đo của ảnh i và mức sáng `lift`. Không có lift thì giữ nguyên sáng. */
-async function renderCover(files, order, look, frame, {lossless, quality, scale}) {
+async function renderCover(files, order, look, frame, {lossless, quality, scale, numbers, tint}) {
   const px = v => Math.max(1, Math.round(v * scale)), width = px(frame.width), height = px(frame.height), layers = [];
   const cells = frame.cells.map(c => {
     const x = Math.round(c.x * scale), y = Math.round(c.y * scale);
@@ -78,14 +78,14 @@ async function renderCover(files, order, look, frame, {lossless, quality, scale}
     const {data, info} = await photoLook.tile(c.src, c.w, c.h, look[c.i]);
     if (look[c.i].lift) photoLook.grade(data, look[c.i].lift);
     layers.push({input:data, raw:info, left:c.x, top:c.y});
-    over += tag(c.n, look[c.i].flip ? c.x + r * 1.55 : c.x + c.w - r * 1.55, Math.min(c.y + c.h - r * 1.55, safe - r * 1.3), r);
+    if (numbers) over += tag(c.n, look[c.i].flip ? c.x + r * 1.55 : c.x + c.w - r * 1.55, Math.min(c.y + c.h - r * 1.55, safe - r * 1.3), r);
   }
   const strip = px(frame.strip), h = px(100);
   layers.push({input:svg(width, height, `<rect y="${height - strip}" width="${width}" height="${strip}" fill="${DARK}"/>` + over), left:0, top:0});
   const logo = await sharp(LOGO).resize({height:h, kernel:'lanczos3'}).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   for (let i = 0; i < logo.data.length; i += 4) logo.data.set([250, 245, 231], i);
   layers.push({input:logo.data, raw:logo.info, left:Math.round((width - logo.info.width) / 2), top:height - Math.round((strip + h) / 2)});
-  return {buf:await encode(sharp({create:{width, height, channels:3, background:EDGE}}).composite(layers), lossless, quality), cells};
+  return {buf:await encode(sharp({create:{width, height, channels:3, background:TINTS[tint] || EDGE}}).composite(layers), lossless, quality), cells};
 }
 const encode = (image, lossless, quality) => (lossless ? image.png({compressionLevel:2}) : image.jpeg({...JPEG, quality})).toBuffer();
 
@@ -93,8 +93,8 @@ const encode = (image, lossless, quality) => (lossless ? image.png({compressionL
    luôn chừa lại: hàng ba ảnh bị cắt còn dọc 2:3, ảnh ngang bị cắt còn vuông. */
 async function makeDetail(file, n, {outFile = '', lossless = true, quality = JPEG.quality} = {}) {
   const {data, info} = await shrink(file), {width, height} = info, w = Math.min(width, height * .64), h = Math.min(width, height), r = h * .038;
-  const mark = svg(width, height, tag(n, (width + w) / 2 - r * 1.4, (height + h) / 2 - r * 1.55, r));
-  const buf = await encode(sharp(data, {raw:info}).composite([{input:mark}]), lossless, quality);
+  const mark = n ? [{input:svg(width, height, tag(n, (width + w) / 2 - r * 1.4, (height + h) / 2 - r * 1.55, r))}] : [];   // n = 0: Long tắt đánh số
+  const buf = await encode(sharp(data, {raw:info}).composite(mark), lossless, quality);
   if (!outFile) return buf;
   await fs.writeFile(outFile, buf);
 }
@@ -137,13 +137,13 @@ async function renderFrame(files, order, start, {width, height, gap, bg, numbers
 }
 
 /* Kiểu khung và số của cây chính, từ dáng ảnh đã lưu của bài. Cây chính không còn trong bài thì lấy món đầu. */
-const coverOf = (look, members) => look && {style:look.style, tidy:look.tidy, hero:members.find(m => m.itemId === look.hero)?.n || members[0]?.n,
+const coverOf = (look, members) => look && {style:look.style, tidy:look.tidy, numbers:look.numbers !== false, edge:look.edge, tint:look.tint, hero:members.find(m => m.itemId === look.hero)?.n || members[0]?.n,
   // Bao đựng giữ nguyên góc chụp.
   still:members.filter(m => photoLook.BAG.test(m.photos?.[0] || '')).map(m => m.n)};
 const firstOf = (order, hero) => Math.max(0, order ? order.indexOf(hero) : hero - 1);
 async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, gap = GAP,
   bg = '#202321', numbers = true, order = null, quality = JPEG.quality, outDir = '', prefix = 'tong',
-  scale = 1, lossless = false, style = '', hero = 0, tidy = true, still = []} = {}) {
+  scale = 1, lossless = false, style = '', hero = 0, tidy = true, still = [], edge, tint = ''} = {}) {
   if (!Array.isArray(files) || !files.length) throw bad('Chưa chọn ảnh để ghép');
   if (files.length > MAX_PHOTOS) throw bad('Bài tổng tối đa 24 món, mỗi món 4 ảnh.');
   frames = Math.max(1, Math.min(4, Math.round(Number(frames)) || 1));
@@ -151,7 +151,7 @@ async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, g
   const out = [];
   if (outDir) await fs.mkdir(outDir,{recursive:true});
   // hero = số của cây chính, lấy ảnh đầu của cây đó.
-  const covers = style && coverFrames(files.length, {style, frames, first:firstOf(order, hero)});
+  const covers = style && coverFrames(files.length, {style, frames, edge, first:firstOf(order, hero)});
   let look = files.map(() => photoLook.PLAIN);
   if (style && tidy) {
     const seen = [];
@@ -160,7 +160,7 @@ async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, g
     look = seen.map((l, i) => ({...l, ...(still.includes(order?.[i] ?? i + 1) && photoLook.PLAIN), lift:lift[i]}));
   }
   for (const [f, [start,end]] of splitEven(files.length, frames).entries()) {
-    const frame = covers ? await renderCover(files, order, look, covers[f], {lossless, quality, scale})
+    const frame = covers ? await renderCover(files, order, look, covers[f], {lossless, quality, scale, numbers, tint})
       : await renderFrame(files.slice(start,end), order, start, options);
     const file = outDir ? `${prefix}-${out.length+1}.${lossless ? 'png' : 'jpg'}` : '';
     if (file) await fs.writeFile(path.join(outDir,file),frame.buf);

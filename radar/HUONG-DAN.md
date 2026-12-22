@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.44.0 – Bài tổng: mẫu theo loại hàng, sửa từng chữ, chỉnh viền
+
+- **Loại bài** ở đầu mục Chọn món: Tổng hợp, Chuôi, Ngọn, Phá, Nhảy, Bao… Bấm vào thì danh sách món lọc theo loại và caption đổi sang mẫu của loại đó. Caption đã sửa thì app không tự thay.
+- **Lưu làm mẫu**: viết caption ưng ý rồi bấm, lần sau chọn loại đó là có sẵn.
+- **Sửa từng dòng trong {ds}**: mỗi món một ô, sửa chữ nào cũng được. Giữ {giá mx} để giá luôn lấy từ Kho. **Về mẫu** để bỏ phần sửa riêng. Món đã bán bị bỏ thì dòng của nó cũng mất theo.
+- **Kiểu ảnh**: tắt đánh số, kéo độ dày viền 0–48 px, chọn lưới be hoặc trắng. Tắt số trên ảnh thì danh sách trong caption vẫn đánh số.
+- App nhớ kiểu ảnh của lần lưu gần nhất cho bài mới. Bài đã lưu giữ nguyên kiểu của nó.
+
 ## v5.43.0 – Bài tổng: bấm vào ô để đổi ảnh
 
 - Khung ghép hiện ngay ở mục **Kiểu ảnh**. **Bấm vào một ô** để đổi ảnh, đổi thứ tự, đặt làm cây chính hoặc bỏ món.

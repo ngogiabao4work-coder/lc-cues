@@ -108,10 +108,10 @@ function heroCells(n, x, y, width, height, gap) {
   return [{x, y, w, h, hero:true}, ...column, ...below ? gridCells(below, x, y + h + gap, width, low, gap) : []].map((c, i) => ({...c, i}));
 }
 /* Chia n ảnh vào các khung. Kiểu chủ lực: ảnh đầu của cây chính đứng đầu khung thứ nhất, còn lại theo thứ tự số. */
-function coverFrames(n, {style, frames, first = 0}) {
-  const list = Array.from({length:n}, (_, i) => i), {width, height, gap, strip} = COVER;
+function coverFrames(n, {style, frames, first = 0, edge = COVER.gap}) {
+  const list = Array.from({length:n}, (_, i) => i), {width, height, strip} = COVER, gap = edge;
   if (style === 'chuluc') list.unshift(...list.splice(first, 1));
-  return splitEven(n, frames).map(([a, b], f) => ({...COVER,
+  return splitEven(n, frames).map(([a, b], f) => ({...COVER, gap,
     cells:(style === 'chuluc' && !f ? heroCells : gridCells)(b - a, gap, gap, width - 2 * gap, height - strip - 2 * gap, gap).map(c => {
       const x = Math.round(c.x), y = Math.round(c.y);
       return {...c, i:list[a + c.i], x, y, w:Math.round(c.x + c.w) - x, h:Math.round(c.y + c.h) - y};

@@ -1110,7 +1110,7 @@ class PostStore {
       const photos = (Array.isArray(m.photos) ? m.photos : []).map(String).filter(Boolean).slice(0, 4);
       if (!photos.length) throw Object.assign(new Error(`Món ${i + 1} chưa chọn ảnh`), { http: 400 });
       const own = String(m.own || '');
-      return { itemId, n: i + 1, photos, ...(own && own !== photos[0] && { own }), ...tong.fields(m, i + 1, issues) };
+      return { itemId, n: i + 1, photos, ...(own && own !== photos[0] && { own }), ...tong.fields(m, i + 1, issues, this.memberInfo({ itemId }).name) };
     });
     const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
     const look = this.tongLook(b, previous);
@@ -1136,7 +1136,10 @@ class PostStore {
     if (!b.style && previous && !old.style) return null;
     const style = b.style || old.style || 'luoi';
     if (!collageRenderer.isStyle(style)) throw Object.assign(new Error('Kiểu khung không hợp lệ'), { http: 400 });
-    return { style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false, tidy: (b.tidy ?? old.tidy) !== false,
+    const numbers = (b.numbers ?? old.numbers) !== false, tint = b.tint ?? old.tint;
+    const edge = Math.max(0, Math.min(48, Math.round(Number(b.edge ?? old.edge ?? 12)) || 0));
+    // Chỉ ghi khi khác mặc định, để bài đã lưu không bị coi là đổi dáng.
+    return { ...(!numbers && { numbers }), ...(edge !== 12 && { edge }), ...(tint === 'trang' && { tint }), style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false, tidy: (b.tidy ?? old.tidy) !== false,
       max: Math.max(1, Math.min(MAX_IMAGES, Math.round(Number(b.max ?? old.max)) || TONG_IMAGES)) };
   }
   async buildCollage(previous, { members, root, frames, look, lineTemplate = previous?.collage?.lineTemplate, key = previous?.id, force = false }, save) {
@@ -1178,7 +1181,7 @@ class PostStore {
         images.push(...names);
         for (const { file, n } of own) {
           const name = `ct-${token}-${n}.png`;
-          await collageRenderer.makeDetail(file, n, { outFile: path.join(stage, name) });
+          await collageRenderer.makeDetail(file, look.numbers === false ? 0 : n, { outFile: path.join(stage, name) });
           images.push(name);
         }
       }

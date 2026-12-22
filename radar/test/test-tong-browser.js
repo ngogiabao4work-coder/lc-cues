@@ -82,7 +82,7 @@ test('tạo bài: món thiếu ảnh bỏ một lần bấm, thiếu nhóm thì 
   assert.equal(await page.locator('#pt_drop').isVisible(), false);
   await page.locator('[data-pt-save]').click();
   await message(page, 'Chưa chọn nhóm đăng');
-  assert.ok(await page.locator('#pt_lists input').first().evaluate(el => el === document.activeElement), 'con trỏ nhảy tới chỗ thiếu');
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#pt_lists input'));   // con trỏ nhảy tới chỗ thiếu
 
   // Sửa xong chỗ thiếu là hết báo. Xoá caption hoặc dùng chữ cấm thì vẫn chặn.
   await page.locator('#pt_lists input').first().check();
@@ -189,6 +189,7 @@ test('chọn Cây chủ lực, cây chính, ảnh riêng: đếm đúng, xem tr�
   const row = page.locator('.pt-row').filter({ hasText: 'Bài chủ lực' });
   await row.getByText('1 khung + 4 ảnh riêng').waitFor();
   await row.getByRole('button', { name: 'Sửa' }).click();
+  await page.locator('#pt_dlg[open]').waitFor();
   assert.deepEqual(await page.evaluate(() => [$('[name=pt_style]:checked').value, $('#pt_hero').value, $('#pt_own').checked]), ['chuluc', 'm3', true]);
   await page.locator('#pt_own').uncheck();
   assert.equal(await set.innerText(), '1 khung');
@@ -249,6 +250,7 @@ test('bấm vào ô trong khung để đổi ảnh, đổi ảnh riêng, đổi 
   await svg('<rect x="330" y="-600" width="240" height="2400" fill="#b98a55" transform="rotate(35 450 600)"/>').toFile(path.join(dir, 'IMG_3.jpg'));
   const page = await open(t), ready = page.locator('#pt_shots:not([inert]) [data-pt-cell]'), swap = page.locator('#pt_swap');
   await page.locator('[data-pt-new]').click();
+  await page.locator('#pt_own').check();   // app nhớ kiểu ảnh của bài lưu trước
   await add(page, 'm1', 'm2', 'm3');
   const card = page.locator('.pt-card').first();
   await card.locator('.pt-own [aria-label="Ảnh 2"]').waitFor();
@@ -272,4 +274,40 @@ test('bấm vào ô trong khung để đổi ảnh, đổi ảnh riêng, đổi 
   await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
   const job = (await jobs()).find(j => j.title === 'Đổi trong khung'), at = n => 'Kho/1. Ngọn/001 Ngọn Một/IMG_' + n + '.jpg';
   assert.deepEqual([job.members[1].itemId, job.members[1].photos, job.members[1].own], ['m1', [at(5)], at(4)]);
+});
+
+test('loại bài lọc món và đổi caption, sửa từng dòng, tắt số, chỉnh viền; lưu mẫu và nhớ kiểu ảnh cho bài sau', async t => {
+  const page = await open(t), cap = page.locator('[data-pt-cap=ba]'), type = key => page.locator(`[data-pt-type="${key}"]`);
+  await page.locator('[data-pt-new]').click();
+  assert.deepEqual(await page.locator('[data-pt-type]').evaluateAll(b => b.map(x => x.dataset.ptType)), ['all', 'ngon']);
+  await type('ngon').click();
+  assert.match(await cap.inputValue(), /^Ngọn đang có sẵn\n/);
+  await cap.fill('Ngọn đẹp về thêm\n{ds}');
+  await type('all').click();
+  assert.equal(await cap.inputValue(), 'Ngọn đẹp về thêm\n{ds}', 'caption đã sửa thì không bị thay');
+  await type('ngon').click();
+  await page.locator('[data-pt-keep]').click();
+  await page.locator('[data-pt-forget]').waitFor();
+  await add(page, 'm1', 'm2');
+  const line = page.locator('[data-pt-line=m2]'), out = page.locator('.pt-card').nth(1).locator('output');
+  assert.equal(await line.inputValue(), '{số}. Ngọn Hai · {giá mx}');
+  await line.fill('{số}. Cây Hai zin, {giá mx} có bớt');
+  assert.match(await out.textContent(), /^2\. Cây Hai zin, 2.* có bớt$/);
+  await line.fill('{số}. Cây Hai 1m8');
+  await page.locator('#pt_msg').filter({ hasText: 'dòng món 2 có giá gõ tay' }).waitFor();
+  await line.fill('{số}. Cây Hai zin, {giá mx} có bớt');
+  await page.locator('.pt-card').nth(1).locator('[data-d="-1"]').click();
+  assert.match(await page.locator('.pt-card').first().locator('output').textContent(), /^1\. Cây Hai zin/);
+  await page.locator('#pt_numbers').uncheck();
+  await page.locator('#pt_edge').fill('30');
+  await page.locator('#pt_tint').selectOption('trang');
+  await page.locator('#pt_title').fill('Bài ngọn');
+  await page.locator('[data-pt-draft]').click();
+  await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
+  const job = (await jobs()).find(j => j.title === 'Bài ngọn');
+  assert.deepEqual([job.collage.numbers, job.collage.edge, job.collage.tint, job.members[0].line], [false, 30, 'trang', '{số}. Cây Hai zin, {giá mx} có bớt']);
+  await page.locator('[data-pt-new]').click();
+  assert.deepEqual([await page.locator('#pt_edge').inputValue(), await page.locator('#pt_numbers').isChecked(), await page.locator('#pt_tint').inputValue()], ['30', false, 'trang']);
+  await type('ngon').click();
+  assert.equal(await cap.inputValue(), 'Ngọn đẹp về thêm\n{ds}');
 });

@@ -18,7 +18,15 @@ function lineTemplate(value,issues) {
   return template;
 }
 
-function fields(raw,n,issues) {
+/* Dòng sửa riêng còn vướng gì. Tên món có thể chứa số giống giá nên bỏ tên ra trước khi dò. */
+function lineIssue(line,names,issues) {
+  const wrong = caption.checkLine(line), errors = wrong ? [wrong] : issues(line);
+  if (errors.length) return errors.join(', ');
+  const rest = names.filter(Boolean).reduce((text,name)=>text.replaceAll(name,''),line);
+  return prices.textHasPrice(rest) ? 'có giá gõ tay. Dùng {giá mx} hoặc {giá} để app lấy giá từ Kho' : '';
+}
+
+function fields(raw,n,issues,name='') {
   const result = {};
   for (const [field,label,length] of [['label','Tên',80],['note','Ghi chú',300]]) {
     const value = String(raw[field]??'').trim();
@@ -33,13 +41,19 @@ function fields(raw,n,issues) {
     result[field]=value;
   }
   if (raw.showPrice===false) result.showPrice=false;
+  const line = String(raw.line??'').normalize('NFC').trim();
+  if (line) {
+    const error = lineIssue(line,[name,result.label],issues);
+    if (error) invalid('Dòng món '+n+' '+error+'.');
+    result.line=line;
+  }
   return result;
 }
 
 function previewMembers(members) {
   return members.slice(0,24).map((m,i)=>({
     n:i+1,itemId:String(m.itemId),photos:m.photos||[],own:String(m.own||''),
-    label:String(m.label||'').trim(),note:String(m.note||'').trim(),showPrice:m.showPrice!==false
+    label:String(m.label||'').trim(),note:String(m.note||'').trim(),showPrice:m.showPrice!==false,line:String(m.line||'').normalize('NFC').trim()
   }));
 }
 
@@ -63,4 +77,4 @@ async function suggest(db,root,params) {
   return {note:note.replace(/\s+/g,' ').trim().slice(0,300)};
 }
 
-module.exports={lineTemplate,fields,previewMembers,pictures,ownPhoto,suggest};
+module.exports={lineTemplate,lineIssue,fields,previewMembers,pictures,ownPhoto,suggest};
