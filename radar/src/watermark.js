@@ -227,7 +227,9 @@ async function fbReady(paths,tmpDir) {
   for (const [i,file] of paths.entries()) {
     try {
       const meta=await sharp(file,{limitInputPixels:64000000}).metadata();
-      const big=Math.max(meta.width||0,meta.height||0)>FB_SIDE, heavy=(meta.size||(await fs.stat(file)).size)>3*1024*1024;
+      // Ảnh vừa qua apply() đã đúng cỡ và nén một lần. Nén lại cùng mức chỉ mất nét, không nhẹ đi.
+      const exported=path.dirname(file)===tmpDir && path.basename(file).startsWith('wm-');
+      const big=Math.max(meta.width||0,meta.height||0)>FB_SIDE, heavy=!exported && (meta.size||(await fs.stat(file)).size)>3*1024*1024;
       if (['jpeg','png'].includes(meta.format) && !big && !heavy && !(meta.orientation>1)) { out.push(file); continue; }
       await fs.mkdir(tmpDir,{recursive:true});
       out.push(await render(file,path.join(tmpDir,'fb-'+i+'-'+randomUUID()+'.jpg'),null,{maxSide:FB_SIDE}));

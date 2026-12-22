@@ -26,3 +26,13 @@ test('logo chèn trên ảnh đã thu về 2048 px',async t=>{
   const [out]=await wm.apply([big],{id:1,images:['a.jpg'],wm:{mode:'custom',images:{}}},{...wm.DEFAULTS,on:true},path.join(dir,'t'));
   const m=await sharp(out).metadata(); assert.deepEqual([m.width,m.height],[2048,1536]);
 });
+
+test('khung đã xuất nặng hơn 3 MB không bị nén JPEG lần hai',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'lc-once-')); t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+  const frame=path.join(dir,'tong-1.png'), tmp=path.join(dir,'t');
+  await sharp({create:{width:2048,height:2560,channels:3,background:'#888',noise:{type:'gaussian',mean:128,sigma:60}}}).png({compressionLevel:1}).toFile(frame);
+  const [out]=await wm.apply([frame],{id:1,images:['tong-1.png'],wm:{mode:'off'}},wm.DEFAULTS,tmp,{frames:new Set(['tong-1.png'])});
+  assert.ok(fs.statSync(out).size>3*1024*1024);
+  assert.deepEqual(await wm.fbReady([out],tmp),[out]);
+  assert.equal(fs.readdirSync(tmp).length,1);
+});
