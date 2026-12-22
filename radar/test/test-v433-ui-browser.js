@@ -86,6 +86,15 @@ test('mở phiên bằng bàn phím, tự tải giữ đúng phần tử rồi t
   assert.equal(unchanged,true,'Lịch giữ các phần tử có dữ liệu không đổi');
 });
 
+test('tab trình duyệt có logo Radar', async t=>{
+  const page=await pageFor(t);
+  await page.goto(base);
+  const icon=await fetch(new URL(await page.locator('link[rel=icon]').getAttribute('href'),base));
+  assert.equal(icon.status,200);
+  assert.equal(icon.headers.get('content-type'),'image/x-icon');
+  assert.equal(Buffer.from(await icon.arrayBuffer()).readUInt16LE(2),1);
+});
+
 test('thị trường bỏ qua phản hồi đến sau khi đổi tab', async t=>{
   const page=await pageFor(t), errors=[];
   page.on('pageerror',e=>errors.push(e.message));

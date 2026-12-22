@@ -1103,6 +1103,7 @@ server.on('request', async (req, res) => {
         return send(res, 200, stamp ? revisions.result(stamp, result, rev) : result);
       } finally { timing.route(u.pathname, start); }
     }
+    if (u.pathname === '/favicon.ico') return send(res, 200, await fs.promises.readFile(path.join(__dirname, 'build', 'lc.ico')), 'image/x-icon', { 'Cache-Control': 'max-age=86400' });   // cùng icon với lối tắt trên Desktop
     // file tĩnh
     let f = path.join(__dirname, 'public', u.pathname === '/' ? 'index.html' : u.pathname);
     const relPub = path.relative(path.join(__dirname, 'public'), f);
