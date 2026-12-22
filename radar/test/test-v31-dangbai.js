@@ -422,6 +422,7 @@ async function runLayoutSuite(port) {
     const p2b = x.prepare('SELECT * FROM pplan WHERE id = ?').get(p2.id); ok(p2b.locked === 1 && p2b.size === p2.size - 1, 'bỏ 1 nhóm khỏi phiên → phiên khoá, bớt 1');
     eng.planAhead('ba'); ok(!!x.prepare('SELECT id FROM pplan WHERE id = ?').get(p2.id), 'xếp lại không xoá phiên đã khoá');
     eng.planEdit({ id: p2.id, op: 'del' }); ok(x.prepare('SELECT status FROM pplan WHERE id = ?').get(p2.id).status === 'bo', 'bỏ phiên'); }
+  x.prepare('UPDATE pplan SET at = ? WHERE id = ?').run(Date.now(), pl.id);   // như lịch thật: phiên chỉ chạy khi đã tới giờ
   r.enqueue({ kind: 'plan', id: pl.id }); await waitFor(() => x.prepare('SELECT status FROM pplan WHERE id = ?').get(pl.id).status === 'xong', 200e3, 'phiên tự xếp');
   ok(x.prepare('SELECT done FROM pplan WHERE id = ?').get(pl.id).done === 3 && FB.posted.filter(p => /^a\d+$/.test(p.gid)).length === 3, 'phiên tự xếp đăng đúng 3 nhóm');
 

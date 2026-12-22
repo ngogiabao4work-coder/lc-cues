@@ -2235,7 +2235,10 @@ class AccountRunner {
     let uncertain = prior?.uncertain || 0, fail = prior?.fail || 0, streak = resume?.streak || 0;
     const snapshot = (next, until = 0) => ({ runId, next, until, streak, skipped, brk:this._brk,
       tasks: tasks.map(({j,g}) => ({ jobId:j.id, kind:j.kind, updatedAt:j.updatedAt, gid:g.gid })) });
-    const stopped = () => this.stopFlag || !st.settings().on || this.paused();
+    // Phiên mở trễ hoặc chạy chậm không được đăng lố khung giờ. Phiên Long tự dời ra ngoài khung thì giữ ý Long.
+    const outside = t => { const d = new Date(t), m = d.getHours() * 60 + d.getMinutes(), { win } = st.settings(); return m < win[0] || m > win[1]; };
+    const late = () => !outside(pl.at) && outside(Date.now());
+    const stopped = () => this.stopFlag || !st.settings().on || this.paused() || late();
     durable(x,()=>handoff.atomic(x,()=>{
       if (!resume) upd({ status: 'dang', msg: skipped ? `Bỏ ${skipped} nhóm không còn hợp lệ` : '' });
       runId = prior?.id || Number(x.prepare(`INSERT INTO prun (jobId, acc, slot, kind, status, total, createdAt, startedAt) VALUES (0, ?, ?, 'tu', 'dang', ?, ?, ?)`).run(acc, 'phiên ' + hm(new Date(pl.at).getHours() * 60 + new Date(pl.at).getMinutes()), tasks.length, Date.now(), Date.now()).lastInsertRowid);
@@ -2262,6 +2265,7 @@ class AccountRunner {
       if (this.eng.recovery?.gate(this,this.work) && this.eng.recovery.suspend(this,snapshot(i))) return;
       if (this.paused()) { halted = 'Tài khoản đang tạm nghỉ'; break; }
       if (this.stopFlag || !st.settings().on) { halted = this.stopFlag ? 'Em đã dừng lượt' : 'Đã tắt tự chạy'; break; }
+      if (late()) { halted = 'Đã hết khung giờ đăng'; break; }
       // Tài khoản khác có thể đang gửi chậm hơn lịch. Dùng lượt hàng nhà
       // đã chốt trong cùng phiên trước khi kiểm tra lại suất ký gửi.
       if (this.savedPoint?.next !== i) this.eng.recovery?.point(this,snapshot(i));
