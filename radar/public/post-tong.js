@@ -7,7 +7,15 @@
   const accName = id => (PO.settings.accs.find(a => a.id === id) || {}).name || id || '—';
   const thumb = q => '/drive-thumb?' + new URLSearchParams(q);
   const jobsTong = () => (PO?.jobs || []).filter(j => j.kind === 'tong');
+  /* Hai kiểu khung, hình nhỏ vẽ đúng cách xếp thật. */
+  const STYLES = {
+    luoi: ['Lưới kín', '<rect width="64" height="80" fill="#141414"/><g fill="#7d8a86"><rect x="2" y="2" width="19" height="25" rx="1"/><rect x="22.5" y="2" width="19" height="25" rx="1"/><rect x="43" y="2" width="19" height="25" rx="1"/><rect x="2" y="28.5" width="37" height="27" rx="1"/><rect x="40.5" y="28.5" width="21.5" height="27" rx="1"/><rect x="2" y="57" width="19" height="21" rx="1"/><rect x="22.5" y="57" width="39.5" height="21" rx="1"/></g><g fill="#f0b400"><circle cx="6.5" cy="6.5" r="3"/><circle cx="27" cy="6.5" r="3"/><circle cx="47.5" cy="6.5" r="3"/><circle cx="6.5" cy="33" r="3"/><circle cx="45" cy="33" r="3"/><circle cx="6.5" cy="61.5" r="3"/><circle cx="27" cy="61.5" r="3"/></g>'],
+    chuluc: ['Cây chủ lực', '<rect width="64" height="80" fill="#0f0f0f"/><g fill="#7d8a86"><rect width="42" height="50"/><rect x="43" width="21" height="24.5"/><rect x="43" y="25.5" width="21" height="24.5"/><rect y="51" width="20" height="21"/><rect x="21" y="51" width="43" height="21"/></g><g fill="#0f0f0f"><rect y="40" width="10" height="10"/><rect x="43" y="19.5" width="5" height="5"/><rect x="43" y="45" width="5" height="5"/><rect y="67" width="5" height="5"/><rect x="21" y="67" width="5" height="5"/></g><rect x="27" y="74" width="10" height="4" rx="1" fill="#f5efe0"/>']
+  };
+  const MAX_CHOICES = [12, 16, 20, 25, 30];
   const defaultCaption = () => RandomCaption.build({ price: 'mx' }, 5, true);
+
+  const setText = (frames, own) => frames + ' khung' + (own ? ` + ${own} ảnh riêng` : '');
 
   /* ---------- danh sách bài ---------- */
   function row(j) {
@@ -18,7 +26,7 @@
       : PO.settings.on ? ['Đang chạy', 'mua'] : ['Chờ bật tự chạy', 'khac'];
     const why = blocked.length ? blocked.map(m => `#${m.n} ${m.name} · ${m.reason}`).join(' / ')
       : j.setupIssue ? j.setupIssue + '. Bấm Sửa để bổ sung.' : j.active ? j.manualIssue : '';
-    const info = [accName(j.acc), `${alive}/${total} món`, `${j.collage?.frames || 1} khung`, `${j.nGroups || 0} nhóm`, `đăng ${j.posts || 0} lượt`, `${j.buyers || 0} bình luận`];
+    const info = [accName(j.acc), `${alive}/${total} món`, setText(j.collage?.files?.length || 1, j.collage?.details?.length || 0), `${j.nGroups || 0} nhóm`, `đăng ${j.posts || 0} lượt`, `${j.buyers || 0} bình luận`];
     const toggle = sold ? `<button class="btn pri" data-pt-rebuild="${j.id}" ${alive ? '' : 'disabled'}>Bỏ món đã bán và ghép lại</button>`
       : j.active ? `<button class="btn" data-pt-on="${j.id}" data-v="0">Tắt</button>`
       : j.setupIssue ? '' : `<button class="btn" data-pt-on="${j.id}" data-v="1">Bật</button>`;
@@ -42,6 +50,10 @@
   const nameOf = id => itemOf(id)?.name || S.blocked.find(m => m.itemId === id)?.name || id;
   const payload = () => S.members.map(m => ({ itemId: m.itemId, photos: m.photos }));
   const nPhotos = () => S.members.reduce((n, m) => n + m.photos.length, 0);
+  const look = () => ({ frames: S.frames, style: S.style, hero: S.hero, own: S.own, max: S.max });
+  const nFrames = () => Math.min(S.frames, nPhotos() || 1);
+  /* Bao nhiêu món đầu có ảnh riêng, sau khi trừ các khung trong mức ảnh một bài. */
+  const nOwn = () => S.own ? Math.min(S.members.length, Math.max(0, S.max - nFrames())) : 0;
   const NO_PHOTO = {
     offline: 'Chưa mở được Google Drive. Kiểm tra Drive đang chạy rồi đọc lại.',
     error: 'Chưa đọc được ảnh của món này.',
@@ -85,7 +97,7 @@
   function status() {
     if (!S || S.saving) return;
     const reading = S.members.filter(m => !S.folders[m.itemId]).length, lack = missing(true);
-    $('#pt_count').textContent = `${S.members.length} món · ${nPhotos()} ảnh · ${Math.min(S.frames, nPhotos() || 1)} khung`;
+    $('#pt_count').textContent = `${S.members.length} món` + (S.members.length ? ' · ' + setText(nFrames(), nOwn()) : '');
     const box = $('#pt_msg');
     box.classList.toggle('warnline', !!S.tried && lack.length > 0);
     box.textContent = reading ? `Đang đọc ảnh của ${reading} món…` : S.members.length && lack.length ? lack.map(x => x.text).join(' · ') : '';
@@ -101,42 +113,67 @@
     status();
     S.frame.edit(acc || S.acc);
   }
-  /* ---------- số khung: bài mới tự chia khoảng 6 ảnh một khung cho tới khi Long chọn ---------- */
+  /* ---------- kiểu ảnh ----------
+     Số khung của bài mới tự chia cho tới khi Long chọn: có ảnh riêng thì khoảng 9 ảnh một khung, không có thì 6. */
   function photosChanged() {
-    if (S.autoFrames) setFrames(Math.min(4, Math.ceil(nPhotos() / 6)) || 1);
+    if (S.autoFrames) S.frames = Math.min(4, Math.ceil(nPhotos() / (S.own ? 9 : 6))) || 1;
+    drawLook();
     clearTimeout(S.sizing);
     S.sizing = setTimeout(async () => {
       const current = S, seq = S.sizeSeq = (S.sizeSeq || 0) + 1;
-      const r = nPhotos() ? await api('/api/post/collage/sizes', 'POST', { members: payload() }, true).catch(() => null) : null;
+      const r = nPhotos() ? await api('/api/post/collage/sizes', 'POST', { members: payload(), ...look() }, true).catch(() => null) : null;
       if (current !== S || seq !== S.sizeSeq) return;
       S.sizes = r?.sizes || [];
       drawSizes();
     }, 200);
   }
   function setFrames(n) {
+    S.autoFrames = false;
     S.frames = n;
-    $('#pt_frames').value = n;
+    drawLook();
+  }
+  /* Vẽ lại các ô chọn kiểu ảnh, dòng đếm và dấu "ảnh riêng" trên thẻ món. */
+  function drawLook() {
+    for (const el of $$('#pt_dlg [name=pt_style]')) el.checked = el.value === S.style;
+    $('#pt_frames').value = S.frames;
+    $('#pt_own').checked = S.own;
+    const hero = $('#pt_hero'), at = Math.max(0, S.members.findIndex(m => m.itemId === S.hero));
+    hero.closest('label').hidden = S.style !== 'chuluc' || !S.members.length;
+    hero.innerHTML = S.members.map((m, i) => `<option value="${esc(m.itemId)}" ${i === at ? 'selected' : ''}>${i + 1}. ${esc(nameOf(m.itemId))}</option>`).join('');
+    const own = nOwn(), left = S.members.length - own, full = nFrames() + S.members.length;
+    $('#pt_set').textContent = S.members.length ? setText(nFrames(), own) : '';
+    const max = $('#pt_max');
+    max.closest('label').hidden = !S.own || full <= MAX_CHOICES[0];
+    max.value = S.max;
+    $('#pt_left').textContent = S.own && left ? `Món ${left > 1 ? own + 1 + ' đến ' : ''}${S.members.length} chỉ có trong khung, không có ảnh riêng.` + (S.max < MAX_CHOICES.at(-1) ? ' Tăng mức tối đa nếu muốn đủ.' : '') : '';
+    S.members.forEach((m, i) => markOwn(m, i < own));
     drawSizes();
   }
-  /* Ghép nhiều ảnh vào một khung thì mỗi ảnh nhỏ lại. Số đo lấy từ đúng cách xếp và đúng cỡ gửi Facebook. */
+  function markOwn(m, on) {
+    if (!m.node) return;
+    m.node.querySelector('.pt-chosen').textContent = m.photos.length + ' ảnh' + (S.own && !on ? ' · không có ảnh riêng' : '');
+    for (const input of m.node.querySelectorAll('[data-pt-photo]')) input.closest('label').classList.toggle('pt-own', on && input.value === m.photos[0]);
+  }
+  /* Ghép nhiều ảnh vào một khung thì mỗi ảnh nhỏ lại. Số đo lấy từ đúng cách xếp và đúng cỡ gửi Facebook.
+     Có ảnh riêng thì khách bấm xem ảnh lớn được, nên trong khung nhỏ hơn mới cần báo. */
   function drawSizes() {
-    const box = $('#pt_sizes'), now = S.sizes?.[S.frames - 1], side = z => Math.sqrt(z.w * z.h);
+    const box = $('#pt_sizes'), now = S.sizes?.[S.frames - 1], side = z => Math.sqrt(z.w * z.h), [tiny, small] = S.own ? [220, 300] : [380, 500];
     $('[data-pt-prev]').disabled = !nPhotos();
-    box.className = now && side(now) < 500 ? side(now) < 380 ? 'pt-tiny' : 'pt-small' : '';
+    box.className = now && side(now) < small ? side(now) < tiny ? 'pt-tiny' : 'pt-small' : '';
     if (!now) { box.textContent = ''; return; }
-    let text = `Ảnh nhỏ nhất còn ${now.w} × ${now.h} px khi lên Facebook.`, more = '';
+    let text = `Ảnh nhỏ nhất trong khung ${now.w} × ${now.h} px khi lên Facebook.`, more = '';
     if (box.className) {
       const next = [1, 2, 3, 4].filter(n => n > S.frames && side(S.sizes[n - 1]) > side(now) * 1.05);
-      const n = next.find(n => side(S.sizes[n - 1]) >= 500) || next.at(-1);
-      text = (box.className === 'pt-tiny' ? 'Ảnh quá nhỏ, khó xem rõ. ' : 'Ảnh hơi nhỏ. ') + text;
+      const n = next.find(n => side(S.sizes[n - 1]) >= small) || next.at(-1);
+      text = (box.className === 'pt-tiny' ? 'Ảnh trong khung quá nhỏ, khó xem rõ. ' : 'Ảnh trong khung hơi nhỏ. ') + text;
       if (n) more = ` <button type="button" class="btn btn-sm" data-pt-frames="${n}">Tăng lên ${n} khung (${S.sizes[n - 1].w} × ${S.sizes[n - 1].h} px)</button>`;
       else text += ' Bớt ảnh hoặc bớt món để ảnh lớn hơn.';
     }
     box.innerHTML = `<span>${esc(text)}</span>${more}`;
   }
   function membersChanged() {
-    photosChanged();
     order();
+    photosChanged();
     $('#pt_groups').innerHTML = groupControl();
     drawPick();
     touched();
@@ -195,7 +232,7 @@
   }
   function noteCard(m, text) {
     const t = trouble(m), note = m.node.querySelector('.pt-note');
-    m.node.querySelector('.pt-chosen').textContent = m.photos.length + ' ảnh';
+    markOwn(m, S.members.indexOf(m) < nOwn());
     const say = t?.text || text || m.hint || '';
     note.classList.toggle('warnline', !!t);
     note.innerHTML = esc(say) + (t?.retry ? ' <button type="button" class="btn btn-sm" data-pt-reload>Đọc lại ảnh</button>' : '');
@@ -323,7 +360,8 @@
   /* ---------- hộp thoại ---------- */
   function open(job) {
     const accs = PO.settings.accs, acc = job?.acc || accs[0].id;
-    S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc, frames: job?.collage?.frames || 1, autoFrames: !job, active: !!job?.active,
+    S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc, frames: job?.collage?.frames || 1, autoFrames: !job,
+      style: job?.collage?.style || 'luoi', hero: job?.collage?.hero || '', own: job?.collage?.own !== false, max: job?.collage?.max || 12, active: !!job?.active,
       members: (job?.members || []).map(m => ({ itemId: m.itemId, photos: m.photos.slice() })),
       caps: job ? { ...job.captions } : { [acc]: defaultCaption() }, ignored: [...(job?.ignoredPrices || [])],
       lists: job ? job.lists.filter(id => PO.lists.some(l => l.id === id)) : PO.lists.length === 1 ? [PO.lists[0].id] : [],
@@ -346,16 +384,23 @@
         <div class="pt-part pt-col-pick"><h3><span>1</span>Chọn món</h3><div id="pt_groups">${groupControl()}</div>
           <input type="search" id="pt_find" aria-label="Tìm món" placeholder="Tìm món còn hàng"><div class="warnline" id="pt_pickmsg" role="status"></div><div id="pt_pick"></div></div>
         <div class="pt-part pt-col-photos"><h3><span>2</span>Ảnh từng món</h3><div class="mut">Thứ tự món là số trên ảnh. Mỗi món tối đa ${MAX_PHOTOS} ảnh.</div>
-          <div class="pt-frames"><label class="f"><span>Số khung ảnh ghép</span><select id="pt_frames">${[1, 2, 3, 4].map(n => `<option ${n === S.frames ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-            <button type="button" class="btn btn-sm" data-pt-prev disabled>Xem khung đúng cỡ đăng</button><div id="pt_sizes" role="status"></div></div>
           <div class="pt-drop" id="pt_drop" hidden></div><div id="pt_members" data-empty="Bấm món ở mục 1 để thêm vào bài."></div></div>
         <div class="pt-col-post">
-          <div class="pt-part"><h3><span>3</span>Caption</h3><label class="f pt-acc"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+          <div class="pt-part"><h3><span>3</span>Kiểu ảnh<b id="pt_set" role="status"></b></h3>
+            <div class="pt-styles" role="radiogroup" aria-label="Kiểu khung">${Object.entries(STYLES).map(([key, [name, art]]) => `<label><input type="radio" name="pt_style" value="${key}"><svg viewBox="0 0 64 80" width="48" height="60" aria-hidden="true">${art}</svg><span>${name}</span></label>`).join('')}</div>
+            ${job && !job.collage?.style ? '<div class="mut">Bài này đang dùng khung kiểu cũ. Lưu lại sẽ đổi sang kiểu đang chọn.</div>' : ''}
+            <label class="f pt-hero" hidden><span>Cây chính</span><select id="pt_hero"></select></label>
+            <label class="pt-check"><input type="checkbox" id="pt_own"> Kèm ảnh riêng từng món, đánh cùng số</label>
+            <div class="pt-frames"><label class="f"><span>Số khung</span><select id="pt_frames">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join('')}</select></label>
+              <label class="f"><span>Tối đa</span><select id="pt_max">${[...new Set([...MAX_CHOICES, S.max])].sort((a, b) => a - b).map(n => `<option value="${n}">${n} ảnh một bài</option>`).join('')}</select></label>
+              <button type="button" class="btn btn-sm" data-pt-prev disabled>Xem đúng cỡ đăng</button></div>
+            <div class="mut" id="pt_left"></div><div id="pt_sizes" role="status"></div></div>
+          <div class="pt-part"><h3><span>4</span>Caption</h3><label class="f pt-acc"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
             <div id="pt_cap_main"></div><div class="mut">{ds} là danh sách “1. tên · giá mx”. {ds chi tiết} ghi giá đầy đủ.</div>
             <details id="pt_others"><summary></summary><div id="pt_cap_rest">${accs.map(capHtml).join('')}</div></details></div>
-          <div class="pt-part"><h3><span>4</span>Nhóm đăng</h3><div id="pt_lists" tabindex="-1">${PO.lists.map(l => `<label><input type="checkbox" data-pt-list="${l.id}" ${S.lists.includes(l.id) ? 'checked' : ''}><span>${esc(l.name)} <small class="mut">${l.n} nhóm</small></span></label>`).join('') || '<span class="mut">Chưa có danh sách nhóm. Tạo ở Nâng cao → Nhóm đăng bài.</span>'}</div>
+          <div class="pt-part"><h3><span>5</span>Nhóm đăng</h3><div id="pt_lists" tabindex="-1">${PO.lists.map(l => `<label><input type="checkbox" data-pt-list="${l.id}" ${S.lists.includes(l.id) ? 'checked' : ''}><span>${esc(l.name)} <small class="mut">${l.n} nhóm</small></span></label>`).join('') || '<span class="mut">Chưa có danh sách nhóm. Tạo ở Nâng cao → Nhóm đăng bài.</span>'}</div>
             <div class="mut">Giờ đăng do app tự xếp.</div></div>
-          <div class="pt-part"><h3><span>5</span>Xem trước</h3><div id="pt_fb"></div></div>
+          <div class="pt-part"><h3><span>6</span>Xem trước</h3><div id="pt_fb"></div></div>
         </div>
       </div>
       <div class="pt-foot"><div class="pt-state"><b id="pt_count"></b><div id="pt_msg" role="status"></div></div>
@@ -364,8 +409,9 @@
     placeCaptions();
     drawPick();
     order();
-    S.frame = fbFrame.init($('#pt_fb'), () => S && { jobId: S.id || undefined, kind: 'tong', members: payload(), frames: S.frames, captions: S.caps, acc: S.acc, lists: S.lists, groupMode: 'list', ignoredPrices: S.ignored }, {},
-      async () => (await api('/api/post/collage/preview', 'POST', { jobId: S.id || undefined, members: payload(), frames: S.frames }, true)).frames);
+    drawLook();
+    S.frame = fbFrame.init($('#pt_fb'), () => S && { jobId: S.id || undefined, kind: 'tong', members: payload(), ...look(), captions: S.caps, acc: S.acc, lists: S.lists, groupMode: 'list', ignoredPrices: S.ignored }, {},
+      async () => (await api('/api/post/collage/preview', 'POST', { jobId: S.id || undefined, members: payload(), ...look() }, true)).frames);
     dlg.showModal();
     $('#pt_find').focus();
     for (const m of S.members) loadPhotos(m);
@@ -396,9 +442,9 @@
     $('[data-pt-save]').disabled = $('[data-pt-draft]').disabled = true;
     ButtonUI.busy(button, true);
     msg.classList.remove('warnline');
-    msg.textContent = `Đang ghép ${nPhotos()} ảnh và lưu…`;
+    msg.textContent = `Đang tạo ${setText(nFrames(), nOwn())} và lưu…`;
     try {
-      const result = await api('/api/post/job', 'POST', { ignoredPrices: S.ignored, id: S.id || undefined, updatedAt: S.updatedAt, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members: payload(), frames: S.frames, timeMode: 'auto', groupMode: 'list', active }, true);
+      const result = await api('/api/post/job', 'POST', { ignoredPrices: S.ignored, id: S.id || undefined, updatedAt: S.updatedAt, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members: payload(), ...look(), timeMode: 'auto', groupMode: 'list', active }, true);
       captionMaker.saved(current, result.id, 'tong');
       if (current === S) { S.dirty = false; $('#pt_dlg').close(); }
       flash((active ? 'Đã lưu bài tổng' : 'Đã lưu nháp') + (result.report?.changed ? ' · Đã đổi ' + result.report.changed + ' chỗ giá' : '')
@@ -447,7 +493,7 @@
       ta.dispatchEvent(new Event('input', { bubbles: true }));
     }
     else if (d.ptPrev !== undefined) S.frame.zoom();
-    else if (d.ptFrames) { S.autoFrames = false; setFrames(+d.ptFrames); touched(); }
+    else if (d.ptFrames) { setFrames(+d.ptFrames); touched(); }
     else if (d.ptSave !== undefined) await save(true);
     else if (d.ptDraft !== undefined) await save(false);
     else if (d.ptGroups !== undefined) {
@@ -478,7 +524,11 @@
     else if (d.ptCap) { S.caps[d.ptCap] = t.value; captionSummary(); S.checkCap[d.ptCap](true); }
     else if (d.ptList) S.lists = $$('#pt_lists input:checked').map(c => +c.dataset.ptList);
     else if (t.id === 'pt_acc') setAccount(t.value);
-    else if (t.id === 'pt_frames') { S.autoFrames = false; setFrames(+t.value); }
+    else if (t.id === 'pt_frames') setFrames(+t.value);
+    else if (t.name === 'pt_style') { S.style = t.value; photosChanged(); }
+    else if (t.id === 'pt_hero') { S.hero = t.value; photosChanged(); }
+    else if (t.id === 'pt_own') { S.own = t.checked; photosChanged(); }
+    else if (t.id === 'pt_max') { S.max = +t.value; drawLook(); }
     else return;
     touched(d.ptCap);
   }

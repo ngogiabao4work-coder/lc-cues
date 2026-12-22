@@ -49,10 +49,10 @@
       if(!n)return;
       i=(k+n)%n;
       img.src=real?real[i].url:images[i];
-      if(real)note.textContent='Khung '+(i+1)+'/'+n+' · '+real[i].width+' × '+real[i].height+' px, đúng cỡ gửi Facebook. Bấm ảnh để '+(d.classList.contains('fb-real')?'thu vừa màn.':'xem từng điểm ảnh.');
+      if(real)note.textContent='Ảnh '+(i+1)+'/'+n+' · '+real[i].width+' × '+real[i].height+' px, đúng cỡ gửi Facebook. Bấm ảnh để '+(d.classList.contains('fb-real')?'thu vừa màn.':'xem từng điểm ảnh.');
     };
     if(full){
-      note.textContent='Đang ghép ảnh đúng cỡ đăng…';
+      note.textContent='Đang tạo ảnh đúng cỡ đăng…';
       full().then(list=>{real=list;show(i);},e=>{note.textContent=e.message;});
       img.onclick=()=>{if(real){d.classList.toggle('fb-real');show(i);}};
     }

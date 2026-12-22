@@ -116,6 +116,7 @@ test('tạo bài: món thiếu ảnh bỏ một lần bấm, thiếu nhóm thì 
   const saved = (await jobs()).find(j => j.id !== oldId);
   assert.deepEqual(saved.members.map(m => [m.itemId, m.photos.length]), [['m2', 1], ['m1', 4], ['m3', 1]]);
   assert.deepEqual([saved.active, saved.nGroups, saved.setupIssue, saved.collage.frames], [1, 1, '', 1]);
+  assert.deepEqual([saved.collage.style, saved.images.length], ['luoi', 4], 'mặc định Lưới kín, một khung và ba ảnh riêng');
 });
 
 test('bài cũ không đăng được hiện lý do, sửa xong thì hết', async t => {
@@ -134,8 +135,10 @@ test('số khung tự chia theo mật độ cho bài mới, báo ảnh nhỏ, t�
   const page = await open(t);
   await page.locator('[data-pt-new]').click();
   await add(page, 'm1', 'm2', 'm3', 'm6', 'm7', 'm8', 'm9');
-  await page.locator('#pt_sizes').getByText(/Ảnh nhỏ nhất còn \d+ × \d+ px/).waitFor();
-  assert.equal(await page.locator('#pt_frames').inputValue(), '2');
+  await page.locator('#pt_sizes').getByText(/Ảnh nhỏ nhất trong khung \d+ × \d+ px/).waitFor();
+  assert.equal(await page.locator('#pt_frames').inputValue(), '1');
+  await page.locator('#pt_own').uncheck();
+  assert.equal(await page.locator('#pt_frames').inputValue(), '2', 'không có ảnh riêng thì chia khung thưa hơn');
   await page.locator('#pt_frames').selectOption('1');
   for (const card of await page.locator('.pt-card').all()) for (const i of [1, 2, 3]) await card.locator('[data-pt-photo]').nth(i).check();
   await page.locator('#pt_sizes.pt-tiny').waitFor();
@@ -145,10 +148,10 @@ test('số khung tự chia theo mật độ cho bài mới, báo ảnh nhỏ, t�
   assert.ok(frames > 1);
   await page.locator('[data-pt-prev]').click();
   const box = page.locator('.fb-lightbox');
-  await box.getByText(`Khung 1/${frames} · 1638 × 2048 px`).waitFor();
-  assert.deepEqual(await box.locator('img').evaluate(async img => { await img.decode(); return [img.naturalWidth, img.naturalHeight, new URL(img.src).protocol]; }), [1638, 2048, 'http:']);
+  await box.getByText(new RegExp(`Ảnh 1/${frames} · \\d+ × \\d+ px`)).waitFor();
+  assert.deepEqual(await box.locator('img').evaluate(async img => { await img.decode(); return [Math.max(img.naturalWidth, img.naturalHeight), new URL(img.src).protocol]; }), [2048, 'http:']);
   await box.locator('img').click();
-  assert.equal(await box.locator('img').evaluate(img => img.clientWidth), 1638);
+  assert.equal(await box.locator('img').evaluate(img => img.clientWidth === img.naturalWidth), true);
   await box.getByRole('button', { name: 'Đóng' }).click();
   let asked = 0;
   page.on('dialog', d => { asked++; return asked === 1 ? d.dismiss() : d.accept(); });
@@ -157,6 +160,42 @@ test('số khung tự chia theo mật độ cho bài mới, báo ảnh nhỏ, t�
   await page.locator('[data-pt-close]').click();
   await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
   assert.equal(asked, 2);
+});
+
+test('chọn Cây chủ lực, cây chính, ảnh riêng: đếm đúng, xem trước đúng số ảnh, mở lại còn nguyên', async t => {
+  const page = await open(t), set = page.locator('#pt_set');
+  await page.locator('[data-pt-new]').click();
+  assert.equal(await page.locator('#pt_own').isChecked(), true);
+  await add(page, 'm1', 'm2', 'm3', 'm6');
+  await page.locator('.pt-own').nth(3).waitFor();
+  assert.equal(await set.innerText(), '1 khung + 4 ảnh riêng');
+  assert.equal(await page.locator('#pt_hero').isVisible(), false);
+  await page.locator('.pt-styles label').filter({ hasText: 'Cây chủ lực' }).click();
+  await page.locator('#pt_hero').selectOption('m3');
+  const shown = page.waitForResponse(async r => r.url().endsWith('/fb-preview') && r.request().postDataJSON().hero === 'm3' && (await r.json()).images.length === 5);
+  await page.locator('#pt_title').fill('Bài chủ lực');
+  await page.locator('#pt_lists input').first().check();
+  await shown;
+  // Ảnh riêng là ảnh đang tick đầu tiên. Bỏ tick thì dấu chuyển sang ảnh kế.
+  const first = page.locator('.pt-card').first();
+  await first.locator('[data-pt-photo]').nth(2).check();
+  await first.locator('[data-pt-photo]').nth(0).uncheck();
+  assert.equal(await first.locator('.pt-own input').getAttribute('aria-label'), 'Ảnh 3');
+  await page.locator('.pt-card').nth(2).locator('[data-d="-1"]').click();
+  assert.equal(await page.locator('#pt_hero option:checked').innerText(), '2. Ngọn Ba', 'đổi chỗ thì cây chính vẫn là cây đó');
+  await page.locator('[data-pt-save]').click();
+  await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
+  const job = (await jobs()).find(j => j.title === 'Bài chủ lực');
+  assert.deepEqual([job.collage.style, job.collage.hero, job.images.length], ['chuluc', 'm3', 5]);
+  const row = page.locator('.pt-row').filter({ hasText: 'Bài chủ lực' });
+  await row.getByText('1 khung + 4 ảnh riêng').waitFor();
+  await row.getByRole('button', { name: 'Sửa' }).click();
+  assert.deepEqual(await page.evaluate(() => [$('[name=pt_style]:checked').value, $('#pt_hero').value, $('#pt_own').checked]), ['chuluc', 'm3', true]);
+  await page.locator('#pt_own').uncheck();
+  assert.equal(await set.innerText(), '1 khung');
+  await page.locator('[data-pt-save]').click();
+  await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
+  assert.equal((await jobs()).find(j => j.id === job.id).images.length, 1);
 });
 
 test('Drive tắt, mất mạng và màn hẹp', async t => {
