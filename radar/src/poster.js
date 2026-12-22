@@ -1139,7 +1139,7 @@ class PostStore {
     const numbers = (b.numbers ?? old.numbers) !== false, tint = b.tint ?? old.tint;
     const edge = Math.max(0, Math.min(48, Math.round(Number(b.edge ?? old.edge ?? 12)) || 0));
     // Chỉ ghi khi khác mặc định, để bài đã lưu không bị coi là đổi dáng.
-    return { ...(!numbers && { numbers }), ...(edge !== 12 && { edge }), ...(tint === 'trang' && { tint }), style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false, tidy: (b.tidy ?? old.tidy) !== false,
+    return { ...(!numbers && { numbers }), ...(edge !== 12 && { edge }), ...(tint === 'trang' && { tint }), ...((b.tone ?? old.tone) === true && { tone: true }), style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false, tidy: (b.tidy ?? old.tidy) !== false,
       max: Math.max(1, Math.min(MAX_IMAGES, Math.round(Number(b.max ?? old.max)) || TONG_IMAGES)) };
   }
   async buildCollage(previous, { members, root, frames, look, lineTemplate = previous?.collage?.lineTemplate, key = previous?.id, force = false }, save) {

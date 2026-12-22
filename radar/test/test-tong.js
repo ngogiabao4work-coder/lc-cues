@@ -477,7 +477,7 @@ test('Mẫu theo loại hàng: loại lấy từ thư mục Drive rồi tới t�
   kit.save(db,st,{type:'bao',caption:' Bao đẹp\n{ds} '});
   kit.save(db,st,{look:{style:'chuluc',hero:'it1',edge:99,numbers:false,tint:'trang'}});
   assert.deepEqual(kit.read(db).captions,{bao:'Bao đẹp\n{ds}'});
-  assert.deepEqual(kit.read(db).look,{style:'chuluc',own:true,tidy:true,max:12,numbers:false,edge:48,tint:'trang'});
+  assert.deepEqual(kit.read(db).look,{style:'chuluc',own:true,tidy:true,max:12,numbers:false,edge:48,tint:'trang',tone:false});
   assert.deepEqual(kit.save(db,st,{type:'bao',caption:''}).captions,{});
   assert.throws(()=>kit.save(db,st,{type:'lạ',caption:'a'}),{http:400});
   x.prepare("DELETE FROM items WHERE id LIKE 'kit%'").run();
@@ -493,6 +493,21 @@ test('Tắt số, đổi viền, lưới trắng: lưu lại đúng và mặc đ
   assert.deepEqual([now.numbers,now.edge,now.tint],[false,0,'trang']);
   await st.saveTong({...draft,id},root);
   assert.equal(st.job(id).collage.builtAt,now.builtAt);
+});
+
+test('Đồng bộ nền: bật, giữ màu gốc từng món thì ghép lại; bài cũ không tự bật; nhớ cả khi tắt',async()=>{
+  const draft={acc:'ba',captions:{ba:'{ds}'},frames:1,members:[members()[0],members()[2]]}, id=await st.saveTong(draft,root), first=st.job(id).collage;
+  assert.equal('tone' in first,false);
+  await st.saveTong({...draft,id,tone:true},root);
+  const on=st.job(id).collage;
+  assert.equal(on.tone,true);
+  assert.notDeepEqual(on.files,first.files);
+  await st.saveTong({...draft,id,tone:true,members:[{...members()[0],keepTone:true},members()[2]]},root);
+  const kept=st.job(id);
+  assert.deepEqual([kept.members[0].keepTone,kept.collage.files[0]!==on.files[0]],[true,true]);
+  const kit=require('../src/tong-kit');
+  assert.equal(kit.save(db,st,{look:{style:'luoi',tone:false}}).look.tone,false);
+  assert.equal(kit.save(db,st,{look:{style:'luoi',tone:true}}).look.tone,true);
 });
 
 test('Gợi ý chỉ lấy thông số công khai',async()=>{

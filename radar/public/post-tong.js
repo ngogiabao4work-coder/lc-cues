@@ -47,10 +47,10 @@
   /* ---------- trạng thái bài đang soạn ---------- */
   const itemOf = id => PO.items.find(i => i.id === id);
   const nameOf = id => itemOf(id)?.name || S.blocked.find(m => m.itemId === id)?.name || id;
-  const payload = () => S.members.map(({ itemId, photos, own, label, note, showPrice, line }) => ({ itemId, photos, own, label, note, showPrice, line }));
+  const payload = () => S.members.map(({ itemId, photos, own, label, note, showPrice, line, keepTone }) => ({ itemId, photos, own, label, note, showPrice, line, keepTone }));
   const ownOf = m => m.own || m.photos[0];
   const nPhotos = () => S.members.reduce((n, m) => n + m.photos.length, 0);
-  const look = () => ({ frames: S.frames, style: S.style, hero: S.hero, own: S.own, tidy: S.tidy, max: S.max, numbers: S.numbers, edge: S.edge, tint: S.tint });
+  const look = () => ({ frames: S.frames, style: S.style, hero: S.hero, own: S.own, tidy: S.tidy, max: S.max, numbers: S.numbers, edge: S.edge, tint: S.tint, tone: S.tone });
   const nFrames = () => Math.min(S.frames, nPhotos() || 1);
   /* Bao nhiêu món đầu có ảnh riêng, sau khi trừ các khung trong mức ảnh một bài. */
   const nOwn = () => S.own ? Math.min(S.members.length, Math.max(0, S.max - nFrames())) : 0;
@@ -142,6 +142,8 @@
     $('#pt_own').checked = S.own;
     $('#pt_tidy').checked = S.tidy;
     $('#pt_numbers').checked = S.numbers;
+    $('#pt_tone').checked = S.tone;
+    $('#pt_members').classList.toggle('pt-toned', S.tone);
     $('#pt_edge').value = S.edge;
     $('#pt_edge_now').textContent = S.edge ? S.edge + ' px' : 'Không viền';
     $('#pt_tint').value = S.tint;
@@ -223,6 +225,7 @@
     el.innerHTML = `<div class="pt-card-head"><span class="pt-no"></span><div class="pt-name"><b>${esc(nameOf(m.itemId))}</b><small class="mut">${price ? esc(price.toLocaleString('vi-VN') + ' đ') : 'Chưa có giá'} · <span class="pt-chosen"></span></small></div>
       <button type="button" class="btn btn-sm" data-pt-mv data-d="-1" aria-label="Lên">▲</button><button type="button" class="btn btn-sm" data-pt-mv data-d="1" aria-label="Xuống">▼</button><button type="button" class="btn btn-sm" data-pt-own>Đổi ảnh riêng</button><button type="button" class="btn btn-sm" data-pt-rm>Bỏ</button></div>
       <div class="pt-note" role="status"></div><div class="pt-photos"></div>
+      <label class="pt-check pt-keep"><input type="checkbox" data-pt-tone ${m.keepTone ? 'checked' : ''}> Giữ màu nền gốc cho món này</label>
       <div class="pt-words"><input data-pt-label maxlength="80" aria-label="Tên trong caption" placeholder="${esc(nameOf(m.itemId))}" value="${esc(m.label || '')}">
         <input data-pt-memo maxlength="300" aria-label="Ghi chú" placeholder="Ghi chú: tình trạng, thông số" value="${esc(m.note || '')}"><button type="button" class="btn btn-sm" data-pt-suggest>Gợi ý</button>
         <label><input type="checkbox" data-pt-price ${m.showPrice === false ? '' : 'checked'}> Hiện giá</label></div><output class="mut"></output>`;
@@ -542,8 +545,8 @@
     const accs = PO.settings.accs, acc = job?.acc || accs[0].id, last = job?.collage?.style ? job.collage : tongKit.look, autoCap = job ? null : tongKit.caption('all');
     S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc, frames: job?.collage?.frames || 1, autoFrames: !job,
       style: last.style || 'luoi', hero: job?.collage?.hero || '', own: last.own !== false, tidy: last.tidy !== false, max: last.max || 12,
-      numbers: last.numbers !== false, edge: last.edge ?? 12, tint: last.tint || 'be', type: job ? tongKit.guess(job.members.map(m => m.itemId)) : 'all', autoCap, active: !!job?.active,
-      members: (job?.members || []).map(({ itemId, photos, own, label, note, showPrice, line }) => ({ itemId, photos: photos.slice(), own, label, note, showPrice, line })),
+      numbers: last.numbers !== false, edge: last.edge ?? 12, tint: last.tint || 'be', tone: job?.collage?.style ? !!last.tone : last.tone !== false, type: job ? tongKit.guess(job.members.map(m => m.itemId)) : 'all', autoCap, active: !!job?.active,
+      members: (job?.members || []).map(({ itemId, photos, own, label, note, showPrice, line, keepTone }) => ({ itemId, photos: photos.slice(), own, label, note, showPrice, line, keepTone })),
       lineTemplate: job?.collage?.lineTemplate || tongCaption.standard,
       caps: job ? { ...job.captions } : { [acc]: autoCap }, ignored: [...(job?.ignoredPrices || [])],
       lists: job ? job.lists.filter(id => PO.lists.some(l => l.id === id)) : PO.lists.length === 1 ? [PO.lists[0].id] : [],
@@ -574,6 +577,7 @@
             ${job && !job.collage?.style ? '<div class="mut">Bài này đang dùng khung kiểu cũ. Lưu lại sẽ đổi sang kiểu đang chọn.</div>' : ''}
             <label class="f pt-hero" hidden><span>Cây chính</span><select id="pt_hero"></select></label>
             <label class="pt-check"><input type="checkbox" id="pt_tidy"> Tự canh khung: xoay cây cùng chiều, căn giữa, cân sáng nhẹ</label>
+            <label class="pt-check"><input type="checkbox" id="pt_tone"> Đồng bộ màu nền tối trong khung, ảnh riêng giữ màu gốc</label>
             <label class="pt-check"><input type="checkbox" id="pt_own"> Kèm ảnh riêng từng món</label>
             <label class="pt-check"><input type="checkbox" id="pt_numbers"> Đánh số trên ảnh</label>
             <div class="pt-edge"><label class="f"><span>Viền</span><input type="range" id="pt_edge" min="0" max="48" step="2"></label><output id="pt_edge_now" for="pt_edge"></output>
@@ -639,7 +643,8 @@
     try {
       const result = await api('/api/post/job', 'POST', { ignoredPrices: S.ignored, id: S.id || undefined, updatedAt: S.updatedAt, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members: payload(), ...look(), lineTemplate: S.lineTemplate, timeMode: 'auto', groupMode: 'list', active }, true);
       captionMaker.saved(current, result.id, 'tong');
-      await tongKit.keepLook(look()).catch(() => {});   // bài sau mở ra đúng kiểu ảnh này
+      // Bài mới sau này mở ra đúng kiểu ảnh này. Sửa bài cũ thì không đụng tới.
+      if (!current.id) await tongKit.keepLook(look()).catch(() => {});
       if (current === S) { S.dirty = false; $('#pt_dlg').close(); }
       flash((active ? 'Đã lưu bài tổng' : 'Đã lưu nháp') + (result.report?.changed ? ' · Đã đổi ' + result.report.changed + ' chỗ giá' : '')
         + (active && !PO.settings.on ? ' · Bật tự chạy để bài lên lịch' : ''), 3500);
@@ -743,6 +748,8 @@
     else if (t.id === 'pt_hero') { S.hero = t.value; photosChanged(); }
     else if (t.id === 'pt_tidy') S.tidy = t.checked;
     else if (t.id === 'pt_own') { S.own = t.checked; photosChanged(); }
+    else if (t.id === 'pt_tone') { S.tone = t.checked; drawLook(); }
+    else if (d.ptTone !== undefined) S.members.find(x => x.node === t.closest('.pt-card')).keepTone = t.checked;
     else if (t.id === 'pt_numbers') S.numbers = t.checked;
     else if (t.id === 'pt_edge') { S.edge = +t.value; photosChanged(); }
     else if (t.id === 'pt_tint') S.tint = t.value;

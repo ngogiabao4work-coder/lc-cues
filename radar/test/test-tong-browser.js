@@ -299,13 +299,15 @@ test('loại bài lọc món và đổi caption, sửa từng dòng, tắt số,
   await page.locator('.pt-card').nth(1).locator('[data-d="-1"]').click();
   assert.match(await page.locator('.pt-card').first().locator('output').textContent(), /^1\. Cây Hai zin/);
   await page.locator('#pt_numbers').uncheck();
+  assert.equal(await page.locator('#pt_tone').isChecked(), true, 'bài mới bật sẵn');
+  await page.locator('.pt-card').first().locator('[data-pt-tone]').check();
   await page.locator('#pt_edge').fill('30');
   await page.locator('#pt_tint').selectOption('trang');
   await page.locator('#pt_title').fill('Bài ngọn');
   await page.locator('[data-pt-draft]').click();
   await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
   const job = (await jobs()).find(j => j.title === 'Bài ngọn');
-  assert.deepEqual([job.collage.numbers, job.collage.edge, job.collage.tint, job.members[0].line], [false, 30, 'trang', '{số}. Cây Hai zin, {giá mx} có bớt']);
+  assert.deepEqual([job.collage.numbers, job.collage.edge, job.collage.tint, job.members[0].line, job.collage.tone, job.members[0].keepTone], [false, 30, 'trang', '{số}. Cây Hai zin, {giá mx} có bớt', true, true]);
   await page.locator('[data-pt-new]').click();
   assert.deepEqual([await page.locator('#pt_edge').inputValue(), await page.locator('#pt_numbers').isChecked(), await page.locator('#pt_tint').inputValue()], ['30', false, 'trang']);
   await type('ngon').click();

@@ -41,6 +41,7 @@ function fields(raw,n,issues,name='') {
     result[field]=value;
   }
   if (raw.showPrice===false) result.showPrice=false;
+  if (raw.keepTone===true) result.keepTone=true;
   const line = String(raw.line??'').normalize('NFC').trim();
   if (line) {
     const error = lineIssue(line,[name,result.label],issues);
@@ -53,12 +54,12 @@ function fields(raw,n,issues,name='') {
 function previewMembers(members) {
   return members.slice(0,24).map((m,i)=>({
     n:i+1,itemId:String(m.itemId),photos:m.photos||[],own:String(m.own||''),
-    label:String(m.label||'').trim(),note:String(m.note||'').trim(),showPrice:m.showPrice!==false,line:String(m.line||'').normalize('NFC').trim()
+    label:String(m.label||'').trim(),note:String(m.note||'').trim(),showPrice:m.showPrice!==false,line:String(m.line||'').normalize('NFC').trim(),keepTone:m.keepTone===true
   }));
 }
 
 /* Chỉ món, số và ảnh mới làm đổi ảnh ghép. Sửa chữ thì dùng lại ảnh cũ. */
-const pictures = members => (members||[]).map(({itemId,n,photos,own})=>({itemId,n,photos,own:own||''}));
+const pictures = members => (members||[]).map(({itemId,n,photos,own,keepTone})=>({itemId,n,photos,own:own||'',keepTone:!!keepTone}));
 /* Ảnh riêng của món. Chưa chọn thì lấy ảnh đầu trong khung. */
 const ownPhoto = m => m.own || m.photos[0];
 

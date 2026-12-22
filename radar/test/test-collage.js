@@ -172,6 +172,22 @@ test('chỉnh viền 0 đến 48 px, lưới trắng, tắt số: ô vẫn kín 
   assert.ok((await sharp(own).stats()).channels.every(ch=>ch.max===ch.min));
 });
 
+test('đồng bộ nền: nền xanh, nền vàng về gần nhau, màu món giữ nguyên, nền sáng để yên, món giữ màu gốc không đổi',async()=>{
+  const {backdrop,settle}=require('../src/photo-tone');
+  const shot=(bg,bar='#b98a55')=>sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="${bg}"/><rect x="330" y="250" width="240" height="700" fill="${bar}"/></svg>`)).png().toBuffer();
+  const files=await Promise.all([shot('#060e17'),shot('#1a1911'),shot('#c8c8c8'),shot('#060e17')]), colour=async(buf,c,x,y)=>[...await sharp(buf).extract({left:Math.round(c.x+c.w*x),top:Math.round(c.y+c.h*y),width:1,height:1}).removeAlpha().raw().toBuffer()];
+  const [{buf,cells}]=await makeCollage(files,{style:'luoi',tone:true,asShot:[4],tidy:false,numbers:false,lossless:true});
+  const [a,b,c,d]=await Promise.all(cells.map(cell=>colour(buf,cell,.08,.5)));
+  for(const p of [a,b])assert.ok(Math.max(...p)-Math.min(...p)<=3,'nền còn ám: '+p);
+  assert.ok(Math.abs(a[1]-b[1])<=7);
+  assert.deepEqual([c,d],[[200,200,200],[6,14,23]]);
+  for(const cell of cells)assert.deepEqual(await colour(buf,cell,.5,.5),[185,138,85],'thân gậy giữ đúng màu');
+  assert.equal(await backdrop(await shot('#303000')),null);
+  const grey=Buffer.from([40,40,40]);
+  settle(grey,[6,14,23]);
+  assert.ok(Math.max(...grey)-Math.min(...grey)<=1,'chỗ đã trung tính không bị ngả hồng');
+});
+
 test('tự canh khung: cây nghiêng về một góc, nằm giữa ô; tắt thì giữ như chụp; cân sáng không lệch màu',async()=>{
   const cue=async(deg,fill)=>{
     const f=path.join(dir,`cue${deg}.png`);

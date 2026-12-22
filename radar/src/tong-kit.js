@@ -21,6 +21,7 @@ function save(db,store,b) {
   if (b.look) {
     const look = store.tongLook(b.look);
     kit.look = Object.fromEntries(LOOK.filter(k=>k in look).map(k=>[k,look[k]]));
+    kit.look.tone = !!look.tone;   // ghi cả khi tắt, vì bài mới mặc định bật
   }
   if (b.type!==undefined) {
     if (b.type!=='all' && !TYPES.includes(b.type)) invalid('Loại hàng không hợp lệ');

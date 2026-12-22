@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.45.0 – Bài tổng: đồng bộ màu nền
+
+- **Đồng bộ màu nền tối trong khung** (mục Kiểu ảnh): nền ngả xanh hoặc ngả vàng được đưa về chung tông than. Bài mới bật sẵn, tắt được. Bài đã lưu giữ nguyên cho tới khi mở ra bật.
+- Chỉ sửa vùng tối của **khung ghép**. **Ảnh riêng từng món giữ màu gốc**. Không tách nền, không giảm độ nét.
+- Chỗ nào của món vừa tối vừa trùng màu nền (dây đeo xanh đen, đệm cao su) có thể đổi theo. Gặp vậy thì tick **Giữ màu nền gốc cho món này** trên thẻ món.
+- Ảnh nền sáng, nền có màu rõ hoặc nền rối thì app để nguyên.
+- App chỉ nhớ kiểu ảnh từ **bài mới tạo**. Sửa bài cũ không làm đổi kiểu ảnh của bài sau.
+
 ## v5.44.0 – Bài tổng: mẫu theo loại hàng, sửa từng chữ, chỉnh viền
 
 - **Loại bài** ở đầu mục Chọn món: Tổng hợp, Chuôi, Ngọn, Phá, Nhảy, Bao… Bấm vào thì danh sách món lọc theo loại và caption đổi sang mẫu của loại đó. Caption đã sửa thì app không tự thay.

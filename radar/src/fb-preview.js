@@ -85,7 +85,7 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
     const sig=await Promise.all(inputs.map(async i=>{const f=await fs.stat(i.file);return [i.file,f.size,f.mtimeMs,i.n];}));
     for(const [n,file] of own){const f=await fs.stat(file);sig.push([file,f.size,f.mtimeMs,'riêng '+n]);}
     const look=bundle?store.tongLook(b,j.id?j:null):null;
-    const key=hash([id,sig,j.wm,cfg,bundle,frames,look,collage.REVISION]);
+    const key=hash([id,sig,j.wm,cfg,bundle,frames,look,collage.REVISION,bundle?j.members.filter(m=>m.keepTone).map(m=>m.n):[]]);
     return once(key,async()=>{
       const marker=path.join(dir,key+'.json');
       const cached=await fs.readFile(marker,'utf8').then(JSON.parse).catch(()=>null);

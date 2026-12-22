@@ -6,7 +6,7 @@ const fs = require('node:fs/promises'), path = require('node:path');
 const sharp = require('sharp');
 const {bad, splitEven, layout, coverFrames, SIDE, STYLES} = require('./collage-layout');
 const digits = require('./collage-digits');
-const photoLook = require('./photo-look');
+const photoLook = require('./photo-look'), photoTone = require('./photo-tone');
 const WIDTH = 2048, HEIGHT = 2560, GAP = 12, REVISION = 2;
 const MAX_PHOTOS = 24 * 4;
 const JPEG = Object.freeze({quality: 95, chromaSubsampling: '4:4:4'});
@@ -65,7 +65,7 @@ async function shrink(file) {
   return image.flatten({background:'#fff'}).toColourspace('srgb').raw().toBuffer({resolveWithObject:true});
 }
 /* look[i] = số đo của ảnh i và mức sáng `lift`. Không có lift thì giữ nguyên sáng. */
-async function renderCover(files, order, look, frame, {lossless, quality, scale, numbers, tint}) {
+async function renderCover(files, order, look, frame, {lossless, quality, scale, numbers, tint, floors}) {
   const px = v => Math.max(1, Math.round(v * scale)), width = px(frame.width), height = px(frame.height), layers = [];
   const cells = frame.cells.map(c => {
     const x = Math.round(c.x * scale), y = Math.round(c.y * scale);
@@ -76,6 +76,7 @@ async function renderCover(files, order, look, frame, {lossless, quality, scale,
   let over = '';
   for (const c of cells) {
     const {data, info} = await photoLook.tile(c.src, c.w, c.h, look[c.i]);
+    if (floors[c.i]) photoTone.settle(data, floors[c.i]);
     if (look[c.i].lift) photoLook.grade(data, look[c.i].lift);
     layers.push({input:data, raw:info, left:c.x, top:c.y});
     if (numbers) over += tag(c.n, look[c.i].flip ? c.x + r * 1.55 : c.x + c.w - r * 1.55, Math.min(c.y + c.h - r * 1.55, safe - r * 1.3), r);
@@ -137,13 +138,14 @@ async function renderFrame(files, order, start, {width, height, gap, bg, numbers
 }
 
 /* Kiểu khung và số của cây chính, từ dáng ảnh đã lưu của bài. Cây chính không còn trong bài thì lấy món đầu. */
-const coverOf = (look, members) => look && {style:look.style, tidy:look.tidy, numbers:look.numbers !== false, edge:look.edge, tint:look.tint, hero:members.find(m => m.itemId === look.hero)?.n || members[0]?.n,
+const coverOf = (look, members) => look && {style:look.style, tidy:look.tidy, numbers:look.numbers !== false, edge:look.edge, tint:look.tint, tone:look.tone,
+  asShot:members.filter(m => m.keepTone).map(m => m.n), hero:members.find(m => m.itemId === look.hero)?.n || members[0]?.n,
   // Bao đựng giữ nguyên góc chụp.
   still:members.filter(m => photoLook.BAG.test(m.photos?.[0] || '')).map(m => m.n)};
 const firstOf = (order, hero) => Math.max(0, order ? order.indexOf(hero) : hero - 1);
 async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, gap = GAP,
   bg = '#202321', numbers = true, order = null, quality = JPEG.quality, outDir = '', prefix = 'tong',
-  scale = 1, lossless = false, style = '', hero = 0, tidy = true, still = [], edge, tint = ''} = {}) {
+  scale = 1, lossless = false, style = '', hero = 0, tidy = true, still = [], edge, tint = '', tone = false, asShot = []} = {}) {
   if (!Array.isArray(files) || !files.length) throw bad('Chưa chọn ảnh để ghép');
   if (files.length > MAX_PHOTOS) throw bad('Bài tổng tối đa 24 món, mỗi món 4 ảnh.');
   frames = Math.max(1, Math.min(4, Math.round(Number(frames)) || 1));
@@ -153,6 +155,9 @@ async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, g
   // hero = số của cây chính, lấy ảnh đầu của cây đó.
   const covers = style && coverFrames(files.length, {style, frames, edge, first:firstOf(order, hero)});
   let look = files.map(() => photoLook.PLAIN);
+  // Màu nền từng ảnh, chỉ đo khi Long bật đồng bộ nền. Món chọn giữ màu gốc thì bỏ qua.
+  const floors = [];
+  if (style && tone) for (const [i, file] of files.entries()) floors.push(asShot.includes(order?.[i] ?? i + 1) ? null : await photoTone.backdrop(file));
   if (style && tidy) {
     const seen = [];
     for (const file of files) seen.push(await photoLook.analyze(file));
@@ -160,7 +165,7 @@ async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, g
     look = seen.map((l, i) => ({...l, ...(still.includes(order?.[i] ?? i + 1) && photoLook.PLAIN), lift:lift[i]}));
   }
   for (const [f, [start,end]] of splitEven(files.length, frames).entries()) {
-    const frame = covers ? await renderCover(files, order, look, covers[f], {lossless, quality, scale, numbers, tint})
+    const frame = covers ? await renderCover(files, order, look, covers[f], {lossless, quality, scale, numbers, tint, floors})
       : await renderFrame(files.slice(start,end), order, start, options);
     const file = outDir ? `${prefix}-${out.length+1}.${lossless ? 'png' : 'jpg'}` : '';
     if (file) await fs.writeFile(path.join(outDir,file),frame.buf);
