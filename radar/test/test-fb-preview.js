@@ -91,7 +91,7 @@ test('xem khung đúng cỡ đăng: ghép từ ảnh gốc, cạnh dài 2048 px,
   const members=[{itemId:'full-member',photos:['goc.jpg']}], sources=[], make=collage.makeCollage;
   t.mock.method(collage,'makeCollage',(files,options)=>{sources.push([files,options]);return make(files,options);});
   const {frames}=await service.bundleFrames({members,frames:1});
-  assert.deepEqual(sources[0][0],[fs.realpathSync(path.join(root,'goc.jpg'))]);
+  assert.deepEqual(sources[0][0],[fs.realpathSync.native(path.join(root,'goc.jpg'))]);
   assert.equal(sources[0][1].scale??1,1);
   assert.match(frames[0].url,/^\/media\/0\/fbfull\/[a-f0-9]+-0\.jpg$/);
   assert.deepEqual(frames.map(f=>[f.width,f.height]),[[1640,2048],[1638,2048]]);
