@@ -1,5 +1,14 @@
 # LC Radar – Hướng dẫn
 
+## v5.40.0 – Bài tổng làm lại, Lịch đăng dễ nhìn, sửa lỗi bỏ phiên
+
+- **Bài tổng**: màn hình tạo bài mới, nút Lưu luôn ở dưới màn hình. Thiếu nhóm đăng, caption hay ảnh thì app nói rõ thiếu gì, không còn báo "Đang chạy" mà không đăng.
+- Hai kiểu ảnh: **Lưới kín** (mặc định) và **Cây chủ lực** (chọn cây to nhất). Sau khung ghép là **ảnh riêng từng món** theo đúng số, lấy từ ảnh gốc, không cắt, cạnh dài tối đa 2048 px. Mặc định tối đa 12 ảnh mỗi bài.
+- Bài tổng cũ giữ nguyên ảnh cho tới khi mở ra sửa và lưu lại.
+- **Lịch đăng**: thêm chế độ **Ngày** (mỗi tài khoản một cột, có tên món). Chế độ **Tuần** gọn lại, kéo đổi giờ ở đây.
+- **Đăng bài**: phiên theo lịch phải nghỉ đủ mới chạy sau phiên trước. Phiên đứt từ hôm trước tự đóng, không làm tài khoản đứng im. Phiên bị bỏ vì quá giờ được ghi nhật ký và xếp lại trong mức an toàn.
+- Tab trình duyệt có logo Radar.
+
 ## v5.38.2 – Hướng dẫn mở ứng dụng
 - Bổ sung [các bước cài đặt trên Windows và cách chọn màn hình theo công việc](../README.md).
 
