@@ -3,7 +3,7 @@
 Đọc hết file này trước khi sửa. Viết giải thích cho Long bằng tiếng Việt, ngắn gọn.
 
 ## App là gì
-- **LC Radar** (`radar/`): app chạy trên máy Windows của Long. Node 22, SQLite qua `node:sqlite`, giao diện web thuần (không framework) ở `http://localhost:5177`.
+- **LC Radar** (`radar/`): app chạy trên máy Windows của Long. Node 24 LTS (hoặc 22 từ 22.13), SQLite qua `node:sqlite`, giao diện web thuần (không framework) ở `http://localhost:5177`.
 - Phần Long đang dùng thật, ưu tiên giữ ổn định:
   1. **Radar + Đăng bài**: quét nhóm Facebook (`src/scanner.js`, `src/match.js`), lịch đăng / up / bình luận / đối soát (`src/poster.js`, `src/consign-mix.js`, `src/publication-review.js`).
   2. **Quản trị web + Hoá đơn**: web lccues.com đăng qua Hostinger CLI (`src/web/`), showroom, hoá đơn, bán hàng (`src/sales.js`).

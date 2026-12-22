@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.38.3 – Không đăng lố khung giờ
+- Phiên tự xếp mở trễ hoặc chạy chậm giờ dừng khi hết **Khung giờ** (Đăng bài → Cài đặt). Trước đây phiên vẫn đăng nốt, có thể qua nửa đêm. Nhóm chưa đăng sẽ được xếp lại sau. Giờ em tự chọn, phiên em dời ra ngoài khung và **Đăng ngay** vẫn chạy như cũ.
+- Tải lại trang khi đang ở **Bài tổng** không còn làm hỏng các nút chuyển trang trong app.
+- [README](../README.md) thêm cách cập nhật và khôi phục từ bản sao lưu.
+
 ## v5.38.2 – Hướng dẫn mở ứng dụng
 - Bổ sung [các bước cài đặt trên Windows và cách chọn màn hình theo công việc](../README.md).
 
