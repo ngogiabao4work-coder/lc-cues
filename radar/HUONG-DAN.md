@@ -1,5 +1,8 @@
 # LC Radar – Hướng dẫn
 
+## v5.38.2 – Hướng dẫn mở ứng dụng
+- Bổ sung [các bước cài đặt trên Windows và cách chọn màn hình theo công việc](../README.md).
+
 ## v5.38.1 – Sửa lỗi quét "skip is not defined"
 - Bản 5.37.0 làm acc quét nhóm dừng ngay với lỗi "skip is not defined". Đã sửa, thêm test chạy thử cả vòng quét.
 
