@@ -1,38 +1,32 @@
 /* =====================================================================
    LC Radar v3.4 – 🗓 LỊCH ĐĂNG (tab con đầu tiên của Đăng bài)
-   Lịch theo tài khoản, màu theo loại bài. Mỗi khối có thể mở chi tiết hoặc kéo để đổi giờ.
+   Hai chế độ: Ngày (danh sách từng tài khoản) và Tuần (lưới giờ, kéo để đổi giờ). Phần dựng hình ở post-day.js.
    nhưng nối thẳng với máy đăng: mỗi khối là 1 lượt THẬT – giờ em chọn, phiên máy tự xếp (đã chốt món → nhóm), đăng ngay / chạy thử –
    kèm tình trạng: đang chờ, đang đăng (nhóm mấy / tên nhóm), xong, lỡ giờ, lỗi.
    Dùng chung hàm của trang chính: $, $$, esc, api, flash, PO, loadPost, poEdit, poNow, poSubGo, POST_ST, poTag, tab, poSub.
    ===================================================================== */
 (() => {
   const DAY = 86400e3, DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DL = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-  const TYPES = [
-    { kind: 'le', label: 'Bài lẻ', color: 'var(--t-ngon)' },
-    { kind: 'tong', label: 'Bài tổng', color: 'var(--t-full)' },
-    { kind: 'kygui', label: 'Ký gửi', color: 'var(--t-bao)' }
-  ];
   const KIND = { lich: 'Giờ em chọn', phien: 'Máy tự xếp', ngay: 'Đăng ngay', thu: 'Chạy thử' };
   const pad = n => String(n).padStart(2, '0');
   const fmt = m => { m = Math.round(m); return pad(Math.floor(((m % 1440) + 1440) % 1440 / 60)) + ':' + pad(((m % 60) + 60) % 60); };
   const minOf = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
   const dkey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-  function postTypes(event) {
-    const kinds = event.postKinds || [];
-    const types = TYPES.filter(type => kinds.includes(type.kind));
-    return types.length ? types : [TYPES[0]];
-  }
   const accs = () => (PO && PO.settings && PO.settings.accs) || [{ id: 'ba', name: 'Bá Long' }, { id: 'gb', name: 'Gia Bảo' }, { id: 'er', name: 'Eric Ngô' }];
   const accIdx = id => Math.max(0, accs().findIndex(a => a.id === id));
   const accCol = id => ['var(--ball1)', 'var(--ball2)', 'var(--ball3)'][accIdx(id) % 3];
+  const accChip = id => `--c:${accCol(id)};--i:${accIdx(id) % 3 ? 'var(--white)' : 'var(--badge-ink)'}`;
   const aName = id => (accs().find(a => a.id === id) || { name: id || '—' }).name;
   const dur = m => m >= 60 ? Math.floor(m / 60) + ' giờ' + (m % 60 ? ' ' + (m % 60) + ' phút' : '') : m + ' phút';
 
   let CAL = null, pcAcc = 'all', pcWk = 0, pcFull = false, pcDrag = null, pcJust = false, pcOpenKey = null, pcBusy = false, pcScrolled = false;
+  // pcDow: ngày đang xem trong tuần (0 = Thứ 2). null là hôm nay, tự sang ngày mới lúc 0h.
+  let pcView = 'day', pcDow = null;
+  const pcOpened = new Set(), narrow = matchMedia('(max-width: 740px)');
   // Bản nháp ở ô mục tiêu chỉ thuộc tài khoản đang nhập, kể cả khi đổi tab trong lúc lưu.
   const targetDrafts = new Map();
   let targetSaving = false;
-  try { pcAcc = localStorage.getItem('lcr_pcacc') || 'all'; pcFull = localStorage.getItem('lcr_pcfull') === '1'; } catch { }
+  try { pcAcc = localStorage.getItem('lcr_pcacc') || 'all'; pcFull = localStorage.getItem('lcr_pcfull') === '1'; pcView = localStorage.getItem('lcr_pcview') === 'week' ? 'week' : 'day'; } catch { }
   // v4.3.24: lịch hiện theo "ngày đăng" thật: từ 1 tiếng trước giờ bắt đầu được chạy tới phiên muộn nhất (phiên lố qua 0h vẫn nằm ở cột ngày hôm trước, không bị mất)
   const tmOf = t => { const [a, b] = String(t || '').split(':').map(Number); return a * 60 + (b || 0); };
   const cutM = () => pcFull || !CAL ? 0 : Math.max(0, Math.floor(tmOf((CAL.win || [])[0] || '06:00') / 60) * 60 - 60);
@@ -47,6 +41,9 @@
   const HH = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pc-hh')) || 50;
   const monday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + pcWk * 7); return d; };
   const dayStart = k => { const d = new Date(CAL.from); d.setDate(d.getDate() + k); return d; };
+  const todayDow = () => (new Date().getDay() + 6) % 7;
+  const selDow = () => pcDow ?? (pcWk ? 0 : todayDow());
+  const selDay = () => { const d = monday(); d.setDate(d.getDate() + selDow()); return d; };
   const mine = () => CAL ? CAL.events.filter(e => pcAcc === 'all' || e.acc === pcAcc) : [];
   const live = e => { if (!CAL) return null; const L = CAL.live[e.acc]; if (!L || !L.busy || !L.cur) return null;
     if (e.run && L.cur.runId === e.run.id) return L; if (e.planId && L.cur.planId === e.planId) return L; return null; };
@@ -91,7 +88,7 @@
       const url = versionedPath('/api/post/calendar?from=' + from + '&parts=' + encodeURIComponent(keys), prior?.v);
       const next = await api(url, 'GET', null, quiet);
       if (from !== monday().getTime()) return;
-      if (next.same) { renderStats(); renderItems(); return; }
+      if (next.same) { renderStats(); renderDay(); renderItems(); return; }
       CAL = mergeCalendarDays(prior, next);
       pcRender(!!quiet);
       const dialog = $('#pc_dlg'), focused = document.activeElement;
@@ -111,7 +108,7 @@
   function pcRender(quiet = false) {
     if (!CAL) return;
     quietRender = quiet;
-    try { renderTabs(); renderStats(); renderTarget(CAL.daily); renderLegend(); renderGrid(); renderItems(); navDot(); }
+    try { renderTabs(); renderStats(); renderTarget(CAL.daily); renderView(); renderItems(); navDot(); }
     finally { quietRender = false; }
   }
 
@@ -163,10 +160,16 @@
   function renderTabs() {
     const cnt = id => CAL.events.filter(e => (id === 'all' || e.acc === id) && e.start >= Date.now() - 3600e3 && !['gone'].includes(stateOf(e).cls)).length;
     const html = [['all', 'Tất cả']].concat(accs().map(a => [a.id, a.name])).map(([id, n]) =>
-      `<button role="tab" aria-selected="${pcAcc === id}" data-a="${esc(id)}">${id === 'all' ? '' : `<i class="ball" style="--c:${accCol(id)}"></i>`}${esc(n)}<small>${cnt(id)}</small></button>`).join('');
+      `<button role="tab" aria-selected="${pcAcc === id}" data-a="${esc(id)}">${id === 'all' ? '' : PostDay.who(id, viewCtx())}${esc(n)}<small>${cnt(id)}</small></button>`).join('');
     if (renderHTML($('#pc_tabs'), html)) $$('#pc_tabs button').forEach(b => b.onclick = () => { pcAcc = b.dataset.a; try { localStorage.setItem('lcr_pcacc', pcAcc); } catch { } pcRender(); });
-    const m = new Date(CAL.from), s = new Date(CAL.from + 6 * DAY + 3 * 3600e3);
-    $('#pc_wk').textContent = `${pcWk === 0 ? 'Tuần này' : pcWk === 1 ? 'Tuần sau' : pcWk === -1 ? 'Tuần trước' : 'Tuần'} ${m.getDate()}/${m.getMonth() + 1} – ${s.getDate()}/${s.getMonth() + 1}`;
+    const day = pcView === 'day', d = selDay(), isToday = dkey(d) === dkey(Date.now()), md = t => t.getDate() + '/' + (t.getMonth() + 1);
+    if (day) $('#pc_wk').textContent = (isToday ? 'Hôm nay, ' + DN[d.getDay()] : DL[d.getDay()] + ',') + ' ' + md(d);
+    else {
+      const m = new Date(CAL.from), s = new Date(CAL.from + 6 * DAY + 3 * 3600e3);
+      $('#pc_wk').textContent = `${pcWk === 0 ? 'Tuần này' : pcWk === 1 ? 'Tuần sau' : pcWk === -1 ? 'Tuần trước' : 'Tuần'} ${md(m)} – ${md(s)}`;
+    }
+    for (const [id, name] of [['#pc_prev', 'trước'], ['#pc_next', 'sau']]) { const label = (day ? 'Ngày ' : 'Tuần ') + name; $(id).title = label; $(id).setAttribute('aria-label', label); }
+    $$('#pc_view button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === pcView)));
     { const [r0, r1] = range(); $('#pc_range').textContent = pcFull ? 'Theo giờ đăng' : 'Cả ngày'; $('#pc_range').title = pcFull ? 'Hiện từ giờ bắt đầu chạy tới phiên muộn nhất' : 'Đang hiện ' + fmt(r0) + '–' + fmt(r1) + (r1 > 1440 ? ' hôm sau' : '') + ' theo giờ đăng · bấm để xem đủ 0h–24h'; }
   }
   function renderStats() {
@@ -198,88 +201,106 @@
       + box('Giờ chạy kế tiếp', atLabel, nextDetail);
     renderHTML($('#pc_stats'), html);
   }
-  function renderLegend() {
-    const html = TYPES.map(t => `<span><i style="--c:${t.color}"></i>${t.label}</span>`).join('');
-    renderHTML($('#pc_legend'), html);
+  const describe = e => {
+    const types = PostDay.types(e).map(t => t.label);
+    if (!types.length || e.postKinds.includes('le')) types.unshift('Bài lẻ');
+    return [
+      fmt(minOf(e.start)) + '–' + fmt(minOf(e.end)), aName(e.acc), e.titles?.length ? e.titles.join(', ') : e.title,
+      (e.itemCount ?? (e.titles?.length || 1)) + ' món', (e.n || 0) + ' nhóm', types.join(' + '), KIND[e.type] || e.type, stateOf(e).txt, e.locked ? 'Đã khoá' : ''
+    ].filter(Boolean).join(' · ');
+  };
+  const viewCtx = () => {
+    const list = accs(), known = new Set(list.map(a => a.id));
+    // Phiên của tài khoản đã gỡ khỏi cài đặt vẫn phải thấy được.
+    for (const e of CAL.events) if (!known.has(e.acc)) { known.add(e.acc); list.push({ id: e.acc, name: aName(e.acc) }); }
+    return { now: Date.now(), esc, ico: svgIco, time: t => fmt(minOf(t)), name: aName, color: accChip, state: stateOf, live, describe,
+      all: pcAcc === 'all', accs: list.filter(a => pcAcc === 'all' || a.id === pcAcc), on: CAL.on, paused: CAL.paused || {}, open: pcOpened };
+  };
+  function renderView() {
+    const day = pcView === 'day';
+    $('#pc_day').hidden = !day; $('#pc_scroller').hidden = $('#pc_range').hidden = $('#pc_dragHelp').hidden = $('#pc_legend').hidden = day;
+    if (day) return renderDay();
+    renderHTML($('#pc_legend'), PostDay.weekLegend(viewCtx()));
+    renderGrid();
   }
-  /* xếp khối trùng giờ thành làn song song (như Google Calendar) */
-  function lanes(items) {
-    items.sort((a, b) => a.s - b.s || b.e - a.e); let cl = [], end = -1; const out = [];
-    const flush = () => { const L = []; cl.forEach(it => { let k = L.findIndex(x => x <= it.s); if (k < 0) { k = L.length; L.push(0); } L[k] = it.visualEnd; it.lane = k; }); cl.forEach(it => it.lanes = L.length); out.push(...cl); cl = []; };
-    items.forEach(it => { if (it.s >= end && cl.length) flush(); cl.push(it); end = Math.max(end, it.visualEnd); }); if (cl.length) flush(); return out;
+  function renderDay() {
+    if (pcView !== 'day' || !CAL) return;
+    const box = $('#pc_day'), d = selDay(), key = dkey(d), now = Date.now();
+    let html = '<p class="mut pd-empty" role="status">Đang tải lịch…</p>';
+    if (CAL.from === monday().getTime()) {
+      const first = dkey(CAL.from);
+      // Phiên sau 0h thuộc ngày đăng hôm trước. Riêng Thứ 2 giữ lại phiên lố của Chủ nhật, vì tuần trước không tải tới đó.
+      const events = mine().filter(e => { const { dk } = evPos(e.start); return dk === key || (key === first && dk < first); });
+      html = PostDay.html(events, { ...viewCtx(), day: key, today: key === dkey(now), over: d.getTime() + DAY <= now, future: d.getTime() > now, merge: narrow.matches && pcAcc === 'all' });
+    }
+    if (rendered.get(box) === html) return;
+    // Tiến độ đổi liên tục nên luôn vẽ lại, rồi trả con trỏ bàn phím về đúng dòng.
+    const at = box.contains(document.activeElement) ? document.activeElement.dataset.focus : '';
+    box.innerHTML = html; rendered.set(box, html);
+    if (at) box.querySelector(`[data-focus="${CSS.escape(at)}"]`)?.focus({ preventScroll: true });
   }
+  function setView(view, dow = pcDow) {
+    pcView = view; pcDow = dow;
+    try { localStorage.setItem('lcr_pcview', view); } catch { }
+    pcRender();
+    if (view === 'week') pcScrollTo(evPos(Date.now()).m - 90);
+  }
+  const openDay = dow => { setView('day', pcWk === 0 && dow === todayDow() ? null : dow); $('#pc_root .pc-bar').scrollIntoView({ block: 'nearest' }); };
   function renderGrid() {
-    const hh = HH(), [R0, R1] = range(), now = Date.now(), y = m => (m - R0) / 60 * hh, Hpx = (R1 - R0) / 60 * hh;
+    const hh = HH(), [R0, R1] = range(), now = Date.now(), y = m => (m - R0) / 60 * hh, Hpx = (R1 - R0) / 60 * hh, ctx = { ...viewCtx(), height: 22 };
     const [w0, w1] = (CAL.win || ['07:00', '23:30']).map(t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; });
-    // Dùng cùng tập phiên cho tiêu đề và lưới. Khối ngắn vẫn cần 30px để bấm được.
     const byDay = new Map();
-    const minHeight = 30;
     for (const ev of mine()) {
       const { dk, m } = evPos(ev.start);
-      const end = m + Math.max(0, (ev.end - ev.start) / 60e3);
-      if (end < R0 || m >= R1) continue;
+      if (m + Math.max(0, (ev.end - ev.start) / 60e3) < R0 || m >= R1) continue;
       if (!byDay.has(dk)) byDay.set(dk, []);
-      byDay.get(dk).push({ ev, s: m, e: end, visualEnd: Math.max(end, m + minHeight * 60 / hh) });
+      byDay.get(dk).push({ ev, s: m, kind: PostDay.kind(ev, stateOf(ev)) });
     }
+    // Hôm nay rộng nhất, ngày trống co lại.
+    const cols = Array.from({ length: 7 }, (_, k) => { const key = dkey(dayStart(k)); return key === dkey(now) ? 'minmax(0,1.5fr)' : byDay.has(key) || !byDay.size ? 'minmax(0,1fr)' : 'minmax(44px,.45fr)'; });
+    $('#pc_grid').style.gridTemplateColumns = '48px ' + cols.join(' ');
     let h = '<div class="pc-hd"></div>';
     for (let k = 0; k < 7; k++) {
       const d = dayStart(k);
-      const ev = (byDay.get(dkey(d)) || []).map(item => item.ev).filter(e => stateOf(e).cls !== 'gone');
-      h += `<div class="pc-hd${dkey(d) === dkey(now) ? ' today' : ''}"><span class="dn">${DN[d.getDay()]}</span><span class="dd">${d.getDate()}</span><span class="ds">${ev.length ? ev.reduce((a, e) => a + (e.n || 0), 0) + ' nhóm' : ''}</span></div>`; }
+      const { sent, planned } = PostDay.totals((byDay.get(dkey(d)) || []).map(it => it.ev), ctx), started = d.getTime() <= now;
+      const tip = `Mở ${DL[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}` + (planned ? started ? `, đã gửi ${sent} trên ${planned} nhóm` : `, ${planned} nhóm` : ', chưa có phiên');
+      h += `<button type="button" class="pc-hd${dkey(d) === dkey(now) ? ' today' : ''}" data-day="${k}" title="${tip}" aria-label="${tip}"><span class="dn">${DN[d.getDay()]}</span><span class="dd">${d.getDate()}</span><span class="ds">${planned ? (started ? sent + '/' : '') + planned + ' nhóm' : ''}</span></button>`; }
     h += `<div class="pc-gut" style="height:${Hpx}px">`; for (let m = R0 + 60; m < R1; m += 60) h += `<span style="top:${y(m)}px">${fmt(m)}</span>`; h += '</div>';
     for (let k = 0; k < 7; k++) {
       const d = dayStart(k), dk = dkey(d), past = d.getTime() + DAY <= now, isT = dk === dkey(now);
       h += `<div class="pc-col${isT ? ' today' : ''}${past ? ' past' : ''}" data-k="${k}" style="height:${Hpx}px">`;
       if (w0 > R0) h += `<div class="pc-off" style="top:0;height:${y(w0)}px"></div>`; if (w1 < R1) h += `<div class="pc-off" style="top:${y(w1)}px;height:${Hpx - y(w1)}px"></div>`;
-      const items = lanes(byDay.get(dk) || []);
-      for (const it of items) {
-        const e = it.ev, st = stateOf(e), s = Math.max(it.s, R0), en = Math.min(it.e, R1), top = y(s), ht = Math.max(y(en) - top, minHeight), w = 100 / it.lanes, l = w * it.lane;
-        const L = live(e), prog = L ? L.cur.i / Math.max(1, L.cur.n) : st.cls === 'run' && e.run ? (e.run.ok + e.run.pending + (e.run.uncertain || 0) + e.run.fail) / Math.max(1, e.run.total) : 0;
-        const types = postTypes(e);
-        const cls = ['pc-ev', st.cls, types.length > 1 ? 'mixed' : ''].filter(Boolean).join(' ');
-        const count = e.itemCount ?? (e.titles?.length || 1);
-        const names = e.titles?.length ? e.titles.join(', ') : e.title;
-        const description = esc([
-          count + ' món', types.map(t => t.label).join(' + '), names, KIND[e.type] || e.type,
-          aName(e.acc), fmt(it.s) + '–' + fmt(it.e), st.txt, e.locked ? 'Đã khoá' : ''
-        ].filter(Boolean).join(' · '));
-        const strip = types.length > 1
-          ? `<i class="pc-strip" aria-hidden="true">${types.map(t => `<i style="background:${t.color}"></i>`).join('')}</i>`
-          : '';
-        const sub = L ? `${svgIco('play')} ${L.cur.i}/${L.cur.n}${L.cur.group ? ' · ' + esc(L.cur.group) : ''}` : st.txt ? esc(st.txt) : `${e.n || 0} nhóm${e.type === 'lich' && e.lists && e.lists.length ? ' · ' + esc(e.lists.join(', ')) : ''}`;
-        h += `<button type="button" class="${cls}" data-key="${esc(e.key)}"
-          style="--c:${types[0].color};top:${top}px;height:${ht}px;left:calc(${l}% + 2px);width:calc(${w}% - 5px)"
-          title="${description}" aria-label="${description}">${strip}
-          ${e.locked ? '<span class="lk" aria-label="đã khoá">🔒</span>' : ''}<b>${count} món</b>
-          ${ht >= 36 ? `<span>${fmt(it.s)}–${fmt(it.e)}${pcAcc === 'all' ? ' · ' + esc(aName(e.acc)) : ''}</span>` : ''}
-          ${ht >= 50 ? `<span>${sub}</span>` : ''}
-          ${prog ? `<i class="bar"><i style="width:${Math.round(prog * 100)}%"></i></i>` : ''}</button>`;
-      }
+      h += PostDay.cells(byDay.get(dk) || [], { y: m => Math.max(0, y(m)), height: ctx.height }).map(cell => PostDay.weekCell(cell, k, ctx)).join('');
       { const np = evPos(now), nm = np.m; if (np.dk === dk && nm >= R0 && nm <= R1) h += `<div class="pc-now" style="top:${y(nm)}px"></div>`; }
       h += '</div>';
     }
     if (!renderHTML($('#pc_grid'), h)) return;
-    $$('#pc_grid .pc-ev').forEach(b => { b.onclick = ev => { ev.stopPropagation(); if (pcJust) return; pcOpen(b.dataset.key, false, b); }; b.onpointerdown = ev => dragStart(ev, b); });
+    $$('#pc_grid [data-day]').forEach(b => b.onclick = ev => { ev.stopPropagation(); openDay(+b.dataset.day); });
+    $$('#pc_grid .pc-ev[data-key]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); if (pcJust) return; pcOpen(b.dataset.key, false, b); }; b.onpointerdown = ev => dragStart(ev, b); });
     $$('#pc_grid .pc-col').forEach(c => c.onclick = ev => { if (ev.target !== c && !ev.target.classList.contains('pc-off')) return; const k = +c.dataset.k;
       if (dayStart(k).getTime() + DAY <= Date.now()) return flash('Ngày đã qua – bấm vào ngày hôm nay hoặc sau đó');
       const r = c.getBoundingClientRect(); let m = R0 + (ev.clientY - r.top) / hh * 60; m = Math.max(0, Math.min(R1 - 5, Math.round(m / 15) * 15)); let d = dayStart(k); if (m >= 1440) { m -= 1440; d = dayStart(k + 1); }
       if (!poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(m)], days: [d.getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id })) return;
       flash(`Món mới đăng lúc ${fmt(m)} ${DL[d.getDay()]} – điền caption, ảnh, list rồi Lưu`); });
   }
-  function pcScrollTo(m) { const [R0] = range(); $('#pc_scroller').scrollTop = Math.max(0, (m - R0) / 60 * HH()); }
+  function pcScrollTo(m) { const [R0] = range(); const box = $('#pc_scroller'); box.scrollTop = Math.max(0, (m - R0) / 60 * HH());
+    const col = box.querySelector('.pc-col.today'); if (col) box.scrollLeft = Math.max(0, col.offsetLeft - 60); }
 
   /* ---------- kéo thả ---------- */
   function dragStart(ev, btn) {
     if (ev.button !== 0) return; const e = CAL.events.find(x => x.key === btn.dataset.key); if (!e || !canDrag(e)) return;
     const col = btn.parentElement, cols = $$('#pc_grid .pc-col');
-    pcDrag = { e, btn, x0: ev.clientX, y0: ev.clientY, k0: +col.dataset.k, cw: col.getBoundingClientRect().width, top0: parseFloat(btn.style.top), moved: false, dm: 0, dk: 0, ncol: cols.length };
+    pcDrag = { e, btn, x0: ev.clientX, y0: ev.clientY, k0: +col.dataset.k, cols, moved: false, dm: 0, dk: 0 };
     btn.setPointerCapture(ev.pointerId); btn.onpointermove = dragMove; btn.onpointerup = dragEnd; btn.onpointercancel = () => { btn.classList.remove('dragging'); btn.style.transform = ''; pcDrag = null; $('#pc_tip').hidden = true; };
   }
   function dragMove(ev) {
     const g = pcDrag; if (!g) return; const dx = ev.clientX - g.x0, dy = ev.clientY - g.y0;
     if (!g.moved && Math.hypot(dx, dy) < 5) return; g.moved = true; g.btn.classList.add('dragging');
-    g.dm = Math.round(dy / HH() * 60 / 5) * 5; g.dk = Math.max(-g.k0, Math.min(6 - g.k0, Math.round(dx / g.cw)));
-    g.btn.style.transform = `translate(${g.dk * g.cw}px, ${g.dm / 60 * HH()}px)`;
+    g.dm = Math.round(dy / HH() * 60 / 5) * 5; 
+    // Các cột rộng hẹp khác nhau nên tìm cột ngay dưới con trỏ.
+    const rects = g.cols.map(c => c.getBoundingClientRect()), hit = rects.findIndex(r => ev.clientX < r.right), k1 = hit < 0 ? 6 : hit;
+    g.dk = k1 - g.k0;
+    g.btn.style.transform = `translate(${rects[k1].left - rects[g.k0].left}px, ${g.dm / 60 * HH()}px)`;
     let m = evPos(g.e.start).m + g.dm, d = dayStart(g.k0 + g.dk); if (m >= 1440) { m -= 1440; d = dayStart(g.k0 + g.dk + 1); }
     const tip = $('#pc_tip'); tip.hidden = false; tip.style.left = ev.clientX + 14 + 'px'; tip.style.top = ev.clientY + 12 + 'px';
     tip.textContent = `${DN[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1} · ${fmt(m)}${g.e.type === 'lich' ? ' (cả lịch lặp)' : ''}`;
@@ -442,7 +463,7 @@
     returnFocus = null;
     detailRequest++;
     $('#pc_dlg').hidden = true;
-    const item = trigger?.isConnected ? trigger : key && document.querySelector(`#pc_grid [data-key="${CSS.escape(key)}"]`);
+    const item = trigger?.isConnected ? trigger : key && document.querySelector(`#pc_root :is(#pc_day,#pc_grid) [data-key="${CSS.escape(key)}"]`);
     (item || $('#pc_add')).focus({ preventScroll: true });
   }
   $('#pc_dlg').addEventListener('click', ev => { if (ev.target.id === 'pc_dlg') pcClose(); });
@@ -466,10 +487,30 @@
   };
 
   /* ---------- nút trên thanh ---------- */
-  $('#pc_prev').onclick = () => { pcWk--; pcLoad(); }; $('#pc_next').onclick = () => { pcWk++; pcLoad(); };
+  const step = by => {
+    if (pcView === 'week') { pcWk += by; pcDow = null; return pcLoad(); }
+    const next = selDow() + by, week = Math.floor(next / 7);
+    pcWk += week; pcDow = next - week * 7;
+    if (!pcWk && pcDow === todayDow()) pcDow = null;
+    pcRender();
+    if (week) return pcLoad();
+  };
+  $('#pc_prev').onclick = () => step(-1); $('#pc_next').onclick = () => step(1);
+  $$('#pc_view button').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('#pc_day').addEventListener('click', e => {
+    const row = e.target.closest('[data-key]');
+    if (row) pcOpen(row.dataset.key, false, row); else if (e.target.closest('[data-pd-add]')) addPost();
+  });
+  $('#pc_day').addEventListener('toggle', e => { const id = e.target.dataset.fold; if (id) { e.target.open ? pcOpened.add(id) : pcOpened.delete(id); } }, true);
+  narrow.addEventListener('change', () => pcRender());
   $('#pc_range').onclick = () => { pcFull = !pcFull; try { localStorage.setItem('lcr_pcfull', pcFull ? '1' : '0'); } catch { } pcRender(); };
-  $('#pc_nowb').onclick = () => { if (pcWk) { pcWk = 0; pcLoad().then(() => pcScrollTo(evPos(Date.now()).m - 90)); } else pcScrollTo(evPos(Date.now()).m - 90); };
-  $('#pc_add').onclick = () => { const m = Math.ceil((minOf(Date.now()) + 60) / 15) * 15; poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(Math.min(m, 1425))], days: [new Date().getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id }); };
+  $('#pc_nowb').onclick = () => { const away = pcWk; pcWk = 0; pcDow = null; pcRender(); const go = () => pcView === 'week' && pcScrollTo(evPos(Date.now()).m - 90); if (away) pcLoad().then(go); else go(); };
+  // Đang xem một ngày sắp tới thì tạo lịch cho đúng ngày đó.
+  function addPost() {
+    const m = Math.ceil((minOf(Date.now()) + 60) / 15) * 15, d = pcView === 'day' && selDay() > new Date() ? selDay() : new Date();
+    poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(Math.min(m, 1425))], days: [d.getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id });
+  }
+  $('#pc_add').onclick = addPost;
 
   $('#pc_items').closest('details').addEventListener('toggle', e => { if (e.target.open && CAL) { IS.t = 0; renderItems(); } });
   window.pcLoad = pcLoad; window.pcDirty = () => { if (typeof tab !== 'undefined' && tab === 'post' && poSub === 'cal') pcLoad(); };
