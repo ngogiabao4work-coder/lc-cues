@@ -561,6 +561,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 .appver{display:block;margin-top:6px;font-size:11px;opacity:.65;text-align:center}.appver.old{opacity:1;color:var(--warn,#b45309);font-weight:600}.appupd{display:block;width:100%;margin-top:6px;font-size:12px}
 </style>
 <link rel="stylesheet" href="/post-cal.css">
+<link rel="stylesheet" href="/post-day.css">
 <link rel="stylesheet" href="/sale-record.css">
 <link rel="stylesheet" href="/prices.css">
 <link rel="stylesheet" href="/fb-frame.css">
@@ -818,8 +819,9 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div class="pc-bar">
       <div class="pc-tabs" id="pc_tabs" role="tablist" aria-label="Lọc theo tài khoản"></div>
-      <div class="pc-nav"><button class="btn" id="pc_prev" title="Tuần trước">‹</button><b id="pc_wk"></b><button class="btn" id="pc_next" title="Tuần sau">›</button>
-        <button class="btn" id="pc_range">Cả ngày</button><button class="btn" id="pc_nowb" title="Trở về giờ hiện tại trong tuần này">Hôm nay</button></div>
+      <div class="pc-nav"><div class="pc-view" id="pc_view" role="group" aria-label="Cách xem lịch"><button type="button" data-view="day" aria-pressed="true">Ngày</button><button type="button" data-view="week" aria-pressed="false">Tuần</button></div>
+        <button class="btn" id="pc_prev" title="Ngày trước">‹</button><b id="pc_wk"></b><button class="btn" id="pc_next" title="Ngày sau">›</button>
+        <button class="btn" id="pc_range" hidden>Cả ngày</button><button class="btn" id="pc_nowb" title="Trở về hôm nay">Hôm nay</button></div>
     </div>
     <form id="pc_target" class="pc-target" hidden>
       <div>
@@ -840,9 +842,10 @@ tr.rsep:hover td{background:var(--warnbg)}
           <div id="pc_items"></div>
         </details>
       </div>
-      <div class="pc-scroller" id="pc_scroller"><div class="pc-grid" id="pc_grid"></div></div>
-      <details class="po-key"><summary>Cách dời lịch</summary>
-        <div class="pc-hint">Bấm ô trống để đặt giờ, bấm một phiên để xem chi tiết. Kéo dọc để đổi giờ, kéo ngang để đổi ngày. Giờ em chọn áp dụng cho cả lịch lặp. Phiên tự xếp chỉ đổi một lần.</div>
+      <div id="pc_day"></div>
+      <div class="pc-scroller" id="pc_scroller" hidden><div class="pc-grid" id="pc_grid"></div></div>
+      <details class="po-key" id="pc_dragHelp" hidden><summary>Cách dời lịch</summary>
+        <div class="pc-hint">Bấm tên ngày để xem từng phiên trong ngày. Bấm ô trống để đặt giờ, bấm một phiên để xem chi tiết. Kéo dọc để đổi giờ, kéo ngang để đổi ngày. Giờ em chọn áp dụng cho cả lịch lặp. Phiên tự xếp chỉ đổi một lần.</div>
       </details>
     </div>
   </div>
@@ -3930,6 +3933,7 @@ document.addEventListener('keydown', e => {
   </div>
 </dialog>
 <script src="/calendar-days.js"></script>
+<script src="/post-day.js"></script>
 <script src="/post-cal.js"></script>
 <script src="/sale-record.js"></script>
 <script src="/sale-finance.js"></script>

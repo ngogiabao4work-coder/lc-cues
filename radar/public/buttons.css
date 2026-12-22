@@ -109,7 +109,7 @@ button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua);
 .quit.danger:hover { background: var(--btn-bg); color: var(--btn-ink); }
 .ico { pointer-events: none; }
 :is(.btn, .ic, .bulk button, .qa button, .chips button, .hbtn) .ico { width: var(--btn-icon); height: var(--btn-icon); }
-.pc-ev .ico { width: 1em; height: 1em; vertical-align: -.12em; }
+.pc-ev .ico { width: 1em; height: 1em; }
 :is(button, .btn, [role=button]):focus-visible {
   outline: 2px solid var(--accHi);
   outline-offset: 2px;
@@ -145,7 +145,6 @@ button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua);
   color: var(--sideMut);
 }
 .pc-tabs button[aria-selected=false]:hover { background: var(--card2); border-color: var(--line2); }
-.pc-ev .ico + .ico, .pc-ev b > .ico { margin-right: var(--s1); }
 .rnew { min-height: var(--btn-height); }
 .rnew:hover { background: var(--sideHi); }
 #pe_imgs button.ic:focus-visible { outline-offset: -3px; }

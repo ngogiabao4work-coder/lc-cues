@@ -60,11 +60,16 @@ async function pageFor(t, options) {
   return page;
 }
 
-test('mở phiên bằng bàn phím, tự tải giữ đúng phần tử rồi trả focus khi đóng', async t=>{
+// Lịch mặc định mở chế độ Ngày. Kiểm tra lưới giờ thì chọn sẵn chế độ Tuần.
+const calendarView=(page,view)=>page.addInitScript(v=>{if(!localStorage.getItem('lcr_pcview'))localStorage.setItem('lcr_pcview',v);},view);
+
+for(const view of ['day','week'])test(`mở phiên bằng bàn phím, tự tải giữ đúng phần tử rồi trả focus khi đóng · ${view}`, async t=>{
   const page=await pageFor(t);
+  if(view==='week')await calendarView(page,view);
   await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
   await page.goto(base+'/#post');
-  const event=page.locator('#pc_grid .pc-ev').first();
+  const rows=view==='week'?'#pc_grid .pc-ev':'#pc_day .pd-row.done';
+  const event=page.locator(rows).first();
   await event.focus({timeout:8000});
   await event.press('Enter');
   const close=page.locator('#pc_dlg [data-op=close]');
@@ -78,11 +83,11 @@ test('mở phiên bằng bàn phím, tự tải giữ đúng phần tử rồi t
   assert.equal(closeSame,true,'Vẫn còn focus trên chính nút Đóng sau một lần tự làm mới');
   await page.keyboard.press('Escape');
   assert.equal(await event.evaluate(e=>e===document.activeElement),true,'Trả focus về phiên ban đầu');
-  const unchanged=await page.evaluate(async()=>{
-    const el=document.querySelector('#pc_grid .pc-ev');
+  const unchanged=await page.evaluate(async rows=>{
+    const el=document.querySelector(rows);
     await window.pcLoad(true);
-    return el===document.querySelector('#pc_grid .pc-ev') && el.isConnected;
-  });
+    return el===document.querySelector(rows) && el.isConnected;
+  },rows);
   assert.equal(unchanged,true,'Lịch giữ các phần tử có dữ liệu không đổi');
 });
 
@@ -732,7 +737,7 @@ test('hai lượt ngắn sát nhau bấm riêng được, thống kê bỏ món 
       data.events = [0, 15].map(minute => {
         const start = new Date(data.from).setHours(9, minute, 0, 0);
         return { key:'short' + minute, type:'ngay', title:'Món thử', acc:'ba', start,
-          end:start + 5 * 60000, itemCount:1, n:1, postKinds:['le'] };
+          end:start + 5 * 60000, itemCount:1, n:1, postKinds:['le'], run:{ status:'xong', total:1, ok:1, pending:0, uncertain:0, fail:0 } };
       });
       Object.assign(data, require('../src/calendar-days').calendarDays(data, ''));
     }
@@ -742,11 +747,13 @@ test('hai lượt ngắn sát nhau bấm riêng được, thống kê bỏ món 
     { jobId:1, title:'Cơ còn', active:1, sends:2, live:1 },
     { jobId:2, title:'Cơ bán', active:0, status:'daban', sends:3, live:2 }
   ] } }));
+  await calendarView(page, 'week');
   await page.goto(base + '/#post/cal');
   await page.locator('#pc_tabs [data-a="ba"]').click();
   const events = page.locator('#pc_grid .pc-ev');
   const a = await events.nth(0).boundingBox(), b = await events.nth(1).boundingBox();
-  assert.ok(a.x + a.width <= b.x);
+  assert.ok(a.y + a.height <= b.y, 'Hai khối xếp trên dưới, không đè nhau');
+  assert.ok(a.width > 90 && b.width > 90);
   assert.match(await events.first().getAttribute('title'), /09:00–09:05/);
   await page.locator('#pc_root .pc-box summary').click();
   await page.locator('#pc_items tr[data-j]').first().waitFor();
@@ -754,7 +761,7 @@ test('hai lượt ngắn sát nhau bấm riêng được, thống kê bỏ món 
   assert.equal(await page.locator('#pc_items .t').textContent(), 'Cơ còn');
 });
 
-test('màu lịch theo ba loại bài, phiên hỗn hợp có đủ màu và số món ở cả hai giao diện',async t=>{
+test('lịch tuần: khối một dòng có giờ và tên món, đủ nhãn loại bài, chữ rõ ở cả hai giao diện',async t=>{
   const page=await pageFor(t,{viewport:{width:1450,height:930}});
   const titles=['Ngọn Revo','Chuôi Peri','Cơ nguyên cây','Phá nhảy','Bao cơ','Phụ kiện'];
   await page.route('**/api/post/calendar?*', async route=>{
@@ -774,6 +781,7 @@ test('màu lịch theo ba loại bài, phiên hỗn hợp có đủ màu và s�
     }
     await route.fulfill({response,json:data});
   });
+  await calendarView(page,'week');
   await page.goto(base+'/#post/cal');
   const events=page.locator('#pc_grid .pc-ev');
   await events.first().waitFor({timeout:6500});
@@ -791,22 +799,120 @@ test('màu lịch theo ba loại bài, phiên hỗn hợp có đủ màu và s�
         },[]);
         return .2126*r+.7152*g+.0722*b;
       }
+      // Nền khối có thể trong suốt một phần nên tô nền thẻ trước.
+      luminance(getComputedStyle(document.querySelector('.pc-calwrap')).backgroundColor);
       const bg=luminance(css.backgroundColor), fg=luminance(getComputedStyle(el.querySelector('b')).color);
-      return [css.borderLeftColor,(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)];
+      return [el.offsetHeight,(Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)];
     }));
     assert.equal(await events.count(),21);
-    assert.deepEqual(await page.locator('#pc_legend span').allTextContents(),['Bài lẻ','Bài tổng','Ký gửi']);
+    assert.deepEqual(await page.locator('#pc_legend span').allTextContents(),['Sắp tới','Đang đăng','Đã xong','Bị bỏ','Có lỗi','TBài tổng','KKý gửi']);
     assert.equal(await page.locator('#pc_today, #pc_warns').count(),0);
-    const mixed=page.locator('#pc_grid .mixed');
-    assert.equal(await mixed.locator('b').textContent(),'6 món');
+    const mixed=page.locator('#pc_grid [data-key=test1]');
+    assert.deepEqual(await mixed.locator('em').allTextContents(),['T','K']);
+    assert.equal(await mixed.locator('time').textContent(),'09:25');
+    assert.equal(await mixed.locator('b').textContent(),'Peri');
+    assert.match(await mixed.getAttribute('aria-label'),/6 món/);
     assert.match(await mixed.getAttribute('aria-label'),/Bài lẻ \+ Bài tổng \+ Ký gửi/);
-    assert.equal(await events.first().locator('b').textContent(),'1 món');
-    const strip=await mixed.locator('.pc-strip i').evaluateAll(nodes=>nodes.map(i=>getComputedStyle(i).backgroundColor));
-    assert.equal(new Set(strip).size,3);
-    assert.deepEqual(new Set(sample.map(r=>r[0])),new Set(strip));
+    assert.equal(await events.first().locator('b').textContent(),'Revo');
+    assert.equal(await events.first().locator('em').count(),0);
+    assert.equal(new Set(sample.map(r=>r[0])).size,1,'Mọi khối cao bằng nhau');
     assert.ok(sample.every(r=>r[1]>=4.5),JSON.stringify(sample));
     if(process.env.LCR_CAL_SHOT) await page.screenshot({path:path.join(process.env.LCR_CAL_SHOT,'calendar-'+theme+'.png'),animations:'disabled'});
   }
+});
+
+/* Lịch bịa giữa trưa Thứ 3: đủ phiên bị bỏ, đã xong, đang đăng, sắp tới và ba phiên sát giờ ngày mai. */
+async function fakeCalendar(t,view,viewport){
+  const page=await pageFor(t,{viewport}), box={i:3,moves:[],errors:[]};
+  page.on('pageerror',e=>box.errors.push(e.message));
+  t.after(()=>assert.deepEqual(box.errors,[]));
+  const noon=new Date();noon.setHours(12,0,0,0);noon.setDate(noon.getDate()-(noon.getDay()+6)%7+1);
+  await page.clock.setFixedTime(noon);
+  if(view)await calendarView(page,view);
+  await page.route('**/api/post/plan/edit',r=>{box.moves.push(r.request().postDataJSON());return r.fulfill({json:{ok:true}});});
+  await page.route('**/api/post/calendar?*',async route=>{
+    const from=+new URL(route.request().url()).searchParams.get('from');
+    const response=await route.fetch(),data=await response.json(),t0=noon.getTime();
+    const run={id:5,status:'dang',total:6,ok:2,pending:0,uncertain:0,fail:0,warn:[]};
+    const ev=(key,acc,minute,status,over)=>({key,planId:+key.slice(1),type:'phien',acc,status,start:t0+minute*60e3,end:t0+(minute+30)*60e3,n:6,done:status==='xong'?6:0,msg:'',locked:false,run:null,
+      titles:['Ngọn Revo rất dài để xem có tràn khung hay không','Chuôi Peri','Bao Mezz'],title:'3 món',itemCount:3,postKinds:['le'],tasks:[{jobId:1,gid:'501',name:'Nhóm 501',title:'Ngọn Revo',url:''}],...over});
+    data.events=[ev('p1','ba',-300,'bo',{msg:'Quá giờ'}),ev('p2','ba',-200,'bo',{msg:'Quá giờ'}),ev('p3','ba',-100,'xong'),ev('p4','ba',-10,'dang',{run}),ev('p5','ba',120,'cho'),
+      ev('p6','gb',60,'cho'),ev('p7','er',180,'cho'),ev('p8','ba',1440,'cho'),ev('p9','gb',1442,'cho'),ev('p10','er',1444,'cho'),ev('p11','gb',1448,'cho')].filter(e=>e.start>=from&&e.start<from+7*864e5);
+    data.events.sort((a,b)=>a.start-b.start);
+    Object.assign(data,{same:false,from,parts:undefined,on:true,live:{ba:{busy:true,queue:0,cur:{runId:5,planId:4,i:box.i,n:6,group:'Nhóm Hà Nội'}}}});
+    await route.fulfill({response,json:data});
+  });
+  await page.goto(base+'/#post/cal');
+  return {page,box};
+}
+
+test('chế độ Ngày: ba cột, gộp phiên bị bỏ, tiến độ tự cập nhật mà giữ con trỏ, đi giữa Ngày và Tuần',async t=>{
+  const {page,box}=await fakeCalendar(t,null,{width:1000,height:1000});
+  const day=page.locator('#pc_day');
+  await day.locator('.pd-row.run').waitFor();
+  assert.equal(await day.locator('.pd-col').count(),3);
+  assert.equal(await day.locator('.pd-row.next').count(),2,'Gia Bảo và Eric có phiên kế tiếp, Bá Long đang đăng');
+  const missed=day.locator('details.miss');
+  assert.match(await missed.locator('summary').textContent(),/2 phiên bị bỏ/);
+  assert.equal(await missed.locator('.pd-row').first().isVisible(),false);
+  await missed.locator('summary').click();
+  await day.locator('.pd-row.run').focus();
+  box.i=4;
+  await page.evaluate(()=>pcLoad(true));
+  assert.match(await day.locator('.pd-row.run').textContent(),/nhóm 4\/6/);
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.key),'p4');
+  assert.equal(await missed.locator('.pd-row').first().isVisible(),true,'Phần đang mở vẫn mở sau khi tự tải');
+  await page.keyboard.press('Enter');
+  await page.locator('#pc_dlg [data-op=close]').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.key),'p4');
+  await page.locator('#pc_next').click();
+  assert.match(await page.locator('#pc_wk').textContent(),/Thứ 4/);
+  assert.equal(await day.locator('.pd-row').count(),4);
+  await page.locator('#pc_nowb').click();
+  assert.match(await page.locator('#pc_wk').textContent(),/Hôm nay/);
+  for(let i=0;i<2;i++)await page.locator('#pc_prev').click();
+  await day.getByText('Ngày này không có phiên nào.').waitFor();
+  assert.match(await page.locator('#pc_wk').textContent(),/Chủ nhật/);
+  await page.locator('#pc_view [data-view=week]').click();
+  await page.locator('#pc_next').click();
+  await page.locator('#pc_grid .pc-ev').first().waitFor();
+  await page.reload();
+  await page.locator('#pc_grid .pc-ev').first().waitFor();
+  assert.equal(await day.isVisible(),false,'Nhớ chế độ Tuần sau khi tải lại');
+  await page.locator('#pc_grid .pc-hd.today').click();
+  await day.locator('.pd-row.run').waitFor();
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>document.querySelectorAll('#pc_day .pd-col').length===1);
+  const starts=await day.locator('.pd-row:is(.run,.wait) .pd-h time').allTextContents();
+  assert.deepEqual(starts,[...starts].sort(),'Màn hẹp trộn ba tài khoản theo giờ');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
+test('chế độ Tuần: kéo sang cột có độ rộng khác, phiên sát giờ gom lại và mở ra ngày đó',async t=>{
+  const {page,box}=await fakeCalendar(t,'week',{width:1440,height:950});
+  const many=page.locator('#pc_grid .pc-ev.many.wait');
+  await many.waitFor();
+  assert.match(await many.locator('b').textContent(),/3 phiên/);
+  const block=page.locator('#pc_grid [data-key=p5]');
+  await block.scrollIntoViewIfNeeded();
+  const from=await block.boundingBox(), to=await page.locator('#pc_grid .pc-col').nth(3).boundingBox();
+  const y=from.y+from.height/2;
+  await page.mouse.move(from.x+60,y);
+  await page.mouse.down();
+  await page.mouse.move(from.x+90,y+20,{steps:3});
+  await page.mouse.move(to.x+to.width/2,y+56,{steps:5});
+  await page.mouse.up();
+  await page.waitForFunction(()=>!document.querySelector('.pc-ev.dragging'));
+  assert.equal(box.moves.length,1);
+  assert.equal(box.moves[0].op,'move');
+  const at=new Date(box.moves[0].at);
+  assert.deepEqual([at.getDay(),at.getHours(),at.getMinutes()],[4,15,0]);
+  assert.equal(await page.locator('#pc_dlg').isVisible(),false,'Kéo xong không mở hộp chi tiết');
+  await page.waitForTimeout(300);
+  await many.click();
+  await page.locator('#pc_day .pd-row').first().waitFor();
+  assert.equal(await page.locator('#pc_day .pd-row').count(),4);
+  assert.match(await page.locator('#pc_wk').textContent(),/Thứ 4/);
 });
 
 test('bộ sửa thêm giá phụ, tô vàng, chọn ô giá, tránh đổi nhầm và báo sau lưu',async t=>{
@@ -900,6 +1006,7 @@ test('khung dùng chung ở Lịch đăng và Bài tổng, đổi đúng nhóm c
       tasks:['501','502'].map(gid=>({gid,name:'Mẫu '+gid,title:'Mẫu lịch',jobId:1,url:''}))}];
     await route.fulfill({response,json:data});
   });
+  await calendarView(page,'week');
   await page.goto(base+'/#post/cal');
   await page.locator('#pc_grid .pc-ev').first().click();
   await page.locator('#pc_fb .fb-card').waitFor();
