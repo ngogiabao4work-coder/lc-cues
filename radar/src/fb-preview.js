@@ -60,10 +60,12 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
     const bundle=b.kind==='tong'&&Array.isArray(b.members);
     if(bundle&&names.length&&b.images)invalid('Dùng danh sách ảnh của từng món trong bài tổng');
     let inputs=[];
+    const own=new Map();
     if(bundle){
       for(const m of j.members){
         if(!Array.isArray(m.photos)||m.photos.length>4)invalid('Mỗi món tối đa 4 ảnh');
         for(const rel of m.photos)inputs.push({file:await safeFile(root,rel),n:m.n});
+        if(m.own)own.set(m.n,await safeFile(root,m.own));
       }
     }else{
       for(const name of names){
@@ -81,6 +83,7 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
     const urls=files=>files.map(f=>'/media/'+id+'/'+folder+'/'+path.basename(f));
     const frames=Math.min(4,Math.max(1,Math.round(Number(b.frames))||1));
     const sig=await Promise.all(inputs.map(async i=>{const f=await fs.stat(i.file);return [i.file,f.size,f.mtimeMs,i.n];}));
+    for(const [n,file] of own){const f=await fs.stat(file);sig.push([file,f.size,f.mtimeMs,'riêng '+n]);}
     const look=bundle?store.tongLook(b,j.id?j:null):null;
     const key=hash([id,sig,j.wm,cfg,bundle,frames,look,collage.REVISION]);
     return once(key,async()=>{
@@ -97,7 +100,7 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
           const shots=await collage.makeCollage(sources,{frames,order,scale:full?1:.5,lossless:true,...collage.coverOf(look,j.members)});
           const drawn=shots.map(shot=>()=>shot.buf);
           if(look?.own)for(const m of j.members.filter(m=>m.photos.length).slice(0,Math.max(0,look.max-shots.length)))
-            drawn.push(()=>collage.makeDetail(sources[order.indexOf(m.n)],m.n));
+            drawn.push(async()=>collage.makeDetail(own.has(m.n)?await source(own.get(m.n)):sources[order.indexOf(m.n)],m.n));
           work=[];
           for(const [i,draw] of drawn.entries()){
             const name=j.images?.[i]||'collage-'+i+'.jpg', file=path.join(tmp,i+'.png');
@@ -160,6 +163,12 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
     for(const m of members)for(const rel of m.photos.slice(0,4)){files.push(await safeFile(drive.root(),rel));order.push(m.n);}
     return {sizes:files.length?await collage.smallestShown(files,{order,...collage.coverOf(store.tongLook(b),members)}):[]};
   }
+  /* Ô nào trong khung là ảnh thứ mấy của món nào. */
+  function bundleCells(b,members){
+    const from=members.flatMap(m=>m.photos.map((_,photo)=>({n:m.n,photo})));
+    const frames=Math.min(4,Math.max(1,Math.round(Number(b.frames))||1));
+    return collage.coverMap(from.map(f=>f.n),{...collage.coverOf(store.tongLook(b),members),frames}).map(f=>f.map(({i,...box})=>({...from[i],...box})));
+  }
   async function preview(b){
     const settings=store.settings(),saved=savedJob(b);
     const acc=settings.accs.find(a=>a.id===(b.acc||saved?.acc||settings.accs[0]?.id));
@@ -204,10 +213,11 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
       for(const item of P.convertText(content,ctx).unsure)issues.push(label+' · Giá gõ tay '+item.text+' · '+item.why);
     }
     const images=await imageList(j,b,settings,issues);
+    const cells=b.kind==='tong'&&Array.isArray(b.members)&&images.length?bundleCells(b,j.members):null;
     const photo=b.includeAvatar!==false && await exists(avatarFile(acc.id));
     return {text,seed,combos,groups,gid:group?.gid||'',groupName:group?.name||'Nhóm Facebook',groupPrivacy:group?.privacy||'public',
       accName:acc.name,avatar:photo?'/api/post/fb-avatar?acc='+encodeURIComponent(acc.id)+'&v='+photo.mtimeMs:'',
-      images,firstComment,upSamples,issues:[...new Set(issues)],priceUsed:{main:ctx.main||null,up:ctx.up||null,extra:ctx.extra},title:j.title};
+      images,cells,firstComment,upSamples,issues:[...new Set(issues)],priceUsed:{main:ctx.main||null,up:ctx.up||null,extra:ctx.extra},title:j.title};
   }
   return {preview,avatar,bundleFrames,bundleSizes};
 }

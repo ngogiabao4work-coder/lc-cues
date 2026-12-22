@@ -68,6 +68,7 @@
 .pt-photo:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:1px}
 .pt-frames [data-pt-prev]{margin-left:auto}
 .pt-photo.pt-own::before{content:"Riêng";position:absolute;right:0;bottom:0;z-index:1;padding:var(--s-2px) var(--s-6px);border-radius:var(--r-chip) 0 0 0;background:var(--acc);color:var(--card);font-size:var(--fs-xs);font-weight:650}
+.pt-photo.pt-own img{opacity:1}
 .pt-photo.pt-broken::after{content:"Ảnh lỗi";position:absolute;inset:0;display:grid;place-items:center;background:var(--warnbg);color:var(--warn);font-size:var(--fs-xs);font-weight:600}
 
 .pt-col-post{overflow:auto;display:flex;flex-direction:column;gap:var(--s5)}
@@ -103,6 +104,24 @@
 #pt_sizes:is(.pt-small,.pt-tiny){padding:var(--s2) var(--s-10px);border-radius:var(--r-sm);font-weight:550}
 #pt_sizes.pt-small{background:var(--score-mid-bg);color:var(--score-mid-ink)}
 #pt_sizes.pt-tiny{background:var(--warnbg);color:var(--warn)}
+#pt_shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+#pt_shots:empty{display:none}
+#pt_shots>div{position:relative}
+#pt_shots>div:only-child{grid-column:1/-1;max-width:360px}
+#pt_shots img{display:block;width:100%;aspect-ratio:1640/2048}
+#pt_shots button{position:absolute;padding:0;border:0;border-radius:0;background:none;cursor:pointer}
+#pt_shots button:is(:hover,:focus-visible){outline:3px solid var(--acc);outline-offset:-3px}
+#pt_swap{box-sizing:border-box;width:min(720px,calc(100vw - 24px));max-height:88dvh;padding:var(--s4);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);color:var(--ink);box-shadow:var(--sh2)}
+#pt_swap::backdrop{background:var(--command-backdrop)}
+#pt_swap h3{margin:0 0 var(--s3);font-size:var(--fs-lg)}
+.pt-swap-kind{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+.pt-swap-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:var(--s2);margin:var(--s3) 0}
+.pt-swap-photos button{position:relative;padding:0;overflow:hidden;border:3px solid var(--line);border-radius:var(--r-sm);background:var(--line);cursor:pointer}
+.pt-swap-photos button[aria-pressed=true]{border-color:var(--acc)}
+.pt-swap-photos img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover}
+.pt-swap-photos span{position:absolute;inset:auto 0 0;padding:var(--s-2px) var(--s-6px);background:var(--card);color:var(--ink);font-size:var(--fs-xs)}
+.pt-swap-do{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.pt-swap-do .pri{margin-left:auto}
 #pt_fb{width:100%}
 
 @media(max-width:1180px) and (min-width:861px){.pt-body{grid-template-columns:220px minmax(0,1fr) minmax(330px,1fr)}}

@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.43.0 – Bài tổng: bấm vào ô để đổi ảnh
+
+- Khung ghép hiện ngay ở mục **Kiểu ảnh**. **Bấm vào một ô** để đổi ảnh, đổi thứ tự, đặt làm cây chính hoặc bỏ món.
+- **Ảnh riêng** giờ ưu tiên tấm **thấy trọn cây**, không lặp lại tấm trong khung. Đổi bằng nút **Đổi ảnh riêng** trên thẻ món. Món chỉ có một ảnh thì hai chỗ vẫn dùng chung.
+- Máy chọn ảnh tránh tấm rối nền, ưu tiên tấm có vân và có màu. Chọn chưa đúng ý thì bấm vào ô để đổi.
+- Bài đã lưu không tự đổi ảnh. Muốn máy chọn lại thì mở bài, bấm **Chọn ảnh đẹp nhất cho từng món** rồi lưu.
+
 ## v5.42.0 – Ảnh ghép bài tổng đẹp hơn
 
 - Khung ghép mới, học từ mẫu LC Studio: viền be, dải logo dưới cùng, khoảng **4 món một khung**. Ảnh trong khung được cắt cho kín ô; **ảnh riêng từng món vẫn trọn ảnh và nét như cũ**.

@@ -181,6 +181,19 @@ test('tự canh khung: cây nghiêng về một góc, nằm giữa ô; tắt th�
   assert.ok(plain.buf.length,'ảnh không có cây vẫn ghép được');
 });
 
+test('máy chọn: ảnh riêng thấy trọn cây, khung lấy ảnh cận, tránh ảnh rối; món một ảnh dùng chung',async()=>{
+  const draw=async body=>{const buf=await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#16181a"/>${body}</svg>`)).jpeg().toBuffer();
+    return {...await photoLook.analyze(buf),whole:await photoLook.wholeness(buf)};};
+  const bar=(x,y,w,h,deg,fill='#b98a55')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" transform="rotate(${deg} 450 600)"/>`;
+  const far={name:'xa',...await draw(bar(425,120,50,960,30))}, near={name:'can',...await draw(bar(330,-600,240,2400,35))};
+  assert.deepEqual(photoLook.pick([near,far]),{frame:'can',whole:'xa'});
+  assert.deepEqual(photoLook.pick([far]),{frame:'xa',whole:'xa'});
+  assert.deepEqual(photoLook.pick([{name:'hong',score:0}]),{frame:'',whole:''});
+  const same={score:90,whole:0};
+  assert.equal(photoLook.pick([{...same,name:'roi',score:95,clutter:.9},{...same,name:'gon',clutter:.3},far]).frame,'gon');
+  assert.equal(photoLook.pick([{...same,name:'roi',score:95,clutter:.9},{...same,name:'gon',clutter:.3},far],true).frame,'roi','bao không xét nền');
+});
+
 test('ảnh riêng: trọn ảnh gốc, đúng chiều, tối đa 2048 px và không phóng to',async()=>{
   const large=path.join(dir,'lon.jpg');
   await sharp({create:{width:4032,height:3024,channels:3,background:'#789'}}).jpeg().withMetadata({orientation:6}).toFile(large);

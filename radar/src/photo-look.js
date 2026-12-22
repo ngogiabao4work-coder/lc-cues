@@ -56,7 +56,7 @@ async function analyze(file) {
   fg.sort((a, b) => a - b);
   bg.sort((a, b) => a - b);
   const detail = at(fg, .84), floor = at(bg, .5), turn = cue ? (SLANT - deg + 270) % 180 - 90 : 0;
-  let score = 0, colour = 0;
+  let score = 0, colour = 0, off = 0, all = 0;
   // Vân gỗ, họa tiết có màu đáng xem hơn khúc quấn da trơn.
   for (let i = 0; i < lum.length; i++) if (Math.abs(((i / w | 0) - h / 2) * u - (i % w - w / 2) * v - pos) < width * .44) {
     colour += Math.max(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]) - Math.min(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]);
@@ -67,7 +67,7 @@ async function analyze(file) {
     const long = overlap * 10 / width, area = lum.reduce((n, p) => n + (p > floor + 50 ? 1 : 0), 0) / lum.length;
     let features = 0;
     for (const e of edges) if (Math.abs(e.y * u - e.x * v - pos) < width * .43 && Math.abs(e.dy * u - e.dx * v) < .8) features += e.weight;
-    score = 14 * clamp((colour - 12) / 40, 0, 1) + clamp((area - .04) * 140, 0, 10) + clamp(features / (width * overlap) * 40, 0, 14) + clamp((overlap - 20) * 1.7, 0, 7)
+    score = 39 * clamp((colour - 12) / 40, 0, 1) + clamp((area - .04) * 140, 0, 10) + clamp(features / (width * overlap) * 40, 0, 14) + clamp((overlap - 20) * 1.7, 0, 7)
       + 32 * Math.exp(-Math.abs(Math.log(width / 58)) * .92) + 22 * clamp((detail - at(fg, .12)) / 125, 0, 1)
       + 18 * Math.min(1, cue.score / 240) + 18 * Math.min(1, overlap / 20) + 11 * Math.min(1, long / 6) + 11 * clamp((long - 4) / 5, 0, 1)
       - 18 * clamp((at(bg, .89) - floor) / 105, 0, 1) - 9 * clamp((at(bg, .99) - floor) / 105, 0, 1)
@@ -75,9 +75,37 @@ async function analyze(file) {
   }
   // Dò không chắc hoặc phải xoay quá nhiều thì giữ ảnh như chụp, không đoán.
   const sure = !!cue && overlap >= 9 && Math.abs(turn) <= 45;
+  // Nét nằm ngoài thân cây: phía sau còn món khác hoặc nền rối.
+  for (const e of edges) { all += e.weight; if (Math.abs(e.y * u - e.x * v - pos) > width * .62) off += e.weight; }
   // Cây nằm từ trên trái xuống dưới phải: số phải sang góc bên kia để khỏi đè lên cây.
   const lie = cue ? deg + (sure ? turn : 0) : 0;
-  return {score, flip:lie > 15 && lie < 75, detail, floor, turn:sure ? turn : 0, x:sure ? clamp(.5 + (along * u - pos * v) / w, 0, 1) : .5, y:sure ? clamp(.5 + (along * v + pos * u) / h, 0, 1) : .5};
+  return {score, clutter:off / Math.max(1, all), flip:lie > 15 && lie < 75, detail, floor, turn:sure ? turn : 0, x:sure ? clamp(.5 + (along * u - pos * v) / w, 0, 1) : .5, y:sure ? clamp(.5 + (along * v + pos * u) / h, 0, 1) : .5};
+}
+
+/* Ảnh có thấy trọn món không: vật trải rộng trong ảnh mà không chạm mép, và không phải ảnh cận đầy nét. */
+async function wholeness(file) {
+  const {data, info:{width:w, height:h}} = await sharp(file).resize(SIZE, SIZE, {fit:'inside'}).greyscale().blur(1).raw().toBuffer({resolveWithObject:true});
+  const xs = [], ys = [];
+  let rim = 0;
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+    const i = y * w + x;
+    if (Math.hypot(data[i + 1] - data[i - 1], data[i + w] - data[i - w]) <= 14) continue;
+    xs.push(x); ys.push(y);
+    if (x < w * .05 || x > w * .95 || y < h * .05 || y > h * .95) rim++;
+  }
+  if (!xs.length) return -9;
+  ys.sort((a, b) => a - b); xs.sort((a, b) => a - b);
+  const span = list => at(list, .98) - at(list, .02);
+  return Math.hypot(span(xs) / w, span(ys) / h) / Math.SQRT2 - 5 * rim / xs.length - xs.length / 1e4;
+}
+const BAG = /(^|[/. ])bao([/ ]|$)/iu;   // bao đựng không có thân tròn để dò
+/* Chọn cho một món: ảnh riêng thấy trọn cây, ảnh trong khung cận hoa văn. Món một ảnh thì hai chỗ dùng chung. */
+function pick(looks, bag = false) {
+  const top = (list, value) => list.reduce((best, l) => value(l) > value(best) ? l : best);
+  const seen = looks.filter(l => l.score);
+  if (!seen.length) return {frame:'', whole:''};
+  const whole = top(seen, l => l.whole), rest = seen.length > 1 ? seen.filter(l => l !== whole) : seen;
+  return {frame:top(rest, l => l.score - (bag ? 0 : 35 * Math.max(0, l.clutter - .5))).name, whole:whole.name};
 }
 
 /* Mức nâng hoặc hạ sáng để các món gần bằng nhau. Giới hạn hẹp, gậy không bị đổi khác ngoài đời. */
@@ -119,4 +147,4 @@ async function tile(file, w, h, {turn, x, y}) {
   return finish(sharp(spun.data, {raw:spun.info}).extract({left:(spun.info.width - tw) >> 1, top:(spun.info.height - th) >> 1, width:tw, height:th}).resize(w, h, size));
 }
 
-module.exports = {analyze, lifts, grade, tile, PLAIN:{turn:0, x:.5, y:.5}};
+module.exports = {analyze, wholeness, pick, BAG, lifts, grade, tile, PLAIN:{turn:0, x:.5, y:.5}};

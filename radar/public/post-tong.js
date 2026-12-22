@@ -48,7 +48,8 @@
   /* ---------- trạng thái bài đang soạn ---------- */
   const itemOf = id => PO.items.find(i => i.id === id);
   const nameOf = id => itemOf(id)?.name || S.blocked.find(m => m.itemId === id)?.name || id;
-  const payload = () => S.members.map(({ itemId, photos, label, note, showPrice }) => ({ itemId, photos, label, note, showPrice }));
+  const payload = () => S.members.map(({ itemId, photos, own, label, note, showPrice }) => ({ itemId, photos, own, label, note, showPrice }));
+  const ownOf = m => m.own || m.photos[0];
   const nPhotos = () => S.members.reduce((n, m) => n + m.photos.length, 0);
   const look = () => ({ frames: S.frames, style: S.style, hero: S.hero, own: S.own, tidy: S.tidy, max: S.max });
   const nFrames = () => Math.min(S.frames, nPhotos() || 1);
@@ -72,6 +73,7 @@
         drop: !['offline', 'error'].includes(info.state), retry: true };
     }
     if (m.photos.some(p => S.bad.has(p))) return { text: 'Có ảnh bị lỗi. Bỏ tick ảnh đó.' };
+    if (S.own && S.bad.has(m.own)) return { text: 'Ảnh riêng bị lỗi. Bấm Đổi ảnh riêng để chọn ảnh khác.' };
     if (!m.photos.length) return { text: 'Chưa tick ảnh nào.' };
     return null;
   }
@@ -110,6 +112,7 @@
   /* mọi thay đổi của Long đều qua đây */
   function touched(acc) {
     S.dirty = true;
+    $('#pt_shots').inert = true;   // chờ bản xem mới, kẻo bấm nhầm ô của món vừa đổi chỗ
     status();
     S.frame.edit(acc || S.acc);
   }
@@ -153,7 +156,7 @@
   function markOwn(m, on) {
     if (!m.node) return;
     m.node.querySelector('.pt-chosen').textContent = m.photos.length + ' ảnh' + (S.own && !on ? ' · không có ảnh riêng' : '');
-    for (const input of m.node.querySelectorAll('[data-pt-photo]')) input.closest('label').classList.toggle('pt-own', on && input.value === m.photos[0]);
+    for (const input of m.node.querySelectorAll('[data-pt-photo]')) input.closest('label').classList.toggle('pt-own', on && input.value === ownOf(m));
   }
   /* Ghép nhiều ảnh vào một khung thì mỗi ảnh nhỏ lại. Số đo lấy từ đúng cách xếp và đúng cỡ gửi Facebook.
      Có ảnh riêng thì khách bấm xem ảnh lớn được, nên trong khung nhỏ hơn mới cần báo. */
@@ -214,7 +217,7 @@
     el.dataset.ptMember = m.itemId;
     const price = itemOf(m.itemId)?.price;
     el.innerHTML = `<div class="pt-card-head"><span class="pt-no"></span><div class="pt-name"><b>${esc(nameOf(m.itemId))}</b><small class="mut">${price ? esc(price.toLocaleString('vi-VN') + ' đ') : 'Chưa có giá'} · <span class="pt-chosen"></span></small></div>
-      <button type="button" class="btn btn-sm" data-pt-mv data-d="-1" aria-label="Lên">▲</button><button type="button" class="btn btn-sm" data-pt-mv data-d="1" aria-label="Xuống">▼</button><button type="button" class="btn btn-sm" data-pt-rm>Bỏ</button></div>
+      <button type="button" class="btn btn-sm" data-pt-mv data-d="-1" aria-label="Lên">▲</button><button type="button" class="btn btn-sm" data-pt-mv data-d="1" aria-label="Xuống">▼</button><button type="button" class="btn btn-sm" data-pt-own>Đổi ảnh riêng</button><button type="button" class="btn btn-sm" data-pt-rm>Bỏ</button></div>
       <div class="pt-note" role="status"></div><div class="pt-photos"></div>
       <div class="pt-words"><input data-pt-label maxlength="80" aria-label="Tên trong caption" placeholder="${esc(nameOf(m.itemId))}" value="${esc(m.label || '')}">
         <input data-pt-memo maxlength="300" aria-label="Ghi chú" placeholder="Ghi chú: tình trạng, thông số" value="${esc(m.note || '')}"><button type="button" class="btn btn-sm" data-pt-suggest>Gợi ý</button>
@@ -331,20 +334,22 @@
       const all = new Set(info.photos.map(f => info.dir + '/' + f)), kept = m.photos.filter(p => all.has(p));
       if (kept.length < m.photos.length) m.hint = 'Ảnh chọn trước không còn trong Drive. Xem lại ảnh đang tick.';
       m.photos = kept.length ? kept : [info.dir + '/' + info.photos[0]];
+      if (m.own && !all.has(m.own)) m.own = '';
     }
     fillCard(m);
     photosChanged();
     status();
     S.frame.edit(S.acc);
   }
-  /* Máy chấm ảnh của món rồi tick một ảnh rõ hoa văn nhất. Long đã tự tick thì không đụng vào. */
+  /* Máy chấm ảnh của món: khung lấy tấm rõ hoa văn, ảnh riêng lấy tấm thấy trọn cây. Long đã tự tick thì không đụng vào. */
   async function pickBest(m) {
     const current = S, info = S.folders[m.itemId];
     if (!info?.photos.length) return;
-    info.looks ||= (await api('/api/post/photo-look?itemId=' + encodeURIComponent(m.itemId), 'GET', null, true).catch(() => null))?.looks;
+    info.looks ||= (await api('/api/post/photo-look?itemId=' + encodeURIComponent(m.itemId), 'GET', null, true).catch(() => null));
     if (current !== S || !m.auto || !S.members.includes(m) || S.folders[m.itemId] !== info || !info.looks) return;
-    const best = info.looks.reduce((a, b) => b.score > a.score ? b : a);
-    if (best.score && info.photos.includes(best.name)) m.photos = [info.dir + '/' + best.name];
+    const { frame, whole } = info.looks.pick;
+    if (info.photos.includes(frame)) m.photos = [info.dir + '/' + frame];
+    if (info.photos.includes(whole)) m.own = info.dir + '/' + whole;
     fillCard(m);
     checkTone();
     photosChanged();
@@ -362,12 +367,52 @@
   }
   /* Nền ảnh nào sáng hẳn so với các món còn lại thì báo Long, app không tự sửa nền. */
   function checkTone() {
-    const tones = S.members.map(m => [m, S.folders[m.itemId]?.looks?.find(l => m.photos[0]?.endsWith('/' + l.name))?.floor]).filter(x => x[1] != null);
+    const tones = S.members.map(m => [m, S.folders[m.itemId]?.looks?.floors[m.photos[0]?.split('/').at(-1)]]).filter(x => x[1] != null);
     const sorted = tones.map(x => x[1]).sort((a, b) => a - b), middle = sorted[(sorted.length - 1) >> 1];
     for (const [m, floor] of tones) {
       m.tone = tones.length > 2 && Math.abs(floor - middle) > 45 ? `Nền ảnh này ${floor > middle ? 'sáng' : 'tối'} hơn hẳn các món khác. Chọn ảnh khác hoặc chụp lại nền giống cho đều.` : '';
       noteCard(m);
     }
+  }
+  /* Khung vừa ghép, mỗi ô là một nút đổi ảnh. */
+  function drawShots(r) {
+    const box = $('#pt_shots');
+    if (!S || !box) return;
+    box.innerHTML = (r.cells || []).map((cells, f) => `<div><img src="${esc(r.images[f])}" alt="Khung ${f + 1}">${cells.map(c =>
+      `<button type="button" data-pt-cell="${c.n - 1}:${c.photo}" aria-label="Đổi ảnh món ${c.n}" title="Đổi ảnh món ${c.n}" style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%"></button>`).join('')}</div>`).join('');
+    box.inert = false;
+  }
+  /* Hộp đổi ảnh của một món. kind: 'frame' là ô vừa bấm trong khung, 'own' là ảnh riêng. */
+  function swap(m, kind, photo = 0) {
+    const current = S, info = S.folders[m.itemId];
+    if (!info?.photos.length) return;
+    const done = () => { m.auto = false; m.hint = ''; fillCard(m); checkTone(); membersChanged(); };
+    tongPick.open(() => current === S && S.members.includes(m) && {
+      title: S.members.indexOf(m) + 1 + '. ' + nameOf(m.itemId), kind, first: S.members[0] === m, last: S.members.at(-1) === m,
+      hero: S.style === 'chuluc' ? (S.members.find(x => x.itemId === S.hero) || S.members[0]) === m : null,
+      now: { frame: m.photos[photo], own: ownOf(m) },
+      best: info.looks && { frame: info.dir + '/' + info.looks.pick.frame, own: info.dir + '/' + info.looks.pick.whole },
+      photos: info.photos.map((f, i) => ({ rel: info.dir + '/' + f, src: thumb({ w: 320, dir: info.dir, f, v: info.v[i] }) }))
+    }, {
+      kind(next) { kind = next; },
+      use(rel) {
+        if (kind === 'own') m.own = rel;
+        else {
+          m.own = ownOf(m);
+          const other = m.photos.indexOf(rel);
+          if (other >= 0) m.photos[other] = m.photos[photo];
+          m.photos[photo] = rel;
+        }
+        done();
+      },
+      move(step) {
+        const i = S.members.indexOf(m);
+        [S.members[i], S.members[i + step]] = [S.members[i + step], S.members[i]];
+        membersChanged();
+      },
+      hero() { S.hero = m.itemId; photosChanged(); touched(); },
+      remove() { remove([m]); }
+    });
   }
   function add(ids) {
     if (S.members.length + ids.length > MAX_ITEMS) { $('#pt_pickmsg').textContent = `Mỗi bài tổng tối đa ${MAX_ITEMS} món.`; return; }
@@ -443,7 +488,7 @@
     const accs = PO.settings.accs, acc = job?.acc || accs[0].id;
     S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc, frames: job?.collage?.frames || 1, autoFrames: !job,
       style: job?.collage?.style || 'luoi', hero: job?.collage?.hero || '', own: job?.collage?.own !== false, tidy: job?.collage?.tidy !== false, max: job?.collage?.max || 12, active: !!job?.active,
-      members: (job?.members || []).map(({ itemId, photos, label, note, showPrice }) => ({ itemId, photos: photos.slice(), label, note, showPrice })),
+      members: (job?.members || []).map(({ itemId, photos, own, label, note, showPrice }) => ({ itemId, photos: photos.slice(), own, label, note, showPrice })),
       lineTemplate: job?.collage?.lineTemplate || tongCaption.standard,
       caps: job ? { ...job.captions } : { [acc]: defaultCaption() }, ignored: [...(job?.ignoredPrices || [])],
       lists: job ? job.lists.filter(id => PO.lists.some(l => l.id === id)) : PO.lists.length === 1 ? [PO.lists[0].id] : [],
@@ -478,7 +523,7 @@
             <div class="pt-frames"><label class="f"><span>Số khung</span><select id="pt_frames">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join('')}</select></label>
               <label class="f"><span>Tối đa</span><select id="pt_max">${[...new Set([...MAX_CHOICES, S.max])].sort((a, b) => a - b).map(n => `<option value="${n}">${n} ảnh một bài</option>`).join('')}</select></label>
               <button type="button" class="btn btn-sm" data-pt-prev disabled>Xem đúng cỡ đăng</button></div>
-            <div class="mut" id="pt_left"></div><div id="pt_sizes" role="status"></div></div>
+            <div id="pt_shots"></div><div class="mut" id="pt_left"></div><div id="pt_sizes" role="status"></div></div>
           <div class="pt-part"><h3><span>4</span>Caption</h3><label class="f pt-acc"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
             <div id="pt_cap_main"></div><label class="f pt-acc"><span>Mỗi dòng {ds}</span><select id="pt_line">${[...tongCaption.presets, ...(tongCaption.presets.some(p => p[1] === S.lineTemplate) ? [] : [['Mẫu riêng của bài', S.lineTemplate]])].map(([name, value]) => `<option value="${esc(value)}" ${value === S.lineTemplate ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
             <div class="mut">{ds chi tiết} ghi giá đầy đủ. Giá lấy từ Kho lúc đăng.</div>
@@ -496,7 +541,7 @@
     order();
     drawLook();
     S.frame = fbFrame.init($('#pt_fb'), () => S && { jobId: S.id || undefined, kind: 'tong', members: payload(), ...look(), lineTemplate: S.lineTemplate, captions: S.caps, acc: S.acc, lists: S.lists, groupMode: 'list', ignoredPrices: S.ignored }, {},
-      async () => (await api('/api/post/collage/preview', 'POST', { jobId: S.id || undefined, members: payload(), ...look() }, true)).frames);
+      async () => (await api('/api/post/collage/preview', 'POST', { jobId: S.id || undefined, members: payload(), ...look() }, true)).frames, drawShots);
     dlg.showModal();
     $('#pt_find').focus();
     for (const m of S.members) loadPhotos(m);
@@ -563,6 +608,8 @@
     else if (d.ptDrop !== undefined) remove(S.members.filter(x => trouble(x)?.drop));
     else if (d.ptRm !== undefined) remove([m]);
     else if (d.ptReload !== undefined) loadPhotos(m);
+    else if (d.ptOwn !== undefined) swap(m, 'own');
+    else if (d.ptCell) { const [i, photo] = d.ptCell.split(':').map(Number); if (S.members[i]) swap(S.members[i], 'frame', photo); }
     else if (d.ptBest !== undefined) await bestPhotos(t);
     else if (d.ptSuggest !== undefined) await suggest(m, t);
     else if (d.ptMv !== undefined) {

@@ -38,13 +38,15 @@ function fields(raw,n,issues) {
 
 function previewMembers(members) {
   return members.slice(0,24).map((m,i)=>({
-    n:i+1,itemId:String(m.itemId),photos:m.photos||[],
+    n:i+1,itemId:String(m.itemId),photos:m.photos||[],own:String(m.own||''),
     label:String(m.label||'').trim(),note:String(m.note||'').trim(),showPrice:m.showPrice!==false
   }));
 }
 
 /* Chỉ món, số và ảnh mới làm đổi ảnh ghép. Sửa chữ thì dùng lại ảnh cũ. */
-const pictures = members => (members||[]).map(({itemId,n,photos})=>({itemId,n,photos}));
+const pictures = members => (members||[]).map(({itemId,n,photos,own})=>({itemId,n,photos,own:own||''}));
+/* Ảnh riêng của món. Chưa chọn thì lấy ảnh đầu trong khung. */
+const ownPhoto = m => m.own || m.photos[0];
 
 async function suggest(db,root,params) {
   const item=db.db.prepare('SELECT id,status,price,webSpec FROM items WHERE id=?').get(params.get('itemId'));
@@ -61,4 +63,4 @@ async function suggest(db,root,params) {
   return {note:note.replace(/\s+/g,' ').trim().slice(0,300)};
 }
 
-module.exports={lineTemplate,fields,previewMembers,pictures,suggest};
+module.exports={lineTemplate,fields,previewMembers,pictures,ownPhoto,suggest};

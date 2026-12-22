@@ -676,16 +676,16 @@ const routes = {
     const folder = await driveThumbs.versions(drive.root(), await postFolderPhotos(drive.root(), postPhotoDir(itemId, job)));
     return itemId ? { ...folder, issue: poster.store.itemStockIssue(itemId) } : folder;
   },
-  /* Ảnh đáng đưa lên khung nhất của một món, và độ sáng nền từng ảnh. Đo trên bản nhỏ đã lưu sẵn. */
+  /* Ảnh nên đưa lên khung và ảnh riêng nên dùng của một món, và độ sáng nền từng ảnh. Bản 320 px nén hai lần nên đo hay lệch, dùng bản 640. */
   'GET /api/post/photo-look': async (_, u) => {
     const {dir, photos} = await postFolderPhotos(drive.root(), postPhotoDir(u.searchParams.get('itemId') || '', null));
     const looks = [];
     for (const name of photos) {
       const file = await drivePhotoFile(drive.root(), dir, name);
-      const {score, floor} = file ? await driveThumbs.read(file, 320).then(t => photoLook.analyze(t.body)).catch(() => ({})) : {};
-      looks.push({name, score:score || 0, floor:floor ?? null});
+      const seen = file ? await driveThumbs.read(file, 640).then(async t => ({...await photoLook.analyze(t.body), whole:await photoLook.wholeness(t.body)})).catch(() => null) : null;
+      looks.push({name, score:0, floor:null, ...seen});
     }
-    return { dir, looks };
+    return { dir, pick:photoLook.pick(looks, photoLook.BAG.test(dir)), floors:Object.fromEntries(looks.map(l => [l.name, l.floor])) };
   },
   'POST /api/post/images': b => {
     if (b.driveDir) {

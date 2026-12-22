@@ -74,7 +74,7 @@
     setLayout();for(const img of imgs)img.onload=setLayout;
   }
   const opt=(id,label,selected)=>'<option value="'+esc(id)+'"'+(String(id)===String(selected)?' selected':'')+'>'+esc(label)+'</option>';
-  function init(el,source,initial={},full){
+  function init(el,source,initial={},full,seen){
     controls.get(el)?.destroy();
     let state={device:'desktop',dark:false,more:false,ups:false,seed:1,acc:'',gid:'',...initial},data,seq=0,timer,closed=false;
     el.classList.add('fb-host');
@@ -88,7 +88,7 @@
         const acc=state.acc||b.acc;
         const result=await api('/api/post/fb-preview','POST',{...b,acc,includeAvatar:false,gid:state.gid||b.gid,seed:state.seed},true);
         if(token!==seq||closed||!el.isConnected)return;
-        state.acc=acc; state.gid=result.gid;data=result;draw();
+        state.acc=acc; state.gid=result.gid;data=result;draw();seen?.(result);
       }catch(e){if(token===seq&&!closed)panel.innerHTML='<div role="status" class="fb-error">'+esc(e.message)+'</div>';}
     },delay);};
     function expand(){

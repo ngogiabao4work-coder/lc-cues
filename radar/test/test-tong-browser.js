@@ -241,3 +241,35 @@ test('Kéo đổi số, ghi chú và ẩn giá hiện ngay trên dòng, lưu r�
   await page.locator(`[data-pt-edit="${saved.id}"]`).click();
   assert.equal(await cards.nth(0).locator('[data-pt-memo]').inputValue(), 'Còn 95%');
 });
+
+test('bấm vào ô trong khung để đổi ảnh, đổi ảnh riêng, đổi thứ tự; máy chọn xong thì ảnh riêng khác ảnh khung', async t => {
+  const svg = body => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="#16181a"/>${body}</svg>`)).jpeg();
+  const dir = path.join(root, 'Kho/1. Ngọn/001 Ngọn Một');
+  await svg('<rect x="425" y="120" width="50" height="960" fill="#b98a55" transform="rotate(30 450 600)"/>').toFile(path.join(dir, 'IMG_2.jpg'));
+  await svg('<rect x="330" y="-600" width="240" height="2400" fill="#b98a55" transform="rotate(35 450 600)"/>').toFile(path.join(dir, 'IMG_3.jpg'));
+  const page = await open(t), ready = page.locator('#pt_shots:not([inert]) [data-pt-cell]'), swap = page.locator('#pt_swap');
+  await page.locator('[data-pt-new]').click();
+  await add(page, 'm1', 'm2', 'm3');
+  const card = page.locator('.pt-card').first();
+  await card.locator('.pt-own [aria-label="Ảnh 2"]').waitFor();
+  assert.equal(await card.locator('[data-pt-photo]:checked').getAttribute('aria-label'), 'Ảnh 3');
+  await ready.nth(2).waitFor();
+  const settle = () => page.waitForFunction(() => { const b = document.querySelector('#pt_shots'); return !b.inert && b.children.length; });
+  await settle();
+  await page.locator('[data-pt-cell="0:0"]').click();
+  assert.match(await swap.innerText(), /1\. Ngọn Một/);
+  await swap.locator('[aria-label="Ảnh 5"]').click();
+  assert.equal(await swap.locator('.pt-swap-photos [aria-pressed=true]').getAttribute('aria-label'), 'Ảnh 5');
+  await swap.getByRole('button', { name: 'Ảnh riêng' }).click();
+  assert.equal(await swap.locator('.pt-swap-photos [aria-pressed=true]').getAttribute('aria-label'), 'Ảnh 2', 'đổi ô không đổi ảnh riêng');
+  await swap.locator('[aria-label="Ảnh 4"]').click();
+  await swap.getByRole('button', { name: 'Ra sau' }).click();
+  assert.match(await swap.innerText(), /2\. Ngọn Một/);
+  await swap.getByRole('button', { name: 'Xong' }).click();
+  assert.equal(await page.locator('#pt_dlg').evaluate(d => d.open), true);
+  await page.locator('#pt_title').fill('Đổi trong khung');
+  await page.locator('[data-pt-draft]').click();
+  await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
+  const job = (await jobs()).find(j => j.title === 'Đổi trong khung'), at = n => 'Kho/1. Ngọn/001 Ngọn Một/IMG_' + n + '.jpg';
+  assert.deepEqual([job.members[1].itemId, job.members[1].photos, job.members[1].own], ['m1', [at(5)], at(4)]);
+});

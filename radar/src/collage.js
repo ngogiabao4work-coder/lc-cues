@@ -43,6 +43,10 @@ function smallestShown(files, {order = null, style, hero = 1}) {
   });
 }
 
+/* Chỗ của từng ảnh trên mỗi khung, tính theo phần của bề rộng và chiều cao, để bấm được vào ô trong bản xem trước. */
+const coverMap = (order, {style, hero, frames}) => coverFrames(order.length, {style, frames, first:firstOf(order, hero)})
+  .map(f => f.cells.map(c => ({i:c.i, x:c.x / f.width, y:c.y / f.height, w:c.w / f.width, h:c.h / f.height})));
+
 /* ---------- kiểu Lưới kín và Cây chủ lực: viền be, nền than, dải logo dưới cùng ---------- */
 const EDGE = '#faf5e7', DARK = '#171a19';
 const LOGO = path.join(__dirname, 'web/template/assets/img/mark-51-dark.webp');
@@ -134,8 +138,8 @@ async function renderFrame(files, order, start, {width, height, gap, bg, numbers
 
 /* Kiểu khung và số của cây chính, từ dáng ảnh đã lưu của bài. Cây chính không còn trong bài thì lấy món đầu. */
 const coverOf = (look, members) => look && {style:look.style, tidy:look.tidy, hero:members.find(m => m.itemId === look.hero)?.n || members[0]?.n,
-  // Bao đựng không có thân tròn để dò, giữ nguyên góc chụp.
-  still:members.filter(m => /(^|[/. ])bao([/ ]|$)/iu.test(m.photos?.[0] || '')).map(m => m.n)};
+  // Bao đựng giữ nguyên góc chụp.
+  still:members.filter(m => photoLook.BAG.test(m.photos?.[0] || '')).map(m => m.n)};
 const firstOf = (order, hero) => Math.max(0, order ? order.indexOf(hero) : hero - 1);
 async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, gap = GAP,
   bg = '#202321', numbers = true, order = null, quality = JPEG.quality, outDir = '', prefix = 'tong',
@@ -166,4 +170,4 @@ async function makeCollage(files, {frames = 1, width = WIDTH, height = HEIGHT, g
   return out;
 }
 
-module.exports = {makeCollage, makeDetail, smallestShown, coverOf, isStyle:style => Object.hasOwn(STYLES, style), splitEven, layout, WIDTH, HEIGHT, GAP, REVISION, JPEG};
+module.exports = {makeCollage, makeDetail, smallestShown, coverMap, coverOf, isStyle:style => Object.hasOwn(STYLES, style), splitEven, layout, WIDTH, HEIGHT, GAP, REVISION, JPEG};

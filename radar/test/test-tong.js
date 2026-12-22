@@ -295,6 +295,28 @@ test('số trên ảnh riêng, khung và {ds} luôn khớp sau khi đổi thứ 
   x.prepare("UPDATE items SET status='Còn hàng' WHERE id='it4'").run();
 });
 
+test('ảnh riêng chọn khác ảnh trong khung: lưu, ghép lại và nhận ra tệp vừa sửa',async t=>{
+  const other=path.join(root,'Kho/1/rieng.jpg'), drawn=[], detail=collage.makeDetail;
+  await sharp({create:{width:900,height:700,channels:3,background:'#456'}}).jpeg().toFile(other);
+  t.mock.method(collage,'makeDetail',(file,n,o)=>{drawn.push([n,path.relative(root,file).split(path.sep).join('/')]);return detail(file,n,o);});
+  const [a,b]=members().filter(m=>m.itemId!=='it2'), base={acc:'ba',captions:{ba:'{ds}'},frames:1,style:'luoi'};
+  const id=await st.saveTong({...base,members:[{...a,own:'Kho/1/rieng.jpg'},{...b,own:b.photos[0]}]},root);
+  assert.deepEqual(drawn.splice(0),[[1,'Kho/1/rieng.jpg'],[2,b.photos[0]]]);
+  let j=st.job(id);
+  assert.deepEqual(j.members.map(m=>m.own),['Kho/1/rieng.jpg',undefined],'trùng ảnh khung thì không lưu thừa');
+  const m=await sharp(path.join(MEDIA,String(id),j.collage.details[0])).metadata();
+  assert.deepEqual([m.width,m.height],[900,700]);
+  await st.saveTong({...base,id,members:j.members,title:'Đổi tên'},root);
+  assert.equal(drawn.length,0,'chỉ đổi chữ thì dùng lại ảnh');
+  const later=new Date(Date.now()+60000);
+  fs.utimesSync(other,later,later);
+  await st.saveTong({...base,id,members:st.job(id).members},root);
+  assert.equal(drawn.splice(0).length,2,'ảnh riêng vừa sửa thì ghép lại');
+  await st.rebuildTong(id,root);
+  assert.equal(st.job(id).members[0].own,'Kho/1/rieng.jpg');
+  await assert.rejects(st.saveTong({...base,members:[{...a,own:'../ngoai.jpg'}]},root),e=>e.http===400);
+});
+
 test('mức ảnh một bài: 13 món còn 12 ảnh, nâng tối đa 30, tắt ảnh riêng thì chỉ có khung',async()=>{
   for(let i=5;i<=17;i++)x.prepare("INSERT INTO items (id,name,status,price) VALUES (?,?,'Còn hàng',1000000)").run('it'+i,'Món '+i);
   const list=Array.from({length:13},(_,i)=>({itemId:'it'+(i+5),photos:['Kho/1/a.jpg']})), base={acc:'ba',members:list,frames:2};

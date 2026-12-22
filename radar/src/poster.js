@@ -1109,7 +1109,8 @@ class PostStore {
       seen.add(itemId);
       const photos = (Array.isArray(m.photos) ? m.photos : []).map(String).filter(Boolean).slice(0, 4);
       if (!photos.length) throw Object.assign(new Error(`Món ${i + 1} chưa chọn ảnh`), { http: 400 });
-      return { itemId, n: i + 1, photos, ...tong.fields(m, i + 1, issues) };
+      const own = String(m.own || '');
+      return { itemId, n: i + 1, photos, ...(own && own !== photos[0] && { own }), ...tong.fields(m, i + 1, issues) };
     });
     const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
     const look = this.tongLook(b, previous);
@@ -1141,9 +1142,10 @@ class PostStore {
   async buildCollage(previous, { members, root, frames, look, lineTemplate = previous?.collage?.lineTemplate, key = previous?.id, force = false }, save) {
     const { files, order } = this.collageFiles(members, root);
     const count = Math.min(frames, files.length);
-    // Ảnh riêng là ảnh đầu của từng món, theo đúng thứ tự số. Quá mức ảnh một bài thì các món cuối chỉ có trong khung.
-    const own = look?.own ? members.slice(0, Math.max(0, look.max - count)).map(m => ({ itemId: m.itemId, n: m.n, file: files[order.indexOf(m.n)] })) : [];
-    const signature = () => this.collageSig(files, frames, order, look);
+    // Mỗi món một ảnh riêng, theo đúng thứ tự số. Quá mức ảnh một bài thì các món cuối chỉ có trong khung.
+    const own = look?.own ? members.slice(0, Math.max(0, look.max - count)).map(m => ({ itemId: m.itemId, n: m.n, file: this.collageFiles([{ n: m.n, photos: [tong.ownPhoto(m)] }], root).files[0] })) : [];
+    const extra = own.map(o => o.file).filter(f => !files.includes(f));
+    const signature = () => this.collageSig([...files, ...extra], frames, order, look);
     const sig = signature(), prior = previous?.collage;
     const cached = !force && prior?.revision === collageRenderer.REVISION
       && prior.sig === sig && JP.eq(tong.pictures(previous.members), tong.pictures(members))
