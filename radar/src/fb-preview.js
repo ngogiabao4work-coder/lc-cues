@@ -142,7 +142,7 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
   }
   function draftMembers(b){
     if(!Array.isArray(b.members)||b.members.length>24)invalid('Bài tổng tối đa 24 món');
-    return b.members.map((m,i)=>({n:i+1,itemId:String(m.itemId),photos:m.photos||[]}));
+    return require('./tong').previewMembers(b.members);
   }
   /* Các khung và ảnh riêng của bài tổng ở đúng cỡ gửi Facebook, trả đường dẫn tệp. */
   async function bundleFrames(b){
@@ -168,6 +168,7 @@ function createPreview({store,mediaDir,dataDir,drive,thumbs=require('./drive-thu
     for(const k of ['title','itemId','groupMode','kind'])if(typeof b[k]==='string')j[k]=b[k];
     if(Array.isArray(b.lists))j.lists=b.lists;
     if(b.members!==undefined)j.members=draftMembers(b);
+    if(b.lineTemplate)j.collage={...j.collage,lineTemplate:b.lineTemplate};
     if(b.wm)j.wm=wm.jobConfig(b.wm,j.images);
     if(b.extraPrices)j.extraPrices=P.extraPrices(b.extraPrices);
     if(Array.isArray(b.ignoredPrices))j.ignoredPrices=b.ignoredPrices;

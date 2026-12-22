@@ -1558,7 +1558,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.40.0';
+const UI_VERSION = '5.41.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3940,6 +3940,8 @@ document.addEventListener('keydown', e => {
 <script src="/sale-finance.js"></script>
 <script src="/post-wait.js"></script>
 <script src="/post-kygui.js"></script>
+<script src="/price-labels.js"></script>
+<script src="/tong-caption.js"></script>
 <script src="/post-tong.js"></script>
 <script src="/mini-chart.js"></script>
 <script src="/market-sourcing.js"></script>

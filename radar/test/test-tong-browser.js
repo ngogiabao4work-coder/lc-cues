@@ -221,3 +221,24 @@ test('Drive tắt, mất mạng và màn hẹp', async t => {
   await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
   assert.equal((await jobs()).length, n + 1);
 });
+
+test('Kéo đổi số, ghi chú và ẩn giá hiện ngay trên dòng, lưu rồi mở lại còn nguyên', async t => {
+  const page = await open(t);
+  await page.locator('[data-pt-new]').click();
+  await add(page, 'm1');
+  await add(page, 'm2');
+  const cards = page.locator('.pt-card');
+  await page.locator('.pt-card [data-pt-photo]:checked').nth(1).waitFor();
+  await cards.nth(1).locator('.pt-card-head').dragTo(cards.nth(0));
+  assert.equal(await cards.nth(0).getAttribute('data-pt-member'), 'm2');
+  await cards.nth(0).locator('[data-pt-memo]').fill('Còn 95%');
+  await cards.nth(0).locator('[data-pt-price]').uncheck();
+  assert.equal(await cards.nth(0).locator('output').textContent(), '1. Ngọn Hai — Còn 95%');
+  if (process.env.LCR_SHOT) await page.screenshot({ path: process.env.LCR_SHOT });
+  await page.locator('[data-pt-draft]').click();
+  await page.locator('#pt_dlg').waitFor({ state: 'hidden' });
+  const saved = (await jobs()).sort((a, b) => b.id - a.id)[0];
+  assert.deepEqual(saved.members.map(m => [m.itemId, m.note, m.showPrice]), [['m2', 'Còn 95%', false], ['m1', undefined, undefined]]);
+  await page.locator(`[data-pt-edit="${saved.id}"]`).click();
+  assert.equal(await cards.nth(0).locator('[data-pt-memo]').inputValue(), 'Còn 95%');
+});

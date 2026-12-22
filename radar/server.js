@@ -49,6 +49,7 @@ const { DriveLink, drivePhotoFile, postFolderPhotos } = require('./src/drive');
 const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
+const tong = require('./src/tong');
 
 // Giữ các lý do đã lưu ở bản cũ. Nút Ẩn chỉ đổi cách hiển thị, không tắt bài.
 const WAIT_LATER_REASONS = ['Ẩn', 'Giá thấp', 'Chờ chụp lại', 'Chờ ghép bộ'];
@@ -666,6 +667,7 @@ const routes = {
     if (j.images.length) { fs.mkdirSync(dst, { recursive: true }); for (const f of j.images) try { fs.copyFileSync(path.join(src, f), path.join(dst, f)); } catch { } st.x.prepare('UPDATE pjob SET images = ?, collage = ? WHERE id = ?').run(JSON.stringify(j.images), JSON.stringify(j.collage), id); }
     st.setWatermark(id,j.wm);
     return { ok: true, id }; },
+  'GET /api/post/tong-note': (_, u) => tong.suggest(db, drive.root(), u.searchParams),
   'GET /api/post/drive-photos': async (_, u) => {
     const itemId = u.searchParams.get('itemId') || '';
     const jobId = u.searchParams.get('jobId');
@@ -695,7 +697,7 @@ const routes = {
     const ctx=st.priceContext(job||{kind:b.kind,itemId:b.itemId,price});
     let bundle;
     if(b.kind==='tong'&&Array.isArray(b.members)){
-      bundle={kind:'tong',members:b.members.slice(0,24).map((m,i)=>({n:i+1,itemId:String(m.itemId)}))};
+      bundle={kind:'tong',members:tong.previewMembers(b.members),collage:{lineTemplate:b.lineTemplate}};
       Object.assign(ctx,st.priceContext(bundle));
     }else if(b.extraPrices)ctx.extra=PriceSync.extraPrices(b.extraPrices);
     if(b.ignoredPrices)ctx.ignored=b.ignoredPrices;

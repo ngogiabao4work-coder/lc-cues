@@ -35,6 +35,8 @@ const { execFile } = require('child_process');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
 const watermark = require('./watermark');
+const tong = require('./tong');
+const tongCaption = require('../public/tong-caption');
 const collageRenderer = require('./collage');
 const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
@@ -1025,8 +1027,7 @@ class PostStore {
   /* ---------- v5.10.0: BÀI TỔNG – nhiều món một bài, ảnh ghép, {ds} = danh sách đánh số ---------- */
   memberInfo(m) { const r = this.x.prepare('SELECT name, status, price FROM items WHERE id = ?').get(m.itemId); return r || { name: m.itemId, status: '', price: 0 }; }
   dsLines(j, detail = false) {
-    return (j.members || []).map(m => { const it = this.memberInfo(m), price = PriceSync.validPrice(it.price);
-      return `${m.n}. ${it.name}${price ? ' · ' + (detail ? PriceSync.exactLabel(price) : PriceSync.priceMx(price)) : ''}`; }).join('\n');
+    return (j.members || []).map(m => tongCaption.line(j.collage?.lineTemplate, m, this.memberInfo(m), detail)).join('\n');
   }
   fillDs(text, j) { return String(text).replace(/\{\s*ds\s+chi\s+tiết\s*\}/giu, () => this.dsLines(j, true)).replace(/\{\s*ds\s*\}/giu, () => this.dsLines(j, false)); }
   soldMembers(j) {
@@ -1099,6 +1100,8 @@ class PostStore {
     }
     const raw = Array.isArray(b.members) ? b.members : [];
     if (!raw.length || raw.length > 24) throw Object.assign(new Error('Bài tổng cần 1–24 món'), { http: 400 });
+    const banned = this.settings().banned, issues = text => capIssues(text, banned);
+    const lineTemplate = tong.lineTemplate(b.lineTemplate ?? previous?.collage?.lineTemplate, issues);
     const seen = new Set(), members = raw.map((m, i) => {
       const itemId = String(m.itemId || '');
       if (!this.x.prepare('SELECT 1 FROM items WHERE id = ?').get(itemId)) throw Object.assign(new Error('Món không có trong kho: ' + itemId), { http: 400 });
@@ -1106,18 +1109,18 @@ class PostStore {
       seen.add(itemId);
       const photos = (Array.isArray(m.photos) ? m.photos : []).map(String).filter(Boolean).slice(0, 4);
       if (!photos.length) throw Object.assign(new Error(`Món ${i + 1} chưa chọn ảnh`), { http: 400 });
-      return { itemId, n: i + 1, photos };
+      return { itemId, n: i + 1, photos, ...tong.fields(m, i + 1, issues) };
     });
     const frames = Math.max(1, Math.min(4, Math.round(Number(b.frames)) || 1));
     const look = this.tongLook(b, previous);
-    const draft = { ...b, id: previous?.id, members, frames, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` };
+    const draft = { ...b, id: previous?.id, members, frames, collage: { lineTemplate }, kind: 'tong', itemId: '', title: String(b.title || '').trim() || `Bài tổng ${members.length} món` };
     // Giao diện gửi active rõ ràng. Không bật đăng một bài chắc chắn không lên được.
     if (b.active === true) {
       const issue = String(b.captions?.[b.acc] || '').trim() ? this.tongSetupIssue(draft) : 'Tài khoản chính chưa có caption';
       if (issue) throw Object.assign(new Error(issue + '. Sửa rồi lưu lại, hoặc lưu nháp.'), { http: 400 });
     }
     const key = previous?.id ?? JSON.stringify(draft);
-    return this.buildCollage(previous, { members, root, frames, look, key }, () => {
+    return this.buildCollage(previous, { members, root, frames, look, lineTemplate, key }, () => {
       const blocked = members.find(m => this.itemStockIssue(m.itemId));
       if (blocked) {
         throw Object.assign(new Error(`Món ${blocked.n} (${this.memberInfo(blocked).name}) không còn đăng được: ${this.itemStockIssue(blocked.itemId)}. Bỏ món này rồi lưu lại.`), { http: 409 });
@@ -1135,7 +1138,7 @@ class PostStore {
     return { style, hero: String(b.hero ?? old.hero ?? ''), own: (b.own ?? old.own) !== false,
       max: Math.max(1, Math.min(MAX_IMAGES, Math.round(Number(b.max ?? old.max)) || TONG_IMAGES)) };
   }
-  async buildCollage(previous, { members, root, frames, look, key = previous?.id, force = false }, save) {
+  async buildCollage(previous, { members, root, frames, look, lineTemplate = previous?.collage?.lineTemplate, key = previous?.id, force = false }, save) {
     const { files, order } = this.collageFiles(members, root);
     const count = Math.min(frames, files.length);
     // Ảnh riêng là ảnh đầu của từng món, theo đúng thứ tự số. Quá mức ảnh một bài thì các món cuối chỉ có trong khung.
@@ -1143,7 +1146,7 @@ class PostStore {
     const signature = () => this.collageSig(files, frames, order, look);
     const sig = signature(), prior = previous?.collage;
     const cached = !force && prior?.revision === collageRenderer.REVISION
-      && prior.sig === sig && JP.eq(previous.members, members)
+      && prior.sig === sig && JP.eq(tong.pictures(previous.members), tong.pictures(members))
       && prior.files?.length === count && prior.files.every((f, i) => previous.images[i] === f)
       && previous.images.length === count + own.length
       && previous.images.every(f => watermark.validName(f) && fs.existsSync(path.join(MEDIA_DIR, String(previous.id), f)));
@@ -1186,7 +1189,8 @@ class PostStore {
         }
         if (signature() !== sig) throw Object.assign(new Error('Ảnh nguồn vừa thay đổi. Ghép lại để lưu.'), { http: 409 });
         id = save();
-        if (!cached) {
+        if (cached) this.x.prepare('UPDATE pjob SET collage = ? WHERE id = ?').run(JSON.stringify({ ...prior, lineTemplate }), id);
+        else {
           dir = path.join(MEDIA_DIR, String(id));
           createdDir = fs.mkdirSync(dir, { recursive: true });
           for (const name of images) {
@@ -1198,7 +1202,7 @@ class PostStore {
           const keepPlace = (name, old) => { if (wm.images?.[old]) positions[name] = wm.images[old]; };
           names.forEach((name, i) => keepPlace(name, prior?.files?.[i]));
           details.forEach((name, i) => keepPlace(name, prior?.details?.[previous.members.findIndex(m => m.itemId === own[i].itemId)]));
-          const collage = { frames, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION, ...(look && { ...look, details }) };
+          const collage = { frames, lineTemplate, files:names, builtAt:Date.now(), sig, revision:collageRenderer.REVISION, ...(look && { ...look, details }) };
           this.x.prepare('UPDATE pjob SET images = ?, wm = ?, collage = ? WHERE id = ?')
             .run(JSON.stringify(images), JSON.stringify({ ...wm, images: positions }), JSON.stringify(collage), id);
         }

@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.41.0 – Bài tổng: ghi chú từng món, kéo đổi số
+
+- Gộp phần hay của bản 5.39 trên máy vào 5.40.
+- Kéo phần đầu thẻ món (hoặc bấm ▲▼) để đổi số.
+- Mỗi món có **tên trong caption**, **ghi chú** và ô **Hiện giá**. Dòng bên dưới cho thấy đúng chữ sẽ đăng. **Gợi ý** lấy thông số từ Kho, không có thì lấy từ ghi chú caption trên Drive. Đọc lại trước khi lưu.
+- **Mỗi dòng {ds}**: chọn cách viết danh sách món. Giá luôn lấy từ Kho lúc đăng, nên không gõ giá vào tên hay ghi chú.
+- Chỉ sửa chữ thì app dùng lại ảnh đã ghép, lưu nhanh hơn.
+
 ## v5.40.0 – Bài tổng làm lại, Lịch đăng dễ nhìn, sửa lỗi bỏ phiên
 
 - **Bài tổng**: màn hình tạo bài mới, nút Lưu luôn ở dưới màn hình. Thiếu nhóm đăng, caption hay ảnh thì app nói rõ thiếu gì, không còn báo "Đang chạy" mà không đăng.

@@ -69,7 +69,7 @@ window.captionMaker = (() => {
     if (bundle && !editor.members.length) return { value: 'Chọn món trong bài tổng', pending: true };
     if (!state.values.has(mode)) {
       state.values.set(mode, { value: '…', pending: true });
-      const request = bundle ? { kind: 'tong', members: editor.members.map(m => ({ itemId: m.itemId })) }
+      const request = bundle ? { kind: 'tong', members: editor.members.map(({ itemId, label, note, showPrice }) => ({ itemId, label, note, showPrice })), lineTemplate: editor.lineTemplate }
         : kg ? { kind: 'kygui', price: editor.currentPrice?.dang ?? editor.price } : { itemId: draft.source };
       api('/api/post/preview', 'POST', { ...request, caption: token }, true).then(result => {
         if (active !== state) return;

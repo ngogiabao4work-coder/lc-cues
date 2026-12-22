@@ -389,3 +389,30 @@ test('khung lưu và khung đăng luôn ghép từ ảnh gốc Drive, giữ nét
   assert.ok(await contrast(imgs[0])>30,'ảnh gửi vẫn thấy sọc');
   assert.equal(fs.existsSync(path.join(process.env.LCR_DATA_DIR,'thumbs')),false,'lưu và đăng không dùng ảnh thu nhỏ');
 });
+
+test('Tên, ghi chú, ẩn giá và mẫu dòng: vào {ds}, sửa chữ không ghép lại ảnh',async()=>{
+  const rows=()=>[{...members()[0],note:'Mới'},{...members()[2],label:'Ngọn thử',note:'{đẹp|lướt} 95%',showPrice:false}];
+  const draft={acc:'ba',captions:{ba:'{ds}'},frames:1,members:rows()};
+  const id=await st.saveTong(draft,root), j=st.job(id);
+  assert.equal(st.dsLines(j,true),'1. Ngọn JF1 · 1m5 — Mới\n2. Ngọn thử — {đẹp|lướt} 95%');
+  const lineTemplate='#{số} {tên}{\n   {ghi chú}}{\n   Giá: {giá mx}}', changed=rows();
+  changed[0].note='Còn mới';
+  await st.saveTong({...draft,id,members:changed,lineTemplate},root);
+  const k=st.job(id);
+  assert.deepEqual(k.images,j.images);
+  assert.equal(k.collage.builtAt,j.collage.builtAt);
+  assert.equal(st.dsLines(k,true),'#1 Ngọn JF1\n   Còn mới\n   Giá: 1m5\n#2 Ngọn thử\n   {đẹp|lướt} 95%');
+  await st.saveTong({...draft,id,members:changed,frames:2},root);
+  assert.equal(st.job(id).collage.lineTemplate,lineTemplate,'lưu không kèm mẫu dòng thì giữ mẫu cũ');
+});
+
+test('Chữ cấm, link, xuống dòng, giá gõ tay trong tên và ghi chú bị chặn',async()=>{
+  for (const f of [{note:'VIDEO'},{label:'xem hình'},{note:'1m8'},{label:'2mx'},{note:'{nhẹ|đẹp'},{label:'a'.repeat(81)},{note:'x\ny'},{label:'www.test.com'}])
+    await assert.rejects(st.saveTong({members:[{...members()[0],...f}]},root),{http:400});
+  await assert.rejects(st.saveTong({members:members(),lineTemplate:'{số}. {tên} {khác}'},root),{http:400});
+});
+
+test('Gợi ý chỉ lấy thông số công khai',async()=>{
+  x.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify({condition:95,conditionNote:'Ít dùng',joint:'Radial',tipMm:12.4,internal:'PRIVATE'}),'it1');
+  assert.equal((await require('../src/tong').suggest(db,root,new URLSearchParams({itemId:'it1',acc:'ba'}))).note,'95% · Ít dùng · Radial · 12.4 mm');
+});

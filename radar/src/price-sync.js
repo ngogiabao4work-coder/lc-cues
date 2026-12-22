@@ -7,30 +7,15 @@
      {giá mx} → giá ẩn số lẻ kiểu chợ gậy: {1mx nhỏ|1mx bé|…}, {1mx|1mx trung|…}, {9xxk|chưa tới 1m|…}
    Không bao giờ đọc hay trả giá thu (cost). */
 
-const { priceLong } = require('./match');
-const { priceSpin } = require('./caption-draft');
+const {priceLong,priceSpin,validPrice,priceMx,exactLabel} = require('../public/price-labels');
 
 const SLOT_RE = /\{\s*gi[aá](?:\s+([^{}|]+?))?\s*\}/giu;
 const SLOT_TEST = new RegExp(SLOT_RE.source,'iu');
 const STALE_DAYS = 30;
 
 const nfc = text => String(text || '').normalize('NFC');
-const validPrice = value => {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
-};
-
 function hasPriceSlot(text) {
   return SLOT_TEST.test(nfc(text));
-}
-
-/* giá ẩn số lẻ = priceSpin của bản nháp, thêm "chưa tới 1m" cho món 900k–999k */
-function priceMx(value) {
-  const price = validPrice(value);
-  if(price>=1e6 && price%1e6>0 && price%1e6<1e5)return '{'+Math.floor(price/1e6)+'mx|'+Math.floor(price/1e6)+'.x triệu}';
-  const group = priceSpin(price);
-  if (price >= 9e5 && price < 1e6) return group.replace(/\}$/, '|chưa tới 1m}');
-  return group || priceLong(price);
 }
 
 /* Điền giá vào mọi ô {giá} / {giá mx}. missing = có ô giá mà món chưa có giá bán. */
@@ -57,12 +42,6 @@ function fillPrices(text,{main,extra=[],up}={}) {
     return mx ? priceMx(amount) : exactLabel(amount);
   });
   return {text:filled,missing,used:true};
-}
-function exactLabel(value) {
-  const price=validPrice(value);
-  if(!price)return '';
-  if(price%1000)return price.toLocaleString('vi-VN')+'đ';
-  return require('../public/sale-input').formatPrice(price);
 }
 function fillPrice(text, value) { return fillPrices(text,{main:value}); }
 

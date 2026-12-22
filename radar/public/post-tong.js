@@ -48,7 +48,7 @@
   /* ---------- trạng thái bài đang soạn ---------- */
   const itemOf = id => PO.items.find(i => i.id === id);
   const nameOf = id => itemOf(id)?.name || S.blocked.find(m => m.itemId === id)?.name || id;
-  const payload = () => S.members.map(m => ({ itemId: m.itemId, photos: m.photos }));
+  const payload = () => S.members.map(({ itemId, photos, label, note, showPrice }) => ({ itemId, photos, label, note, showPrice }));
   const nPhotos = () => S.members.reduce((n, m) => n + m.photos.length, 0);
   const look = () => ({ frames: S.frames, style: S.style, hero: S.hero, own: S.own, max: S.max });
   const nFrames = () => Math.min(S.frames, nPhotos() || 1);
@@ -214,8 +214,54 @@
     const price = itemOf(m.itemId)?.price;
     el.innerHTML = `<div class="pt-card-head"><span class="pt-no"></span><div class="pt-name"><b>${esc(nameOf(m.itemId))}</b><small class="mut">${price ? esc(price.toLocaleString('vi-VN') + ' đ') : 'Chưa có giá'} · <span class="pt-chosen"></span></small></div>
       <button type="button" class="btn btn-sm" data-pt-mv data-d="-1" aria-label="Lên">▲</button><button type="button" class="btn btn-sm" data-pt-mv data-d="1" aria-label="Xuống">▼</button><button type="button" class="btn btn-sm" data-pt-rm>Bỏ</button></div>
-      <div class="pt-note" role="status"></div><div class="pt-photos"></div>`;
+      <div class="pt-note" role="status"></div><div class="pt-photos"></div>
+      <div class="pt-words"><input data-pt-label maxlength="80" aria-label="Tên trong caption" placeholder="${esc(nameOf(m.itemId))}" value="${esc(m.label || '')}">
+        <input data-pt-memo maxlength="300" aria-label="Ghi chú" placeholder="Ghi chú: tình trạng, thông số" value="${esc(m.note || '')}"><button type="button" class="btn btn-sm" data-pt-suggest>Gợi ý</button>
+        <label><input type="checkbox" data-pt-price ${m.showPrice === false ? '' : 'checked'}> Hiện giá</label></div><output class="mut"></output>`;
+    dragCard(m, el);
     fillCard(m);
+  }
+  /* Kéo phần đầu thẻ để đổi số. Nút ▲▼ vẫn dùng được bằng bàn phím và trên điện thoại. */
+  function dragCard(m, el) {
+    const head = el.querySelector('.pt-card-head');
+    head.draggable = true;
+    head.title = 'Kéo để đổi thứ tự';
+    head.ondragstart = e => { S.drag = m; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', nameOf(m.itemId)); };
+    head.ondragend = () => { if (S) S.drag = null; el.parentElement?.querySelector('.pt-over')?.classList.remove('pt-over'); };
+    el.ondragover = e => { if (S.drag && S.drag !== m) { e.preventDefault(); el.classList.add('pt-over'); } };
+    el.ondragleave = e => { if (!el.contains(e.relatedTarget)) el.classList.remove('pt-over'); };
+    el.ondrop = e => {
+      el.classList.remove('pt-over');
+      if (!S.drag || S.drag === m) return;
+      e.preventDefault();
+      const to = S.members.indexOf(m);
+      S.members.splice(S.members.indexOf(S.drag), 1);
+      S.members.splice(to, 0, S.drag);
+      membersChanged();
+    };
+  }
+  /* Dòng của món này trong {ds}, đúng như lúc đăng. Giá mập mờ lấy một cách viết làm mẫu. */
+  function drawLine(m, i = S.members.indexOf(m)) {
+    m.node.querySelector('output').textContent = tongCaption.line(S.lineTemplate, { ...m, n: i + 1 }, itemOf(m.itemId) || { name: nameOf(m.itemId) }).replace(/\{([^{}|]+)\|[^{}]*\}/gu, '$1');
+  }
+  function wordsChanged(m) {
+    if (m) drawLine(m); else S.members.forEach(drawLine);
+    for (const id of Object.keys(S.checkCap)) S.checkCap[id](true);
+    touched();
+  }
+  async function suggest(m, button) {
+    const current = S, input = m.node.querySelector('[data-pt-memo]'), before = input.value;
+    button.disabled = true;
+    try {
+      const { note } = await api('/api/post/tong-note?' + new URLSearchParams({ itemId: m.itemId, acc: S.acc }), 'GET', null, true);
+      if (current !== S || input.value !== before) return;
+      if (!note) return noteCard(m, 'Kho và Drive chưa có thông số của món này.');
+      if (before && !confirm('Thay ghi chú đang viết bằng gợi ý này?\n' + note)) return;
+      input.value = m.note = note;
+      wordsChanged(m);
+      input.focus();
+    } catch (e) { if (current === S) noteCard(m, e.message); }
+    finally { button.disabled = false; }
   }
   function fillCard(m) {
     const info = S.folders[m.itemId], box = m.node.querySelector('.pt-photos');
@@ -244,6 +290,7 @@
       if (!m.node) makeCard(m);
       if (box.children[i] !== m.node) box.insertBefore(m.node, box.children[i] || null);
       m.node.querySelector('.pt-no').textContent = i + 1;
+      drawLine(m, i);
       const [up, down] = m.node.querySelectorAll('[data-pt-mv]');
       up.disabled = !i;
       down.disabled = i === S.members.length - 1;
@@ -328,7 +375,7 @@
     const run = async () => {
       const n = ++seq;
       if (!ta.value.trim()) { S.issues[acc] = []; paint([]); return; }
-      const r = await api('/api/post/preview', 'POST', { kind: 'tong', members: payload(), caption: ta.value, ignoredPrices: S.ignored }, true).catch(() => null);
+      const r = await api('/api/post/preview', 'POST', { kind: 'tong', members: payload(), lineTemplate: S.lineTemplate, caption: ta.value, ignoredPrices: S.ignored }, true).catch(() => null);
       if (!r || current !== S || n !== seq) return;
       S.issues[acc] = r.issues;
       paint(r.conversion.unsure);
@@ -362,7 +409,8 @@
     const accs = PO.settings.accs, acc = job?.acc || accs[0].id;
     S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc, frames: job?.collage?.frames || 1, autoFrames: !job,
       style: job?.collage?.style || 'luoi', hero: job?.collage?.hero || '', own: job?.collage?.own !== false, max: job?.collage?.max || 12, active: !!job?.active,
-      members: (job?.members || []).map(m => ({ itemId: m.itemId, photos: m.photos.slice() })),
+      members: (job?.members || []).map(({ itemId, photos, label, note, showPrice }) => ({ itemId, photos: photos.slice(), label, note, showPrice })),
+      lineTemplate: job?.collage?.lineTemplate || tongCaption.standard,
       caps: job ? { ...job.captions } : { [acc]: defaultCaption() }, ignored: [...(job?.ignoredPrices || [])],
       lists: job ? job.lists.filter(id => PO.lists.some(l => l.id === id)) : PO.lists.length === 1 ? [PO.lists[0].id] : [],
       folders: {}, bad: new Set(), loads: new Set(), issues: {}, checkCap: {}, find: '', groups: null, group: '', blocked: job?.blockedMembers || [], tried: !!job?.setupIssue };
@@ -396,7 +444,8 @@
               <button type="button" class="btn btn-sm" data-pt-prev disabled>Xem đúng cỡ đăng</button></div>
             <div class="mut" id="pt_left"></div><div id="pt_sizes" role="status"></div></div>
           <div class="pt-part"><h3><span>4</span>Caption</h3><label class="f pt-acc"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
-            <div id="pt_cap_main"></div><div class="mut">{ds} là danh sách “1. tên · giá mx”. {ds chi tiết} ghi giá đầy đủ.</div>
+            <div id="pt_cap_main"></div><label class="f pt-acc"><span>Mỗi dòng {ds}</span><select id="pt_line">${[...tongCaption.presets, ...(tongCaption.presets.some(p => p[1] === S.lineTemplate) ? [] : [['Mẫu riêng của bài', S.lineTemplate]])].map(([name, value]) => `<option value="${esc(value)}" ${value === S.lineTemplate ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
+            <div class="mut">{ds chi tiết} ghi giá đầy đủ. Giá lấy từ Kho lúc đăng.</div>
             <details id="pt_others"><summary></summary><div id="pt_cap_rest">${accs.map(capHtml).join('')}</div></details></div>
           <div class="pt-part"><h3><span>5</span>Nhóm đăng</h3><div id="pt_lists" tabindex="-1">${PO.lists.map(l => `<label><input type="checkbox" data-pt-list="${l.id}" ${S.lists.includes(l.id) ? 'checked' : ''}><span>${esc(l.name)} <small class="mut">${l.n} nhóm</small></span></label>`).join('') || '<span class="mut">Chưa có danh sách nhóm. Tạo ở Nâng cao → Nhóm đăng bài.</span>'}</div>
             <div class="mut">Giờ đăng do app tự xếp.</div></div>
@@ -410,7 +459,7 @@
     drawPick();
     order();
     drawLook();
-    S.frame = fbFrame.init($('#pt_fb'), () => S && { jobId: S.id || undefined, kind: 'tong', members: payload(), ...look(), captions: S.caps, acc: S.acc, lists: S.lists, groupMode: 'list', ignoredPrices: S.ignored }, {},
+    S.frame = fbFrame.init($('#pt_fb'), () => S && { jobId: S.id || undefined, kind: 'tong', members: payload(), ...look(), lineTemplate: S.lineTemplate, captions: S.caps, acc: S.acc, lists: S.lists, groupMode: 'list', ignoredPrices: S.ignored }, {},
       async () => (await api('/api/post/collage/preview', 'POST', { jobId: S.id || undefined, members: payload(), ...look() }, true)).frames);
     dlg.showModal();
     $('#pt_find').focus();
@@ -444,7 +493,7 @@
     msg.classList.remove('warnline');
     msg.textContent = `Đang tạo ${setText(nFrames(), nOwn())} và lưu…`;
     try {
-      const result = await api('/api/post/job', 'POST', { ignoredPrices: S.ignored, id: S.id || undefined, updatedAt: S.updatedAt, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members: payload(), ...look(), timeMode: 'auto', groupMode: 'list', active }, true);
+      const result = await api('/api/post/job', 'POST', { ignoredPrices: S.ignored, id: S.id || undefined, updatedAt: S.updatedAt, kind: 'tong', title: S.title, acc: S.acc, captions: S.caps, lists: S.lists, members: payload(), ...look(), lineTemplate: S.lineTemplate, timeMode: 'auto', groupMode: 'list', active }, true);
       captionMaker.saved(current, result.id, 'tong');
       if (current === S) { S.dirty = false; $('#pt_dlg').close(); }
       flash((active ? 'Đã lưu bài tổng' : 'Đã lưu nháp') + (result.report?.changed ? ' · Đã đổi ' + result.report.changed + ' chỗ giá' : '')
@@ -478,6 +527,7 @@
     else if (d.ptDrop !== undefined) remove(S.members.filter(x => trouble(x)?.drop));
     else if (d.ptRm !== undefined) remove([m]);
     else if (d.ptReload !== undefined) loadPhotos(m);
+    else if (d.ptSuggest !== undefined) await suggest(m, t);
     else if (d.ptMv !== undefined) {
       const i = S.members.indexOf(m), k = i + +d.d;
       [S.members[i], S.members[k]] = [S.members[k], S.members[i]];
@@ -513,6 +563,14 @@
     if (t.id === 'pt_find') { S.find = t.value; drawPick(); return; }
     if (t.id === 'pt_group') { S.group = t.value; $('#pt_groups').innerHTML = groupControl(); drawPick(); $('#pt_group').focus(); return; }
     if (t.id === 'pt_title') { S.title = t.value; S.dirty = true; return; }
+    if (t.id === 'pt_line') { S.lineTemplate = t.value; return wordsChanged(); }
+    if (d.ptLabel !== undefined || d.ptMemo !== undefined || d.ptPrice !== undefined) {
+      const m = S.members.find(x => x.node === t.closest('.pt-card'));
+      if (d.ptLabel !== undefined) m.label = t.value.trim();
+      else if (d.ptMemo !== undefined) m.note = t.value.trim();
+      else m.showPrice = t.checked;
+      return wordsChanged(m);
+    }
     if (d.ptPhoto !== undefined) {
       const m = S.members.find(x => x.node === t.closest('.pt-card'));
       if (t.checked && m.photos.length >= MAX_PHOTOS) { t.checked = false; noteCard(m, `Mỗi món tối đa ${MAX_PHOTOS} ảnh. Bỏ tick một ảnh khác trước.`); return; }
