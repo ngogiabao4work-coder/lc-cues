@@ -42,6 +42,7 @@ const collageRenderer = require('./collage');
 const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const listText = require('./list-text');
+const commentReplies = require('./comment-replies');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -182,6 +183,7 @@ const PRESENCE_TXT = ['Tắt', 'Ít', 'Vừa', 'Nhiều'];
 const REPLY_DEFAULT = ['ib em nha', 'Ib em nhé', 'em ib rồi nha', 'check ib nha', 'em inbox rồi ạ', 'ib e nha', 'Em nhắn rồi nha', 'ib mình nha', 'em ib ạ'];
 /* bình luận hỏi mua = khách (C.classifyComment kind MUA) – thêm vài mẫu ngắn hay gặp dưới bài bán */
 const BUYER_SHORT = /^(ib|inb|inbox|pm|check ib|giá|gia|giá\s*\?|bao nhiêu|bnhiu|bn|còn\s*(không|ko|k|hông|hok)?\s*\??|còn ko|xin giá|cho xin giá|lấy|chốt|mua|ship|góp)\b/i;
+const isBuyer = (text, kind) => kind === 'MUA' || (BUYER_SHORT.test(String(text).trim()) && !['NGUON', 'THO'].includes(kind));
 const SOLD_IN_STOCK = 'Kho ghi món đã bán';
 const SOLD_ON_DRIVE = 'Ảnh món nằm trong thư mục Đã Bán';
 
@@ -321,7 +323,7 @@ class PostStore {
       const up = x.prepare('UPDATE pcmt SET kind = ?, buyer = ?, replyAt = CASE WHEN ? = 0 AND replied = 0 THEN 0 ELSE replyAt END WHERE id = ?');
       let n = 0;
       for (const c of x.prepare('SELECT id, text, kind, buyer FROM pcmt').all()) { const t = String(c.text || '').trim(), k = C.classifyComment(t, { postIntent: 'BAN' });
-        const b = k.kind === 'MUA' || (BUYER_SHORT.test(t) && !['NGUON', 'THO'].includes(k.kind)) ? 1 : 0;
+        const b = isBuyer(t, k.kind) ? 1 : 0;
         if (k.kind !== c.kind || b !== c.buyer) { up.run(k.kind, b, b, c.id); n++; } }
       if (x.prepare("SELECT 1 FROM pragma_table_info('pcmt') WHERE name = 'verified'").get()) {
         x.exec(`UPDATE ppost SET buyers = (SELECT COALESCE(SUM(buyer), 0) FROM pcmt
@@ -381,6 +383,8 @@ class PostStore {
         throw e;
       }
     }
+    if (!x.prepare("SELECT 1 FROM pragma_table_info('pcmt') WHERE name = 'askedAt'").get())
+      x.exec('ALTER TABLE pcmt ADD COLUMN askedAt INTEGER NOT NULL DEFAULT 0');
     JP.install(x);
     x.exec("CREATE UNIQUE INDEX IF NOT EXISTS pact_confirmed_comment ON pact(postId,facebookCommentId) WHERE facebookCommentId != ''");
     for (const j of x.prepare(`SELECT id, acc, caption, captions FROM pjob`).all()) {   // caption cũ (1 bản) → bản của acc chính
@@ -903,7 +907,17 @@ class PostStore {
         AND (replied=0 OR (? AND replied=-1))`).run(Number(confirm), id, Number(confirm));
     if (!result.changes) throw Object.assign(new Error('Bình luận đã thay đổi. Kiểm tra lại trước khi trả lời.'), { http:409 });
   }
-  observePublicationComments(p, list, s) {
+  /* Câu khách còn chờ mà chưa thấy em trả lời trên trang, để mở phần phản hồi thu gọn dưới đó. */
+  waitingComments(p, result, s) {
+    const own = commentReplies.ownReplies(result, s), names = new Set([...s.ownAuthors, ...s.accs.map(a => a.name)].map(C.strip));
+    const find = this.x.prepare('SELECT buyer, replied, dismissedAt FROM pcmt WHERE postId = ? AND facebookId = ?');
+    return result.comments.filter(c => {
+      if (c.reply || !c.id || names.has(C.strip(c.author)) || commentReplies.answerTo(c, own)) return false;
+      const row = find.get(p.id, c.id);
+      return row ? row.buyer && row.replied !== 1 && !row.dismissedAt : isBuyer(c.text, C.classifyComment(c.text, { postIntent: 'BAN' }).kind);
+    });
+  }
+  observePublicationComments(p, list, s, ownComments = []) {
     const x = this.x, visible = new Map(), ownTexts = new Set([p.firstText, ...x.prepare('SELECT text FROM pact WHERE postId = ?').all(p.id).map(r => r.text)].filter(Boolean).map(commentKey));
     const ownNames = new Set([...s.ownAuthors, ...s.accs.map(a => a.name)].map(C.strip).filter(Boolean));
     const find = x.prepare(`SELECT * FROM pcmt WHERE postId = ? AND ((? != '' AND facebookId = ?) OR (author = ? AND text = ?))
@@ -919,26 +933,29 @@ class PostStore {
         continue;
       }
       const k = C.classifyComment(c.text, { postIntent: 'BAN' });
-      const buyer = k.kind === 'MUA' || (BUYER_SHORT.test(c.text.trim()) && !['NGUON', 'THO'].includes(k.kind)) ? 1 : 0;
+      const buyer = isBuyer(c.text, k.kind) ? 1 : 0, askedAt = commentReplies.askedAt(c.time, Date.now());
       let id = existing?.id;
       if (existing) {
         x.prepare(`UPDATE OR IGNORE pcmt SET verified = 1, facebookId = CASE WHEN facebookId = '' THEN ? ELSE facebookId END,
           author = ?, authorId = ?, text = ?, kind = ?, buyer = ?,
-          replyAt = CASE WHEN ? = 0 THEN 0 ELSE replyAt END WHERE id = ?`)
-          .run(c.id, c.author, c.authorId, c.text, k.kind, buyer, buyer, id);
+          replyAt = CASE WHEN ? = 0 THEN 0 ELSE replyAt END, askedAt = CASE WHEN askedAt = 0 THEN ? ELSE askedAt END WHERE id = ?`)
+          .run(c.id, c.author, c.authorId, c.text, k.kind, buyer, buyer, askedAt, id);
       } else {
         const now = Date.now();
         const alreadyQueued = x.prepare(`SELECT 1 FROM pcmt WHERE postId = ? AND ((? != '' AND authorId = ?) OR author = ?)
           AND (replied != 0 OR (replyAt > 0 AND verified = 1 AND handled = 0 AND dismissedAt = 0))`).get(p.id, c.authorId, c.authorId, c.author);
         const replyAt = buyer && s.replyOn && !c.reply && !alreadyQueued ? now + rnd(2, 15) * 60e3 : 0;
-        id = Number(x.prepare(`INSERT INTO pcmt (postId, author, authorId, text, kind, buyer, seenAt, replyAt, verified, facebookId)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`).run(p.id, c.author, c.authorId, c.text, k.kind, buyer, now, replyAt, c.id).lastInsertRowid);
+        id = Number(x.prepare(`INSERT INTO pcmt (postId, author, authorId, text, kind, buyer, seenAt, replyAt, verified, facebookId, askedAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`).run(p.id, c.author, c.authorId, c.text, k.kind, buyer, now, replyAt, c.id, askedAt).lastInsertRowid);
         if (buyer) newBuyers.push(c);
       }
       if (!c.reply) visible.set(id, c);
     }
+    // Em đã trả lời tay trên Facebook: ghi nhận, hủy lịch tự trả lời và không báo khách mới nữa.
+    commentReplies.markAnswered(x, p.id, { comments: list, ownComments }, s);
     this.updateCommentCounts(p.id);
-    return { newBuyers, visible, otherCount };
+    const answered = x.prepare("SELECT 1 FROM pcmt WHERE postId = ? AND facebookId = ? AND facebookId != '' AND replied = 1");
+    return { newBuyers: newBuyers.filter(c => !answered.get(p.id, c.id || '')), visible, otherCount };
   }
   doneToday(acc) { return this.countToday(acc, 'post'); }
   sentOn(date = new Date()) {
@@ -2623,7 +2640,8 @@ class AccountRunner {
         continue;
       }
       // đọc bình luận
-      const { comments, confirmed, unread, diagnostics, messages } = await readComments(page, { expand: 2, wait: 5000, publication: p.link });
+      const { comments, confirmed, unread, diagnostics, messages, ownComments } = await readComments(page, { expand: 2, wait: 5000, publication: p.link,
+        waiting: result => st.waitingComments(p, result, s) });
       if (publicationLink(page.url(), p.gid) !== publicationLink(p.link, p.gid)) continue;
       const age = Date.now() - p.postedAt, next = age < 6 * H ? rnd(25, 50) * 60e3 : age < DAY ? rnd(1, 2.5) * H : rnd(3, 6) * H;
       x.prepare('UPDATE ppost SET lastCheckAt = ?, nextCheckAt = ? WHERE id = ?').run(Date.now(), Date.now() + next, p.id);
@@ -2638,7 +2656,7 @@ class AccountRunner {
       }
       const pp = x.prepare('SELECT * FROM ppost WHERE id = ?').get(p.id);
       st.noteShown(pp, messages);
-      const { newBuyers, visible, otherCount } = st.observePublicationComments(pp, comments, s);
+      const { newBuyers, visible, otherCount } = st.observePublicationComments(pp, comments, s, ownComments);
       const j = st.job(p.jobId);
       const who = newBuyers.at(-1);
       if (who) {

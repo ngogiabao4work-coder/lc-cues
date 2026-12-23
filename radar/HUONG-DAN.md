@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.45.2 – Khách hỏi: tự nhận ra câu em đã trả lời
+
+- Em trả lời khách ngay trên Facebook thì lần xem bài kế tiếp app tự chuyển sang **Đã trả lời** và hủy lịch tự trả lời câu đó. Phản hồi đang thu gọn thì app bấm mở, tối đa 3 câu mỗi lần xem bài.
+- Nút **Đã trả lời rồi** ngay trên dòng: chỉ đánh dấu trong app, không gửi gì cho khách. Dùng cho bài đăng quá 4 ngày, vì app không mở lại các bài đó.
+- Câu app thấy trễ thì ghi rõ khách hỏi khoảng ngày nào. Câu khách hỏi gần nhất nằm trên cùng.
+
 ## v5.45.1 – Sửa số thứ tự bài tổng bị nhảy
 
 - **Lỗi:** thỉnh thoảng khung soạn của Facebook đổi "4. Bao…" thành danh sách, bài lên thành "1. … 2. 5. …". App đã đổi cách gõ để không bị nữa. Nếu Facebook vẫn đổi thì app dừng, **không đăng bài sai**.

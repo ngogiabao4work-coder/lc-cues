@@ -1,0 +1,62 @@
+'use strict';
+/* Nhận ra câu em đã tự trả lời khách trên Facebook, kể cả khi phản hồi đang bị thu gọn. */
+const {cardTime} = require('./publication-review');
+const label = text => String(text || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+
+/* Mở phản hồi thu gọn ngay dưới các bình luận đã chọn, trên trang đang mở. Trả về số nút đã bấm. */
+async function openReplies(page, targets) {
+  let clicked = 0;
+  for (const target of targets.slice(0, 3)) {
+    const found = await page.evaluate(slot => {
+      document.querySelectorAll('[data-lcr-replies]').forEach(e => e.removeAttribute('data-lcr-replies'));
+      const article = document.querySelector(`[data-lcr-comment="${slot}"]`);
+      if (!article) return false;
+      const root = article.closest('[data-lcr-post]') || document.body;
+      const isTop = a => /^(bình luận|comment)/i.test((a.getAttribute('aria-label') || '').trim());
+      const button = /^(xem (tất cả )?(\d+ )?(phản hồi|câu trả lời)|.{1,80} đã (trả lời|phản hồi)\b|view (all )?(\d+ )?repl(y|ies)|.{1,80} replied\b)/i;
+      // Đi lên tới khung chỉ chứa đúng bình luận này, để không bấm nhầm phản hồi của người khác.
+      for (let box = article; box && box !== root && box !== document.body; box = box.parentElement) {
+        if ([...box.querySelectorAll('[role="article"]')].some(a => a !== article && isTop(a))) return false;
+        const hit = [...box.querySelectorAll('[role="button"]')].find(b => !b.closest('a[href]') && b.getClientRects().length &&
+          button.test((b.innerText || '').normalize('NFC').replace(/\s+/g, ' ').trim()));
+        if (hit) { hit.setAttribute('data-lcr-replies', ''); return true; }
+      }
+      return false;
+    }, target).catch(() => false);
+    if (!found) continue;
+    if (!await page.locator('[data-lcr-replies]').first().click({timeout:2000}).then(() => true, () => false)) continue;
+    clicked++;
+    await page.waitForTimeout(900 + Math.floor(Math.random() * 700));
+  }
+  return clicked;
+}
+
+/* Câu của em nằm dưới đúng bình luận của khách. Khách hỏi trong nhánh phản hồi thì câu của em phải nằm sau câu đó. */
+function answerTo(comment, own) {
+  const parent = comment.reply ? comment.parentId : comment.id;
+  return !parent ? null : own.find(c => c.parentId === parent && (!comment.reply || c.order > comment.order)) || null;
+}
+
+/* Chủ bài, hoặc bình luận mang đúng tên một tài khoản của em. Trong hộp thoại Facebook có lúc không đọc được chủ bài. */
+function ownReplies({comments = [], ownComments = []}, settings) {
+  const names = new Set([...(settings.accs || []).map(a => a.name), ...(settings.ownAuthors || [])].map(label).filter(Boolean));
+  return [...ownComments, ...comments.filter(c => names.has(label(c.author)))].filter(c => c.reply && c.parentId);
+}
+
+function markAnswered(x, postId, result, settings) {
+  const own = ownReplies(result, settings), update = x.prepare(`UPDATE pcmt SET replied = 1, handled = 1, replyAt = 0,
+    replyText = CASE WHEN replyText = '' THEN ? ELSE replyText END
+    WHERE postId = ? AND facebookId = ? AND buyer = 1 AND verified = 1 AND replied != 1 AND dismissedAt = 0`);
+  let changed = 0;
+  for (const comment of own.length ? result.comments : []) {
+    const answer = comment.id && !own.includes(comment) && answerTo(comment, own);
+    if (!answer) continue;
+    const text = answer.text.startsWith(comment.author + ' ') ? answer.text.slice(comment.author.length + 1) : answer.text;
+    changed += Number(update.run(text, postId, comment.id).changes);
+  }
+  return changed;
+}
+
+/* Facebook chỉ ghi "4 ngày", nên đây là giờ ước lượng. Không đọc được thì trả 0. */
+const askedAt = (time, now) => cardTime('', time, now)?.until || 0;
+module.exports = {openReplies, answerTo, ownReplies, markAnswered, askedAt};

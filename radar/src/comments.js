@@ -196,7 +196,7 @@ function inPageComments(publication = null) {
     if (seen.has(key)) continue; seen.add(key);
     const reply = publication ? !!(permalink?.replyId || (parent && isComment(parent)) || /^(phản hồi|reply|trả lời)/i.test(lab)) : !!parent;
     const target = publication ? String(slot) : '';
-    const comment = { author: name.slice(0, 80), authorId, text: text.slice(0, 1200), time: tl, lab: lab.slice(0, 160), reply };
+    const comment = { author: name.slice(0, 80), authorId, text: text.slice(0, 1200), time: tl, lab: lab.slice(0, 160), reply, ...(publication && { order: slot }) };
     if (publication && authorId && authorId === ownerId) {
       ownComments.push({ ...comment, id, parentId: permalink?.replyId ? permalink.commentId || '' : '' });
       continue;
@@ -208,7 +208,8 @@ function inPageComments(publication = null) {
     messages: [...(root?.querySelectorAll('[data-ad-preview="message"],[data-ad-comet-preview="message"],[data-ad-rendering-role="story_message"]') || [])].map(m => m.innerText || ''), unread, diagnostics } : out;
 }
 
-async function readComments(page, { expand = 3, wait = 6000, publication = null } = {}) {
+const { openReplies } = require('./comment-replies');
+async function readComments(page, { expand = 3, wait = 6000, publication = null, waiting = null } = {}) {
   try {
     await page.waitForSelector('[role="article"]', { timeout: wait }).catch(() => { });
     let result = publication ? await page.evaluate(inPageComments, publication) : null;
@@ -220,6 +221,10 @@ async function readComments(page, { expand = 3, wait = 6000, publication = null 
       await more.click({ timeout: 2000 }).catch(() => { });
       await page.waitForTimeout(900 + Math.floor(Math.random() * 700));
       if (publication) result = await page.evaluate(inPageComments, publication);
+    }
+    if (publication && waiting && result.confirmed) {
+      const targets = waiting(result).map(c => c.target);
+      if (targets.length && await openReplies(page, targets)) result = await page.evaluate(inPageComments, publication);
     }
     return publication ? result : await page.evaluate(inPageComments);
   } catch { return publication ? { comments: [], confirmed: false, unread: true } : []; }

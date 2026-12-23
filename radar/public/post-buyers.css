@@ -37,6 +37,7 @@
 .buyer-status.answered { color: var(--mua); }
 .buyer-status.uncertain { color: var(--ban); }
 .buyer-actions { gap: var(--s1); }
+.buyer-line:has(.buyer-edit) .buyer-actions [data-replied] { display: none; }
 .buyer-actions a, .buyer-actions .buyer-remove {
   width: 32px;
   height: 32px;

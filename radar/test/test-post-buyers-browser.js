@@ -91,11 +91,14 @@ test('Khách hỏi chuyển dòng, xóa, hoàn tác, giữ nháp, xác nhận v�
   await add(4);
   assert.equal(await selected.getAttribute('data-buyer'),'2');
   assert.match(await input.inputValue(),/nhér$/);
-  await page.locator('[data-replied]').click();
+  await page.locator('.buyer-edit [data-replied]').click();
   await input.waitFor({state:'hidden'});
   assert.match(await page.locator('[data-buyer="2"]').innerText(),/Đã trả lời/);
   await add(5);
   assert.equal(await selected.getAttribute('data-buyer'),'5');
+  await page.locator('[data-buyer="5"] .buyer-actions [data-replied]').click();
+  await page.locator('[data-buyer="5"] .answered').waitFor();
+  assert.equal(opens.length,1,'chỉ đánh dấu, không mở Facebook');
   await page.locator('#po_activity summary').click();
   await page.locator('#po_my p').waitFor();
   await page.setViewportSize({width:390,height:800});
@@ -154,4 +157,50 @@ test('Phản hồi theo mã đúng khách, có thẻ tên sẵn và ô nằm c�
   await send();
   assert.equal((await page.evaluate(()=>window.submitted)).length,1);
   assert.equal(store.countToday('ba','reply'),1);
+});
+
+test('Em đã trả lời trên Facebook: mở đúng phản hồi thu gọn, ghi Đã trả lời, không đụng khách khác',async t=>{
+  const {readComments}=require('../src/comments');
+  const db=new DB(':memory:'), store=new PostStore(db), x=db.db;
+  t.after(()=>x.close());
+  db.saveSettings({postAuto:true,postReplyOn:true,postAccounts:[{id:'ba',name:'Bá Mẫu'}]});
+  const url='https://www.facebook.com/groups/demo/posts/123', s=store.settings();
+  const id=Number(x.prepare("INSERT INTO ppost(jobId,acc,gid,status,link,text,postedAt) VALUES(1,'ba','demo','ok',?,'Bán cây mẫu',?)").run(url,Date.now()-4*864e5).lastInsertRowid);
+  const p=x.prepare('SELECT * FROM ppost WHERE id=?').get(id);
+  const page=await browser.newPage(); t.after(()=>page.close());
+  page.waitForTimeout=async()=>{};
+  // Hộp thoại không cho biết chủ bài, giống Facebook thật
+  const cmt=(cid,name,uid,text,age,reply='')=>`<div role="article" aria-label="${reply?'Phản hồi':'Bình luận'} dưới tên ${name} vào ${age} trước"><a href="/groups/demo/user/${uid}/">${name}</a>
+    <span lang="vi">${text}</span><a href="/groups/demo/posts/123/?comment_id=${cid}${reply?'&reply_comment_id='+reply:''}">${age}</a></div>`;
+  const block=(first,replies)=>`<div>${first}<div role="button" onclick="clicks.push(this.innerText);this.nextElementSibling.hidden=false;this.remove()">Xem 1 phản hồi</div><div hidden>${replies}</div></div>`;
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:`<!doctype html><meta charset="utf-8"><script>clicks=[]</script><div role="dialog" aria-label="Bài viết của Bá Mẫu"><h2>Bài viết của Bá Mẫu</h2>
+    <a href="/photo/?fbid=23&set=pcb.123">Ảnh</a>
+    ${block(cmt(501,'Khách Một',11,'Còn k ạ','4 ngày'),cmt(501,'Bá Mẫu',1,'Khách Một dạ còn','4 ngày',601))}
+    ${block(cmt(502,'Khách Hai',12,'xin giá','3 ngày'),cmt(502,'Người Lạ',13,'mình cũng hỏi','3 ngày',602))}
+    <div>${cmt(503,'Khách Ba',14,'xin giá','2 phút')}</div>
+    ${block(cmt(504,'Người Khen',15,'đẹp quá','1 giờ'),cmt(504,'Người Lạ',13,'chuẩn','1 giờ',604))}
+    <div role="textbox" contenteditable="true" aria-label="Viết bình luận công khai…"></div></div>`}));
+  await page.goto(url);
+  const result=await readComments(page,{expand:0,wait:1000,publication:url,waiting:r=>store.waitingComments(p,r,s)});
+  assert.equal(result.confirmed,true);
+  assert.equal(await page.evaluate(()=>clicks.length),2,'chỉ mở dưới câu hỏi còn chờ');
+  const seen=store.observePublicationComments(p,result.comments,s,result.ownComments);
+  const row=f=>({...x.prepare('SELECT replied,handled,replyAt,replyText,askedAt FROM pcmt WHERE facebookId=?').get(f)});
+  const one=row('501');
+  assert.deepEqual([one.replied,one.handled,one.replyAt,one.replyText],[1,1,0,'dạ còn']);
+  assert.ok(Math.abs(Date.now()-4*864e5-one.askedAt)<6e4);
+  assert.equal(row('502').replied,0,'người lạ trả lời thì vẫn còn chờ');
+  assert.equal(row('503').replied,0);
+  assert.ok(row('503').replyAt>0);
+  assert.ok(!seen.newBuyers.some(c=>c.id==='501'),'câu đã trả lời không báo khách mới');
+  assert.equal(store.waitingComments(p,result,s).some(c=>c.id==='501'),false);
+});
+
+test('Câu hỏi trong nhánh phản hồi chỉ tính đã trả lời khi câu của em nằm sau',()=>{
+  const {answerTo}=require('../src/comment-replies');
+  const own=[{parentId:'1',order:2,text:'dạ'}];
+  assert.ok(answerTo({id:'1',reply:false,order:0},own));
+  assert.ok(answerTo({id:'8',parentId:'1',reply:true,order:1},own));
+  assert.equal(answerTo({id:'9',parentId:'1',reply:true,order:3},own),null);
+  assert.equal(answerTo({id:'2',reply:false,order:4},own),null);
 });

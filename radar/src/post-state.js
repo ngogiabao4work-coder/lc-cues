@@ -46,7 +46,7 @@ function readPostState(poster, newBuyerCount, revision) {
         caps: cached.caps,
         item: itemById.get(j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
     const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
-      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer = 1 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY c.seenAt DESC, c.id DESC LIMIT 60`);
+      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer = 1 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
     const cust = buyerRows.all(1);
     return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), conflicts: st.conflicts(s), items, runs: st.runs(40), customers: cust,
       unverifiedCustomers: buyerRows.all(0),

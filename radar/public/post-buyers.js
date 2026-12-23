@@ -18,6 +18,14 @@ const buyerInbox = (() => {
     return url.href;
   }
 
+  /* Facebook chỉ cho biết "4 ngày", nên giờ khách hỏi là ước lượng. Câu app thấy gần như ngay thì ghi một giờ. */
+  function whenText(c) {
+    if (!c.seenAt) return '';
+    if (!c.askedAt || c.seenAt - c.askedAt < 2 * 3600e3) return hm(c.seenAt);
+    const day = c.seenAt - c.askedAt >= 86400e3;
+    return 'Khách hỏi khoảng ' + (day ? new Date(c.askedAt).toLocaleDateString('vi-VN', {day:'2-digit', month:'2-digit'}) : hm(c.askedAt)) + ' · App thấy ' + hm(c.seenAt);
+  }
+
   function markup(c) {
     const link = linkTo(c.link, c.facebookId);
     const answered = c.replied === 1;
@@ -26,9 +34,10 @@ const buyerInbox = (() => {
     const customer = c.verified
       ? `<button type="button" class="buyer-name" data-customer="publication" data-source-id="${c.id}" aria-haspopup="dialog" title="Mở hồ sơ">${esc(c.author || 'Khách')}</button>`
       : `<b>${esc(c.author || 'Khách')}</b>`;
-    const label = [c.title, c.groupName, c.acc && accName(c.acc), c.seenAt && hm(c.seenAt)].filter(Boolean).join(' · ');
+    const label = [c.title, c.groupName, c.acc && accName(c.acc), whenText(c)].filter(Boolean).join(' · ');
     const actions = c.verified && !answered
-      ? `<button type="button" class="btn btn-sm" data-reply title="Trả lời trên Facebook và dừng lịch trả lời tự động của câu này">${uncertain ? 'Kiểm tra' : 'Trả lời'}</button>` : '';
+      ? `<button type="button" class="btn btn-sm" data-reply title="Trả lời trên Facebook và dừng lịch trả lời tự động của câu này">${uncertain ? 'Kiểm tra' : 'Trả lời'}</button>
+        <button type="button" class="btn btn-sm" data-replied title="Em đã trả lời trên Facebook. Chỉ đánh dấu trong app, không gửi gì cho khách">Đã trả lời rồi</button>` : '';
     return `<div class="buyer-line" role="listitem" data-buyer="${c.id}">
       <div class="buyer-copy">
         <div>${customer} <span class="buyer-text">${esc(c.text)}</span></div>
