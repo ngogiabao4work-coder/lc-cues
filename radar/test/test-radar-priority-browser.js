@@ -16,7 +16,7 @@ test.before(async()=>{
   const insert=x.prepare(`INSERT INTO posts(id,text,intent,author,akey,link,capturedAt,postedApprox,status,own,region,
     brand,model,ptype,product,price,confidence,evidence) VALUES(?,?,?,?,?,?,?,?,'',0,?,'Peri','PS','Chuôi','Chuôi Peri PS05',7500000,1,'[]')`);
   for(const [id,intent,region] of [['buy','MUA','HCM'],['unknown','MUA',''],['sell','BAN','HCM'],['busy','BAN','HCM']]) {
-    const posted = Date.now() - ({buy:7200000,unknown:1800000,sell:360000,busy:60000})[id];
+    const posted = Date.now() - ({buy:26*3600e3,unknown:1800000,sell:360000,busy:60000})[id];
     const message = 'Chuôi Peri PS05' + (id === 'sell' ? ' còn hàng'.repeat(40) : '');
     insert.run(id,message,intent,'Tác giả',id,'https://example.invalid/'+id,Date.now(),posted,region);
   }
@@ -50,7 +50,7 @@ async function open(t,tab) {
   await page.goto(base+'/#'+tab);
   return page;
 }
-test('Radar · chỉ Tổng, Mua, Bán. Khớp trước, HCM, 1 giờ, Đã nhắn, hoàn tác và mở đúng món',async t=>{
+test('Radar · chỉ Tổng, Mua, Bán. Khớp trước, HCM, 1 ngày, Đã nhắn, hoàn tác và mở đúng món',async t=>{
   const page=await open(t,'radar');
   const rows=page.locator('#r_body tr[data-id]');
   const ids=()=>rows.evaluateAll(all=>all.map(row=>row.dataset.id));
@@ -58,9 +58,9 @@ test('Radar · chỉ Tổng, Mua, Bán. Khớp trước, HCM, 1 giờ, Đã nh�
   await waitCount(4);
   assert.equal(await page.locator('#nav [data-t=cmt], #cmt, #ctl_commentCoverage').count(),0);
   assert.deepEqual(await page.locator('#r_int [data-i]').evaluateAll(all=>all.map(b=>b.dataset.i)),['','MUA','BAN']);
-  assert.deepEqual(await page.locator('#r_days option').allTextContents(),['3 ngày','1 giờ']);
+  assert.deepEqual(await page.locator('#r_days option').allTextContents(),['3 ngày','1 ngày']);
   assert.deepEqual(await ids(),['unknown','buy','busy','sell']);
-  await page.locator('#r_days').selectOption('1h');
+  await page.locator('#r_days').selectOption('1');
   await waitCount(3);
   assert.deepEqual(await ids(),['unknown','busy','sell']);
   await page.locator('#r_days').selectOption('3');
@@ -114,7 +114,7 @@ test('Radar · một lần bỏ lọc khi trống, chỉ tải lại một lần
   await page.locator('#r_nohn').check();
   await page.locator('#r_hcm').click();
   await page.locator('#r_int [data-i=BAN]').click();
-  await page.locator('#r_days').selectOption('1h');
+  await page.locator('#r_days').selectOption('1');
   await page.locator('#r_kw').fill('mẫu không tồn tại');
   const reset=page.locator('[data-r-reset]');
   await reset.waitFor();

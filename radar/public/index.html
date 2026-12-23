@@ -753,7 +753,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       </div>
       <input type="search" id="r_kw" placeholder="Tìm bài hoặc tên món" aria-label="Tìm bài hoặc tên món" title="Có thể nhập nhiều từ khóa, cách nhau bằng dấu phẩy">
       <div class="row radar-scope">
-        <select id="r_days" aria-label="Thời gian đăng"><option value="3" selected>3 ngày</option><option value="1h">1 giờ</option></select>
+        <select id="r_days" aria-label="Thời gian đăng"><option value="3" selected>3 ngày</option><option value="1">1 ngày</option></select>
         <div class="chips"><button id="r_hcm" title="Chỉ hiện bài có chữ HCM / Sài Gòn / Thủ Đức / quận huyện / Dĩ An / Thuận An / Bình Dương / Biên Hòa…">📍 HCM</button></div>
         <button class="btn" type="button" id="r_more" aria-expanded="false" aria-controls="r_options"><span>Bộ lọc</span><svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
       </div>
@@ -1549,7 +1549,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.56.0';
+const UI_VERSION = '5.56.1';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2025,7 +2025,7 @@ for (const b of $$('#r_sort button')) {
 }
 function rParams() {
   return new URLSearchParams({
-    sort:rSort, keywords:$('#r_kw').value, days:$('#r_days').value === '1h' ? 1 / 24 : 3,
+    sort:rSort, keywords:$('#r_kw').value, days:Number($('#r_days').value),
     intents:'MUA,BAN', pick:rInt, prioritizeMatches:1, region:rHcm ? 'HCM' : '',
     nohn:$('#r_nohn').checked ? '1' : '', link:1, status:'new',
     dealer:$('#r_dealer').checked ? 1 : 0, limit:300
@@ -2084,7 +2084,7 @@ function rRowHtml(r) {
     </div></div></td></tr>`;
 }
 function rEmpty() {
-  const filtered = rInt || rHcm || $('#r_kw').value.trim() || $('#r_nohn').checked || $('#r_days').value === '1h';
+  const filtered = rInt || rHcm || $('#r_kw').value.trim() || $('#r_nohn').checked || $('#r_days').value !== '3';
   const content = filtered
     ? '<b>Không có bài khớp bộ lọc.</b><br><button type="button" class="btn" data-r-reset>Bỏ lọc và xem 3 ngày</button>'
     : '<b>Đã duyệt hết bài.</b><br>Radar sẽ hiện bài mới tại đây.';
@@ -2127,8 +2127,8 @@ function renderRadar(data, query, live) {
   rCounts(data);
   syncRows(body, data.rows, row => row.id, row => JSON.stringify(row), rRowHtml, 'id');
   let hasNewRows = false;
-  // Một bài hết hạn sau đúng 1 giờ kể cả khi máy chủ chưa thấy thay đổi trong kho.
-  const windowMs = $('#r_days').value === '1h' ? 3600e3 : 3 * OLD_MS;
+  // Một bài hết hạn đúng giờ kể cả khi máy chủ chưa thấy thay đổi trong kho.
+  const windowMs = Number($('#r_days').value) * OLD_MS;
   rVersionUntil = Date.now() + 60000;
   for (let i = 0; i < data.rows.length; i++) {
     const tr = body.children[i], row = data.rows[i];

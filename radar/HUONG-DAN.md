@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.56.1 – Lọc bài theo 1 ngày
+
+- Ô thời gian ở **Radar** giờ là **3 ngày** hoặc **1 ngày**, thay cho 1 giờ.
+
 ## v5.56.0 – Nhóm duyệt lâu, ngưng up nhóm không có ô bình luận, quét tự mở lại
 
 - **Nhóm duyệt lâu:** Đăng bài → Nâng cao → **Nhóm đăng bài**. Mỗi nhóm cho thấy từng acc đã lên bao nhiêu bài, đang chờ bao nhiêu và thường chờ bao lâu, kèm gợi ý nên chuyển acc, chờ hay bỏ nhóm. Giờ chờ là gần đúng. Bảng dùng số đã có, không mở thêm Facebook.

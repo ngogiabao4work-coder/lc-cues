@@ -97,6 +97,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Hay báo tài khoản bị Facebook cảnh báo | Không còn đọc nhầm bài viết, nội quy và khung chat | 5.45.3–5.48.1 |
 | Tìm nguyên nhân thật của thông báo "thử" | Do test chạy trên máy Long. Test không còn hiện thông báo | 5.54.0 |
 | Vòng quét dừng mà không báo | Tự mở lại có giới hạn, quá thì dừng và báo rõ | 5.56.0 |
+| Lọc bài trong Radar theo 3 ngày hoặc 1 ngày | Đổi lựa chọn 1 giờ thành 1 ngày | 5.56.1 |
 | Tab trình duyệt không có logo | Đã thêm | 5.40.0 |
 | Cài FFmpeg báo lỗi winget | Tải thẳng, không cần winget | 5.48.1 |
 
