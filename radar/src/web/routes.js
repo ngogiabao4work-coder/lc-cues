@@ -5,6 +5,7 @@ const backgrounds = require('./backgrounds');
 const { Settings, preferences } = require('./settings');
 const { inventoryRows } = require('./drive-scan');
 const { drivePhotoFile, rootKey } = require('../drive');
+const { createThumbs } = require('../drive-thumbs');
 const { connection } = require('./notion');
 const { build } = require('./build');
 const { comparisons } = require('./comparisons');
@@ -26,7 +27,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
   const links = comparisons(settings), marks = fileMarks();
   const prices = require('../item-prices').createPrices({db,inventory,settings,request});
   inventory.migratePrices = prices.migrateOverrides;
-  const thumbnail = require('./thumbnails').thumbnails();
+  const thumbnail = require('./thumbnails').thumbnails(), sized = createThumbs({dataDir});
   const rows = () => inventoryRows(db,settings);
   const cart = invoiceCart({rows,consign,settings,db,remover});
   const notion = () => connection(db,inventory,request);
@@ -271,6 +272,11 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     } else if (u.pathname === '/api/web/photo') {
       const folder = u.searchParams.get('dir') || '';
       if (!/^[^/\\:]+\/[^/\\:]+(?:\/[^/\\:]+)?$/.test(folder) || folder.split('/').some(s => s.startsWith('.'))) return fail();
+      // w=640, w=1280: bản thu nhỏ lưu sẵn trên máy, dùng cho hồ sơ món và màn hình nét.
+      if (u.searchParams.has('w')) {
+        res.setHeader('X-Content-Type-Options','nosniff');
+        return sized.handle(res.req,res,u,settings.config().driveRoot);
+      }
       file = await drivePhotoFile(settings.config().driveRoot,u.searchParams.get('dir') || '',u.searchParams.get('f') || '');
     } else {
       const relative = u.pathname.slice('/web-preview/'.length) || 'index.html';
