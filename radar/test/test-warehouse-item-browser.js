@@ -551,3 +551,23 @@ test('Bỏ thay đổi thì lấy luôn bản mới của Kho để sửa tiếp
   await wi('[data-wi=drop]').click();
   await page.waitForFunction(()=>document.querySelector('#wi_form [name=joint]').value==='Ren sửa ở Notion');
 });
+
+test('Khách cọc trong lúc đang gõ thông số: giữ chữ, bỏ xong thì khóa ô giá', async () => {
+  const held = async route => {
+    const data = await (await route.fetch()).json();
+    data.rows.find(r=>r.id===id(1)).held = true;
+    await route.fulfill({json:data});
+  };
+  await fresh(1,'thongso');
+  await wi('[data-pr-key=dang]').waitFor();
+  await wi('[name=joint]').fill('Gõ dở');
+  await page.route('**/api/warehouse',held);
+  await wi(`[data-wi=job][data-id="${single}"]`).click();
+  await said('bài');
+  assert.equal(await wi('[name=joint]').inputValue(),'Gõ dở');
+  await wi('[data-wi=drop]').click();
+  await page.waitForFunction(()=>/Đang giữ cọc/.test(document.querySelector('#wi_gia').textContent));
+  assert.equal(await page.locator('#wi [data-pr-key]').count(),0);
+  await page.unroute('**/api/warehouse',held);
+  assert.deepEqual(failures,[]);
+});

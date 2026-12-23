@@ -396,7 +396,7 @@ window.itemPanel = (() => {
       close();
       return flash('Món này không còn trong Kho.',5000);
     }
-    const reshaped = !!next.held!==!!row.held;
+    const reshaped = !!next.held===!!q('#wi_prices'); // so với khung đang vẽ, vì lúc gõ dở thì chưa vẽ lại
     row = next;
     if (reshaped && !dirty) return draw();
     if (!dirty) reset();
