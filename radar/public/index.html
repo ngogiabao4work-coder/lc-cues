@@ -2252,10 +2252,14 @@ function navStatus(tr, st, msg, url, id, mouse) {
   request.then(radarLive, () => { rVersion = undefined; radarLive(); });
   if (!mouse || wasCur) rSelect(nxt);
 }
-function flash(t, ms = 1400, bad = false) { let el = $('#flash'); if (!el) { el = document.createElement('div'); el.id = 'flash'; el.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s2) var(--s-14px);border-radius:var(--r-panel);font-size:var(--fs-sm);z-index:50;transition:opacity .3s'; document.body.appendChild(el); }
+function flash(t, ms = 1400, bad = false) { let el = $('#flash'); if (!el) { el = document.createElement('div'); el.id = 'flash'; el.style.cssText = 'position:fixed;inset:auto auto 18px 50%;margin:0;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s2) var(--s-14px);border-radius:var(--r-panel);font-size:var(--fs-sm);z-index:50;transition:opacity .3s'; document.body.appendChild(el); }
   el.textContent = t; el.setAttribute('role', bad ? 'alert' : 'status');
   Object.assign(el.style, { background: bad ? 'var(--warnbg)' : 'var(--ink)', color: bad ? 'var(--warn)' : 'var(--bg)', border: bad ? '1px solid var(--warn)' : '0', fontWeight: bad ? '600' : '', maxWidth: '92vw' });
-  el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => el.style.opacity = 0, ms); }
+  // Hộp thoại đang mở nằm trên mọi thứ, kể cả z-index, nên câu báo phải lên cùng tầng đó.
+  if (el.popover) el.hidePopover();
+  el.popover = document.querySelector('dialog:modal') ? 'manual' : null;
+  if (el.popover) el.showPopover();
+  el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = 0; if (el.popover) { el.hidePopover(); el.popover = null; } }, ms); }
 /* ===== v3.8: HOÀN TÁC – bấm Bỏ / Đã nhắn là làm ngay, dưới đáy hiện thanh "Hoàn tác" 6 giây (phím Z) ===== */
 let undoCur = null;
 const undoSnap = nodes => nodes.filter(n => n && n.parentNode).map(n => ({ n, p: n.parentNode, nx: n.nextSibling }));

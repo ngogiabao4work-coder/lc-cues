@@ -226,6 +226,22 @@ test('Bật tắt bài: bài đơn chạy ngay, bài tổng hỏi lại', async 
   answer = true;
 });
 
+test('Câu báo nổi lên trên hộp thoại đang mở rồi tự gỡ', async () => {
+  const shown = await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText = 'width:100vw;height:100vh;max-width:none;max-height:none';
+    document.body.append(dialog); dialog.showModal();
+    flash('Báo thử',150);
+    const el = document.querySelector('#flash'), top = el.matches(':popover-open'), box = el.getBoundingClientRect();
+    dialog.remove();
+    return {top, low:innerHeight-box.bottom, middle:Math.abs(box.left+box.width/2-innerWidth/2)};
+  });
+  assert.equal(shown.top,true);
+  assert.ok(shown.low>=0 && shown.low<90,'nằm sát đáy: '+shown.low);
+  assert.ok(shown.middle<12,'nằm giữa: '+shown.middle);
+  await page.waitForFunction(() => !document.querySelector('#flash').popover);
+});
+
 test('Chọn thư mục ảnh ngay trong hồ sơ, Esc chỉ đóng hộp chọn', async () => {
   await open(3);
   await wi('.wi-nophoto [data-wi=folder]').click();
