@@ -1853,7 +1853,7 @@ async function tick() {
   $('#pill').classList.toggle('run', sc.running);
   $('#phase').textContent = sc.phase + (sc.nextRoundAt ? ` – vòng sau lúc ${new Date(sc.nextRoundAt).toLocaleTimeString('vi-VN')}` : '');
   $('#bStart').disabled = sc.accounts.every(a => a.running || !a.enabled); $('#bStop').disabled = !sc.running;
-  $('#alert').classList.toggle('on', !!sc.alert); $('#alertTxt').textContent = sc.alert ? sc.alert + ' – tài khoản đó đã dừng hẳn (các tài khoản khác vẫn chạy). Em mở trình duyệt của nó xem Facebook báo gì, xử lý xong mới quét lại.' : '';
+  $('#alert').classList.toggle('on', !!sc.alert); $('#alertTxt').textContent = sc.alert ? sc.alert + (sc.alertChrome ? '.' : ' – tài khoản đó đã dừng hẳn (các tài khoản khác vẫn chạy). Em mở trình duyệt của nó xem Facebook báo gì, xử lý xong mới quét lại.') : '';
   const ss = sc.session;
   if (tab === 'ctl') setH('#sess', stat(ss.read, 'bài đã đọc') + stat(ss.new, 'bài mới') + stat(ss.dup, 'gộp trùng') + stat(ss.known, 'đã có từ trước') + stat((ss.off || 0) + (ss.skip || 0) + (ss.black || 0), 'không liên quan (bỏ)')
     + (ss.read > 20 && !ss.gql ? '<div class="stat" style="grid-column:1/-1"><div class="l warnline">⚠ chưa đọc được gói dữ liệu Facebook nào – bấm 🧪 Chụp mẫu trang rồi gửi chị</div></div>' : ''));

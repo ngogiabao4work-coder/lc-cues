@@ -12,6 +12,7 @@ const { timedJob } = require('./perf');
 const path = require('path');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
+const R = require('./scan-recovery');
 
 const SPEED = { // giây chờ giữa 2 lần cuộn [min, max]
   1: [8, 14], 2: [5, 9], 3: [3, 6], 4: [2, 4], 5: [1.2, 2.5]
@@ -19,6 +20,10 @@ const SPEED = { // giây chờ giữa 2 lần cuộn [min, max]
 const BLOCK_WORDS = ['tạm thời bị chặn', 'temporarily blocked', 'bạn đã bị hạn chế', "you're restricted", 'xác nhận danh tính',
   'confirm your identity', 'checkpoint', 'captcha', 'security check', 'kiểm tra bảo mật', 'tài khoản của bạn đã bị khóa',
   'your account has been locked', 'we suspended your account', 'đình chỉ tài khoản'];
+
+const LOGIN_URL = /facebook\.com\/(login\.php|login\/|login\?|checkpoint|two_step_verification)/;
+const NEED_LOGIN = 'Chưa đăng nhập Facebook (hoặc bị yêu cầu xác minh) ở tài khoản này';
+const HANG_MS = 60e3, CLOSE_MS = 10e3;
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 /* v5.11.0 – CHẾ ĐỘ QUÉT (Điều khiển). Đè lên cài đặt chung và cài riêng từng acc.
@@ -194,8 +199,9 @@ class Scanner {
     this.accIdx = 0; this.accTotal = 1; this.tag = '';
     this.ctx = null; this.page = null;
     this.stopFlag = false;
+    this.lost = ''; this.reopens = []; this.closing = null; this.hangMs = HANG_MS;   // xem src/scan-recovery.js
     this.status = { running: false, browserOpen: false, phase: 'Đang nghỉ', source: '', sourceIdx: 0, sourcesTotal: 0,
-      session: { new: 0, dup: 0, known: 0, skip: 0, off: 0, black: 0, noLink: 0, read: 0, gql: 0 }, startedAt: null, alert: '', nextRoundAt: null };
+      session: { new: 0, dup: 0, known: 0, skip: 0, off: 0, black: 0, noLink: 0, read: 0, gql: 0 }, startedAt: null, alert: '', alertChrome: false, nextRoundAt: null };
     this.nextLid = 1;
     this.gql = new C.StoryIndex(4000);   // bài đọc được từ gói dữ liệu Facebook
     this.gqlSamples = [];                // vài gói mẫu để chị sửa bộ đọc khi Facebook đổi
@@ -229,7 +235,9 @@ class Scanner {
   }
 
   async launch() {
+    if (this.ctx && this.lost) await this.closeBrowser();   // tab cũ đã hỏng
     if (this.ctx) return;
+    await this.closing;   // Chrome cũ còn đang đóng thì giữ thư mục đăng nhập
     const { chromium } = require('playwright-core');
     const s = this.cfg();
     const opts = {
@@ -247,9 +255,10 @@ class Scanner {
       catch (e) { lastErr = e; }
     }
     if (!this.ctx) throw new Error('Không mở được Chrome/Edge: ' + (lastErr && lastErr.message || lastErr));
-    this.ctx.on('close', () => { this.ctx = null; this.page = null; this.status.browserOpen = false; });
+    this.lost = '';
+    R.watchContext(this, this.ctx);
     this.page = this.ctx.pages()[0] || await this.ctx.newPage();
-    this.page.on('response', r => this.onResponse(r));
+    R.watchPage(this, this.page);
     this.pageBorn = Date.now();
     this.status.browserOpen = true;
   }
@@ -264,13 +273,69 @@ class Scanner {
     if (!m || !this.ctx || !this.page || Date.now() - (this.pageBorn || 0) < m * 60e3) return;
     try {
       const old = this.page;
-      const p = await this.ctx.newPage();
-      p.on('response', r => this.onResponse(r));
+      const p = await this.limit(() => this.ctx.newPage());
       this.page = p; this.pageBorn = Date.now();
-      await old.close().catch(() => { });
-    } catch (e) { this.log('warn', 'Không làm mới được tab: ' + e.message); }
+      R.watchPage(this, p);
+      await R.limit(() => old.close(), CLOSE_MS, () => this.stopFlag).catch(() => { });
+    } catch (e) { if (!e.stopped) this.log('warn', 'Không làm mới được tab: ' + e.message); }
   }
-  async closeBrowser() { if (this.ctx) { await this.ctx.close().catch(() => { }); } this.ctx = null; this.page = null; this.status.browserOpen = false; }
+  async closeBrowser() {
+    const ctx = this.ctx;
+    this.ctx = null; this.page = null; this.status.browserOpen = false;
+    if (ctx) {
+      const work = ctx.close().catch(() => { }).finally(() => { if (this.closing === work) this.closing = null; });
+      this.closing = work;
+    }
+    // Chrome đơ hẳn thì Playwright tự tắt cưỡng bức sau 30 giây; không bắt nút Dừng chờ lâu như vậy
+    if (this.closing) await R.limit(() => this.closing, CLOSE_MS).catch(() => { });
+  }
+
+  /* Lệnh trình duyệt có giới hạn giờ; bấm Dừng hoặc Chrome mất thì thôi chờ ngay */
+  async limit(work, ms = this.hangMs) {
+    try { return await R.limit(work, ms, () => this.stopFlag || this.lost); }
+    catch (e) { if (e.hang) this.lost ||= 'treo'; throw e; }
+  }
+  async ask(work, fallback) {
+    if (this.stopFlag || this.lost) return fallback;
+    return this.limit(work).catch(() => fallback);
+  }
+
+  /* Nghỉ đủ giờ như cũ; Chrome mất trước hoặc trong lúc nghỉ thì xử lý luôn */
+  async rest(sec) {
+    const end = Date.now() + sec * 1000;
+    while (!this.stopFlag) {
+      if (this.lost) { const phase = this.status.phase; await this.recover(); if (!this.stopFlag) this.status.phase = phase; }
+      else if (Date.now() >= end) return;
+      else await this.sleep(Math.min(0.3, (end - Date.now()) / 1000));
+    }
+  }
+  /* Mở lại Chrome sau sự cố, có nghỉ và có giới hạn. Long tự đóng cửa sổ thì dừng, không mở lại. */
+  async recover() {
+    await this.sleep(0.3);   // chờ biết chắc là sập hay đóng tay
+    if (this.stopFlag) return;
+    if (this.lost === 'dong') return this.halt(R.CLOSED);
+    let why = R.WHY[this.lost] || R.WHY.sap;
+    while (!this.stopFlag) {
+      const plan = R.nextReopen(this.reopens, Date.now());
+      if (!plan.ok) return this.halt(R.GAVE_UP);
+      this.reopens = [...plan.recent, Date.now()];
+      const min = Math.round(plan.restSec / 60);
+      this.log('warn', `${why}, tự mở lại sau ${min} phút (lần ${this.reopens.length}/${R.MAX_REOPEN} trong 1 giờ)`);
+      this.status.phase = `${why}, mở lại sau ${min} phút`;
+      await this.closeBrowser();
+      await this.sleep(plan.restSec);
+      if (this.stopFlag) return;
+      this.status.phase = 'Đang mở lại Chrome';
+      try { return await this.launch(); }
+      catch (e) { why = 'Chưa mở lại được Chrome'; this.log('warn', e && e.message || e); }
+    }
+  }
+  async halt(msg) {
+    this.stopFlag = true;
+    this.status.alert = msg; this.status.alertChrome = true;
+    this.log('alert', 'DỪNG QUÉT: ' + msg);
+    await this.closeBrowser();
+  }
 
   async sleep(sec) { const end = Date.now() + sec * 1000; while (Date.now() < end && !this.stopFlag) await new Promise(r => setTimeout(r, 300)); }
 
@@ -339,7 +404,8 @@ class Scanner {
   async start() {
     if (this.status.running) return;
     this.stopFlag = false;
-    this.status.alert = '';
+    this.status.alert = ''; this.status.alertChrome = false;
+    this.reopens = [];
     this.status.running = true;
     this.status.startedAt = Date.now();
     this.rounds = 0;
@@ -407,13 +473,13 @@ class Scanner {
         if (i < sources.length - 1 && !this.stopFlag) {
           const rest = rnd(s.restMinMinutes, s.restMaxMinutes) * 60 * (s.mode === 'groups' && inHours(new Date().getHours(), s.quietFrom, s.quietTo) ? Math.max(1, Number(s.quietRestX) || 1) : 1);   // v4.0: giờ vắng nghỉ lâu hơn
           this.status.phase = `Nghỉ ${Math.round(rest / 60 * 10) / 10} phút trước nhóm tiếp theo`;
-          await this.sleep(rest);
+          await this.rest(rest);
         }
       }
       if (this.stopFlag || !s.repeatEveryMinutes) break;
       this.status.nextRoundAt = Date.now() + s.repeatEveryMinutes * 60e3;
       this.status.phase = 'Chờ tới vòng sau';
-      await this.sleep(s.repeatEveryMinutes * 60);
+      await this.rest(s.repeatEveryMinutes * 60);
       this.status.nextRoundAt = null;
     } while (!this.stopFlag);
     this.log('info', `Kết thúc: ${this.status.session.new} bài mới, ${this.status.session.dup} bài gộp trùng, ${this.status.session.noLink} bài thiếu link`);
@@ -434,7 +500,7 @@ class Scanner {
       if (blocked) { this.status.alert = blocked; this.log('alert', 'DỪNG HẲN: ' + blocked); this.stopFlag = true; break; }
       if (this.stopFlag) break;
       this.status.phase = 'F5 tải lại trang…';
-      await this.sleep(rnd(3, 6));
+      await this.rest(rnd(3, 6));
     }
     this.log('info', `Kết thúc: ${this.status.session.new} bài mới, ${this.status.session.dup} bài gộp trùng, ${this.status.session.noLink} bài thiếu link`);
     if (!this.status.alert) await this.closeBrowser();
@@ -453,20 +519,32 @@ class Scanner {
     this.pending = keep;
   }
 
+  /* Chrome hỏng khi đang ở trang đăng nhập / xác minh thì vẫn là cảnh báo Facebook → dừng hẳn, không mở lại */
+  lostAt(page) { return !this.stopFlag && LOGIN_URL.test(page.url()) ? NEED_LOGIN : ''; }
+
   /* Quét 1 nguồn. Trả về chuỗi cảnh báo nếu bị chặn, ngược lại '' */
   async scanSource(src, s) {
-    await this.freshPage(s);
+    if (!this.lost) await this.freshPage(s);
     const page = this.page;
-    if (!page) { this.stopFlag = true; return ''; }   // cửa sổ trình duyệt bị đóng giữa chừng
+    if (!page) this.lost ||= 'sap';
+    if (this.lost) { if (src.groupId) VISIT.delete(src.groupId); return ''; }   // chưa vào nhóm; vòng quét lo mở lại (rest → recover)
     this.status.phase = 'Mở ' + src.name;
     // v5.37.0: mở lỗi thì bỏ qua nhóm – trước đây vẫn đọc trang của nhóm TRƯỚC rồi ghi bài vào nhóm này (sai link)
-    const opened = await page.goto(src.url, { waitUntil: 'domcontentloaded', timeout: 60000 }).then(() => true, e => { this.log('warn', 'Không mở được ' + src.name + ', bỏ qua lượt này: ' + e.message); return false; });
-    if (!opened) { if (src.groupId) VISIT.delete(src.groupId); return ''; }
+    const opened = await this.limit(() => page.goto(src.url, { waitUntil: 'domcontentloaded', timeout: 60000 }), 65e3).then(() => true, async e => {
+      if (e.name === 'TimeoutError') await this.ask(() => page.evaluate(() => 1));   // mạng chậm thì trang vẫn trả lời, trang treo thì không
+      if (!this.stopFlag) this.log('warn', 'Không mở được ' + src.name + ', bỏ qua lượt này: ' + (this.lost ? 'Chrome gặp sự cố' : e.message));
+      return false;
+    });
+    if (!opened) {
+      if (this.lost) return this.lostAt(page);   // giữ dấu vừa vào nhóm này để không quay lại ngay
+      if (src.groupId) VISIT.delete(src.groupId);
+      return '';
+    }
     await this.sleep(rnd(3, 5));
-    if (/facebook\.com\/(login\.php|login\/|login\?|checkpoint|two_step_verification)/.test(page.url())) return 'Chưa đăng nhập Facebook (hoặc bị yêu cầu xác minh) ở tài khoản này';
-    let blocked = await page.evaluate(inPageBlocked, { words: BLOCK_WORDS }).catch(() => '');
+    if (LOGIN_URL.test(page.url())) return NEED_LOGIN;
+    let blocked = await this.ask(() => page.evaluate(inPageBlocked, { words: BLOCK_WORDS }), '');
     if (blocked) return blocked;
-    await page.mouse.move(640, 450).catch(() => { });
+    await this.ask(() => page.mouse.move(640, 450));
 
     const t0 = Date.now();
     let read = 0, known = 0, old = 0, idle = 0, found = 0, lastHeight = 0, why = '';
@@ -475,20 +553,20 @@ class Scanner {
     const knownLimit = src.home ? Infinity : s.mode === 'groups' ? (Number(s.knownLimit) || 10) : 30; // trang cá nhân: lướt đủ thời gian rồi F5
     this.status.phase = 'Đang quét ' + src.name;
 
-    while (!this.stopFlag) {
-      const { items, next } = await page.evaluate(inPageCollect, { next: this.nextLid, MSG_SEL }).catch(() => ({ items: [], next: this.nextLid }));
+    while (!this.stopFlag && !this.lost) {
+      const { items, next } = await this.ask(() => page.evaluate(inPageCollect, { next: this.nextLid, MSG_SEL }), { items: [], next: this.nextLid });
       this.nextLid = next;
       // bấm "Xem thêm"
       if (s.expandSeeMore) {
         for (const it of items.filter(x => x.more)) {
           const url0 = page.url();
-          await page.locator(`[data-lcr="${it.lid}"] [data-lcr-more]`).first().click({ timeout: 2500 }).catch(() => { });
-          await page.waitForTimeout(rnd(250, 600));
-          if (page.url() !== url0) { await page.goBack().catch(() => { }); await page.waitForTimeout(1500); }
-          if (await page.locator('[role="dialog"]').count().catch(() => 0)) await page.keyboard.press('Escape').catch(() => { });
+          await this.ask(() => page.locator(`[data-lcr="${it.lid}"] [data-lcr-more]`).first().click({ timeout: 2500 }));
+          await this.ask(() => page.waitForTimeout(rnd(250, 600)));
+          if (page.url() !== url0) { await this.ask(() => page.goBack()); await this.ask(() => page.waitForTimeout(1500)); }
+          if (await this.ask(() => page.locator('[role="dialog"]').count(), 0)) await this.ask(() => page.keyboard.press('Escape'));
         }
       }
-      const posts = items.length ? await page.evaluate(inPageRead, { lids: items.map(x => x.lid), MSG_SEL }).catch(() => []) : [];
+      const posts = items.length ? await this.ask(() => page.evaluate(inPageRead, { lids: items.map(x => x.lid), MSG_SEL }), []) : [];
       await timedJob(this.db, 'scanner.page', async () => {
         for (const p of posts) {
           if (this.stopFlag) break;
@@ -511,17 +589,17 @@ class Scanner {
             if (!p.author && p.fiber.actor) p.author = p.fiber.actor; if (!p.authorId && p.fiber.actorId) p.authorId = p.fiber.actorId; }
           if (!pid && this.gql.size === 0) { // dự phòng cuối (khi chưa đọc được gói dữ liệu nào): rê chuột GIẢ LẬP vào mốc giờ
             const loc = page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).first();
-            if (await loc.count().catch(() => 0)) {
-              await loc.scrollIntoViewIfNeeded({ timeout: 2000 }).catch(() => { });
-              await loc.focus({ timeout: 1500 }).catch(() => { });
-              await loc.hover({ timeout: 2500, force: true }).catch(() => { });
-              await page.waitForTimeout(rnd(400, 800));
-              let href = await loc.getAttribute('href').catch(() => '') || '';
-              if (!href || href === '#') { await page.waitForTimeout(600); href = await loc.getAttribute('href').catch(() => '') || ''; }
+            if (await this.ask(() => loc.count(), 0)) {
+              await this.ask(() => loc.scrollIntoViewIfNeeded({ timeout: 2000 }));
+              await this.ask(() => loc.focus({ timeout: 1500 }));
+              await this.ask(() => loc.hover({ timeout: 2500, force: true }));
+              await this.ask(() => page.waitForTimeout(rnd(400, 800)));
+              let href = await this.ask(() => loc.getAttribute('href'), '') || '';
+              if (!href || href === '#') { await this.ask(() => page.waitForTimeout(600)); href = await this.ask(() => loc.getAttribute('href'), '') || ''; }
               const abs = href.startsWith('/') ? 'https://www.facebook.com' + href : href;
               const r = C.postIdFromHref(abs);
               if (r) { pid = r.postId; how = 'hover'; if (r.groupId) gid = gid || r.groupId; }
-              await page.mouse.move(rnd(300, 900), rnd(200, 700)).catch(() => { });
+              await this.ask(() => page.mouse.move(rnd(300, 900), rnd(200, 700)));
             }
           }
           const link = C.buildLink(gid, pid) || url; // bài trang cá nhân: không có nhóm → dùng link gốc
@@ -537,7 +615,7 @@ class Scanner {
           try { this.db.accStat(this.acc && this.acc.id, r, this.db._lastIntent); } catch { }
           if (link) { const k = { anh: 'linkAnh', link: 'linkAnh', gql: 'linkGql', react: 'linkFiber', hover: 'linkHover' }[how]; if (k) this.status.session[k] = (this.status.session[k] || 0) + 1; }
           else if (r === 'new' || r === 'dup') { this.pending.push({ id, text: p.text, gid }); if (this.pending.length > 300) this.pending.shift(); }
-          if (!link) { this.status.session.noLink++; if (!(await page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).count().catch(() => 0))) this.status.session.noTime = (this.status.session.noTime || 0) + 1; }
+          if (!link) { this.status.session.noLink++; if (!(await this.ask(() => page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).count(), 0))) this.status.session.noTime = (this.status.session.noTime || 0) + 1; }
           if (r === 'known') known++; else { known = 0; found++; }
         }
         this.fillPending();
@@ -547,18 +625,23 @@ class Scanner {
       if (read >= s.maxPostsPerSource) { why = `đủ ${s.maxPostsPerSource} bài`; break; }
       if (Date.now() - t0 > maxMs) { why = `hết ${s.maxMinutesPerSource} phút`; break; }
 
-      blocked = await page.evaluate(inPageBlocked, { words: BLOCK_WORDS }).catch(() => '');
+      blocked = await this.ask(() => page.evaluate(inPageBlocked, { words: BLOCK_WORDS }), '');
       if (blocked) return blocked;
 
       // cuộn
-      await page.mouse.wheel(0, rnd(550, 950)).catch(() => { });
+      await this.ask(() => page.mouse.wheel(0, rnd(550, 950)));
       const [a, b] = SPEED[s.speed] || SPEED[2];
       await this.sleep(rnd(a, b));
-      const h = await page.evaluate(() => document.body.scrollHeight).catch(() => 0);
+      const h = await this.ask(() => page.evaluate(() => document.body.scrollHeight), 0);
       if (!items.length && h === lastHeight) { if (++idle >= 6) { why = 'không tải thêm bài'; break; } } else idle = 0;
       lastHeight = h;
     }
     this.fillPending();
+    if (this.lost && !this.stopFlag) {   // đọc dở vì Chrome: không tính là nhóm không đọc được, không tính là nhóm vắng
+      if (src.groupId && read) this.db.touchGroup(src.groupId, found);
+      this.log('warn', `${src.name}: đang đọc thì Chrome gặp sự cố, đã lưu ${read} bài đọc được`);
+      return this.lostAt(page);
+    }
     if (src.groupId) this.db.touchGroup(src.groupId, found);
     // v5.37.0: 1 dòng mỗi lượt vào nhóm (gộp lý do dừng); lượt không có gì mới thì không ghi
     if (found || !read || src.home) this.log('info', `${src.name}: đọc ${read} bài, ${found} bài mới/gộp` + (why ? ` · dừng: ${why}` : ''));
