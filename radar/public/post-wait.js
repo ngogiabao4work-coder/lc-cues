@@ -528,6 +528,7 @@
     };
     draw(); setTimeout(() => $('#pw_q') && $('#pw_q').focus(), 30);
   }
+  window.pwOpenPick = pwOpenPick;
   window.pwSalePhotos = (order, data, onClose) => {
     const otherDirs = new Set(data.rows.filter(r => r.id !== order.itemId && r.dir).map(r => r.dir.toLowerCase()));
     pwOpenPick(order.itemId, {
