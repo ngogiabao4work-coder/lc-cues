@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.58.0 – Kho nối với giá, web và bài đăng
+
+- **Một món, một chỗ:** bấm ảnh hoặc tên món trong **Kho** để mở Hồ sơ món. Trong đó có ảnh, giá đăng, giá up, giá web, thông số trên web, các bài đang đăng, nút Ghi bán, Chép link và Ẩn trên web.
+- **Bảng giá** chuyển từ Đăng bài sang **Kho → Bảng giá**. Mục Giá trong Đăng bài đã bỏ.
+- **Sửa sản phẩm web** cũng làm trong Hồ sơ món. Mục Sản phẩm trong Quản trị web đã bỏ. Mục Ảnh và video đổi tên thành **Thư mục ảnh**.
+- **Kho báo món chưa khớp web:** đổi giá, đổi ảnh, món mới, món đã ẩn hoặc đã bán mà web còn hiện. Bấm **Đăng web** ngay tại đó. Sau khi cập nhật, đăng web một lần để Kho bắt đầu theo dõi.
+- **Giá đặt riêng:** đổi giá đăng mà giá web hoặc giá up đang đặt riêng thì app nhắc ngay, có nút Để tự tính và Bằng giá đăng.
+- **Sửa lỗi giá:** chọn "Dùng giá vừa nhập" chỉ lưu ô vừa sửa, không kéo các giá khác về số cũ.
+- **Chọn nhiều món** trong Kho để tạo bài tổng, tạo link so sánh, ẩn hoặc hiện trên web cùng lúc.
+
 ## v5.57.0 – Thu gọn trang sản phẩm
 
 - Bỏ Hẹn thử, Giữ cây 30 phút và nhóm Thêm lựa chọn. Trên giao diện Ô liu, khách có thể bấm **Hỏi Long về cây này** để nhắn trực tiếp.

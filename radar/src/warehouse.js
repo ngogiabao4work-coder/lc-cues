@@ -75,7 +75,7 @@ async function warehouse({db, settings, prices, marks, comparisons, busy, connec
   // Chưa có lần đăng để so thì khỏi đọc tệp.
   if (!error) ({items:current, checking} = recorded(settings) ? glance(list,driveRoot,marks) : {items:{}, checking:false});
   if (error) {
-    error += ' Kiểm tra Google Drive và đường dẫn ở Quản trị web → Ảnh và video.';
+    error += ' Kiểm tra Google Drive và đường dẫn ở Quản trị web → Thư mục ảnh.';
     list = (await inventoryRows(db,settings,folders)).rows;
     for (const r of list) r.missing = r.missing.filter(m => !['Ảnh','STT','Loại'].includes(m));
   }

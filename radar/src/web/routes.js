@@ -133,7 +133,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     'GET /api/web/status': async (_,url) => {
       let state;
       try { state = await rows(); }
-      catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Google Drive và đường dẫn ở Quản trị web → Ảnh và video.'}; }
+      catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Google Drive và đường dẫn ở Quản trị web → Thư mục ảnh.'}; }
       const config = settings.config();
       const forInvoice = url?.searchParams.get('invoice')==='1';
       if (forInvoice) {

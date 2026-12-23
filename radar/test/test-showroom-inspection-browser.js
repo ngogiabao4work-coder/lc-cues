@@ -36,7 +36,7 @@ test('Hồ sơ trên Radar và web điện thoại · nhập, định vị, xoay
     window.esc = String;
     window.strip = String;
     window.flash = text => {window.notice = text;};
-    window.pricePanel = {mount(){}};
+    window.pricePanel = {mount(){},mask(){}};
     window.ButtonUI = {busy(){},run:(button,task)=>task()};
     window.$ = s => document.querySelector(s);
     window.svgIco = () => '';

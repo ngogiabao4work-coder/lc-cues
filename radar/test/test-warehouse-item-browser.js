@@ -293,7 +293,7 @@ test('Mở bài và ghi bán đi đúng luồng sẵn có', async () => {
   // Tổng quan web dẫn về Kho, mục Cần kiểm tra.
   await page.evaluate(()=>show('web'));
   await page.locator('#web [data-web=stock]').click();
-  await page.waitForFunction(()=>location.hash==='#warehouse');
+  await page.waitForFunction(()=>location.hash==='#warehouse/issues');
   assert.equal(await page.locator('[data-wh=issues]').getAttribute('aria-pressed'),'true');
   // Mở được từ trang khác khi Kho chưa tải.
   await page.goto(url+'/#home');
@@ -333,11 +333,32 @@ test('Món giữ cọc, bài vướng món đã hết và món còn trên web d�
   assert.match(await wi('#wi_gia').innerText(),/Đang giữ cọc/);
   assert.equal(await page.locator('#wi [data-pr-key], #wi .wi-lack [data-id="Giá"]').count(),0);
   assert.match(await wi('#wi_web').innerText(),/web còn hiện/);
-  assert.match(await wi('#wi_web').innerText(),/Liên hệ/);
+  assert.match(await wi('#wi_web').innerText(),/Hỏi giá/);
   assert.match(await wi('#wi_bai').innerText(),/tạm dừng/);
   assert.equal(await wi('.wi-nav [aria-current]').innerText(),'Bài đăng');
   await shot('giu-coc-1280');
   await page.unroute('**/api/warehouse',change);
+  assert.deepEqual(failures,[]);
+});
+
+test('Vào thẳng Bảng giá, bấm tên món nhà, ký gửi và nhận đổi đều mở đúng hồ sơ', async () => {
+  for (const [item,name,side] of [[id(1),'Chuôi Mộc','active'],['kg:'+kg,'Ký gửi mẫu','idle'],['trade:7','Cây nhận đổi','idle']]) {
+    await page.goto('about:blank');
+    await page.goto(url+'/#warehouse/prices');
+    await page.locator('#pr_table [data-price-id]').first().waitFor();
+    await page.locator('#pr_'+side).click();
+    await page.locator(`#pr_table [data-price-id="${item}"]`).click();
+    await wi('[data-pr-key=dang]').waitFor();
+    assert.equal(await wi('#wi_name').innerText(),name);
+    assert.equal(await page.locator('#pr_dialog').evaluate(el=>el.open),false);
+    await page.evaluate(()=>itemPanel.close());
+    assert.equal(await page.evaluate(()=>location.hash),'#warehouse/prices');
+    assert.equal(await page.locator('#pr_table').isVisible(),true);
+    assert.equal(await page.locator('.wh-tabs [aria-pressed=true]').innerText(),'Bảng giá');
+  }
+  await page.locator('.wh-tabs').getByRole('button',{name:'Sản phẩm'}).click();
+  await page.locator('#wh_grid [data-item]').first().waitFor();
+  assert.equal(await page.evaluate(()=>location.hash),'#warehouse');
   assert.deepEqual(failures,[]);
 });
 

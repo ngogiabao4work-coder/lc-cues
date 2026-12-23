@@ -14,12 +14,13 @@ window.pricePanel = (() => {
   const rows = new Map(), edits = new Map(), saving = new Set(), panels = new Map();
   const tabs = [$('#pr_active'),$('#pr_idle')];
   const priceFilter = $('#pr_filter');
-  let bulk = false, loading = 0, posting = true, visible = [];
+  let bulk = false, loading = 0, reading = false, missed = false, posting = true, visible = [];
   const reveal = $('#pr_cost');
   const oldFirst = $('#pr_old');
   let costInfo = new Map(), detailsId = 0;
 
   function mask() {
+    const sorted = oldFirst.checked;
     detailsId++;
     costInfo.clear();
     reveal.setAttribute('aria-pressed','false');
@@ -28,6 +29,7 @@ window.pricePanel = (() => {
     oldFirst.disabled = true;
     oldFirst.parentElement.hidden = true;
     for (const el of table.querySelectorAll('[data-pr-margin]')) el.textContent = '';
+    if (sorted) draw();
   }
 
   function paintMargin(node, id, price) {
@@ -48,7 +50,6 @@ window.pricePanel = (() => {
   reveal.onclick = async () => {
     if (reveal.getAttribute('aria-pressed')==='true') {
       mask();
-      draw();
       return;
     }
     const id = ++detailsId;
@@ -94,7 +95,28 @@ window.pricePanel = (() => {
     },legacy:r.legacy});
     return edits.get(r.id);
   }
-  const dirty = edit => edit.legacy || keys(edit).some(k=>edit.values[k].trim()!==inputPrice(edit.expected[k]));
+  const changed = (edit,k) => edit.values[k].trim()!==inputPrice(edit.expected[k]);
+  const dirty = edit => edit.legacy || keys(edit).some(k=>changed(edit,k));
+  // Giá web cũ chưa chuyển không phải giá đang gõ dở, tải lại trang vẫn còn.
+  const unsaved = () => [...edits.values()].some(s=>keys(s).some(k=>k==='web' && s.legacy ?
+    s.values.web.trim()!==inputPrice(s.legacy) : changed(s,k)));
+  // Khi trùng sửa, ô người dùng không đụng tới phải theo giá mới, không kéo giá cũ về.
+  const typed = (edit,k) => k==='web' && edit.legacy || changed(edit,k);
+  function question(state) {
+    const {snapshot:other,local} = state.conflict, place = local?'Radar':'Notion', save = [], keep = [];
+    const say = (k,text) => labels[k].toLowerCase()+' '+(text || (k==='web'?'tự tính':k==='up'?'bằng giá đăng':'còn trống'));
+    for (const k of keys(state)) {
+      const text = state.values[k].trim(), price = parse(text);
+      if (typed(state,k) && (text ? price!==other[k] : other[k])) save.push(say(k,fmt(price) || text));
+      else keep.push(say(k,fmt(other[k])));
+    }
+    const plan = [save.length && 'lưu '+save.join(', '), keep.length && 'giữ '+keep.join(', ')].filter(Boolean).join('; ');
+    const now = keys(state).map(k=>say(k,fmt(other[k]))).join(' · ');
+    return `${state.message ? esc(state.message)+'<br>' : ''}Giá ${local?'trong':'trên'} ${place} vừa đổi thành <b>${esc(now)}</b>. Em muốn giữ giá nào?
+      <br>Dùng giá vừa nhập sẽ <b>${esc(plan)}</b>.
+      <div class="pr-actions"><button type="button" class="btn" data-pr-choice="notion">Giữ giá ${place}</button>
+      <button type="button" class="btn" data-pr-choice="app">Dùng giá vừa nhập</button></div>`;
+  }
   const draftIds = () => visible.filter(id=>edits.has(id) && dirty(edits.get(id)) && !edits.get(id).conflict);
   function count() {
     const n = draftIds().length;
@@ -146,14 +168,8 @@ window.pricePanel = (() => {
       const notice = node.querySelector('[data-pr-notice]');
       notice.classList.toggle('pr-error',!!state.failure);
       notice.textContent = state.message || (state.legacy ? 'Giá web cũ chưa chuyển lên Notion' : '');
+      if (state.conflict) notice.innerHTML = question(state);
       notice.hidden = !notice.textContent;
-      if (state.conflict) {
-        const {snapshot:other,local} = state.conflict;
-        const summary = keys(state).map(k=>labels[k]+' '+(fmt(other[k]) || (k==='web'?'tự tính':'= giá đăng'))).join(' · ');
-        notice.innerHTML = `${local?'Giá trong Radar':'Giá trên Notion'} vừa đổi thành <b>${esc(summary)}</b>. Em muốn giữ giá nào?
-          <div class="pr-actions"><button type="button" class="btn" data-pr-choice="notion">Giữ giá ${local?'Radar':'Notion'}</button>
-          <button type="button" class="btn" data-pr-choice="app">Dùng giá vừa nhập</button></div>`;
-      }
     }
     if (!redraw) count();
   }
@@ -178,6 +194,13 @@ window.pricePanel = (() => {
     return `<details class="pr-log"${open?' open':''}><summary>Lịch sử giá</summary>
       ${r.history.map(c=>`<div><time>${time(c.at)}</time><span>${esc(labels[c.kind]||c.kind.replace(/^phu:/,'Giá '))}</span><b>${fmt(c.oldPrice)||'—'} → ${fmt(c.newPrice)||'—'}</b><span>${c.by==='app'?'Radar':'Notion'}</span></div>`).join('') || '<p>Chưa có thay đổi.</p>'}</details>`;
   }
+  // Nhận giá mới cho món không có gì đang gõ. Giữ câu báo vừa lưu nếu giá vẫn vậy.
+  function renew(row,keep) {
+    const old = edits.get(row.id);
+    if (!old || dirty(old) || saving.has(row.id)) return;
+    edits.delete(row.id);
+    if (keep && old.message && keys(row).every(k=>row[k]===old.expected[k])) model(row).message = old.message;
+  }
   async function mount(node,id,onLoad) {
     const active = {id,onLoad}, reading = panels.get(node)?.id===id && !!node.querySelector('.pr-log')?.open;
     for (const el of panels.keys()) if (!el.isConnected) panels.delete(el);
@@ -188,11 +211,7 @@ window.pricePanel = (() => {
     try {
       const row = await api('/api/prices/item?id='+encodeURIComponent(id),'GET',null,true);
       if (panels.get(node)!==active || !node.isConnected) return;
-      const previous = edits.get(id);
-      if (previous && !dirty(previous) && !saving.has(id)) {
-        edits.delete(id);
-        if (previous.message && keys(row).every(k=>row[k]===previous.expected[k])) model(row).message=previous.message;
-      }
+      renew(row,true);
       node.innerHTML = `<div class="pr-section"><h3>Giá</h3>${form(row,true)}${history(row,reading)}</div>`;
       update(id);
       onLoad?.(row);
@@ -269,48 +288,61 @@ window.pricePanel = (() => {
     }
     count();
   }
-  async function open() {
+  const updating = 'Đang cập nhật…';
+  async function open(quiet=false) {
     window.needPanel?.refreshCounts();
     const seq = ++loading;
-    status.textContent='Đang cập nhật…';
+    reading = true;
+    missed = false;
+    if (!quiet) status.textContent=updating;
     try {
       const data = await api('/api/prices','GET',null,true);
       if (loading!==seq) return;
+      reading = false;
       const pickTab = !rows.size || priceFilter.value==='missing';
       rows.clear();
       for (const r of data) {
         if (!categories.has(r.category)) r.category='khac';
         rows.set(r.id,r);
-        if (edits.has(r.id) && !dirty(edits.get(r.id)) && !saving.has(r.id)) edits.delete(r.id);
+        renew(r,quiet);
       }
       const types = $('#pr_type'), old = types.value;
       types.innerHTML='<option value="">Tất cả loại</option>';
       const present = new Set(data.map(r=>r.category));
       for (const [key,label] of categories) if (present.has(key)) types.add(new Option(label,key));
       types.value = [...types.options].some(o=>o.value===old) ? old : '';
-      status.textContent='';
+      if (status.textContent===updating) status.textContent='';
       draw({pickTab});
     } catch (err) {
       if (loading!==seq) return;
+      reading = false;
       status.innerHTML=esc(err.message)+' <button class="btn" type="button">Thử lại</button>';
-      status.querySelector('button').onclick=open;
+      status.querySelector('button').onclick=()=>open();
     }
+  }
+  // Lưu giá làm bỏ lần tải đang dở, nên phải tải lại. Không thì bảng mở lần đầu sẽ trắng.
+  function resume() {
+    if (missed && !bulk) void open(true);
   }
   async function save(id,choice) {
     const s = edits.get(id);
     if (!s || saving.has(id) || !dirty(s) || s.conflict && !choice) return false;
-    const prices = {};
+    const conflict = s.conflict, prices = {};
     for (const k of keys(s)) {
-      prices[k] = parse(s.values[k]);
-      if (!prices[k] && (k==='dang'||s.values[k].trim())) {
+      const text = choice==='app' && !typed(s,k) ? inputPrice(conflict.snapshot[k]) : s.values[k].trim();
+      prices[k] = parse(text);
+      if (choice!=='notion' && !prices[k] && (k==='dang'||text)) {
         s.message = 'Kiểm tra '+labels[k].toLowerCase()+'. Ví dụ 7m5 hoặc 900k.';
         update(id);
         return false;
       }
     }
-    const conflict = s.conflict;
     const resolve = conflict && !conflict.local ? {...conflict,choice} : undefined;
-    if (conflict?.local) s.expected = conflict.snapshot;
+    if (conflict?.local && choice==='app') {
+      // Từ đây so với giá mới của Radar, chỉ còn ô đã gõ là khác.
+      for (const k of keys(s)) if (!typed(s,k)) s.values[k] = inputPrice(conflict.snapshot[k]);
+      s.expected = conflict.snapshot;
+    }
     s.conflict=null;
     s.message='';
     saving.add(id); update(id);
@@ -319,7 +351,8 @@ window.pricePanel = (() => {
       const result = keep ? {dang:keep.dang,up:keep.up,web:keep.web,at:keep.history[0]?.at || 0,message:'Đã giữ giá Radar'} :
         await api('/api/prices','POST',{id,prices,expected:s.expected,resolve},true);
       ++loading; // Không cho lần tải cũ ghi đè giá vừa lưu.
-      if (status.textContent==='Đang cập nhật…') status.textContent='';
+      missed ||= reading;
+      reading = false;
       const row = {...rows.get(id),...result,id,kg:s.kg,legacy:null};
       if (rows.has(id)) rows.set(id,row);
       edits.delete(id);
@@ -347,10 +380,11 @@ window.pricePanel = (() => {
       return true;
     } catch (err) {
       s.failure=true;
-      s.message=err.message;
-      s.conflict=err.conflict;
+      s.message=err.conflict ? '' : err.message;
+      // Mất mạng lúc đã chọn thì hỏi lại, đừng quên giá mới ở nơi kia.
+      s.conflict=err.conflict || (resolve || choice==='notion' ? conflict : null);
       return false;
-    } finally {saving.delete(id);update(id);}
+    } finally {saving.delete(id);update(id);resume();}
   }
   function setValue(id,key,value) {
     const state=edits.get(id);
@@ -367,7 +401,7 @@ window.pricePanel = (() => {
     const name=e.target.closest('[data-price-id]');
     if (name) {
       const id=name.dataset.priceId;
-      if (window.itemPanel && name.closest('#pr_table')) return void itemPanel.open(id,'gia');
+      if (name.closest('#pr_table')) return void itemPanel.open(id,'gia');
       $('#pr_title').textContent=rows.get(id)?.name || name.textContent;
       mount($('#pr_item'),id);
       $('#pr_dialog').showModal();
@@ -398,18 +432,22 @@ window.pricePanel = (() => {
         if (await save(id)) n++;
       }
       const left = [...edits.values()].filter(s=>rows.has(s.id) && !visible.includes(s.id) && dirty(s));
+      const failed = ids.filter(id=>edits.has(id) && dirty(edits.get(id)) && !edits.get(id).conflict).length;
+      const waiting = visible.filter(id=>edits.get(id)?.conflict).length;
       const other = left.filter(s=>rows.get(s.id).posting!==posting).length;
       status.textContent=['Đã lưu '+n+' / '+ids.length+' món.',
-        n<ids.length && 'Kiểm tra các dòng chưa lưu.',
+        failed && 'Kiểm tra các dòng chưa lưu.',
+        waiting && 'Còn '+waiting+' món đang chờ chọn giá.',
         other && 'Còn '+other+' món chưa lưu ở tab '+(posting?'Chưa đăng':'Đang đăng')+'.',
         left.length>other && 'Còn '+(left.length-other)+' món chưa lưu đang bị bộ lọc che.'
       ].filter(Boolean).join(' ');
-      flash(status.textContent,5000,n<ids.length);
+      flash(status.textContent,5000,n<ids.length || waiting>0);
     } finally {
       bulk=false;
       if (priceFilter.value==='missing') draw({pickTab:true});
       else count();
+      resume();
     }
   };
-  return {open,mount,mask,fromHome};
+  return {open:()=>open(),mount,mask,fromHome,unsaved};
 })();
