@@ -127,7 +127,7 @@ function cardLink(card, gid, now) {
 }
 
 function matchCard(cards, p, usedIds, status, now) {
-  const expected = normalizedCaption(p.text);
+  const forms = require('./list-text').shownForms(p.text), expected = forms[0];
   const seen = new Map();
   for (const card of cards) {
     const ref = cardLink(card, p.gid, now);
@@ -135,7 +135,7 @@ function matchCard(cards, p, usedIds, status, now) {
     const sameId = p.facebookId && ref.id === p.facebookId;
     if (p.facebookId && !sameId) continue;
     if (!sameId) {
-      if (expected.length < 16 || !card.messages.some(text => captionMatch(text, expected))) continue;
+      if (expected.length < 16 || !card.messages.some(text => forms.some(form => captionMatch(text, form)))) continue;
       if (!ref.when || ref.when.until < p.postedAt - 5 * MINUTE) continue;
       if (status !== 'ok' && ref.when.from > p.postedAt + DAY) continue;
     }

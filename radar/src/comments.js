@@ -204,7 +204,8 @@ function inPageComments(publication = null) {
     if (target) a.setAttribute('data-lcr-comment', target);
     out.push(publication ? { ...comment, id, target, parentId: permalink?.replyId ? permalink.commentId || '' : '' } : comment);
   }
-  return publication ? { comments: out, ownComments, confirmed: !!root, unread, diagnostics } : out;
+  return publication ? { comments: out, ownComments, confirmed: !!root,
+    messages: [...(root?.querySelectorAll('[data-ad-preview="message"],[data-ad-comet-preview="message"],[data-ad-rendering-role="story_message"]') || [])].map(m => m.innerText || ''), unread, diagnostics } : out;
 }
 
 async function readComments(page, { expand = 3, wait = 6000, publication = null } = {}) {

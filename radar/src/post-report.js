@@ -12,12 +12,14 @@ const PENDING = "p.status = 'cho_duyet'";
 const EXPIRED = "p.status = 'het_han'";
 const NOT_FOUND = "p.status = 'khong_thay'";
 const UNCERTAIN = `COALESCE(NOT (${LIVE} OR ${PENDING} OR ${NOT_LIVE} OR ${REMOVED} OR ${NOT_FOUND} OR ${EXPIRED}),1)`;
+const FIX = `(${LIVE} AND p.reviewNote LIKE 'Sai số thứ tự%')`;
 const FILTERS = {
+  fix: ['needsFix', FIX],
   live: ['posts', LIVE], pending: ['pending', PENDING], review: ['uncertain', UNCERTAIN],
   failed: ['notPublished', NOT_LIVE], removed: ['removed', REMOVED], notfound: ['notFound', NOT_FOUND], expired: ['expired', EXPIRED]
 };
 const COUNTS = `COUNT(*) attempts,
-  COALESCE(SUM(${LIVE}),0) posts, COALESCE(SUM(${APPROVED}),0) approved,
+  COALESCE(SUM(${LIVE}),0) posts, COALESCE(SUM(${FIX}),0) needsFix, COALESCE(SUM(${APPROVED}),0) approved,
   COALESCE(SUM(${PENDING}),0) pending, COALESCE(SUM(${NOT_LIVE}),0) notPublished,
   COALESCE(SUM(${REMOVED}),0) removed, COALESCE(SUM(${UNCERTAIN}),0) uncertain, COALESCE(SUM(${NOT_FOUND}),0) notFound, COALESCE(SUM(${EXPIRED}),0) expired,
   COALESCE(SUM(CASE WHEN ${LIVE} THEN p.buyers END),0) buyers,
@@ -60,7 +62,7 @@ function publicationReport(store, params, now = Date.now()) {
   const matched = total[count];
   const lastPage = Math.max(0, Math.ceil(matched / limit) - 1) * limit;
   const offset = Math.max(0, Math.min(lastPage, Math.floor(Number(params.get('offset'))) || 0));
-  const detail = x.prepare(`SELECT p.id, p.gid, p.status, p.link, p.acc, p.groupName, p.postedAt, p.publishedAt, p.confirmedAt, p.reviewedAt, p.reason, p.reviewNote,
+  const detail = x.prepare(`SELECT p.id, p.gid, p.status, p.link, p.acc, p.groupName, p.postedAt, p.publishedAt, p.confirmedAt, p.reviewedAt, p.reason, p.reviewNote, CASE WHEN ${FIX} THEN p.text ELSE '' END fixText,
     COALESCE(NULLIF(p.title,''),j.title,'') title
     FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId WHERE ${postedInRange} AND ${condition}
     ORDER BY p.postedAt DESC, p.id DESC LIMIT ? OFFSET ?`).all(since, until, limit, offset);

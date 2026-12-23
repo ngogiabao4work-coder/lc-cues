@@ -34,10 +34,10 @@
       .split('\n').filter(row=>row.trim()).join('\n');
   }
 
-  function line(template,member,item,detail=false) {
+  function line(template,member,item,detail=false,style=0) {
     if (member.line) { template = member.line; member = {...member,showPrice:true}; }
     const exact = member.showPrice===false ? '' : price.exactLabel(item.price);
-    const mx = exact ? price.priceMx(item.price) : '';
+    const mx = exact ? price.priceAs(item.price,style) : '';
     const fields = {'số':member.n,'tên':member.label||item.name,'ghi chú':member.note||'',
       'giá':exact,'giá mx':detail?exact:mx};
     // Chỉ thay ô trong mẫu. Giữ nguyên ngoặc spintax của giá và nội dung người bán.

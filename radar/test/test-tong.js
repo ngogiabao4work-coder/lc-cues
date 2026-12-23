@@ -65,10 +65,11 @@ test('tạo bài tổng 4 món, 7 ảnh → 2 khung PNG cạnh dài 2048 rồi 4
   assert.deepEqual(j.images, [...j.collage.files, ...j.collage.details]);
   assert.deepEqual(j.collage.details.map(f => +f.match(/-(\d+)\.png$/)[1]), [1, 2, 3, 4]);
   const cap = st.captionFor(j, 'ba').text;
-  const lines = cap.split('\n').filter(l => /^\d\. /.test(l));
+  assert.deepEqual([...cap.matchAll(/1\. Ngọn JF1 · ([^\n]+)/g)].map(m => m[1]), ['1mx', '1.x triệu', '1,x triệu'], 'mỗi bài một kiểu giá');
+  const lines = require('../src/poster').spin(cap, () => 0).split('\n').filter(l => /^\d\. /.test(l));
   assert.equal(lines.length, 4);
   NAMES.forEach((n, i) => assert.ok(lines[i].startsWith(`${i + 1}. ${n}`), lines[i]));
-  assert.ok(/·\s*\{1mx\|/.test(lines[0]) && !/1tr5\b|1\.500\.000/.test(lines[0]), 'giá mập mờ: ' + lines[0]);
+  assert.ok(/·\s*1mx$/.test(lines[0]) && !/1tr5\b|1\.500\.000/.test(lines[0]), 'giá mập mờ: ' + lines[0]);
   assert.ok(!st.captionFor({ ...j, captions: { ba: '{ds chi tiết}' } }, 'ba').text.includes('mx'), 'ds chi tiết dùng giá đăng');
   assert.ok(/1m5/.test(st.captionFor({ ...j, captions: { ba: '{ds chi tiết}' } }, 'ba').text.split('\n')[0]));
 });

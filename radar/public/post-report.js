@@ -37,6 +37,7 @@
     const meta = [
       t.approved !== t.posts ? number.format(t.approved) + ' bài từng lên' : '',
       t.notPublished ? number.format(t.notPublished) + ' từ chối / không lên' : '',
+      t.needsFix ? number.format(t.needsFix) + ' cần sửa chữ' : '',
       t.removed ? number.format(t.removed) + ' đã gỡ / link lỗi' : '',
       t.expired ? number.format(t.expired) + ' không rõ sau 14 ngày' : '',
       t.notFound ? number.format(t.notFound) + ' không tìm thấy' : '',
@@ -56,6 +57,7 @@
         <td role="cell">${detail ? esc(reason(detail)) : ''}
           ${row.reviewNote ? `<div class="po-report-meta">${esc(row.reviewNote)}</div>` : ''}
           ${row.reviewedAt && !row.confirmedAt ? `<div class="po-report-meta">Kiểm tra ${stamp(row.reviewedAt)}</div>` : ''}
+          ${row.fixText ? `<button class="btn" type="button" data-copy-text="${esc(row.fixText)}" style="margin:var(--s1) 0">Chép caption gốc</button>` : ''}
           ${row.link ? `<div>${openLink(row.link, 'Mở bài Facebook')}</div>` :
             ['cho_duyet', 'khong_ro'].includes(status) ? `<button class="btn" type="button" data-open-review="${row.id}" style="margin-top:var(--s1)">Đối soát</button>` : ''}</td></tr>`;
     }).join('');
@@ -311,6 +313,7 @@
   output.addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
+    if (button.dataset.copyText) return navigator.clipboard.writeText(button.dataset.copyText).then(() => flash('Đã chép caption gốc'), () => flash('Trình duyệt không cho chép. Mở lại app rồi thử lần nữa.'));
     if (button.dataset.openReview) return poGoReview(button.dataset.openReview);
     if (button.hasAttribute('data-offset')) {
       offset = Number(button.dataset.offset);

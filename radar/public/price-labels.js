@@ -31,6 +31,19 @@ function priceSpin(price) {
   return price >= 1e4 ? choices('xxk', 'xx nghìn') : '';
 }
 
+/* Năm kiểu viết giá ẩn số lẻ cho bài nhiều món: cùng số thứ tự kiểu thì mọi món viết giống nhau. */
+const styles = [
+  {unit:'mx', round:'m', small:'xxk'}, {unit:'.x triệu', round:' triệu', small:'xx nghìn'}, {unit:',x triệu', round:' triệu', small:'xx nghìn'},
+  {unit:'mx', round:'m', small:'xxk', low:' nhỏ'}, {unit:'mx', round:'m', small:'xxk', low:' bé'}
+];
+function priceAs(value, index) {
+  const p = validPrice(value), s = styles[index];
+  if (p < 1e4) return priceLong(p);
+  const step = p >= 1e6 ? 1e6 : 1e5;
+  if (p >= 1e6 && p % 1e6 === 0) return p / 1e6 + s.round;
+  return (Math.floor(p / step) || '') + (p >= 1e6 ? s.unit : s.small) + (p >= 1e5 && p % step < step / 2 ? s.low || '' : '');
+}
+
 const validPrice = value => {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? Math.round(n) : 0;
@@ -52,7 +65,7 @@ function exactLabel(value) {
   return (typeof module==='object' ? require('./sale-input') : window.saleInput).formatPrice(price);
 }
 
-const api={choices,priceSpin,priceLong,validPrice,priceMx,exactLabel};
+const api={choices,priceSpin,priceLong,validPrice,priceMx,priceAs,styles,exactLabel};
 if(typeof module==='object') module.exports=api;
 else window.priceLabels=api;
 })();

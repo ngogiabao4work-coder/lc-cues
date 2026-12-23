@@ -97,7 +97,7 @@ test('Hôm nay và Hôm qua dùng hai mốc nửa đêm giờ Việt Nam cho m�
   assert.equal(past.since, yesterday);
   assert.equal(past.until, midnight);
   assert.deepEqual(past.total, {
-    attempts: 6, posts: 1, approved: 2, pending: 1, notPublished: 0, removed: 1,
+    attempts: 6, posts: 1, needsFix: 0, approved: 2, pending: 1, notPublished: 0, removed: 1,
     uncertain: 2, expired: 0, notFound: 1, buyers: 0, cmts: 0
   });
   assert.equal(past.matched, 6);

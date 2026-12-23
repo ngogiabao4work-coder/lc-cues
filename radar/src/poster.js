@@ -37,9 +37,11 @@ const { DATA_DIR } = require('./db');
 const watermark = require('./watermark');
 const tong = require('./tong');
 const tongCaption = require('../public/tong-caption');
+const PRICE_STYLES = require('../public/price-labels').styles;
 const collageRenderer = require('./collage');
 const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
+const listText = require('./list-text');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -72,7 +74,7 @@ const norm = normalizedCaption;
 /* ---------- Spintax: {a|b|{c|d}} – lồng nhau được; \| là dấu | thật ---------- */
 function spin(text, random = Math.random) {
   let s = String(text || '').replace(/\\\|/g, '\u0001');
-  for (let i = 0; i < 400; i++) {
+  for (let i = 0; i < 4000; i++) {
     const m = s.match(/\{([^{}]*)\}/); if (!m) break;
     const opts = m[1].split('|'); s = s.slice(0, m.index) + opts[Math.floor(random(opts.length) * opts.length)] + s.slice(m.index + m[0].length);
   }
@@ -1026,10 +1028,26 @@ class PostStore {
   }
   /* ---------- v5.10.0: BÀI TỔNG – nhiều món một bài, ảnh ghép, {ds} = danh sách đánh số ---------- */
   memberInfo(m) { const r = this.x.prepare('SELECT name, status, price FROM items WHERE id = ?').get(m.itemId); return r || { name: m.itemId, status: '', price: 0 }; }
-  dsLines(j, detail = false) {
-    return (j.members || []).map(m => tongCaption.line(j.collage?.lineTemplate, m, this.memberInfo(m), detail)).join('\n');
+  dsLines(j, detail = false, style = 0) {
+    return (j.members || []).map(m => tongCaption.line(j.collage?.lineTemplate, m, this.memberInfo(m), detail, style)).join('\n');
   }
-  fillDs(text, j) { return String(text).replace(/\{\s*ds\s+chi\s+tiết\s*\}/giu, () => this.dsLines(j, true)).replace(/\{\s*ds\s*\}/giu, () => this.dsLines(j, false)); }
+  /* Một bài dùng một kiểu viết giá cho mọi dòng, mỗi lượt đăng rút một kiểu. */
+  dsSpin(j) {
+    const lists = [...new Set(PRICE_STYLES.map((_, i) => this.dsLines(j, false, i)))];
+    if (lists.length < 2) return lists[0] || '';
+    // Dấu | nằm ngoài ngoặc là chữ của người bán, không phải chỗ rút.
+    const plain = s => { let d = 0; return s.replace(/\\\||[{}|]/g, c => c === '{' ? (d++, c) : c === '}' ? (d--, c) : c === '|' && !d ? '\\|' : c); };
+    return '{' + lists.map(plain).join('|') + '}';
+  }
+  /* App vừa mở bài để đọc bình luận, tiện thể xem số thứ tự còn đúng không. Không mở thêm trang nào. */
+  noteShown(p, messages) {
+    if (!messages?.some(m => normalizedCaption(m))) return;
+    const bad = messages.some(m => listText.lostNumber(m, p.text));
+    if (bad === (p.reviewNote === listText.FIX_NOTE)) return;
+    this.x.prepare('UPDATE ppost SET reviewNote = ? WHERE id = ?').run(bad ? listText.FIX_NOTE : '', p.id);
+    if (bad) this.db.log('warn', `Bài ở nhóm ${p.groupName || p.gid} bị sai số thứ tự. Xem Báo cáo, lọc Cần sửa chữ.`);
+  }
+  fillDs(text, j) { return String(text).replace(/\{\s*ds\s+chi\s+tiết\s*\}/giu, () => this.dsLines(j, true)).replace(/\{\s*ds\s*\}/giu, () => this.dsSpin(j)); }
   soldMembers(j) {
     return (j.members || []).filter(m => { const it = this.memberInfo(m); return it.status === 'Đã bán' || this.itemStockIssue(m.itemId); });
   }
@@ -2605,7 +2623,7 @@ class AccountRunner {
         continue;
       }
       // đọc bình luận
-      const { comments, confirmed, unread, diagnostics } = await readComments(page, { expand: 2, wait: 5000, publication: p.link });
+      const { comments, confirmed, unread, diagnostics, messages } = await readComments(page, { expand: 2, wait: 5000, publication: p.link });
       if (publicationLink(page.url(), p.gid) !== publicationLink(p.link, p.gid)) continue;
       const age = Date.now() - p.postedAt, next = age < 6 * H ? rnd(25, 50) * 60e3 : age < DAY ? rnd(1, 2.5) * H : rnd(3, 6) * H;
       x.prepare('UPDATE ppost SET lastCheckAt = ?, nextCheckAt = ? WHERE id = ?').run(Date.now(), Date.now() + next, p.id);
@@ -2619,6 +2637,7 @@ class AccountRunner {
         continue;
       }
       const pp = x.prepare('SELECT * FROM ppost WHERE id = ?').get(p.id);
+      st.noteShown(pp, messages);
       const { newBuyers, visible, otherCount } = st.observePublicationComments(pp, comments, s);
       const j = st.job(p.jobId);
       const who = newBuyers.at(-1);
@@ -2709,8 +2728,7 @@ async function closeComposer(page) {
 async function humanType(page, text) {   // gõ từng cụm 3–25 ký tự, nghỉ ngắn ngẫu nhiên; Enter = xuống dòng trong khung đăng
   const lines = text.split(/\r?\n/);
   for (let i = 0; i < lines.length; i++) {
-    let l = lines[i];
-    while (l.length) { const n = rint(3, 25); await page.keyboard.insertText(l.slice(0, n)); l = l.slice(n); await page.waitForTimeout(rint(40, 260)); }
+    for (const part of listText.chunks(lines[i], () => rint(3, 25))) { await page.keyboard.insertText(part); await page.waitForTimeout(rint(40, 260)); }
     if (i < lines.length - 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(rint(80, 400)); }
     if (Math.random() < 0.08) await page.waitForTimeout(rint(600, 1800));   // thỉnh thoảng dừng như đang nghĩ
   }
@@ -2806,8 +2824,9 @@ async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(u
   await box.click(); await page.waitForTimeout(rnd(400, 900));
   await humanType(page, text);
   await page.waitForTimeout(rnd(1000, 2200));
-  // kiểm 1: chữ còn nguyên
+  // kiểm 1: chữ còn nguyên, số thứ tự không bị Facebook đổi thành danh sách
   const typed = await box.innerText().catch(() => '');
+  if (await box.locator('li').count() || listText.lostNumber(typed, text)) { await closeComposer(page); return { status: 'loi', msg: 'Facebook đổi các dòng đánh số thành danh sách – không đăng' }; }
   const a = norm(typed), b = norm(text);
   if (b.length && (a.length < b.length * 0.9 || !a.includes(b.slice(0, Math.min(30, b.length))))) { await closeComposer(page); return { status: 'loi', msg: 'Gõ chữ không đủ / sai – không đăng' }; }
   // kiểm 2: ảnh

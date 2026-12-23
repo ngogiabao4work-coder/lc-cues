@@ -75,7 +75,7 @@ test('báo cáo cập nhật từ chờ duyệt sang đã lên hoặc từ chố
   assert.ok(store.recordPublicationReview(failed, { status: 'tu_choi', facebookId: '201', link: '', reason: 'Lý do: Không đúng nội quy' }));
   const filtered = publicationReport(store, new URLSearchParams('status=pending'));
   assert.deepEqual(filtered.attempts.map(r => r.id), [pending.id]);
-  assert.deepEqual(filtered.total, { attempts: 5, posts: 1, approved: 2, pending: 1, notPublished: 1, removed: 1, uncertain: 1, expired: 0, notFound: 0, buyers: 0, cmts: 0 });
+  assert.deepEqual(filtered.total, { attempts: 5, posts: 1, needsFix: 0, approved: 2, pending: 1, notPublished: 1, removed: 1, uncertain: 1, expired: 0, notFound: 0, buyers: 0, cmts: 0 });
   assert.equal(store.runLog(1)[0].link, link);
   assert.equal(store.runLog(1)[0].publicationStatus, 'ok');
   assert.equal(x.prepare('SELECT firstAt FROM ppost WHERE id=?').get(p.id).firstAt, 0);

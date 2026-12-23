@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.45.1 – Sửa số thứ tự bài tổng bị nhảy
+
+- **Lỗi:** thỉnh thoảng khung soạn của Facebook đổi "4. Bao…" thành danh sách, bài lên thành "1. … 2. 5. …". App đã đổi cách gõ để không bị nữa. Nếu Facebook vẫn đổi thì app dừng, **không đăng bài sai**.
+- **Giá trong một bài viết cùng một kiểu** (ví dụ toàn 3xxk, 1mx). Lượt đăng khác nhau vẫn rút kiểu khác nhau.
+- **Tìm bài đã lên bị lỗi:** khi mở bài để đọc bình luận, app xem luôn số thứ tự. Vào **Báo cáo**, lọc **Cần sửa chữ**, bấm **Chép caption gốc**, mở bài trên Facebook, bấm Chỉnh sửa rồi dán lại. App không tự sửa bài trên Facebook.
+
 ## v5.45.0 – Bài tổng: đồng bộ màu nền
 
 - **Đồng bộ màu nền tối trong khung** (mục Kiểu ảnh): nền ngả xanh hoặc ngả vàng được đưa về chung tông than. Bài mới bật sẵn, tắt được. Bài đã lưu giữ nguyên cho tới khi mở ra bật.
