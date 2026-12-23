@@ -48,11 +48,20 @@ async function fixture(t, count = 2) {
   const inventory = {writableScope:() => 'nguon',notions:{},notionWrites:0,refreshNotion:async () => ({ok:true})};
   const deny = async () => { throw Error('Không được gọi Notion khi mở Kho'); };
   const web = createWeb({db,inventory,dataDir,consign,run,request:deny,findEncoder:async () => ''});
-  const open = () => web.routes['GET /api/warehouse']();
+  const glance = () => web.routes['GET /api/warehouse']();
+  // Giống giao diện: còn đọc tệp ở nền thì tải lại.
+  const open = async () => {
+    for (let i = 0; i < 2000; i++) {
+      const data = await glance();
+      if (!data.web.checking) return data;
+      await new Promise(resolve => setTimeout(resolve,5));
+    }
+    assert.fail('Đọc tệp ở nền mãi không xong');
+  };
   const publish = () => web.routes['POST /api/web/deploy']({confirm:true});
   const states = async () => Object.fromEntries((await open()).rows.map(r => [r.id,r.web]));
   const sql = (text,...args) => x.prepare(text).run(...args);
-  return {db,x,sql,settings,driveRoot,dataDir,folder,add,hosting,web,open,publish,states};
+  return {db,x,sql,settings,driveRoot,dataDir,folder,add,hosting,web,glance,open,publish,states};
 }
 
 test('chưa có dấu thì ghi chưa rõ, đăng xong thì khớp, xem trước không ghi dấu', async t => {
@@ -301,6 +310,53 @@ test('không lộ giá thu, tên khách, tiền trả chủ, mã QR hay token', 
   assert.doesNotMatch(JSON.stringify(settings.get('publishedItems')),secret);
   fs.renameSync(config.driveRoot,config.driveRoot+'-x');
   assert.doesNotMatch(JSON.stringify(await open()),secret);
+});
+
+test('ổ Drive chậm: mở Kho không chờ đọc từng ảnh, đọc nền có giới hạn, lúc đăng đọc lại từ ổ', async t => {
+  const {web,glance,open,publish,add,states,x,driveRoot,folder} = await fixture(t);
+  await publish();
+  const files = fs.promises, stat = files.stat;
+  let calls = 0, busy = 0, most = 0;
+  t.mock.method(files,'stat',async file => {
+    if (!String(file).startsWith(driveRoot)) return stat(file);
+    calls++;
+    most = Math.max(most,++busy);
+    await new Promise(resolve => setTimeout(resolve,5));
+    try { return await stat(file); } finally { busy--; }
+  });
+  // Thay ảnh cùng tên: lần mở đầu trả ngay, chưa dám nói đổi, đọc xong mới báo.
+  fs.writeFileSync(path.join(driveRoot,folder(1),'1.png'),await image('#00ff00'));
+  await web.routes['POST /api/web/refresh']();
+  const first = await glance();
+  assert.equal(first.web.checking,true);
+  assert.deepEqual(first.rows.map(r => r.web.state),['live','live']);
+  assert.ok(calls < 4,'Đã chờ '+calls+' lần đọc');
+  assert.deepEqual((await states()).m1,{state:'changed',live:3200000,next:3200000,why:'Đổi ảnh'});
+  assert.equal(calls,4);
+  // Mở lại ngay sau đó dùng kết quả đã nhớ. Món mới chỉ đọc thêm ảnh của nó.
+  assert.equal((await glance()).web.checking,false);
+  assert.equal(calls,4);
+  add(3);
+  await open();
+  assert.equal(calls,6);
+  assert.equal(most,3);
+  // Trong lúc còn nhớ kết quả cũ, đăng vẫn đọc lại nên dấu theo ảnh mới, Kho khớp ngay.
+  fs.writeFileSync(path.join(driveRoot,folder(2),'1.png'),await image('#0000ff'));
+  await publish();
+  assert.equal(calls,12);
+  const after = await glance();
+  assert.equal(after.web.checking,false);
+  assert.deepEqual(after.rows.map(r => r.web.state),['live','live','live']);
+  // Tệp không đọc được cỡ thì không kết luận là đổi ảnh và không báo đọc mãi.
+  files.stat.mock.mockImplementation(async file => {
+    if (!String(file).startsWith(driveRoot)) return stat(file);
+    throw Error('fixture');
+  });
+  await web.routes['POST /api/web/refresh']();
+  assert.deepEqual((await open()).rows.map(r => r.web.state),['live','live','live']);
+  // Phần không cần đọc tệp vẫn báo ngay.
+  x.prepare("UPDATE items SET priceWeb=9000000 WHERE id='m1'").run();
+  assert.equal((await glance()).rows.find(r => r.id === 'm1').web.why,'Giá 3.200.000 → 9.000.000');
 });
 
 test('kho lớn: đọc bài bằng vài câu, không tăng theo số món', async t => {

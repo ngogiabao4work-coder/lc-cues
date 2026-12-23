@@ -1,12 +1,13 @@
 'use strict';
-const fs = require('node:fs/promises'), path = require('node:path');
+const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { specs, clean } = require('./validate');
 const { webPrice } = require('./price');
 const { VIDEO } = require('./video');
 
 const VERSION = 1; // Đổi cách tính bên dưới thì tăng số này, dấu cũ thành "chưa rõ" thay vì báo cả kho lệch.
-const labels = {code:'Đổi mã', name:'Đổi tên', specs:'Đổi thông số', photos:'Đổi ảnh', videos:'Đổi video', profile:'Đổi hồ sơ kiểm tra'};
+const labels = {code:'Đổi mã', name:'Đổi tên', specs:'Đổi thông số', photos:'Đổi ảnh', photoFiles:'Đổi ảnh',
+  videos:'Đổi video', videoFiles:'Đổi video', profile:'Đổi hồ sơ kiểm tra'};
 const short = value => createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex').slice(0,12);
 const money = price => price ? price.toLocaleString('vi-VN') : 'Hỏi giá';
 
@@ -15,32 +16,39 @@ const publishable = row => !row.prefs.hidden && !!row.code && row.photos.length 
 const publicClips = row => row.sold ? [] : (row.clips || [])
   .filter(name => VIDEO.test(name) && !/[\\/:]/.test(name) && !row.prefs.excluded.includes(name)).slice(0,2);
 
-// Cỡ và giờ sửa để nhận ra ảnh thay cùng tên. null khi có tệp chưa đọc được, lúc đó không kết luận.
-async function files(root, row, names) {
-  try {
-    return await Promise.all(names.map(async name => {
-      const {size,mtimeMs} = await fs.stat(path.join(root,row.dir,name));
-      return [name,size,Math.round(mtimeMs)];
-    }));
-  } catch { return null; }
-}
+const filesOf = (row, root) => [...row.photos, ...publicClips(row)].map(name => path.join(root,row.dir,name));
 
-// Dấu của một món, tính thẳng từ dòng Kho. Không tính updatedAt: sửa ô nội bộ
+// Dấu của một món, tính thẳng từ dòng Kho. mark: cỡ và giờ sửa của tệp, để nhận ra ảnh thay cùng tên.
+// Còn tệp chưa có thì phần đó là null, lúc so bỏ qua. Không tính updatedAt: sửa ô nội bộ
 // trên Notion cũng đổi mốc này nhưng khách không thấy gì khác.
-async function imprint(row, root) {
+function imprint(row, root, mark) {
   const name = clean(row.name);
   if (row.sold) return {code:row.code, name, sold:true};
-  const photos = await files(root,row,row.photos), clips = await files(root,row,publicClips(row));
+  const clips = publicClips(row);
+  const contents = names => {
+    const marks = names.map(file => [file,mark(path.join(root,row.dir,file))]);
+    return marks.every(m => m[1]) ? short(marks) : null;
+  };
   return {
     code:row.code, name, price:row.priceWeb || webPrice(row.price) || 0, specs:short(specs(row.specs)),
-    photos:photos && short([photos,Math.max(0,row.photos.indexOf(row.prefs.gridCover))]),
-    videos:clips && short([clips,row.prefs.videos]), profile:short(row.prefs.profile)
+    photos:short([row.photos,Math.max(0,row.photos.indexOf(row.prefs.gridCover))]), photoFiles:contents(row.photos),
+    videos:short([clips,row.prefs.videos]), videoFiles:contents(clips), profile:short(row.prefs.profile)
   };
 }
 
-// Dấu của mọi món đủ điều kiện lên web. Lúc đăng, gọi với đúng danh sách đem dựng và trước khi dựng.
-async function capture(rows, root) {
-  return Object.fromEntries(await Promise.all(rows.filter(publishable).map(async row => [row.id,await imprint(row,root)])));
+const imprints = (rows, root, mark) => Object.fromEntries(rows.filter(publishable).map(row => [row.id,imprint(row,root,mark)]));
+const watched = (rows, root) => rows.filter(row => !row.sold && publishable(row)).flatMap(row => filesOf(row,root));
+
+// Lúc đăng: gọi với đúng danh sách đem dựng, trước khi dựng, và luôn đọc lại tệp trên ổ.
+async function capture(rows, root, marks) {
+  const found = await marks.read(watched(rows,root));
+  return imprints(rows,root,file => found.get(file));
+}
+
+// Lúc mở Kho: trả ngay theo những gì đã biết, phần tệp đọc tiếp ở nền.
+function glance(rows, root, marks) {
+  const checking = marks.check(watched(rows,root));
+  return {checking, items:imprints(rows,root,marks.get)};
 }
 
 // Chỉ gọi sau khi bản đăng được xác nhận. Gắn với mã bản đăng để dấu của lần khác không bị dùng nhầm.
@@ -54,9 +62,11 @@ function recorded(settings) {
 
 function difference(old, now) {
   if (old.sold) return 'Web còn ghi đã bán';
-  const changes = old.price === now.price ? [] : ['Giá '+money(old.price)+' → '+money(now.price)];
-  for (const [key,text] of Object.entries(labels)) if (now[key] != null && old[key] !== now[key]) changes.push(text);
-  return changes.join(' · ');
+  const changes = new Set(old.price === now.price ? [] : ['Giá '+money(old.price)+' → '+money(now.price)]);
+  for (const [key,text] of Object.entries(labels)) {
+    if (old[key] != null && now[key] != null && old[key] !== now[key]) changes.add(text);
+  }
+  return [...changes].join(' · ');
 }
 
 // So cả Kho với bản đăng gần nhất. current: dấu hiện tại, null khi chưa đọc được Drive
@@ -104,4 +114,4 @@ function compare(rows, saved, current, unsure = '') {
   return {states, gone, counts, pending:Object.values(counts).reduce((a,b) => a+b,0),
     duplicates:current ? [...sharing].filter(([,list]) => list.length > 1).map(([code]) => code) : []};
 }
-module.exports = { publishable, publicClips, capture, record, recorded, compare };
+module.exports = { publishable, publicClips, capture, glance, record, recorded, compare };

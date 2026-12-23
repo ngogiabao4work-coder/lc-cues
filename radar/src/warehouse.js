@@ -2,7 +2,7 @@
 const { categoryOf } = require('./item-prices');
 const { label } = require('./consign');
 const { inventoryRows, savedFolders } = require('./web/drive-scan');
-const { capture, recorded, compare } = require('./web/imprint');
+const { glance, recorded, compare } = require('./web/imprint');
 const { preferences } = require('./web/settings');
 const { specs } = require('./web/validate');
 
@@ -63,15 +63,17 @@ function traded(sql, folders) {
 }
 
 // Kho nối giá, web và bài đăng của từng món. Chỉ đọc máy này, không gọi Notion hay Facebook.
-async function warehouse({db, settings, prices, comparisons, busy, connected}) {
+// Cỡ và giờ sửa của ảnh đọc ở nền, web.checking báo còn đang đọc để giao diện tải lại sau vài giây.
+async function warehouse({db, settings, prices, marks, comparisons, busy, connected}) {
   const sql = db.db, folders = savedFolders(db,settings), {driveRoot} = settings.config();
-  let list, current = null, error = '';
+  let list, current = null, checking = false, error = '';
   try {
     list = (await inventoryRows(db,settings)).rows;
     // Ổ Drive chưa tải xong có thể trả về thư mục rỗng thay vì báo lỗi.
     if (!list.some(r => r.photos.length) && Object.keys(recorded(settings) || {}).length) error = 'Không thấy ảnh nào trong thư mục gậy.';
-    else current = await capture(list.filter(r => !r.sold),driveRoot);
   } catch { error = 'Không đọc được thư mục ảnh.'; }
+  // Chưa có lần đăng để so thì khỏi đọc tệp.
+  if (!error) ({items:current, checking} = recorded(settings) ? glance(list,driveRoot,marks) : {items:{}, checking:false});
   if (error) {
     error += ' Kiểm tra Google Drive và đường dẫn ở Quản trị web → Ảnh và video.';
     list = (await inventoryRows(db,settings,folders)).rows;
@@ -102,7 +104,7 @@ async function warehouse({db, settings, prices, comparisons, busy, connected}) {
       web:NO_WEB, posts:jobs.get(r.id) || noPosts()});
   }
   return {rows, web:{connected, busy:working, auto:config.auto, publishedAt:settings.get('published')?.at || 0,
-    pending:web.pending, counts:web.counts, gone:web.gone, error}, comparisons, featured:config.site.showcase.codes};
+    pending:web.pending, counts:web.counts, gone:web.gone, checking, error}, comparisons, featured:config.site.showcase.codes};
 }
 
 // Ẩn hoặc hiện nhiều món trong một lượt. Dùng lần quét đã lưu nên không cần chờ Drive.
