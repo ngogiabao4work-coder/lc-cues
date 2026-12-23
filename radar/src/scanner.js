@@ -309,11 +309,11 @@ class Scanner {
       else await this.sleep(Math.min(0.3, (end - Date.now()) / 1000));
     }
   }
-  /* Mở lại Chrome sau sự cố, có nghỉ và có giới hạn. Long tự đóng cửa sổ thì dừng, không mở lại. */
+  /* Mở lại Chrome sau sự cố, có nghỉ và có giới hạn. Long tự đóng cửa sổ (hoặc không chắc) thì dừng, không mở lại. */
   async recover() {
     await this.sleep(0.3);   // chờ biết chắc là sập hay đóng tay
     if (this.stopFlag) return;
-    if (this.lost === 'dong') return this.halt(R.CLOSED);
+    if (R.STOP[this.lost]) return this.halt(R.STOP[this.lost]);
     let why = R.WHY[this.lost] || R.WHY.sap;
     while (!this.stopFlag) {
       const plan = R.nextReopen(this.reopens, Date.now());

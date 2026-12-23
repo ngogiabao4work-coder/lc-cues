@@ -1,6 +1,7 @@
 'use strict';
 /* Luật xử lý khi Chrome của máy quét gặp sự cố giữa vòng.
-   scanner.lost: 'treo' = trang không trả lời · 'sap' = Chrome hoặc tab tự chết · 'dong' = Long tự đóng cửa sổ (không mở lại). */
+   scanner.lost: 'treo' = trang không trả lời · 'sap' = Chrome hoặc tab tự chết · 'dong' = Long tự đóng cửa sổ · 'ngo' = không chắc sập hay đóng tay.
+   'dong' và 'ngo' thì dừng và báo, không mở lại. */
 const MAX_REOPEN = 3, WINDOW_MS = 3600e3;
 const REST_SEC = [60, 180, 300];   // nghỉ trước lần mở lại thứ 1, 2, 3 trong 1 giờ
 const TICK = 100;
@@ -25,8 +26,23 @@ function limit(work, ms, stopped = () => false) {
   });
 }
 
+/* App vừa bận hay không (truy vấn SQLite…). Đóng tay cách nhau chỉ khoảng 10-15 ms, app bận lâu hơn là hai tin tới cùng nhịp.
+   Lấy mẫu mỗi 20 ms, xem 3 mẫu gần nhất: bận quá 10 ms, hoặc cả tiến trình bị máy bắt chờ. */
+const BEAT = 20, BUSY_MS = 10, STALL_MS = 150;
+const usage = () => ({ at: performance.now(), active: performance.eventLoopUtilization().active });
+function loopWatch() {
+  const samples = [usage()];
+  const timer = setInterval(() => { samples.push(usage()); if (samples.length > 3) samples.shift(); }, BEAT);
+  timer.unref();
+  return {
+    stop: () => clearInterval(timer),
+    busy: () => { const now = usage(), old = samples[0]; return now.active - old.active > BUSY_MS || now.at - old.at > STALL_MS; }
+  };
+}
+
 /* Theo dõi tab đang quét. Chrome bị sập thì tab và cửa sổ mất cùng một nhịp;
-   đóng bằng tay thì tab báo đóng trước khi Chrome tắt (hoặc Chrome vẫn còn mở). */
+   đóng bằng tay thì tab báo đóng trước khi Chrome tắt (hoặc Chrome vẫn còn mở).
+   Cùng nhịp mà app vừa bận thì không phân biệt được. */
 function watchPage(sc, page) {
   page.on('response', r => sc.onResponse(r));
   page.on('crash', () => { if (sc.page === page) sc.lost ||= 'sap'; });
@@ -39,15 +55,20 @@ function watchPage(sc, page) {
   });
 }
 function watchContext(sc, ctx) {
+  const loop = sc.loop = loopWatch();   // chỉ đo khi đang mở Chrome
   ctx.on('close', () => {
+    loop.stop();
     if (sc.ctx !== ctx) return;   // app tự đóng, hoặc cửa sổ cũ
-    if (sc.lost !== 'dong' || sc.sameBeat) sc.lost = 'sap';
+    if (sc.lost !== 'dong') sc.lost = 'sap';
+    else if (sc.sameBeat) sc.lost = loop.busy() ? 'ngo' : 'sap';
     sc.ctx = null; sc.page = null; sc.status.browserOpen = false;
   });
 }
 
 const WHY = { treo: 'Trang Facebook bị treo', sap: 'Chrome bị sập' };
 const CLOSED = 'Cửa sổ Chrome đã bị đóng nên app dừng quét. Em bấm Bắt đầu quét khi muốn chạy tiếp';
+const UNSURE = 'Chrome đã bị đóng hoặc bị sập nên app dừng quét. Em bấm Bắt đầu quét khi muốn chạy tiếp';
+const STOP = { dong: CLOSED, ngo: UNSURE };
 const GAVE_UP = `Chrome bị sập hoặc treo quá ${MAX_REOPEN} lần trong 1 giờ nên app dừng quét. Em đóng bớt chương trình hoặc khởi động lại máy, rồi bấm Bắt đầu quét`;
 
-module.exports = { MAX_REOPEN, WINDOW_MS, REST_SEC, nextReopen, limit, watchPage, watchContext, WHY, CLOSED, GAVE_UP };
+module.exports = { MAX_REOPEN, WINDOW_MS, REST_SEC, nextReopen, limit, watchPage, watchContext, loopWatch, WHY, STOP, CLOSED, UNSURE, GAVE_UP };

@@ -37,11 +37,11 @@ test('limit: xong thì trả kết quả, treo thì báo hang, bấm dừng thì
   assert.deepEqual(stray, []);
 });
 
-function fake(sc) {
+function fake(sc, busy = false) {
   const page = Object.assign(new EventEmitter(), { url: () => 'https://www.facebook.com/groups/a' });
   const ctx = Object.assign(new EventEmitter(), { closed: 0, close: async () => { ctx.closed++; } });
   sc.ctx = ctx; sc.page = page; sc.lost = '';
-  R.watchContext(sc, ctx); R.watchPage(sc, page);
+  R.watchContext(sc, ctx); sc.loop.stop(); sc.loop.busy = () => busy; R.watchPage(sc, page);
   return { page, ctx };
 }
 const make = () => { const db = new DB(':memory:'); return { db, sc: new Scanner(db, { id: 'a1', name: 'Acc Một', mode: 'groups' }) }; };
@@ -60,6 +60,34 @@ test('phân biệt Chrome sập, tab sập, Long đóng cửa sổ, app tự đ�
   f = fake(sc); const old = f.page; sc.page = new EventEmitter(); old.emit('close'); assert.equal(sc.lost, '', 'tab cũ khi làm mới');
   f = fake(sc); await sc.closeBrowser(); f.page.emit('close'); f.ctx.emit('close');
   assert.equal(sc.lost, ''); assert.equal(f.ctx.closed, 1);
+});
+
+test('tab và Chrome đóng cùng nhịp lúc app đang bận: không chắc thì dừng và báo, không mở lại', async () => {
+  const { sc } = make();
+  sc.launch = async () => assert.fail('không được mở lại');
+  let f = fake(sc, true);
+  f.page.emit('close'); setImmediate(() => f.ctx.emit('close')); await wait(20);
+  assert.equal(sc.lost, 'ngo');
+  await sc.rest(60);
+  assert.equal(sc.status.alert, R.UNSURE); assert.match(R.UNSURE, /đóng hoặc bị sập/);
+  sc.stopFlag = false;
+  f = fake(sc, true); f.page.emit('crash'); f.page.emit('close'); f.ctx.emit('close');
+  assert.equal(sc.lost, 'sap', 'Chrome báo rõ tab sập thì luôn là sập');
+  f = fake(sc, true); f.page.emit('close'); await wait(20); f.ctx.emit('close');
+  assert.equal(sc.lost, 'dong');
+});
+
+test('đo app bận: nghẽn 30 ms thì nhận ra, rảnh lại thì thôi; không giữ tiến trình sống', async () => {
+  const loop = R.loopWatch();
+  let calm = false;
+  for (let i = 0; i < 50 && !calm; i++) { await wait(20); calm = !loop.busy(); }
+  assert.ok(calm);
+  const t0 = performance.now(); while (performance.now() - t0 < 30);
+  assert.equal(loop.busy(), true); await new Promise(setImmediate); assert.equal(loop.busy(), true);
+  calm = false; for (let i = 0; i < 50 && !calm; i++) { await wait(20); calm = !loop.busy(); }
+  assert.ok(calm); loop.stop();
+  const r = require('node:child_process').spawnSync(process.execPath, ['-e', `require(${JSON.stringify(require.resolve('../src/scan-recovery'))}).loopWatch()`], { timeout: 20000 });
+  assert.equal(r.status, 0);
 });
 
 test('mở lại lỗi cũng tính lượt; hết lượt thì dừng, có cảnh báo và Nhật ký; Bắt đầu lại xoá cảnh báo và tính lại từ đầu', async () => {
