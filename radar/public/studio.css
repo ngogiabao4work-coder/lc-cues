@@ -20,7 +20,6 @@
 #webExtra button[aria-pressed=true],#webMore[aria-expanded=true] { background:var(--accbg); color:var(--acc) }
 #web .wtabs { flex-wrap:nowrap; justify-content:flex-start; gap:clamp(6px,2vw,22px) }
 #web .wtabs button { padding-inline:0; min-width:0 }
-#web .wdetail { scroll-margin-top:88px }
 #post #po_sub:not(.po-expanded) { border-radius:0; background:transparent; border-bottom:1px solid var(--line); padding:0; overflow-x:auto }
 #post #po_sub:not(.po-expanded) button { min-height:42px; border-radius:0; border-bottom:3px solid transparent }
 #post #po_sub:not(.po-expanded) button.on { background:none; color:var(--acc); box-shadow:none; border-color:var(--acc) }

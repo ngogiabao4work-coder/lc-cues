@@ -9,7 +9,7 @@ window.itemPanel = (() => {
   document.body.append(dlg);
   const q = s => dlg.querySelector(s), qa = s => [...dlg.querySelectorAll(s)];
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
-  const money = n => n ? n.toLocaleString('vi-VN')+' ₫' : 'chưa có giá';
+  const money = n => n ? n.toLocaleString('vi-VN')+' ₫' : 'Hỏi giá';
   const btn = (action,label,extra='') => `<button type="button" class="btn" data-wi="${action}" ${extra}>${label}</button>`;
   const src = (r,file,thumb) => '/api/web/photo?'+new URLSearchParams({dir:r.dir,f:file,...(thumb?{thumb:'1'}:{})});
   const thumb = (r,file) => file ? `<img loading="lazy" class="wthumb" src="${esc(src(r,file,true))}" alt="">` : '<span class="wthumb">—</span>';
@@ -116,9 +116,9 @@ window.itemPanel = (() => {
 
   /* ---------- web ---------- */
   function web() {
-    // live là null khi web không bán món này, là 0 khi web ghi Liên hệ.
+    // live là null khi web không bán món này, là 0 khi web ghi Hỏi giá.
     const {state,live,next,why} = row.web, shown = live!=null, gone = state==='hidden' && shown;
-    const price = n => '<b>'+(n?money(n):'Liên hệ')+'</b>', prices = [];
+    const price = n => '<b>'+money(n)+'</b>', prices = [];
     if (shown) prices.push(live===(next||0)?'Giá trên web '+price(live):'Web đang hiện '+price(live));
     if (state==='new' || shown && next && next!==live) prices.push((shown?'sẽ lên ':'Giá sẽ lên ')+price(next));
     const note = gone ? 'Món này còn trên web đến lần đăng tiếp theo.' : why;

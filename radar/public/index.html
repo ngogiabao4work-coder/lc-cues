@@ -785,10 +785,25 @@ tr.rsep:hover td{background:var(--warnbg)}
 
 <!-- TOOLS (v2.4) -->
 <!-- KHO · wh_main do warehouse.js vẽ, wh_prices là Bảng giá -->
-<section id="warehouse">
-  <div id="wh_main"></div>
-  <div id="wh_prices" hidden></div>
-</section>
+<section id="warehouse"><div id="wh_main"></div><div id="wh_prices" hidden>
+  <div class="card" id="prices" role="region" aria-label="Bảng giá">
+    <div class="pr-top">
+      <div class="pr-tabs" role="tablist" aria-label="Trạng thái đăng bài">
+        <button type="button" role="tab" id="pr_active" aria-controls="pr_table" aria-selected="true">Đang đăng <span>0</span></button>
+        <button type="button" role="tab" id="pr_idle" aria-controls="pr_table" aria-selected="false" tabindex="-1">Chưa đăng <span>0</span></button>
+      </div>
+      <label hidden><input type="checkbox" id="pr_old" disabled> Tồn lâu trước</label>
+      <button class="btn" type="button" id="pr_cost" aria-pressed="false">Xem vốn và lãi</button>
+      <button class="btn pri" type="button" id="pr_saveAll" disabled hidden>Lưu tất cả</button></div>
+    <div class="pr-bar">
+      <input type="search" id="pr_find" aria-label="Tìm tên hoặc mã" placeholder="Tìm tên hoặc mã">
+      <select id="pr_type" aria-label="Loại"><option value="">Tất cả loại</option></select>
+      <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="missing">Thiếu giá bán</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
+    </div>
+    <p class="mut">Nhập 7m5, 900k hoặc 1tr2. Nếu bỏ trống, giá up bằng giá đăng và Radar tự tính giá web.</p>
+    <div id="pr_table" role="tabpanel" aria-labelledby="pr_active"></div><p id="pr_status" class="mut" role="status"></p>
+  </div>
+</div></section>
 <section id="post">
   <div class="po-shell">
     <div class="posub" id="po_sub" role="tablist">
@@ -796,7 +811,6 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button>
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
-      <button data-p="prices">Giá</button>
       <div id="po_advanced">
         <button data-p="rep">📈 Lịch sử gửi</button>
         <button data-p="lists">👥 Nhóm đăng bài</button>
@@ -896,25 +910,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     <p class="po-empty" id="pw_empty" role="status" hidden>Không tìm thấy món trong mục này. Thử tên khác hoặc đổi bộ lọc.</p>
   </div>
 
-  </div>
-  <div class="popane" data-p="prices">
-    <div class="card" id="prices">
-      <div class="pr-top"><h2>Giá bán</h2>
-        <label hidden><input type="checkbox" id="pr_old" disabled> Tồn lâu trước</label>
-        <button class="btn" type="button" id="pr_cost" aria-pressed="false">Xem vốn và lãi</button>
-        <button class="btn pri" type="button" id="pr_saveAll" disabled hidden>Lưu tất cả</button></div>
-      <div class="pr-tabs" role="tablist" aria-label="Trạng thái đăng bài">
-        <button type="button" role="tab" id="pr_active" aria-controls="pr_table" aria-selected="true">Đang đăng <span>0</span></button>
-        <button type="button" role="tab" id="pr_idle" aria-controls="pr_table" aria-selected="false" tabindex="-1">Chưa đăng <span>0</span></button>
-      </div>
-      <div class="pr-bar">
-        <input type="search" id="pr_find" aria-label="Tìm tên hoặc mã" placeholder="Tìm tên hoặc mã">
-        <select id="pr_type" aria-label="Loại"><option value="">Tất cả loại</option></select>
-        <select id="pr_filter" aria-label="Lọc giá"><option value="">Tất cả giá</option><option value="missing">Thiếu giá bán</option><option value="up">Chưa có giá up</option><option value="web">Giá web tự tính</option></select>
-      </div>
-      <p class="mut">Nhập 7m5, 900k hoặc 1tr2. Nếu bỏ trống, giá up bằng giá đăng và Radar tự tính giá web.</p>
-      <div id="pr_table" role="tabpanel" aria-labelledby="pr_active"></div><p id="pr_status" class="mut" role="status"></p>
-    </div>
   </div>
   <div class="popane" data-p="jobs">
   <div class="card" id="po_library">
@@ -2960,7 +2955,6 @@ function renderPostTab(p) {
   if (p === 'cal') pcLoad();
   if (p === 'wait') pwLoad();
   if (p === 'tong') window.ptList?.();
-  if (p === 'prices') pricePanel.open();
   if (p === 'rep') { poReview(); poReport(); }
   if (p === 'lists') window.postApproval?.open();
 }

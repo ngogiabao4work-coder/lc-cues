@@ -272,7 +272,7 @@ window.needPanel=(()=>{
     if(el)open('active',el.dataset.ndItem);
   });
   for(const event of ['pricesaved','needschanged'])window.addEventListener(event,()=>{
-    if(tab==='post'&&poSub==='prices')void refreshCounts();
+    if(tab==='warehouse'&&!document.getElementById('wh_prices').hidden)void refreshCounts();
   });
   return {open,count,refreshCounts,openRecord:id=>openRecord({id})};
 })();

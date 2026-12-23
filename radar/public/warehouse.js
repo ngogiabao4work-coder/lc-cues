@@ -34,7 +34,7 @@ const warehouse = (() => {
     ['code','Thiếu mã',r=>!offWeb(r) && !r.code]
   ];
   const test = (list,key) => list.find(item=>item[0]===key)[2];
-  const money = price => price ? price.toLocaleString('vi-VN')+' ₫' : 'Chưa có giá';
+  const money = price => price ? price.toLocaleString('vi-VN')+' ₫' : 'Hỏi giá';
   const type = r => r.specs.type || 'Chưa phân loại';
   const label = r => (r.code ? '#'+r.code+' ' : '')+r.name;
   const find = id => rows.find(r=>r.id===id);
@@ -405,7 +405,7 @@ const warehouse = (() => {
       if (request!==revision) return;
       if (data.web.busy && !deploying || data.web.checking) later(5000);   // xem lại tới khi web rảnh và kiểm xong ảnh
       const payload = JSON.stringify(data);
-      if (payload===seen && !loadError && !root.querySelector('.is-broken')) { loadedAt = Date.now(); return; }
+      const same = payload===seen && !loadError && !root.querySelector('.is-broken');
       seen = payload;
       const featured = data.featured || [];
       const rank = r => {
@@ -425,6 +425,7 @@ const warehouse = (() => {
       }
       if (!web.pending && !linksWaiting()) deployError = '';
       for (const id of picked) if (!find(id)) picked.delete(id);
+      if (same) return;   // rows vẫn là bản mới để hồ sơ món biết đã tải được, chỉ khỏi vẽ lại
     } catch(e) {
       if (request!==revision) return;
       loadError = e.message || 'Mất kết nối với Radar.';
@@ -440,30 +441,19 @@ const warehouse = (() => {
     catch { folders = 0; }
     if (mode==='issues') draw();
   }
-  // sub 'prices' mở Bảng giá. Không có sub thì về lưới, giữ nguyên bộ lọc đang dùng.
+  // Đổi tab luôn qua show('warehouse',sub): navigation giữ địa chỉ và che vốn khi rời Bảng giá.
+  // Không có sub thì về lưới, giữ nguyên bộ lọc đang dùng.
   function open(sub) {
-    if (sub==='prices') {
-      mode = 'prices';
-      window.pricePanel.open();
-    } else if (mode==='prices') {
-      mode = 'catalog';
-      window.pricePanel.mask();
-    }
+    mode = sub || 'catalog';
+    if (mode==='prices') window.pricePanel.open();
+    if (mode==='issues') countFolders();
     draw();
     return load();
   }
-  function go(next) {
-    if (mode==='prices') show('warehouse');
-    mode = next;
-    if (next==='issues') countFolders();
-  }
   // Nơi khác dẫn tới danh sách món còn thiếu, ví dụ Tổng quan web.
   function openChecks() {
-    show('warehouse');
-    category = query = $('#wh_query').value = '';
-    check = 'all';
-    go('issues');
-    draw();
+    clearFilter();
+    show('warehouse','issues');
   }
   function clearFilter() {
     category = state = query = $('#wh_query').value = '';
@@ -524,16 +514,16 @@ const warehouse = (() => {
         });
       case 'waiting': {
         const viewing = mode==='catalog' && state==='waiting';
-        go('catalog');
         clearFilter();
         if (!viewing) state = 'waiting';
+        if (mode!=='catalog') return show('warehouse');
         break;
       }
       case 'catalog':
-        if (mode==='catalog') clearFilter();
-        go('catalog');
+        if (mode!=='catalog') return show('warehouse');
+        clearFilter();
         break;
-      case 'issues': go('issues'); break;
+      case 'issues': return show('warehouse','issues');
       case 'type': category = b.dataset.key; break;
       case 'check': check = b.dataset.key; break;
       case 'clearFilter': clearFilter(); break;
@@ -583,7 +573,7 @@ const warehouse = (() => {
             web.pending++;
             if (web.counts) web.counts.changed++;
           }
-          const plain = n => n ? n.toLocaleString('vi-VN') : 'Liên hệ';
+          const plain = n => n ? n.toLocaleString('vi-VN') : 'Hỏi giá';
           Object.assign(r.web,{state:'changed',why:'Giá '+plain(r.web.live)+' → '+plain(r.web.next)});
         }
       }

@@ -206,7 +206,7 @@ test('Drive ngắt: Kho vẫn đủ món, không báo lệch vì mất ảnh, v�
     const data = await open(), by = Object.fromEntries(data.rows.map(r => [r.id,r]));
     assert.equal(data.rows.length,3);
     assert.match(data.web.error,pattern);
-    assert.match(data.web.error,/Quản trị web → Ảnh và video/);
+    assert.match(data.web.error,/Quản trị web → Thư mục ảnh/);
     assert.deepEqual(['m1','m2','m3'].map(id => by[id].web.state),['unknown','changed','unknown']);
     assert.equal(by.m1.web.live,3200000);
     assert.deepEqual(data.web.counts,{changed:1,new:0,hidden:0,gone:0});

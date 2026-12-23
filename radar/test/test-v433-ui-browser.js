@@ -538,7 +538,7 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
     assert.equal(layout.fits,true);
     assert.deepEqual(layout.first.slice(0,2), ['cal','wait']);
     if (width === 1366) {
-      assert.deepEqual(layout.first,['cal','wait','jobs','tong','prices']);
+      assert.deepEqual(layout.first,['cal','wait','jobs','tong']);
       assert.match(layout.status,/3 đang chạy/);
     }
     assert.equal(await advanced.locator('button:visible').count(),0);

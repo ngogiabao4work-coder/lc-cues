@@ -85,7 +85,7 @@ function confirmShare(x, folders, data) {
   return {ok:true};
 }
 
-// Chỉ trả vốn khi người dùng yêu cầu hiển thị trong bảng Giá.
+// Chỉ trả vốn khi người dùng yêu cầu hiển thị trong Bảng giá.
 function margins(x, rows) {
   const owned = new Map(x.prepare("SELECT id,cost FROM items WHERE status='Còn hàng'").all()
     .map(r => ['i:'+r.id,{id:r.id, cost:r.cost}]));

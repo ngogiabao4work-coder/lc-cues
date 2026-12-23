@@ -290,13 +290,17 @@ test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo
   await action(p,'create');
   await p.locator('#pe_title').waitFor();
   assert.equal(await p.locator('#pe_title').inputValue(),'Bài nháp');
-  for(const dest of ['cal','prices','wait','review','rep']) {
+  for(const dest of ['cal','wait','review','rep']) {
     await back();
     await action(p,dest);
     const tab=dest==='review'?'rep':dest;
     await p.locator('#post.on .popane.on[data-p="'+tab+'"]').waitFor();
     assert.equal(new URL(p.url()).hash,'#post/'+tab);
   }
+  await back();
+  await action(p,'prices');
+  await p.locator('#warehouse.on #prices').waitFor();
+  assert.equal(new URL(p.url()).hash,'#warehouse/prices');
   await back();
   await action(p,'web');
   await p.locator('#web.on').waitFor();

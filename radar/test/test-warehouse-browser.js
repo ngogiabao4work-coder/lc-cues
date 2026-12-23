@@ -112,7 +112,7 @@ test('thẻ nói rõ việc cần làm, thẻ ổn gọn một dòng, bấm từ
   assert.match(await oneLine(card(page, 'm031')), /Bao Thử <img src=x onerror=boom\(\)>.+Web riêng 1\.000\.000/);
   assert.equal(await card(page, 'm007').locator('.is-todo').count(), 0);
   assert.equal(await card(page, 'm008').locator('.is-todo').innerText(), 'Đã ẩn, web còn hiện');
-  assert.match(await oneLine(card(page, 'm050')), /Chưa có ảnh.+Chưa có giá.+Chưa lên web được Thiếu ảnh/);
+  assert.match(await oneLine(card(page, 'm050')), /Chưa có ảnh.+Hỏi giá.+Chưa lên web được Thiếu ảnh/);
   assert.match(await oneLine(card(page, 'm020')), /Đang giữ cọc.+Trên web$/);
   // Ký gửi không lên web nên không có dấu cộng và không có dòng web.
   assert.equal(await card(page, 'kg:12').locator('.wh-pick').count(), 0);
@@ -230,7 +230,7 @@ test('lưu giá: thẻ và thanh web đổi ngay, nhiều lần lưu chỉ tải
   await page.waitForTimeout(700);
   assert.equal(mock.reads, reads + 1);
 
-  await page.evaluate(() => warehouse.open('prices'));
+  await page.evaluate(() => show('warehouse','prices'));
   assert.equal(await page.locator('#wh_list').isVisible(), false);
   assert.equal(await page.locator('#wh_prices').evaluate(el => el.hidden), false);
   assert.equal(await page.locator('.wh-tabs').isVisible() && await page.locator('#wh_web b').isVisible(), true);
