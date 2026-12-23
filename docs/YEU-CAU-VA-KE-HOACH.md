@@ -60,7 +60,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Bài đăng phải hiện cả ký gửi | Hiện chung danh sách, có nhãn và ô lọc | 5.54.0 |
 | Đối soát chạy ngầm sau 3 tiếng | Tự kiểm tra khi tài khoản rảnh, tối đa 6 nhóm mỗi giờ | 5.49.0 |
 | Biết nhóm nào duyệt lâu, theo từng tài khoản | Bảng Nhóm duyệt lâu kèm gợi ý, trong Nhóm đăng bài | 5.55.0 |
-| Vài nhóm không có ô bình luận | Hai lần liền không có ô thì ngưng up 5 ngày, chỉ với tài khoản đó | 5.55.0 |
+| Vài nhóm không có ô bình luận | Hai bài khác nhau liên tiếp không có ô thì ngưng up nhóm 5 ngày, chỉ với tài khoản đó. Một bài bị khoá thì thôi up riêng bài đó | 5.55.0 |
 | Test giao diện lịch bị đỏ | Sửa để không phụ thuộc giờ chạy | 5.47.1 |
 
 ### Bài tổng

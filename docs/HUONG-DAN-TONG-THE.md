@@ -65,7 +65,7 @@ npm run kham
 |---|---|---|
 | Bài **Đang chờ kết quả** | Nhóm chưa duyệt hoặc Radar chưa kiểm tra | Chờ, đừng đăng lại cùng món vào nhóm đó |
 | Bài chờ nhiều ngày ở một nhóm | Nhóm bật duyệt bài, hoặc chỉ duyệt một tài khoản | Xem thẻ **Nhóm duyệt lâu** rồi làm theo gợi ý |
-| Không có ô bình luận ở vài nhóm | Bài chờ duyệt, bài bị tắt bình luận, hoặc nhóm hạn chế mình | Radar tự ngưng up ở nhóm đó 5 ngày. Muốn chạy lại sớm thì bấm **Up lại** trong thẻ Nhóm duyệt lâu |
+| Không có ô bình luận ở vài nhóm | Bài chờ duyệt, bài bị tắt bình luận, hoặc nhóm hạn chế mình | Hai bài khác nhau liên tiếp không có ô thì Radar ngưng up ở nhóm đó 5 ngày. Một bài bị khoá thì chỉ thôi up bài đó. Muốn chạy lại sớm thì bấm **Up lại** trong thẻ Nhóm duyệt lâu |
 | Không có ô bình luận ở mọi nơi | Tài khoản có thể bị Facebook hạn chế | Tắt tự chạy, xem Trạng thái tài khoản trên Facebook |
 | Thẻ tài khoản ghi **Nghỉ tới…** | Radar gặp cảnh báo và tự cho nghỉ | Vào Facebook kiểm tra. Chưa chắc thì đừng bấm Bỏ tạm nghỉ |
 | Báo **Chrome bị sập hoặc treo quá 3 lần** | Máy yếu hoặc Chrome lỗi | Đóng bớt chương trình hoặc khởi động lại máy, rồi bấm Quét |

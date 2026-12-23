@@ -797,7 +797,7 @@ class PostStore {
         AND p.link != '' AND p.status = 'ok' AND j.active = 1 AND j.status != 'daban'
         AND p.itemId != '' AND p.itemId = j.itemId
         AND NOT EXISTS (SELECT 1 FROM up_block b WHERE b.acc = p.acc AND b.gid = p.gid AND b.until > ?)
-      ORDER BY p.firstAt LIMIT ?`).all(acc, now, now - 3 * H, now, limit);
+      ORDER BY p.firstAt`).all(acc, now, now - 3 * H, now).filter(p => !upBlock.postStopped(this.x, p.id)).slice(0, limit);
   }
   commentText(p, action, s, price, override = null, random = Math.random, draft = null) {
     const history = this.x.prepare(`SELECT text, t FROM (
@@ -2518,11 +2518,12 @@ class AccountRunner {
       return !!eventId;
     }, p.link, note).catch(e => { if (e.blocked) throw e; note.why = e.message; return false; });
     if (note.code === upBlock.NO_BOX) {
-      const until = upBlock.miss(st.x, p), end = new Date(until);
+      const { until, stopped } = upBlock.miss(st.x, p), end = new Date(until);
+      if (stopped && !until) this.log('info', `⏸ ${p.groupName || p.gid}: bài "${p.title || p.id}" không có ô bình luận → thôi up riêng bài này, vẫn trả lời khách`);
       if (until) this.log('info', `⏸ ${p.groupName || p.gid}: không có ô bình luận → ngưng up ở nhóm này đến ${end.getDate()}/${end.getMonth() + 1}, vẫn trả lời khách`);
     }
     if (!eventId) return target ? skip(note.why || (!this.commentAllowed(p, action, target.rowId) ? 'ngoài giờ / hết lượt / bài hoặc món đã đổi' : 'chưa gửi')) : { attempted: false, confirmed: false, why: note.why || '', code: note.code || '' };
-    if (!target) upBlock.clear(st.x, p.acc, p.gid);   // đã gõ được vào ô bình luận của bài
+    if (!target) upBlock.clear(st.x, p);   // đã gõ được vào ô bình luận của bài
     // v4.3.9: bình luận vừa gửi chưa có link giờ (Facebook chỉ gắn href khi rê chuột) → chờ, rê chuột lên mốc giờ rồi đọc lại, tối đa 4 lần
     const existing = new Set([...before.ownComments, ...before.comments].map(c => c.id).filter(Boolean));
     let matches = [], after = null;
@@ -2542,7 +2543,7 @@ class AccountRunner {
         (target ? c.parentId === target.id : !c.reply));
     }
     const confirmed = matches.length === 1 && st.confirmPublicationComment(p.id, eventId, matches[0].id, target?.rowId);
-    if (confirmed && target) upBlock.clear(st.x, p.acc, p.gid);
+    if (confirmed && target) upBlock.clear(st.x, p);
     if (!confirmed) {   // ghi chẩn đoán để sửa tiếp: bài, số bình luận của mình đọc được, có bình luận chưa đọc được không
       try { const f = path.join(SHOT_DIR, `${p.acc}-${p.gid}-${Date.now()}-readback`); fs.mkdirSync(SHOT_DIR, { recursive: true });
         await this.page.screenshot({ path: f + '.png' }).catch(() => { });
@@ -2633,7 +2634,7 @@ class AccountRunner {
     // Giữ lượt cuối trong hạn mức hiện có cho khách đang đợi.
     for (const p of firsts.slice(0, Math.max(0, Math.min(open, budget - replies.length)))) {
       if (this.eng.updating || this.stopFlag || st.openBudget(acc, st.settings()) <= 0) break;
-      if (upBlock.until(x, acc, p.gid)) continue;
+      if (upBlock.blocked(x, p)) continue;
       const j = st.job(p.jobId);
       const defer = (ms = 5 * 60e3) => x.prepare('UPDATE ppost SET firstAt = ? WHERE id = ? AND firstDone = 0').run(Date.now() + ms, p.id);
       if (st.stockIssue(j)) { defer(); continue; }
@@ -2652,7 +2653,7 @@ class AccountRunner {
     for (const p of [...replies, ...check, ...ups]) posts.set(p.id, p);
     for (const p of posts.values()) {
       if (this.eng.updating || this.stopFlag) break;
-      if (!forBuyers.has(p.id) && upBlock.skipDue(st, p)) continue;   // nhóm vừa bị ngưng trong vòng này: không mở bài chỉ để up
+      if (!forBuyers.has(p.id) && upBlock.skipDue(st, p)) continue;   // vừa bị ngưng trong vòng này: không mở bài chỉ để up
       this.phase = 'Xem bài: ' + (p.groupName || p.gid);
       if (!await this.openPublication(p)) {
         x.prepare("UPDATE ppost SET nextCheckAt = ? WHERE id = ? AND status = 'ok'").run(now + 30 * 60e3, p.id);
@@ -2729,7 +2730,7 @@ class AccountRunner {
             }
             const note = !sent.attempted && !st.canSendUp(st.job(pp.jobId),snapshot)
               ? 'Giá vừa đổi hoặc không hợp lệ, kiểm tra lại ở lượt sau'
-              : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : sent.code === upBlock.NO_BOX ? 'Nhóm không có ô bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
+              : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : sent.code === upBlock.NO_BOX ? 'Bài không có ô bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
             // v5.38.0: chỉ tính lần đã bấm gửi mà không xác nhận được; chưa mở được ô bình luận không phải bị Facebook chặn
             if (sent.confirmed) this.upFails = 0; else if (sent.attempted) this.upFails = (this.upFails || 0) + 1;
             if (this.upFails >= 3) { this.upFails = 0; st.setUpPause(acc, 6 * H); this.log('alert', '⏸ Up thất bại 3 lần liên tiếp → acc nghỉ up 6 giờ'); }
@@ -3126,7 +3127,7 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
         const missing = await upBlock.surelyNoBox(page, publication);
         await checkWarn(page);
         if (!beforeSend()) return null;
-        return missing ? no('nhóm không có ô bình luận', upBlock.NO_BOX) : no('chưa thấy ô bình luận dưới bài');
+        return missing ? no('bài không có ô bình luận', upBlock.NO_BOX) : no('chưa thấy ô bình luận dưới bài');
       }
       await open.click();
       await page.waitForTimeout(1200);

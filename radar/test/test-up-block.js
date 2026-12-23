@@ -32,29 +32,51 @@ function fixture(t) {
   const slots = id => x.prepare('SELECT at, doneAt, skipNote FROM pup WHERE postId = ? ORDER BY n').all(id);
   return { db, store, x, post, get, slots, jobId };
 }
-const p1 = { acc: 'a1', gid: 'A', groupName: 'Nhóm A' };
+const p1 = { id: 1, acc: 'a1', gid: 'A', groupName: 'Nhóm A' }, p2 = { ...p1, id: 2 }, p3 = { ...p1, id: 3 };
+const miss = (...args) => upBlock.miss(...args).until;
 
-test('hai lần liền không có ô, cách đủ lâu, thì ngưng 5 ngày riêng acc đó; hết hạn thử lại một lần', t => {
+test('hai bài khác nhau liền không có ô, cách đủ lâu, thì ngưng 5 ngày riêng acc đó; hết hạn thử lại một lần', t => {
   const { x } = fixture(t);
-  assert.equal(upBlock.miss(x, p1, NOW), 0);
-  assert.equal(upBlock.miss(x, p1, NOW + 5 * 60e3), 0, 'hai bài mở sát nhau chỉ tính một lần');
+  assert.equal(miss(x, p1, NOW), 0);
+  assert.equal(miss(x, p2, NOW + 5 * 60e3), 0, 'hai bài mở sát nhau chỉ tính một lần');
   assert.equal(upBlock.until(x, 'a1', 'A', NOW + 5 * 60e3), 0);
-  const end = upBlock.miss(x, p1, NOW + H);
+  const end = miss(x, p2, NOW + H);
   assert.equal(end, NOW + H + 5 * DAY);
   assert.equal(upBlock.until(x, 'a1', 'A', end - 1), end);
   assert.equal(upBlock.until(x, 'a2', 'A', end - 1), 0, 'acc khác vẫn up');
   assert.equal(upBlock.until(x, 'a1', 'B', end - 1), 0, 'nhóm khác vẫn up');
-  assert.equal(upBlock.miss(x, p1, NOW + DAY), 0, 'đang ngưng thì không kéo dài thêm');
+  assert.equal(miss(x, p3, NOW + DAY), 0, 'đang ngưng thì không kéo dài thêm');
   assert.equal(upBlock.until(x, 'a1', 'A', end), 0, 'hết hạn');
-  assert.equal(upBlock.miss(x, p1, end + H), end + H + 5 * DAY, 'thử lại vẫn không có thì ngưng tiếp ngay');
+  assert.equal(miss(x, p3, end + H), end + H + 5 * DAY, 'thử lại vẫn không có thì ngưng tiếp ngay');
 });
 
 test('up được thì xoá đếm, phải đủ hai lần mới ngưng', t => {
   const { x } = fixture(t);
-  upBlock.miss(x, p1, NOW);
-  upBlock.clear(x, 'a1', 'A');
-  assert.equal(upBlock.miss(x, p1, NOW + H), 0);
-  assert.ok(upBlock.miss(x, p1, NOW + 2 * H));
+  miss(x, p1, NOW);
+  upBlock.clear(x, p3);
+  assert.equal(miss(x, p2, NOW + H), 0);
+  assert.ok(miss(x, p3, NOW + 2 * H));
+});
+
+test('một bài bị khoá bình luận: chỉ thôi up bài đó, không ngưng nhóm dù thử bao nhiêu lần, bài khác up được cũng không mở lại nó', t => {
+  const { store, x, post, slots } = fixture(t), s = () => store.settings();
+  const locked = post('A', { slots: [NOW - 60e3, NOW + 3 * H, NOW + 6 * H], first: NOW - 1 }), good = post('A');
+  const p = { ...p1, id: locked }, ok = { ...p1, id: good };
+  assert.deepEqual(upBlock.miss(x, p, NOW - 2 * H), { until: 0, stopped: false });
+  assert.deepEqual(upBlock.miss(x, p, NOW - 2 * H + 60e3), { until: 0, stopped: false }, 'sát nhau chưa tính');
+  upBlock.clear(x, ok);   // bài khác up được ở giữa: không xoá số đếm riêng của bài bị khoá
+  assert.deepEqual(upBlock.miss(x, p, NOW - H), { until: 0, stopped: true });
+  assert.deepEqual(upBlock.miss(x, p, NOW), { until: 0, stopped: false });
+  upBlock.clear(x, ok);
+  assert.deepEqual(upBlock.list(store, NOW), []);
+  assert.deepEqual(store.dueFirst('a1', NOW, 1), [], 'thôi thử bình luận đầu');
+  assert.deepEqual(store.selectUps('a1', s(), NOW).map(q => q.id), [good]);
+  assert.deepEqual(slots(locked).map(r => r.skipNote), [upBlock.NOTE, '', ''], 'lượt chưa tới giờ thì tới giờ mới bỏ');
+  store.selectUps('a1', s(), NOW + 3 * H + 1);
+  assert.deepEqual(slots(locked).map(r => r.skipNote), [upBlock.NOTE, upBlock.NOTE, '']);
+  assert.equal(upRates(store, 'today', NOW).total.noBox, 2);
+  assert.deepEqual(upBlock.resume(store, { acc: 'a1', gid: 'A' }), { ok: true });
+  assert.equal(upBlock.postStopped(x, locked), false);
 });
 
 test('đang ngưng: bỏ đúng lượt tới giờ, giữ lượt sau, không dồn, không thêm lượt cho nhóm khác, đếm đúng lý do', t => {
@@ -62,7 +84,7 @@ test('đang ngưng: bỏ đúng lượt tới giờ, giữ lượt sau, không d
   const a = post('A', { slots: [NOW - 60e3, NOW + 3 * H] }), late = post('A', { slots: [NOW - 5 * H] });
   const other = post('B', { slots: [NOW - 60e3, NOW + 3 * H] }), acc2 = post('A', { acc: 'a2' });
   const total = () => x.prepare('SELECT COUNT(*) n FROM pup').get().n, before = total();
-  upBlock.miss(x, p1, NOW - 2 * H); upBlock.miss(x, p1, NOW - H);
+  upBlock.miss(x, p1, NOW - 2 * H); upBlock.miss(x, p2, NOW - H);
   assert.deepEqual(store.selectUps('a1', s(), NOW).map(p => p.id), [other]);
   assert.deepEqual(store.selectUps('a2', s(), NOW).map(p => p.id), [acc2]);
   assert.deepEqual(slots(a).map(r => [r.doneAt, r.skipNote]), [[NOW, upBlock.NOTE], [0, '']]);
@@ -80,7 +102,7 @@ test('đang ngưng: bỏ đúng lượt tới giờ, giữ lượt sau, không d
 test('đang ngưng: không lấy bình luận đầu; bấm cho up lại thì chạy như thường', t => {
   const { store, x, post } = fixture(t), id = post('A', { slots: [], first: NOW - 1 });
   assert.equal(store.dueFirst('a1', NOW, 3)[0].id, id);
-  upBlock.miss(x, p1, NOW - 2 * H); upBlock.miss(x, p1, NOW - H);
+  upBlock.miss(x, p1, NOW - 2 * H); upBlock.miss(x, p2, NOW - H);
   assert.deepEqual(store.dueFirst('a1', NOW, 3), []);
   const until = NOW - H + 5 * DAY;
   assert.deepEqual(upBlock.list(store, NOW), [{ acc: 'a1', accName: 'Acc Một', gid: 'A', name: 'Nhóm A', url: 'https://www.facebook.com/groups/A', until, at: NOW - H }]);
@@ -91,7 +113,7 @@ test('đang ngưng: không lấy bình luận đầu; bấm cho up lại thì ch
   assert.deepEqual(upBlock.resume(store, { acc: 'a1', gid: 'A' }), { ok: true });
   assert.deepEqual(upBlock.list(store, NOW), []);
   assert.equal(store.dueFirst('a1', NOW, 3).length, 1);
-  assert.equal(upBlock.miss(x, p1, NOW), 0, 'đếm lại từ đầu');
+  assert.equal(miss(x, p1, NOW), 0, 'đếm lại từ đầu');
 });
 
 /* ---------- trang bài giả ---------- */
@@ -110,7 +132,7 @@ async function open(t, f, bodies, acc = { id: 'a1', name: 'Acc Một' }) {
     const m = r.request().url().match(/groups\/(\w+)\/posts\/(\d+)/);
     if (!m) return r.abort();
     opened.push(m[1] + '/' + m[2]);
-    return r.fulfill({ contentType: 'text/html', body: html(m[2], bodies[m[1]]) });
+    return r.fulfill({ contentType: 'text/html', body: html(m[2], bodies[m[2]] ?? bodies[m[1]]) });
   });
   runner.page = page; runner.launch = async () => {}; runner.log = (level, msg) => logs.push(msg);
   return { page, runner, opened, logs };
@@ -165,10 +187,10 @@ browserTest('hai acc chạy song song: lý do của acc này không lẫn sang a
   assert.deepEqual(f.x.prepare('SELECT acc FROM up_block').all().map(r => r.acc), ['a1']);
 });
 
-browserTest('cả vòng: ngưng ngay lần thứ hai, bài khác cùng nhóm không mở nữa, nhóm khác vẫn up, khách vẫn được đọc', async (t, f) => {
+browserTest('cả vòng: ngưng ngay ở bài thứ hai, bài khác cùng nhóm không mở nữa, nhóm khác vẫn up, khách vẫn được đọc', async (t, f) => {
   const { runner, opened, logs } = await open(t, f, { A: LIKE + KHACH, B: LIKE + BOX + SEND });
   upBlock.miss(f.x, p1, NOW - H);
-  upBlock.miss(f.x, { acc: 'a1', gid: 'B', groupName: 'Nhóm B' }, NOW - H);
+  upBlock.miss(f.x, { id: 4, acc: 'a1', gid: 'B', groupName: 'Nhóm B' }, NOW - H);
   const a1 = f.post('A', { slots: [NOW - 2 * 60e3] });
   await runner.maintenance();
   assert.deepEqual(opened, ['A/' + a1]);
@@ -186,4 +208,30 @@ browserTest('cả vòng: ngưng ngay lần thứ hai, bài khác cùng nhóm kh�
   assert.deepEqual([f.slots(b)[0].skipNote, f.store.countToday('a1', 'up')], ['', 1]);
   assert.equal(f.x.prepare("SELECT 1 FROM up_block WHERE gid = 'B'").get(), undefined);
   assert.equal(f.x.prepare("SELECT COUNT(*) n FROM pcmt WHERE postId = ? AND buyer = 1").get(read).n, 1);
+});
+
+browserTest('một bài bị khoá bình luận, bài khác cùng nhóm có ô: thôi mở bài khoá, bài khác vẫn up, khách của bài khoá vẫn được đọc', async (t, f) => {
+  const bodies = { A: LIKE + BOX + SEND }, { runner, opened, logs } = await open(t, f, bodies);
+  const locked = f.post('A', { slots: [NOW - 60e3, NOW + 4 * H] }), good = f.post('A', { slots: [NOW + 4 * H] });
+  bodies[locked] = LIKE + KHACH;
+  await runner.maintenance();
+  f.x.exec('UPDATE pcmt SET replyAt = 0, seenAt = 1');   // khách đã được trả lời từ lâu, chỉ còn xét lượt up
+  t.mock.timers.setTime(NOW + 100 * 60e3);
+  await runner.maintenance();
+  assert.equal(opened.filter(o => o === 'A/' + locked).length, 2);
+  assert.deepEqual(logs.filter(l => l.startsWith('⏸')), [`⏸ Nhóm A: bài "${locked}" không có ô bình luận → thôi up riêng bài này, vẫn trả lời khách`]);
+  assert.deepEqual(upBlock.list(f.store), []);
+  opened.length = 0;
+  t.mock.timers.setTime(NOW + 4 * H + 60e3);
+  f.x.prepare('UPDATE ppost SET nextCheckAt = ?').run(NOW + DAY);
+  await runner.maintenance();
+  assert.deepEqual(opened, ['A/' + good]);
+  assert.deepEqual(f.slots(locked).map(r => r.skipNote), [upBlock.NOTE, upBlock.NOTE]);
+  assert.deepEqual([f.slots(good)[0].skipNote, f.store.countToday('a1', 'up')], ['', 1]);
+  // tới hẹn đọc bình luận thì vẫn mở bài khoá
+  opened.length = 0;
+  f.x.prepare('UPDATE ppost SET nextCheckAt = 1 WHERE id = ?').run(locked);
+  await runner.maintenance();
+  assert.deepEqual(opened, ['A/' + locked]);
+  assert.equal(f.x.prepare('SELECT COUNT(*) n FROM pcmt WHERE postId = ? AND buyer = 1').get(locked).n, 1);
 });
