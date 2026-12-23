@@ -12,7 +12,7 @@ test.after(() => { if (path.dirname(fs.realpathSync(dir)) === tmp) fs.rmSync(dir
 
 const { DB } = require('../src/db');
 const { PostStore, PostEngine, dayKey } = require('../src/poster');
-const { publicationLink, cardTime, matchCard } = require('../src/publication-review');
+const { publicationLink, cardTime, assignCards } = require('../src/publication-review');
 const { publicationReport } = require('../src/post-report');
 const caption = 'Bán ngọn Peri, sẵn hàng ở Biên Hòa, giá một triệu tám.';
 
@@ -51,10 +51,11 @@ test('đối soát bài cần đúng ID hoặc caption khớp duy nhất cùng t
   const card = (id, label, text = caption) => ({
     messages: [text], links: [{ href: `https://www.facebook.com/groups/${gid}/posts/${id}`, label }], reason: 'Lý do: Lệch chủ đề'
   });
+  const matchCard = (cards, post, taken, status, at) => assignCards(cards, [{ id: 1, ...post }], taken, status, at).result.get(1) || null;
   assert.equal(matchCard([card('101', '1 ngày')], p, new Set(), 'ok', now), null);
   assert.equal(matchCard([card('101', '1 giờ', 'Bán món khác')], p, new Set(), 'ok', now), null);
   assert.equal(matchCard([card('101', '1 giờ'), card('102', '1 giờ')], p, new Set(), 'ok', now), null);
-  assert.equal(matchCard([card('101', '1 giờ'), card('102', '1 giờ')], p, new Set(['102']), 'ok', now).id, '101');
+  assert.equal(matchCard([card('101', '1 giờ'), card('102', '1 giờ')], p, new Set(['102']), 'ok', now).facebookId, '101');
   assert.equal(matchCard([card('101', '1 giờ', 'Đã sửa chữ')], { ...p, facebookId: '101' }, new Set(), 'tu_choi', now).reason, 'Lý do: Lệch chủ đề');
   assert.equal(cardTime('', '1 giờ', now).exact, 0);
   assert.equal(cardTime('2026-12-07T12:10:00+07:00', '', now).exact, Date.parse('2026-12-07T12:10:00+07:00'));

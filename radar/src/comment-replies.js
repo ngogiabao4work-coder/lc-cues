@@ -1,17 +1,19 @@
 'use strict';
 /* Nhận ra câu em đã tự trả lời khách trên Facebook, kể cả khi phản hồi đang bị thu gọn. */
-const {cardTime} = require('./publication-review');
-const label = text => String(text || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+const {cardTime} = require('./publication-review'), {strip} = require('./core');
+const label = text => strip(String(text || '')).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /* Mở phản hồi thu gọn ngay dưới các bình luận đã chọn, trên trang đang mở. Trả về số nút đã bấm. */
 async function openReplies(page, targets) {
   let clicked = 0;
-  for (const target of targets.slice(0, 3)) {
+  for (const target of targets) {
+    if (clicked >= 3) break;
     const found = await page.evaluate(slot => {
       document.querySelectorAll('[data-lcr-replies]').forEach(e => e.removeAttribute('data-lcr-replies'));
       const article = document.querySelector(`[data-lcr-comment="${slot}"]`);
       if (!article) return false;
-      const root = article.closest('[data-lcr-post]') || document.body;
+      const root = article.closest('[data-lcr-post]') || article.closest('[role="dialog"],[role="main"],main');
+      if (!root) return false;
       const isTop = a => /^(bình luận|comment)/i.test((a.getAttribute('aria-label') || '').trim());
       const button = /^(xem (tất cả )?(\d+ )?(phản hồi|câu trả lời)|.{1,80} đã (trả lời|phản hồi)\b|view (all )?(\d+ )?repl(y|ies)|.{1,80} replied\b)/i;
       // Đi lên tới khung chỉ chứa đúng bình luận này, để không bấm nhầm phản hồi của người khác.
@@ -31,10 +33,19 @@ async function openReplies(page, targets) {
   return clicked;
 }
 
-/* Câu của em nằm dưới đúng bình luận của khách. Khách hỏi trong nhánh phản hồi thì câu của em phải nằm sau câu đó. */
-function answerTo(comment, own) {
+/* Câu của em trả lời đúng người này, và nằm sau câu họ hỏi. Facebook ghi tên người được trả lời ở đầu câu;
+   không có tên thì tính cho người viết ngay phía trên trong cùng nhánh. */
+function answerTo(comment, own, comments) {
   const parent = comment.reply ? comment.parentId : comment.id;
-  return !parent ? null : own.find(c => c.parentId === parent && (!comment.reply || c.order > comment.order)) || null;
+  if (!parent) return null;
+  const others = comments.filter(c => (c.id === parent || c.parentId === parent) && !own.includes(c));
+  return own.find(answer => {
+    if (answer.parentId !== parent || (comment.reply && answer.order < comment.order)) return false;
+    const text = label(answer.text) + ' ', named = others.map(c => label(c.author)).filter(n => n && text.startsWith(n + ' '));
+    const to = named.sort((a, b) => b.length - a.length)[0] ||
+      label(others.filter(c => c.order < answer.order).sort((a, b) => b.order - a.order)[0]?.author);
+    return to === label(comment.author);
+  }) || null;
 }
 
 /* Chủ bài, hoặc bình luận mang đúng tên một tài khoản của em. Trong hộp thoại Facebook có lúc không đọc được chủ bài. */
@@ -49,7 +60,7 @@ function markAnswered(x, postId, result, settings) {
     WHERE postId = ? AND facebookId = ? AND buyer = 1 AND verified = 1 AND replied != 1 AND dismissedAt = 0`);
   let changed = 0;
   for (const comment of own.length ? result.comments : []) {
-    const answer = comment.id && !own.includes(comment) && answerTo(comment, own);
+    const answer = comment.id && !own.includes(comment) && answerTo(comment, own, result.comments);
     if (!answer) continue;
     const text = answer.text.startsWith(comment.author + ' ') ? answer.text.slice(comment.author.length + 1) : answer.text;
     changed += Number(update.run(text, postId, comment.id).changes);

@@ -126,24 +126,6 @@ function cardLink(card, gid, now) {
   return { link: postLink(gid, id), id, when: when || clock };
 }
 
-function matchCard(cards, p, usedIds, status, now) {
-  const forms = require('./list-text').shownForms(p.text), expected = forms[0];
-  const seen = new Map();
-  for (const card of cards) {
-    const ref = cardLink(card, p.gid, now);
-    if (!ref || usedIds.has(ref.id)) continue;
-    const sameId = p.facebookId && ref.id === p.facebookId;
-    if (p.facebookId && !sameId) continue;
-    if (!sameId) {
-      if (expected.length < 16 || !card.messages.some(text => forms.some(form => captionMatch(text, form)))) continue;
-      if (!ref.when || ref.when.until < p.postedAt - 5 * MINUTE) continue;
-      if (status !== 'ok' && ref.when.from > p.postedAt + DAY) continue;
-    }
-    seen.set(ref.id, { ...ref, reason: card.reason });
-  }
-  return seen.size === 1 ? [...seen.values()][0] : null;
-}
-
 async function advanceCards(page, articles) {
   const more = page.getByRole('button', { name: /^(Xem thêm bài viết|Tải thêm bài viết|See more posts|Load more posts)$/i }).first();
   const signature = await articles.last().evaluate((el, ref) =>
@@ -190,13 +172,13 @@ const VIEW_NOTE = {
   da_go: 'Facebook ghi nhận bài đã gỡ. Chưa thấy lý do trên bài.'
 };
 function candidates(cards, p, taken, status, now) {
-  const expected = normalizedCaption(p.text), out = [];
+  const forms = require('./list-text').shownForms(p.text), expected = forms[0], out = [];   // bài mất một số thứ tự vẫn là bài đó
   for (const card of cards) {
     const ref = card.ref || cardLink(card, p.gid, now);
     if (!ref || taken.has(ref.id)) continue;
     if (p.facebookId) { if (ref.id === p.facebookId) out.push({ card, ref, strength: 3, gap: 0 }); continue; }
     if (expected.length < 16) continue;
-    const kind = card.messages.map(t => captionMatch(t, expected)).sort().find(Boolean);   // 'exact' < 'prefix' theo thứ tự chữ
+    const kind = card.messages.flatMap(t => forms.map(form => captionMatch(t, form))).sort().find(Boolean);   // 'exact' < 'prefix' theo thứ tự chữ
     if (!kind || !ref.when) continue;
     if (ref.when.until < p.postedAt - 5 * MINUTE) continue;                          // thẻ cũ hơn lượt gửi → bài lần trước
     if (ref.when.from > p.postedAt + (status === 'ok' ? 3 * DAY : DAY)) continue;      // quá xa sau lượt gửi
@@ -315,4 +297,4 @@ async function readPublicationStatus(page, p, usedIds, checkAccess, stopped = ()
   return results.get(p.id) || { note: 'Đã dừng kiểm tra' };
 }
 
-module.exports = { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readPublicationStatus, readGroupStatuses, assignCards, reviewDelay, cardTime, matchCard };
+module.exports = { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readPublicationStatus, readGroupStatuses, assignCards, reviewDelay, cardTime };

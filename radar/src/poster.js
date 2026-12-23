@@ -43,7 +43,7 @@ const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const listText = require('./list-text');
 const commentReplies = require('./comment-replies');
-const { findWarning } = require('./fb-warning');
+const { findWarning, pageText } = require('./fb-warning');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -909,12 +909,15 @@ class PostStore {
   /* Câu khách còn chờ mà chưa thấy em trả lời trên trang, để mở phần phản hồi thu gọn dưới đó. */
   waitingComments(p, result, s) {
     const own = commentReplies.ownReplies(result, s), names = new Set([...s.ownAuthors, ...s.accs.map(a => a.name)].map(C.strip));
-    const find = this.x.prepare('SELECT buyer, replied, dismissedAt FROM pcmt WHERE postId = ? AND facebookId = ?');
-    return result.comments.filter(c => {
-      if (c.reply || !c.id || names.has(C.strip(c.author)) || commentReplies.answerTo(c, own)) return false;
+    const find = this.x.prepare('SELECT buyer, replied, dismissedAt, replyAt FROM pcmt WHERE postId = ? AND facebookId = ?');
+    const waiting = result.comments.filter(c => {
+      if (c.reply || !c.id || names.has(C.strip(c.author)) || commentReplies.answerTo(c, own, result.comments)) return false;
       const row = find.get(p.id, c.id);
       return row ? row.buyer && row.replied !== 1 && !row.dismissedAt : isBuyer(c.text, C.classifyComment(c.text, { postIntent: 'BAN' }).kind);
     });
+    // Người sắp được app trả lời thì mở trước, để không trả lời trùng câu em đã viết.
+    const due = c => find.get(p.id, c.id)?.replyAt || Infinity, at = new Map(waiting.map(c => [c, due(c)]));
+    return waiting.sort((a, b) => at.get(a) === at.get(b) ? 0 : at.get(a) - at.get(b));
   }
   observePublicationComments(p, list, s, ownComments = []) {
     const x = this.x, visible = new Map(), ownTexts = new Set([p.firstText, ...x.prepare('SELECT text FROM pact WHERE postId = ?').all(p.id).map(r => r.text)].filter(Boolean).map(commentKey));
@@ -1059,6 +1062,8 @@ class PostStore {
   noteShown(p, messages) {
     if (!messages?.some(m => normalizedCaption(m))) return;
     const bad = messages.some(m => listText.lostNumber(m, p.text));
+    // Bài đang thu gọn thì chưa thấy hết, không được coi là đã sửa xong.
+    if (!bad && messages.some(m => /(xem thêm|see more)\s*$/i.test(m))) return;
     if (bad === (p.reviewNote === listText.FIX_NOTE)) return;
     this.x.prepare('UPDATE ppost SET reviewNote = ? WHERE id = ?').run(bad ? listText.FIX_NOTE : '', p.id);
     if (bad) this.db.log('warn', `Bài ở nhóm ${p.groupName || p.gid} bị sai số thứ tự. Xem Báo cáo, lọc Cần sửa chữ.`);
@@ -2733,15 +2738,18 @@ async function pendingEvidence(page) {
     return { count: Number(count?.[1] || count?.[2] || 0), messages: [...new Set([...lines.filter(s => newSubmission.test(s)), ...alerts].filter(s => review.test(s)))] };
   }).catch(() => ({ count: 0, messages: [] }));
 }
-async function checkWarn(page) {
-  const found = await findWarning(page), locked = /facebook\.com\/(login|checkpoint|two_step_verification)/.test(page.url());
+async function checkWarn(page, sent) {
+  const found = await findWarning(page, sent), locked = /facebook\.com\/(login|checkpoint|two_step_verification)/.test(page.url());
   if (!found && !locked) return;
   const e = new Blocked(found ? found.word : 'Facebook yêu cầu đăng nhập / xác minh');
   e.around = found?.around || '';
-  // Chụp lại để em tự xem app báo đúng hay nhầm.
-  const shot = path.join(SHOT_DIR, `canh-bao-${Date.now()}.png`);
-  fs.mkdirSync(SHOT_DIR, { recursive: true });
-  if (await page.screenshot({ path: shot, timeout: 5000 }).then(() => true, () => false)) e.shot = shot;
+  // Chụp lại để em tự xem app báo đúng hay nhầm. Không chụp được thì vẫn phải dừng.
+  try {
+    const shot = path.join(SHOT_DIR, `canh-bao-${Date.now()}.png`);
+    fs.mkdirSync(SHOT_DIR, { recursive: true });
+    await page.screenshot({ path: shot, timeout: 5000 });
+    e.shot = shot;
+  } catch { }
   throw e;
 }
 async function closeComposer(page) {
@@ -2749,7 +2757,7 @@ async function closeComposer(page) {
     const d = page.getByRole('button', { name: /^(Bỏ|Bỏ bài viết|Thoát|Rời khỏi|Discard|Leave|Exit)$/i }).first(); if (await d.isVisible().catch(() => false)) await d.click(); } catch { }
 }
 async function humanType(page, text) {   // gõ từng cụm 3–25 ký tự, nghỉ ngắn ngẫu nhiên; Enter = xuống dòng trong khung đăng
-  const lines = text.split(/\r?\n/);
+  const lines = text.split(/\r?\n/).map(line => line.trimEnd());   // dòng chỉ có "- " cũng bị Facebook đổi thành danh sách
   for (let i = 0; i < lines.length; i++) {
     for (const part of listText.chunks(lines[i], () => rint(3, 25))) { await page.keyboard.insertText(part); await page.waitForTimeout(rint(40, 260)); }
     if (i < lines.length - 1) { await page.keyboard.press('Enter'); await page.waitForTimeout(rint(80, 400)); }
@@ -2888,19 +2896,20 @@ async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(u
   };
   const stop = beforeSubmit?.();
   if (stop) { await closeComposer(page); return stop; }
+  const before = { before: await pageText(page), mine: text };
   const net = watchSubmit(page);   // v4.2: nghe phản hồi của Facebook lúc gửi – thường có sẵn mã bài
   try {
     await btn.click({ timeout: 10000 });
     for (let k = 0; k < 75; k++) {
       await page.waitForTimeout(1000);
       const body = await bodyText(page);
-      await checkWarn(page);
+      await checkWarn(page, before);
       if (PENDING_LIMIT.test(body) && !PENDING_LIMIT.test(body0)) return { status: 'bo', msg: 'Nhóm đầy bài chờ duyệt của acc', group: { state: 'pending_limit', hours: 24 } };
       const pending = await pendingReason();
       if (pending) return { status: 'cho_duyet', msg: pending, facebookId: submitResult(net, gid).id || '', diag: { net: netSummary(net, gid) } };
       if (!(await dlg.isVisible().catch(() => false))) {
         await page.waitForTimeout(rnd(1500, 3000));
-        await checkWarn(page);
+        await checkWarn(page, before);
         return await confirmPost(page, gid, text, { oldIds, net, pendingReason });
       }
     }
@@ -3120,13 +3129,14 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
   await page.waitForTimeout(rnd(600, 1500));
   if (normalize(await box.innerText()) !== normalize(prefix + ' ' + text)) return no('gõ chữ không khớp');
   if (sameComment && !await sameComment()) return no('trang đổi trong lúc gõ, bình luận của khách không còn đúng chỗ');
+  const before = { before: await pageText(page), mine: text };
   if (!beforeSend() || !reserve()) {
     if (!prefix) await box.fill('').catch(() => { });
     return null;
   }
   await box.press('Enter', { timeout: 10000 });
   await page.waitForTimeout(rnd(4000, 8000));
-  await checkWarn(page);
+  await checkWarn(page, before);
   return !(await box.count()) || !(await box.innerText({ timeout: 3000 })).trim();
 }
 

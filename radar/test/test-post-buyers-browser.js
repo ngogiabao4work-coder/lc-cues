@@ -196,11 +196,25 @@ test('Em đã trả lời trên Facebook: mở đúng phản hồi thu gọn, gh
   assert.equal(store.waitingComments(p,result,s).some(c=>c.id==='501'),false);
 });
 
-test('Câu hỏi trong nhánh phản hồi chỉ tính đã trả lời khi câu của em nằm sau',()=>{
+test('Câu của em chỉ tính cho đúng người được trả lời, và phải nằm sau câu họ hỏi',()=>{
   const {answerTo}=require('../src/comment-replies');
-  const own=[{parentId:'1',order:2,text:'dạ'}];
-  assert.ok(answerTo({id:'1',reply:false,order:0},own));
-  assert.ok(answerTo({id:'8',parentId:'1',reply:true,order:1},own));
-  assert.equal(answerTo({id:'9',parentId:'1',reply:true,order:3},own),null);
-  assert.equal(answerTo({id:'2',reply:false,order:4},own),null);
+  const c=(id,author,order,parentId='')=>({id,author,order,parentId,reply:!!parentId,text:'giá nhiêu ạ'});
+  const an=c('1','An',0), binh=c('8','Bình Lê',1,'1'), late=c('9','An',3,'1'), all=[an,binh,late,c('2','Chi',4)];
+  const who=text=>{const own=[{parentId:'1',order:2,text}];return all.filter(x=>answerTo(x,own,all)).map(x=>x.id);};
+  assert.deepEqual(who('An 500k nha'),['1'],'trả lời An thì Bình vẫn còn chờ');
+  assert.deepEqual(who('Binh Lê, dạ còn em ib'),['8'],'trả lời Bình thì An vẫn còn chờ');
+  assert.deepEqual(who('dạ còn nha'),['8'],'không ghi tên thì tính cho người ngay phía trên');
+  assert.ok(answerTo(an,[{parentId:'1',order:1,text:'dạ còn nha'}],[an]));
+});
+
+test('Mở phản hồi thu gọn: không dừng sớm vì khách chưa ai trả lời, không bấm ra ngoài bài',async t=>{
+  const {openReplies}=require('../src/comment-replies'), page=await browser.newPage(); t.after(()=>page.close());
+  page.waitForTimeout=async()=>{};
+  const row=(i,more='')=>`<div><div role="article" aria-label="Bình luận dưới tên K${i}" data-lcr-comment="${i}">giá?</div>${more}</div>`;
+  const button='<div role="button" onclick="clicks.push(this.innerText);this.remove()">Xem 1 phản hồi</div>';
+  await page.setContent(`<script>clicks=[]</script><div data-lcr-post>${row(0)+row(1)+row(2)+[3,4,5,6].map(i=>row(i,button)).join('')}</div>`);
+  assert.equal(await openReplies(page,['0','1','2','3','4','5','6']),3,'mỗi lần mở bài bấm tối đa 3 nút');
+  await page.setContent(`<script>clicks=[]</script><div role="button" onclick="clicks.push(1)">Huy đã trả lời bạn: ok nha</div><div role="main">${row(0)}</div>`);
+  assert.equal(await openReplies(page,['0']),0);
+  assert.equal(await page.evaluate(()=>clicks.length),0);
 });

@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),{test}=require('node:test'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 process.env.LCR_DATA_DIR=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'lc-list-'));
 const {chunks,lostNumber,shownForms,FIX_NOTE}=require('../src/list-text');
-const {matchCard}=require('../src/publication-review'), {spin,spinCount,PostStore}=require('../src/poster');
+const {assignCards}=require('../src/publication-review'), {spin,spinCount,PostStore}=require('../src/poster');
 const {DB}=require('../src/db'), labels=require('../public/price-labels');
 const text='Mời anh em xem.\n3. Bao mẫu trắng · 4xxk\n4. Bao mẫu trơn · 7xxk\n5. Bao mẫu cam · 1m\nNhắn em số món nha.';
 const shown='Mời anh em xem.\n\n3. Bao mẫu trắng · 4xxk\n\nBao mẫu trơn · 7xxk\n5. Bao mẫu cam · 1m\nNhắn em số món nha.';
@@ -21,12 +21,14 @@ test('nhận ra bài mất số, không báo nhầm bài đúng hoặc bài thu 
   assert.equal(lostNumber(shown,text),true);
   assert.equal(lostNumber(text,text),false);
   assert.equal(lostNumber('Mời anh em xem.\n3. Bao mẫu trắng · 4xxk… Xem thêm',text),false);
+  assert.equal(lostNumber('Thanh lý ngọn Mẫu Z3\nXem hình… Xem thêm','Thanh lý ngọn Mẫu Z3\nXem hình\n1. Ngọn Mẫu Z3\n2. Bao da · 3xxk'),false);
   assert.equal(lostNumber('Bài lẻ không đánh số','Bài lẻ không đánh số'),false);
   assert.equal(shownForms(text).length,4);
   const now=Date.now(), card={index:0,messages:[shown],reason:'',links:[{href:'https://www.facebook.com/groups/g1/posts/123/',label:'1 phút',machine:''}]};
-  const p={text,gid:'g1',postedAt:now-60e3,facebookId:''};
-  assert.equal(matchCard([card],p,new Set(),'ok',now)?.id,'123','bài lỗi vẫn đối soát được');
-  assert.equal(matchCard([{...card,messages:['Bài khác hẳn, không liên quan gì.']}],p,new Set(),'ok',now),null);
+  const p={id:1,text,gid:'g1',postedAt:now-60e3,facebookId:''};
+  const match=cards=>assignCards(cards,[p],new Set(),'ok',now).result.get(1)?.facebookId;
+  assert.equal(match([card]),'123','bài lỗi vẫn đối soát được');
+  assert.equal(match([{...card,messages:['Bài khác hẳn, không liên quan gì.']}]),undefined);
 });
 
 test('ghi chú bài cần sửa, lọc trong Báo cáo, sửa xong thì tự hết',()=>{
@@ -39,6 +41,8 @@ test('ghi chú bài cần sửa, lọc trong Báo cáo, sửa xong thì tự h�
   st.noteShown(row(),[shown]);
   assert.equal(row().reviewNote,FIX_NOTE);
   assert.deepEqual(report().attempts.map(a=>a.fixText),[text]);
+  st.noteShown(row(),['Mời anh em xem.… Xem thêm']);
+  assert.equal(row().reviewNote,FIX_NOTE,'bài thu gọn thì chưa biết đã sửa chưa');
   st.noteShown(row(),[text]);
   assert.equal(row().reviewNote,'');
   assert.equal(report().attempts.length,0);

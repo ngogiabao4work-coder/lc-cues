@@ -17,7 +17,7 @@ function lostNumber(shown, text) {
   const rows = String(shown || '').split(/\r?\n/).map(normalizedCaption);
   return numbered(text).some(({line, rest}) => {
     const all = normalizedCaption(line), words = normalizedCaption(rest);
-    return line !== rest && words.length > 3 && rows.some(row => row.includes(words)) && !rows.some(row => row.includes(all));
+    return line !== rest && words.length > 3 && rows.some(row => row.replace(/^\d+/, '').startsWith(words)) && !rows.some(row => row.includes(all));
   });
 }
 /* Caption đã chuẩn hoá, kèm các dạng thiếu một số, để đối soát vẫn nhận ra bài bị lỗi này. */
@@ -25,5 +25,5 @@ function shownForms(text) {
   const rows = numbered(text), join = skip => normalizedCaption(rows.map(({line, rest}, i) => i === skip ? rest : line).join('\n'));
   return [join(-1), ...rows.flatMap(({line, rest}, i) => line === rest ? [] : [join(i)])];
 }
-const FIX_NOTE = 'Sai số thứ tự: Facebook đã đổi dòng đánh số thành danh sách. Mở bài, bấm Chỉnh sửa rồi dán lại caption gốc.';
+const FIX_NOTE = 'Sai số thứ tự: Facebook đã đổi dòng đánh số thành danh sách. Mở bài, bấm Chỉnh sửa rồi dán lại caption gốc. Nếu em đã tự đánh số lại thì bỏ qua.';
 module.exports = {chunks, lostNumber, shownForms, FIX_NOTE};
