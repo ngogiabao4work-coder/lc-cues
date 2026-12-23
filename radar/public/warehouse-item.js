@@ -599,7 +599,12 @@ window.itemPanel = (() => {
         return say(row.web.live!=null?'Đã chép link':'Đã chép link. Khách mở được sau lần đăng web tiếp theo.');
       case 'toggle': {
         const hidden = !row.prefs.hidden, mine = token, name = row.name;
-        await api('/api/web/item','POST',{id:row.id,prefs:{hidden}},true);
+        const {failed} = await api('/api/web/visibility','POST',{ids:[row.id],hidden},true);
+        if (failed.length) {
+          await refresh(); // món đã bán thì bản mới đóng hồ sơ và tự báo
+          if (mine!==token || !dlg.open) return;
+          throw Error(failed[0].error);
+        }
         return finish(mine,name,hidden?'Đã ẩn. Web gỡ món này ở lần đăng tiếp theo.':'Đã hiện lại. Món lên web ở lần đăng tiếp theo.');
       }
       case 'preview': {
@@ -703,5 +708,5 @@ window.itemPanel = (() => {
     if (e.detail.edited && base) base = {...base,updatedAt:e.detail.edited};
     refresh().catch(err=>say(err.message,true));
   });
-  return {open,close:leave};
+  return {open,close:leave,unsaved:()=>dirty || priceUnsaved()};
 })();

@@ -151,7 +151,7 @@ class DriveSold {
         if (review) protect.run(dir);
         this.save({...old,members:signature},review ? 'review' : 'waiting',targets,
           {guarded:review,detected:old.detected || now,nextAt:now + SETTLE});
-        if (review) this.inventory.db.log('warn','Kho hàng → Drive → Notion: chọn mã đã bán cho thư mục vừa chuyển.');
+        if (review) this.inventory.db.log('warn','Điều khiển → Drive → Notion: chọn mã đã bán cho thư mục vừa chuyển.');
       } else if (old.targets !== JSON.stringify(targets)) {
         this.save(old,old.state,targets,{nextAt:old.nextAt,attempts:old.attempts});
       }
@@ -283,7 +283,7 @@ class DriveSold {
       this.save(row,retry ? 'waiting' : 'error',[id,...remaining],{attempts,nextAt:this.now()+delay});
       if (!retry || attempts === 1) sync.db.log('warn',retry ?
         'Ghi bán từ Drive chưa có phản hồi. Radar sẽ đối chiếu lại.' :
-        'Cần kiểm tra ghi bán trong Kho hàng → Drive → Notion.');
+        'Cần kiểm tra ghi bán trong Điều khiển → Drive → Notion.');
     } finally {
       this.writing = '';
       this.busy = false;

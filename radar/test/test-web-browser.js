@@ -379,7 +379,7 @@ async function checkPrices(page,url,snap){
   // Trong bảng, tên món mở Hồ sơ món. Nơi khác vẫn mở hộp giá nhanh.
   assert.deepEqual(await item.evaluate(row=>{
     const real=window.itemPanel, calls=[];
-    window.itemPanel={open:(...args)=>calls.push(args)};
+    window.itemPanel={open:(...args)=>calls.push(args),unsaved:()=>false};
     row.querySelector('[data-price-id]').click();
     window.itemPanel=real;
     return calls;

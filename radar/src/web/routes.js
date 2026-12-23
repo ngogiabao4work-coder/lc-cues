@@ -28,7 +28,8 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
   const prices = require('../item-prices').createPrices({db,inventory,settings,request});
   inventory.migratePrices = prices.migrateOverrides;
   const thumbnail = require('./thumbnails').thumbnails(), sized = createThumbs({dataDir});
-  const rows = () => inventoryRows(db,settings);
+  const noFolder = 'Không đọc được thư mục ảnh. Kiểm tra Google Drive và đường dẫn ở Quản trị web → Thư mục ảnh.';
+  const rows = () => inventoryRows(db,settings).catch(e => { throw e.syscall ? Error(noFolder) : e; });
   const cart = invoiceCart({rows,consign,settings,db,remover});
   const notion = () => connection(db,inventory,request);
   const checkout = require('./invoice-checkout').checkout({db,cart,notion,remover,consign,runSaleSync});
@@ -134,7 +135,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     'GET /api/web/status': async (_,url) => {
       let state;
       try { state = await rows(); }
-      catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Google Drive và đường dẫn ở Quản trị web → Thư mục ảnh.'}; }
+      catch (err) { state = {rows:[],orphan:[],error:noFolder}; }
       const config = settings.config();
       const forInvoice = url?.searchParams.get('invoice')==='1';
       if (forInvoice) {
@@ -211,7 +212,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       const importer = inventory.driveImport;
       if (importer && folder.dir.startsWith('Kho/') && rootKey(settings.config().driveRoot) === rootKey(inventory.drive.root())) {
         const row = importer.view().rows.find(r => r.dir === folder.dir);
-        if (!row?.canCreate || row.kind === 'review') throw Error('Vào Kho hàng → Drive → Notion để đối chiếu thư mục này.');
+        if (!row?.canCreate || row.kind === 'review') throw Error('Vào Điều khiển → Drive → Notion để đối chiếu thư mục này.');
         await importer.act({ action:'create', dir:folder.dir, revision:row.revision });
         return {ok:true};
       }

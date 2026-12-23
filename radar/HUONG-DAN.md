@@ -8,6 +8,8 @@
 - **Kho báo món chưa khớp web:** đổi giá, đổi ảnh, món mới, món đã ẩn hoặc đã bán mà web còn hiện. Bấm **Đăng web** ngay tại đó. Sau khi cập nhật, đăng web một lần để Kho bắt đầu theo dõi.
 - **Giá đặt riêng:** đổi giá đăng mà giá web hoặc giá up đang đặt riêng thì app nhắc ngay, có nút Để tự tính và Bằng giá đăng.
 - **Sửa lỗi giá:** chọn "Dùng giá vừa nhập" chỉ lưu ô vừa sửa, không kéo các giá khác về số cũ.
+- **Lưu tất cả giá:** thanh lưu nằm dính dưới đáy Bảng giá và lưu cả hai tab. Tải lại trang khi còn giá hoặc hồ sơ chưa lưu thì app hỏi trước.
+- **Trên điện thoại:** bấm Back khi đang mở Hồ sơ món thì chỉ đóng hồ sơ, vẫn đứng ở Kho.
 - **Chọn nhiều món** trong Kho để tạo bài tổng, tạo link so sánh, ẩn hoặc hiện trên web cùng lúc.
 
 ## v5.57.0 – Thu gọn trang sản phẩm

@@ -145,7 +145,7 @@ class DriveReturn {
         .run(signature,Number(!!guard),row.revision);
       const review = guard || row.state!=='watch' || info.blocked || info.reasons.length;
       this.change(row,review ? 'review' : 'waiting',{stamp:info.stamp,nextAt:now+SETTLE});
-      if (review) this.sync.db.log('warn','Kho hàng → Drive → Notion: có mã vừa chuyển về Kho cần duyệt.');
+      if (review) this.sync.db.log('warn','Điều khiển → Drive → Notion: có mã vừa chuyển về Kho cần duyệt.');
     }
   }
 
@@ -281,7 +281,7 @@ class DriveReturn {
       const retry = !error.status || [408,429].includes(error.status) || error.status>=500;
       const delay = Math.max(error.retryAfter || 0,Math.min(600000,30000 * 2**Math.min(attempts-1,5)));
       this.change(row,retry ? 'waiting' : 'error',{approved:row.approved,attempts,nextAt:this.now()+delay});
-      if (!retry || attempts===1) sync.db.log('warn','Chưa xác nhận trả kho. Xem Kho hàng → Drive → Notion.');
+      if (!retry || attempts===1) sync.db.log('warn','Chưa xác nhận trả kho. Xem Điều khiển → Drive → Notion.');
     } finally {
       sold.writing = '';
       sold.busy = false;

@@ -19,10 +19,10 @@
   const source = e => ({control:'qQuit', page:tab, view,
     input:e.isTrusted ? (e.detail ? 'pointer' : 'key') : ''});
 
-  // Hỏi trước khi mất giá đang gõ. Đang tắt app hoặc đã bấm Tải lại trang thì không hỏi thêm.
-  const unsavedPrices = () => !!window.pricePanel?.unsaved();
+  // Hỏi trước khi mất giá hoặc hồ sơ món đang sửa. Đang tắt app hoặc đã bấm Tải lại trang thì không hỏi thêm.
+  const unsaved = () => window.pricePanel?.unsaved() ? 'giá' : window.itemPanel?.unsaved() ? 'thay đổi' : '';
   window.addEventListener('beforeunload', e => {
-    if (!leaving && (!pending || pending.action === 'restart') && unsavedPrices()) e.preventDefault();
+    if (!leaving && (!pending || pending.action === 'restart') && unsaved()) e.preventDefault();
   });
   function reload() {
     leaving = true;
@@ -111,9 +111,9 @@
       if (seq !== revision) return;
       if (boot && v.boot !== boot) {
         const typing = document.activeElement?.matches('input,textarea,select,[contenteditable]');
-        const prices = unsavedPrices();
-        if (typing || poEd || poCfgTouched || prices) return show('Đã mở Radar ' + v.version + '.' +
-          (prices ? ' Còn giá chưa lưu, tải lại sẽ mất.' : ''), 'Tải lại trang', reload);
+        const left = unsaved();
+        if (typing || poEd || poCfgTouched || left) return show('Đã mở Radar ' + v.version + '.' +
+          (left ? ' Còn '+left+' chưa lưu, tải lại sẽ mất.' : ''), 'Tải lại trang', reload);
         return reload();
       }
       boot = v.boot;

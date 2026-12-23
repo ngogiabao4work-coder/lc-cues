@@ -446,7 +446,7 @@ test('Lưu lỗi thì giữ nguyên chữ và sửa tiếp được', async () =
 
 test('Đổi món hoặc đóng khi đang ẩn món, bật tắt bài thì báo đúng tên món', async () => {
   await fresh(1);
-  let release = await hold('/api/web/item');
+  let release = await hold('/api/web/visibility');
   await wi('[data-wi=toggle]').click();
   await open(2);
   await release();
@@ -761,5 +761,43 @@ test('Trình duyệt tự đóng hộp thoại lúc còn chữ chưa lưu thì m
   await page.evaluate(()=>document.querySelector('#wi').close());
   await settled();
   assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
+  assert.deepEqual(failures,[]);
+});
+
+test('Đang sửa dở thì báo còn thay đổi chưa lưu để trang không tự tải lại', async () => {
+  await fresh(1,'thongso');
+  assert.equal(await page.evaluate(()=>itemPanel.unsaved()),false);
+  await wi('[name=joint]').fill('Gõ dở');
+  assert.equal(await page.evaluate(()=>itemPanel.unsaved()),true);
+  assert.equal(await page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),false);
+  await wi('[data-wi=drop]').click();
+  await page.waitForFunction(()=>!itemPanel.unsaved());
+  assert.equal(await page.evaluate(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true}))),true);
+});
+
+test('Mất ổ Drive: đăng web báo tiếng Việt, vẫn ẩn được món', async () => {
+  await post('/api/web/visibility',{ids:[id(1)],hidden:false});
+  await fresh(1);
+  fs.renameSync(root,root+'-mat');
+  try {
+    const failed = await post('/api/web/build',{});
+    assert.equal(failed.status(),400);
+    assert.match((await failed.json()).error,/^Không đọc được thư mục ảnh\./);
+    await wi('[data-wi=toggle]').click();
+    await said('Đã ẩn');
+  } finally { fs.renameSync(root+'-mat',root); }
+  await wi('[data-wi=toggle]').click();
+  await said('Đã hiện lại');
+});
+
+test('Món vừa bán ở nơi khác thì không ẩn nhầm khỏi mục Đã bán', async () => {
+  await fresh(2);
+  const {DatabaseSync} = require('node:sqlite'), sql = new DatabaseSync(process.env.LCR_DB,{timeout:5000});
+  sql.prepare("UPDATE items SET status='Đã bán' WHERE id=?").run(id(2));
+  sql.close();
+  await wi('[data-wi=toggle]').click();
+  await page.waitForFunction(()=>!document.querySelector('#wi').open);
+  assert.equal(await page.locator('#flash').innerText(),'Món này không còn trong Kho.');
+  assert.equal((await status()).find(r=>r.id===id(2)).prefs.hidden,false);
   assert.deepEqual(failures,[]);
 });

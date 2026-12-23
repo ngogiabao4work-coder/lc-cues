@@ -66,7 +66,7 @@ async function open(t, state = {}, options = {}) {
   page.on('pageerror', e => errors.push(e.message));
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   await page.route('**/*', r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
-  await page.route('**/warehouse-item.*', r => r.fulfill(r.request().url().endsWith('.js') ? { contentType: 'text/javascript', body: 'window.opened=[];window.itemPanel={open:(...a)=>opened.push(a),close(){}};' } : { contentType: 'text/css', body: '' }));
+  await page.route('**/warehouse-item.*', r => r.fulfill(r.request().url().endsWith('.js') ? { contentType: 'text/javascript', body: 'window.opened=[];window.itemPanel={open:(...a)=>opened.push(a),close(){},unsaved:()=>false};' } : { contentType: 'text/css', body: '' }));
   await page.route('**/api/web/photo?*', r => {
     const url = new URL(r.request().url());
     mock.photos.push(url.search);
@@ -301,7 +301,13 @@ test('thanh web khi tự đăng, web bận, chưa rõ web có gì và chỉ còn
   const link = { token: 'a'.repeat(32), items: [{ id: 'm045', code: '045' }, { id: 'm012', code: '012' }], createdAt: Date.now(), published: false };
   assert.match(await set({}, { comparisons: [link] }), /^1 link so sánh, chưa lên web/);
   assert.match(await set({}, { comparisons: [], rows: quiet.map(r => ({ ...r, web: { ...r.web, state: r.kg ? 'none' : 'unknown' } })) }), /^Chưa biết web đang có gì Đăng một lần để Kho theo dõi\. Đăng web$/);
-  assert.match(await set({ error: 'Không đọc được thư mục ảnh.' }, { rows: quiet }), /^Web cần xem lại Không đọc được thư mục ảnh\./);
+  const unread = { state: 'unknown', why: 'Chưa đọc được thư mục ảnh' };
+  for (const pending of [0, 2]) {
+    const text = await set({ error: 'Không đọc được thư mục ảnh.', pending }, { rows: quiet.map(r => ({ ...r, web: r.kg ? r.web : { ...r.web, ...unread } })) });
+    assert.match(text, pending ? /^2 món đổi, chưa lên web/ : /^Web cần xem lại Không đọc được thư mục ảnh\./);
+    assert.doesNotMatch(text, /Chưa biết web|Đăng một lần/);
+  }
+  assert.match(await set({ error: 'Không đọc được thư mục ảnh.', pending: 0 }, { rows: quiet }), /^Web cần xem lại Không đọc được thư mục ảnh\./);
   assert.match(await set({ error: '', connected: false }), /^Kho chưa đồng bộ Notion Bấm Đồng bộ/);
 });
 

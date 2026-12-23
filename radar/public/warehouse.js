@@ -256,6 +256,8 @@ const warehouse = (() => {
     if (!loadedAt || !(items || shares || unknown || error.length || deploying || web.busy || !web.connected)) return put(box,'');
     const what = [items?items+' món đổi':'',shares?shares+' link so sánh':''].filter(Boolean).join(' và ');
     const shown = rows.filter(waiting).length, viewing = mode==='catalog' && state==='waiting';
+    // Đã có lần đăng để so mà chưa đọc được ảnh thì đăng lại cũng không giúp gì, chỉ báo lỗi.
+    const why = /^Chưa có lần đăng/.test(unknown?.web.why || '') ? '' : unknown?.web.why, unread = why && error.length;
     const notes = [];
     let title;
     if (deploying) {
@@ -263,12 +265,12 @@ const warehouse = (() => {
       notes.push('Có thể mất vài phút. Vẫn xem Kho bình thường.');
     } else {
       title = what ? what+(web.auto ? ', sẽ tự lên web' : ', chưa lên web') : web.busy ? 'Radar đang xử lý web' :
-        unknown ? 'Chưa biết web đang có gì' : error.length ? 'Web cần xem lại' : 'Kho chưa đồng bộ Notion';
+        unknown && !unread ? 'Chưa biết web đang có gì' : error.length ? 'Web cần xem lại' : 'Kho chưa đồng bộ Notion';
       const counts = web.counts || {}, kinds = [['changed','đổi'],['new','mới'],['hidden','ẩn'],['gone','đã bán']].filter(([key])=>counts[key]);
       if (kinds.length>1 || kinds.length && !counts.changed) notes.push(kinds.map(([key,word])=>counts[key]+' '+word).join(' · ')+'.');
       const gone = web.gone || [];
       if (gone.length) notes.push('Web còn hiện '+gone.slice(0,4).map(g=>'#'+g.code+' '+g.name).join(', ')+(gone.length>4?' và '+(gone.length-4)+' món khác':'')+'.');
-      if (unknown && !web.busy) notes.push(unknown.web.why && !what && !/^Chưa có lần đăng/.test(unknown.web.why) ? unknown.web.why+'.' :
+      if (unknown && !web.busy && !unread) notes.push(why ? why+'.' :
         (what?'Chưa biết web đang có gì. ':'')+'Đăng một lần để Kho theo dõi.');
       if (web.busy) notes.push('Đợi việc web đang chạy xong rồi đăng tiếp.');
       if (web.checking) notes.push('Đang kiểm ảnh.');
