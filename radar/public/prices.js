@@ -134,10 +134,13 @@ window.pricePanel = (() => {
     all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả'+(n ? ' ('+n+')' : '');
   }
   // Đổi giá đăng không kéo theo giá đã đặt riêng. Nhắc lại để khỏi quên, không tự xoá.
+  // Lưu xong vẫn nhắc (state.kept) đến khi bấm, đặt giá khác hoặc sang món khác.
   const automatic = {up:['Bằng giá đăng',n=>n],web:['Để tự tính',webPrice]};
   function kept(state,dang) {
-    if (!dang || dang===state.expected.dang || state.conflict) return [];
+    if (!dang || state.conflict) return [];
+    const moved = dang!==state.expected.dang;
     return keys(state).filter(k=>{
+      if (!moved && !state.kept?.includes(k)) return false;
       const own = k==='web' && state.legacy || state.expected[k];
       return k!=='dang' && own && state.values[k].trim()===inputPrice(own) && own!==automatic[k][1](dang);
     });
@@ -202,9 +205,18 @@ window.pricePanel = (() => {
     const old = edits.get(row.id);
     if (!old || dirty(old) || saving.has(row.id)) return;
     edits.delete(row.id);
-    if (keep && old.message && keys(row).every(k=>row[k]===old.expected[k])) model(row).message = old.message;
+    if (keep && keys(row).every(k=>row[k]===old.expected[k])) Object.assign(model(row),{message:old.message,kept:old.kept});
   }
+  let viewed = '';
   async function mount(node,id,onLoad) {
+    if (id && id!==viewed) {
+      const left = edits.get(viewed);
+      if (left) {
+        left.kept = null;
+        update(viewed);
+      }
+      viewed = id;
+    }
     const active = {id,onLoad}, reading = panels.get(node)?.id===id && !!node.querySelector('.pr-log')?.open;
     for (const el of panels.keys()) if (!el.isConnected) panels.delete(el);
     panels.set(node,active);
@@ -350,6 +362,7 @@ window.pricePanel = (() => {
     }
     s.conflict=null;
     s.message='';
+    const separate = choice==='notion' ? [] : kept(s,prices.dang);
     saving.add(id); update(id);
     try {
       const keep = conflict?.local && choice==='notion' && await api('/api/prices/item?id='+encodeURIComponent(id),'GET',null,true);
@@ -361,7 +374,7 @@ window.pricePanel = (() => {
       const row = {...rows.get(id),...result,id,kg:s.kg,legacy:null};
       if (rows.has(id)) rows.set(id,row);
       edits.delete(id);
-      model(row).message=result.message;
+      Object.assign(model(row),{message:result.message,kept:separate});
       for (const el of views(id)) {
         const when = el.querySelector('time');
         if (when) when.textContent=time(row.at);

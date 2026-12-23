@@ -219,3 +219,46 @@ test('Cây nhận đổi và ký gửi không có ô giá web, giá web cũ tron
   await page.locator('#pr_filter').selectOption('web');
   assert.deepEqual(await page.locator('#pr_table [data-pr-row]').evaluateAll(list=>list.map(el=>el.dataset.prRow)),[main]);
 });
+
+test('Lưu xong vẫn nhắc giá đặt riêng đến khi bấm hoặc sang món khác', async () => {
+  const prices = {'Giá bán đề xuất':2000000,'Giá up':1900000,'Giá web':2300000};
+  const separate = () => {
+    sql.prepare('UPDATE items SET price=2000000,priceUp=1900000,priceWeb=2300000 WHERE id=?').run(main);
+    for (const [key,number] of Object.entries(prices)) remote.properties[key] = {type:'number',number};
+  };
+  separate();
+  await table();
+  const kept = row(main).locator('[data-pr-kept]');
+  await input(main,'dang').fill('2m5');
+  await saveRow(main);
+  await row(main).getByText('Đã lưu lên Notion',{exact:true}).waitFor();
+  assert.match(await kept.innerText(),/Giá up vẫn 1\.900\.000.*Bằng giá đăng.*Giá web vẫn 2\.300\.000.*Để tự tính/s);
+  // Đặt giá up bằng giá đăng rồi lưu: chỉ còn nhắc giá web.
+  await kept.getByRole('button',{name:'Bằng giá đăng'}).click();
+  await saveRow(main);
+  await page.waitForFunction(id=>!document.querySelector(`#pr_table [data-pr-row="${id}"] [data-pr-kept]`).textContent.includes('Giá up'),main);
+  await row(main).getByText('Đã lưu lên Notion',{exact:true}).waitFor();
+  assert.deepEqual(stored(main),{price:2500000,priceUp:null,priceWeb:2300000});
+  assert.match(await kept.innerText(),/Giá web vẫn 2\.300\.000/);
+
+  // Trong hồ sơ món cũng vậy, kể cả khi Kho tải lại sau khi lưu.
+  separate();
+  await table();
+  await page.reload();
+  await row(main).waitFor();
+  assert.equal(await kept.isVisible(),false);
+  await row(main).locator('[data-price-id]').click();
+  const item = page.locator('#wi');
+  await item.locator('[data-pr-key=dang]').fill('2m6');
+  const loaded = page.waitForResponse(r=>r.url().endsWith('/api/warehouse'));
+  await item.locator('[data-pr-save]').click();
+  await loaded;
+  await item.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
+  assert.match(await item.locator('[data-pr-kept]').innerText(),/Giá web vẫn 2\.300\.000/);
+  await page.evaluate(()=>itemPanel.open('trade:1'));
+  await page.waitForFunction(()=>document.querySelector('#wi_name').textContent==='Cây đổi 1');
+  await page.evaluate(id=>itemPanel.open(id),main);
+  await page.waitForFunction(()=>document.querySelector('#wi_name').textContent==='Chuôi Mộc');
+  await item.locator('[data-pr-key=dang]').waitFor();
+  assert.equal(await item.locator('[data-pr-kept]').isVisible(),false);
+});
