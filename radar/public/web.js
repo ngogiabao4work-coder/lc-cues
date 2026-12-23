@@ -78,7 +78,7 @@ window.webPanel = (() => {
       <div class="wmetrics">${stat('Đang bán',p?.count,'Lần đăng gần nhất')}${stat('Đã bán',p?.sold,'Không hiển thị giá')}
       ${stat('Ảnh sản phẩm',snap?photos:null,'Bản trên máy')}${stat('Thiếu thông tin',snap?incomplete.length:null,'Cây trong bản trên máy')}</div></div>
       <div id="wInbox" class="card"><div class="wbar">
-        <div><h2>Yêu cầu từ website</h2><small>Tư vấn, săn cơ, theo dõi giá, giữ chỗ, hẹn thử, đổi bù và ký gửi</small></div>
+        <div><h2>Yêu cầu từ website</h2><small>Tư vấn, săn cơ, theo dõi giá, lên đời và ký gửi</small></div>
         ${btn('inbox','Mở hộp thư')}</div></div>
       <div class="wpanes"><div class="card"><div class="wbar"><h2>Việc cần xem</h2>${btn('reload','Làm mới')}</div>
       <p id="wVideoWarn" class="down" role="status" hidden></p>
