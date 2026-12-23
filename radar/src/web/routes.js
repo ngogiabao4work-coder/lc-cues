@@ -10,6 +10,7 @@ const { build } = require('./build');
 const { comparisons } = require('./comparisons');
 const { deploy, scheduler } = require('./deploy');
 const imprint = require('./imprint');
+const { fileMarks } = require('./file-marks');
 const { warehouse, visibility } = require('../warehouse');
 const { invoice, orderInvoice } = require('./invoice');
 const { invoiceQr } = require('./invoice-qr');
@@ -22,7 +23,7 @@ const mime = {'.js':'text/javascript; charset=utf-8','.ico':'image/x-icon','.mp4
 
 function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, request, run, findEncoder = ffmpegPath}) {
   const settings = new Settings(db);
-  const links = comparisons(settings);
+  const links = comparisons(settings), marks = fileMarks();
   const prices = require('../item-prices').createPrices({db,inventory,settings,request});
   inventory.migratePrices = prices.migrateOverrides;
   const thumbnail = require('./thumbnails').thumbnails();
@@ -64,7 +65,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       }
       const publishedInput = auto && !settings.get('uploadPending') && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
       // Giá có thể đổi trong lúc tải lên, nên ghi dấu từ chính danh sách đem dựng.
-      const items = publish && await imprint.capture(list,config.driveRoot);
+      const items = publish && await imprint.capture(list,config.driveRoot,marks);
       const output = await build({dataDir, config, rows:list, publishedInput, comparisons:links.read(), privateNumbers});
       if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
@@ -118,7 +119,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       connected:connected(),busy};
   }
   const routes = {
-    'GET /api/warehouse': () => warehouse({db,settings,prices,comparisons:links.read(),busy:()=>busy,connected:connected()}),
+    'GET /api/warehouse': () => warehouse({db,settings,prices,marks,comparisons:links.read(),busy:()=>busy,connected:connected()}),
     'POST /api/web/visibility': exclusive(b => visibility({db,settings},b)),
     'GET /api/web/overview': overview,
     'GET /api/web/video-count': async () => {
@@ -149,7 +150,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       return { ...state, config, comparisons:links.read(), published:settings.get('published',null), log:settings.get('log',[]),
         connected:connected(), busy };
     },
-    'POST /api/web/refresh': exclusive(async () => { await refresh(); return {ok:true}; }),
+    'POST /api/web/refresh': exclusive(async () => { marks.expire(); await refresh(); return {ok:true}; }),
     'POST /api/web/compare': exclusive(async b => links.create(b.ids, (await rows()).rows)),
     'POST /api/web/compare/revoke': exclusive(b => links.revoke(b.token)),
     'POST /api/web/background': exclusive(b => backgrounds.upload(dataDir,b.data)),
