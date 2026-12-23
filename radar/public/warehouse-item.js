@@ -369,11 +369,12 @@ window.itemPanel = (() => {
   async function refresh() {
     const mine = token, id = row.id;
     // Lần tải khác chen vào hoặc lỗi mạng thì Kho vẫn trả món cũ, thử thêm một lần.
-    await warehouse.reload();
-    if (warehouse.find(id)===row) await warehouse.reload();
+    // Vẫn món cũ mà không lỗi nghĩa là chưa có gì đổi.
+    let ok = await warehouse.reload();
+    if (warehouse.find(id)===row) ok = await warehouse.reload();
     if (mine!==token || !dlg.open) return;
     const next = warehouse.find(id);
-    if (next===row) throw Error('Chưa tải lại được Kho, số đang xem có thể cũ. Đóng hồ sơ rồi mở lại.');
+    if (ok===false) throw Error('Chưa tải lại được Kho, số đang xem có thể cũ. Đóng hồ sơ rồi mở lại.');
     if (!next) {
       close();
       return flash('Món này không còn trong Kho.',5000);
@@ -511,7 +512,8 @@ window.itemPanel = (() => {
         return touch();
       case 'drop':
         if (saving) return ask();
-        dirty = false; return refresh();
+        reset();
+        return paint();
       case 'copy':
         await navigator.clipboard.writeText(link());
         return say(row.web.live!=null?'Đã chép link':'Đã chép link. Khách mở được sau lần đăng web tiếp theo.');

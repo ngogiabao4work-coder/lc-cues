@@ -414,3 +414,24 @@ test('Đổi món hoặc đóng khi đang ẩn món, bật tắt bài thì báo 
   assert.ok((await post('/api/web/item',{id:id(1),prefs:{hidden:false}})).ok());
   assert.deepEqual(failures,[]);
 });
+
+test('Bỏ thay đổi trả lại form ngay, kể cả khi Kho chưa tải được', async () => {
+  await fresh(1,'thongso');
+  const old = await wi('[name=joint]').inputValue(), lost = route => route.abort();
+  await page.route('**/api/warehouse',lost);
+  await wi('[name=joint]').fill('Gõ thử');
+  await wi('[data-wi=drop]').click();
+  await wi('[data-wi=sell]').waitFor();
+  assert.equal(await wi('[name=joint]').inputValue(),old);
+  await page.unroute('**/api/warehouse',lost);
+  // Đóng hộp chọn thư mục mà không chọn gì: Kho không đổi, không được báo lỗi tải.
+  await page.evaluate(()=>warehouse.reload());
+  await wi('.wi-nav [data-id=anh]').click();
+  await wi('#wi_anh [data-wi=folder]').click();
+  await page.locator('#pw_dlg #pw_q').waitFor();
+  const loaded = page.waitForResponse(r=>r.url().endsWith('/api/warehouse'));
+  await page.keyboard.press('Escape');
+  await loaded;
+  await page.waitForTimeout(300);
+  assert.equal(await wi('.wi-say').innerText(),'');
+});
