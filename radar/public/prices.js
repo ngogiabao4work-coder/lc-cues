@@ -156,7 +156,7 @@ window.pricePanel = (() => {
         field.disabled = busy;
         if (field.value !== state.values[k]) field.value = state.values[k];
         field.placeholder = k === 'dang' ? 'Bắt buộc' : !dang ? '' : k === 'up' ? '= '+fmt(dang) : 'Tự tính '+fmt(webPrice(dang));
-        field.setAttribute('aria-invalid',String(!!field.value && !parse(field.value)));
+        field.setAttribute('aria-invalid',String(state.invalid===k || !!field.value && !parse(field.value)));
       }
       paintMargin(node,id,dang);
       const separate = kept(state,dang), reminder = node.querySelector('[data-pr-kept]');
@@ -172,7 +172,7 @@ window.pricePanel = (() => {
       btn.disabled = busy;
       btn.textContent = busy ? 'Đang lưu…' : state.failure ? 'Thử lại' : 'Lưu';
       const notice = node.querySelector('[data-pr-notice]');
-      notice.classList.toggle('pr-error',!!state.failure);
+      notice.classList.toggle('pr-error',!!(state.failure || state.invalid));
       notice.textContent = state.message || (state.legacy ? 'Giá web cũ chưa chuyển lên Notion' : '');
       if (state.conflict) notice.innerHTML = question(state);
       notice.hidden = !notice.textContent;
@@ -182,7 +182,7 @@ window.pricePanel = (() => {
   function form(r,inline,heading = null) {
     model(r);
     const fields = keys(r).map(k=>`<label class="pr-field"><span>${labels[k]}</span>
-      <input type="text" autocomplete="off" maxlength="18" spellcheck="false" aria-label="${labels[k]}${inline?'':' · '+esc(r.name)}" data-pr-key="${k}"></label>`).join('');
+      <input type="text" autocomplete="off" enterkeyhint="done" maxlength="18" spellcheck="false" aria-label="${labels[k]}${inline?'':' · '+esc(r.name)}" data-pr-key="${k}"></label>`).join('');
     const item = inline ? '' : `<div class="pr-product">${r.cover?`<img alt="" loading="lazy" src="${esc(r.cover)}">`:'<span class="pr-blank" aria-hidden="true"></span>'}
       <div><button class="pr-name" data-price-id="${esc(r.id)}" type="button">${esc(r.name)}</button>
       <small>${esc(r.code)} · ${esc(r.type)}</small>
@@ -229,6 +229,7 @@ window.pricePanel = (() => {
       renew(row,true);
       node.innerHTML = `<div class="pr-section"><h3>Giá</h3>${form(row,true)}${history(row,reading)}</div>`;
       update(id);
+      refocus(id);
       onLoad?.(row);
     } catch (err) {
       if (panels.get(node)!==active) return;
@@ -347,6 +348,7 @@ window.pricePanel = (() => {
       const text = choice==='app' && !typed(s,k) ? inputPrice(conflict.snapshot[k]) : s.values[k].trim();
       prices[k] = parse(text);
       if (choice!=='notion' && !prices[k] && (k==='dang'||text)) {
+        s.invalid = k;
         s.message = 'Kiểm tra '+labels[k].toLowerCase()+'. Ví dụ 7m5 hoặc 900k.';
         update(id);
         return false;
@@ -407,13 +409,30 @@ window.pricePanel = (() => {
   function setValue(id,key,value) {
     const state=edits.get(id);
     state.values[key]=value;
-    state.failure=false; state.message=''; state.conflict=null;
+    state.failure=false; state.invalid=''; state.message=''; state.conflict=null;
     update(id);
   }
   document.addEventListener('input',e=>{
     const field=e.target.closest('[data-pr-key]');
     if (!field) return;
     setValue(field.closest('[data-pr-row]').dataset.prRow,field.dataset.prKey,field.value);
+  });
+  // Enter trong ô giá lưu món đó. Đang gõ dấu tiếng Việt thì Enter chỉ để chốt chữ.
+  // Lưu xong ô bị vẽ lại, nên trả tiêu điểm về đúng ô vừa gõ.
+  let typing = null;
+  function refocus(id) {
+    if (typing?.id!==id || !typing.root.isConnected || document.activeElement!==document.body) return;
+    typing.root.querySelector('[data-pr-row="'+CSS.escape(id)+'"] [data-pr-key="'+typing.key+'"]:enabled')?.focus({preventScroll:true});
+  }
+  document.addEventListener('keydown',async e=>{
+    const field=e.target.closest?.('[data-pr-key]');
+    if (!field || e.key!=='Enter' || e.isComposing || e.keyCode===229) return;
+    e.preventDefault();
+    const id=field.closest('[data-pr-row]').dataset.prRow;
+    if (e.repeat || saving.has(id)) return;
+    typing={id,key:field.dataset.prKey,root:field.closest('#pr_table') || field.closest('.pr-section').parentElement};
+    await save(id);
+    refocus(id);
   });
   document.addEventListener('click',e=>{
     const name=e.target.closest('[data-price-id]');

@@ -262,3 +262,40 @@ test('Lưu xong vẫn nhắc giá đặt riêng đến khi bấm hoặc sang mó
   await item.locator('[data-pr-key=dang]').waitFor();
   assert.equal(await item.locator('[data-pr-kept]').isVisible(),false);
 });
+
+test('Giá sai báo màu lỗi, Enter lưu đúng món đang gõ và không cướp Enter khi gõ dấu', async () => {
+  await table();
+  const notice = row('trade:1').locator('[data-pr-notice]');
+  const colour = el => el.evaluate(node=>getComputedStyle(node).color);
+  await input('trade:1','up').fill('abc');
+  await input('trade:2','up').fill('1m7');
+  await input('trade:1','up').press('Enter');
+  await notice.getByText('Kiểm tra giá up').waitFor();
+  assert.equal(await notice.evaluate(el=>el.classList.contains('pr-error')),true);
+  const wrong = await colour(notice);
+  assert.equal(await row('trade:1').locator('[data-pr-save]').innerText(),'Lưu');
+  assert.equal(await input('trade:1','up').getAttribute('aria-invalid'),'true');
+  await input('trade:1','dang').fill('');
+  await input('trade:1','up').fill('1m8');
+  await input('trade:1','up').press('Enter');
+  await notice.getByText('Kiểm tra giá đăng').waitFor();
+  assert.equal(await input('trade:1','dang').getAttribute('aria-invalid'),'true','Ô bỏ trống cũng phải được đánh dấu');
+  await input('trade:1','dang').fill('2m1');
+  await input('trade:1','up').focus();
+  await input('trade:1','up').evaluate(el=>el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true,cancelable:true})));
+  await page.waitForTimeout(200);
+  assert.equal(stored('trade:1').priceUp,null);
+  await input('trade:1','up').press('Enter');
+  await notice.getByText('Đã lưu giá').waitFor();
+  assert.notEqual(await colour(notice),wrong);
+  assert.deepEqual([stored('trade:1').price,stored('trade:1').priceUp,stored('trade:2').priceUp],[2100000,1800000,null]);
+  await page.waitForFunction(()=>document.activeElement.closest('[data-pr-row]')?.dataset.prRow==='trade:1' && document.activeElement.dataset.prKey==='up');
+  // Trong hồ sơ món, lưu xong khung giá vẽ lại nhưng vẫn gõ tiếp được.
+  await row('trade:3').locator('[data-price-id]').click();
+  const field = page.locator('#wi [data-pr-key=dang]');
+  await field.fill('2m4');
+  await field.press('Enter');
+  await page.locator('#wi').getByText('Đã lưu giá').waitFor();
+  await page.waitForFunction(()=>document.activeElement.matches('#wi [data-pr-key=dang]'));
+  assert.equal(stored('trade:3').price,2400000);
+});
