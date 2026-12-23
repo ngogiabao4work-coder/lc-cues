@@ -106,7 +106,13 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.match(html,/3\.550\.000đ/); assert.doesNotMatch(html,/location\.replace/);
   assert.match(html,/<base href="\.\.\/\.\.\/">/);
   assert.equal(html.match(/property="og:image"/g).length,1);
-  assert.match(html,/<script defer src="assets\/showroom.js">/);
+  const revision = (await hashTree(path.join(__dirname,'../src/web/template'))).slice(0,16);
+  const home = await fs.readFile(file('index.html'),'utf8');
+  for (const page of [home,html]) {
+    for (const asset of ['showroom.js','hero.js','showroom.css','hero.css']) {
+      assert.ok(page.includes('assets/'+asset+'?v='+revision+'"'),asset);
+    }
+  }
   for (const name of await fs.readdir(out.dir,{recursive:true})) if (/\.(json|html)$/.test(name)) {
     assert.doesNotMatch(await fs.readFile(file(name),'utf8'),/2345678|3400000|Khách thử|tuyệt mật|Câu riêng tư|webSpec|notionToken|customerName/);
   }

@@ -82,6 +82,7 @@ window.createHero = function ({$,state,featured,itemLink,icon,esc,imageUrl}) {
     }
     const image = current = new Image();
     image.alt = '';
+    image.className = 'entering';
     image.fetchPriority = 'high';
     paint(image,slide);
     image.onload = () => {
@@ -89,10 +90,9 @@ window.createHero = function ({$,state,featured,itemLink,icon,esc,imageUrl}) {
       art.replaceChildren(...(previous ? [previous,image] : [image]));
       $('#hero-name').innerHTML = label;
       image.getBoundingClientRect();
-      image.classList.add('show');
+      image.classList.replace('entering','show');
       if (previous) {
         previous.classList.remove('show');
-        previous.classList.add('leaving');
         setTimeout(() => previous.remove(),1600);
       }
       schedule();

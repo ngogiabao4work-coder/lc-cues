@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.46.1 – Sửa nền đen khi mở lại trang chủ
+
+- Trình duyệt tự lấy đồng bộ mã và kiểu hiển thị khi giao diện đổi. Ảnh cũ vẫn hiện nếu máy khách đang giữ mã của phiên bản trước.
+
 ## v5.46.0 – Ảnh nền trang chủ LC Cues
 
 - Vào **Quản trị web → Trang chủ**, thêm ảnh từ máy hoặc kho trên web. Kéo thả ảnh hoặc dùng mũi tên để xếp thứ tự. Chọn từng ảnh để sửa tên, căn khung, phóng to và chỉnh sáng. Gỡ ảnh chỉ bỏ khỏi trình chiếu.

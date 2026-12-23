@@ -14,8 +14,8 @@ body:has(#home:not([hidden])) .top{margin-bottom:calc(-1 * var(--nav))}
 .hero-content{padding:calc(var(--nav) + 44px) 0 76px;min-height:clamp(510px,43vw,720px)}
 .hero .actions{margin-top:28px}
 #hero-art{background:#090c0b}
-#hero-art img{position:absolute;inset:0 0 0 auto;height:100%;width:79%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 35%);animation:none;opacity:0;transition:opacity 1.5s ease}
-#hero-art img.show{opacity:1}
+#hero-art img{position:absolute;inset:0 0 0 auto;height:100%;width:79%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#000 35%);animation:none;transition:opacity 1.5s ease}
+#hero-art img.entering{opacity:0}
 #hero-art:after{background:linear-gradient(90deg,#080c0b 2%,#080c0ba6 36%,transparent 66%),linear-gradient(0deg,#040705c4,transparent 24%,transparent 76%,#010503b0)}
 .hero-feature{bottom:22px;gap:16px}.hero-controls{gap:8px}.hero-controls .icon{width:36px;min-height:36px}
 .hero-controls svg{width:16px;height:16px}
@@ -41,7 +41,6 @@ body:has(#home:not([hidden])) .top{margin-bottom:calc(-1 * var(--nav))}
 @media(prefers-reduced-motion:reduce){#hero-art img{transition-delay:0s!important}}
 #hero-sub:empty{display:none}
 #hero-art{overflow:hidden}
-#hero-art img.leaving{opacity:1}
 #hero-name,#hero-name span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hero-name small,.hero-controls{flex-shrink:0}
 body:has(#home .hero[hidden]) .top{margin-bottom:0}

@@ -110,15 +110,16 @@
     if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) close();
   });
 
+  const assetVersion = new URL(document.currentScript.src).search;
   const loaded = new Map();
   async function moduleAt(name) {
     if (!loaded.has(name)) {
       const promise = new Promise((resolve,reject) => {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'assets/' + name + '.css';
+        link.href = 'assets/' + name + '.css' + assetVersion;
         const script = document.createElement('script');
-        script.src = 'assets/' + name + '.js';
+        script.src = 'assets/' + name + '.js' + assetVersion;
         script.onload = resolve;
         script.onerror = () => {
           loaded.delete(name);
@@ -171,7 +172,7 @@
     const root = document.documentElement.style;
     const fonts = {'be-vietnam-pro':'Be Vietnam Pro',archivo:'Archivo',barlow:'Barlow','plus-jakarta-sans':'Plus Jakarta Sans',montserrat:'Montserrat'};
     if (Object.hasOwn(fonts,site.font)) {
-      const url = 'assets/fonts/' + site.font + '.css';
+      const url = 'assets/fonts/' + site.font + '.css' + assetVersion;
       if ($('#font-css').getAttribute('href') !== url) $('#font-css').href = url;
       root.setProperty('--font',fonts[site.font]);
     }
