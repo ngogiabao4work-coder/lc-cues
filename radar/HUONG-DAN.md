@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.50.0 – Trả lời khách hỏi dưới bài kỹ hơn
+
+- **Nhận thêm câu hỏi:** "giá", "mã 2", "ip mình nhé", "quan tâm", "có ship k", "sđt"… Câu khen, người bán chen vào không bị tính là khách.
+- **Có thể là khách:** câu app đọc chưa chắc vẫn hiện trong **Khách hỏi** để em xem, app không tự trả lời và không tính vào báo cáo.
+- **Trả lời đúng ý:** bài một món mà khách hỏi còn không thì đáp "còn nha, ib em". Bài tổng, hỏi giá và các câu khác dùng mẫu của em. Mẫu có sẵn bỏ câu "em inbox rồi ạ" vì app không nhắn tin.
+- **Chừa lượt cho khách:** 20% hạn mức bình luận mỗi ngày để dành trả lời khách, up và bình luận đầu không dùng phần này. Tổng số bình luận không tăng.
+- **Đọc bài mới trước:** bài dưới 24 giờ được ưu tiên khi app mở bài xem bình luận. Số bài mở mỗi vòng giữ nguyên.
+- **Bài tổng có món đã bán** vẫn trả lời khách, chỉ ngưng đăng và up.
+- Mỗi câu chưa trả lời có ghi lý do: hết lượt, acc đang nghỉ, chưa mở được bài… Câu gửi chưa được thì 40–90 phút sau thử lại.
+- Câu 7 ngày qua bản cũ đọc sót sẽ hiện ra một lần khi cập nhật. App không tự trả lời các câu này.
+
 ## v5.49.0 – Tự đối soát, báo cáo đăng bài gom về Trang chủ
 
 - **Tự đối soát:** bài gửi đủ 3 tiếng tự vào hàng chờ, nhóm chờ lâu nhất được kiểm trước. Mỗi acc mở tối đa 6 nhóm/giờ, cách nhau 8–12 phút, lúc rảnh trong giờ đăng. Mở lại app vẫn chạy tiếp. Nút **Đối soát hết ngay** vẫn dùng được khi gấp.

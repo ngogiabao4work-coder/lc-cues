@@ -55,9 +55,9 @@ function ownReplies({comments = [], ownComments = []}, settings) {
 }
 
 function markAnswered(x, postId, result, settings) {
-  const own = ownReplies(result, settings), update = x.prepare(`UPDATE pcmt SET replied = 1, handled = 1, replyAt = 0,
+  const own = ownReplies(result, settings), update = x.prepare(`UPDATE pcmt SET replied = 1, handled = 1, replyAt = 0, buyer = 1,
     replyText = CASE WHEN replyText = '' THEN ? ELSE replyText END
-    WHERE postId = ? AND facebookId = ? AND buyer = 1 AND verified = 1 AND replied != 1 AND dismissedAt = 0`);
+    WHERE postId = ? AND facebookId = ? AND buyer > 0 AND verified = 1 AND replied != 1 AND dismissedAt = 0`);
   let changed = 0;
   for (const comment of own.length ? result.comments : []) {
     const answer = comment.id && !own.includes(comment) && answerTo(comment, own, result.comments);

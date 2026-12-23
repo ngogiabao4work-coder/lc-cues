@@ -1,5 +1,6 @@
 'use strict';
 const { spinCount, capIssues } = require('./poster');
+const { waitReason } = require('./buyer-reply');
 const cache = new WeakMap();
 
 function readPostState(poster, newBuyerCount, revision) {
@@ -45,9 +46,13 @@ function readPostState(poster, newBuyerCount, revision) {
         manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
         caps: cached.caps,
         item: itemById.get(j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
-    const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
-      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer = 1 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
-    const cust = buyerRows.all(1);
+    const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, p.jobId, p.postedAt, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
+      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer > 0 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
+    const now = Date.now(), at = new Date(now), minute = at.getHours() * 60 + at.getMinutes(), issues = new Map(), budgets = new Map();
+    const once = (map, key, read) => { if (!map.has(key)) map.set(key, read()); return map.get(key); };
+    const cust = buyerRows.all(1).map(c => ({ ...c, wait: waitReason(c, { now, on: s.on, replyOn: s.replyOn,
+      inWindow: minute >= s.win[0] && minute <= s.win[1], pausedUntil: Number(s.pausedUntil[c.acc] || 0),
+      budget: once(budgets, c.acc, () => st.commentBudget(c.acc, s)), issue: once(issues, c.jobId, () => st.replyIssue(st.job(c.jobId))) }) }));
     return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), conflicts: st.conflicts(s), items, runs: st.runs(40), customers: cust,
       unverifiedCustomers: buyerRows.all(0),
       newBuyers: newBuyerCount(),

@@ -57,7 +57,7 @@ test('hết lượt: bỏ up có giá trước, rồi bài mới, ghi skipNote "
   for (let i = 0; i < 3; i++) { const id = post(j, { postedAt: now - 2 * H - i * DAY, acc: 'ba' }); ids.push(id); x.prepare('INSERT INTO pup (postId,n,at,kind) VALUES (?,?,?,?)').run(id, 5, now - 20 * MIN, i === 0 ? 'price' : 'up'); st.syncUp(id); }
   db.saveSettings({ postUpShare: 0.6 });
   // đặt ngân sách còn đúng 1 lượt (bất kể giới hạn nào chặn trước)
-  while (Math.min(st.upBudget('ba', S()), st.commentBudget('ba', S())) > 1) st.act('ba', 'up');
+  while (Math.min(st.upBudget('ba', S()), st.openBudget('ba', S())) > 1) st.act('ba', 'up');
   const picked = st.selectUps('ba', S(), now, 5);
   assert.equal(picked.length, 1);
   assert.notEqual(picked[0].id, ids[0], 'lần up có giá bị bỏ trước');

@@ -30,8 +30,9 @@ const buyerInbox = (() => {
     const link = linkTo(c.link, c.facebookId);
     const answered = c.replied === 1;
     const uncertain = c.replied === -1;
-    const status = answered ? 'Đã trả lời' : uncertain ? 'Chưa xác nhận gửi' : 'Chưa trả lời';
-    const customer = c.verified
+    const maybe = c.buyer === 2;
+    const status = answered ? 'Đã trả lời' : maybe ? 'Có thể là khách' : uncertain ? 'Chưa xác nhận gửi' : 'Chưa trả lời';
+    const customer = c.verified && !maybe
       ? `<button type="button" class="buyer-name" data-customer="publication" data-source-id="${c.id}" aria-haspopup="dialog" title="Mở hồ sơ">${esc(c.author || 'Khách')}</button>`
       : `<b>${esc(c.author || 'Khách')}</b>`;
     const label = [c.title, c.groupName, c.acc && accName(c.acc), whenText(c)].filter(Boolean).join(' · ');
@@ -43,6 +44,7 @@ const buyerInbox = (() => {
         <div>${customer} <span class="buyer-text">${esc(c.text)}</span></div>
         ${answered && c.replyText ? `<div class="buyer-sent">${icon('message-circle')} ${esc(c.replyText)}</div>` : ''}
         <small>${esc(label)}</small>
+        ${c.wait ? `<small class="buyer-wait">${esc(c.wait)}</small>` : ''}
       </div>
       ${c.verified ? `<span class="buyer-status ${answered ? 'answered' : uncertain ? 'uncertain' : ''}">${status}</span>` : ''}
       <div class="buyer-actions">

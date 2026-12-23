@@ -31,6 +31,7 @@
 #post .buyer-name { display: inline; padding: 0; border: 0; background: transparent; color: var(--ink); font-weight: 650; cursor: pointer; margin-right: var(--s-6px); white-space: normal; }
 #post .buyer-name:hover { text-decoration: underline; }
 .buyer-copy small, .buyer-log small { display: block; color: var(--mut); margin-top: 3px; font-size: var(--fs-sm); }
+.buyer-copy .buyer-wait { color: var(--ink); }
 .buyer-text, .buyer-sent { white-space: pre-wrap; }
 .buyer-sent { color: var(--mua); margin-top: var(--s1); }
 .buyer-status { font-weight: 550; font-size: var(--fs-sm); }

@@ -43,6 +43,7 @@ const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const listText = require('./list-text');
 const commentReplies = require('./comment-replies');
+const buyerReply = require('./buyer-reply');
 const { findWarning, pageText } = require('./fb-warning');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, REVIEW_WAIT, reviewDelay } = require('./publication-review');
 const autoReview = require('./auto-review');
@@ -180,10 +181,9 @@ const OLD13_UP = JSON.stringify(['{up|Up}', 'up {nè|nha|ạ}', '{còn|Còn} {nh
 const FIRST_DEFAULT = ['{giá} nha {ae|mn}, ib e', 'giá {giá} {có fix|fix nhẹ} cho ae thiện chí', '{giá} {ạ|nha}, {ib|inbox} e {coi kỹ|hỏi thêm} nhé', 'e để {giá}, ae cần ib e nha', '{giá} thôi ae, ib e {nha|nhé}', 'cây {còn|vẫn còn} nha, {giá} {fix|có fix}', '{ai|ae nào} cần ib e, {giá} {thương lượng|tl} nhẹ', '{giá} {ship cod|có cod} toàn quốc nha ae', '{hcm|sg} - bd {gdtt|coi trực tiếp} đc nha, {giá}', 'tình trạng như trên bài nha, {giá}', '{ib|inbox} e {nha|nhé}, {giá} {có bớt|bớt chút} cho ae {thiện chí|lấy liền}', '{giá} {nhé|nha}, ae lấy liền e bớt', '{giá}, {ae|ai} quan tâm {ib|nhắn} e {nha|ạ}', '{giá} {chốt|fix} nhẹ, {gdtt|coi trực tiếp} hcm - bd', '{giá} {ạ|nè}, ae ở xa e ship cod', '{giá} nha, ib e trao đổi thêm', '{giá} {nha|nhé} ae, {inbox|ib} e {liền|nha}', 'còn nha ae, {ib|inbox} e {báo giá|gửi giá}', 'giá ib {ạ|nha}, {ae|ai} cần nhắn e', '{còn hàng|cây còn} nha {ae|mn}, ib e {nhé|nha}']
 const PACE = { nhanh: 15, vua: 25, cham: 40 };   // phút cho 5 nhóm (trung bình) – "tuy" = dùng ô Tốc độ
 const PRESENCE_TXT = ['Tắt', 'Ít', 'Vừa', 'Nhiều'];
-const REPLY_DEFAULT = ['ib em nha', 'Ib em nhé', 'em ib rồi nha', 'check ib nha', 'em inbox rồi ạ', 'ib e nha', 'Em nhắn rồi nha', 'ib mình nha', 'em ib ạ'];
-/* bình luận hỏi mua = khách (C.classifyComment kind MUA) – thêm vài mẫu ngắn hay gặp dưới bài bán */
-const BUYER_SHORT = /^(ib|inb|inbox|pm|check ib|giá|gia|giá\s*\?|bao nhiêu|bnhiu|bn|còn\s*(không|ko|k|hông|hok)?\s*\??|còn ko|xin giá|cho xin giá|lấy|chốt|mua|ship|góp)\b/i;
-const isBuyer = (text, kind) => kind === 'MUA' || (BUYER_SHORT.test(String(text).trim()) && !['NGUON', 'THO'].includes(kind));
+// mẫu của bản ≤ 5.49 có câu "em inbox rồi ạ" trong khi app không nhắn tin → khách ngồi chờ
+const OLD_REPLY = JSON.stringify(['ib em nha', 'Ib em nhé', 'em ib rồi nha', 'check ib nha', 'em inbox rồi ạ', 'ib e nha', 'Em nhắn rồi nha', 'ib mình nha', 'em ib ạ']);
+const REPLY_DEFAULT = ['ib em nha', 'Ib em nhé', '{ib|inbox} em {nha|nhé} bạn', 'ib e nha', 'ib mình nha', 'bạn ib em {nha|nhé}', 'ib em {gửi thêm ảnh|coi thêm} nha', '{nhắn|ib} em {nha|nhé}'];
 const SOLD_IN_STOCK = 'Kho ghi món đã bán';
 const SOLD_ON_DRIVE = 'Ảnh món nằm trong thư mục Đã Bán';
 
@@ -318,19 +318,6 @@ class PostStore {
         throw e;
       }
     }
-    // v3.x: phân loại lại bình luận dưới bài app đăng — người bán rủ "ib e có / tư vấn / sẵn" không còn tính là khách; "em cần", "precio", "ib e có không" thì tính
-    if (!db.getSettings().postCmtV2) try {
-      const up = x.prepare('UPDATE pcmt SET kind = ?, buyer = ?, replyAt = CASE WHEN ? = 0 AND replied = 0 THEN 0 ELSE replyAt END WHERE id = ?');
-      let n = 0;
-      for (const c of x.prepare('SELECT id, text, kind, buyer FROM pcmt').all()) { const t = String(c.text || '').trim(), k = C.classifyComment(t, { postIntent: 'BAN' });
-        const b = isBuyer(t, k.kind) ? 1 : 0;
-        if (k.kind !== c.kind || b !== c.buyer) { up.run(k.kind, b, b, c.id); n++; } }
-      if (x.prepare("SELECT 1 FROM pragma_table_info('pcmt') WHERE name = 'verified'").get()) {
-        x.exec(`UPDATE ppost SET buyers = (SELECT COALESCE(SUM(buyer), 0) FROM pcmt
-          WHERE pcmt.postId = ppost.id AND verified = 1 AND dismissedAt = 0)`);
-      }
-      db.saveSettings({ postCmtV2: true }); if (n) db.log('info', 'Đăng bài: phân loại lại ' + n + ' bình luận dưới bài (khách / người bán)');
-    } catch (e) { db.log('warn', 'Không phân loại lại được bình luận: ' + e.message); }
     // v4.3: Long chốt – mỗi acc 120–150 nhóm/ngày, đăng lại cùng nhóm sau 24–36 giờ, khung giờ 06:00–24:00
     { const cur = db.getSettings();
       if (!cur.postV43) {
@@ -359,7 +346,7 @@ class PostStore {
       try {
         x.prepare("UPDATE pcmt SET dismissedAt = ?, replyAt = 0 WHERE facebookId = '' AND dismissedAt = 0").run(now);
         for (const postId of new Set(bad.map(r => r.postId))) x.prepare(`UPDATE ppost SET (cmts, buyers) = (
-          SELECT COUNT(*), COALESCE(SUM(buyer), 0) FROM pcmt WHERE postId = ? AND verified = 1 AND dismissedAt = 0) WHERE id = ?`).run(postId, postId);
+          SELECT COUNT(*), COALESCE(SUM(buyer = 1), 0) FROM pcmt WHERE postId = ? AND verified = 1 AND dismissedAt = 0) WHERE id = ?`).run(postId, postId);
         x.exec('COMMIT');
       } catch (e) { x.exec('ROLLBACK'); throw e; }
       db.saveSettings({ postCmtV3: true });
@@ -385,6 +372,12 @@ class PostStore {
     }
     if (!x.prepare("SELECT 1 FROM pragma_table_info('pcmt') WHERE name = 'askedAt'").get())
       x.exec('ALTER TABLE pcmt ADD COLUMN askedAt INTEGER NOT NULL DEFAULT 0');
+    if (!x.prepare("SELECT 1 FROM pragma_table_info('pcmt') WHERE name = 'replyNote'").get())
+      x.exec("ALTER TABLE pcmt ADD COLUMN replyNote TEXT NOT NULL DEFAULT ''");
+    if (!db.getSettings().postBuyerV1) {
+      for (const postId of buyerReply.relabel(x, Date.now() - 7 * DAY)) this.updateCommentCounts(postId);
+      db.saveSettings({ postBuyerV1: true });
+    }
     JP.install(x);
     x.exec("CREATE UNIQUE INDEX IF NOT EXISTS pact_confirmed_comment ON pact(postId,facebookCommentId) WHERE facebookCommentId != ''");
     for (const j of x.prepare(`SELECT id, acc, caption, captions FROM pjob`).all()) {   // caption cũ (1 bản) → bản của acc chính
@@ -492,7 +485,7 @@ class PostStore {
       win: [toMin(win[0]), toMin(win[1])], winTxt: win, lateMin: Number(s.postLateMinutes) || 90,
       skipDead: s.postSkipDead !== false, banned: Array.isArray(s.postBanned) ? s.postBanned : ['hình', 'video'], pausedUntil: s.postPausedUntil || {}, channel: s.browserChannel || 'chrome',
       upOn: s.postUpOn !== false, upTexts: Array.isArray(s.postUpTexts) && s.postUpTexts.length && ![OLD_UP, OLD13_UP].includes(JSON.stringify(s.postUpTexts)) ? s.postUpTexts : UP_DEFAULT,
-      replyOn: s.postReplyOn !== false, replyTexts: Array.isArray(s.postReplyTexts) && s.postReplyTexts.length ? s.postReplyTexts : REPLY_DEFAULT,
+      replyOn: s.postReplyOn !== false, replyTexts: Array.isArray(s.postReplyTexts) && s.postReplyTexts.length && JSON.stringify(s.postReplyTexts) !== OLD_REPLY ? s.postReplyTexts : REPLY_DEFAULT,
       notify: s.postNotify !== false, ownAuthors: s.ownAuthors || [],
       peakFocus: s.postPeakFocus !== false,   // v4.3.22: dồn lượt vào giờ đông (Radar) – tắt thì xếp kín từ đầu khung giờ để được nhiều lượt nhất
       consignShare: 8 };
@@ -785,7 +778,26 @@ class PostStore {
     });
   }
   commentBudget(acc, s) {
-    return Math.round(this.capFor(acc, s).cap * 0.6) - this.countToday(acc, 'first') - this.countToday(acc, 'up') - this.countToday(acc, 'reply');
+    return this.commentCap(acc, s) - this.countToday(acc, 'first') - this.countToday(acc, 'up') - this.countToday(acc, 'reply');
+  }
+  commentCap(acc, s) { return Math.round(this.capFor(acc, s).cap * 0.6); }
+  /* Lượt còn lại cho bình luận đầu và up, sau khi chừa phần trả lời khách. */
+  openBudget(acc, s) {
+    return this.commentBudget(acc, s) - (s.replyOn ? buyerReply.reserve(this.commentCap(acc, s), this.countToday(acc, 'reply')) : 0);
+  }
+  /* Bài tổng có món vừa bán vẫn trả lời khách, vì các món còn lại vẫn đang bán. */
+  replyIssue(j) {
+    const issue = this.stockIssue(j);
+    return issue && j?.kind === 'tong' && j.active && j.status !== 'daban' && this.soldMembers(j).length < (j.members || []).length ? '' : issue;
+  }
+  /* Chưa gửi được thì ghi lý do và hẹn lại, để một câu kẹt không chiếm hết lượt mở bài. */
+  deferReply(why, postId, id = 0, stop = false) {
+    this.x.prepare(`UPDATE pcmt SET replyNote = ?, replyAt = ? WHERE postId = ? AND (id = ? OR ? = 0) AND replied = 0 AND handled = 0 AND replyAt > 0 AND replyAt <= ?`)
+      .run(why, stop ? 0 : Date.now() + Math.round(rnd(40, 90)) * 60e3, postId, id, id, Date.now());
+  }
+  replyText(p, text, j, s, price) {
+    const still = !['tong', 'kygui'].includes(j?.kind) && buyerReply.readComment(text).still;
+    return (still && this.commentText(p, 'reply', s, price, buyerReply.STILL_TEXTS)) || this.commentText(p, 'reply', s, price);
   }
   dueFirst(acc, now, limit) {
     return this.x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
@@ -858,7 +870,7 @@ class PostStore {
   }
   updateCommentCounts(postId) {
     this.x.prepare(`UPDATE ppost SET (cmts, buyers) = (
-      SELECT COUNT(*), COALESCE(SUM(buyer), 0) FROM pcmt WHERE postId = ? AND verified = 1 AND dismissedAt = 0
+      SELECT COUNT(*), COALESCE(SUM(buyer = 1), 0) FROM pcmt WHERE postId = ? AND verified = 1 AND dismissedAt = 0
     ) WHERE id = ?`).run(postId, postId);
     this._ss = null;
   }
@@ -867,7 +879,7 @@ class PostStore {
     x.exec('BEGIN IMMEDIATE');
     try {
       const at = Date.now();
-      const rows = x.prepare(`UPDATE pcmt SET dismissedAt = ?, replyAt = 0 WHERE buyer = 1 AND dismissedAt = 0
+      const rows = x.prepare(`UPDATE pcmt SET dismissedAt = ?, replyAt = 0 WHERE buyer > 0 AND dismissedAt = 0
         AND ((? = 1 AND verified = 0) OR id = ? OR id <= ?) RETURNING id, postId`).all(at, Number(unverified), id, through);
       for (const postId of new Set(rows.map(row => row.postId))) this.updateCommentCounts(postId);
       x.exec('COMMIT');
@@ -887,7 +899,7 @@ class PostStore {
     x.exec('BEGIN IMMEDIATE');
     try {
       // Khôi phục vào danh sách, không phát lại lịch trả lời cũ.
-      const rows = x.prepare(`UPDATE pcmt SET dismissedAt = 0 WHERE buyer = 1 AND dismissedAt = ?
+      const rows = x.prepare(`UPDATE pcmt SET dismissedAt = 0 WHERE buyer > 0 AND dismissedAt = ?
         AND id IN (SELECT value FROM json_each(?)) RETURNING postId`).all(batch.at, JSON.stringify(batch.ids));
       for (const postId of new Set(rows.map(row => row.postId))) this.updateCommentCounts(postId);
       x.exec('COMMIT');
@@ -901,9 +913,9 @@ class PostStore {
   manualReply(id, confirm) {
     // Tranh quyền với reserveComment bằng cùng điều kiện ở thời điểm ghi.
     // Nếu đã bấm gửi tự động, chỉ cho khách xem kết quả và tự xác nhận sau khi kiểm tra.
-    const result = this.x.prepare(`UPDATE pcmt SET handled=1, replyAt=0, replyText='',
+    const result = this.x.prepare(`UPDATE pcmt SET handled=1, replyAt=0, replyText='', buyer=1,
       replied=CASE WHEN ? THEN 1 ELSE replied END
-      WHERE id=? AND buyer=1 AND verified=1 AND dismissedAt=0
+      WHERE id=? AND buyer>0 AND verified=1 AND dismissedAt=0
         AND (replied=0 OR (? AND replied=-1))`).run(Number(confirm), id, Number(confirm));
     if (!result.changes) throw Object.assign(new Error('Bình luận đã thay đổi. Kiểm tra lại trước khi trả lời.'), { http:409 });
   }
@@ -914,7 +926,7 @@ class PostStore {
     const waiting = result.comments.filter(c => {
       if (c.reply || !c.id || names.has(C.strip(c.author)) || commentReplies.answerTo(c, own, result.comments)) return false;
       const row = find.get(p.id, c.id);
-      return row ? row.buyer && row.replied !== 1 && !row.dismissedAt : isBuyer(c.text, C.classifyComment(c.text, { postIntent: 'BAN' }).kind);
+      return row ? row.buyer && row.replied !== 1 && !row.dismissedAt : buyerReply.readComment(c.text).buyer > 0;
     });
     // Người sắp được app trả lời thì mở trước, để không trả lời trùng câu em đã viết.
     const due = c => find.get(p.id, c.id)?.replyAt || Infinity, at = new Map(waiting.map(c => [c, due(c)]));
@@ -935,22 +947,24 @@ class PostStore {
         if (c.id && !existing.facebookId) x.prepare('UPDATE OR IGNORE pcmt SET facebookId = ? WHERE id = ?').run(c.id, existing.id);
         continue;
       }
-      const k = C.classifyComment(c.text, { postIntent: 'BAN' });
-      const buyer = isBuyer(c.text, k.kind) ? 1 : 0, askedAt = commentReplies.askedAt(c.time, Date.now());
+      const k = buyerReply.readComment(c.text);
+      // Câu em đã nhận trả lời thì giữ là khách, dù app đọc không chắc.
+      const buyer = existing?.handled && existing.buyer ? existing.buyer : k.buyer, askedAt = commentReplies.askedAt(c.time, Date.now());
       let id = existing?.id;
       if (existing) {
         x.prepare(`UPDATE OR IGNORE pcmt SET verified = 1, facebookId = CASE WHEN facebookId = '' THEN ? ELSE facebookId END,
           author = ?, authorId = ?, text = ?, kind = ?, buyer = ?,
           replyAt = CASE WHEN ? = 0 THEN 0 ELSE replyAt END, askedAt = CASE WHEN askedAt = 0 THEN ? ELSE askedAt END WHERE id = ?`)
-          .run(c.id, c.author, c.authorId, c.text, k.kind, buyer, buyer, askedAt, id);
+          .run(c.id, c.author, c.authorId, c.text, k.kind, buyer, buyer === 1 ? 1 : 0, askedAt, id);
       } else {
         const now = Date.now();
         const alreadyQueued = x.prepare(`SELECT 1 FROM pcmt WHERE postId = ? AND ((? != '' AND authorId = ?) OR author = ?)
           AND (replied != 0 OR (replyAt > 0 AND verified = 1 AND handled = 0 AND dismissedAt = 0))`).get(p.id, c.authorId, c.authorId, c.author);
-        const replyAt = buyer && s.replyOn && !c.reply && !alreadyQueued ? now + rnd(2, 15) * 60e3 : 0;
-        id = Number(x.prepare(`INSERT INTO pcmt (postId, author, authorId, text, kind, buyer, seenAt, replyAt, verified, facebookId, askedAt)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`).run(p.id, c.author, c.authorId, c.text, k.kind, buyer, now, replyAt, c.id, askedAt).lastInsertRowid);
-        if (buyer) newBuyers.push(c);
+        const replyAt = buyer === 1 && s.replyOn && !c.reply && !alreadyQueued ? now + rnd(2, 15) * 60e3 : 0;
+        const note = buyer !== 1 || replyAt ? '' : c.reply ? 'Khách hỏi trong nhánh trả lời, app không tự đáp' : alreadyQueued ? 'Khách này đã có câu được trả lời dưới cùng bài' : '';
+        id = Number(x.prepare(`INSERT INTO pcmt (postId, author, authorId, text, kind, buyer, seenAt, replyAt, verified, facebookId, askedAt, replyNote)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`).run(p.id, c.author, c.authorId, c.text, k.kind, buyer, now, replyAt, c.id, askedAt, note).lastInsertRowid);
+        if (buyer === 1) newBuyers.push(c);
       }
       if (!c.reply) visible.set(id, c);
     }
@@ -1489,7 +1503,7 @@ class PostStore {
       const j = this.job(p.jobId);
       due.push({ ...p, id: p.id, isPrice: p.slotKind === 'price' ? 1 : 0, dayNo: Math.floor((UP.startOfDay(now) - UP.startOfDay(p.postedAt)) / DAY), price: this.priceOf(j) || 0, nextUpAt: p.slotAt });
     }
-    const left = Math.min(this.upBudget(acc, s), this.commentBudget(acc, s));
+    const left = Math.min(this.upBudget(acc, s), this.openBudget(acc, s));
     const keep = UP.pickOrder(due).reverse();   // thứ tự giữ lại: bài cũ / giá cao / up thường trước; up có giá bỏ đầu tiên
     const allowed = Math.max(0, left);
     for (const p of keep.slice(allowed)) this.skipUp(p.id, 'hết lượt hôm nay', now);
@@ -2423,7 +2437,7 @@ class AccountRunner {
     if (action === 'up' && !st.upAllowedNow(this.acc.id, s, now.getTime())) return false;
     const current = st.x.prepare('SELECT status, link, itemId FROM ppost WHERE id = ?').get(p.id);
     const j = st.job(p.jobId);
-    if (current?.status !== 'ok' || current.link !== p.link || st.stockIssue(j) || current.itemId !== j.itemId) return false;
+    if (current?.status !== 'ok' || current.link !== p.link || (action === 'reply' ? st.replyIssue(j) : st.stockIssue(j)) || current.itemId !== j.itemId) return false;
     const link = publicationLink(p.link, p.gid);
     if (!link || publicationLink(this.page.url(), p.gid) !== link) return false;
     if (!commentId) return true;
@@ -2479,7 +2493,7 @@ class AccountRunner {
     const st = this.st;
     const before = await this.page.evaluate(inPageComments, p.link).catch(() => null);
     // v5.38.0: lượt trả lời khách không gửi được thì ghi rõ vì sao + ảnh chụp, để sửa đúng chỗ
-    const skip = async why => {
+    const skip = async (why, stop = false) => {
       if (target) {
         this.log('warn', `Trả lời khách chưa gửi (${p.groupName || p.gid}): ${why}`);
         try { const f = path.join(SHOT_DIR, `${p.acc}-${p.gid}-${Date.now()}-reply`); fs.mkdirSync(SHOT_DIR, { recursive: true });
@@ -2487,7 +2501,7 @@ class AccountRunner {
           fs.writeFileSync(f + '.json', JSON.stringify({ at: new Date().toISOString(), why, url: this.page.url(), target: { id: target.id, author: target.author, text: String(target.text || '').slice(0, 80), target: target.target } }, null, 1));
         } catch { }
       }
-      return { attempted: false, confirmed: false, why };
+      return { attempted: false, confirmed: false, why, stop };
     };
     if (!before?.confirmed) return skip('chưa nhận ra đúng khung bài trên trang');
     if (target && !/^\d+$/.test(target.id)) return skip('bình luận của khách chưa có mã');
@@ -2500,14 +2514,14 @@ class AccountRunner {
     }
     if (target && commentReplies.ownReplies(before, st.settings()).some(c => c.parentId === target.id)) {
       // Có câu của em trong nhánh này nhưng chưa chắc trả lời đúng khách này. Giữ lại cho người dùng xem, tránh phản hồi hai lần.
-      return skip('đã có câu của em trong nhánh bình luận này (có thể em đã trả lời tay)');
+      return skip('đã có câu của em trong nhánh bình luận này (có thể em đã trả lời tay)', true);
     }
     const allowed = () => (!snapshot?.extra || JP.eq(snapshot.extra,st.job(p.jobId)?.extraPrices)) &&
       this.commentAllowed(p, action, target?.rowId) &&
       (action === 'up' ? st.canSendUp(st.job(p.jobId),snapshot) : st.priceOf(st.job(p.jobId)) === price);
     let eventId = 0;
     await commentOnPost(this.page, text, reply, allowed, () => {
-      if (st.commentBudget(p.acc, st.settings()) <= 0) return false;
+      if (st[action === 'reply' ? 'commentBudget' : 'openBudget'](p.acc, st.settings()) <= 0) return false;
       if(action==='first'||action==='up')st.priceWarning(st.job(p.jobId),text,action==='first'?'Bình luận đầu':'Câu up');
       eventId = st.reserveComment(p, action, text, target?.rowId);
       return !!eventId;
@@ -2595,9 +2609,9 @@ class AccountRunner {
     const st = this.st, x = st.x, s = st.settings(), acc = this.acc.id, now = Date.now();
     if (!s.on || this.stopFlag || this.paused()) return;
     const inWin = (() => { const m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= s.win[0] && m <= s.win[1]; })();
-    const budget = st.commentBudget(acc, s);
-    const firsts = s.firstOn && inWin && budget > 0 ? st.dueFirst(acc, now, firstOnly ? 1 : 3) : [];
-    const check = firstOnly ? [] : x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.nextCheckAt <= ? AND p.postedAt > ? ORDER BY p.nextCheckAt LIMIT ?`).all(acc, now, now - 4 * DAY, rint(2, 4));
+    const budget = st.commentBudget(acc, s), open = st.openBudget(acc, s);
+    const firsts = s.firstOn && inWin && open > 0 ? st.dueFirst(acc, now, firstOnly ? 1 : 3) : [];
+    const check = firstOnly ? [] : x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.nextCheckAt <= ? AND p.postedAt > ? ORDER BY ${buyerReply.CHECK_ORDER} LIMIT ?`).all(acc, now, now - 4 * DAY, ...buyerReply.checkOrderArgs(now), rint(2, 4));
     // 3) trả lời tới hạn
     const replies = s.replyOn && inWin && budget > 0 && (!firstOnly || budget === 1) ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
       WHERE p.acc = ? AND p.status = 'ok' AND p.link != '' AND j.active = 1 AND j.status != 'daban'
@@ -2607,7 +2621,7 @@ class AccountRunner {
         ORDER BY p.lastCheckAt, p.id LIMIT 3`).all(acc, now - 4 * DAY, now) : [];
     if (firstOnly && replies.length) return; // Để lượt cuối cho khách trong vòng kiểm tra định kỳ.
     // 4) up tới hạn (chỉ bài chưa ai bình luận)
-    const allowUp = !firstOnly && inWin && budget > 0 && st.upAllowedNow(acc, s, now);
+    const allowUp = !firstOnly && inWin && open > 0 && st.upAllowedNow(acc, s, now);
     const ups = allowUp ? st.selectUps(acc, s, now, 2) : [];
     if (allowUp) {
       const legacy = x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
@@ -2620,8 +2634,8 @@ class AccountRunner {
     if (!check.length && !replies.length && !ups.length && !firsts.length) return;
     await this.launch(); const page = this.page;
     // Giữ lượt cuối trong hạn mức hiện có cho khách đang đợi.
-    for (const p of firsts.slice(0, Math.max(0, budget - replies.length))) {
-      if (this.eng.updating || this.stopFlag || st.commentBudget(acc, st.settings()) <= 0) break;
+    for (const p of firsts.slice(0, Math.max(0, Math.min(open, budget - replies.length)))) {
+      if (this.eng.updating || this.stopFlag || st.openBudget(acc, st.settings()) <= 0) break;
       const j = st.job(p.jobId);
       const defer = () => x.prepare('UPDATE ppost SET firstAt = ? WHERE id = ? AND firstDone = 0').run(Date.now() + 5 * 60e3, p.id);
       if (st.stockIssue(j)) { defer(); continue; }
@@ -2643,6 +2657,7 @@ class AccountRunner {
       this.phase = 'Xem bài: ' + (p.groupName || p.gid);
       if (!await this.openPublication(p)) {
         x.prepare("UPDATE ppost SET nextCheckAt = ? WHERE id = ? AND status = 'ok'").run(now + 30 * 60e3, p.id);
+        st.deferReply('chưa mở được bài', p.id);
         continue;
       }
       // đọc bình luận
@@ -2653,6 +2668,7 @@ class AccountRunner {
       x.prepare('UPDATE ppost SET lastCheckAt = ?, nextCheckAt = ? WHERE id = ?').run(Date.now(), Date.now() + next, p.id);
       if (!confirmed) {
         await this.saveRootDiagnostics(p, diagnostics);
+        st.deferReply('chưa nhận ra đúng khung bài trên trang', p.id);
         if (allowUp && p.ups < p.upsMax && p.nextUpAt > 0 && p.nextUpAt <= Date.now()) {
           const why = 'Mở bài nhưng chưa nhận ra đúng khung bài trên trang – thử lại sau';
           x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(why, p.id); st.deferUp(p.id, rnd(40, 90) * 60e3);
@@ -2669,26 +2685,28 @@ class AccountRunner {
         this.log('alert', `💬 Khách hỏi dưới bài "${j ? j.title : ''}" (${p.groupName || p.gid}): ${who.author}: ${who.text.slice(0, 80)}`);
         if (s.notify) toast(`💬 Khách hỏi: ${j ? j.title : 'bài của em'}`, `${who.author}: ${who.text.slice(0, 100)} · ${p.groupName || ''}`);
       }
-      if (!inWin || st.stockIssue(j)) continue;
+      if (!inWin || st.replyIssue(j)) continue;
       const price = st.priceOf(j);
       // trả lời khách tới hạn trên bài này
-      for (const r of x.prepare(`SELECT id, facebookId FROM pcmt WHERE postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0
+      for (const r of x.prepare(`SELECT id, facebookId, text FROM pcmt WHERE postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0
         AND handled = 0 AND replied = 0 AND replyAt > 0 AND replyAt <= ?`).all(p.id, Date.now())) {
         if (this.eng.updating || !s.replyOn || st.commentBudget(acc, st.settings()) <= 0) break;
         const target = visible.get(r.id);
-        if (!target || !target.id || target.id !== r.facebookId) continue;
-        const txt = st.commentText(pp, 'reply', s, price);
-        if (!txt) continue;
+        if (!target || !target.id || target.id !== r.facebookId) { st.deferReply('mở bài mà không thấy bình luận này', p.id, r.id); continue; }
+        const txt = st.replyText(pp, r.text, j, s, price);
+        if (!txt) { st.deferReply('không có mẫu trả lời dùng được', p.id, r.id); continue; }
         const result = await this.sendPublicationComment(pp, 'reply', txt, price, { ...target, rowId: r.id });
         if (!result.confirmed) {
+          if (result.why) st.deferReply(result.why, p.id, r.id, result.stop);
           if (result.attempted) this.log('info', 'Trả lời khách chưa xác nhận. Kiểm tra trong Khách hỏi.');   // chưa gửi: skip() đã ghi lý do
         }
       }
       // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
       if (this.eng.updating) break;
+      if (st.stockIssue(j)) continue;
       if (allowUp && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now()) {
         const slot = st.dueSlot(pp.id), planned = !!x.prepare('SELECT 1 FROM pup WHERE postId = ? LIMIT 1').get(pp.id);
-        const left = Math.min(planned ? st.upBudget(acc, st.settings()) : 1, st.commentBudget(acc, st.settings()));
+        const left = Math.min(planned ? st.upBudget(acc, st.settings()) : 1, st.openBudget(acc, st.settings()));
         const why = !planned && (otherCount || pp.cmts) ? 'Đã có người khác bình luận → không cần up' : unread ? 'Chưa đọc chắc được bình luận dưới bài – thử lại sau'
           : left <= 0 ? 'Hết lượt bình luận / up hôm nay của acc' : planned && st.upPausedUntil(acc, st.settings()) > Date.now() ? 'Up của acc đang tạm nghỉ' : '';
         if (why) {
@@ -3636,7 +3654,7 @@ class PostEngine {
         r.nextMaint = time + rnd(12, 30) * 60e3;
         r.enqueue({ kind: 'maint', id: 0 });
       } else if (!r.busy && !r.queue.length && s.firstOn && time >= r.nextFirstCheck && m >= s.win[0] && m <= s.win[1]
-        && !r.paused() && st.dueFirst(a.id, time, 1).length && st.commentBudget(a.id, s) > 0) {
+        && !r.paused() && st.dueFirst(a.id, time, 1).length && st.openBudget(a.id, s) > 0) {
         r.nextFirstCheck = time + 60e3;
         r.enqueue({ kind: 'maint', id: 0, firstOnly: true });
       }
