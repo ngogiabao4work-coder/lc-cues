@@ -66,7 +66,8 @@ function captionMatch(shown, expected) {
 
 const normalizedCaption = text => strip(String(text || '')).replace(/[^\p{L}\p{N}]+/gu, '');
 const needsReview = p => p.status === 'cho_duyet' || p.status === 'khong_ro' || (p.status === 'ok' && !p.link);
-const reviewDelay = (p, now) => now - p.postedAt < 6 * HOUR ? HOUR : now - p.postedAt < DAY ? 3 * HOUR : 6 * HOUR;
+const REVIEW_WAIT = 3 * HOUR;   // gửi xong 3 tiếng mới tới hạn đối soát, không thấy thì ít nhất 3 tiếng sau mới kiểm lại
+const reviewDelay = (p, now) => now - p.postedAt < DAY ? REVIEW_WAIT : 6 * HOUR;
 
 function cardTime(machine, label, now) {
   const iso = /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(machine || '') ? Date.parse(machine) : NaN;
@@ -297,4 +298,4 @@ async function readPublicationStatus(page, p, usedIds, checkAccess, stopped = ()
   return results.get(p.id) || { note: 'Đã dừng kiểm tra' };
 }
 
-module.exports = { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readPublicationStatus, readGroupStatuses, assignCards, reviewDelay, cardTime };
+module.exports = { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readPublicationStatus, readGroupStatuses, assignCards, REVIEW_WAIT, reviewDelay, cardTime };

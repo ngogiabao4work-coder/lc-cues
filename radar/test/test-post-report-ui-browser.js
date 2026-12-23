@@ -148,13 +148,14 @@ for (const width of [1280, 390]) {
     assert.equal(await matching.innerText(), '0 lượt · Chờ duyệt');
     let done = 1;
     await page.route('**/api/post/review*', route => route.fulfill({json:{
-      total:2, rows:[], bulk:{done, total:4, running:done<4, found:done, missing:0,
+      total:2, rows:[], auto:'còn 12 nhóm chờ, lượt kế khoảng 15:20', bulk:{done, total:4, running:done<4, found:done, missing:0,
         skipped:1, current:['<b>nhóm mẫu</b>'], endedAt:done===4 ? Date.now() : 0}
     }}));
     await page.evaluate(()=>window.poReview());
     const bar = page.getByRole('progressbar',{name:'Tiến độ đối soát'});
     assert.equal(await bar.getAttribute('value'),'1');
     assert.equal(await bar.getAttribute('max'),'4');
+    assert.equal(await page.locator('#po_reviewAuto').innerText(),'Tự đối soát: còn 12 nhóm chờ, lượt kế khoảng 15:20');
     assert.match(await page.locator('#po_reviewBulk').innerText(),/1\/4 nhóm · 25%/);
     assert.equal(await page.locator('#po_reviewBulk > b').count(),0);
     assert.equal(await page.locator('#po_reviewAll').isDisabled(),true);
