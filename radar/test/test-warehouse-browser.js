@@ -73,7 +73,7 @@ async function open(t, state = {}, options = {}) {
     if (mock.lost) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ contentType: 'image/jpeg', headers: { 'Cache-Control': 'no-store' }, body: pictures[Number(url.searchParams.get('dir').at(-1).charCodeAt()) % pictures.length] });
   });
-  await page.route('**/api/stock/import', r => r.fulfill({ json: { rows: [{ canCreate: true }, { canCreate: true }, { canCreate: false }], sold: { rows: [] } } }));
+  await page.route('**/api/stock/import', r => r.fulfill({ json: { rows: [{ kind: 'new', canCreate: true }, { kind: 'blocked', canCreate: false }, { kind: 'ignored', canCreate: false }], sold: { rows: [] } } }));
   await page.route('**/api/prices', r => r.fulfill({ json: [] }));
   await page.route('**/api/warehouse', async r => {
     mock.reads++;
@@ -273,13 +273,19 @@ test('đăng web: hỏi trước, chặn bấm hai lần, lỗi thì giữ thanh
   await bar.locator('[role=alert]').waitFor();
   assert.match(await oneLine(bar), /4 món đổi, chưa lên web.+Chưa đăng được\. Máy chưa có Hostinger CLI/);
   assert.equal(await button.innerText(), 'Đăng lại');
+  await bar.getByRole('button', { name: 'Xem 3 món' }).click();
   await button.click();
   await bar.getByText('Đang đăng lên').waitFor();
+  assert.equal(await page.inputValue('#wh_state'), 'waiting');
   Object.assign(mock.data.web, { pending: 0, counts: { changed: 0, new: 0, hidden: 0, gone: 0 }, gone: [] });
   mock.data.rows[1].web = live(3300000);
+  mock.data.rows[2].web = live(2800000);
+  mock.data.rows[5].web = { state: 'hidden', live: null, next: null, why: '' };
   finish({ json: { message: 'Đã đăng lên lccues.com' } });
   await page.waitForFunction(() => !document.querySelector('#wh_web').innerHTML);
   assert.match(await page.locator('#flash').innerText(), /Đã đăng lên lccues\.com/);
+  assert.equal(await page.inputValue('#wh_state'), '', 'hết món chờ thì về Tất cả món');
+  assert.equal((await codes(page)).length, 9);
 });
 
 test('thanh web khi tự đăng, web bận, chưa rõ web có gì và chỉ còn link chờ', async t => {
@@ -413,6 +419,43 @@ test('Cần kiểm tra, Đồng bộ và Bài đơn', async t => {
   await card(page, 'm012').locator('.wh-pick').click();
   await page.locator('[data-wh=single]').click();
   assert.equal(await page.evaluate(() => composed), 'm012');
+});
+
+test('Cần kiểm tra chỉ có loại đang có món, về lưới vẫn giữ loại đang lọc', async t => {
+  const data = DATA();
+  Object.assign(data.rows[0], { photos: [], missing: ['Ảnh'] });
+  const { page } = await open(t, { data });
+  const kinds = () => page.locator('#wh_types button').allInnerTexts();
+  await page.locator('[data-wh=type][data-key="Bao"]').click();
+  await page.locator('[data-wh=issues]').click();
+  assert.deepEqual(await kinds(), ['Mọi loại', 'Chuôi', 'Ngọn']);
+  assert.deepEqual(await codes(page), ['m045', 'm050']);
+  await page.locator('[data-wh=check][data-key=price]').click();
+  assert.deepEqual(await kinds(), []);
+  assert.deepEqual(await codes(page), ['m050']);
+  await page.locator('[data-wh=catalog]').click();
+  assert.deepEqual(await codes(page), ['m031']);
+});
+
+test('ảnh lưới bản 640, ô tìm một viền, khung hướng dẫn đóng thì không đổ bóng, điện thoại chọn loại trong ô', async t => {
+  const { page, mock } = await open(t, {}, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  await page.waitForFunction(() => document.querySelector('#wh_grid img')?.complete);
+  assert.ok(mock.photos.filter(q => !q.includes('dir=kg')).every(q => new URLSearchParams(q).get('w') === '640' && !q.includes('thumb')));
+  assert.equal(await page.locator('#wh_grid img').first().getAttribute('loading'), 'lazy');
+  await page.locator('#wh_query').click();
+  const style = (sel, key) => page.locator(sel).evaluate((el, k) => getComputedStyle(el)[k], key);
+  assert.deepEqual([await style('#wh_query', 'outlineStyle'), await style('#wh_query', 'boxShadow')], ['none', 'none']);
+  assert.notEqual(await style('.wh-tools label', 'boxShadow'), 'none');
+  assert.equal(await style('#hpane', 'boxShadow'), 'none');
+  await page.evaluate(() => helpOpen(true));
+  assert.notEqual(await style('#hpane', 'boxShadow'), 'none');
+  await page.evaluate(() => helpOpen(false));
+  assert.equal(await page.locator('#wh_types').isVisible(), false);
+  await page.selectOption('#wh_type', 'Bao');
+  assert.deepEqual(await codes(page), ['m031']);
+  assert.equal(await page.locator('#wh_count').innerText(), '1 / 9 món');
+  const bar = await page.locator('#wh_web').boundingBox(), grid = await page.locator('#wh_grid').boundingBox();
+  assert.ok(grid.y - bar.y - bar.height < 120, 'giữa thanh web và lưới chỉ hai hàng');
 });
 
 test('chưa đọc được Kho lần đầu thì có lời và Thử lại', async t => {
