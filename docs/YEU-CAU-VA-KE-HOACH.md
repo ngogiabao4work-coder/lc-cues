@@ -1,18 +1,18 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 23/12/2026, bản 5.55.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 23/12/2026, bản 5.56.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
 
 | # | Việc | Ai làm | Trạng thái | Cần gì để bắt đầu |
 |---|---|---|---|---|
-| 1 | Dùng thử bản 5.55.0 trên Facebook thật | Long | Chờ Long | Xem mục 2 |
+| 1 | Dùng thử bản 5.56.0 trên Facebook thật | Long | Chờ Long | Xem mục 2 |
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
-## 2. Cần Long xem sau khi cập nhật 5.55.0
+## 2. Cần Long xem sau khi cập nhật 5.56.0
 
 Các phần này đã qua test bằng trang giả, chưa chạy trên Facebook thật.
 
@@ -51,6 +51,11 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 
 ## 5. Yêu cầu đã làm
 
+### Kho và giao diện bán hàng
+| Yêu cầu của Long | Kết quả | Bản |
+|---|---|---|
+| Tách Kho, tinh gọn Đăng bài và Quản trị web | Chọn món từ Kho sang bài đơn hoặc bài tổng, xem ảnh cạnh caption, gom menu web và sửa lựa chọn Ô liu | 5.55.0 |
+
 ### Đăng bài và tài khoản
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
@@ -58,8 +63,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Chuyển bài từ tài khoản này sang tài khoản khác | Chuyển một hoặc nhiều bài, gồm bài tổng và ký gửi | 5.54.0 |
 | Bài đăng phải hiện cả ký gửi | Hiện chung danh sách, có nhãn và ô lọc | 5.54.0 |
 | Đối soát chạy ngầm sau 3 tiếng | Tự kiểm tra khi tài khoản rảnh, tối đa 6 nhóm mỗi giờ | 5.49.0 |
-| Biết nhóm nào duyệt lâu, theo từng tài khoản | Bảng Nhóm duyệt lâu kèm gợi ý, trong Nhóm đăng bài | 5.55.0 |
-| Vài nhóm không có ô bình luận | Hai bài khác nhau liên tiếp không có ô thì ngưng up nhóm 5 ngày, chỉ với tài khoản đó. Một bài bị khoá thì thôi up riêng bài đó | 5.55.0 |
+| Biết nhóm nào duyệt lâu, theo từng tài khoản | Bảng Nhóm duyệt lâu kèm gợi ý, trong Nhóm đăng bài | 5.56.0 |
+| Vài nhóm không có ô bình luận | Hai bài khác nhau liên tiếp không có ô thì ngưng up nhóm 5 ngày, chỉ với tài khoản đó. Một bài bị khoá thì thôi up riêng bài đó | 5.56.0 |
 | Test giao diện lịch bị đỏ | Sửa để không phụ thuộc giờ chạy | 5.47.1 |
 
 ### Bài tổng
@@ -83,15 +88,15 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Báo cáo gọn, chỉ xem tổng quát, không trùng | Gom về Trang chủ | 5.49.0 |
 | Đưa Khách hỏi lên Trang chủ | Nằm trên cùng Trang chủ | 5.51.0 |
 | Bảng tỷ lệ up chỉ có số tổng | Mỗi tài khoản một dòng, kèm lý do bỏ lượt | 5.51.0 |
-| Chỉnh số lần up theo số liệu | Radar tự gợi ý giảm, có nút đổi ngay | 5.55.0 |
-| Nhận khách hỏi kỹ hơn | Thêm nhiều kiểu hỏi, bớt đáp nhầm người bán và tin rác | 5.55.0 |
+| Chỉnh số lần up theo số liệu | Radar tự gợi ý giảm, có nút đổi ngay | 5.56.0 |
+| Nhận khách hỏi kỹ hơn | Thêm nhiều kiểu hỏi, bớt đáp nhầm người bán và tin rác | 5.56.0 |
 
 ### Cảnh báo và cài đặt
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
 | Hay báo tài khoản bị Facebook cảnh báo | Không còn đọc nhầm bài viết, nội quy và khung chat | 5.45.3–5.48.1 |
 | Tìm nguyên nhân thật của thông báo "thử" | Do test chạy trên máy Long. Test không còn hiện thông báo | 5.54.0 |
-| Vòng quét dừng mà không báo | Tự mở lại có giới hạn, quá thì dừng và báo rõ | 5.55.0 |
+| Vòng quét dừng mà không báo | Tự mở lại có giới hạn, quá thì dừng và báo rõ | 5.56.0 |
 | Tab trình duyệt không có logo | Đã thêm | 5.40.0 |
 | Cài FFmpeg báo lỗi winget | Tải thẳng, không cần winget | 5.48.1 |
 

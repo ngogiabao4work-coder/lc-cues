@@ -1,12 +1,20 @@
 # LC Radar – Hướng dẫn
 
-## v5.55.0 – Nhóm duyệt lâu, ngưng up nhóm không có ô bình luận, quét tự mở lại
+## v5.56.0 – Nhóm duyệt lâu, ngưng up nhóm không có ô bình luận, quét tự mở lại
 
 - **Nhóm duyệt lâu:** Đăng bài → Nâng cao → **Nhóm đăng bài**. Mỗi nhóm cho thấy từng acc đã lên bao nhiêu bài, đang chờ bao nhiêu và thường chờ bao lâu, kèm gợi ý nên chuyển acc, chờ hay bỏ nhóm. Giờ chờ là gần đúng. Bảng dùng số đã có, không mở thêm Facebook.
 - **Ngưng up:** một acc gặp hai bài khác nhau liên tiếp không có ô bình luận ở cùng nhóm thì ngưng up ở nhóm đó 5 ngày. Chỉ một bài bị khoá bình luận thì app thôi up riêng bài đó, các bài khác trong nhóm vẫn up. Acc khác vẫn up, khách hỏi vẫn được trả lời. Bấm **Up lại** ở cuối thẻ Nhóm duyệt lâu nếu muốn chạy lại sớm.
 - **Tỷ lệ up:** khi nhiều lượt bị bỏ vì hết lượt trong ngày, thẻ này gợi ý giảm số lần up và có nút đổi ngay. App chỉ gợi ý giảm. Bài đã xếp lịch vẫn chạy theo số cũ. Cần 3 ngày có số liệu mới có gợi ý.
 - **Quét nhóm:** Chrome bị sập hoặc trang treo thì app tự mở lại, tối đa 3 lần trong 1 giờ. Quá số đó thì dừng và báo rõ. Em tự đóng cửa sổ Chrome hoặc Facebook đòi đăng nhập thì app dừng, không tự mở lại.
 - **Khách hỏi:** nhận thêm nhiều kiểu hỏi, bớt trả lời nhầm người bán khác và tin rác. Hỏi "hết chưa", "bán chưa", "ai lấy chưa" ở bài một món thì app đáp còn hàng.
+
+## v5.55.0 – Kho riêng và màn hình soạn bài mới
+
+- Mở Kho để tìm theo mã, tên hoặc loại. Chạm ảnh để xem từng góc, sửa thông số web hoặc mở bài và ghi bán. Chạm giá để chỉnh bằng bảng giá hiện có.
+- Bấm dấu cộng theo thứ tự muốn đăng, rồi chọn Tạo bài tổng. Chạm vào khung ghép để đổi ảnh, dùng các nút đầu cửa sổ để đến phần chọn món, ảnh, caption và nhóm. Lưu nháp hoặc bật đăng theo lịch Radar. Nút Bản nháp mở cả bài đơn, bài tổng và ký gửi đang tắt.
+- Trên điện thoại, dùng thanh dưới để đổi giữa Kho, Đăng bài và Quản trị web. Bấm Xem ở dòng giữ phiên để tiếp tục, hẹn giờ hoặc hủy.
+- Quản trị web có Tổng quan, Sản phẩm, Giao diện và Thêm. Trong Giao diện, chọn Chỉnh ảnh nền và nội dung trang chủ. Mục Thêm còn có ảnh và video, chính sách, SEO, hóa đơn và xuất bản.
+- Kho gốc giữ thứ tự bản sao khi nhiều bài trùng thời điểm quét.
 
 ## v5.54.0 – Chuyển bài sang tài khoản khác, Bài đăng hiện cả ký gửi
 

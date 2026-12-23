@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.55.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.56.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -20,6 +20,8 @@ Kho Notion (tên, giá, trạng thái) ─┐
 |---|---|
 | Xem hôm nay cần làm gì, trả lời khách, xem tỷ lệ up | **Trang chủ** |
 | Tìm người đang cần mua | **Radar** |
+| Tìm món, xem ảnh, chọn món để tạo bài | **Kho** |
+| Mở lại bài đang soạn dở hoặc đang tắt | **Đăng bài → Bản nháp** |
 | Xem giờ đăng, dời phiên | **Đăng bài → Lịch đăng** |
 | Tạo bài cho món mới hoặc ký gửi mới | **Đăng bài → Chờ lên bài** |
 | Sửa, bật tắt, chuyển tài khoản | **Đăng bài → Bài đăng** |
@@ -39,7 +41,7 @@ Kho Notion (tên, giá, trạng thái) ─┐
 
 **Khi có hàng mới**
 1. Thêm món vào Kho Notion, bỏ ảnh vào Drive.
-2. Vào **Chờ lên bài**, tạo bài, xem lại ảnh, giá và caption.
+2. Vào **Kho**, bấm dấu cộng ở món rồi chọn Bài đơn hoặc Tạo bài tổng. Ký gửi thì vào **Chờ lên bài**. Xem lại ảnh, giá và caption.
 3. Bấm **Thêm → Chạy thử 1 nhóm** nếu chưa chắc. Chạy thử không bấm Đăng.
 4. Bật bài. Radar tự xếp giờ.
 
