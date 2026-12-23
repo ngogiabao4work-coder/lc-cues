@@ -537,7 +537,8 @@ window.itemPanel = (() => {
       case 'drop':
         if (saving) return ask();
         reset();
-        return paint();
+        paint();
+        return refresh();
       case 'copy':
         await navigator.clipboard.writeText(link());
         return say(row.web.live!=null?'Đã chép link':'Đã chép link. Khách mở được sau lần đăng web tiếp theo.');

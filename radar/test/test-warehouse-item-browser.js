@@ -540,3 +540,14 @@ test('Đủ 20 dấu và bộ xoay 360° lưu đúng, sai số ảnh thì báo r
   await said('Đã lưu');
   assert.deepEqual([(await profile()).spin,(await profile()).marks.length],[undefined,19]);
 });
+
+test('Bỏ thay đổi thì lấy luôn bản mới của Kho để sửa tiếp không bị trùng', async () => {
+  await fresh(2,'thongso');
+  await wi('[name=joint]').fill('Gõ thử');
+  const {DatabaseSync} = require('node:sqlite'), sql = new DatabaseSync(process.env.LCR_DB);
+  const spec = JSON.parse(sql.prepare('SELECT webSpec FROM items WHERE id=?').get(id(2)).webSpec);
+  sql.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify({...spec,joint:'Ren sửa ở Notion'}),id(2));
+  sql.close();
+  await wi('[data-wi=drop]').click();
+  await page.waitForFunction(()=>document.querySelector('#wi_form [name=joint]').value==='Ren sửa ở Notion');
+});
