@@ -89,6 +89,11 @@ async function check(url) {
     });
     await page.route('https://www.googletagmanager.com/**',route=>route.abort());
     await page.goto(url+'/#web');
+    assert.ok(await page.evaluate(async () => {
+      const title = getComputedStyle(document.querySelector('.top h1'));
+      const fonts = await document.fonts.load('500 22px Spectral', 'Quản trị web');
+      return title.fontFamily.includes('Spectral') && fonts.length > 0;
+    }), 'Tiêu đề Radar tải được Spectral tiếng Việt');
     const web=page.locator('#web'), btn=k=>web.locator('[data-web="'+k+'"]').first();
     const tab=async i=>{
       await web.locator('[data-web="tab"][data-index="'+i+'"]').click();
@@ -99,7 +104,7 @@ async function check(url) {
     await web.locator('.wsummary').waitFor();
     assert.equal(await web.locator('[data-web=tab]').count(),9);
     assert.equal(scans,0);
-    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(248, 243, 232)');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(248, 242, 228)');
     await snap('web-dashboard');
     await tab(0);
     await web.locator('tbody tr').first().waitFor();

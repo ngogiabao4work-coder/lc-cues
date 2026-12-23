@@ -94,10 +94,6 @@
   #web .wstock tr[data-id]{grid-template-columns:minmax(0,1fr) minmax(152px,1fr)}
 }
 
-/* Màu kem dùng cho cả Radar. Chế độ tối giữ nguyên bảng màu riêng. */
-:root:not([data-theme="dark"]){
-  --bg:#F8F3E8;--card:#FFFCF5;--card2:#F3EDDF;--line:#E6DFD0;--line2:#D6CCB9
-}
 #web .wtabs{flex-wrap:wrap;gap:0 14px;overflow:visible;padding:0 2px}
 #web .wtabs button{font-size:14px;padding:10px 2px;min-height:40px}
 #web .wtabs button:hover{color:var(--ink);background:var(--card2)}

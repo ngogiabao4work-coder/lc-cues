@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.53.0 – Radar Ô liu và cát
+
+Radar dùng nền cát, menu ô liu và tiêu đề Spectral như cửa hàng. Bấm biểu tượng trăng hoặc mặt trời bên cạnh logo để đổi nền sáng, tối. Trên màn hình nhỏ, vuốt ngang thanh menu để mở các mục tiếp theo.
+
 ## v5.52.0 – Giao diện Ô liu cho LC Cues
 
 Trong **Quản trị web → Giao diện**, chọn **Ô liu** để dùng nền cát, tiêu đề Spectral và thanh menu đổi màu khi cuộn. Khách mở hồ sơ riêng, xem thông số, hỏi Long hoặc chuyển cây tiếp theo. Ảnh và thứ tự chỉnh trong **Trang chủ**.
