@@ -120,7 +120,8 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
   assert.equal(await p.locator('#densBtn').isVisible(),false);
   assert.deepEqual(await numbers(p),['17 / 18 lên · 0 khách hỏi','9 / 10 lên · 0 khách hỏi','3 / 4 lên · 0 khách hỏi','29 / 32 lên · 0 khách hỏi']);
   assert.match(await p.locator('.hm-legend').innerText(),/Đã lên 29\s*Đang chờ kết quả 3\s*Không lên 0/);
-  assert.match(await p.locator('.hm-name').first().innerText(),/Mục tiêu 24 lượt/);
+  assert.match(await p.locator('.hm-posting .hm-caption').innerText(),/^Tự đối soát: còn \d+ nhóm chờ, đang tắt tự chạy$/);
+  assert.match(await p.locator('.hm-name').first().innerText(),/Mục tiêu 24\/ngày/);
   assert.doesNotMatch(await p.innerText('#hmContent'),/PRIVATE|8\.700\.000/);
   await showSales(p);
   assert.equal(await p.isVisible('#hmPeriod'),true);

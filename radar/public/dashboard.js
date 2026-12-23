@@ -182,7 +182,7 @@ window.homePanel = (() => {
       return `<em>Đang nghỉ tới ${time(acc.pausedUntil)}${today ? '' : ' ' + new Date(acc.pausedUntil).toLocaleDateString('vi-VN',{day:'numeric',month:'numeric'})}</em>`;
     }
     if (acc.held) return '<em>Đang tạm dừng</em>';
-    return acc.target ? 'Mục tiêu '+acc.target+' lượt/ngày' : 'Chưa đặt mục tiêu';
+    return acc.target ? 'Mục tiêu '+acc.target+'/ngày' : 'Chưa đặt mục tiêu';
   }
   function posting({posting:p,tasks}) {
     const a = p.activity, today = p.period === 'today';
@@ -201,6 +201,7 @@ window.homePanel = (() => {
         ${bar(acc)}${count(acc.live,acc.sent,'lên')}${count(acc.buyers,undefined,'khách hỏi')}</div>`).join('')}
       ${p.accounts.length>1 ? `<div class="hm-account hm-all"><b>Cả ${p.accounts.length} acc</b>${count(t.live,t.sent,'lên')}${count(t.buyers,undefined,'khách hỏi')}</div>` : ''}
       <div class="hm-legend">${outcomes.map(([k,label])=>`<span><i class="hm-${k}"></i>${label} <b>${number.format(t[k])}</b></span>`).join('')}</div>
+      <p class="hm-caption">Tự đối soát: ${esc(p.autoReview)}</p>
       <div class="hm-foot">${link('cal','Lịch đăng')}${showReview ? link('review',tasks.publications+' lượt cần đối soát') : ''}${link('rep','Chi tiết')}</div>`;
   }
   let sourcesOpen = false;

@@ -26,7 +26,7 @@ function seed(db, now = Date.now()) {
   kg.run('a',3200000,'sold',3600000,now,null);
   kg.run('b',2200000,'sold',2450000,at(1),now);
   kg.run('c',1800000,'open',null,null,null);
-  const post=x.prepare("INSERT INTO ppost(acc,postedAt,status,link) VALUES(?,?,?,?)");
+  const post=x.prepare("INSERT INTO ppost(acc,gid,postedAt,status,link) VALUES(?,'g1',?,?,?)");
   const sent=x.prepare("INSERT INTO pact(acc,kind,t) VALUES(?,'post',?)");
   for(const [acc,n] of [['A',18],['B',10],['C',4]]) for(let i=0;i<n;i++) {
     sent.run(acc,now);

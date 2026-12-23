@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.49.0 – Tự đối soát, báo cáo đăng bài gom về Trang chủ
+
+- **Tự đối soát:** bài gửi đủ 3 tiếng tự vào hàng chờ, nhóm chờ lâu nhất được kiểm trước. Mỗi acc mở tối đa 6 nhóm/giờ, cách nhau 8–12 phút, lúc rảnh trong giờ đăng. Mở lại app vẫn chạy tiếp. Nút **Đối soát hết ngay** vẫn dùng được khi gấp.
+- **Trang chủ → Đăng bài:** mỗi acc một dòng gồm số bài lên, khách hỏi và tình trạng. Chọn được Hôm nay, Hôm qua, 7 ngày, 30 ngày.
+- Kết quả gộp còn 3 loại: **Đã lên**, **Đang chờ kết quả** (chờ duyệt và chưa đối soát), **Không lên** (bị từ chối, bị gỡ, mất link, không tìm thấy, quá hạn).
+- **Cần xử lý** thêm hai việc: acc đang nghỉ vì cảnh báo và bài cần sửa chữ.
+- **Đăng bài → Nâng cao → Báo cáo vận hành** đổi thành **Lịch sử gửi**, chỉ còn danh sách từng lượt và phần đối soát. Bấm **Chi tiết** ở Trang chủ là tới đúng kỳ đang xem.
+
 ## v5.48.1 – Sửa tiếp báo nhầm cảnh báo, cài FFmpeg không cần winget
 
 - **Cảnh báo:** phần Giới thiệu, nội quy nhóm hay khung chat có câu kiểu "đi ngược lại tiêu chuẩn cộng đồng" không còn làm acc bị nghỉ. Các cụm này chỉ tính khi nằm trong khung báo hoặc vừa hiện ra sau khi app bấm gửi.

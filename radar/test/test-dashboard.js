@@ -19,7 +19,7 @@ test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 function fixture(t,withData=true) {
   const db = new DB(':memory:');
   t.after(()=>db.db.close());
-  const poster={store:new PostStore(db), activity:()=>({active:2,queued:1})};
+  const poster={store:new PostStore(db), runners:{}, activity:()=>({active:2,queued:1})};
   new (require('../src/drive').DriveLink)(db);
   new SalesStore(db,{});
   new Consign({poster});
@@ -96,7 +96,7 @@ test('Thẻ Đăng bài: mỗi acc một dòng, ba kết quả cộng đủ số
   const {sql,store,home} = fixture(t);
   const vn = Date.parse('2026-12-19T17:00:00+07:00'), day = 86400000, midnight = Date.parse('2026-12-19T00:00:00+07:00');
   sql.exec('DELETE FROM ppost; DELETE FROM pact');
-  const post = sql.prepare("INSERT INTO ppost(acc,postedAt,status,link,buyers,reviewNote) VALUES(?,?,?,?,?,?)");
+  const post = sql.prepare("INSERT INTO ppost(acc,gid,postedAt,status,link,buyers,reviewNote) VALUES(?,'g1',?,?,?,?,?)");
   const add = (acc,at,status,link='',buyers=0,note='') => post.run(acc,at,status,link,buyers,note);
   add('A',midnight,'ok','PRIVATE_LINK',2);
   add('A',vn,'ok','PRIVATE_LINK',1,'Sai số thứ tự 2');
@@ -111,6 +111,7 @@ test('Thẻ Đăng bài: mỗi acc một dòng, ba kết quả cộng đủ số
     [['Tài khoản A',5,2,3,0,3,24],['Tài khoản B',6,0,0,6,0,20],['Tài khoản C',0,0,0,0,0,12]]);
   assert.deepEqual(d.posting.total,{sent:11,live:2,waiting:3,failed:6,buyers:3});
   assert.equal(d.posting.activity.queued,1);
+  assert.match(d.posting.autoReview,/^còn 1 nhóm chờ, đang tắt tự chạy$/);
   assert.deepEqual(d.posting.accounts.map(r=>r.pausedUntil),[0,vn+3600000,0]);
   assert.deepEqual([d.tasks.paused,d.tasks.fix],[1,1]);
   assert.deepEqual(home('posting=yesterday',vn).posting.total,{sent:1,live:1,waiting:0,failed:0,buyers:4});

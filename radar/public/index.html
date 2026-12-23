@@ -1048,7 +1048,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <p class="mut" id="po_reportNotice" role="status" hidden></p>
     <div id="po_reportData" hidden>
-      <div class="po-report-head">
+      <div class="po-report-head" style="margin-top:var(--s3)">
         <p class="po-report-meta" id="po_reportMatching" role="status"></p>
         <label>Trạng thái <select id="po_repStatus">
             <option value="">Tất cả</option><option value="live">Đã lên bài</option><option value="pending">Chờ duyệt</option>
@@ -1526,7 +1526,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.48.1';
+const UI_VERSION = '5.49.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

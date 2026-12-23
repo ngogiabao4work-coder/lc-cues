@@ -2,6 +2,7 @@
 
 const { pendingCount } = require('./order-finance');
 const { accountSummary, countToFix } = require('./post-report');
+const { statusLine } = require('./auto-review');
 
 // Ngày lịch theo máy, cùng múi giờ với Lịch đăng. Tính khoảng bằng ngày UTC
 // để không mất một ngày khi thời gian tiết kiệm ánh sáng thay đổi.
@@ -97,7 +98,7 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
     FROM kg_item`).get();
   const settings = poster.store.settings();
   const summary = accountSummary(poster.store, postingPeriod, now);
-  const posting = {...summary, activity:poster.activity(), accounts:summary.accounts.map(({acc,...row}) => ({...row,
+  const posting = {...summary, activity:poster.activity(), autoReview:statusLine(poster,now), accounts:summary.accounts.map(({acc,...row}) => ({...row,
     target:row.removed ? 0 : poster.store.targetOf(acc,settings),
     held:!!poster.runners?.[acc]?.hold,
     pausedUntil:Number(settings.pausedUntil?.[acc]) > now ? Number(settings.pausedUntil[acc]) : 0
