@@ -47,8 +47,37 @@ Còn lại thì giữ nguyên. Chuyển vào menu là cất đi, không phải x
 | Quản trị web | `#web` | 14 | 128 |
 | Điều khiển | `#ctl` | 53 | 1134 |
 | Cài đặt | `#set` | 8 | 94 |
+| Thị trường | `#mkt` | 24 | 270 |
+| Chấm điểm nhóm | `#grp` | 7 | 84 |
 
-Thị trường và Chấm điểm nhóm chưa đếm. Nặng nhất là **Kho, Chờ lên bài, Bài đăng, Điều khiển**.
+Nặng nhất là **Kho, Chờ lên bài, Bài đăng, Điều khiển**.
+
+**Cách đếm lại:** mở màn cần đếm ở cửa sổ rộng 1280px, bấm F12, dán đoạn này vào Console. Đếm trước và sau trên cùng dữ liệu.
+
+```js
+(() => {
+  const s = document.querySelector('section.on');
+  const hien = e => e.checkVisibility({visibilityProperty:true}) && e.getClientRects().length;
+  const nut = [...s.querySelectorAll('button,summary,a.btn,select,input:not([type=hidden])')].filter(hien);
+  return {man:location.hash, nut:nut.length, chu:(s.innerText.match(/\S+/g) || []).length};
+})()
+```
+
+### Bẫy đã kiểm trong code
+
+Đọc trước khi bỏ nút, mấy chỗ này nhìn thì trùng nhưng bỏ thẳng là hỏng:
+
+| Chỗ | Thực tế | Cách bỏ đúng |
+|---|---|---|
+| Quét và Dừng ở thanh bên (`#qStart`, `#qStop`) | Chỉ bấm hộ `#bStart`, `#bStop` trong Điều khiển (`index.html`, gần dòng 1768) | Chuyển phần xử lý và trạng thái mờ/sáng sang nút thanh bên trước, giữ câu hỏi khi Dừng ở `data-confirm`, rồi mới xoá hai nút kia |
+| Ba nút Đồng bộ: Trang chủ, Kho, Điều khiển | Kho gọi `/api/web/refresh`, còn quét lại ảnh cho web. Điều khiển gọi `/api/items/sync` hoặc `/api/drive/scan` | Giữ nút của Kho. Trước khi bỏ hai nút kia, thử trường hợp chưa nối Notion mà vẫn cần quét Drive |
+| Random caption ở đầu Bài đăng (`#po_random`) | Mở bài mới rồi mở hộp Random. Nút `#pe_random` trong khung soạn đã làm việc này | Bỏ được `#po_random`, giữ `#pe_random` |
+| Chuyển tài khoản ở đầu Bài đăng (`#po_move`) | Chuyển nhiều bài. Nút trong menu Thêm của từng bài chỉ chuyển một bài | Cất vào menu, không xoá |
+| Ghi bán ở bài ký gửi | Là **Bán / trả chủ**, có công nợ với chủ | Cất vào Thêm, không gộp với Ghi bán thường |
+| Tùy chỉnh ở Trang chủ | Lưu cách sắp thẻ trên máy. Doanh số chỉ hiện khi Long tự bật | Bỏ thì xoá cả phần đọc bố cục cũ, máy đang lưu bố cục cũ vẫn phải mở được |
+| `POST /api/stock/share` | Giao diện không gọi, nhưng `test-needs-browser.js` dùng nó để thử chặn trang lạ | Đổi bài test sang một địa chỉ POST khác rồi mới bỏ |
+
+Số dòng có thể lệch, tìm theo id.
 
 ## 4. Làm từng đợt
 
@@ -57,10 +86,20 @@ Mỗi đợt là một nhánh và một bản riêng. Xong đợt này, Long xem
 ### Đợt 1: Kho, Chờ lên bài, Bài đăng
 
 **Kho** (`public/warehouse.js`, `warehouse.css`)
-- Thẻ món hiện có khoảng 5 chỗ bấm: ảnh, dấu cộng, tên, giá, dòng cảnh báo. Còn 2: bấm thẻ để mở hồ sơ, dấu cộng để chọn. Sửa giá làm trong hồ sơ hoặc Bảng giá.
+- Thẻ món hiện có 5 đến 6 chỗ bấm: ảnh, dấu cộng, tên, giá, một đến hai dòng trạng thái (`shell()`, `body()`, `status()`). Còn 2: bấm thẻ để mở hồ sơ, dấu cộng để chọn. Sửa giá làm trong hồ sơ hoặc Bảng giá.
 - Thẻ chỉ ghi mã, tên, giá đăng, và **một** dòng việc cần làm quan trọng nhất. Món ổn thì không ghi gì thêm.
 - Thứ tự ưu tiên của dòng đó: thiếu ảnh hoặc giá → web khác Kho → chưa lên web → chưa đăng bài.
 - Khi mọi món cùng ghi "Chưa rõ trên web" thì chỉ báo một lần ở thanh web phía trên.
+- Thẻ sau khi dọn:
+
+```
+[ảnh]                    (+)
+#012 · Ngọn
+Ngọn Mẫu Một
+3.200.000 ₫
+Web khác Kho: 3.650.000 → 3.300.000     ← chỉ khi có việc cần làm
+```
+
 - **Đồng bộ** và **Link gửi khách** vào menu Thêm. Giữ dòng báo lỗi khi đồng bộ hỏng.
 
 **Chờ lên bài** (`public/post-wait.js`)
@@ -70,25 +109,47 @@ Mỗi đợt là một nhánh và một bản riêng. Xong đợt này, Long xem
 - Đường dẫn thư mục và giờ quét chỉ hiện khi có lỗi.
 
 **Bài đăng** (`public/post-*.js` và phần Đăng bài trong `public/index.html`)
-- Mỗi thẻ đang có công tắc bật tắt, Sửa, Ghi bán, Thêm. Giữ công tắc và Thêm, bấm thẻ để Sửa.
-- **Random caption** và **Chuyển tài khoản** vào menu Thêm của màn.
-- Thay các số chi tiết trên thẻ bằng một dòng hiệu quả, ví dụ: `Lên 12/15 nhóm · 3 khách hỏi`.
+- Bảng đang có 7 cột: Bật, Món, Tài khoản, Nhóm, Lịch, Kết quả, Thao tác. Còn 4: **Bật, Món, Hiệu quả, Thêm**.
+
+```
+[bật]  Ngọn Mẫu Một                 8 bài lên · 3 khách hỏi     Thêm ▾
+       Bá Long · 3.200.000 ₫        gần nhất 14:20 hôm qua
+       Chưa chọn nhóm                ← chỉ khi bài không chạy được
+```
+
+- Bấm tên món để Sửa. Ghi bán, Bán / trả chủ, Chuyển tài khoản vào Thêm.
+- Cột Hiệu quả dùng số sẵn có của từng bài: `j.posts`, `j.buyers`, `j.lastAt`.
+- Bỏ chấm tròn caption, số ảnh, tên món lặp lại, số nhóm tới hạn. Những thứ này xem trong màn Sửa.
+- Vẫn phải thấy ngay lý do bài không chạy: chưa chọn nhóm, thiếu giá, không tài khoản nào đăng được. Chỉ ghi lý do nặng nhất.
+- Ba dòng điều khiển phía trên bảng gom còn một: ô tìm, một ô lọc trạng thái, nút Tạo bài, menu Thêm. Lọc tài khoản và nguồn hàng nằm trong ô lọc hoặc menu.
 
 ### Đợt 2: Trang chủ và Điều khiển
 
 **Trang chủ** (`public/dashboard.js`) chỉ còn ba phần, theo thứ tự:
 1. **Khách hỏi** cần trả lời.
 2. **Cần xử lý**, tối đa 5 dòng, mỗi dòng bấm là tới đúng chỗ sửa.
-3. **Hiệu quả**, chọn Hôm nay, 7 ngày hoặc 30 ngày. Chỉ bốn số: lượt đăng đã lên trên tổng đã gửi, tỷ lệ up thành công, khách hỏi, món bán được. Kèm mức tăng giảm so với kỳ trước.
+3. **Hiệu quả**, chọn Hôm nay, 7 ngày hoặc 30 ngày. Chỉ bốn số: lượt đăng đã lên trên tổng đã gửi, tỷ lệ up thành công, khách hỏi, món bán được. Kèm mức tăng giảm nếu máy chủ đã có số của kỳ trước.
 
 - Dùng lại số `dashboard.js` và máy chủ đã tính, không viết cách tính thứ hai. Kỳ nào chưa có số thì ghi "Chưa đủ số liệu", không tự ước lượng.
 - Bấm vào một số mới mở chi tiết.
 - Trạng thái Quét, Tự đăng, Notion, Drive, Website: chạy ổn thì gộp thành một dòng "Mọi thứ đang chạy". Hỏng thì hiện đúng phần hỏng và cách sửa.
-- Bỏ Làm mới. Các lối tắt trùng với menu như Chờ lên bài, Lịch đăng, Đồng bộ kho cũng bỏ, vì mục Cần xử lý đã dẫn tới khi cần.
+- Thẻ Đăng bài đang chia theo từng tài khoản. Chỉ hiện tổng, bấm vào mới chia ra.
+- Bỏ Làm mới, sau khi chắc màn tự cập nhật. Bỏ bốn lối tắt Tin cần mua, Chỉnh giá, Chờ lên bài, Đồng bộ kho, và link Lịch đăng: đều có trong menu hoặc trong Kho.
+- Mẫu:
+
+```
+Khách hỏi                         2 người đang chờ
+Cần xử lý                         Món thiếu giá bán · 2  ›
+Hiệu quả                          [Hôm nay] [7 ngày] [30 ngày]
+  42/50 lên      81% up được      9 khách hỏi      2 bán được
+Mọi thứ đang chạy
+```
 
 **Điều khiển** (phần `#ctl` trong `public/index.html`)
 - Mỗi tài khoản đang có một hàng gần 10 nút và ô. Bình thường chỉ hiện tên, trạng thái và một nút Quét hoặc Dừng. Phần chỉnh khác nằm trong mục mở ra.
-- Nút Quét và Dừng chung đã có ở thanh bên. Đọc code, giống nhau thì bỏ cặp trong màn này.
+- Bỏ cặp Quét và Dừng trong màn này theo đúng cách ở bảng bẫy.
+- Ba chế độ quét: giữ tên và một câu ngắn cho mỗi chế độ. Các ô số bên dưới chỉ hiện khi chọn **Tuỳ chỉnh**.
+- Độ trễ server, việc nền chậm và bảng chấm điểm tài khoản không hiện sẵn.
 - **Chụp mẫu trang**, **Báo lag vừa xảy ra**, **Nhật ký bật/tắt Radar** gom vào mục "Khi có trục trặc", gập sẵn.
 - Giữ **Drive → Notion**, đây là nơi duy nhất nối thư mục mới với Kho.
 
@@ -96,9 +157,10 @@ Mỗi đợt là một nhánh và một bản riêng. Xong đợt này, Long xem
 
 - **Menu chính:** Trang chủ, Radar, Kho, Đăng bài, Quản trị web. Các mục khác vào **Thêm**. Địa chỉ cũ vẫn phải mở đúng.
 - **Thị trường** và **Chấm điểm nhóm** đều là số liệu. Trong mỗi màn, đưa kết luận lên đầu, bảng chi tiết gập lại. Không gộp hai màn khi chưa hỏi Long.
-- **Quản trị web:** đang có hai chỗ mang tên Xuất bản, giữ một. Bỏ Làm mới.
+- **Quản trị web:** Tổng quan có thêm nút Xuất bản dù đã có tab Xuất bản, và link Xem tất cả cũng dẫn tới đó. Giữ tab, giữ một link trong Tổng quan.
+- **Đầu trang:** nút **Bảng: thoáng** vào Cài đặt.
 - **Cài đặt đăng bài:** chỉ hiện giờ bắt đầu, giờ kết thúc và mức tối đa mỗi ngày. Các ô còn lại nằm trong Nâng cao, giữ nguyên giá trị Long đã lưu.
-- **Code thừa:** `GET /api/stock` và `POST /api/stock/share` không còn giao diện nào gọi. Tìm lại toàn repo, đúng vậy thì bỏ cùng test liên quan. Giữ các địa chỉ `/api/stock/...` khác.
+- **Code thừa:** `GET /api/stock` và `POST /api/stock/share` không còn giao diện nào gọi. Bỏ theo bảng bẫy, rồi bỏ hàm chỉ hai địa chỉ này dùng. Giữ các địa chỉ `/api/stock/...` khác.
 
 ## 5. Không được làm hỏng
 
