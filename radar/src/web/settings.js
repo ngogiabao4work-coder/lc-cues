@@ -31,6 +31,7 @@ function siteConfig(input = {}) {
   site.showcase.show = input.showcase?.show !== false;
   site.showcase.codes = list(input.showcase?.codes).filter(c => /^K?\d{1,9}$/.test(c)).slice(0, 3);
   site.layout.buy = input.layout?.buy !== false;
+  site.layout.appearance = input.layout?.appearance === 'classic' ? 'classic' : 'modern';
   if (bounded(input.layout?.columns, 2, 4)) site.layout.columns = input.layout.columns;
   site.policy.title = text(input.policy?.title, 90) || site.policy.title;
   site.policy.text = text(input.policy?.text, 1500);

@@ -30,6 +30,7 @@
   },
   "layout": {
     "columns": 4,
+    "appearance": "modern",
     "buy": true
   },
   "policy": {

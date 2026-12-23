@@ -504,6 +504,9 @@ test('Cấu hình cũ, giao diện kem và GA4 phải có công tắc cùng mã 
   assert.equal(s.colors.bg,'#123456');
   assert.equal(siteConfig().colors.bg,'#F8F3E8');
   assert.equal(s.layout.columns,4);
+  assert.equal(s.layout.appearance,'modern');
+  assert.equal(siteConfig({layout:{appearance:'other'}}).layout.appearance,'modern');
+  assert.equal(siteConfig({layout:{appearance:'classic'}}).layout.appearance,'classic');
   assert.equal(s.policy.show,false);
   assert.throws(()=>settings.save({analyticsOn:true}),/GA4/);
   assert.throws(()=>settings.save({analyticsId:'<script>abc'}),/GA4/);

@@ -155,6 +155,7 @@ async function check(url) {
     await input('videos').waitFor();
     await btn('cancel').click();
     await tab(2);
+    await web.locator('[name=appearance][value=classic]').check();
     await input('columns').selectOption('3');
     await btn('saveOnly').click();
     await web.locator('[data-form=site] button[type=submit]').waitFor();
@@ -188,6 +189,7 @@ async function check(url) {
     await frame.getByText('Thử giao diện',{exact:true}).waitFor();
     await frame.locator('#picked a[href="#p-002"]').waitFor();
     assert.equal((await view()).config.site.layout.columns,3);
+    assert.equal((await view()).config.site.layout.appearance,'classic');
     assert.equal(await frame.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(248, 243, 232)');
     await snap('web-preview');
     await tab(7);

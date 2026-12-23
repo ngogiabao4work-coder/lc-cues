@@ -281,7 +281,14 @@ window.webPanel = (() => {
   }
   function style() {
     const s=state.config.site;
-    return siteForm('Giao diện và bố cục',`<div class="wfields">
+    return siteForm('Giao diện và bố cục',`
+      <fieldset class="w-appearance">
+        <legend>Giao diện mặc định</legend>
+        <label><input type="radio" name="appearance" value="modern" ${s.layout.appearance!=='classic'?'checked':''}>Mới</label>
+        <label><input type="radio" name="appearance" value="classic" ${s.layout.appearance==='classic'?'checked':''}>Cũ</label>
+        <p class="mut">Áp dụng cho khách lần đầu ghé web và khách chọn “Theo cửa hàng”.</p>
+      </fieldset>
+      <div class="wfields">
       ${select('font','Phông chữ',[['archivo','Archivo'],['barlow','Barlow'],['montserrat','Montserrat'],['plus-jakarta-sans','Plus Jakarta Sans'],['be-vietnam-pro','Be Vietnam Pro']],s.font)}
       ${field('logoSize','Cỡ logo (px)',s.logoSize,'number','min="60" max="600" required')}
       ${select('columns','Số cột trên máy tính',['2','3','4'].map(n=>[n,n+' cột']),String(s.layout.columns))}
@@ -339,7 +346,7 @@ window.webPanel = (() => {
       s.font=get('font');s.logoSize=Number(get('logoSize'));
       s.colors=Object.fromEntries(Object.keys(s.colors).map(k=>[k,get(k).toUpperCase()]));
       s.sold={max:Number(get('max')),show:f.has('show')};
-      s.layout={columns:Number(get('columns')),buy:f.has('buyShow')};
+      s.layout={columns:Number(get('columns')),buy:f.has('buyShow'),appearance:get('appearance')};
     } else if(page===6){
       s.hero={title:get('heroTitle'),sub:get('heroSub')}; s.buy={title:get('buyTitle'),text:get('buyText')};
       const codes=[0,1,2].map(i=>get('pick'+i)).filter(Boolean);

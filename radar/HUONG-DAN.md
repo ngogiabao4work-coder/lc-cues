@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.48.0 – Chuyển giao diện kho cơ
+
+- Vào **Quản trị web → Giao diện và bố cục → Giao diện mặc định**. Chọn **Mới** (ảnh gọn, nút lớn, gom thao tác phụ) hoặc **Cũ** (ảnh lớn, thao tác xếp cùng hàng). Khung xem trước đổi ngay khi chọn. Lưu và xem trước, sau đó đăng web hoặc chờ lượt tự đăng nếu đang bật.
+- Trên lccues.com, mở menu điện thoại hoặc đến cuối trang để đổi giao diện riêng trên trình duyệt. Bấm **Theo cửa hàng** để dùng lại lựa chọn của Radar. Hai giao diện dùng chung kho, bộ lọc và mục yêu thích.
+
 ## v5.47.1 – Bớt báo nhầm "acc bị Facebook cảnh báo", nhận đúng khách đã trả lời
 
 - **Cảnh báo:** app không còn dò chữ trong bài viết, bình luận, tin nhắn có sẵn trên trang. Trước đây ai đó viết "xác minh danh tính" là acc bị cho nghỉ oan. Riêng câu cảnh báo vừa hiện ra sau khi app bấm gửi thì ở đâu cũng tính. Cảnh báo thật vẫn dừng và nghỉ 24–72 giờ.
