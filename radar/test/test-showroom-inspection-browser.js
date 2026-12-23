@@ -24,10 +24,10 @@ test('Hồ sơ trên Radar và web điện thoại · nhập, định vị, xoay
   await page.goto('http://localhost/');
   const admin = path.resolve(__dirname,'../public');
   const files = path.resolve(__dirname,'../src/web/template/assets');
-  await page.addStyleTag({path:path.join(admin,'web.css')});
+  await page.addStyleTag({path:path.join(admin,'warehouse-item.css')});
   await page.evaluate(()=>{
     const names = ['a.png','b.png','c.png','d.png'];
-    const row = {id:'abc',code:'001',name:'Cây mẫu',dir:'Kho/Chuôi/Mẫu',missing:[],clips:[],
+    const row = {id:'abc',web:{state:'new',live:null,next:0,why:''},posts:{active:0,jobs:[],groups:0,lastAt:0},code:'001',name:'Cây mẫu',dir:'Kho/Chuôi/Mẫu',missing:[],clips:[],
       specs:{type:'Chuôi'},names,photos:names,prefs:{videos:[],excluded:[]}};
     window.api = async (url, method, body) => {
       if (method === 'POST') window.submitted = structuredClone(body);
@@ -37,27 +37,31 @@ test('Hồ sơ trên Radar và web điện thoại · nhập, định vị, xoay
     window.strip = String;
     window.flash = text => {window.notice = text;};
     window.pricePanel = {mount(){}};
-    window.ButtonUI = {busy(){}};
+    window.ButtonUI = {busy(){},run:(button,task)=>task()};
+    window.$ = s => document.querySelector(s);
+    window.svgIco = () => '';
+    window.PO = {jobs:[]};
+    window.tab = 'warehouse';
+    window.warehouse = {reload:async()=>{},find:()=>window.submitted?{...row}:row,rows:()=>[row]};
   });
   await page.addScriptTag({path:path.join(admin,'web.js')});
-  await page.evaluate(()=>window.webPanel.open());
-  await page.click('[data-web="tab"][data-index="0"]');
-  await page.click('[data-web="edit"]');
-  await page.click('.wprofile summary');
+  await page.addScriptTag({path:path.join(admin,'warehouse-item.js')});
+  await page.evaluate(()=>window.itemPanel.open('abc','kiemtra'));
   await page.fill('input[name=weightG]', '535.2');
   await page.fill('input[name=checkedAt]', '2024-02-29');
   await page.selectOption('select[name=straightness]','straight');
   await page.selectOption('select[name=method]','roll');
+  await page.click('#wi_anh summary');
   for (const checkbox of await page.locator('[name=spin]').all()) await checkbox.check();
-  await page.locator('[data-web="mark"]').nth(1).click();
+  await page.locator('[data-wi="mark"]').nth(1).click();
   await page.fill('input[name=markText]', 'Vết xước nhỏ');
   const surface = page.locator('.wtarget');
   await surface.locator('img').evaluate(img=>img.decode());
   await surface.click();
   await surface.press('ArrowRight');
   await surface.press('Shift+ArrowUp');
-  await page.locator('[data-web=right]').first().click();
-  await page.locator('form[data-form=item] button[type=submit]').click();
+  await page.locator('[data-wi=right]').first().click();
+  await page.locator('#wi .wi-foot button[type=submit]').click();
   await page.waitForFunction(()=>window.submitted);
   const {prefs:{profile},patch} = await page.evaluate(()=>window.submitted);
   assert.deepEqual(patch,{});
@@ -71,7 +75,7 @@ test('Hồ sơ trên Radar và web điện thoại · nhập, định vị, xoay
   await page.addStyleTag({path:path.join(files,'inspection.css')});
   await page.addScriptTag({path:path.join(files,'inspection.js')});
   await page.evaluate(profile=>{
-    document.querySelector('#web').remove();
+    window.itemPanel.close();
     const photos = [1,2,3,4].map(n=>({src:'/img/'+n+'.png', thumb:'/thumb/'+n+'.png'}));
     profile.marks = [
       {index:1,x:42,y:55,label:'Vết xước nhỏ'},

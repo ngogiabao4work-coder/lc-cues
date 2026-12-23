@@ -1,0 +1,100 @@
+/* Hồ sơ món: hộp lớn trên máy tính, trang kín trên điện thoại. */
+#wi { width:min(1160px,96vw); max-width:none; height:min(900px,94dvh); max-height:none; padding:0; border:0; border-radius:16px; overflow:hidden; background:var(--bg); color:var(--ink) }
+#wi[open] { display:flex; flex-direction:column }
+#wi::backdrop { background:var(--command-backdrop) }
+#wi [hidden] { display:none }
+.wi-head,.wi-nav,.wi-foot,.wi-line,.wi-step,#wi .wi-acts,.wi-job { display:flex; align-items:center; gap:8px }
+.wi-head { padding:14px 18px 10px; align-items:flex-start }
+.wi-title { flex:1; min-width:0 }
+#wi h2 { margin:0; font:500 24px/1.2 var(--display); color:var(--acc); letter-spacing:-.03em; overflow-wrap:anywhere }
+#wi h2:focus-visible,.wi-box:focus-visible { outline:0 }
+#wi small { font-size:var(--fs-sm); color:var(--mut) }
+.wi-title small { color:var(--copper) !important }
+.wi-step span { color:var(--mut); font-size:var(--fs-sm); white-space:nowrap }
+.wi-nav { padding:0 18px; gap:20px; overflow-x:auto; border-bottom:1px solid var(--line); scrollbar-width:none; flex:none }
+.wi-nav button { flex:none; min-height:40px; padding:0; border:0; border-bottom:3px solid transparent; background:none; color:var(--mut); font:550 var(--fs-md) var(--f); cursor:pointer }
+.wi-nav button[aria-current] { color:var(--acc); border-color:var(--acc) }
+.wi-nav button:focus-visible { outline-offset:-3px }
+.wi-body { flex:1; min-height:0; overflow:auto; display:grid; grid-template-columns:minmax(260px,35%) minmax(0,1fr); gap:18px; align-items:start; padding:16px 18px 24px }
+.wi-side { position:sticky; top:0; min-width:0 }
+.wi-main,#wi_form { display:grid; gap:12px; min-width:0 }
+
+.wi-photo { display:block; height:min(44dvh,420px); border-radius:12px; overflow:hidden; background:#151814 }
+.wi-photo img { width:100%; height:100%; object-fit:contain; display:block }
+.wi-nophoto { display:grid; place-content:center; justify-items:center; gap:12px; height:200px; background:var(--card2); color:var(--mut) }
+.wi-strip { display:flex; gap:6px; overflow-x:auto; padding:10px 3px 6px; scrollbar-width:thin }
+.wi-strip button { flex:none; width:58px; height:58px; padding:0; border:0; border-radius:8px; background:none; cursor:pointer }
+.wi-strip button[aria-pressed=true] { outline:2px solid var(--acc); outline-offset:1px }
+#wi .wi-strip .wthumb { width:58px; height:58px }
+.wi-lack { margin-top:12px }
+.wi-lack b { display:block; margin-bottom:8px; font-size:var(--fs-sm); color:var(--warn) }
+.wi-lack>div { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
+#wi .wi-lack .btn { min-height:var(--btn-sm); padding:3px 11px; border-radius:20px; font-size:var(--fs-sm) }
+
+.wi-box { min-width:0; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:var(--card) }
+#wi_gia:has(#wi_prices) { padding:0; border:0; background:none }
+#wi .pr-section { margin:0; border-radius:12px; padding:14px 16px }
+#wi h3 { margin:0; font-size:var(--fs-lg); color:var(--ink) }
+#wi .wfields + h3,#wi p + h3 { margin-top:20px; font-size:var(--fs-md) }
+#wi .wi-box p { margin:8px 0 0; max-width:none }
+.wi-line { flex-wrap:wrap; justify-content:space-between }
+#wi .wi-acts { flex-wrap:wrap }
+.wi-box>.wi-acts:not(:empty) { margin-top:12px }
+.wi-box>.wi-acts:empty { display:none }
+.wi-tag { padding:3px 10px; border-radius:20px; font-size:var(--fs-sm); font-weight:600; background:var(--card2); color:var(--mut) }
+.wi-tag[data-state=live] { background:var(--muabg); color:var(--mua) }
+.wi-tag:is([data-state=changed],[data-state=new]) { background:var(--score-mid-bg); color:var(--score-mid-ink) }
+.wi-tag[data-state=blocked] { background:var(--warnbg); color:var(--warn) }
+.wi-job { justify-content:space-between; padding:10px 0; border-top:1px solid var(--line); margin-top:10px }
+.wi-job + .wi-job { margin-top:0 }
+.wi-job>div:first-child { min-width:0; overflow-wrap:anywhere }
+.wi-job small { display:block }
+.wi-job .wi-acts { flex:none; flex-wrap:nowrap !important }
+.wi-hint { padding-top:10px; border-top:1px solid var(--line) }
+
+.wi-say { margin:0; padding:9px 18px; background:var(--card2); font-size:var(--fs-md) }
+.wi-say:empty { display:none }
+.wi-foot { padding:10px 18px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--card) }
+.wi-foot b { margin-right:auto; color:var(--warn); font-size:var(--fs-md) }
+
+/* Trình sửa */
+#wi summary { cursor:pointer; font-weight:600; font-size:var(--fs-lg) }
+#wi summary small { margin-left:6px; font-weight:400 }
+#wi .wfields { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(174px,1fr)); align-items:start; margin:12px 0 }
+#wi_form label:not(.wc) { display:grid; gap:5px; min-width:0; font-size:var(--fs-sm); font-weight:600 }
+#wi_form label :is(input:not([type=checkbox]),select,textarea) { width:100%; min-width:0; font-size:var(--fs-md); font-weight:400 }
+#wi textarea { resize:vertical; font-family:inherit; line-height:1.45 }
+#wi .wc { display:flex; align-items:center; gap:7px; font-size:var(--fs-md); cursor:pointer }
+#wi .wfields .wc { align-self:center }
+#wi .wthumb { display:grid; place-items:center; flex:none; width:46px; height:54px; border-radius:7px; object-fit:cover; background:var(--card2); color:var(--mut) }
+.wi-pics { display:grid; grid-template-columns:repeat(auto-fill,minmax(124px,1fr)); gap:16px 12px; margin:14px 0 }
+#wi .wpic { display:grid; gap:6px; align-content:start; cursor:grab }
+#wi .wpic .wthumb { width:100%; height:124px }
+#wi .wpic .wi-acts { flex-wrap:nowrap }
+#wi .wpic .wi-acts .btn { flex:1 }
+#wi .wpic>.btn { font-size:var(--fs-sm) }
+#wi .wmark { margin-top:14px; padding:14px; border:1px solid var(--line); border-radius:12px }
+#wi .wmark label { flex:1 1 190px }
+#wi .wmark .wi-acts { align-items:end }
+#wi .wmark small { display:block; margin:12px 0 8px }
+#wi .wtarget { display:block; position:relative; max-width:100%; padding:0; margin:auto; border:0; border-radius:0; background:none; cursor:crosshair }
+#wi .wtarget img { display:block; max-width:100%; max-height:52vh; width:auto; height:auto }
+#wi .wtarget span {
+  position:absolute; width:25px; height:25px; transform:translate(-50%,-50%); border-radius:50%;
+  border:2px solid white; outline:2px solid #304e3f; box-shadow:0 1px 8px #0006; pointer-events:none;
+}
+@media(max-width:760px) {
+  #wi { width:100vw; height:100dvh; margin:0; border-radius:0 }
+  .wi-head { padding:10px 12px 6px }
+  #wi h2 { font-size:21px }
+  .wi-step { gap:4px }
+  .wi-nav { padding:0 12px; gap:18px }
+  .wi-body { display:block; padding:12px }
+  .wi-side { position:static; margin-bottom:12px }
+  .wi-photo { height:min(34dvh,300px) }
+  .wi-nophoto { height:150px }
+  .wi-box,#wi .pr-section { padding:12px }
+  .wi-foot { padding:8px 12px calc(8px + env(safe-area-inset-bottom)); gap:6px }
+  .wi-foot .btn { flex:1; padding-inline:8px }
+  .wi-foot b { flex:2 }
+}

@@ -2,7 +2,7 @@
 window.webPanel = (() => {
   const root = document.getElementById('web');
   const q = s => root.querySelector(s), qa = s => [...root.querySelectorAll(s)];
-  const tabs = [[5,'Tổng quan'],[0,'Sản phẩm'],[1,'Ảnh và video'],[2,'Giao diện'],[6,'Trang chủ'],
+  const tabs = [[5,'Tổng quan'],[1,'Thư mục ảnh'],[2,'Giao diện'],[6,'Trang chủ'],
     [7,'Chính sách và liên hệ'],[8,'SEO và thống kê'],[3,'Hóa đơn'],[4,'Xuất bản']];
   const post = (name, data = {}) => api('/api/web/' + name, 'POST', data, true);
   const money = v => v ? v.toLocaleString('vi-VN') + ' đ' : '—';
@@ -16,14 +16,12 @@ window.webPanel = (() => {
   const save = label => `<button class="btn pri" type="submit">${label}</button>`;
   const photo = (r,n) => '/api/web/photo?' + new URLSearchParams({dir:r.dir,f:n,thumb:'1'});
   const thumb = (r,n) => n ? `<img loading="lazy" class="wthumb" src="${safe(photo(r,n))}" alt="">` : '<span class="wthumb">—</span>';
-  const gridCover = row => row.photos.includes(row.prefs.gridCover) ? row.prefs.gridCover : row.photos[0];
   const list = () => state.rows.filter(r=>!r.sold);
   const control = name => q('[name="'+name+'"]');
-  const selected = new Set();
   let heroEditor;
   function navigation() {
     const link = ([i,title]) => btn('tab',title,`data-index="${i}" aria-pressed="${i===page}"`);
-    const primary = [5,0,2];
+    const primary = [5,2,3,4];
     const more = !primary.includes(page);
     return `<div class="wtabs" role="group" aria-label="Quản lý web">
       ${tabs.filter(([i])=>primary.includes(i)).map(link).join('')}
@@ -32,22 +30,17 @@ window.webPanel = (() => {
   }
   const render = () => {
     root.innerHTML = `${navigation()}
-      ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${btn('drive','Mở Từ Drive')}</div>`:''}
-      <div id="wcontent">${[stock,drive,style,bill,publish,overview,home,policy,seo][page]()}</div>`;
+      ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${link(1,'Mở Thư mục ảnh')}</div>`:''}
+      <div id="wcontent">${({1:drive,2:style,3:bill,4:publish,5:overview,6:home,7:policy,8:seo})[page]()}</div>`;
     heroEditor = page===6 ? window.backgroundEditor(q('.bg-panel'),state.config.site.backgrounds,post,safe,previewDraft) : null;
-    if (page===0) table();
     if (page===3) updateBill();
   };
-  let state={rows:[],orphan:[]}, page=5, rowsAt=0, dirty=false, search='', onlyMissing=false, editing='', draft, receipt, busy=false;
-  async function load(reuse=false) {
-    const needsRows=[0,1,3].includes(page);
-    if(!reuse || (needsRows && (Date.now()-rowsAt>25000 || (page===3 && !('qr' in state.config))))) {
-      if (needsRows) {
-        const data=await api('/api/web/status'+(page===3?'?invoice=1':'?compact=1'));
-        state={...state,...data,error:data.error};
-        rowsAt=Date.now();
-      } else state={...state,...await api('/api/web/overview'),error:''};
-    }
+  let state={rows:[],orphan:[]}, page=5, dirty=false, receipt, busy=false;
+  async function load() {
+    if ([1,3].includes(page)) {
+      const data=await api('/api/web/status'+(page===3?'?invoice=1':'?compact=1'));
+      state={...state,...data,error:data.error};
+    } else state={...state,...await api('/api/web/overview'),error:''};
     dirty=false;
     render();
     const warning = document.getElementById('wVideoWarn');
@@ -59,195 +52,11 @@ window.webPanel = (() => {
       }).catch(()=>{ warning.textContent='Chưa kiểm tra được video. Hãy kiểm tra kết nối Drive.'; warning.hidden=false; });
     }
   }
-  function stock() {
-    const rows = list(), missing = rows.filter(r=>r.missing.length).length;
-    const available = new Map(rows.filter(r=>!r.prefs.hidden && r.code && r.photos.length).map(r=>[r.id,r.code]));
-    for (const id of selected) if (!available.has(id)) selected.delete(id);
-    const links = (state.comparisons || []).map(link=>{
-      const codes = link.items.map(i=>'#'+safe(i.code)+(available.get(i.id)===i.code?'':' (ẩn)')).join(' · ');
-      const status = link.revoked?'Chờ thu hồi':link.published?'Đã đăng':'Chờ xuất bản';
-      const attr = 'data-token="'+safe(link.token)+'"';
-      return `<div class="wbar wdir"><div><b>${codes}</b><small>${status} · Tạo lúc ${stamp(link.createdAt)}</small></div>
-        ${link.revoked?'':`<div class="wa">${btn('viewCompare','Xem trước',attr)}
-        ${btn('copyCompare','Chép link so sánh',attr+(link.published?'':' disabled'))}
-        ${btn('revokeCompare','Thu hồi',attr)}</div>`}</div>`;
-    }).join('');
-    return `<div class="card wstock">
-      <div class="wbar"><div><h2>${rows.length} cây còn hàng</h2><span class="mut">${rows.filter(r=>r.code && !r.prefs.hidden && r.photos.length).length} có ảnh và đang bật · ${missing} thiếu thông tin</span></div>
-      <div class="wa">${btn('reload','Quét lại') }${btn('refresh','Đồng bộ Notion')}</div></div>
-      <div class="wa wfilter"><input type="search" name="search" aria-label="Tìm trong Kho" placeholder="Tìm mã, tên, hãng" value="${safe(search)}">
-      ${check('missing','Chỉ cây thiếu',onlyMissing)} <span class="${state.connected?'up':'mut'}">${state.connected?'Đã nối Kho':'Chưa đồng bộ Kho'}</span></div>
-      <div class="wa">${btn('compare','Tạo link so sánh','id="wCompare"')}
-        <span id="wSelection" class="mut" role="status"></span></div>
-      <details id="wLinks" class="wdir" ${state.comparisons?.some(l=>l.revoked || !l.published)?'open':''}>
-        <summary>Link gửi khách (${state.comparisons?.length || 0})</summary>
-        <p class="mut">Chọn 2–8 cây đang bật. Ai có link đều xem được. Tạo link, ẩn cây đã bán và thu hồi có hiệu lực sau lần xuất bản thành công tiếp theo.</p>
-        ${links}${btn('jump','Mở Xuất bản','data-index="4"')}</details>
-      <div class="wscroll"><table><thead><tr><th>Cây</th><th>Loại</th><th class="num">Giá Kho</th><th class="num">Giá web</th><th>Thiếu</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody></tbody></table></div></div>`;
-  }
-  function selection() {
-    q('#wCompare').disabled = selected.size < 2 || selected.size > 8;
-    q('#wSelection').textContent = selected.size
-      ? list().filter(r=>selected.has(r.id)).map(r=>'#'+r.code).join(' · ')
-      : 'Chọn 2–8 cây để gửi khách';
-  }
-  function table() {
-    selection();
-    const matches = list().filter(r=>(!onlyMissing || r.missing.length) && strip([r.code,r.name,r.specs.brand].join(' ')).toLowerCase().includes(strip(search).toLowerCase()));
-    q('tbody').innerHTML = matches.map(r=>{
-      const visible = !r.prefs.hidden && r.code && r.photos.length;
-      return `<tr data-id="${safe(r.id)}"><td><div class="wname"><input type="checkbox" name="compare" aria-label="So sánh #${safe(r.code)}" ${selected.has(r.id)?'checked':''} ${visible?'':'disabled'}>
-        ${thumb(r,gridCover(r))}<div><b>${safe(r.name)}</b><small>#${safe(r.code||'—')} · ${r.photos.length} ảnh${r.prefs.profile?' · Có hồ sơ':''}</small></div></div></td>
-        <td>${safe(r.specs.type||'—')}</td><td class="num">${money(r.price)}</td><td class="num"><b>${money(r.displayPrice)}</b>${r.priceWeb?'<small>Đặt riêng</small>':''}</td>
-        <td class="wlack">${r.missing.length?safe(r.missing.join(', ')):'<span class="mut">—</span>'}</td>
-        <td><button class="wshow" data-web="toggle" aria-pressed="${!r.prefs.hidden}" title="Bật hoặc ẩn cây này">${r.prefs.hidden?'Đã ẩn':visible?'Đang bật':'Chờ ảnh / mã'}</button></td>
-        <td><div class="wa">${btn('edit',editing===r.id?'Đóng':'Sửa') }${btn('copy','Chép link',visible?'':'disabled')}</div></td></tr>
-        ${editing===r.id?`<tr><td colspan="7" class="wdetail">${editor(r)}</td></tr>`:''}`;
-    }).join('') || '<tr><td colspan="7" class="wempty">Không có cây phù hợp. Kiểm tra Kho hoặc bộ lọc.</td></tr>';
-    if (editing && q('#wprices')) pricePanel.mount(q('#wprices'),editing);
-  }
-  window.addEventListener('pricesaved',e=>{
-    const change=e.detail, row=state.rows.find(r=>r.id===change.id);
-    if (!row) return;
-    row.price=change.dang; row.priceWeb=change.web;
-    row.displayPrice=change.web || webPrice(change.dang);
-    if (change.edited) row.updatedAt=change.edited;
-    const tr=qa('tr[data-id]').find(el=>el.dataset.id===change.id);
-    if (tr) {
-      tr.cells[2].textContent=money(row.price);
-      tr.cells[3].innerHTML='<b>'+money(row.displayPrice)+'</b>'+(row.priceWeb?'<small>Đặt riêng</small>':'');
-    }
-  });
-  function pictures() {
-    const r = draft;
-    return r.names.map((n,i)=>`<div class="wpic" draggable="true" data-index="${i}">${thumb(r,n)}
-      <div class="wa">${btn('left','←',`aria-label="Đưa ảnh ${i+1} lên trước" ${i?'':'disabled'}`)}
-      ${btn('right','→',`aria-label="Đưa ảnh ${i+1} ra sau" ${i===r.names.length-1?'disabled':''}`)}</div>
-      <label class="wc"><input type="checkbox" name="gridCover" ${r.prefs.gridCover===n?'checked':''}
-        ${r.prefs.excluded.includes(n)?'disabled':''} aria-label="Bìa lưới ảnh ${i+1}">Bìa lưới</label>
-      ${check('skip','Ẩn ảnh',r.prefs.excluded.includes(n))}
-      ${check('spin','Góc 360°',r.prefs.profile?.spin?.includes(n))}
-      ${btn('mark','Đánh dấu',`aria-label="Đánh dấu ảnh ${i+1}"`)}</div>`).join('') || '<span class="mut">Chưa có ảnh</span>';
-  }
-  const measurements = [
-    ['weightG','Khối lượng món (g)',5000],['buttG','Chuôi (g)',1500],
-    ['shaftG','Ngọn (g)',500],['balanceCm','Cân bằng từ đuôi (cm)',200]
-  ];
-  function profileFields(r) {
-    const info = r.prefs.profile || {};
-    const today = new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});
-    return `<details class="wprofile" ${r.prefs.profile?'open':''}>
-      <summary>Hồ sơ kiểm tra · Khách xem trên web</summary>
-      <small>Chỉ điền số đo thực tế. Bỏ trống ô chưa kiểm tra. Hồ sơ được lưu trong Radar.</small>
-      <div class="wfields">
-        ${field('checkedAt','Ngày kiểm tra',info.checkedAt,'date',`min="1900-01-01" max="${today}"`)}
-        ${measurements.map(([key,label,max]) =>
-          field(key,label,info[key],'number',`min="0.1" max="${max}" step="0.1" inputmode="decimal"`)).join('')}
-        ${select('straightness','Độ thẳng',[['','Chưa kiểm tra'],['straight','Thẳng'],['slight','Đảo nhẹ'],['bent','Cong']],info.straightness)}
-        ${select('method','Cách kiểm tra',[['','Chưa ghi'],['sight','Quan sát dọc thân'],['roll','Lăn trên bàn'],['gauge','Đo bằng dụng cụ']],info.method)}
-      </div>
-      <div class="wfields">
-        ${field('accessories','Phụ kiện đi kèm',info.accessories,'text','maxlength="300"')}
-        ${field('repairs','Lịch sử sửa chữa',info.repairs,'text','maxlength="300"')}
-      </div>
-    </details>`;
-  }
-  function mediaNotes() {
-    const { marks = [], spin = [], hashes } = draft.prefs.profile || {};
-    const hidden = file => draft.prefs.excluded.includes(file) || !draft.names.includes(file);
-    const incomplete = spin.some(hidden);
-    const blocked = incomplete || spin.length < 4;
-    return `${spin.length ? `<div class="wa wframes">
-      <b class="${blocked?'down':''}">${spin.length} góc · ${incomplete ? 'Thiếu ảnh hoặc có ảnh ẩn, bộ xoay sẽ tạm ẩn' :
-        spin.length<4?'Chọn thêm '+(4-spin.length)+' ảnh':'Xoay theo thứ tự ảnh trên'}</b>
-      ${btn('clearSpin','Bỏ bộ xoay')}</div>` : ''}
-      ${hashes && (marks.length || spin.length) ? check('renewPhotos','Tôi đã xem lại dấu và góc xoay sau khi thay ảnh cùng tên trên Drive',draft.renewPhotos) : ''}
-      ${marks.map(({file,label,x,y},i)=>{
-        const pos = draft.names.indexOf(file);
-        const open = draft.activeMark===i && pos!==-1;
-        const attr = `data-index="${i}"`;
-        const src = '/api/web/photo?' + new URLSearchParams({dir:draft.dir,f:file});
-        return `<div class="wmark">
-          <div class="wa">
-            ${thumb(draft,pos===-1?null:file)}
-            <label>Dấu ${i+1} · ${pos===-1?'Mất ảnh':'Ảnh '+(pos+1)}${hidden(file)?' · Tạm ẩn trên web':''}
-              <input name="markText" ${attr} required maxlength="160" placeholder="Ví dụ, vết xước nhỏ gần đuôi" value="${safe(label)}">
-            </label>
-            ${pos===-1?'':btn('locate',open?'Thu gọn':'Chọn vị trí',attr+` aria-expanded="${open}"`)}
-            ${btn('removeMark','Xóa dấu',attr)}
-          </div>
-          ${open?`<small>Chọn vị trí trên ảnh hoặc dùng phím mũi tên để dịch dấu.</small>
-            <button type="button" class="wtarget" ${attr} aria-label="Vị trí dấu ${i+1}">
-              <img src="${safe(src)}" alt="Ảnh ${pos+1}" draggable="false">
-              <span style="left:${Number(x)}%;top:${Number(y)}%"></span>
-            </button>`:''}
-        </div>`;
-      }).join('')}`;
-  }
-  function readProfile(inputs) {
-    const { marks = [], spin = [] } = draft.prefs.profile || {};
-    const info = {};
-    for (const [key] of measurements) {
-      if (inputs.get(key)) info[key] = Number(inputs.get(key));
-    }
-    for (const key of ['checkedAt','straightness','method','accessories','repairs']) {
-      const text = inputs.get(key).trim();
-      if (text) info[key] = text;
-    }
-    if (info.method && !info.straightness) throw Error('Chọn kết quả kiểm tra độ thẳng.');
-    if (marks.length) info.marks = marks;
-    if (spin.length) {
-      info.spin = draft.names.filter(file=>spin.includes(file));
-      info.spin.push(...spin.filter(file=>!draft.names.includes(file)));
-    }
-    return info;
-  }
-  const labels = {type:'Loại',brand:'Hãng',joint:'Ren',condition:'Tình trạng %',tipMm:'Đường kính tẩy (mm)',tip:'Đầu tẩy',material:'Chất liệu',size:'Kích cỡ bao'};
-  function editor(r) {
-    const p = r.specs;
-    return `<div id="wprices"></div><form data-form="item"><h3>Thông tin Kho · #${safe(r.code)}</h3><div class="wfields">
-      ${field('name','Tên cây',r.name,'text','required') }
-      ${Object.entries(labels).map(([k,label])=>field(k,label,p[k],['tipMm','condition'].includes(k)?'number':'text','step="any"')).join('')}
-      ${select('spa','Spa',[['','Chưa rõ'],['true','Đã spa'],['false','Chưa spa']],String(p.spa??''))}
-      ${check('full','Full cây',p.full)}
-      ${area('conditionNote','Mô tả tình trạng',p.conditionNote)}</div>
-      <h3>Chỉ trên web</h3><div class="wfields">
-      ${area('videos','Video Drive thêm (không bắt buộc), mỗi dòng một link hoặc ID',r.prefs.videos.join('\n'))}
-      ${check('hidden','Ẩn cây',r.prefs.hidden)}</div>
-      ${profileFields(r)}
-      <p class="mut">Kéo ảnh hoặc bấm mũi tên để đổi thứ tự. Chọn Bìa lưới để dùng ảnh riêng ngoài kho. Bỏ chọn để dùng ảnh đầu tiên đang hiện.${r.clips.length?' Video trong thư mục (tự lên web 720p, tối đa 2 video, cần ffmpeg) · '+safe(r.clips.join(', ')):' Muốn có video thì bỏ file mp4/mov vào thư mục của cây, web tự lấy.'}</p>
-      ${r.names.length?'<p class="mut">Đánh dấu để chỉ vết xước. Chỉ chọn Góc 360° khi có 4–72 ảnh chụp lần lượt đủ một vòng.</p>':''}
-      <div class="wa" id="wpics">${pictures()}</div>
-      <div id="wmarks">${mediaNotes()}</div>
-      <div class="wa wend">${save('Lưu thay đổi')}${btn('cancel','Hủy')}</div></form>`;
-  }
-  async function saveItem(form) {
-    const r = state.rows.find(x=>x.id===editing);
-    const inputs = new FormData(form), patch = {};
-    for (const [key,original] of Object.entries({...r.specs,name:r.name})) {
-      const raw = inputs.get(key)?.trim() || '';
-      const v = key==='full' ? inputs.has(key) : key==='spa' ? raw ? raw==='true':null :
-        ['condition','tipMm'].includes(key) ? raw ? Number(raw):null : raw;
-      if (v !== (key==='full'?!!original:original)) patch[key]=v;
-    }
-    const prefs = {order:draft.names,gridCover:draft.prefs.gridCover || '',hidden:inputs.has('hidden'),excluded:draft.prefs.excluded,
-      videos:inputs.get('videos').trim().split(/\s+/).filter(Boolean)};
-    const info = readProfile(inputs);
-    if (Object.keys(info).length || r.prefs.profile) prefs.profile = info;
-    if (Object.keys(patch).length && !confirm('Ghi các ô vừa sửa vào Kho Notion?')) return;
-    await post('item',{id:r.id,updatedAt:r.updatedAt,patch,prefs,
-      profileRevision:r.prefs.profileRevision, renewPhotos:inputs.has('renewPhotos')});
-    editing=''; await load(); flash('Đã lưu cây');
-  }
   function drive() {
     return `<div class="card"><h2>Thư mục ảnh trên máy</h2><form data-form="drive" class="wa">
       ${field('driveRoot','Đường dẫn Google Drive',state.config.driveRoot,'text','required') }${save('Lưu và quét')}</form>
       <p class="mut">Chọn thư mục gốc chứa các loại gậy, hoặc thư mục có Kho và Đã Bán.</p>
       <div class="wa">${btn('prepare','Tạo cột Web còn thiếu') }<span class="mut">Bổ sung thông số Kho và cột giá cho CSKH khi cần.</span></div></div>
-      <div class="card"><div class="wbar"><h2>Thư viện sản phẩm</h2><span class="mut">${list().length} cây</span></div>
-      <p class="mut">Chọn cây để đổi ảnh bìa, sắp xếp, ẩn ảnh hoặc dán link video Drive.</p>
-      <div class="wmedia">${list().map(r=>`<button type="button" class="wmediaitem" data-web="media" data-id="${safe(r.id)}">
-      ${thumb(r,gridCover(r))}<span><b>${safe(r.code)} · ${safe(r.name)}</b><small>${r.photos.length} ảnh · ${r.clips.length + r.prefs.videos.length} video</small></span></button>`).join('')}</div></div>
       <div class="card"><div class="wbar"><h2>Có ở Drive, chưa có ở Notion · ${state.orphan.length}</h2>${btn('reload','Quét lại')}</div>
       ${state.orphan.map((f,i)=>`<div class="wbar wdir"><div class="wname">${thumb(f,f.photos[0])}<div><b>${safe(f.name)}</b><small>${f.consigned?'Ký gửi · ':''}${safe(f.type)} · ${f.photos.length} ảnh · ${f.videos.length} video</small></div></div>
       ${btn('create','Tạo dòng Kho',`data-index="${i}"`)}</div>`).join('') || '<p class="mut">Không có thư mục ảnh nào đang chờ nối.</p>'}</div>`;
@@ -273,8 +82,9 @@ window.webPanel = (() => {
         ${btn('inbox','Mở hộp thư')}</div></div>
       <div class="wpanes"><div class="card"><div class="wbar"><h2>Việc cần xem</h2>${btn('reload','Làm mới')}</div>
       <p id="wVideoWarn" class="down" role="status" hidden></p>
-      <div class="wdir wbar"><div><b>Thông tin sản phẩm</b><small>${!snap?'Chưa dựng bản xem trước':incomplete.length?'Còn thiếu ở '+incomplete.slice(0,4).map(i=>'#'+safe(i.code)).join(', ')+(incomplete.length>4?' và '+(incomplete.length-4)+' cây khác':''):'Đã đủ thông số trong bản trên máy'}</small></div>${link(0,'Xem sản phẩm',incomplete.length?'data-missing="1"':'')}</div>
-      <div class="wdir wbar"><div><b>Kho Notion</b><small>${state.connected?'Đã kết nối':'Chưa đồng bộ Kho'}</small></div>${link(1,'Ảnh và video')}</div>
+      <div class="wdir wbar"><div><b>Thông tin sản phẩm</b><small>${!snap?'Chưa dựng bản xem trước':incomplete.length?'Còn thiếu ở '+incomplete.length+' cây trong bản trên máy':'Đã đủ thông số trong bản trên máy'}</small>
+        ${incomplete.length?`<div class="wa">${incomplete.slice(0,4).map(i=>btn('item','#'+safe(i.code),`data-code="${safe(i.code)}" aria-label="Mở hồ sơ #${safe(i.code)}"`)).join('')}</div>`:''}</div>${btn('stock','Xem trong Kho')}</div>
+      <div class="wdir wbar"><div><b>Kho Notion</b><small>${state.connected?'Đã kết nối':'Chưa đồng bộ Kho'}</small></div>${link(1,'Thư mục ảnh')}</div>
       <div class="wdir wbar"><div><b>Tự đăng</b><small>${state.config.auto?'Đang bật · 10 phút khi Radar chạy':'Đang tắt'}${state.busy?' · Đang xử lý':''}</small></div>${link(4,'Cài đặt')}</div>
       <div class="wdir wbar"><div><b>Google Analytics</b><small>${state.config.analyticsOn?'Đã bật trong cấu hình':'Đang tắt'}</small></div>${link(8,'SEO và thống kê')}</div>
       </div><div class="card"><div class="wbar"><h2>Hoạt động gần đây</h2>${link(4,'Xem tất cả')}</div>${logs(state.log.slice(0,4))}</div></div>`;
@@ -651,65 +461,9 @@ window.webPanel = (() => {
     catch(e) { flash(e.message || 'Chưa thực hiện được. Thử lại sau.',6000,true); }
     finally { busy=false; if (button) ButtonUI.busy(button,false); }
   }
-  function move(from,to) {
-    if (from<0 || to<0 || to>=draft.names.length) return;
-    dirty=true;
-    draft.names.splice(to,0,draft.names.splice(from,1)[0]);
-    q('#wpics').innerHTML=pictures();
-    q('#wmarks').innerHTML=mediaNotes();
-  }
-  function placeMark(e) {
-    const target=e.target.closest('.wtarget');
-    if (!target) return;
-    const mark=draft.prefs.profile.marks[Number(target.dataset.index)];
-    if (e.type==='keydown') {
-      const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
-      const step=moves[e.key];
-      if (!step) return;
-      e.preventDefault();
-      const distance=e.shiftKey?5:1;
-      mark.x+=step[0]*distance;
-      mark.y+=step[1]*distance;
-    } else {
-      if (!e.detail) return;
-      const rect=target.querySelector('img').getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      mark.x=(e.clientX-rect.left)*100/rect.width;
-      mark.y=(e.clientY-rect.top)*100/rect.height;
-    }
-    const pin=target.querySelector('span');
-    for (const key of ['x','y']) mark[key]=Math.max(0,Math.min(100,Math.round(mark[key]*100)/100));
-    pin.style.left=mark.x+'%';
-    pin.style.top=mark.y+'%';
-    dirty=true;
-  }
-  function editMark(key,button,index) {
-    const info=draft.prefs.profile ||= {};
-    const marks=info.marks ||= [];
-    if (key==='mark') {
-      if (marks.length>=20) throw Error('Đánh dấu tối đa 20 vị trí trên ảnh.');
-      const file=draft.names[Number(button.closest('.wpic').dataset.index)];
-      draft.activeMark=marks.length;
-      marks.push({file,x:50,y:50,label:''});
-      dirty=true;
-    } else if (key==='locate') {
-      draft.activeMark=draft.activeMark===index?null:index;
-    } else {
-      marks.splice(index,1);
-      draft.activeMark=null;
-      dirty=true;
-    }
-    q('#wmarks').innerHTML=mediaNotes();
-    if (draft.activeMark!=null) {
-      const row=qa('.wmark')[draft.activeMark];
-      row.scrollIntoView({block:'center'});
-      row.querySelector(key==='mark'?'input':'.wtarget').focus({preventScroll:true});
-    }
-  }
   async function action(b) {
     const key=b.dataset.web, index=Number(b.dataset.index);
-    const r=state.rows.find(x=>x.id===b.closest('tr')?.dataset.id);
-    if (dirty && ['toggle','reload','refresh'].includes(key)) throw Error('Lưu hoặc hủy nội dung đang sửa trước.');
+    if (dirty && key==='reload') throw Error('Lưu hoặc hủy nội dung đang sửa trước.');
     if (['addLine','manualLine','removeLine'].includes(key)) return editBill(key,b);
     if (key==='confirmBill' || key==='recordBill') return confirmBill(key==='confirmBill');
     if (key==='newBill') return load();
@@ -732,48 +486,29 @@ window.webPanel = (() => {
       if (container.isConnected) window.showroomInbox(container,publishedRows(),value=>{ dirty=value; });
       return;
     }
-    if (['mark','locate','removeMark'].includes(key)) return editMark(key,b,index);
-    if (key==='clearSpin') {
-      draft.prefs.profile.spin=[];
-      dirty=true;
-      for (const el of qa('[name=spin]')) el.checked=false;
-      q('#wmarks').innerHTML=mediaNotes();
-      return;
-    }
-    if (key==='tab' || key==='drive' || key==='jump' || key==='media') {
+    if (key==='tab' || key==='jump') {
       if (dirty && !confirm('Bỏ các thay đổi chưa lưu để chuyển mục?')) return;
       const previous=page;
-      page=key==='drive'?1:key==='media'?0:index;
-      editing=''; receipt=null;
-      if (page===0) { onlyMissing=!!b.dataset.missing; search=''; }
-      try {
-        await load([0,1].includes(previous) && [0,1].includes(page));
-      } catch(e) { page=previous; throw e; }
-      if(key==='media'){
-        const row=list().find(x=>x.id===b.dataset.id);
-        if(!row) throw Error('Cây vừa thay đổi. Vui lòng quét lại.');
-        editing=row.id; draft=structuredClone(row);table();
-        q('.wdetail').scrollIntoView({block:'start'});
-      }
+      page=index;
+      receipt=null;
+      try { await load(); }
+      catch(e) { page=previous; throw e; }
       return;
+    }
+    if (key==='stock') return warehouse.openChecks();
+    if (key==='item') {
+      await warehouse.reload();
+      const row=warehouse.rows().find(r=>r.code===b.dataset.code);
+      if (!row) throw Error('Cây này không còn trong Kho.');
+      return itemPanel.open(row.id,'thongso');
     }
     if(key==='saveOnly') return saveStyle(q('[data-form=site]'),false);
     if(key==='cream'){
       control('bg').value='#F8F3E8';control('paper').value='#FFFCF5';dirty=true;previewDraft();return;
     }
-    if (key==='edit' || key==='cancel') {
-      if (dirty && key==='edit' && !confirm('Bỏ thay đổi chưa lưu?')) return;
-      dirty=false;
-      editing=key==='cancel' || editing===r.id?'':r.id;
-      draft=editing?structuredClone(r):null; table(); return;
-    }
-    if (key==='left' || key==='right') {
-      const from = Number(b.closest('.wpic').dataset.index);
-      return move(from,from+(key==='left'?-1:1));
-    }
-    if (key==='copy' || key==='copyText') {
-      await navigator.clipboard.writeText(key==='copy'?'https://lccues.com/p/'+r.code+'/':receipt.message);
-      return flash(key==='copy'?'Đã chép link':'Đã chép tin nhắn');
+    if (key==='copyText') {
+      await navigator.clipboard.writeText(receipt.message);
+      return flash('Đã chép tin nhắn');
     }
     if (key==='copyImage') {
       const image = fetch(receipt.image).then(r=>r.blob());
@@ -785,33 +520,6 @@ window.webPanel = (() => {
       const out=await post('prepare',{confirm:true});
       flash(out.added.length?'Đã thêm '+out.added.length+' cột':'Đã đủ cột');
     }
-    if (key==='refresh') await post('refresh');
-    if (key==='copyCompare') {
-      await navigator.clipboard.writeText('https://lccues.com/so-sanh/'+b.dataset.token+'/');
-      return flash('Đã chép link so sánh');
-    }
-    if (key==='viewCompare') {
-      await post('build');
-      const a=document.createElement('a');
-      a.href='/web-preview/so-sanh/'+b.dataset.token+'/';
-      a.textContent='Mở trang vừa dựng';
-      a.target='_blank';
-      a.rel='noopener';
-      b.replaceWith(a);
-      return a.focus();
-    }
-    if (key==='compare' || key==='revokeCompare') {
-      if (dirty) throw Error('Lưu hoặc hủy nội dung đang sửa trước.');
-      if (key==='compare') {
-        await post('compare',{ids:[...selected]});
-        selected.clear();
-      } else {
-        if (!confirm('Thu hồi link này trong lần xuất bản tiếp theo?')) return;
-        await post('compare/revoke',{token:b.dataset.token});
-      }
-      flash('Đã lưu. Thay đổi có hiệu lực sau lần xuất bản thành công tiếp theo.');
-    }
-    if (key==='toggle') await post('item',{id:r.id,prefs:{hidden:!r.prefs.hidden}});
     if (key==='create') {
       const f=state.orphan[index];
       if (!confirm('Tạo dòng Kho Notion cho '+f.name+' và nối ảnh?')) return;
@@ -829,7 +537,7 @@ window.webPanel = (() => {
       finally { await load(); }
       return;
     }
-    editing=''; await load();
+    await load();
   }
   root.addEventListener('click', e=>{
     if (e.target.closest('#webMore')) {
@@ -840,16 +548,9 @@ window.webPanel = (() => {
     }
     const b=e.target.closest('[data-web]');
     if (b) perform(b,()=>action(b));
-    else placeMark(e);
   });
-  root.addEventListener('keydown',placeMark);
-  root.addEventListener('invalid',e=>{
-    const details=e.target.closest('.wprofile');
-    if (details) details.open=true;
-  },true);
   root.addEventListener('input',e=>{
     if (e.target.closest('form')) dirty=true;
-    if (e.target.name==='markText') draft.prefs.profile.marks[Number(e.target.dataset.index)].label=e.target.value;
     if (e.target.closest('[data-form=invoice]')) {
       invalidateBill();
       if (['price','ship','discount','deposit','payMode'].includes(e.target.name)) updateBillTotal();
@@ -857,59 +558,9 @@ window.webPanel = (() => {
     if (e.target.closest('[data-form=site]')) previewDraft();
     if (e.target.name==='seoTitle') q('.wseoTitle').textContent=e.target.value;
     if (e.target.name==='description') q('.wseoText').textContent=e.target.value;
-    if (e.target.name==='search') {
-      if (dirty) {
-        e.target.value=search;
-        return flash('Lưu hoặc hủy nội dung đang sửa trước.');
-      }
-      editing='';
-      search=e.target.value.trim(); table();
-    }
   });
   root.addEventListener('change',e=>{
     const el=e.target;
-    if (el.name==='compare') {
-      const id=el.closest('tr').dataset.id;
-      if (el.checked && selected.size>=8) {
-        el.checked=false;
-        return flash('Mỗi link so sánh tối đa 8 cây.');
-      }
-      if (el.checked) selected.add(id);
-      else selected.delete(id);
-      selection();
-    }
-    if (el.name==='missing') {
-      if (dirty) {
-        el.checked=onlyMissing;
-        return flash('Lưu hoặc hủy nội dung đang sửa trước.');
-      }
-      editing='';
-      onlyMissing=el.checked; table();
-    }
-    if (el.name==='renewPhotos') draft.renewPhotos=el.checked;
-    if (el.name==='spin') {
-      const n=draft.names[Number(el.closest('.wpic').dataset.index)];
-      const info=draft.prefs.profile ||= {};
-      const spin=info.spin || [];
-      info.spin=el.checked?[...spin,n]:spin.filter(file=>file!==n);
-      q('#wmarks').innerHTML=mediaNotes();
-    }
-    if (el.name==='gridCover') {
-      const name=draft.names[Number(el.closest('.wpic').dataset.index)];
-      draft.prefs.gridCover=el.checked ? name : '';
-      for (const box of qa('[name=gridCover]')) if (box!==el) box.checked=false;
-    }
-    if (el.name==='skip') {
-      const n=draft.names[Number(el.closest('.wpic').dataset.index)];
-      const cover=el.closest('.wpic').querySelector('[name=gridCover]');
-      cover.disabled=el.checked;
-      if (el.checked && cover.checked) {
-        cover.checked=false;
-        draft.prefs.gridCover='';
-      }
-      draft.prefs.excluded=el.checked?[...draft.prefs.excluded,n]:draft.prefs.excluded.filter(x=>x!==n);
-      q('#wmarks').innerHTML=mediaNotes();
-    }
     if (el.name==='id' && page===3) {
       const line=el.closest('.wbillLine');
       const name=line.querySelector('[name=manualName]');
@@ -925,51 +576,19 @@ window.webPanel = (() => {
       finally { el.checked=state.config.auto; }
     });
   });
-  let dragging=null;
-  root.addEventListener('dragstart',e=>{dragging=e.target.closest('.wpic')?.dataset.index??null;});
-  root.addEventListener('dragover',e=>{if (e.target.closest('.wpic')) e.preventDefault();});
-  root.addEventListener('drop',e=>{
-    const pic=e.target.closest('.wpic'); if (!pic || dragging==null) return;
-    e.preventDefault(); move(Number(dragging),Number(pic.dataset.index)); dragging=null;
-  });
   root.addEventListener('submit',e=>{
     e.preventDefault();
     const f=e.target;
     perform(e.submitter,async()=>{
-      if (f.dataset.form==='item') await saveItem(f);
       if (f.dataset.form==='drive') { await post('config',{driveRoot:control('driveRoot').value}); await load(); }
       if (f.dataset.form==='site') await saveStyle(f);
       if (f.dataset.form==='receipt') await saveReceipt(f);
       if (f.dataset.form==='invoice') await exportBill(f);
     });
   });
-  let pendingItem='';
-  return {selectItem(id) {
-    if (dirty || busy) return false;
-    pendingItem=id;
-    page=0;
-    search='';
-    onlyMissing=false;
-    return true;
-  }, selectInvoices() {
-    if (dirty || busy) return false;
-    page = 3;
-    return true;
-  }, open() {
+  return {fields:{check,field,area,select}, open() {
     if (dirty || busy) return;
-    editing='';
     if(!state.config) root.innerHTML='<div class="card" role="status">Đang mở quản trị website…</div>';
-    const id=pendingItem;
-    pendingItem='';
-    return perform(null,async()=>{
-      await load();
-      if (!id || tab!=='web') return;
-      const row=list().find(item=>item.id===id);
-      if (!row) throw Error('Món này không còn trong kho web.');
-      editing=id;
-      draft=structuredClone(row);
-      table();
-      q('.wdetail').scrollIntoView({block:'start'});
-    });
+    return perform(null,()=>load());
   }};
 })();

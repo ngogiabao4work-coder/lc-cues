@@ -6,49 +6,14 @@
 #web h2{font-size:19px;margin:0 0 4px}
 #web h3{font-size:15px;margin:15px 0 8px}
 #web small{display:block;font-size:13px;color:var(--mut);font-weight:400;margin-top:3px}
-#web .wfilter{margin:18px 0 12px}
-#web .wfilter input[type=search]{width:min(320px,100%)}
-#web .wfilter span{margin-left:auto}
-#web .wscroll{overflow-x:auto;margin:0 -8px}
-#web .wstock th{background:var(--card2);font-size:13px}
-#web .wstock td{vertical-align:middle;font-size:14px}
-#web .wstock .num{white-space:nowrap;font-variant-numeric:tabular-nums}
-#web td .wa{flex-wrap:nowrap;gap:6px}
 #web .wname{flex-wrap:nowrap;min-width:170px}
 #web .wname b{overflow-wrap:anywhere}
-#web .wlack{color:var(--warn);max-width:215px;min-width:90px}
-#web .wshow{border:0;box-shadow:none;background:var(--card2);color:var(--mut);padding:5px 9px;border-radius:7px;white-space:nowrap;font-size:13px}
-#web .wshow[aria-pressed=true]{background:var(--muabg);color:var(--mua)}
 #web .wthumb{display:grid;place-items:center;flex:none;width:46px;height:54px;border-radius:6px;object-fit:cover;background:var(--card2);color:var(--mut)}
-#web .wempty{text-align:center;color:var(--mut);padding:40px 0}
-#web .wdetail{background:var(--card2);padding:10px 20px 24px}
 #web .wfields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(174px,1fr));align-items:end;margin:12px 0}
 #web label:not(.wc){display:grid;gap:5px;font-size:13px;font-weight:600;min-width:0}
 #web label :is(input:not([type=checkbox]),select,textarea){width:100%;max-width:100%;min-width:0;font-size:14px;font-weight:400}
 #web textarea{resize:vertical}
 #web .wc{gap:7px;cursor:pointer;font-size:14px}
-#web .wpic{cursor:grab;display:grid;gap:5px}
-#web .wpic .wthumb{width:100px;height:108px}
-#web .wpic button{width:47px}
-#web .wpic [data-web=mark]{width:100%;font-size:13px;padding-inline:4px}
-#web #wpics{flex-wrap:wrap;gap:14px}
-#web .wprofile,#web .wmark{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
-#web .wprofile[open] summary{margin-bottom:10px}
-#web .wprofile .wfields:last-child{margin-bottom:0}
-#web .wframes,#web #wmarks .wc{margin-top:14px}
-#web .wmark label{flex:1 1 190px}
-#web .wmark .wa{flex-wrap:wrap;align-items:end;gap:10px}
-#web .wmark small{margin:12px 0 8px}
-#web .wmark .wtarget{
-  display:block;position:relative;max-width:100%;padding:0;margin:auto;
-  border:0;box-shadow:none;border-radius:0;cursor:crosshair;background:transparent
-}
-#web .wtarget img{display:block;max-width:100%;max-height:52vh;height:auto;width:auto}
-#web .wtarget span{
-  position:absolute;display:block;width:25px;height:25px;transform:translate(-50%,-50%);
-  border-radius:50%;border:2px solid white;outline:2px solid #304e3f;
-  box-shadow:0 1px 8px #0006;pointer-events:none
-}
 #web .wend{margin-top:20px}
 #web .wsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1.1fr);gap:16px;align-items:start}
 #web .wpreview{position:sticky;top:76px}
@@ -68,7 +33,7 @@
 #web form>label{margin-top:12px}
 #web .card{min-width:0}
 @media(max-width:1050px){#web .wsplit{grid-template-columns:1fr}#web .wpreview{position:static}}
-@media(max-width:640px){#web .card{padding:14px}#web .wtabs button{padding:10px}#web .wfilter span{margin-left:0}#web .wdetail form{max-width:75vw}#web .wname{min-width:145px}}
+@media(max-width:640px){#web .card{padding:14px}#web .wtabs button{padding:10px}#web .wname{min-width:145px}}
 #web textarea{font-family:inherit;line-height:1.45}
 #web .wfields{align-items:start}
 #web .wfields .wc{align-self:center}
@@ -76,22 +41,6 @@
 @media(max-width:800px){
   #web .wtabs{display:flex;flex-wrap:wrap;gap:4px 8px}
   #web .wtabs button{padding:8px 6px;font-size:14px}
-  #web .wscroll{overflow:visible;margin:0}
-  #web table,#web tbody{display:block}
-  #web .wstock thead{display:none}
-  #web .wstock tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;border-top:1px solid var(--line);padding:12px 0}
-  #web .wstock td{border:0;min-width:0;padding:0;align-self:center}
-  #web .wstock td:first-child,#web .wstock td.wlack{grid-column:1/-1;max-width:none}
-  #web .wstock td:nth-child(2){display:none}
-  #web .wstock td.num{text-align:left}
-  #web .wstock td.num:before{content:"Giá Kho";display:block;color:var(--mut);font-size:12px}
-  #web .wstock td.num:nth-child(4):before{content:"Giá web"}
-  #web .wstock td.wlack:before{content:"Thiếu · ";color:var(--mut)}
-  #web .wdetail form{padding:10px;max-width:none}
-  #web .wstock td .wa{flex-wrap:wrap}
-  #web .wstock td:last-child .wa{justify-content:flex-end}
-  #web .wstock td:last-child .wa .btn{padding-inline:9px}
-  #web .wstock tr[data-id]{grid-template-columns:minmax(0,1fr) minmax(152px,1fr)}
 }
 
 #web .wtabs{flex-wrap:wrap;gap:0 14px;overflow:visible;padding:0 2px}
@@ -110,13 +59,8 @@
 #web .wstat{display:grid;grid-template-columns:100px 1fr 35px;gap:10px;margin:12px 0;align-items:center}
 #web .wstat progress{width:100%;accent-color:var(--acc)}
 #web .wstat b{text-align:right;font-variant-numeric:tabular-nums}
-#web .wmedia{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px}
-#web .wmediaitem{display:flex;gap:12px;align-items:center;font:inherit;text-align:left;padding:10px;border:1px solid var(--line);background:var(--card);border-radius:10px;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
-#web .wmediaitem:hover{background:var(--card2);border-color:var(--line2)}
-#web .wmediaitem .wthumb{width:64px;height:76px}
 #web .wseoTitle,#web .wseoText{overflow-wrap:anywhere}
 #web .wseoTitle{font-size:19px;color:var(--acc)}
-#web .wdetail{scroll-margin-top:95px}
 #web details summary{font-weight:600;cursor:pointer}
 #web .card p{line-height:1.55}
 #web .wpreview a,#web .wsplit a:not(.btn){font-weight:600;color:var(--acc);text-decoration:underline;text-underline-offset:3px}
