@@ -66,7 +66,7 @@ test('Trùng sửa trong Radar: chỉ lưu ô đã gõ, giữ giá đăng mới'
   await saveRow('trade:1');
   const ask = row('trade:1').locator('[data-pr-notice]');
   await ask.getByText('Dùng giá vừa nhập sẽ').waitFor();
-  assert.match(await ask.innerText(),/lưu giá up 1m8; giữ giá đăng 2m5, giá web tự tính/);
+  assert.match(await ask.innerText(),/lưu giá up 1m8; giữ giá đăng 2m5\./);
   await page.route('**/api/prices/item?**',r=>r.fulfill({status:500,json:{error:'Mất mạng'}}),{times:1});
   await ask.locator('[data-pr-choice=notion]').click();
   await ask.getByText('Mất mạng').waitFor();
@@ -205,4 +205,17 @@ test('Mở hồ sơ món từ bảng thì che vốn', async () => {
   assert.doesNotMatch(await page.locator('#pr_table').innerText(),/Vốn|Lãi/);
   assert.equal(await page.locator('#pr_cost').getAttribute('aria-pressed'),'false');
   assert.equal(await page.locator('#pr_old').isChecked(),false);
+});
+
+test('Cây nhận đổi và ký gửi không có ô giá web, giá web cũ trong máy giữ nguyên', async () => {
+  sql.prepare('UPDATE items SET priceWeb=2300000 WHERE id=?').run('trade:1');
+  await table();
+  assert.equal(await input(main,'web').count(),1);
+  assert.equal(await input('trade:1','web').count(),0);
+  await input('trade:1','dang').fill('2m2');
+  await saveRow('trade:1');
+  await row('trade:1').getByText('Đã lưu giá').waitFor();
+  assert.deepEqual(stored('trade:1'),{price:2200000,priceUp:null,priceWeb:2300000});
+  await page.locator('#pr_filter').selectOption('web');
+  assert.deepEqual(await page.locator('#pr_table [data-pr-row]').evaluateAll(list=>list.map(el=>el.dataset.prRow)),[main]);
 });

@@ -6,7 +6,9 @@ window.pricePanel = (() => {
     ['nguyen bo','Cơ nguyên cây'], ['ngon','Ngọn'], ['chuoi','Chuôi'], ['pha','Phá'],
     ['nhay','Nhảy'], ['pha nhay','Phá nhảy'], ['bao','Bao'], ['phu kien','Phụ kiện'], ['khac','Khác']
   ]);
-  const keys = row => row.kg ? ['dang','up'] : ['dang','up','web'];
+  // Ký gửi và cây nhận đổi không lên web nên không có giá web.
+  const offWeb = row => row.kg || row.id.startsWith('trade:');
+  const keys = row => offWeb(row) ? ['dang','up'] : ['dang','up','web'];
   const time = n => n ? new Date(n).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'2-digit'}) : '';
   const snapshot = r => ({dang:r.dang,up:r.up,web:r.web});
   const normalize = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
@@ -90,9 +92,10 @@ window.pricePanel = (() => {
   // Giá lẻ như 900.500 phải đọc lại được khi người dùng chỉ sửa cột bên cạnh.
   const inputPrice = value => value && value < 1e6 && value % 1000 ? String(value) : fmt(value);
   function model(r) {
+    const legacy = !offWeb(r) && r.legacy;
     if (!edits.has(r.id)) edits.set(r.id,{id:r.id,kg:r.kg,expected:snapshot(r),values:{
-      dang:inputPrice(r.dang),up:inputPrice(r.up),web:inputPrice(r.legacy || r.web)
-    },legacy:r.legacy});
+      dang:inputPrice(r.dang),up:inputPrice(r.up),web:inputPrice(legacy || r.web)
+    },legacy});
     return edits.get(r.id);
   }
   const changed = (edit,k) => edit.values[k].trim()!==inputPrice(edit.expected[k]);
@@ -184,7 +187,7 @@ window.pricePanel = (() => {
       <button type="button" data-nd-item="${esc(r.id)}" hidden aria-haspopup="dialog"></button></div></div>`;
     return `<div class="pr-row ${inline?'pr-inline':''}" data-pr-row="${esc(r.id)}">
       ${heading ? `<h3 class="pr-category">${esc(categories.get(r.category))}<small>${heading} món</small></h3>` : ''}
-      ${item}${fields}${r.kg && !inline?'<span class="mut pr-na">—</span>':''}
+      ${item}${fields}${offWeb(r) && !inline?'<span class="mut pr-na">—</span>':''}
       ${inline?'':`<time class="mut" data-pr-time>${time(r.at)}</time>`}
       <div class="pr-submit"><button type="button" class="btn pri" data-pr-save>Lưu</button></div>
       <div class="pr-kept" role="status" data-pr-kept="" hidden></div>
@@ -236,7 +239,7 @@ window.pricePanel = (() => {
     switch (priceFilter.value) {
       case 'missing': return !row.kg && !(row.dang > 0);
       case 'up': return !row.up;
-      case 'web': return !row.kg && !row.web;
+      case 'web': return !offWeb(row) && !row.web;
       default: return true;
     }
   }
@@ -337,6 +340,8 @@ window.pricePanel = (() => {
         return false;
       }
     }
+    // Cây nhận đổi còn giá web cũ trong máy thì giữ nguyên, máy chủ vẫn cần nhận đủ ô.
+    if (!s.kg && offWeb(s)) prices.web = (conflict?.snapshot || s.expected).web;
     const resolve = conflict && !conflict.local ? {...conflict,choice} : undefined;
     if (conflict?.local && choice==='app') {
       // Từ đây so với giá mới của Radar, chỉ còn ô đã gõ là khác.
