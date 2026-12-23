@@ -444,10 +444,10 @@ test('Bỏ thay đổi trả lại form ngay, kể cả khi Kho chưa tải đư
   await wi('[data-wi=drop]').click();
   await wi('[data-wi=sell]').waitFor();
   assert.equal(await wi('[name=joint]').inputValue(),old);
+  await said('Chưa tải lại được Kho');
   await page.unroute('**/api/warehouse',lost);
   // Đóng hộp chọn thư mục mà không chọn gì: Kho không đổi, không được báo lỗi tải.
-  await page.evaluate(()=>warehouse.reload());
-  await wi('.wi-nav [data-id=anh]').click();
+  await fresh(1,'anh');
   await wi('#wi_anh [data-wi=folder]').click();
   await page.locator('#pw_dlg #pw_q').waitFor();
   const loaded = page.waitForResponse(r=>r.url().endsWith('/api/warehouse'));
@@ -482,7 +482,13 @@ test('Sửa ảnh chỉ bằng bàn phím: tiêu điểm ở lại, Esc nhiều 
   assert.equal(await press('[data-wi=removeMark]'),'mark 0');
   assert.equal(await press('.wpic[data-index="0"] [name=spin]','Space'),'spin 0');
   assert.equal(await press('[data-wi=clearSpin]'),'spin 0');
+  const loaded = page.waitForResponse(r=>r.url().endsWith('/api/warehouse'));
   assert.equal(await press('[data-wi=drop]'),'wi_name ');
+  // Kho tải lại xong thì ô vừa chọn vẫn còn được chọn.
+  await wi('.wpic[data-index="0"] [name=gridCover]').focus();
+  await loaded;
+  await page.waitForTimeout(200);
+  assert.equal(await now(),'gridCover 0');
   await wi('#wi_kiemtra').evaluate(el=>{ el.open = true; });
   await wi('[name=accessories]').fill('Lau tay');
   await page.keyboard.press('Enter');

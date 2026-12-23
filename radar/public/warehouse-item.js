@@ -186,7 +186,8 @@ window.itemPanel = (() => {
     if (!onWeb()) return;
     base = row;
     draft = structuredClone(row);
-    const open = new Set(qa('#wi_form details[open]').map(el=>el.id));
+    const open = new Set(qa('#wi_form details[open]').map(el=>el.id)), old = document.activeElement;
+    const at = q('#wi_form').contains(old) && old.name;
     const p = row.specs, info = row.prefs.profile || {};
     const today = new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});
     q('#wi_form').innerHTML = fold('thongso','Thông số',`<p class="mut">Lưu thẳng vào Kho Notion.</p><div class="wfields">
@@ -211,6 +212,7 @@ window.itemPanel = (() => {
           ${field('repairs','Lịch sử sửa chữa',info.repairs,'text','maxlength="300"')}
         </div>`);
     for (const el of qa('#wi_form details')) el.open = open.has(el.id);
+    if (at) settle(`#wi_form [name="${at}"]`);
     const lacks = row.missing.filter(m=>lackFields[m]).length, hidden = row.names.length-row.photos.length;
     const videos = row.clips.length+row.prefs.videos.length;
     const note = (key,text)=>{ q('#wi_'+key+' summary small').textContent=text; };
