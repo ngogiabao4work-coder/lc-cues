@@ -284,8 +284,10 @@ window.webPanel = (() => {
     return siteForm('Giao diện và bố cục',`
       <fieldset class="w-appearance">
         <legend>Giao diện mặc định</legend>
+        <label><input type="radio" name="appearance" value="olive" ${s.layout.appearance==='olive'?'checked':''}>Ô liu</label>
         <label><input type="radio" name="appearance" value="modern" ${s.layout.appearance!=='classic'?'checked':''}>Mới</label>
         <label><input type="radio" name="appearance" value="classic" ${s.layout.appearance==='classic'?'checked':''}>Cũ</label>
+        <p class="mut">Ô liu dùng tiêu đề Spectral và màu cát cố định. Bảng màu bên dưới áp dụng cho Mới và Cũ.</p>
         <p class="mut">Áp dụng cho khách lần đầu ghé web và khách chọn “Theo cửa hàng”.</p>
       </fieldset>
       <div class="wfields">

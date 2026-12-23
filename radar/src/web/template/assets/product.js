@@ -237,7 +237,23 @@
   function syncProductLayout() {
     const extra = $('#item .other-options');
     if (!extra) return;
-    const classic = document.documentElement.dataset.appearance === 'classic';
+    const mode = document.documentElement.dataset.appearance;
+    const classic = mode === 'classic';
+    const olive = mode === 'olive';
+    const info = $('#item .item-info');
+    const specs = info.querySelector('.spec');
+    if (olive && !specs) {
+      const group = document.createElement('details');
+      group.className = 'spec';
+      group.innerHTML = '<summary>Tình trạng & thông số</summary>';
+      group.append(info.querySelector('.spec-content'));
+      info.querySelector('.services').before(group);
+    } else if (!olive && specs) {
+      extra.after(specs.querySelector('.spec-content'));
+      specs.remove();
+    }
+    const contacts = olive ? extra.querySelector('div') : info.querySelector('.ask');
+    for (const link of info.querySelectorAll('#i-mess,#i-zalo')) contacts.append(link);
     const group = classic ? $('#item .services') : extra.querySelector('div');
     for (const button of document.querySelectorAll('#item .item-info [data-act=trade], #item .item-info [data-act=alert]')) {
       group.append(button);
@@ -269,10 +285,13 @@
           <div id="thumbs" role="group" aria-label="Chọn ảnh"></div>
         </div>
         <div class="item-info">
-          <div class="muted">#${p.code} · <span id="availability" aria-live="polite">${sold ? 'Đã bán' : 'Đang bán'}</span></div>
+          <div class="muted">#${p.code} · <span class="olive-only">${p.photos.length} ảnh · </span><span id="availability" aria-live="polite">${sold ? 'Đã bán' : 'Đang bán'}</span>
+            ${window.LCCatalog.unclearBundle(p) ? '<small class="olive-only">Chưa rõ ngọn đi kèm</small>' : ''}</div>
           <h1 id="i-name">${esc(p.name)}</h1>
           ${sold ? '<p>Cây này đã có chủ. Long có thể tìm cây tương tự cho bạn.</p>' : `<div id="i-price">${money(price(p))}</div>`}
           <div class="ask">
+            ${sold ? '' : `<button class="pill dark olive-only" data-act="inquiry" data-code="${p.code}">Hỏi Long về cây này</button>
+            <button class="pill outline olive-only" data-act="nextProduct" ${state.products.length < 2 ? 'hidden' : ''}>Cây tiếp theo →</button>`}
             ${sold ? `<button class="pill dark" data-act="hunt" data-code="${p.code}">Tìm cây tương tự</button>` :
             `<a class="pill dark" id="i-mess" href="${chat}" target="_blank" rel="noopener">${icon('chat')} Messenger</a>
             <a class="pill outline" id="i-zalo" href="${zalo}" target="_blank" rel="noopener">Zalo</a>`}
@@ -290,7 +309,7 @@
               <button data-code="${p.code}" data-act="bag">Lưu vào túi cơ của tôi</button>
             </div>
           </details>`}
-          ${specifications(p,sold)}
+          <div class="spec-content">${specifications(p,sold)}</div>
           ${p.conditionNote ? `<p class="condition-note">${esc(p.conditionNote)}</p>` : ''}
           <div id="inspection"></div>
           ${sold ? '' : '<details id="price-log" hidden><summary>Lịch sử giá trên web</summary><ol>Đang tải…</ol></details>'}
@@ -301,6 +320,12 @@
         <div class="grid">${more.map(other=>card(other)).join('')}</div></section>` : ''}`;
     syncProductLayout();
     gallery(p);
+    const options = $('#item .other-options');
+    if (options) options.ontoggle = () => {
+      if (options.open && document.documentElement.dataset.appearance === 'olive') {
+        options.scrollIntoView({block:'nearest'});
+      }
+    };
     updateAvailability();
     if (p.profile) {
       const container = $('#inspection');

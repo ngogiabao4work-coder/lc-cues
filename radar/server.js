@@ -1123,8 +1123,11 @@ server.on('request', async (req, res) => {
     }
     if (u.pathname === '/favicon.ico') return send(res, 200, await fs.promises.readFile(path.join(__dirname, 'build', 'lc.ico')), 'image/x-icon', { 'Cache-Control': 'max-age=86400' });   // cùng icon với lối tắt trên Desktop
     // file tĩnh
-    let f = path.join(__dirname, 'public', u.pathname === '/' ? 'index.html' : u.pathname);
-    const relPub = path.relative(path.join(__dirname, 'public'), f);
+    const root = /^\/fonts\/spectral(?:\.css|-[1-6]\.woff2)$/.test(u.pathname)
+      ? path.join(__dirname, 'src/web/template/assets')
+      : path.join(__dirname, 'public');
+    const f = path.join(root, u.pathname === '/' ? 'index.html' : u.pathname);
+    const relPub = path.relative(root, f);
     if (relPub.startsWith('..') || path.isAbsolute(relPub) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
     const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(f)] || 'application/octet-stream';
     send(res, 200, await fs.promises.readFile(f), type);

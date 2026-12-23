@@ -14,7 +14,12 @@ window.createHero = function ({$,state,featured,itemLink,icon,esc,imageUrl}) {
     }, (state.site.backgrounds?.seconds || 8) * 1000);
   }
   function syncTop() {
-    $('.top').classList.toggle('clear', !home.hidden && !$('.hero').hidden && scrollY < 30);
+    const bar = $('.top');
+    const atHome = !home.hidden && !$('.hero').hidden;
+    const progress = atHome ? Math.min(1, Math.max(0, scrollY / 140)) : 1;
+    bar.style.setProperty('--progress', progress);
+    bar.classList.toggle('on-sand', progress >= 0.5);
+    bar.classList.toggle('clear', atHome && scrollY < 30);
   }
   function playButton() {
     const btn = $('#lc-play');

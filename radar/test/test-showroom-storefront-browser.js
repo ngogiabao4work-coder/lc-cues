@@ -60,6 +60,11 @@ test('Web khách → giữ chỗ, tra cứu, phản hồi Radar, hủy và 6 lu�
   assert.equal(await p.locator('#hero-art img').count(),0);
   assert.equal(coverRequests.length,0);
   await p.locator('.mobile-menu').click();
+  await p.locator('dialog [data-mode=olive]').click();
+  await p.waitForSelector('html[data-appearance=olive] .spec summary');
+  await p.locator('.spec summary').click();
+  await p.waitForSelector('.spec #i-spec');
+  await p.locator('.mobile-menu').click();
   await p.locator('dialog [data-mode=classic]').click();
   await p.waitForSelector('.item-info .services [data-act=trade]');
   await p.reload();

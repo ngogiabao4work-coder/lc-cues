@@ -1,16 +1,21 @@
 # LC Radar – Hướng dẫn
 
-## v5.52.0 – Chuyển bài sang tài khoản khác, Bài đăng hiện cả ký gửi
+## v5.54.0 – Chuyển bài sang tài khoản khác, Bài đăng hiện cả ký gửi
 
 - **Chuyển tài khoản:** Đăng bài → Bài đăng → **Chuyển tài khoản**, chọn từ acc nào sang acc nào, tick các bài rồi bấm Chuyển. Chuyển riêng một bài thì bấm **Thêm → Chuyển tài khoản** ở bài đó. Chuyển được cả bài tổng và ký gửi.
 - Bài chưa có caption cho acc mới thì app chép tạm caption đang có, em nên sửa lại cho khác giọng.
 - Bài đã lên nhóm vẫn được up, trả lời và đối soát bằng acc cũ. Mức đăng mỗi ngày của acc mới giữ nguyên. Bài đang chạy hoặc chờ chạy thì chưa chuyển được.
 - **Ký gửi** hiện chung trong Bài đăng, có ô lọc Hàng của em / Ký gửi. Bấm **Bán / trả chủ** để mở khung chi tiết ký gửi.
-
-## v5.51.1 – Hết thông báo "acc bị Facebook cảnh báo" do chạy test
-
 - Bộ test của app có tạo cảnh báo giả cho acc mẫu tên "Bá Long". Khi test chạy trên máy em (ChatGPT/Codex sửa code là chạy), Windows hiện thông báo y như thật, dù acc không bị gì.
 - Từ bản này chỉ app đang chạy thật mới hiện thông báo. Cảnh báo thật của Facebook vẫn báo như cũ và có ghi trong Nhật ký.
+
+## v5.53.0 – Radar Ô liu và cát
+
+Radar dùng nền cát, menu ô liu và tiêu đề Spectral như cửa hàng. Bấm biểu tượng trăng hoặc mặt trời bên cạnh logo để đổi nền sáng, tối. Trên màn hình nhỏ, vuốt ngang thanh menu để mở các mục tiếp theo.
+
+## v5.52.0 – Giao diện Ô liu cho LC Cues
+
+Trong **Quản trị web → Giao diện**, chọn **Ô liu** để dùng nền cát, tiêu đề Spectral và thanh menu đổi màu khi cuộn. Khách mở hồ sơ riêng, xem thông số, hỏi Long hoặc chuyển cây tiếp theo. Ảnh và thứ tự chỉnh trong **Trang chủ**.
 
 ## v5.51.0 – Khách hỏi và Tỷ lệ up trên Trang chủ
 

@@ -168,14 +168,15 @@
   }
 
   let appearance = preview ? '' : load('appearance', [])[0];
-  if (!['modern','classic'].includes(appearance)) appearance = '';
+  if (!['modern','classic','olive'].includes(appearance)) appearance = '';
 
   function applyAppearance() {
     const mode = appearance || state.site.layout?.appearance || 'modern';
     const classic = mode === 'classic';
     document.documentElement.dataset.appearance = mode;
     $('#modern-css').media = classic ? 'not all' : 'all';
-    $('.hero .pill').firstChild.textContent = classic ? 'Khám phá kho cơ ' : 'Xem kho cơ ';
+    const labels = {classic:'Khám phá kho cơ ', modern:'Xem kho cơ ', olive:'Xem cơ còn hàng '};
+    $('.hero .pill').firstChild.textContent = labels[mode];
     $('.hero .advisor-link').lastChild.textContent = classic ? 'Tìm cơ phù hợp' : 'Tư vấn';
     window.LC.syncProductLayout();
     syncAppearanceButtons(mode);
@@ -191,6 +192,7 @@
   function appearancePicker() {
     return `<div class="appearance" role="group" aria-label="Giao diện">
       <span>Giao diện</span>
+      <button data-act="appearance" data-mode="olive">Ô liu</button>
       <button data-act="appearance" data-mode="modern">Mới</button>
       <button data-act="appearance" data-mode="classic">Cũ</button>
       <button data-act="appearance" data-mode="" hidden>Theo cửa hàng</button>
@@ -201,6 +203,7 @@
     appearance = button.dataset.mode;
     const saved = preview || save('appearance', appearance ? [appearance] : []);
     applyAppearance();
+    if (!state.current) grid();
     if (panel.open) close();
     if (!saved) toast('Trình duyệt chỉ cho phép đổi giao diện ở trang này.');
   }
@@ -257,7 +260,7 @@
     const second = cover === p.photos[0] ? p.photos[1] : p.photos[0];
     const label = isSold ? 'Đã bán' : state.held.has(p.code) ? 'Đang giữ' : '';
     const meta = [window.LCCatalog.unclearBundle(p) ? 'Cần xác nhận bộ cơ' : p.type,p.condition ? p.condition + '%' : '',p.jointVerified ? p.joint : ''].filter(Boolean);
-    return `<article class="card">
+    return `<article class="card" data-product="${p.code}">
       <a href="${itemLink(p.code)}">
         <div class="ph">
           <img src="${esc(imageUrl(cover.thumb || cover.src))}" width="600" height="800" alt="${esc(p.name)}" loading="lazy" decoding="async"
@@ -265,7 +268,7 @@
           ${label ? `<span class="tag">${label}</span>` : ''}
           <span class="code">#${p.code}</span>
         </div>
-        <div class="card-body"><div class="muted">${esc(meta.join(' · '))}</div>
+        <div class="card-body"><div class="muted"><span class="standard-only">${esc(meta.join(' · '))}</span><span class="olive-only">#${p.code} · ${p.photos.length} ảnh</span></div>
           <h3>${esc(p.name)}</h3>${isSold ? '' : `<strong>${money(price(p))}</strong>`}</div>
       </a>
       ${isSold ? (canRemove ? toggleIcon(p.code,'favorite') : '') : toggleIcon(p.code,'favorite') + toggleIcon(p.code,'compare')}
@@ -304,7 +307,16 @@
     if (!state.ready) return;
     if (reset) state.limit = 16;
     const {query,category,filters,limit} = state;
-    const list = lookup(state.products,{query,category,...filters,sort:$('#sort').value},state.held);
+    const sort = $('#sort');
+    const list = lookup(state.products,{query,category,...filters,sort:sort.value},state.held);
+    const picks = state.site.showcase;
+    const featuredFirst = document.documentElement.dataset.appearance === 'olive' && picks?.show && picks.codes?.length;
+    sort.options[0].textContent = featuredFirst ? 'Nổi bật' : 'Mới nhất';
+    $('#sort-name').textContent = sort.selectedOptions[0].textContent;
+    if (featuredFirst && sort.selectedIndex === 0) {
+      const rank = new Map(picks.codes.map((code,i)=>[code,i]));
+      list.sort((a,b)=>(rank.get(a.code) ?? rank.size) - (rank.get(b.code) ?? rank.size));
+    }
     $('#total').textContent = list.length;
     $('#results').textContent = list.length + ' sản phẩm';
     const markup = list.length ? list.slice(appendFrom,limit).map(p=>card(p)).join('') :
@@ -506,6 +518,12 @@
 
   const commands = {
     appearance:chooseAppearance,close,menu,bag,advisor,contact,filters,search,saved:favorites,browse:atStock,
+    nextProduct(){
+      const visible = [...document.querySelectorAll('#grid .card')].map(card => card.dataset.product);
+      const code = state.current?.code;
+      const codes = visible.length > 1 && visible.includes(code) ? visible : state.products.map(p => p.code);
+      if (codes.length) go(codes[(codes.indexOf(code)+1) % codes.length]);
+    },
     prev(){ state.slide--; hero(); $('#picked [data-act=prev]')?.focus({preventScroll:true}); },
     next(){ state.slide++; hero(); $('#picked [data-act=next]')?.focus({preventScroll:true}); },
     category(button) {
