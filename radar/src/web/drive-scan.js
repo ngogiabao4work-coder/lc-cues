@@ -6,32 +6,35 @@ const { stripNum, folderNum, typeMismatch, rootKey, driveSnapshotMatches } = req
 const { specs, missing } = require('./validate');
 const { preferences } = require('./settings');
 const { webPrice } = require('./price');
+const { mapLimit } = require('../parallel');
 
+// Ổ Google Drive trả lời chậm từng thư mục, nên đọc vài thư mục cùng lúc.
+const READS = 4;
 async function scan(root) {
   const list = dir => fs.readdir(path.join(root, dir), {withFileTypes:true});
   const dirs = async dir => (await list(dir)).filter(d => d.isDirectory() && !d.name.startsWith('.')).map(d => d.name);
-  const top = await dirs(''), result = [];
+  const top = await dirs('');
   const kho = top.find(name => norm(name) === 'kho');
-  for (const group of [kho || '', ...top.filter(name => ['da ban','sgc'].includes(norm(name)))]) {
+  const groups = [kho || '', ...top.filter(name => ['da ban','sgc'].includes(norm(name)))];
+  const categories = (await mapLimit(groups, READS, async group => (await dirs(group))
+    .filter(category => group || !['da ban','sgc','ky gui','ki gui'].includes(norm(category)))
+    .map(category => ({group, category, base:path.posix.join(group, category)})))).flat();
+  const found = (await mapLimit(categories, READS, async ({group, category, base}) => {
     const sold = norm(group) === 'da ban', consigned = norm(group) === 'sgc';
-    for (const category of await dirs(group)) {
-      if (!group && ['da ban','sgc','ky gui','ki gui'].includes(norm(category))) continue;
-      const type = category.replace(/^\d+\s*[.)-]\s*/, '');
-      const base = path.posix.join(group, category);
-      const children = await dirs(base);
-      if (consigned) children.push(''); // SGC cho phép đặt ảnh trực tiếp trong thư mục con.
-      for (const child of children) {
-        const dir = child ? path.posix.join(base, child) : base;
-        const name = child || category;
-        const files = (await list(dir)).filter(e => e.isFile()).map(e => e.name)
-          .sort((a,b) => a.localeCompare(b, 'en', {numeric:true}));
-        const photos = files.filter(n => /\.(jpe?g|png|webp)$/i.test(n));
-        const videos = files.filter(n => /\.(mp4|mov|m4v|webm)$/i.test(n));
-        if (child || photos.length) result.push({dir, name, type:child ? type : '', sold, consigned, photos, videos});
-      }
-    }
-  }
-  return result;
+    const type = category.replace(/^\d+\s*[.)-]\s*/, '');
+    const children = await dirs(base);
+    if (consigned) children.push(''); // SGC cho phép đặt ảnh trực tiếp trong thư mục con.
+    return children.map(child => ({dir:child ? path.posix.join(base, child) : base, name:child || category,
+      type:child ? type : '', sold, consigned, direct:!child}));
+  })).flat();
+  const folders = await mapLimit(found, READS, async ({direct, ...folder}) => {
+    const files = (await list(folder.dir)).filter(e => e.isFile()).map(e => e.name)
+      .sort((a,b) => a.localeCompare(b, 'en', {numeric:true}));
+    const photos = files.filter(n => /\.(jpe?g|png|webp)$/i.test(n));
+    const videos = files.filter(n => /\.(mp4|mov|m4v|webm)$/i.test(n));
+    return !direct || photos.length ? {...folder, photos, videos} : null;
+  });
+  return folders.filter(Boolean);
 }
 
 function matchFolders(items, folders, links) {

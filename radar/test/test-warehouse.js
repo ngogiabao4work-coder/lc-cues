@@ -359,6 +359,45 @@ test('ổ Drive chậm: mở Kho không chờ đọc từng ảnh, đọc nền 
   assert.equal((await glance()).rows.find(r => r.id === 'm1').web.why,'Giá 3.200.000 → 9.000.000');
 });
 
+test('quét thư mục cùng lúc tối đa 4, giữ đúng thứ tự và báo lỗi của thư mục đứng trước', async t => {
+  const root = path.join(temp,'quet'), files = fs.promises, readdir = files.readdir;
+  const names = [];
+  for (const group of ['Kho','SGC','Đã Bán']) for (const category of ['1. Chuôi','2. Ngọn']) {
+    for (let n = 1; n <= 6; n++) names.push([group,category,'0'+n+' Cây'].join('/'));
+  }
+  for (const dir of [...names,'SGC/K09 Ảnh rời','SGC/Trống']) {
+    fs.mkdirSync(path.join(root,dir),{recursive:true});
+    if (dir !== 'SGC/Trống') for (const f of ['10.jpg','2.jpg','a.mp4','ghi.txt']) fs.writeFileSync(path.join(root,dir,f),'x');
+  }
+  const { scan } = require('../src/web/drive-scan');
+  let busy = 0, most = 0, bad = [];
+  t.mock.method(files,'readdir',async (dir,options) => {
+    most = Math.max(most,++busy);
+    // Thư mục đứng trước trả lời chậm hơn thư mục đứng sau.
+    await new Promise(resolve => setTimeout(resolve,/01 Cây$/.test(dir) ? 25 : 2));
+    try {
+      const hit = bad.find(name => String(dir).endsWith(name));
+      if (hit) throw Error(hit);
+      return await readdir(dir,options);
+    } finally { busy--; }
+  });
+  const result = await scan(root), tree = async dir => (await readdir(path.join(root,dir),{withFileTypes:true})).filter(d => d.isDirectory()).map(d => d.name);
+  // Đi lần lượt từng thư mục như bản cũ để đối chiếu thứ tự.
+  const expected = [];
+  for (const group of ['Kho',...(await tree('')).filter(name => name !== 'Kho')]) for (const category of await tree(group)) {
+    for (const child of await tree(group+'/'+category)) expected.push([group,category,child].join('/'));
+    if (group+'/'+category === 'SGC/K09 Ảnh rời') expected.push('SGC/K09 Ảnh rời');
+  }
+  assert.deepEqual(result.map(f => f.dir),expected);
+  assert.equal(result.length,37);
+  assert.equal(most,4);
+  const loose = result.find(f => f.dir === 'SGC/K09 Ảnh rời');
+  assert.deepEqual(loose,{dir:'SGC/K09 Ảnh rời',name:'K09 Ảnh rời',type:'',sold:false,consigned:true,photos:['2.jpg','10.jpg'],videos:['a.mp4']});
+  bad = ['1. Chuôi/01 Cây','1. Chuôi/02 Cây'];
+  await assert.rejects(scan(root),{message:result[0].dir.endsWith('01 Cây') ? '1. Chuôi/01 Cây' : '1. Chuôi/02 Cây'});
+  assert.equal(busy,0);
+});
+
 test('kho lớn: đọc bài bằng vài câu, không tăng theo số món', async t => {
   const {x,sql,open} = await fixture(t,0);
   x.exec('BEGIN');
