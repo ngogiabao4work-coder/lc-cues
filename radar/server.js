@@ -101,6 +101,7 @@ const { calendarDays } = require('./src/calendar-days');
 const { stateReader } = require('./src/post-state');
 const autoReview = require('./src/auto-review');
 const { loadChanged } = require('./src/up-advice');
+const upBlock = require('./src/up-block');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
 const revisions = new ViewRevisions(db.db);
 const meter = require('./src/lag').lagMeter();
@@ -783,6 +784,8 @@ const routes = {
   'POST /api/post/window': async b => { const r = poster.runner(b.acc); if (b.show) { await r.launch(true); r.lastUse = Date.now() + 30 * 60e3; } else await r.placeWindow(poster.store.settings().winMode); return { ok: true }; },
   'POST /api/post/close': async b => { const r = poster.runners[b.acc]; if (r && !r.busy) await r.close(); return { ok: true }; },
   'POST /api/post/unpause': b => { const pu = { ...poster.store.settings().pausedUntil }; delete pu[b.acc]; db.saveSettings({ postPausedUntil: pu }); poster.markReplan(b.acc); return { ok: true }; },
+  'GET /api/post/up-blocks': () => ({ blocks: upBlock.list(poster.store) }),
+  'POST /api/post/up-blocks/resume': b => upBlock.resume(poster.store, b),
   /* v3.4: lịch tuần */
   'GET /api/post/calendar': (_, u) => { const f = Number(u.searchParams.get('from')) || (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); })();
     const calendar = poster.store.withPlanContext(() => poster.calendar(f, Math.min(14, Number(u.searchParams.get('days')) || 7)));

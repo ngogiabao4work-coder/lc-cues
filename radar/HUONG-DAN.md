@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.55.0 – Nhóm duyệt lâu, ngưng up nhóm không có ô bình luận, quét tự mở lại
+
+- **Nhóm duyệt lâu:** Đăng bài → Nâng cao → **Nhóm đăng bài**. Mỗi nhóm cho thấy từng acc đã lên bao nhiêu bài, đang chờ bao nhiêu và thường chờ bao lâu, kèm gợi ý nên chuyển acc, chờ hay bỏ nhóm. Giờ chờ là gần đúng. Bảng dùng số đã có, không mở thêm Facebook.
+- **Ngưng up:** một acc gặp bài không có ô bình luận hai lần liền ở cùng nhóm thì ngưng up ở nhóm đó 5 ngày. Acc khác vẫn up, khách hỏi vẫn được trả lời. Bấm **Up lại** ở cuối thẻ Nhóm duyệt lâu nếu muốn chạy lại sớm.
+- **Tỷ lệ up:** khi nhiều lượt bị bỏ vì hết lượt trong ngày, thẻ này gợi ý giảm số lần up và có nút đổi ngay. App chỉ gợi ý giảm. Bài đã xếp lịch vẫn chạy theo số cũ. Cần 3 ngày có số liệu mới có gợi ý.
+- **Quét nhóm:** Chrome bị sập hoặc trang treo thì app tự mở lại, tối đa 3 lần trong 1 giờ. Quá số đó thì dừng và báo rõ. Em tự đóng cửa sổ Chrome hoặc Facebook đòi đăng nhập thì app dừng, không tự mở lại.
+- **Khách hỏi:** nhận thêm nhiều kiểu hỏi, bớt trả lời nhầm người bán khác và tin rác. Hỏi "hết chưa", "bán chưa", "ai lấy chưa" ở bài một món thì app đáp còn hàng.
+
 ## v5.54.0 – Chuyển bài sang tài khoản khác, Bài đăng hiện cả ký gửi
 
 - **Chuyển tài khoản:** Đăng bài → Bài đăng → **Chuyển tài khoản**, chọn từ acc nào sang acc nào, tick các bài rồi bấm Chuyển. Chuyển riêng một bài thì bấm **Thêm → Chuyển tài khoản** ở bài đó. Chuyển được cả bài tổng và ký gửi.
