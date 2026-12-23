@@ -26,13 +26,17 @@ window.itemPanel = (() => {
     hidden:'Đang ẩn trên web', blocked:'Chưa lên web được', unknown:'Chưa rõ trên web'
   };
   // row: món mới nhất từ Kho · base: món lúc dựng form · draft: phần ảnh và hồ sơ đang sửa
-  let row, base, draft, ids = [], cover = '', jumped = '', dirty = false, priceTouched = false, picking = false, token = 0, dragging = null;
+  let row, base, draft, ids = [], cover = '', jumped = '', dirty = false, priceTouched = false, picking = false, saving = false, token = 0, dragging = null;
 
   const onWeb = () => row.web.state!=='none'; // Ký gửi và cây nhận đổi không lên web.
   const visible = () => !row.prefs.hidden && row.code && row.photos.length;
   const link = () => 'https://lccues.com/p/'+row.code+'/';
   const priceUnsaved = () => priceTouched && !!q('#wi_prices :is([data-pr-save]:not([hidden]),[data-pr-choice])');
   function ask() {
+    if (saving) {
+      say('Đang lưu, chờ một chút rồi bấm lại.');
+      return false;
+    }
     if (dirty && !confirm('Bỏ thay đổi chưa lưu của món này?')) return false;
     return !priceUnsaved() || confirm('Giá vừa nhập chưa lưu. Vẫn rời đi? Số đang gõ còn giữ đến khi tải lại trang.');
   }
@@ -43,6 +47,12 @@ window.itemPanel = (() => {
     el.classList.toggle('down',bad);
     clearTimeout(say.timer);
     if (!bad) say.timer = setTimeout(()=>{ el.textContent=''; },5000);
+  }
+  // Đã đổi món hoặc đóng hồ sơ trong lúc chờ thì nói rõ tên, không để tưởng nhầm món đang xem.
+  function tell(mine,name,text,bad=false) {
+    if (mine!==token && name) text = name+': '+text;
+    if (dlg.open) say(text,bad);
+    else flash(text,5000,bad);
   }
   // Vẽ lại một khối mà không làm mất nút đang được chọn bằng bàn phím.
   function put(node,html) {
@@ -336,12 +346,23 @@ window.itemPanel = (() => {
     }
     const prefs = changedPrefs(inputs), notion = Object.keys(patch).length;
     if (notion && !confirm('Ghi các ô vừa sửa vào Kho Notion?')) return;
-    if (notion || Object.keys(prefs).length) await api('/api/web/item','POST',{id:base.id,updatedAt:base.updatedAt,patch,prefs,
-      profileRevision:base.prefs.profileRevision,renewPhotos:inputs.has('renewPhotos')},true);
-    dirty = false;
-    foot();
-    await refresh();
-    say('Đã lưu');
+    // Khóa form đến khi vẽ lại xong, chữ gõ thêm trong lúc chờ sẽ mất mà không ai hay.
+    const mine = token, name = base.name;
+    saving = form.inert = true;
+    try {
+      if (notion || Object.keys(prefs).length) await api('/api/web/item','POST',{id:base.id,updatedAt:base.updatedAt,patch,prefs,
+        profileRevision:base.prefs.profileRevision,renewPhotos:inputs.has('renewPhotos')},true);
+      saving = dirty = false;
+      foot();
+      await finish(mine,name,'Đã lưu');
+    } finally {
+      if (mine===token) saving = false;
+      form.inert = false;
+    }
+  }
+  async function finish(mine,name,text) {
+    await (mine===token ? refresh() : warehouse.reload());
+    tell(mine,name,text);
   }
 
   /* ---------- mở, đóng, đi lại ---------- */
@@ -488,7 +509,9 @@ window.itemPanel = (() => {
         for (const el of qa('[name=spin]')) el.checked = false;
         drawMarks();
         return touch();
-      case 'drop': dirty = false; return refresh();
+      case 'drop':
+        if (saving) return ask();
+        dirty = false; return refresh();
       case 'copy':
         await navigator.clipboard.writeText(link());
         return say(row.web.live!=null?'Đã chép link':'Đã chép link. Khách mở được sau lần đăng web tiếp theo.');
@@ -533,11 +556,9 @@ window.itemPanel = (() => {
     }
   }
   const run = (button,task) => ButtonUI.run(button,async()=>{
+    const mine = token, name = row?.name;
     try { await task(); }
-    catch (e) {
-      if (dlg.open) say(e.message || 'Chưa làm được. Thử lại sau.',true);
-      else flash(e.message,5000,true);
-    }
+    catch (e) { tell(mine,name,e.message || 'Chưa làm được. Thử lại sau.',true); }
   });
   dlg.addEventListener('click',e=>{
     if (e.target.closest('[data-pr-auto]')) priceTouched = true;
@@ -554,6 +575,7 @@ window.itemPanel = (() => {
   dlg.addEventListener('submit',e=>{
     if (e.target.id!=='wi_form') return;
     e.preventDefault();
+    if (saving) return;
     run(e.submitter,()=>save(e.target));
   });
   dlg.addEventListener('input',e=>{

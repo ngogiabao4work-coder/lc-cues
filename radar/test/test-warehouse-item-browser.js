@@ -340,3 +340,59 @@ test('Món giữ cọc, bài vướng món đã hết và món còn trên web d�
   await page.unroute('**/api/warehouse',change);
   assert.deepEqual(failures,[]);
 });
+
+// Giữ một lệnh ghi lại giữa đường để kịp bấm chỗ khác, trả về hàm cho đi tiếp.
+async function hold(path) {
+  let release;
+  const gate = new Promise(done=>{ release = done; });
+  const stop = async route => { if (route.request().method()!=='GET') await gate; await route.continue(); };
+  await page.route('**'+path,stop);
+  return async () => {
+    const done = page.waitForResponse(r=>r.url().endsWith(path) && r.request().method()!=='GET');
+    release();
+    await done;
+    await page.unroute('**'+path,stop);
+  };
+}
+async function fresh(n,section) {
+  await page.evaluate(()=>{ if (document.querySelector('#wi').open) itemPanel.close(); return warehouse.reload(); });
+  await open(n,section);
+}
+const note = async () => (await status()).find(r=>r.id===id(1)).prefs.profile?.accessories;
+
+test('Đang lưu thì không đổi món, không đóng và không gõ chen được', async () => {
+  await fresh(1,'kiemtra');
+  asked.length = 0;
+  await wi('[name=accessories]').fill('Bao da');
+  const release = await hold('/api/web/item');
+  await wi('.wi-foot [type=submit]').click();
+  assert.equal(await wi('#wi_form').evaluate(el=>el.inert),true);
+  await open(2);
+  await wi('.wi-head [data-wi=close]').click();
+  await page.keyboard.press('Escape');
+  await wi('[data-wi=drop]').click();
+  assert.equal(await wi('#wi_name').innerText(),'Chuôi Mộc');
+  assert.match(await wi('.wi-say').innerText(),/Đang lưu/);
+  assert.deepEqual(asked,[]);
+  await release();
+  await said('Đã lưu');
+  await page.waitForFunction(()=>!document.querySelector('#wi_form').inert);
+  assert.equal(await note(),'Bao da');
+  assert.equal(await wi('[name=accessories]').inputValue(),'Bao da');
+  await open(2);
+  assert.equal(await wi('#wi_name').innerText(),'Ngọn Carbon');
+});
+
+test('Lưu lỗi thì giữ nguyên chữ và sửa tiếp được', async () => {
+  await fresh(1,'kiemtra');
+  await wi('[name=accessories]').fill('Giữ lại');
+  const fail = route => route.fulfill({status:500,json:{error:'Máy chủ đang bận'}});
+  await page.route('**/api/web/item',fail);
+  await wi('.wi-foot [type=submit]').click();
+  await said('Máy chủ đang bận');
+  await page.unroute('**/api/web/item',fail);
+  await wi('[name=accessories]').fill('Giữ lại thêm');
+  await wi('.wi-foot [type=submit]').click();
+  await said('Đã lưu');
+  assert.equal(await note(),'Giữ lại thêm');
+});
