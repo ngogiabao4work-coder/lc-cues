@@ -1,0 +1,342 @@
+'use strict';
+// Hồ sơ món trên trình duyệt: giá, web, ảnh, bài đăng, hỏi trước khi bỏ nội dung đang sửa.
+if (!require('./has-browser')()) return;
+const assert = require('node:assert/strict'), {test,before,after} = require('node:test');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), net = require('node:net');
+const sharp = require('sharp');
+const {chromium} = require('playwright-core');
+const temp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'lcr-item-')), root = path.join(temp,'drive');
+Object.assign(process.env,{LCR_DATA_DIR:temp,LCR_DB:path.join(temp,'demo.db'),LCR_TEST:'1',LCR_NO_OPEN:'1'});
+const {DB} = require('../src/db'), {DriveLink} = require('../src/drive'), {PostStore} = require('../src/poster');
+const id = n => String(n).repeat(32), source = 'f'.repeat(32);
+const notionPage = {parent:{data_source_id:source},last_edited_time:'2026-01-01T00:00:00Z',
+  properties:{'Giá bán đề xuất':{type:'number',number:3400000},'Giá up':{type:'number',number:null},'Giá web':{type:'number',number:null},Ren:{type:'rich_text',rich_text:[]}}};
+let browser, page, url, single, bundle, kg, answer = true;
+const asked = [], failures = [];
+
+before(async () => {
+  const db = new DB(process.env.LCR_DB), sql = db.db;
+  db.saveSettings({driveRoot:root,driveAutoCreate:false,notionToken:'',autoStart:false,notionSyncedSource:source});
+  const items = [['Chuôi Mộc','Chuôi',3400000,5],['Ngọn Carbon','Ngọn',1200000,2],['Bao hai ngăn','Bao',null,0]];
+  for (const [i,[name,type,price,photos]] of items.entries()) {
+    const dir = path.join(root,'Kho',type,'00'+(i+1)+' '+name);
+    if (photos) fs.mkdirSync(dir,{recursive:true});
+    for (let k=1; k<=photos; k++) {
+      const art = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="hsl(${40+k*30+i*70},25%,${22+k*4}%)"/><rect x="${330+k*20}" y="60" width="70" height="1080" rx="30" fill="hsl(${25+k*8},55%,52%)"/><text x="60" y="1130" font-size="90" fill="#fff">${k}</text></svg>`);
+      await sharp(art).jpeg().toFile(path.join(dir,'IMG_'+k+'.jpg'));
+    }
+    const spec = {type,brand:'LC',condition:96,joint:i===1?'':'Radial',spa:false,tip:i===1?'':'Da',size:'2 × 4',updatedAt:Date.parse(notionPage.last_edited_time)};
+    sql.prepare('INSERT INTO items(id,name,price,status,stt,webSpec) VALUES (?,?,?,?,?,?)').run(id(i+1),name,price,'Còn hàng',i+1,JSON.stringify(spec));
+  }
+  fs.mkdirSync(path.join(root,'Kho/Bao/Bao để riêng'),{recursive:true});
+  fs.copyFileSync(path.join(root,'Kho/Chuôi/001 Chuôi Mộc/IMG_1.jpg'),path.join(root,'Kho/Bao/Bao để riêng/IMG_9.jpg'));
+  sql.prepare("INSERT INTO items(id,name,price,status) VALUES ('trade:7','Cây nhận đổi',2100000,'Còn hàng')").run();
+  new DriveLink(db).sync();
+  const store = new PostStore(db), saved = j => j.id || j;
+  single = saved(store.saveJob({title:'Chuôi Mộc bán lẻ',itemId:id(1),captions:{ba:'Chuôi đẹp {giá}'},active:true}));
+  bundle = saved(store.saveJob({title:'Ba món đầu tuần',captions:{ba:'Ba món'},active:true}));
+  sql.prepare("UPDATE pjob SET kind='tong',members=? WHERE id=?").run(JSON.stringify([1,2].map(n=>({itemId:id(n),n,photos:[]}))),bundle);
+  kg = saved(store.saveJob({kind:'kygui',title:'Ký gửi mẫu',price:2000000,active:false}));
+  sql.close();
+
+  // Chỉ giả lập Notion. HTTP, SQLite và thư mục ảnh là thật.
+  require('../src/inventory-sync').InventorySync.prototype.writableScope = () => source;
+  // Sau khi ghi thông số, máy chủ đồng bộ lại Kho. Ở đây chép thẳng từ trang Notion giả.
+  require('../src/inventory-sync').InventorySync.prototype.refreshNotion = async function() {
+    const sql = this.db.db, old = JSON.parse(sql.prepare('SELECT webSpec FROM items WHERE id=?').get(id(1)).webSpec);
+    old.joint = notionPage.properties.Ren.rich_text[0]?.text.content || old.joint;
+    old.updatedAt = Date.parse(notionPage.last_edited_time);
+    sql.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify(old),id(1));
+    return {ok:true};
+  };
+  let tick = 0;
+  require('../src/match').notionRequestPaced = async (_,__,method,body) => {
+    if (method==='PATCH') {
+      for (const [key,value] of Object.entries(body.properties)) notionPage.properties[key] = {type:Object.keys(value)[0],...value};
+      notionPage.last_edited_time = new Date(Date.UTC(2026,0,2,0,++tick)).toISOString();
+    }
+    return structuredClone(notionPage);
+  };
+  const probe = net.createServer();
+  await new Promise(done => probe.listen(0,'127.0.0.1',done));
+  process.env.PORT = String(probe.address().port);
+  await new Promise(done => probe.close(done));
+  const {server} = require('../server');
+  await new Promise(done => server.once('listening',done));
+  url = 'http://127.0.0.1:'+server.address().port;
+  browser = await chromium.launch({headless:true,executablePath:process.env.LCR_CHROME||undefined});
+  page = await browser.newPage({viewport:{width:1280,height:860}});
+  page.setDefaultTimeout(7000);
+  page.on('pageerror',e=>failures.push(e.message));
+  page.on('dialog',d=>{ asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
+  await page.route('**/*',r=>r.request().url().startsWith(url)?r.continue():r.abort());
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>{window.copied=v;}}}));
+  await page.goto(url+'/#warehouse');
+  await page.locator('#warehouse [data-item]').first().waitFor();
+});
+after(async () => { await browser?.close(); setTimeout(()=>process.exit(),50); });
+
+const wi = s => page.locator('#wi '+(s||'')).first();
+const open = (n,section='') => page.evaluate(([a,b])=>itemPanel.open(a,b),[typeof n==='number'?id(n):n,section]);
+const isOpen = () => page.evaluate(()=>document.querySelector('#wi').open);
+const status = async () => (await (await page.request.get(url+'/api/web/status')).json()).rows;
+const post = (p,body) => page.request.post(url+p,{data:body});
+const said = text => page.waitForFunction(t=>document.querySelector('#wi .wi-say')?.textContent.includes(t),text).catch(async()=>{ throw Error('Không thấy "'+text+'", đang ghi: '+await wi('.wi-say').innerText()); });
+const shot = async name => {
+  if (!process.env.LCR_ITEM_SHOT) return;
+  await page.waitForTimeout(150);
+  await page.screenshot({path:path.join(process.env.LCR_ITEM_SHOT,'C-'+name+'.png')});
+};
+
+test('Mở hồ sơ thấy đủ giá, web, bài đăng và chuyển món', async () => {
+  await page.locator(`#warehouse [data-item="${id(1)}"] h3 button`).click();
+  await wi('[data-pr-key=dang]').waitFor();
+  assert.equal(await wi('#wi_name').innerText(),'Chuôi Mộc');
+  const ids = await page.locator('#wh_grid [data-item]').evaluateAll(list=>list.map(el=>el.dataset.item));
+  const at = ids.indexOf(id(1));
+  assert.equal(await wi('.wi-step span').innerText(),`${at+1} / ${ids.length}`);
+  assert.equal(await wi('[data-wi=step][data-id="-1"]').isDisabled(),at===0);
+  assert.equal(await page.locator('#wi .wi-job').count(),2);
+  assert.match(await wi('#wi_bai').innerText(),/Bài tổng/);
+  assert.match(await wi('#wi_bai').innerText(),/không sửa bài đã lên Facebook/);
+  assert.equal(await page.locator('#wi_form details[open]').count(),0,'Mọi phần sửa gập sẵn');
+  await wi('.wi-photo img').evaluate(img=>img.decode());
+  await wi('.wi-strip button:nth-child(3)').click();
+  assert.match(await wi('.wi-photo img').getAttribute('src'),/IMG_3/);
+  await shot('ho-so-1280');
+  await wi('[data-wi=step][data-id="1"]').click();
+  await page.waitForFunction(next=>document.querySelector('#wi_name').textContent===warehouse.find(next).name,ids[at+1]);
+  assert.equal(await wi('.wi-step span').innerText(),`${at+2} / ${ids.length}`);
+});
+
+test('Bấm ô còn thiếu thì tới đúng ô cần điền', async () => {
+  await open(2);
+  await wi('.wi-lack [data-id=Ren]').click();
+  assert.ok(await wi('#wi_thongso').evaluate(el=>el.open));
+  assert.equal(await page.evaluate(()=>document.activeElement.name),'joint');
+  await open(3);
+  await wi('.wi-lack [data-id="Giá"]').waitFor();
+  await wi('[data-pr-key=dang]').waitFor();
+  await wi('.wi-lack [data-id="Giá"]').click();
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.prKey),'dang');
+});
+
+test('Lưu giá rồi lưu thông số ngay không bị báo xung đột, form đang gõ được giữ', async () => {
+  await open(1,'thongso');
+  await wi('[name=joint]').fill('Uniloc');
+  assert.equal(await page.locator('#wi .wi-foot [data-wi=sell]').count(),0);
+  await wi('[data-pr-key=dang]').fill('3m2');
+  await wi('[data-pr-save]').click();
+  await wi('#wi_prices').getByText('Đã lưu lên Notion').waitFor();
+  assert.equal(await wi('[name=joint]').inputValue(),'Uniloc');
+  await page.waitForFunction(()=>warehouse.find('1'.repeat(32)).price===3200000);
+  assert.equal(await wi('[name=joint]').inputValue(),'Uniloc');
+  await wi('.wi-foot [type=submit]').click();
+  await said('Đã lưu');
+  assert.ok(asked.at(-1).includes('Kho Notion'));
+  assert.match(JSON.stringify(notionPage.properties),/Uniloc/);
+});
+
+test('Esc hỏi trước khi bỏ nội dung, kể cả bấm hai lần', async () => {
+  asked.length = 0; answer = false;
+  await wi('[name=joint]').fill('Khác');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.equal(asked.length,2);
+  assert.ok(await isOpen());
+  await wi('.wi-head [data-wi=close]').click();
+  assert.ok(await isOpen());
+  await open(2);
+  assert.equal(await wi('#wi_name').innerText(),'Chuôi Mộc');
+  await wi('[data-wi=drop]').click();
+  await wi('[data-wi=sell]').waitFor();
+  assert.equal(await page.locator('#wi_form [name=joint]').evaluate(el=>el.value===el.defaultValue),true);
+  asked.length = 0;
+  await wi('[data-pr-key=up]').fill('2m9');
+  await page.keyboard.press('Escape');
+  assert.match(asked[0],/Giá vừa nhập chưa lưu/);
+  await wi('[data-pr-key=up]').fill('');
+  await page.keyboard.press('Escape');
+  assert.equal(await isOpen(),false);
+  assert.equal(asked.length,1);
+  answer = true;
+});
+
+test('Sắp ảnh, bìa, ẩn ảnh, đánh dấu vết và chỉ gửi phần đã đổi', async () => {
+  await open(1,'anh');
+  const pics = page.locator('#wi .wpic');
+  assert.equal(await pics.count(),5);
+  await pics.nth(0).locator('[data-wi=right]').click();
+  await pics.nth(4).dragTo(pics.nth(0));
+  assert.match(await pics.nth(0).locator('img').getAttribute('src'),/IMG_5/);
+  await pics.nth(1).locator('[name=gridCover]').check();
+  await pics.nth(2).locator('[name=skip]').check();
+  await pics.nth(0).locator('[data-wi=mark]').click();
+  await wi('[name=markText]').fill('Vết xước nhỏ');
+  const target = wi('.wtarget');
+  await target.locator('img').evaluate(img=>img.decode());
+  await target.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowUp');
+  await shot('anh-1280');
+  // Món bị ẩn ở nơi khác trong lúc form đang mở: lưu form không được làm món hiện lại.
+  assert.ok((await post('/api/web/item',{id:id(1),prefs:{hidden:true}})).ok());
+  const sent = page.waitForRequest(r=>r.url().endsWith('/api/web/item'));
+  await wi('.wi-foot [type=submit]').click();
+  const {prefs,patch} = (await sent).postDataJSON();
+  await said('Đã lưu');
+  assert.deepEqual(patch,{});
+  assert.deepEqual(Object.keys(prefs).sort(),['excluded','gridCover','order','profile']);
+  const row = (await status()).find(r=>r.id===id(1));
+  assert.equal(row.prefs.hidden,true);
+  assert.deepEqual([row.names[0],row.prefs.gridCover,row.photos.length],['IMG_5.jpg','IMG_2.jpg',4]);
+  assert.deepEqual([row.prefs.profile.marks[0].x,row.prefs.profile.marks[0].y],[51,45]);
+  // Ô sai trong phần đang gập phải tự mở ra.
+  await wi('#wi_kiemtra summary').click();
+  await wi('[name=weightG]').fill('99999');
+  await wi('#wi_kiemtra summary').click();
+  await wi('.wi-foot [type=submit]').click();
+  assert.ok(await wi('#wi_kiemtra').evaluate(el=>el.open));
+  await wi('[data-wi=drop]').click();
+});
+
+test('Ẩn, hiện, chép link và xem trước từ thanh dưới', async () => {
+  assert.equal(await wi('[data-wi=toggle]').innerText(),'Hiện trên web');
+  assert.ok(await wi('[data-wi=copy]').isDisabled());
+  await wi('[data-wi=toggle]').click();
+  await said('Đã hiện lại');
+  assert.equal(await wi('[data-wi=toggle]').innerText(),'Ẩn trên web');
+  await wi('[data-wi=copy]').click();
+  assert.equal(await page.evaluate(()=>window.copied),'https://lccues.com/p/001/');
+  await wi('[data-wi=preview]').click();
+  assert.equal(await wi('a[href="/web-preview/p/001/"]').getAttribute('target'),'_blank');
+  assert.ok((await page.request.get(url+'/web-preview/p/001/')).ok());
+});
+
+test('Bật tắt bài: bài đơn chạy ngay, bài tổng hỏi lại', async () => {
+  asked.length = 0;
+  await wi(`[data-wi=job][data-id="${single}"]`).click();
+  await said('Đã tắt bài');
+  assert.equal(asked.length,0);
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.wi),'job','Tiêu điểm ở lại nút vừa bấm');
+  answer = false;
+  await wi(`[data-wi=job][data-id="${bundle}"]`).click();
+  assert.match(asked[0],/cả bài tổng/);
+  assert.equal(await wi(`[data-wi=job][data-id="${bundle}"]`).innerText(),'Tắt');
+  answer = true;
+});
+
+test('Chọn thư mục ảnh ngay trong hồ sơ, Esc chỉ đóng hộp chọn', async () => {
+  await open(3);
+  await wi('.wi-nophoto [data-wi=folder]').click();
+  await page.locator('#pw_dlg #pw_q').fill('riêng');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#pw_dlg').isHidden());
+  assert.ok(await isOpen());
+  await wi('.wi-nophoto [data-wi=folder]').click();
+  await page.locator('#pw_dlg .pw-dir',{hasText:'Bao để riêng'}).click();
+  await page.waitForFunction(()=>document.querySelector('#wi .wi-photo img')?.src.includes('IMG_9'));
+  assert.equal(await page.evaluate(()=>document.querySelector('#pw_dlg').parentElement.tagName),'BODY');
+});
+
+test('Ký gửi và cây nhận đổi không có phần web', async () => {
+  await open('kg:'+kg);
+  await wi('[data-pr-key=dang]').waitFor();
+  assert.equal(await page.locator('#wi_web,#wi_form,#wi [data-pr-key=web],#wi [data-wi=toggle]').count(),0);
+  await shot('ky-gui-1280');
+  await wi('[data-wi=kg]').click();
+  await page.waitForFunction(()=>location.hash==='#post/wait/kg');
+  await page.evaluate(()=>show('warehouse'));
+  await open('trade:7');
+  await wi('[data-pr-key=dang]').waitFor();
+  assert.equal(await page.locator('#wi_web,#wi_form,#wi [data-wi=toggle]').count(),0);
+  assert.equal(await wi('[data-wi=sell]').innerText(),'Ghi bán');
+});
+
+test('Điện thoại: kín màn hình, không tràn, nhảy nhanh, cả nền tối', async () => {
+  await page.setViewportSize({width:390,height:844});
+  for (const theme of ['light','dark']) {
+    await page.evaluate(t=>appTheme.set(t),theme);
+    await page.evaluate(()=>itemPanel.close());
+    await open(1);
+    await wi('[data-pr-key=dang]').waitFor();
+    await wi('.wi-photo img').evaluate(img=>img.decode());
+    const size = await page.locator('#wi').boundingBox();
+    assert.deepEqual([size.x,size.y,size.width,size.height],[0,0,390,844]);
+    await shot('ho-so-390-'+theme);
+    await wi('.wi-nav [data-id=bai]').click();
+    await shot('bai-390-'+theme);
+    await wi('.wi-nav [data-id=thongso]').click();
+    await shot('thong-so-390-'+theme);
+    await wi('.wi-nav [data-id=anh]').click();
+    assert.equal(await wi('.wi-nav [aria-current]').innerText(),'Ảnh');
+    await shot('anh-390-'+theme);
+    assert.ok(await wi('.wi-body').evaluate(el=>el.scrollWidth<=el.clientWidth),'Tràn ngang');
+  }
+  await page.setViewportSize({width:1280,height:860});
+  await wi('.wi-body').evaluate(el=>{ el.scrollTop=0; });
+  await shot('ho-so-1280-toi');
+  await page.evaluate(()=>appTheme.set('light'));
+});
+
+test('Mở bài và ghi bán đi đúng luồng sẵn có', async () => {
+  await wi('[data-wi=sell]').click();
+  const sale = page.locator('#sale_record');
+  await sale.locator('#sr_form').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await sale.evaluate(el=>el.open),false);
+  assert.ok(await isOpen(),'Đóng Ghi bán vẫn ở lại hồ sơ');
+  await wi(`[data-wi=edit][data-id="${single}"]`).click();
+  await page.waitForFunction(()=>location.hash==='#post/jobs');
+  assert.equal(await isOpen(),false);
+  assert.equal(await page.inputValue('#pe_title'),'Chuôi Mộc bán lẻ');
+  // Tổng quan web dẫn về Kho, mục Cần kiểm tra.
+  await page.evaluate(()=>show('web'));
+  await page.locator('#web [data-web=stock]').click();
+  await page.waitForFunction(()=>location.hash==='#warehouse');
+  assert.equal(await page.locator('[data-wh=issues]').getAttribute('aria-pressed'),'true');
+  // Mở được từ trang khác khi Kho chưa tải.
+  await page.goto(url+'/#home');
+  await page.reload();
+  await open(2);
+  assert.equal(await wi('#wi_name').innerText(),'Ngọn Carbon');
+  assert.deepEqual(failures,[]);
+});
+
+test('Ghi bán xong thì hồ sơ đóng và Kho tải lại', async () => {
+  await page.evaluate(()=>{
+    window.saleOpen = saleRecord.open;
+    saleRecord.open = (itemId,options) => { window.sold = {itemId,options}; };
+  });
+  await wi('[data-wi=sell]').click();
+  await page.waitForFunction(()=>window.sold);
+  const loaded = page.waitForResponse(r=>r.url().endsWith('/api/warehouse'));
+  await page.evaluate(()=>{ saleRecord.open = saleOpen; sold.options.saved(); });
+  await loaded;
+  assert.equal(await page.evaluate(()=>sold.itemId),id(2));
+  assert.equal(await isOpen(),false);
+});
+
+test('Món giữ cọc, bài vướng món đã hết và món còn trên web dù đã ẩn', async () => {
+  const change = async route => {
+    const data = await (await route.fetch()).json();
+    const row = data.rows.find(r=>r.id===id(1));
+    Object.assign(row,{held:true,price:null});
+    row.missing.push('Giá');
+    row.web = {state:'hidden',live:0,next:null,why:'Đã ẩn, web còn hiện'};
+    row.posts.jobs.forEach(j=>{ j.active = j.blocked = true; });
+    await route.fulfill({json:data});
+  };
+  await page.route('**/api/warehouse',change);
+  await page.evaluate(()=>warehouse.reload());
+  await open(1,'bai');
+  assert.match(await wi('#wi_gia').innerText(),/Đang giữ cọc/);
+  assert.equal(await page.locator('#wi [data-pr-key], #wi .wi-lack [data-id="Giá"]').count(),0);
+  assert.match(await wi('#wi_web').innerText(),/web còn hiện/);
+  assert.match(await wi('#wi_web').innerText(),/Liên hệ/);
+  assert.match(await wi('#wi_bai').innerText(),/tạm dừng/);
+  assert.equal(await wi('.wi-nav [aria-current]').innerText(),'Bài đăng');
+  await shot('giu-coc-1280');
+  await page.unroute('**/api/warehouse',change);
+  assert.deepEqual(failures,[]);
+});

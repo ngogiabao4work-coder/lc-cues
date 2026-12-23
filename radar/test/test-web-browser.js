@@ -61,7 +61,7 @@ server.once('listening',async()=>{
    assert.deepEqual(published.products.map(p=>p.code),['002','003','001','004'])
    assert.equal(published.sold[0].code,'005')
    console.log('SQLite + HTTP + web-preview OK')
-   await check(url)
+   await check(url,api)
    process.exit(0)
  }catch(e){console.error(e);process.exit(1)}
 })
@@ -69,7 +69,7 @@ server.once('listening',async()=>{
 
 const {chromium}=require('playwright-core');
 const assert=require('node:assert/strict');
-async function check(url) {
+async function check(url,api) {
   const browser = await chromium.launch({headless:true,executablePath:process.env.LCR_CHROME||undefined});
   const errors=[];
   try {
@@ -104,25 +104,14 @@ async function check(url) {
     const input=k=>web.locator('[name="'+k+'"]').first();
     const snap=async name=>{if(process.env.LCR_WEB_SHOT)await page.screenshot({path:process.env.LCR_WEB_SHOT+'/'+name+'.png'});};
     await web.locator('.wsummary').waitFor();
-    assert.equal(await web.locator('[data-web=tab]').count(),9);
-    assert.equal(await web.locator('.wtabs button:visible').count(),4);
+    assert.equal(await web.locator('[data-web=tab]').count(),8);
+    assert.equal(await web.locator('.wtabs button:visible').count(),5);
     assert.equal(scans,0);
     assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(248, 242, 228)');
     await snap('web-dashboard');
-    await tab(0);
-    await web.locator('tbody tr').first().waitFor();
-    assert.equal(await web.locator('tbody tr').count(),4);
-    await web.locator('.wthumb').first().evaluate(img=>img.decode());
-    await snap('web-stock');
-    await web.locator('[name=compare]').first().check();
-    await web.locator('[name=compare]').nth(1).check();
-    await btn('compare').click();
-    await btn('viewCompare').waitFor();
-    assert.ok(await btn('copyCompare').isDisabled());
-    await btn('viewCompare').click();
-    const comparison=web.locator('a[href^="/web-preview/so-sanh/"]');
-    await comparison.waitFor();
-    const compareUrl=url+await comparison.getAttribute('href');
+    const {token}=await api('/api/web/compare',{ids:['1'.repeat(32),'2'.repeat(32)]});
+    await api('/api/web/build',{});
+    const compareUrl=url+'/web-preview/so-sanh/'+token+'/';
     const local=await browser.newPage({viewport:{width:390,height:844}});
     await local.route('**/*',r=>r.request().url().startsWith(url+'/')?r.continue():r.abort());
     await local.goto(compareUrl);
@@ -130,38 +119,14 @@ async function check(url) {
     await local.locator('article img').first().evaluate(img=>img.decode());
     assert.ok(await local.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await local.close();
-    await input('missing').check();
-    assert.equal(await web.locator('tbody tr').count(),1);
-    await input('missing').uncheck();
-    await input('search').fill('001');
-    await btn('copy').click();
-    assert.equal(await page.evaluate(()=>window.copied),'https://lccues.com/p/001/');
-    await btn('edit').click();
-    const prices=web.locator('#wprices');
-    await prices.locator('[data-pr-key=web]').fill('3m65');
-    await prices.locator('[data-pr-save]').click();
-    await prices.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
+    await api('/api/prices',{id:'1'.repeat(32),prices:{dang:3400000,up:null,web:3650000},expected:{dang:3400000,up:null,web:null}});
     assert.equal(notionPage.properties['Giá web'].number,3650000);
-    await input('gridCover').check();
-    await btn('right').click();
-    assert.ok(await web.locator('[name=gridCover]').nth(1).isChecked());
-    await snap('web-edit');
-    await web.locator('button[type=submit]').click();
-    await web.getByText('3.650.000 đ',{exact:true}).waitFor();
     const view=async()=>await (await page.request.get(url+'/api/web/status')).json();
-    const edited=(await view()).rows.find(r=>r.code==='001');
-    assert.equal(edited.photos[0],'og-cover.jpg');
-    assert.equal(edited.prefs.gridCover,edited.photos[1]);
-    await btn('toggle').click(); await web.getByText('Đã ẩn',{exact:true}).waitFor();
-    await btn('toggle').click(); await web.getByText('Đang bật',{exact:true}).waitFor();
     const prevScans=scans;
     await tab(1);
     await input('driveRoot').waitFor();
-    assert.equal(scans,prevScans);
+    assert.equal(scans,prevScans+1,'Mở Thư mục ảnh chỉ quét Drive một lần');
     await snap('web-media');
-    await btn('media').click();
-    await input('videos').waitFor();
-    await btn('cancel').click();
     await tab(2);
     await web.locator('[name=appearance][value=olive]').check();
     await btn('saveOnly').click();
@@ -306,9 +271,9 @@ async function check(url) {
     await btn('deploy').click(); // Hủy hộp thoại. Không cho phép gọi CLI trong bài này.
     assert.equal((await view()).published,null);
     await page.setViewportSize({width:390,height:844});
-    await tab(0);
-    await web.locator('tbody').waitFor();
-    assert.ok(await web.locator('table').evaluate(el=>el.getBoundingClientRect().width<=innerWidth));
+    await tab(1);
+    await input('driveRoot').waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await snap('web-phone');
     await checkPrices(page,url,snap);
     await page.goto(url+'/web-preview/');
@@ -343,7 +308,7 @@ async function check(url) {
     assert.deepEqual(await page.evaluate(()=>Array.from(window.dataLayer.at(-1))),
       ['event','contact_click',{method:'zalo',item_id:'002'}]);
     assert.deepEqual(errors,[]);
-    console.log('OK · 9 mục Web, nền kem, GA4 không tải lúc xem trước, giá đè, ảnh bìa, xem trước, link thiếu, PNG và clipboard');
+    console.log('OK · 8 mục Web, nền kem, GA4 không tải lúc xem trước, giá đè, link so sánh, xem trước, link thiếu, PNG và clipboard');
   } finally {await browser.close();}
 }
 
