@@ -70,6 +70,7 @@ async function open(t, state = {}, options = {}) {
   await page.route('**/api/web/photo?*', r => {
     const url = new URL(r.request().url());
     mock.photos.push(url.search);
+    if (mock.lost) return r.fulfill({ status: 404, body: '' });
     return r.fulfill({ contentType: 'image/jpeg', headers: { 'Cache-Control': 'no-store' }, body: pictures[Number(url.searchParams.get('dir').at(-1).charCodeAt()) % pictures.length] });
   });
   await page.route('**/api/stock/import', r => r.fulfill({ json: { rows: [{ canCreate: true }, { canCreate: true }, { canCreate: false }], sold: { rows: [] } } }));
@@ -200,6 +201,15 @@ test('tải lại không chớp ảnh, không mất món đang chọn, chữ đa
   mock.status = 200;
   await page.getByRole('button', { name: 'Thử lại' }).click();
   await page.locator('#wh_msg [role=alert]').waitFor({ state: 'detached' });
+  // Ảnh hỏng thì có chữ, lần tải sau tự thử lại.
+  mock.lost = true;
+  mock.data.rows[1].photos = ['9.jpg'];
+  await page.fill('#wh_query', '');
+  await page.evaluate(() => warehouse.reload());
+  await card(page, 'm012').getByText('Chưa tải được ảnh').waitFor();
+  mock.lost = false;
+  await page.evaluate(() => warehouse.reload());
+  await card(page, 'm012').locator('img').waitFor();
   // Món vừa bán thì rời phần chọn.
   mock.data.rows.shift();
   await page.evaluate(() => warehouse.reload());
@@ -286,7 +296,7 @@ test('thanh web khi tự đăng, web bận, chưa rõ web có gì và chỉ còn
   assert.match(await set({}, { comparisons: [link] }), /^1 link so sánh, chưa lên web/);
   assert.match(await set({}, { comparisons: [], rows: quiet.map(r => ({ ...r, web: { ...r.web, state: r.kg ? 'none' : 'unknown' } })) }), /^Chưa biết web đang có gì Đăng một lần để Kho theo dõi\. Đăng web$/);
   assert.match(await set({ error: 'Không đọc được thư mục ảnh.' }, { rows: quiet }), /^Web cần xem lại Không đọc được thư mục ảnh\./);
-  assert.match(await set({ error: '', connected: false }), /^Kho chưa đồng bộ Notion.+Đồng bộ$/);
+  assert.match(await set({ error: '', connected: false }), /^Kho chưa đồng bộ Notion Bấm Đồng bộ/);
 });
 
 test('chọn nhiều: ẩn hiện một lượt, giữ món lỗi để thử lại, web bận thì giữ nguyên', async t => {

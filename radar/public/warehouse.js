@@ -123,7 +123,7 @@ const warehouse = (() => {
     const lack = mode==='issues' ? lacks(r) : [];
     const tag = r.kg ? 'Ký gửi' : r.held ? 'Đang giữ cọc' : r.trade ? 'Nhận đổi' : '';
     const webPriceText = offWeb(r) || r.prefs.hidden || !r.displayPrice || r.web.state==='changed' && /^Giá /.test(r.web.why) ? '' : (r.priceWeb?'Web riêng ':'Web ')+r.displayPrice.toLocaleString('vi-VN');
-    return `<small>${[r.code?'#'+esc(r.code):'',esc(type(r)),tag?'<b>'+tag+'</b>':''].filter(Boolean).join(' · ')}</small>
+    return `<small>${[r.code?'#'+esc(r.code):'',type(r)===tag?'':esc(type(r)),tag?'<b>'+tag+'</b>':''].filter(Boolean).join(' · ')}</small>
       <h3><button data-wh="detail" data-section="">${esc(r.name)}</button></h3>
       <div class="wh-cost"><button class="wh-price${r.price || r.held?'':' is-empty'}" data-wh="detail" data-section="gia" aria-label="Chỉnh giá ${esc(r.name)}, ${money(r.price)}">${money(r.price)} ${svgIco('pencil')}</button>
         ${webPriceText?'<small>'+webPriceText+'</small>':''}</div>
@@ -242,8 +242,10 @@ const warehouse = (() => {
   function webBar() {
     const box = $('#wh_web');
     const items = web.pending || 0, shares = linksWaiting(), unknown = rows.find(r=>r.web.state==='unknown');
-    const error = deployError || web.error;
-    if (!loadedAt || !(items || shares || unknown || error || deploying || web.busy || !web.connected)) return put(box,'');
+    // Đăng lỗi thì máy chủ cũng ghi lại đúng câu đó, chỉ nói một lần.
+    const error = [deployError && 'Chưa đăng được. '+deployError,
+      ![deployError,unknown?.web.why].includes(web.error) && web.error].filter(Boolean);
+    if (!loadedAt || !(items || shares || unknown || error.length || deploying || web.busy || !web.connected)) return put(box,'');
     const what = [items?items+' món đổi':'',shares?shares+' link so sánh':''].filter(Boolean).join(' và ');
     const shown = rows.filter(waiting).length, viewing = mode==='catalog' && state==='waiting';
     const notes = [];
@@ -253,23 +255,24 @@ const warehouse = (() => {
       notes.push('Có thể mất vài phút. Vẫn xem Kho bình thường.');
     } else {
       title = what ? what+(web.auto ? ', sẽ tự lên web' : ', chưa lên web') : web.busy ? 'Radar đang xử lý web' :
-        unknown ? 'Chưa biết web đang có gì' : error ? 'Web cần xem lại' : 'Kho chưa đồng bộ Notion';
+        unknown ? 'Chưa biết web đang có gì' : error.length ? 'Web cần xem lại' : 'Kho chưa đồng bộ Notion';
       const counts = web.counts || {}, kinds = [['changed','đổi'],['new','mới'],['hidden','ẩn'],['gone','đã bán']].filter(([key])=>counts[key]);
       if (kinds.length>1 || kinds.length && !counts.changed) notes.push(kinds.map(([key,word])=>counts[key]+' '+word).join(' · ')+'.');
       const gone = web.gone || [];
       if (gone.length) notes.push('Web còn hiện '+gone.slice(0,4).map(g=>'#'+g.code+' '+g.name).join(', ')+(gone.length>4?' và '+(gone.length-4)+' món khác':'')+'.');
-      if (unknown && !web.busy) notes.push(unknown.web.why && !what && !/^Chưa có lần đăng/.test(unknown.web.why) ? unknown.web.why+'.' : 'Đăng một lần để Kho theo dõi.');
+      if (unknown && !web.busy) notes.push(unknown.web.why && !what && !/^Chưa có lần đăng/.test(unknown.web.why) ? unknown.web.why+'.' :
+        (what?'Chưa biết web đang có gì. ':'')+'Đăng một lần để Kho theo dõi.');
       if (web.busy) notes.push('Đợi việc web đang chạy xong rồi đăng tiếp.');
       if (!web.connected) notes.push('Bấm Đồng bộ để nối lại Kho Notion.');
     }
-    const calm = web.auto && !error && !unknown;
+    const calm = web.auto && !error.length && !unknown;
     put(box,`<div class="wh-web${calm?' is-calm':''}">
       <div><b role="status">${esc(title)}</b>${notes.length?'<small>'+esc(notes.join(' '))+'</small>':''}
-        ${error && !deploying?`<p role="alert" class="wh-alert">${deployError?'Chưa đăng được. ':''}${esc(error)}</p>`:''}</div>
+        ${deploying?'':error.map(text=>'<p role="alert" class="wh-alert">'+esc(text)+'</p>').join('')}</div>
       <div class="wh-acts">
         ${shown && !deploying?`<button class="btn" data-wh="waiting" aria-pressed="${viewing}">${viewing?'Xem tất cả':'Xem '+shown+' món'}</button>`:''}
-        ${!web.connected && !deploying?'<button class="btn" data-wh="sync">Đồng bộ</button>':''}
-        ${what || unknown || error || deploying?`<button class="btn${calm?'':' pri'}" data-wh="deploy" ${deploying?'aria-busy="true"':web.busy?'disabled':''}>${deploying?'Đang đăng':deployError?'Đăng lại':web.auto && what?'Đăng ngay':'Đăng web'}</button>`:''}
+        ${!web.connected && !deploying && mode==='prices'?'<button class="btn" data-wh="sync">Đồng bộ</button>':''}
+        ${what || unknown || error.length || deploying?`<button class="btn${calm?'':' pri'}" data-wh="deploy" ${deploying?'aria-busy="true"':web.busy?'disabled':''}>${deploying?'Đang đăng':deployError?'Đăng lại':web.auto && what?'Đăng ngay':'Đăng web'}</button>`:''}
       </div></div>`);
   }
   async function deploy() {
@@ -307,7 +310,7 @@ const warehouse = (() => {
     put(bar,`${failure?`<p role="alert" class="wh-alert">${esc(failure.text)}</p><button class="btn" data-wh="retry">Thử lại</button>`:''}
       <button class="btn" data-wh="clear" aria-label="Bỏ chọn ${list.length} món" ${working?'disabled':''}>${svgIco('x')} ${list.length} món</button>
       ${working?`<span role="status">${esc(working)}</span>`:`<details><summary class="btn">Thêm ▴</summary><div>
-        <button data-wh="compare" ${why?'disabled':''}>Tạo link so sánh${why?'<small>'+esc(why)+'</small>':''}</button>
+        <button data-wh="compare" ${why?'disabled':''}>Tạo link so sánh<small>${esc(why || list.map(r=>'#'+r.code).join(' · '))}</small></button>
         ${shown?`<button data-wh="hide">Ẩn trên web${mixed(shown)}</button>`:''}
         ${hidden?`<button data-wh="unhide">Hiện trên web${mixed(hidden)}</button>`:''}</div></details>
       ${list.length===1?'<button class="btn" data-wh="single">Bài đơn</button>':''}
@@ -409,6 +412,10 @@ const warehouse = (() => {
       comparisons = data.comparisons || [];
       loadedAt = Date.now();
       loadError = '';
+      for (const photo of root.querySelectorAll('.wh-photo.is-broken')) {
+        photo.classList.remove('is-broken');
+        delete photo.dataset.src;
+      }
       if (!web.pending && !linksWaiting()) deployError = '';
       for (const id of picked) if (!find(id)) picked.delete(id);
     } catch(e) {
@@ -532,6 +539,11 @@ const warehouse = (() => {
       box.scrollLeft = Math.min(Math.max(box.scrollLeft,left+el.offsetWidth-box.clientWidth+16),Math.max(0,left-16));
     }
   });
+  $('#wh_grid').addEventListener('error',e=>{
+    const photo = e.target.closest('.wh-photo');
+    photo.classList.add('is-broken');   // lần tải sau thử lại
+    e.target.outerHTML = '<span class="mut">Chưa tải được ảnh</span>';
+  },true);
   document.addEventListener('click',e=>{
     const menu = $('#wh_selection details[open]');
     if (menu && !menu.contains(e.target)) menu.open = false;
