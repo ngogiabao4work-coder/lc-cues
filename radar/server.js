@@ -832,6 +832,7 @@ const routes = {
   'POST /api/post/review/all': () => ({ ok: true, bulk: poster.reviewAll() }),
   'POST /api/post/review/skip': b => { if (!b || b.confirm !== true) throw Object.assign(new Error('Thiếu xác nhận'), { http: 400 }); const n = poster.store.skipReviews(); poster.markReplan(); db.log('info', `Đăng bài: em bỏ qua đối soát ${n} lượt`); return { ok: true, n }; },
   'GET /api/post/report': (_, u) => publicationReport(poster.store, u.searchParams),
+  'GET /api/post/group-approval': (_, u) => require('./src/group-approval').groupApproval(poster.store, u.searchParams.get('days')),
   ...require('./src/post-outcomes').routes(db.db),
   'GET /api/post/insights': (_,u) => {
     const days=Number(u.searchParams.get('days')??30), key=u.searchParams.get('key')||'';

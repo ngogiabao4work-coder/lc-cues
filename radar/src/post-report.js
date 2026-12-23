@@ -178,4 +178,5 @@ function itemStats(store, acc, now = Date.now()) {
   return { acc, accName: store.accName(acc, store.settings()), rows };
 }
 
-module.exports = { publicationReport, accountSummary, upRates, countToFix, notionPostingDates, itemStats };
+module.exports = { publicationReport, accountSummary, upRates, countToFix, notionPostingDates, itemStats,
+  LIVE, APPROVED, PENDING, NOT_LIVE, REMOVED, EXPIRED, confirmationSource };
