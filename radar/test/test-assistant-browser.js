@@ -32,7 +32,10 @@ test.before(async()=>{
   const port = listener.address().port;
   await new Promise(resolve=>listener.close(resolve));
   base = 'http://127.0.0.1:'+port;
-  child = spawn(process.execPath,['-e', "require('./server').server.once('listening',()=>process.send('ready'))"],{
+  // Đồng hồ máy chủ (cả luồng phụ trả lời câu hỏi) đứng ở đúng lúc ghi đơn mẫu,
+  // "tháng này" không được sang tháng khác khi bộ test chạy qua nửa đêm.
+  const clock = "data:text/javascript,import{mock}from'node:test';mock.timers.enable({apis:['Date'],now:"+now+"})";
+  child = spawn(process.execPath,['--import',clock,'-e', "require('./server').server.once('listening',()=>process.send('ready'))"],{
     cwd:path.join(__dirname,'..'),windowsHide:true,stdio:['ignore','ignore','inherit','ipc'],
     env:{...process.env,PORT:String(port),LCR_NO_OPEN:'1',LCR_HEADLESS:'1'}
   });

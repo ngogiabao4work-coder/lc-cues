@@ -19,6 +19,8 @@ const { PostEngine, dayKey } = require('../src/poster');
 const { offerText, priceLong } = require('../src/match');
 
 function fixture(t) {
+  // Đứng ở giữa trưa: phiên xếp "hôm nay" không được thành "Quá giờ" khi bộ test chạy qua nửa đêm.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 20, 12).getTime() });
   const db = new DB(':memory:');
   db.saveSettings({ postAuto: true, postShuffle: false, postSkipDead: false, postWindow: ['00:00', '23:59'] });
   const engine = new PostEngine(db);

@@ -123,7 +123,6 @@ test('tạm dừng khi đang gửi, giữ giờ nghỉ và không huỷ lượt 
   b.e.recoveryBlocked=()=>'';
   b.ba.waitGap=async()=>{};
   b.e.recovery.poll(wake);
-  if (b.ba.hold) b.e.recovery.resume('ba'); // khi bộ test chạy qua nửa đêm
   await until(()=>!b.ba.busy);
   assert.equal(b.sent.length,2);
 });

@@ -23,6 +23,8 @@ async function until(condition) {
 }
 
 function fixture(t) {
+  // Đứng ở giữa trưa: phiên "hôm nay" không được sang ngày khác khi bộ test chạy sát nửa đêm.
+  t.mock.timers.enable({apis:['Date'], now:new Date(2026,11,20,12).getTime()});
   const file = path.join(dir, Math.random().toString(36).slice(2)+'.db');
   const sent = [];
   function boot() {
