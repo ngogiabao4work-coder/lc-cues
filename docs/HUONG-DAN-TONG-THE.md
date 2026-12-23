@@ -1,0 +1,96 @@
+# LC Radar · Hướng dẫn tổng thể
+
+Viết cho bản 5.54.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+
+## 1. Radar chạy thế nào
+
+```
+Kho Notion (tên, giá, trạng thái) ─┐
+                                   ├─> Radar trên máy ─┬─> Nhóm Facebook
+Ảnh Google Drive ──────────────────┘                   └─> Web lccues.com
+```
+
+- **Kho Notion là gốc** cho tên, giá và trạng thái còn hàng. Đổi giá trong Kho thì bài dùng `{giá}` tự theo.
+- **Google Drive là gốc** cho ảnh. Ký gửi đọc từ thư mục `Ký Gửi`.
+- Radar chạy trên máy Windows, nên máy tắt thì không đăng bài và không trả lời khách.
+
+## 2. Mở màn hình nào
+
+| Muốn làm gì | Vào đâu |
+|---|---|
+| Xem hôm nay cần làm gì, trả lời khách, xem tỷ lệ up | **Trang chủ** |
+| Tìm người đang cần mua | **Radar** |
+| Xem giờ đăng, dời phiên | **Đăng bài → Lịch đăng** |
+| Tạo bài cho món mới hoặc ký gửi mới | **Đăng bài → Chờ lên bài** |
+| Sửa, bật tắt, chuyển tài khoản | **Đăng bài → Bài đăng** |
+| Gom nhiều món vào một bài | **Đăng bài → Bài tổng** |
+| Sửa giá bán | **Đăng bài → Giá** |
+| Xem từng lượt gửi, chọn nhóm, đổi giới hạn | **Đăng bài → Nâng cao** |
+| Hóa đơn, web lccues.com | **Quản trị web** |
+| Quét nhóm, đồng bộ Kho và Drive | **Điều khiển** |
+
+## 3. Một ngày dùng Radar
+
+**Sáng, khoảng 5 phút**
+1. Mở Radar, xem góc dưới menu có nút **Cập nhật lên…** không.
+2. Vào Trang chủ, trả lời **Khách hỏi** trước.
+3. Làm các dòng trong **Cần xử lý**.
+4. Vào Đăng bài, xem dòng trạng thái có ghi **Tự chạy bật** không.
+
+**Khi có hàng mới**
+1. Thêm món vào Kho Notion, bỏ ảnh vào Drive.
+2. Vào **Chờ lên bài**, tạo bài, xem lại ảnh, giá và caption.
+3. Bấm **Thêm → Chạy thử 1 nhóm** nếu chưa chắc. Chạy thử không bấm Đăng.
+4. Bật bài. Radar tự xếp giờ.
+
+**Khi bán được**
+- Hàng của mình: bấm **Ghi bán** ở Bài đăng.
+- Ký gửi: bấm **Bán / trả chủ**, nhập giá bán và tiền trả chủ.
+
+**Tối, khoảng 2 phút**
+- Xem lại Khách hỏi và thẻ Đăng bài ở Trang chủ. Không cần đối soát tay, Radar tự làm khi tài khoản rảnh.
+
+**Mỗi tuần một lần**
+- Xem Tỷ lệ up và kết quả đăng ở kỳ 7 ngày.
+- Bỏ nhóm gửi hoài không lên bài.
+- Mở Radar rồi chạy lệnh khám tổng quát trong thư mục `radar`:
+
+```bash
+npm run kham
+```
+
+## 4. Khi có trục trặc
+
+| Thấy gì | Nghĩa là gì | Làm gì |
+|---|---|---|
+| Bài **Đang chờ kết quả** | Nhóm chưa duyệt hoặc Radar chưa kiểm tra | Chờ, đừng đăng lại cùng món vào nhóm đó |
+| Bài chờ nhiều ngày ở một nhóm | Nhóm bật duyệt bài | Chuyển thử 2–3 bài sang tài khoản khác. Vẫn chờ thì là do nhóm |
+| Không có ô bình luận ở vài nhóm | Bài chờ duyệt, bài bị tắt bình luận, hoặc nhóm hạn chế mình | Mở nhóm xem lý do, cần thì bỏ nhóm khỏi danh sách |
+| Không có ô bình luận ở mọi nơi | Tài khoản có thể bị Facebook hạn chế | Tắt tự chạy, xem Trạng thái tài khoản trên Facebook |
+| Thẻ tài khoản ghi **Nghỉ tới…** | Radar gặp cảnh báo và tự cho nghỉ | Vào Facebook kiểm tra. Chưa chắc thì đừng bấm Bỏ tạm nghỉ |
+| Thông báo có chữ **"thử"** | Test của bản cũ, không phải Facebook | Cập nhật code từ 5.54.0 trở lên |
+| Nút **Cập nhật lỗi · thử lại** | Máy có sửa đổi riêng hoặc mất mạng | Rê chuột vào nút để xem lý do, chụp lại rồi hỏi |
+
+## 5. Giữ tài khoản an toàn
+
+- Không nâng giới hạn đăng để bù ngày bị chặn.
+- Không dồn hết bài sang một tài khoản.
+- Mỗi tài khoản một giọng caption. App chép tạm caption khi chuyển bài thì nên sửa lại.
+- Không bấm Đăng ngay liên tục khi vừa bị cảnh báo.
+- Tài khoản mới phải vào nhóm trước thì mới đăng được.
+
+## 6. Nhờ AI sửa Radar
+
+1. Ghi việc theo mẫu ở cuối [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md), kèm ảnh chụp.
+2. Đăng bài và Trang chủ thì giao Claude. Web và màu sắc thì giao ChatGPT.
+3. Dán câu này lúc bắt đầu:
+
+```
+Đọc AGENTS.md và docs/YEU-CAU-VA-KE-HOACH.md. Lấy main mới nhất, làm trên nhánh riêng.
+Chỉ làm việc: <tên việc>. Giao diện mới thì cho xem demo trước. Chưa gộp vào main khi tôi chưa đồng ý.
+```
+
+4. Xem demo, đồng ý thì nói rõ "gộp vào main".
+5. Chờ GitHub xanh, bấm **Cập nhật lên…** trong Radar, rồi thử lại đúng việc vừa sửa.
+
+Đang làm dở mà AI hết lượt thì bảo nó lưu lên nhánh riêng và ghi lại đang dừng ở đâu. Đừng để hai AI sửa cùng một thư mục trên máy.

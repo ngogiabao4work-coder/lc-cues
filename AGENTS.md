@@ -2,6 +2,8 @@
 
 Đọc hết file này trước khi sửa. Viết giải thích cho Long bằng tiếng Việt, ngắn gọn.
 
+Việc đang chờ và khu vực mỗi AI phụ trách: `docs/YEU-CAU-VA-KE-HOACH.md`. Làm xong thì cập nhật file đó.
+
 ## App là gì
 - **LC Radar** (`radar/`): app chạy trên máy Windows của Long. Node 22, SQLite qua `node:sqlite`, giao diện web thuần (không framework) ở `http://localhost:5177`.
 - Phần Long đang dùng thật, ưu tiên giữ ổn định:
