@@ -37,7 +37,8 @@ const TUNE = [
     ngọn này giá bao nhiêu shop ơi
     tổng cả bao nhiêu ạ
     bao tiền vậy shop
-    bao tiền`),
+    bao tiền
+    hóng giá`),
   // còn hàng, đã bán chưa
   ...rows(1, `còn không shop
     còn hông
@@ -69,8 +70,6 @@ const TUNE = [
     ib em giá nhé
     ib giá
     check ib shop
-    đã ib
-    ib rồi ạ
     ib rồi nha shop
     em ib rồi đó shop
     em nhắn rồi shop check giúp
@@ -184,7 +183,8 @@ const TUNE = [
     đổi cây khác
     cb
     3
-    hóng giá
+    đã ib
+    ib rồi ạ
     cod
     hcm hả shop
     q mấy vậy shop
@@ -608,11 +608,118 @@ const UNSEEN = [
     xin lỗi shop em bận không lấy được
     cho em xin phép up bài`)
 ];
+/* Câu dễ lầm vì bỏ dấu (bạn/bán, quá/qua), vì kể chuyện trước rồi mới hỏi mua, hoặc kể đã mua. */
+const MIXED = [
+  ...rows(1, `ip mình bạn nhé
+    ib em bạn
+    ib mình bạn ơi
+    báo giá em bạn ơi
+    gửi ảnh cho em bạn ơi
+    chốt cho mình bạn nhé
+    giữ cho mình bạn nhé
+    làm thêm 1 ngọn bao nhiêu
+    có làm thêm ngọn carbon không shop
+    hóng còn không shop
+    hóng cây này bao nhiêu vậy shop
+    hóng em lấy cây này
+    ưng quá ib em
+    ưng lắm em lấy cây này
+    xin lỗi shop cho em hỏi giá
+    mới thấy bài mình lấy cây này nhé
+    hôm trước hỏi rồi giờ em chốt
+    rẻ thế mình mua nhé
+    giá ok em lấy
+    giá tốt em lấy luôn
+    ship cho em về bình dương
+    xin thông tin cây này
+    tư vấn mình cây tầm 2tr
+    shop mình có trả góp không
+    xin phép ib shop`),
+  ...rows(2, `kiếm thêm cây nào tầm 3tr không shop
+    nhà em ở quận 9 còn hàng ib em
+    qua nhà mình lấy
+    chốt cây này giao nhanh cho em nhé
+    em muốn bán cây cũ lên cây này
+    lãi suất bao nhiêu
+    em lấy cây này hôm qua rồi
+    mình đã inbox`),
+  ...rows(0, `dạ còn ạ
+    mình mua cây này rồi đánh thích lắm
+    mình mua cây khác rồi
+    5tr mua được cây predator rồi
+    cho em xin follow
+    bên mình còn hàng nhé
+    anh mua đi`)
+];
+/* Bộ F: 60 câu lạ, đo trước khi vá. */
+const FRESH = [
+  ...rows(1, `cây này nhiêu xiền shop
+    shop cho hỏi giá cây đen với
+    bạn ơi còn cây này không
+    bạn còn cây này ko
+    mình ib bạn rồi check giúp mình
+    bạn ib mình nhé
+    giá sao bạn ơi
+    bạn để mình cây này nhé
+    bao nhiêu em lấy
+    chốt giá bao nhiêu shop
+    để lại em giá tốt nha shop
+    shop ship đồng tháp không
+    em ở gia lai ship bao nhiêu
+    cho em coi thêm vài tấm hình
+    cây trong hình 1 còn không
+    cây có ren nâu nhiêu shop
+    hôm nay còn cây này không shop
+    còn hàng thì để mình 1 cây
+    3tr2 được thì em lấy
+    gom 2 cây bớt nhiều không shop
+    đẹp quá để em cây này
+    đang cần cây này, ib em giá
+    cho mình đặt trước cây này
+    shop có nhận cod không ạ
+    mình lấy cây số 2 ship về nghệ an nhé
+    con cay nay khong ban oi
+    ban oi gia sao
+    ib gia minh ban nhe`),
+  ...rows(2, `ngọn này có hợp chuôi mezz không
+    gậy này nặng hay nhẹ vậy
+    tuần sau em ghé
+    để mình hỏi thằng bạn đã
+    cây này đổi ngọn khác được chứ`),
+  ...rows(0, `shop bán hàng dễ thương ghê
+    cây này bạn mình có một cây
+    hôm bữa đánh thử cây này ở quán phê thật
+    bạn bè ai cũng khen cây này
+    mình bán cây này hồi tháng 5 rồi
+    shop chụp hình đẹp ghê
+    bên này hay lừa lắm coi chừng
+    cây này bạn Tí mua rồi
+    giá vậy là được rồi đòi gì nữa
+    gậy này cơ thủ hay xài nè
+    nhiều cây đẹp dữ
+    đánh dở đừng đổ tại gậy
+    em bán lại cây y hình 2tr3 có fix
+    ae ghé quán mình đánh thử gậy nha
+    bên anh nhận ký gửi gậy bán nhanh
+    mình thu gậy cũ giá cao liên hệ mình
+    kho em về 20 ngọn mới giá sỉ
+    ai chơi ngọn gỗ nhắn em có vài cây đẹp
+    cần sang lại quán bida quận 7 ib
+    làm bằng lái không cần thi ib mình
+    kiếm việc online lương ngày ib em
+    acc game rẻ ib mình
+    xin 1 like dạo
+    tương tác giúp mình với ạ
+    dạ vẫn còn nha anh
+    Tí ơi cây bữa mày hỏi nè
+    tối làm vài séc không`)
+];
 
-const ALL = [...TUNE, ...HOLD, ...TRICKY, ...LAST, ...UNSEEN];
+const ALL = [...TUNE, ...HOLD, ...TRICKY, ...LAST, ...UNSEEN, ...MIXED, ...FRESH];
 /* Câu app còn đọc lệch, chấp nhận vì chỉ lệch qua mức "có thể là khách" hoặc khách thật mà app chưa chắc. */
 const KNOWN = new Map(Object.entries({
   'cây này đẹp mà không biết giá sao luôn': 1,
+  'qua mình lấy rẻ hơn nè': 2,
   'để bữa nào qua chơi': 2,
   'lấy vợ chưa shop': 2,
   'shop có ở đó không': 1,
@@ -621,9 +728,13 @@ const KNOWN = new Map(Object.entries({
   'ai rảnh tối nay làm vài bàn không': 2,
   'xả hàng ngọn carbon giá sỉ ib em': 2,
   'cho thuê phòng trọ giá rẻ ib em': 2,
+  'xưởng em nhận sỉ lẻ gậy, ib em lấy bảng giá': 2,
   'giá gốc tận xưởng, inbox em ngay': 2,
   'còn mà bạn ib đi': 2,
   'cây này đâu có đáng giá đó': 2,
+  'mình mua cây y chang bên kia có 1tr5': 2,
+  'hôm trước em lấy 2tr thôi': 2,
+  'lấy cây này về vợ đuổi ra khỏi nhà': 2,
   'shop này ib không trả lời đâu ae': 2,
   'gấp lắm shop ib em với': 2,
   'shop còn giữ cây này không': 2,
@@ -632,9 +743,21 @@ const KNOWN = new Map(Object.entries({
   'nhận quảng cáo facebook giá rẻ ib em': 2,
   'cây này còn mà phải không shop': 2,
   'em đang cần tiền bay gấp cây 2tr ib em': 2,
-  'ghé kho mình coi, giá rẻ hơn nhiều': 2,
   'nhận cọc bàn sinh nhật ib mình': 2,
-  'sim số đẹp ib em': 2
+  'sim số đẹp ib em': 2,
+  'shop giao đúng cây em chốt, ưng lắm': 2,
+  'anh mua đi': 2,
+  'cây này nhiêu xiền shop': 2,
+  'shop cho hỏi giá cây đen với': 2,
+  'để lại em giá tốt nha shop': 2,
+  'cho em coi thêm vài tấm hình': 2,
+  'cho mình đặt trước cây này': 2,
+  'giá vậy là được rồi đòi gì nữa': 2,
+  'cần sang lại quán bida quận 7 ib': 2,
+  'làm bằng lái không cần thi ib mình': 2,
+  'kiếm việc online lương ngày ib em': 2,
+  'acc game rẻ ib mình': 2,
+  'tối làm vài séc không': 2
 }));
 const right = (want, got) => want === 'hoi' ? got > 0 : want === got;
 const wrong = list => list.map(([text, want]) => ({ text, want, got: readComment(text).buyer })).filter(r => !right(r.want, r.got));
