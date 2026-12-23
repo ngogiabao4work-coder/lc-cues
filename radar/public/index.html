@@ -571,6 +571,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/navigation.css">
 <link rel="stylesheet" href="/theme-lccues.css">
 <link rel="stylesheet" href="/web.css">
+<link rel="stylesheet" href="/web-backgrounds.css">
 <link rel="stylesheet" href="/post-layout.css">
 <link rel="stylesheet" href="/post-tong.css">
 <link rel="stylesheet" href="/post-buyers.css">
@@ -1558,7 +1559,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.45.3';
+const UI_VERSION = '5.47.1';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -4004,6 +4005,7 @@ document.addEventListener('keydown', e => {
 <script src="/caption-prices.js"></script>
 <script src="/fb-frame-calib.js"></script>
 <script src="/fb-frame.js"></script>
+<script src="/web-backgrounds.js"></script>
 <script src="/web.js"></script>
 <script src="/watermark.js"></script>
 <script src="/post-buyers.js"></script>

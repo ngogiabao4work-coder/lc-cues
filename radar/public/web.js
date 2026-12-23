@@ -16,13 +16,16 @@ window.webPanel = (() => {
   const save = label => `<button class="btn pri" type="submit">${label}</button>`;
   const photo = (r,n) => '/api/web/photo?' + new URLSearchParams({dir:r.dir,f:n,thumb:'1'});
   const thumb = (r,n) => n ? `<img loading="lazy" class="wthumb" src="${safe(photo(r,n))}" alt="">` : '<span class="wthumb">—</span>';
+  const gridCover = row => row.photos.includes(row.prefs.gridCover) ? row.prefs.gridCover : row.photos[0];
   const list = () => state.rows.filter(r=>!r.sold);
   const control = name => q('[name="'+name+'"]');
   const selected = new Set();
+  let heroEditor;
   const render = () => {
     root.innerHTML = `<div class="wtabs" role="group" aria-label="Quản lý web">${tabs.map(([i,t])=>btn('tab',t,`data-index="${i}" aria-pressed="${i===page}"`)).join('')}</div>
       ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${btn('drive','Mở Từ Drive')}</div>`:''}
       <div id="wcontent">${[stock,drive,style,bill,publish,overview,home,policy,seo][page]()}</div>`;
+    heroEditor = page===6 ? window.backgroundEditor(q('.bg-panel'),state.config.site.backgrounds,post,safe,previewDraft) : null;
     if (page===0) table();
     if (page===3) updateBill();
   };
@@ -85,7 +88,7 @@ window.webPanel = (() => {
     q('tbody').innerHTML = matches.map(r=>{
       const visible = !r.prefs.hidden && r.code && r.photos.length;
       return `<tr data-id="${safe(r.id)}"><td><div class="wname"><input type="checkbox" name="compare" aria-label="So sánh #${safe(r.code)}" ${selected.has(r.id)?'checked':''} ${visible?'':'disabled'}>
-        ${thumb(r,r.photos[0])}<div><b>${safe(r.name)}</b><small>#${safe(r.code||'—')} · ${r.photos.length} ảnh${r.prefs.profile?' · Có hồ sơ':''}</small></div></div></td>
+        ${thumb(r,gridCover(r))}<div><b>${safe(r.name)}</b><small>#${safe(r.code||'—')} · ${r.photos.length} ảnh${r.prefs.profile?' · Có hồ sơ':''}</small></div></div></td>
         <td>${safe(r.specs.type||'—')}</td><td class="num">${money(r.price)}</td><td class="num"><b>${money(r.displayPrice)}</b>${r.priceWeb?'<small>Đặt riêng</small>':''}</td>
         <td class="wlack">${r.missing.length?safe(r.missing.join(', ')):'<span class="mut">—</span>'}</td>
         <td><button class="wshow" data-web="toggle" aria-pressed="${!r.prefs.hidden}" title="Bật hoặc ẩn cây này">${r.prefs.hidden?'Đã ẩn':visible?'Đang bật':'Chờ ảnh / mã'}</button></td>
@@ -111,6 +114,8 @@ window.webPanel = (() => {
     return r.names.map((n,i)=>`<div class="wpic" draggable="true" data-index="${i}">${thumb(r,n)}
       <div class="wa">${btn('left','←',`aria-label="Đưa ảnh ${i+1} lên trước" ${i?'':'disabled'}`)}
       ${btn('right','→',`aria-label="Đưa ảnh ${i+1} ra sau" ${i===r.names.length-1?'disabled':''}`)}</div>
+      <label class="wc"><input type="checkbox" name="gridCover" ${r.prefs.gridCover===n?'checked':''}
+        ${r.prefs.excluded.includes(n)?'disabled':''} aria-label="Bìa lưới ảnh ${i+1}">Bìa lưới</label>
       ${check('skip','Ẩn ảnh',r.prefs.excluded.includes(n))}
       ${check('spin','Góc 360°',r.prefs.profile?.spin?.includes(n))}
       ${btn('mark','Đánh dấu',`aria-label="Đánh dấu ảnh ${i+1}"`)}</div>`).join('') || '<span class="mut">Chưa có ảnh</span>';
@@ -201,7 +206,7 @@ window.webPanel = (() => {
       ${area('videos','Video Drive thêm (không bắt buộc), mỗi dòng một link hoặc ID',r.prefs.videos.join('\n'))}
       ${check('hidden','Ẩn cây',r.prefs.hidden)}</div>
       ${profileFields(r)}
-      <p class="mut">Kéo ảnh hoặc bấm mũi tên để đổi thứ tự. Ảnh đầu tiên đang hiện là ảnh bìa.${r.clips.length?' Video trong thư mục (tự lên web 720p, tối đa 2 video, cần ffmpeg) · '+safe(r.clips.join(', ')):' Muốn có video thì bỏ file mp4/mov vào thư mục của cây, web tự lấy.'}</p>
+      <p class="mut">Kéo ảnh hoặc bấm mũi tên để đổi thứ tự. Chọn Bìa lưới để dùng ảnh riêng ngoài kho. Bỏ chọn để dùng ảnh đầu tiên đang hiện.${r.clips.length?' Video trong thư mục (tự lên web 720p, tối đa 2 video, cần ffmpeg) · '+safe(r.clips.join(', ')):' Muốn có video thì bỏ file mp4/mov vào thư mục của cây, web tự lấy.'}</p>
       ${r.names.length?'<p class="mut">Đánh dấu để chỉ vết xước. Chỉ chọn Góc 360° khi có 4–72 ảnh chụp lần lượt đủ một vòng.</p>':''}
       <div class="wa" id="wpics">${pictures()}</div>
       <div id="wmarks">${mediaNotes()}</div>
@@ -216,7 +221,7 @@ window.webPanel = (() => {
         ['condition','tipMm'].includes(key) ? raw ? Number(raw):null : raw;
       if (v !== (key==='full'?!!original:original)) patch[key]=v;
     }
-    const prefs = {order:draft.names,hidden:inputs.has('hidden'),excluded:draft.prefs.excluded,
+    const prefs = {order:draft.names,gridCover:draft.prefs.gridCover || '',hidden:inputs.has('hidden'),excluded:draft.prefs.excluded,
       videos:inputs.get('videos').trim().split(/\s+/).filter(Boolean)};
     const info = readProfile(inputs);
     if (Object.keys(info).length || r.prefs.profile) prefs.profile = info;
@@ -233,7 +238,7 @@ window.webPanel = (() => {
       <div class="card"><div class="wbar"><h2>Thư viện sản phẩm</h2><span class="mut">${list().length} cây</span></div>
       <p class="mut">Chọn cây để đổi ảnh bìa, sắp xếp, ẩn ảnh hoặc dán link video Drive.</p>
       <div class="wmedia">${list().map(r=>`<button type="button" class="wmediaitem" data-web="media" data-id="${safe(r.id)}">
-      ${thumb(r,r.photos[0])}<span><b>${safe(r.code)} · ${safe(r.name)}</b><small>${r.photos.length} ảnh · ${r.clips.length + r.prefs.videos.length} video</small></span></button>`).join('')}</div></div>
+      ${thumb(r,gridCover(r))}<span><b>${safe(r.code)} · ${safe(r.name)}</b><small>${r.photos.length} ảnh · ${r.clips.length + r.prefs.videos.length} video</small></span></button>`).join('')}</div></div>
       <div class="card"><div class="wbar"><h2>Có ở Drive, chưa có ở Notion · ${state.orphan.length}</h2>${btn('reload','Quét lại')}</div>
       ${state.orphan.map((f,i)=>`<div class="wbar wdir"><div class="wname">${thumb(f,f.photos[0])}<div><b>${safe(f.name)}</b><small>${f.consigned?'Ký gửi · ':''}${safe(f.type)} · ${f.photos.length} ảnh · ${f.videos.length} video</small></div></div>
       ${btn('create','Tạo dòng Kho',`data-index="${i}"`)}</div>`).join('') || '<p class="mut">Không có thư mục ảnh nào đang chờ nối.</p>'}</div>`;
@@ -289,7 +294,7 @@ window.webPanel = (() => {
     const s=state.config.site, items=publishedRows(), codes=s.showcase.codes;
     const choices=[['','Chưa chọn'],...items.map(p=>[p.code,'#'+p.code+' · '+p.name])];
     for(const c of codes) if(!items.some(p=>p.code===c)) choices.push([c,'#'+c+' · Chưa có trong bản trên máy']);
-    return siteForm('Nội dung trang chủ',`${area('heroTitle','Tiêu đề chính',s.hero.title)}${area('heroSub','Lời giới thiệu',s.hero.sub)}
+    return siteForm('Nội dung trang chủ',`<div class="bg-panel"></div>${area('heroTitle','Tiêu đề chính',s.hero.title)}${area('heroSub','Lời giới thiệu',s.hero.sub)}
       ${field('buyTitle','Tiêu đề thu gậy',s.buy.title)}${area('buyText','Nội dung thu gậy',s.buy.text)}
       <h3>Cây nổi bật</h3>${check('featured','Hiện trước danh sách sản phẩm',s.showcase.show)}
       <small>Chọn tối đa 3 cây từ bản trên máy. Cây đã bán hoặc bị ẩn sẽ không hiện.</small>
@@ -339,6 +344,7 @@ window.webPanel = (() => {
       s.hero={title:get('heroTitle'),sub:get('heroSub')}; s.buy={title:get('buyTitle'),text:get('buyText')};
       const codes=[0,1,2].map(i=>get('pick'+i)).filter(Boolean);
       if(new Set(codes).size!==codes.length) throw Error('Mỗi vị trí cần một cây khác nhau.');
+      s.backgrounds=heroEditor.read();
       s.showcase={show:f.has('featured'),codes};
     } else if(page===7){
       s.contact={area:get('area'),zalo:get('zalo'),messenger:get('messenger')};
@@ -359,7 +365,7 @@ window.webPanel = (() => {
       if (!form.isConnected || !frame.contentWindow) return;
       let patch;
       try { patch=stylePatch(form); } catch { return; }
-      frame.contentWindow.postMessage({type:'lc-preview',site:patch.site},location.origin);
+      frame.contentWindow.postMessage({type:'lc-preview',site:patch.site,slide:heroEditor?.index()},location.origin);
     },140);
   }
   window.addEventListener('message',e=>{
@@ -864,8 +870,19 @@ window.webPanel = (() => {
       info.spin=el.checked?[...spin,n]:spin.filter(file=>file!==n);
       q('#wmarks').innerHTML=mediaNotes();
     }
+    if (el.name==='gridCover') {
+      const name=draft.names[Number(el.closest('.wpic').dataset.index)];
+      draft.prefs.gridCover=el.checked ? name : '';
+      for (const box of qa('[name=gridCover]')) if (box!==el) box.checked=false;
+    }
     if (el.name==='skip') {
       const n=draft.names[Number(el.closest('.wpic').dataset.index)];
+      const cover=el.closest('.wpic').querySelector('[name=gridCover]');
+      cover.disabled=el.checked;
+      if (el.checked && cover.checked) {
+        cover.checked=false;
+        draft.prefs.gridCover='';
+      }
       draft.prefs.excluded=el.checked?[...draft.prefs.excluded,n]:draft.prefs.excluded.filter(x=>x!==n);
       q('#wmarks').innerHTML=mediaNotes();
     }

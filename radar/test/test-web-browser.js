@@ -134,12 +134,16 @@ async function check(url) {
     await prices.locator('[data-pr-save]').click();
     await prices.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
     assert.equal(notionPage.properties['Giá web'].number,3650000);
+    await input('gridCover').check();
     await btn('right').click();
+    assert.ok(await web.locator('[name=gridCover]').nth(1).isChecked());
     await snap('web-edit');
     await web.locator('button[type=submit]').click();
     await web.getByText('3.650.000 đ',{exact:true}).waitFor();
     const view=async()=>await (await page.request.get(url+'/api/web/status')).json();
-    assert.equal((await view()).rows.find(r=>r.code==='001').photos[0],'og-cover.jpg');
+    const edited=(await view()).rows.find(r=>r.code==='001');
+    assert.equal(edited.photos[0],'og-cover.jpg');
+    assert.equal(edited.prefs.gridCover,edited.photos[1]);
     await btn('toggle').click(); await web.getByText('Đã ẩn',{exact:true}).waitFor();
     await btn('toggle').click(); await web.getByText('Đang bật',{exact:true}).waitFor();
     const prevScans=scans;
@@ -156,6 +160,22 @@ async function check(url) {
     await web.locator('[data-form=site] button[type=submit]').waitFor();
     await page.waitForFunction(()=>!document.querySelector('#web [aria-busy=true]'));
     await tab(6);
+    const bg = web.locator('.bg-panel');
+    await bg.locator('[data-bg=stock]').click();
+    await bg.locator('[data-photo="0"]').click();
+    await bg.locator('[data-index="0"]').waitFor();
+    await bg.locator('[type=file]').setInputFiles(path.join(__dirname,'../src/web/template/assets/img/logo-41-dark.png'));
+    await bg.locator('[data-index="1"]').waitFor();
+    await bg.locator('[data-field=title]').fill('Ảnh nền thử');
+    await bg.locator('[data-bg=left]').click();
+    await bg.locator('[data-field=zoom]').fill('130');
+    await bg.locator('.bg-time input').fill('4');
+    const heroFrame = page.frameLocator('#web iframe');
+    await heroFrame.locator('#hero-name').getByText('Ảnh nền thử').waitFor();
+    assert.equal(await heroFrame.locator('#hero-art img.show').evaluate(el=>el.style.transform),'scale(1.3)');
+    assert.equal((await view()).config.site.backgrounds.slides.length,0);
+    await bg.locator('[data-bg=remove]').click();
+    await bg.locator('[data-bg=remove]').click();
     await input('pick0').selectOption('002');
     const before=await view();
     await input('heroTitle').fill('Thử giao diện');
@@ -281,7 +301,8 @@ async function check(url) {
     await page.goto(url+'/web-preview/p/002/');
     await page.locator('#i-name').waitFor();
     assert.equal(await page.locator('#i-name').textContent(),'Ngọn Carbon');
-    assert.match(await page.locator('#i-spec').textContent(),/Hỏi em/);
+    assert.match(await page.locator('.pending-spec').textContent(),/Hỏi về #002/);
+    assert.equal(await page.locator('#i-spec .muted').count(),0);
     // Mô phỏng tên miền bằng bản thử trên máy. Chặn toàn bộ yêu cầu ra Google.
     await page.route('https://lccues.com/**',async route=>{
       const path=new URL(route.request().url()).pathname;

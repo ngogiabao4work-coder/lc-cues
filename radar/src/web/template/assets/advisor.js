@@ -350,13 +350,19 @@
     ];
     const selected = {};
     const history = [];
+    function back() {
+      const index = history.pop();
+      delete selected[steps[index].key];
+      show(index);
+    }
     function show(i) {
       const isShaft = selected.type === 'Ngọn';
       if (i === 2 && !isShaft && selected.type !== 'Chuôi') i = steps.length;
       if (i === 3 && !isShaft) i = steps.length;
       search.value = Object.values(selected).filter(Boolean).join(', ');
       if (i === steps.length) {
-        run();
+        const label = history.at(-1) === 1 ? '← Đổi ngân sách' : '← Sửa lựa chọn';
+        run(button(label,back));
         return;
       }
       const step = steps[i];
@@ -370,6 +376,7 @@
       for (const option of step.choices) options.append(button(option, () => choose(option)));
       if (i !== 0) options.append(button(i === 2 ? 'Chưa rõ ren' : 'Bỏ qua', () => choose('')));
       panel.replaceChildren(prompt, options);
+      if (i > 0) panel.prepend(element('p','terms',search.value));
       if (i === 0 || i === 2) {
         const help = element('details','help');
         help.append(element('summary','',i === 0 ? 'Nên chọn chuôi, ngọn hay nguyên bộ?' : 'Cách kiểm tra ren'));
@@ -379,13 +386,7 @@
         help.append(element('p','note','Kiểm tra tên ren trên thông số cây đang dùng và đối chiếu đúng phiên bản. Chưa rõ ren, chụp cận hai mặt khớp nối để LC xem trước khi lắp.'));
         panel.append(help);
       }
-      if (history.length) {
-        panel.append(button('← Quay lại', () => {
-          const back = history.pop();
-          delete selected[steps[back].key];
-          show(back);
-        }, 'text'));
-      }
+      if (history.length) panel.append(button('← Quay lại', back, 'text'));
     }
     show(0);
   }
@@ -418,7 +419,7 @@
     return article;
   }
 
-  function render(panel, options, query, advice, restart, photoNote) {
+  function render(panel, options, query, advice, restart, photoNote, editStep) {
     const {criteria, results, notices, terms, unclear} = advice;
     const ask = (kind, code = '') => {
       const message = query || 'Mình cần tư vấn chọn cơ theo ảnh.';
@@ -426,9 +427,10 @@
     };
     const heading = results.length ? 'Gợi ý cho bạn' : unclear ? 'Bạn thử nói rõ hơn nhé' : 'Chưa tìm thấy mẫu phù hợp';
     const head = element('div','head');
-    head.append(element('h3','title',heading), button('Chọn lại',restart,'text'));
+    head.append(element('h3','title',heading), button('Chọn lại từ đầu',restart,'text'));
     panel.replaceChildren(head);
     if (terms.length) panel.append(element('p','terms',terms.join(' · ')));
+    if (editStep) panel.append(editStep);
     if (photoNote) panel.append(element('p','note',photoNote));
     if (notices.length) panel.append(element('p','note',notices.join(' ')));
     if (!results.length) {
@@ -498,11 +500,11 @@
       panel.replaceChildren(button('Chọn từng bước', restart, 'text'));
     }
 
-    async function run() {
+    async function run(editStep) {
       stop();
       const query = search.value.trim();
       if (!query && !selected) return restart();
-      if (!selected) return render(panel, options, query, recommend(products,query), restart);
+      if (!selected) return render(panel, options, query, recommend(products,query), restart, null, editStep);
       task = new AbortController();
       const {signal} = task;
       const active = () => !signal.aborted && widget.isConnected;

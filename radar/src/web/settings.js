@@ -37,11 +37,15 @@ function siteConfig(input = {}) {
   site.policy.show = input.policy?.show === true && !!site.policy.text;
   site.seo.title = text(input.seo?.title, 80) || site.seo.title;
   site.seo.description = text(input.seo?.description, 200) || site.seo.description;
+  site.backgrounds = require('./backgrounds').normalize(input.backgrounds);
   return site;
 }
 function preferences(p = {}) {
   const result = { hidden: p.hidden === true, order: list(p.order), excluded: list(p.excluded),
     videos: list(p.videos).map(videoId).slice(0, 12) };
+  if (typeof p.gridCover === 'string' && p.gridCover && !result.excluded.includes(p.gridCover)) {
+    result.gridCover = p.gridCover;
+  }
   const profile = inspectionProfile(p.profile);
   if (profile) result.profile = profile;
   if (typeof p.profileRevision === 'string' && /^[a-f0-9-]{36}$/.test(p.profileRevision)) {

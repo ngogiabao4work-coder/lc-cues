@@ -1,6 +1,6 @@
 # LC Radar – Hướng dẫn
 
-## v5.45.3 – Bớt báo nhầm "acc bị Facebook cảnh báo", nhận đúng khách đã trả lời
+## v5.47.1 – Bớt báo nhầm "acc bị Facebook cảnh báo", nhận đúng khách đã trả lời
 
 - **Cảnh báo:** app không còn dò chữ trong bài viết, bình luận, tin nhắn có sẵn trên trang. Trước đây ai đó viết "xác minh danh tính" là acc bị cho nghỉ oan. Riêng câu cảnh báo vừa hiện ra sau khi app bấm gửi thì ở đâu cũng tính. Cảnh báo thật vẫn dừng và nghỉ 24–72 giờ.
 - Mỗi lần cảnh báo, **Nhật ký** ghi thêm câu app đọc được trên trang và chỗ lưu ảnh chụp, để em tự xem đúng hay nhầm.
@@ -8,6 +8,21 @@
 - **Cần sửa chữ:** không còn báo nhầm khi tên món trùng với tiêu đề bài, và không tự mất khi bài đang thu gọn.
 - **Trang chủ:** việc "Lượt gửi cần đối soát" đếm đủ các ngày trước, không mất sau 0 giờ.
 - **Lịch:** chế độ Ngày, "Hôm nay" hiện đủ phiên chạy sau 0 giờ. Chế độ Tuần, phiên rạng sáng thứ Hai nằm ở cột Chủ nhật tuần trước.
+
+## v5.47.0 – Xem kho và chọn cơ trên điện thoại
+
+- Trong **Quản trị web → Sản phẩm**, chọn **Bìa lưới** dưới ảnh muốn hiển thị ngoài kho. Bỏ chọn để dùng ảnh đầu tiên. Thứ tự khi xem chi tiết được lưu riêng.
+- Banner gọn hơn, mục Vừa xem bỏ các cây đã hiện trong lưới. Mở **Thêm lựa chọn** dưới Hẹn thử để đổi bù, nhận báo giảm giá hoặc lưu vào túi cơ.
+- Tư vấn cho phép quay lại sửa lựa chọn. Hẹn thử đánh dấu mục bắt buộc và kiểm tra giờ Việt Nam.
+
+## v5.46.1 – Sửa nền đen khi mở lại trang chủ
+
+- Trình duyệt tự lấy đồng bộ mã và kiểu hiển thị khi giao diện đổi. Ảnh cũ vẫn hiện nếu máy khách đang giữ mã của phiên bản trước.
+
+## v5.46.0 – Ảnh nền trang chủ LC Cues
+
+- Vào **Quản trị web → Trang chủ**, thêm ảnh từ máy hoặc kho trên web. Kéo thả ảnh hoặc dùng mũi tên để xếp thứ tự. Chọn từng ảnh để sửa tên, căn khung, phóng to và chỉnh sáng. Gỡ ảnh chỉ bỏ khỏi trình chiếu.
+- Đặt thời gian từ 3 đến 120 giây rồi bấm **Lưu và xem trước**. Khi bật tự đăng, bản đã lưu sẽ lên web ở lượt kế tiếp. Nếu bỏ hết ảnh nền, trang chủ dùng ảnh cây nổi bật.
 
 ## v5.45.2 – Khách hỏi: tự nhận ra câu em đã trả lời
 

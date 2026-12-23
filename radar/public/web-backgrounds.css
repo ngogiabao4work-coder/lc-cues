@@ -1,0 +1,46 @@
+#web .bg-panel { margin: 15px 0 24px; }
+#web .bg-panel h3 { margin: 0; }
+#web .bg-panel .wbar { margin: 12px 0; }
+#web .bg-stock { margin-top: 16px; }
+#web .bg-status { color: var(--acc); margin: 6px 0; }
+#web .bg-strip, #web .bg-options {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill,minmax(64px,1fr));
+  margin-top: 10px;
+}
+#web .bg-options { max-height: 230px; overflow: auto; }
+#web .bg-strip button, #web .bg-options button {
+  position: relative;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
+  aspect-ratio: 1;
+  cursor: pointer;
+}
+#web .bg-strip button[aria-pressed=true] { outline: 2px solid var(--acc); outline-offset: 2px; }
+#web .bg-strip button { cursor: grab; }
+#web .bg-strip span {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  background: #151412bf;
+  color: white;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+#web .bg-panel img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#web .bg-frame { aspect-ratio: 1.85; border-radius: 10px; overflow: hidden; }
+#web .bg-sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 20px;
+  margin: 14px 0;
+}
+#web .bg-sliders input { accent-color: var(--acc); padding: 0; min-height: 24px; cursor: pointer; }
+#web .bg-sliders output { float: right; font-variant-numeric: tabular-nums; }
+#web .bg-panel .bg-time { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+#web .bg-panel input[type=number] { width: 80px; }
+#web .bg-panel [hidden] { display:none; }

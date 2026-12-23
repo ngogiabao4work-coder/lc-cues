@@ -40,25 +40,27 @@
   </script>
   <link rel="stylesheet" id="font-css" href="assets/fonts/be-vietnam-pro.css">
   <link rel="stylesheet" href="assets/showroom.css">
+  <link rel="stylesheet" href="assets/hero.css">
   <link rel="stylesheet" href="assets/product.css">
+  <link rel="stylesheet" href="assets/mobile.css">
   <script defer src="assets/catalog-tools.js"></script>
+  <script defer src="assets/hero.js"></script>
   <script defer src="assets/showroom.js"></script>
   <script defer src="assets/product.js"></script>
   <script defer src="assets/requests.js"></script>
 </head>
 <body>
   <a class="skip" href="#hang">Đến kho cơ</a>
-  <header class="top">
+  <header class="top clear">
     <div class="wrap">
       <a class="brand" href="./" aria-label="LC Cues, trang chủ"><img src="assets/img/logo-41-dark.webp" alt="LC Cues" width="760" height="586"></a>
       <nav class="primary" aria-label="Danh mục">
         <a href="#hang">Kho cơ</a>
         <button data-act="advisor">Tư vấn chọn cơ</button>
         <button data-act="trade">Thu cũ lên đời</button>
-        <button data-act="consign">Ký gửi</button>
-        <button data-act="track">Tra cứu</button>
       </nav>
       <div class="utilities">
+        <div class="services"><button data-act="consign">Ký gửi</button><button data-act="track">Tra cứu</button></div>
         <button class="icon" data-act="search" aria-label="Tìm sản phẩm" data-icon="search"></button>
         <button class="icon" data-act="saved" aria-label="Yêu thích"><span data-icon="heart"></span><span id="saved-count" hidden></span></button>
         <button class="pill dark contact" data-act="contact"><span data-icon="chat"></span>Liên hệ</button>
@@ -73,10 +75,10 @@
         <div class="wrap hero-content">
           <div class="hero-copy">
             <h1 id="hero-h">Một cây gậy.<br>Một chất riêng.</h1>
-            <p id="hero-sub">Gậy đã qua tay dân chơi, em lựa cây còn ngon để theo bác thêm nhiều trận.</p>
+            <p id="hero-sub"></p>
             <div class="actions">
-              <a class="pill cream" href="#hang">Khám phá kho cơ <span data-icon="down"></span></a>
-              <button class="advisor-link" data-act="advisor"><span data-icon="spark"></span>Tìm cơ phù hợp</button>
+              <a class="pill cream" href="#hang">Xem kho cơ <span data-icon="down"></span></a>
+              <button class="advisor-link" data-act="advisor"><span data-icon="spark"></span>Tư vấn</button>
             </div>
           </div>
           <div class="hero-feature" id="picked"></div>

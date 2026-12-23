@@ -72,6 +72,11 @@ ${cover ? `<a href="${prefix}${escape(cover)}"><img src="${prefix}${escape(cover
     .replace(/<noscript>.*?<\/noscript>/,'')
     .replace('<body>',()=>`<body><noscript><style>body > :not(noscript){display:none!important}</style>${fallback}</noscript>`);
 }
+// Hostinger giữ JavaScript lâu hơn HTML. Dùng chung dấu phiên bản cho cả bộ giao diện.
+function versionAssets(html, revision) {
+  return html.replace(/((?:src|href)="(?:\.\.\/)*assets\/[\w/-]+\.(?:js|css))"/g, '$1?v='+revision+'"');
+}
+
 function homePage(html,site) {
   // Trình thu thập liên kết đọc HTML trước khi chạy mã trình duyệt.
   const title = escape(site.seo.title), description = escape(site.seo.description);
@@ -168,12 +173,14 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     if (!/^K?\d{1,9}$/.test(row.code) || codes.has(row.code)) throw Error('Mã cây không hợp lệ hoặc trùng');
     codes.add(row.code);
     const photos = [], published = new Map();
+    let coverIndex = 0;
     for (const file of row.photos) {
       if (/[\\/:]/.test(file) || !/\.(png|jpe?g|webp)$/i.test(file)) throw Error('Tên ảnh không hợp lệ');
       const names = await prepareImage(path.join(root,row.dir,file), cache, root);
       if (!names) { skipped.push(row.code); continue; }
       files.add(names.thumb); files.add(names.src);
       if (row.prefs.profile) published.set(file, {index:photos.length, hash:names.src.split('-')[0]});
+      if (file === row.prefs.gridCover) coverIndex = photos.length;
       photos.push({thumb:'/img/'+names.thumb, src:'/img/'+names.src});
     }
     if (!photos.length) continue;
@@ -185,6 +192,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
       clips.push({src:'/v/'+v.video, poster:'/v/'+v.poster});
     }
     const p = publicItem(row,photos,clips,published);
+    if (coverIndex) p.coverIndex = coverIndex;
     if (p.displayPrice != null && (!Number.isSafeInteger(p.displayPrice) || p.displayPrice < 0)) {
       throw Error('Giá web không hợp lệ cho mã ' + p.code);
     }
@@ -207,7 +215,9 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   // trước khi bỏ qua việc chép ảnh, tạo trang chia sẻ và thay thư mục xem trước.
   const renderer = digest(await fs.readFile(require.resolve('./share-card')));
   const logo = digest(await fs.readFile(path.join(template,'assets/img/logo-41-dark.png')));
-  const input = createHash('sha256').update(await hashTree(template)).update(renderer)
+  const templateHash = await hashTree(template);
+  const assetRevision = templateHash.slice(0,16);
+  const input = createHash('sha256').update(templateHash).update(renderer)
     .update(await fs.readFile(path.join(__dirname,'hostinger.htaccess')))
     .update(JSON.stringify({site,catalog,pages})).digest('hex');
   const counts = {count:catalog.products.length,sold:catalog.sold.length,skipped,videoBytes,omittedVideos};
@@ -219,12 +229,16 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   try {
     await fs.cp(template,stage,{recursive:true});
     await fs.copyFile(path.join(__dirname,'hostinger.htaccess'),dest('.htaccess'));
-    const storefront = homePage(await fs.readFile(dest('index.html'),'utf8'),site)
+    const page = await fs.readFile(dest('index.html'),'utf8');
+    const storefront = homePage(versionAssets(page,assetRevision),site)
       .replace('<head>', '<head><base href="./">');
     await fs.writeFile(dest('index.html'),storefront);
     await fs.writeFile(dest('sitemap.xml'),sitemap(catalog.products));
     await fs.writeFile(dest('robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+base+'/sitemap.xml\n');
     await fs.mkdir(dest('img'));
+    for (const {id} of site.backgrounds.slides) {
+      await fs.copyFile(require('./backgrounds').imagePath(dataDir,id),dest('img','hero-'+id+'.webp'));
+    }
     await fs.mkdir(dest('assets','og'));
     for (const name of files) await fs.copyFile(path.join(cache,name), dest('img',name));
     if (clipFiles.size) { await fs.mkdir(dest('v')); for (const name of clipFiles) await fs.copyFile(path.join(vcache,name), dest('v',name)); }
@@ -249,7 +263,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     await fs.writeFile(dest('catalog.json'),JSON.stringify(catalog));
     for (const {token,html} of pages) {
       await fs.mkdir(dest('so-sanh',token),{recursive:true});
-      await fs.writeFile(dest('so-sanh',token,'index.html'),html);
+      await fs.writeFile(dest('so-sanh',token,'index.html'),versionAssets(html,assetRevision));
     }
     if (pages.length) await fs.writeFile(dest('so-sanh','.htaccess'),
       '<IfModule mod_headers.c>\nHeader always set Cache-Control "private, no-store"\n</IfModule>\n');

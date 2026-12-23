@@ -68,7 +68,7 @@ test('Thử lại sau mất mạng giữ đúng một yêu cầu trong hộp th�
     await page.click(button);
   };
   const retry = async () => {
-    await page.click('.primary [data-act=track]');
+    await page.click('.top [data-act=track]');
     await page.click('[data-retry]');
   };
   const stored = () => page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
@@ -98,7 +98,7 @@ test('Thử lại sau mất mạng giữ đúng một yêu cầu trong hộp th�
   await page.keyboard.press('Escape');
 
   // Đổi nội dung khi phía cửa hàng đã nhận phải báo xung đột. Thử lại dữ liệu cũ kèm ảnh.
-  await page.click('.primary [data-act=consign]');
+  await page.click('.top [data-act=consign]');
   await page.fill('[name=model]','demo-model');
   await page.setInputFiles('[name=photos]',{name:'test.jpg',mimeType:'image/jpeg',buffer:pic});
   await page.waitForSelector('.attachments img');

@@ -6,7 +6,7 @@ const { DatabaseSync } = require('node:sqlite');
 const sharp = require('sharp');
 const { webPrice } = require('../src/web/price');
 const { missing, videoId } = require('../src/web/validate');
-const { Settings, siteConfig } = require('../src/web/settings');
+const { Settings, siteConfig, preferences } = require('../src/web/settings');
 const { scan, inventoryRows } = require('../src/web/drive-scan');
 const { build, hashTree } = require('../src/web/build');
 const { prepareVideo } = require('../src/web/video');
@@ -106,7 +106,13 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.match(html,/3\.550\.000đ/); assert.doesNotMatch(html,/location\.replace/);
   assert.match(html,/<base href="\.\.\/\.\.\/">/);
   assert.equal(html.match(/property="og:image"/g).length,1);
-  assert.match(html,/<script defer src="assets\/showroom.js">/);
+  const revision = (await hashTree(path.join(__dirname,'../src/web/template'))).slice(0,16);
+  const home = await fs.readFile(file('index.html'),'utf8');
+  for (const page of [home,html]) {
+    for (const asset of ['showroom.js','hero.js','showroom.css','hero.css']) {
+      assert.ok(page.includes('assets/'+asset+'?v='+revision+'"'),asset);
+    }
+  }
   for (const name of await fs.readdir(out.dir,{recursive:true})) if (/\.(json|html)$/.test(name)) {
     assert.doesNotMatch(await fs.readFile(file(name),'utf8'),/2345678|3400000|Khách thử|tuyệt mật|Câu riêng tư|webSpec|notionToken|customerName/);
   }
@@ -162,11 +168,15 @@ test('Đổi thứ tự và ẩn ảnh, gõ đè giá, bảo toàn bản cũ khi
   const dir = path.join(driveRoot,'Kho/1. Chuôi/001 Cây mẫu');
   await fs.writeFile(path.join(dir,'2.png'),await png());
   await fs.writeFile(path.join(dir,'3.png'),await png());
-  settings.set('item:'+id,{order:['3.png','1.png'],excluded:['2.png']});
+  settings.set('item:'+id,{order:['3.png','1.png'],excluded:['2.png'],gridCover:'1.png'});
   db.db.prepare('UPDATE items SET priceWeb=? WHERE id=?').run(3650000,id);
   assert.deepEqual((await rows()).rows[0].photos,['3.png','1.png']);
   const out = await generate();
-  assert.equal(JSON.parse(await fs.readFile(path.join(out.dir,'catalog.json'))).products[0].displayPrice,3650000);
+  const item = JSON.parse(await fs.readFile(path.join(out.dir,'catalog.json'))).products[0];
+  assert.equal(item.displayPrice,3650000);
+  assert.equal(item.coverIndex,1);
+  assert.equal(item.gridCover,undefined);
+  assert.equal(preferences({gridCover:'2.png',excluded:['2.png']}).gridCover,undefined);
   db.db.prepare('UPDATE items SET name=?').run('Giá thu 2345678');
   await assert.rejects(generate(),/nội bộ/);
   assert.equal(await hashTree(out.dir),out.hash);
@@ -661,4 +671,27 @@ test('catalog cho phép trùng số trong ô giá bán, vẫn chặn dữ liệu
   db.db.prepare('UPDATE items SET priceWeb=NULL').run();
   assert.equal(await amount(),webPrice(3400000));
   await check(webPrice(3400000));
+});
+
+test('Ảnh nền chỉ xuất tệp được chọn theo thứ tự, giữ ảnh gốc riêng và kiểm tra thông số', async t => {
+  const {settings,dataDir,generate} = await fixture(t);
+  const {upload,imagePath} = require('../src/web/backgrounds');
+  const photo = await upload(dataDir,'data:image/png;base64,'+(await png()).toString('base64'));
+  const other = await upload(dataDir,'data:image/webp;base64,'+(await sharp(await png()).negate().webp().toBuffer()).toString('base64'));
+  const backgrounds = {seconds:6,slides:[{...other,title:'Ảnh hai',zoom:120,privateDir:'không xuất'},{...photo,y:42,sold:true}]};
+  settings.save({site:{backgrounds}});
+  const {dir} = await generate();
+  const site = JSON.parse(await fs.readFile(path.join(dir,'site.json'),'utf8'));
+  assert.deepEqual(site.backgrounds.slides.map(s=>s.id),[other.id,photo.id]);
+  assert.equal(site.backgrounds.slides[0].privateDir,undefined);
+  assert.equal(site.backgrounds.seconds,6);
+  assert.equal(site.backgrounds.slides[1].y,42);
+  assert.equal((await sharp(await fs.readFile(path.join(dir,'img','hero-'+photo.id+'.webp'))).metadata()).width,60);
+  settings.save({site:{backgrounds:{slides:[photo]}}});
+  await generate();
+  await assert.rejects(fs.access(path.join(dir,'img','hero-'+other.id+'.webp')));
+  await fs.access(imagePath(dataDir,other.id));
+  assert.throws(()=>siteConfig({backgrounds:{slides:[{id:'../x'}]}}));
+  assert.throws(()=>siteConfig({backgrounds:{seconds:2}}));
+  await assert.rejects(upload(dataDir,'data:image/png;base64,AAAA'));
 });

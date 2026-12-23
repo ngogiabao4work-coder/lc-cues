@@ -205,3 +205,15 @@
     transition: none;
   }
 }
+
+body .lc-advisor .adv-head { flex-wrap: wrap; gap: 4px; }
+body .lc-advisor .adv-head .adv-text { font-weight: 600; font-size: 14px; }
+body .lc-advisor .adv-terms { display: block; color: #493817; background: #f1e8d7; padding: 10px 14px; border-radius: 10px; font-weight: 600; font-size: 15px; }
+body .lc-advisor .adv-terms+.adv-chip { font-weight: 700; border-color: #302819; min-height: 46px; }
+body .lc-advisor .adv-title { text-wrap: balance; }
+body .lc-advisor .adv-explain { margin: 8px 0 16px; }
+body .lc-advisor .adv-panel>.adv-chip { margin-bottom: 10px; }
+body .lc-advisor .adv-panel .adv-head { justify-content: space-between; }
+body .lc-advisor .adv-panel .adv-head .adv-text { min-height: 44px; }
+body .lc-advisor .adv-panel .adv-head .adv-title { font-size: 20px; }
+body .lc-advisor .adv-panel .adv-terms { margin-top: 0; }
