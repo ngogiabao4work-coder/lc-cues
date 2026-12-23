@@ -33,7 +33,6 @@
 #nav #cmCnt { --ball: var(--ball2); }
 #nav #poCnt { --ball: var(--ball3); }
 #nav .cnt[hidden], #po_sub .cnt[hidden], #pw_kgN:is([hidden], :empty) { display: none; }
-#poCnt:not([hidden]) + #po_saleCnt { margin-left: 0; }
 #nav button.pc-live::after { position: absolute; top: var(--s-6px); left: var(--s-28px); }
 #po_sub button.on { border-bottom-color: var(--ink); font-weight: 700; }
 #po_sub .cnt, #pw_kgN { background: var(--ball1); }

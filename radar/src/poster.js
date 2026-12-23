@@ -919,6 +919,12 @@ class PostStore {
         AND (replied=0 OR (? AND replied=-1))`).run(Number(confirm), id, Number(confirm));
     if (!result.changes) throw Object.assign(new Error('Bình luận đã thay đổi. Kiểm tra lại trước khi trả lời.'), { http:409 });
   }
+  /* Hoàn tác "Đã trả lời rồi": đưa câu về danh sách chờ em, app vẫn không tự trả lời câu này. */
+  reopenReply(id) {
+    const result = this.x.prepare(`UPDATE pcmt SET replied=0 WHERE id=? AND replied=1 AND handled=1 AND replyText=''
+      AND verified=1 AND dismissedAt=0`).run(id);
+    if (!result.changes) throw Object.assign(new Error('Bình luận đã thay đổi. Tải lại danh sách.'), { http:409 });
+  }
   /* Câu khách còn chờ mà chưa thấy em trả lời trên trang, để mở phần phản hồi thu gọn dưới đó. */
   waitingComments(p, result, s) {
     const own = commentReplies.ownReplies(result, s), names = new Set([...s.ownAuthors, ...s.accs.map(a => a.name)].map(C.strip));
@@ -1581,19 +1587,9 @@ class PostStore {
     this.x.prepare(`INSERT INTO scancheck (gid, name, dueAt, until, tries) VALUES (?, ?, ?, ?, 0)
       ON CONFLICT(gid) DO UPDATE SET dueAt = MIN(dueAt, excluded.dueAt), until = MAX(until, excluded.until), tries = 0`).run(gid, name, now + rnd(15, 30) * 60e3, now + 4 * H);
   }
-  /* v4.3.1: tình hình up cho khung Up bài */
+  /* Số up hôm nay của từng acc, cho thẻ tài khoản ở Đăng bài */
   upSummary(now = Date.now()) {
-    const x = this.x;
-    return {
-      done7: x.prepare("SELECT COUNT(*) n FROM pact WHERE kind = 'up' AND facebookCommentId != '' AND t > ?").get(now - 7 * DAY).n,
-      attempted7: x.prepare("SELECT COUNT(*) n FROM pact WHERE kind = 'up' AND t > ?").get(now - 7 * DAY).n,
-      firstDone7: x.prepare("SELECT COUNT(*) n FROM pact WHERE kind = 'first' AND facebookCommentId != '' AND t > ?").get(now - 7 * DAY).n,
-      firstAttempted7: x.prepare("SELECT COUNT(*) n FROM pact WHERE kind = 'first' AND t > ?").get(now - 7 * DAY).n,
-      waiting: x.prepare("SELECT COUNT(*) n FROM ppost WHERE status = 'ok' AND link != '' AND ups < upsMax AND postedAt > ?").get(now - 3 * DAY).n,
-      next: x.prepare("SELECT MIN(nextUpAt) t FROM ppost WHERE status = 'ok' AND link != '' AND ups < upsMax AND postedAt > ? AND nextUpAt > 0").get(now - 3 * DAY).t || 0,
-      today: Object.fromEntries(['ba', 'gb', 'er'].concat(this.settings().accs.map(a => a.id)).filter((a, i, l) => l.indexOf(a) === i).map(a => [a, this.upToday(a, now)])),
-      notes: x.prepare("SELECT title, groupName, upNote FROM ppost WHERE upNote != '' AND postedAt > ? ORDER BY postedAt DESC LIMIT 3").all(now - 3 * DAY)
-    };
+    return { today: Object.fromEntries(['ba', 'gb', 'er'].concat(this.settings().accs.map(a => a.id)).filter((a, i, l) => l.indexOf(a) === i).map(a => [a, this.upToday(a, now)])) };
   }
   /* Ghép bài Radar theo mã đã biết hoặc caption. Chỉ dùng giờ khi thiếu chữ và cả hai phía đều duy nhất. */
   matchRadar(now = Date.now(), s = this.settings()) {

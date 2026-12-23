@@ -98,7 +98,7 @@ test('Năm trạng thái chung một dòng, hiện lỗi ngay cả khi đã thu 
   await sources.locator('.hm-error').click();
   await page.locator('#ctl.on').waitFor();
 });
-const numbers=p=>p.locator('.hm-account').evaluateAll(rows=>rows.map(r=>
+const numbers=p=>p.locator('.hm-posting .hm-account').evaluateAll(rows=>rows.map(r=>
   [...r.querySelectorAll('.hm-num')].map(n=>n.innerText.replace(/\s+/g,' ')).join(' · ')));
 async function showSales(p) {
   await action(p,'layout');
@@ -110,16 +110,16 @@ async function showSales(p) {
 test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng, doanh số chỉ hiện khi chọn',async t=>{
   const p=await open(t);
   assert.equal(new URL(p.url()).hash,'#home');
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài']);
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài','Tỷ lệ up']);
   assert.equal(await p.isVisible('#hmPeriod'),false);
   assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
   assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
   assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
-    [row.dataset.home,row.querySelector('b').textContent])),[['cust','3'],['review','4'],['missingPrice','2']]);
+    [row.dataset.home,row.querySelector('b').textContent])),[['review','4'],['missingPrice','2']]);
   assert.equal(await p.locator('.hm-posting [data-home=review]').count(),0);
   assert.equal(await p.locator('#densBtn').isVisible(),false);
   assert.deepEqual(await numbers(p),['17 / 18 lên · 0 khách hỏi','9 / 10 lên · 0 khách hỏi','3 / 4 lên · 0 khách hỏi','29 / 32 lên · 0 khách hỏi']);
-  assert.match(await p.locator('.hm-legend').innerText(),/Đã lên 29\s*Đang chờ kết quả 3\s*Không lên 0/);
+  assert.match(await p.locator('.hm-posting .hm-legend').innerText(),/Đã lên 29\s*Đang chờ kết quả 3\s*Không lên 0/);
   assert.match(await p.locator('.hm-posting .hm-caption').innerText(),/^Tự đối soát: còn \d+ nhóm chờ, đang tắt tự chạy$/);
   assert.match(await p.locator('.hm-name').first().innerText(),/Mục tiêu 24\/ngày/);
   assert.doesNotMatch(await p.innerText('#hmContent'),/PRIVATE|8\.700\.000/);
@@ -193,6 +193,7 @@ test('Bố cục lưu riêng, về mặc định, màn hình hẹp không tràn'
   await action(p,'down');
   await p.getByRole('checkbox',{name:'Cần xử lý'}).uncheck();
   assert.equal(await p.locator('#hmDialog [data-home=save]').isEnabled(),true);
+  await p.getByRole('checkbox',{name:'Tỷ lệ up'}).uncheck();
   await p.getByRole('checkbox',{name:'Đăng bài'}).uncheck();
   assert.equal(await p.locator('#hmDialog [data-home=save]').isEnabled(),false);
   await p.getByRole('checkbox',{name:'Đăng bài'}).check();
@@ -206,6 +207,17 @@ test('Bố cục lưu riêng, về mặc định, màn hình hẹp không tràn'
   await p.locator('.hm-bar').nth(9).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
+test('Tỷ lệ up: mỗi acc một dòng, cộng đủ lượt, đổi kỳ chung với Đăng bài, không lộ bài hay đường dẫn',async t=>{
+  const p=await open(t), card=p.locator('article.hm-up');
+  const rows=()=>card.locator('.hm-account').evaluateAll(list=>list.map(r=>r.innerText.replace(/\s+/g,' ')));
+  assert.deepEqual(await rows(),['Tài khoản A 3 / 6 lượt 50% đã up','Tài khoản B 1 / 2 lượt 50% đã up','Tài khoản C 0 / 0 lượt – đã up','Cả 3 acc 4 / 8 lượt 50% đã up']);
+  assert.match(await card.innerText(),/Lý do bỏ: Hết lượt trong ngày 2 · Acc bận 1/);
+  assert.match(await card.innerText(),/Đã up 4\s*Chưa xác nhận 1\s*Bỏ lượt 3/);
+  assert.equal(await card.locator('a, button').count(),0);
+  await p.locator('.hm-posting').getByRole('button',{name:'7 ngày'}).click();
+  await card.getByText('7 ngày, theo kỳ của Đăng bài').waitFor();
+  assert.equal((await rows()).at(-1),'Cả 3 acc 5 / 9 lượt 56% đã up');
+});
 test('Bố cục cũ loại thẻ Kho, giữ thứ tự và lựa chọn còn dùng, đặt lại về mặc định',async t=>{
   const p=await open(t);
   await p.evaluate(()=>localStorage.setItem('lc_home_layout_v1',JSON.stringify([
@@ -213,15 +225,17 @@ test('Bố cục cũ loại thẻ Kho, giữ thứ tự và lựa chọn còn d�
   ])));
   await p.reload();
   await p.locator('.hm-sales').waitFor();
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Doanh số','Cần xử lý']);
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Doanh số','Tỷ lệ up','Cần xử lý']);
+  await p.locator('.hm-up').getByRole('button',{name:'7 ngày'}).click();
+  await p.locator('.hm-up [aria-pressed=true]:text-is("7 ngày")').waitFor();
   await p.selectOption('#hmPeriod','custom');
   await p.locator('#hmDates').waitFor();
   await action(p,'layout');
-  assert.equal(await p.locator('#hmDialog .hm-sort').count(),3);
+  assert.equal(await p.locator('#hmDialog .hm-sort').count(),4);
   await action(p,'reset');
   await action(p,'save');
   await p.locator('.hm-posting').waitFor();
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài']);
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài','Tỷ lệ up']);
   assert.equal(await p.isVisible('#hmPeriod'),false);
   assert.equal(await p.isVisible('#hmDates'),false);
 });
@@ -276,7 +290,7 @@ test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo
   await action(p,'create');
   await p.locator('#pe_title').waitFor();
   assert.equal(await p.locator('#pe_title').inputValue(),'Bài nháp');
-  for(const dest of ['cal','prices','cust','wait','review','rep']) {
+  for(const dest of ['cal','prices','wait','review','rep']) {
     await back();
     await action(p,dest);
     const tab=dest==='review'?'rep':dest;

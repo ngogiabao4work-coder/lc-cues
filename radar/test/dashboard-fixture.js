@@ -32,6 +32,11 @@ function seed(db, now = Date.now()) {
     sent.run(acc,now);
     post.run(acc,now,i ? 'ok' : acc==='C'?'khong_ro':'cho_duyet',i?'PRIVATE_LINK':'');
   }
+  // Up: 4 lượt đã lên, 1 chưa xác nhận, 3 bỏ vì hết lượt hoặc bận. Lượt chưa tới giờ và món đã bán không tính.
+  const up=x.prepare("INSERT INTO pact(acc,kind,t,postId,facebookCommentId) VALUES(?,'up',?,?,?)");
+  for(const [acc,t,id,mark] of [['A',now,2,'11'],['A',now,3,'12'],['A',now,4,'13'],['A',now,5,''],['B',now,20,'14'],['A',at(3),2,'15']]) up.run(acc,t,id,mark);
+  const slot=x.prepare("INSERT INTO pup(postId,n,at,doneAt,skipNote) VALUES(?,1,?,?,?)");
+  for(const [id,done,note] of [[2,now,'hết lượt hôm nay'],[3,now,'lỡ giờ (acc bận, không kịp mở bài)'],[20,now,'hết lượt hôm nay'],[4,now,'món đã bán'],[5,0,''],[6,now,'']]) slot.run(id,now,done,note);
   x.exec("INSERT INTO pcmt(postId,facebookId,buyer,verified,author,text) VALUES(2,'demo1',1,1,'PRIVATE_AUTHOR','PRIVATE_COMMENT'),(2,'demo2',1,1,'',''),(3,'demo3',1,1,'','')");
 }
 module.exports = {seed};

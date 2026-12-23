@@ -245,7 +245,7 @@ test('Dừng quét cần xác nhận, hai nơi bấm chỉ gửi một lệnh, x
 test('Thẻ khách vẽ lại khi đang xoá vẫn chặn bấm lặp, có thể thử lại sau lỗi', async t => {
   const page = await pageFor(t);
   await page.route('**/*', r => new URL(r.request().url()).origin === base && r.request().method() === 'GET' ? r.continue() : r.abort());
-  await page.goto(base + '/#post/cust');
+  await page.goto(base + '/#home');
   await page.waitForFunction(() => !!PO?.customers);
   const actual = await page.evaluate(async () => {
     const host = document.querySelector('#po_cust');
@@ -526,7 +526,6 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
     await page.setViewportSize({width,height:844});
     const layout = await page.evaluate(() => {
       postLayout.status({...PO, settings:{...PO.settings,on:true}, accs:PO.accs.map(a=>({...a,busy:true}))});
-      navBadge($('#po_subCust'), 101, 'khách mới hỏi dưới bài đăng');
       navBadge($('#po_subWait'), 102, 'món chờ lên bài');
       const tabs = $('#po_sub'), right = tabs.getBoundingClientRect().right;
       return {
@@ -537,9 +536,9 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
       };
     });
     assert.equal(layout.fits,true);
-    assert.deepEqual(layout.first.slice(0,2), ['cal','cust']);
+    assert.deepEqual(layout.first.slice(0,2), ['cal','wait']);
     if (width === 1366) {
-      assert.deepEqual(layout.first,['cal','cust','wait','jobs','tong','prices']);
+      assert.deepEqual(layout.first,['cal','wait','jobs','tong','prices']);
       assert.match(layout.status,/3 đang chạy/);
     }
     assert.equal(await advanced.locator('button:visible').count(),0);
@@ -579,13 +578,13 @@ test('Tạo bài giữ bản nháp và bộ lọc Chờ lên bài khi đi qua Đ
   assert.equal(await page.locator('#pw_find').inputValue(),'Món thử');
   await create.click();
   await page.locator('#pe_title').fill('Nháp thử');
-  await page.locator('#po_tab_cust').click();
-  await expectPage(page,'post/cust');
+  await page.locator('#po_tab_cal').click();
+  await expectPage(page,'post/cal');
   await waiting.click();
   await expectPage(page,'post/wait');
   assert.equal(await page.locator('#pw_find').inputValue(),'Món thử');
   await page.goBack();
-  await expectPage(page,'post/cust');
+  await expectPage(page,'post/cal');
   assert.match(await create.innerText(),/Soạn tiếp/);
   await create.click();
   await expectPage(page,'post/jobs');
@@ -603,14 +602,14 @@ test('huy hiệu 0, 99, 100 và hai số lớn đồng thời, không rút gọn
     });
     const parent = document.querySelector('#nav [data-t=post]');
     parent.classList.add('pc-live');
-    const badges = [...parent.querySelectorAll('.cnt')];
+    const badges = ['poCnt','po_saleCnt'].map(id => document.getElementById(id));
     badges.forEach(el => navBadge(el, 123, 'món'));
-    const two = badges.map(el => el.getBoundingClientRect());
-    return {radar, fits:parent.scrollWidth <= parent.clientWidth && two[0].right < two[1].left,
+    return {radar, places:badges.map(el => el.closest('button').dataset.t),
+      fits:badges.every(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth),
       exact:parent.lastElementChild.getAttribute('aria-label')};
   });
   assert.deepEqual(result, {radar:[['0',false,'0 bài'],['1',true,'1 bài'],['99',true,'99 bài'],
-    ['99+',true,'100 bài'],['99+',true,'247 bài']], fits:true, exact:'123 món'});
+    ['99+',true,'100 bài'],['99+',true,'247 bài']], places:['home','post'], fits:true, exact:'123 món'});
 });
 
 test('mở Món sau lượt tải huy hiệu ở nền vẫn vẽ đủ hàng ngay lần đầu', async t => {
@@ -724,15 +723,14 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
     await list.click();
     await page.locator('#po_lists [title="Đổi tên"]').waitFor();
     await fits();
-    await go('cust');
-    assert.equal(requests.includes('/api/post/mycomments'),false);
-    await Promise.all([page.waitForRequest('**/api/post/mycomments?*'),page.locator('#po_activity summary').click()]);
     await go('cfg');
     await page.locator('#po_first > summary').click();
     await page.locator('#pb_firstT').fill('Mẫu chưa lưu');
     await page.locator('#po_safe > summary').click();
     await fits();
     await go('rep');
+    assert.equal(requests.includes('/api/post/mycomments'),false);
+    await Promise.all([page.waitForRequest('**/api/post/mycomments?*'),page.locator('#po_activity summary').click()]);
     await page.locator('#po_history > summary').click();
     await page.locator('#po_runs tr').first().waitFor();
     await go('cfg');

@@ -108,7 +108,7 @@ test('Lý do chưa trả lời hiện đúng theo tình trạng', () => {
   assert.match(say({}, { on: false }), /tự chạy đang tắt/);
   assert.match(say({}, { replyOn: false }), /tắt tự trả lời/);
   assert.match(say({}, { issue: 'Món đã bán' }), /Món đã bán/);
-  assert.match(say({ buyer: 2, replyAt: 0 }), /Chưa chắc/);
+  assert.match(say({ buyer: 2, replyAt: 0 }), /^App không tự trả lời$/);
   assert.match(say({ replyNote: 'chưa mở được bài' }), /Sẽ thử lại: chưa mở được bài/);
   assert.equal(say({ replied: 1 }), '');
 });

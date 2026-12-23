@@ -60,7 +60,6 @@ const postLayout = (() => {
       poLists();
     }
     if (pane === 'rep' && $('#po_history').open) poRuns();
-    if (pane === 'cust') poCust();
   }
   function edit(open) {
     const library = $('#po_library');

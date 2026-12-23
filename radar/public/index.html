@@ -582,9 +582,9 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script>document.getElementById('themeBtn').addEventListener('click',()=>appTheme.set(document.documentElement.dataset.theme==='dark'?'light':'dark'));</script>
   <nav id="nav">
     <div class="grp">Bán hàng</div>
-    <button data-t="home"><span class="i"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg></span>Trang chủ</button>
+    <button data-t="home"><span class="i"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg></span>Trang chủ<span class="cnt" id="poCnt" hidden>0</span></button>
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
-    <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span class="cnt" id="poCnt" hidden>0</span><span id="po_saleCnt" class="cnt" hidden></span></button>
+    <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span id="po_saleCnt" class="cnt" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
     <div class="grp">Phân tích</div>
     <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
@@ -711,10 +711,34 @@ tr.rsep:hover td{background:var(--warnbg)}
 <section id="home">
   <details class="help"><summary>Đọc số liệu trên Trang chủ</summary>
     <p>Chọn việc trong Cần xử lý để mở đúng màn hình. Lượt gửi hôm nay gồm cả bài đang chờ duyệt.</p>
+    <p>Tỷ lệ up là số lượt up đã đọc lại được trên Facebook, chia cho các lượt đã tới giờ trong kỳ. Bỏ lượt là khi hết lượt trong ngày, bài đang tự nổi hoặc acc bận.</p>
     <p>Để xem doanh số, chọn Tùy chỉnh, đánh dấu Doanh số rồi lưu. Chọn kỳ và bấm một cột trên biểu đồ để xem đơn.</p>
     <p>Doanh số tính theo giá bán đã ghi. Lãi gộp tạm tính chỉ gồm đơn đủ giá bán và giá vốn. Với hàng ký gửi, chênh lệch là giá bán trừ tiền trả chủ.</p>
   </details>
   <div id="homeRoot"></div>
+  <article class="hm-box" id="po_custCard" role="region" aria-labelledby="po_custTitle">
+    <div class="hm-head">
+      <h2 id="po_custTitle">Khách hỏi <span id="po_custN" aria-live="polite" hidden></span></h2>
+      <button type="button" class="hm-link" id="po_custClear" title="Xóa tất cả câu hỏi trong Radar, giữ bình luận gốc trên Facebook" hidden>Xóa hết</button>
+    </div>
+    <div id="po_cust" role="list" aria-label="Khách chưa được trả lời"></div>
+    <p class="hm-clear" id="po_custEmpty">Đang tải câu hỏi…</p>
+    <div class="buyer-foot">
+      <button type="button" class="hm-link" id="po_custAll" aria-controls="po_cust" hidden></button>
+      <div id="po_custKeys" hidden>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> chọn</span><span><kbd>T</kbd> mở bình luận</span>
+        <span><kbd>E</kbd> trả lời</span><span><kbd>R</kbd> xóa</span><span><kbd>Z</kbd> hoàn tác</span>
+      </div>
+    </div>
+    <details class="buyer-fold" id="po_doneCustomers" hidden>
+      <summary id="po_doneSummary"></summary>
+      <div id="po_doneRows" role="list" aria-label="Khách đã trả lời gần đây"></div>
+    </details>
+    <details class="buyer-fold" id="po_oldCustomers" hidden>
+      <summary id="po_oldSummary">Câu hỏi cũ chưa xác minh</summary>
+      <div id="po_oldRows" role="list" aria-label="Câu hỏi cũ chưa xác minh"></div>
+    </details>
+  </article>
 </section>
 <section id="radar">
   <div class="card flt">
@@ -757,7 +781,6 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="po-shell">
     <div class="posub" id="po_sub" role="tablist">
       <button data-p="cal" class="on">🗓 Lịch đăng</button>
-      <button data-p="cust">💬 Khách hỏi<span class="cnt" id="po_subCust" hidden></span></button>
       <button data-p="wait">⏳ Chờ lên bài<span class="cnt" id="po_subWait" hidden></span></button>
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
@@ -1010,28 +1033,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div id="pt_list"></div>
   </div>
-  <div class="popane" data-p="cust">
-    <div class="card" id="po_custCard" role="region" aria-labelledby="po_custTitle">
-      <div class="buyer-head">
-        <h2 id="po_custTitle">Khách hỏi <span id="po_custN" aria-live="polite"></span></h2>
-        <button class="btn danger" type="button" id="po_custClear" title="Xóa tất cả câu hỏi trong Radar, giữ bình luận gốc trên Facebook" disabled>Xóa hết</button>
-      </div>
-      <div id="po_custKeys" hidden>
-        <span><kbd>↑</kbd> <kbd>↓</kbd> chọn</span><span><kbd>T</kbd> mở bình luận</span>
-        <span><kbd>E</kbd> trả lời</span><span><kbd>R</kbd> xóa</span><span><kbd>Z</kbd> hoàn tác</span>
-      </div>
-      <div id="po_cust" role="list" aria-label="Câu hỏi dưới bài đăng"></div>
-      <p class="mut" id="po_custEmpty">Đang tải câu hỏi…</p>
-      <details id="po_oldCustomers" hidden>
-        <summary id="po_oldSummary">Câu hỏi cũ chưa xác minh</summary>
-        <div id="po_oldRows" role="list" aria-label="Câu hỏi cũ chưa xác minh"></div>
-      </details>
-    </div>
-    <details id="po_activity" class="card po-fold">
-      <summary>Bình luận của mình · 7 ngày qua</summary>
-      <div id="po_my"></div>
-    </details>
-  </div>
   <div class="popane" data-p="rep">
   <div class="card">
     <div class="po-report-head">
@@ -1077,6 +1078,10 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div id="po_review" aria-live="polite"></div>
   </div>
 
+  <details id="po_activity" class="card po-fold">
+    <summary>Bình luận của mình · 7 ngày qua</summary>
+    <div id="po_my"></div>
+  </details>
   <details class="card po-fold" id="po_history"><summary>Lịch sử đăng</summary><div id="po_runs"></div></details>
   </div>
   <div class="popane" data-p="lists">
@@ -1165,7 +1170,6 @@ tr.rsep:hover td{background:var(--warnbg)}
       <textarea id="pc_upt" style="min-height:100px;font-family:inherit"></textarea></label>
     <label class="f" style="margin-top:var(--s2)"><span>Câu up có giá – dùng <b>Giá up</b> của món (không có thì Giá đăng). Mỗi dòng 1 câu, <code>{giá}</code> hoặc <code>{giá mx}</code> (nói mơ hồ như 1mx)</span>
       <textarea id="pc_upp" style="min-height:70px;font-family:inherit"></textarea></label>
-    <div id="pu_stat" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)"></div>
     </details>
     <details class="po-fold pb" name="po-settings" id="po_safe">
       <summary>Tài khoản và nhịp đăng<small>Cửa sổ Chrome, tốc độ và các tuỳ chọn nâng cao</small></summary>
@@ -1526,7 +1530,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.50.0';
+const UI_VERSION = '5.51.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2933,7 +2937,6 @@ function renderPostTab(p) {
   if (p === 'tong') window.ptList?.();
   if (p === 'prices') pricePanel.open();
   if (p === 'rep') { poReview(); poReport(); }
-  if (p === 'cust' && $('#po_activity').open) poMy();
 }
 $('#post .popane[data-p="cfg"]').addEventListener('input', event => {
   if (event.target.closest('#rc_settings')) return;
@@ -2990,6 +2993,7 @@ async function readPost() {
   if (!poCfgTouched) poCfgFill();
   postLayout.status(PO);
   postLayout.show(poSub);
+  poCust();
   window.ptList?.();
   $('#po_conf').innerHTML = false && PO.conflicts.length ? `<div class="alert on" style="flex-direction:column;align-items:flex-start;gap:var(--s1)"><span>⚠️ Giờ em chọn bị chồng trong cùng acc (bài sau phải chờ bài trước):</span>${[...new Set(PO.conflicts.map(c => `${DAYN[c.day]} · ${accName(c.acc)}: ${c.msg}`))].map(x => `<span style="font-weight:500">• ${esc(x)}</span>`).join('')}</div>` : '';
   poBuyerBadges();
@@ -3003,7 +3007,7 @@ function updateJobsAge() {
 }
 function poBuyerBadges(nb = PO.newBuyers, busy = PO.accs.some(a => a.busy)) {
   if (!(tab === 'post' && poSub === 'cal')) $('#nav button[data-t="post"]').classList.toggle('pc-live', busy);
-  for (const id of ['#poCnt', '#po_subCust']) navBadge($(id), nb, 'khách mới hỏi dưới bài đăng');
+  navBadge($('#poCnt'), nb, 'khách mới hỏi dưới bài đăng');
   if (poLastBuyers != null && nb > poLastBuyers) poBeep(nb - poLastBuyers); poLastBuyers = nb;
 }
 function poBeep(n) {
@@ -3032,8 +3036,6 @@ function poCfgFill() { const s = PO.settings;
   $('#pc_speed').value = s.speedTuy || s.speed; $('#pc_rs').value = s.rampStart; $('#pc_rm').value = s.rampMax; $('#pc_w0').value = s.winTxt[0].padStart(5,'0'); $('#pc_w1').value = s.winTxt[1].padStart(5,'0');
   $('#pc_r0').value = s.repostMin; $('#pc_r1').value = s.repostMax; $('#pc_gap').value = s.gapHours; $('#pc_gday').value = s.groupDayMax || 3; $('#pc_rph').value = s.reviewPerHour || 6; $('#pc_ag').value = s.autoGroups; $('#pc_dead').checked = s.skipDead; $('#pc_notify').checked = s.notify;
   $('#pu_pd').value = s.upPerDay ?? 5; $('#pu_days').value = s.upDays || 3; $('#pu_w0').value = String(s.upWinTxt?.[0] || '07:00').padStart(5, '0'); $('#pu_w1').value = String(s.upWinTxt?.[1] || '23:00').padStart(5, '0'); $('#pu_pct').value = s.upPricePct ?? 20; $('#pu_share').value = Math.round((s.upShare || 0.6) * 100); $('#pc_upp').value = (s.upPriceTexts || []).join('\n');
-  const u = PO.upInfo; $('#pu_stat').innerHTML = !u ? '' : `7 ngày qua · Up <b>${u.done7}</b> đã đăng, ${u.attempted7 ?? 0} đã thử · Bình luận đầu <b>${u.firstDone7 ?? 0}</b> đã đăng, ${u.firstAttempted7 ?? 0} đã thử · ${u.waiting} bài đang chờ up${u.next ? ' · lượt tới hạn gần nhất ' + new Date(u.next).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''}`
-    + (u.notes.length ? '<br>Gần đây không up được: ' + u.notes.map(n => `${esc(n.title || n.groupName)} – ${esc(n.upNote)}`).join(' · ') : '');
   $('#pc_up').checked = s.upOn; $('#pc_reply').checked = s.replyOn; $('#pc_ban').value = s.banned.join(', '); $('#pc_upt').value = s.upTexts.join('\n'); $('#pc_rpt').value = s.replyTexts.join('\n'); pbDraw(); postSettingsSummary(); }
 async function poCfgSave() {
   const fields = $$('.po-settings :is(#po_cfg,#po_groups,#po_first,#po_safe) input');
@@ -3731,12 +3733,13 @@ async function refreshPostBadges(partial) {
     if (!partial) return poBuyerBadges(r.newBuyers, r.busy);
     if (r.same) return;
     PO = r;
-    postLayout.status(PO); if (poSub === 'cust') poCust(); poBuyerBadges();
+    postLayout.status(PO); poCust(); poBuyerBadges();
   } finally { badgesLoading = false; }
 }
 setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
   if (!document.hidden && tab === 'post' && poSub === 'jobs') updateJobsAge();
-  if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : 60000)) refreshPostBadges(false).catch(() => {}); return; }
+  const home = tab === 'home' && !document.hidden;   // Trang chủ có Khách hỏi nên cần cả danh sách
+  if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : home ? 20000 : 60000)) refreshPostBadges(home).catch(() => {}); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   if (!poEd && !typing && !poCfgTouched && !$('#post .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
   else if (Date.now() - poLastLoad > 8000) refreshPostBadges(true).catch(() => {}); }, 3000);

@@ -8,7 +8,7 @@ process.env.LCR_DATA_DIR = data;
 test.after(() => { if (path.dirname(fs.realpathSync(data)) === scratch) fs.rmSync(data, { recursive: true, force: true }); });
 const { DB } = require('../src/db');
 const { PostStore, dayKey } = require('../src/poster');
-const { publicationReport, notionPostingDates } = require('../src/post-report');
+const { publicationReport, notionPostingDates, upRates } = require('../src/post-report');
 
 function setup(t) {
   const db = new DB(':memory:'), store = new PostStore(db), x = db.db;
@@ -20,19 +20,17 @@ test('giữ chỗ up và bình luận đầu chỉ đếm lần thử, đếm đ
   const { store, x } = setup(t), now = Date.now(), limit = new URLSearchParams();
   const row = x.prepare("INSERT INTO ppost (acc,gid,postedAt,status,upsMax,nextUpAt,firstAt,link) VALUES ('ba','g',?,'ok',1,1,1,'https://www.facebook.com/groups/g/posts/42')").run(now);
   const id = Number(row.lastInsertRowid), post = () => x.prepare('SELECT * FROM ppost WHERE id=?').get(id);
+  const rate = () => { const {done,unsure} = upRates(store,7).total; return [done,unsure]; };
   const up = store.reserveComment(post(),'up','Còn món em nhé');
   const first = store.reserveComment(post(),'first','Giá 2 triệu');
   assert.ok(up && first);
   assert.equal(store.countToday('ba','up'),1);
-  assert.equal(store.upSummary().done7,0);
-  assert.equal(store.upSummary().attempted7,1);
-  assert.equal(store.upSummary().firstDone7,0);
+  assert.deepEqual(rate(),[0,1]);
   assert.equal(store.confirmPublicationComment(id,up,''),false);
   assert.equal(store.confirmPublicationComment(id,up,'90'),true);
   assert.equal(store.confirmPublicationComment(id,first,'90'),false);
   assert.equal(store.confirmPublicationComment(id,first,'91'),true);
-  assert.equal(store.upSummary().done7,1);
-  assert.equal(store.upSummary().firstDone7,1);
+  assert.deepEqual(rate(),[1,0]);
   const report = publicationReport(store,limit);
   assert.deepEqual(report.commentTotals.up,{attempted:1,published:1});
   assert.deepEqual(report.commentTotals.first,{attempted:1,published:1});

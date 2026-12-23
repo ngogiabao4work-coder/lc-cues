@@ -109,6 +109,13 @@ function publicationReport(store, params, now = Date.now()) {
   };
 }
 
+/* Mỗi acc đang dùng một dòng. Acc đã gỡ mà còn số trong kỳ thì giữ lại để tổng khớp với danh sách. */
+function byAccount(s, found, line, total) {
+  const accounts = s.accs.map(a => line(a.id, a.name || a.id));
+  for (const acc of found) if (!s.accs.some(a => a.id === acc)) accounts.push({ ...line(acc, acc || 'Chưa rõ acc'), removed: true });
+  for (const row of accounts) for (const k of Object.keys(total)) total[k] += row[k];
+  return { accounts, total };
+}
 /* Trang chủ: mỗi acc một dòng, gộp còn 3 kết quả. Cùng kỳ và cách đếm với Lịch sử gửi. */
 function accountSummary(store, value, now = Date.now()) {
   const { period, since, until } = reportPeriod(value, now), s = store.settings();
@@ -118,12 +125,24 @@ function accountSummary(store, value, now = Date.now()) {
     const waiting = r.pending + r.uncertain;
     return { acc, name, sent: r.attempts, live: r.posts, waiting, failed: r.attempts - r.posts - waiting, buyers: r.buyers };
   };
-  const accounts = s.accs.map(a => line(a.id, a.name || a.id));
-  // Acc đã gỡ vẫn có bài trong kỳ: giữ lại để tổng khớp với danh sách.
-  for (const acc of rows.keys()) if (!s.accs.some(a => a.id === acc)) accounts.push({ ...line(acc, acc || 'Chưa rõ acc'), removed: true });
-  const total = { sent: 0, live: 0, waiting: 0, failed: 0, buyers: 0 };
-  for (const row of accounts) for (const k of Object.keys(total)) total[k] += row[k];
-  return { period, accounts, total };
+  return { period, ...byAccount(s, rows.keys(), line, { sent: 0, live: 0, waiting: 0, failed: 0, buyers: 0 }) };
+}
+/* Trang chủ: lượt up đã xong trong kỳ. Lượt chưa tới giờ và lượt gỡ vì món đã bán thì không tính. */
+const UP_SKIPS = { 'hết lượt hôm nay': 'full', 'bài đang tự nổi': 'hot', 'lỡ giờ (acc bận, không kịp mở bài)': 'busy' };
+function upRates(store, value, now = Date.now()) {
+  const { period, since, until } = reportPeriod(value, now), rows = new Map();
+  const empty = () => ({ done: 0, unsure: 0, skipped: 0, full: 0, hot: 0, busy: 0 });
+  const at = acc => { if (!rows.has(acc)) rows.set(acc, empty()); return rows.get(acc); };
+  for (const r of store.x.prepare(`SELECT acc, SUM(facebookCommentId != '') done, SUM(facebookCommentId = '') unsure
+    FROM pact WHERE kind = 'up' AND t >= ? AND t < ? GROUP BY acc`).all(since, until)) Object.assign(at(r.acc), { done: r.done, unsure: r.unsure });
+  for (const r of store.x.prepare(`SELECT p.acc, u.skipNote note, COUNT(*) n FROM pup u JOIN ppost p ON p.id = u.postId
+    WHERE u.doneAt >= ? AND u.doneAt < ? AND u.skipNote != '' GROUP BY p.acc, u.skipNote`).all(since, until)) {
+    const reason = UP_SKIPS[r.note];
+    if (!reason) continue;
+    at(r.acc)[reason] += r.n;
+    at(r.acc).skipped += r.n;
+  }
+  return { period, ...byAccount(store.settings(), rows.keys(), (acc, name) => ({ acc, name, ...(rows.get(acc) || empty()) }), empty()) };
 }
 const countToFix = (store, now = Date.now()) => store.x.prepare(`SELECT COUNT(*) n FROM ppost p WHERE p.postedAt >= ? AND ${FIX}`).get(reportPeriod(30, now).since).n;
 
@@ -159,4 +178,4 @@ function itemStats(store, acc, now = Date.now()) {
   return { acc, accName: store.accName(acc, store.settings()), rows };
 }
 
-module.exports = { publicationReport, accountSummary, countToFix, notionPostingDates, itemStats };
+module.exports = { publicationReport, accountSummary, upRates, countToFix, notionPostingDates, itemStats };

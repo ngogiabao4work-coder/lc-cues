@@ -1,8 +1,9 @@
 'use strict';
 
 const buyerInbox = (() => {
-  const list = $('#po_cust'), oldList = $('#po_oldRows'), clear = $('#po_custClear');
-  let rows = [], selected = 0, opened = 0, editing = 0, activityRequest = 0;
+  const card = $('#po_custCard'), list = $('#po_cust'), clear = $('#po_custClear'), all = $('#po_custAll');
+  const FIRST = 5;   // số câu hiện sẵn trên Trang chủ
+  let rows = [], shown = [], expanded = false, selected = 0, opened = 0, editing = 0, activityRequest = 0;
   const drafts = new Map();
   const node = id => list.querySelector(`[data-buyer="${id}"]`);
   const icon = name => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
@@ -31,7 +32,7 @@ const buyerInbox = (() => {
     const answered = c.replied === 1;
     const uncertain = c.replied === -1;
     const maybe = c.buyer === 2;
-    const status = answered ? 'Đã trả lời' : maybe ? 'Có thể là khách' : uncertain ? 'Chưa xác nhận gửi' : 'Chưa trả lời';
+    const mark = answered || !c.verified ? '' : uncertain ? 'Chưa xác nhận gửi' : maybe ? 'Có thể là khách' : '';
     const customer = c.verified && !maybe
       ? `<button type="button" class="buyer-name" data-customer="publication" data-source-id="${c.id}" aria-haspopup="dialog" title="Mở hồ sơ">${esc(c.author || 'Khách')}</button>`
       : `<b>${esc(c.author || 'Khách')}</b>`;
@@ -44,9 +45,8 @@ const buyerInbox = (() => {
         <div>${customer} <span class="buyer-text">${esc(c.text)}</span></div>
         ${answered && c.replyText ? `<div class="buyer-sent">${icon('message-circle')} ${esc(c.replyText)}</div>` : ''}
         <small>${esc(label)}</small>
-        ${c.wait ? `<small class="buyer-wait">${esc(c.wait)}</small>` : ''}
+        ${mark || c.wait ? `<small class="buyer-wait">${mark ? `<i class="${uncertain ? 'uncertain' : ''}">${mark}</i> ` : ''}${esc(c.wait || '')}</small>` : ''}
       </div>
-      ${c.verified ? `<span class="buyer-status ${answered ? 'answered' : uncertain ? 'uncertain' : ''}">${status}</span>` : ''}
       <div class="buyer-actions">
         ${actions}
         ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" title="Mở bình luận trên Facebook" aria-label="Mở bình luận trên Facebook">${icon('external-link')}</a>` : ''}
@@ -60,38 +60,51 @@ const buyerInbox = (() => {
     list.querySelector('[aria-current]')?.removeAttribute('aria-current');
     selected = current ? id : 0;
     opened = 0;
+    $('#po_custKeys').hidden = !selected;
     if (!current) return;
     current.setAttribute('aria-current', 'true');
-    if (reveal && tab === 'post' && poSub === 'cust') current.scrollIntoView({block:'nearest'});
+    if (reveal && tab === 'home') current.scrollIntoView({block:'nearest'});
+  }
+
+  const sync = (container, data) => syncRows(container, data, c => c.id,
+    c => c.id === editing ? 'editing' : JSON.stringify([c, accName(c.acc)]), markup, 'buyer');
+
+  /* 5 câu mới nhất. Câu đang chọn hoặc đang soạn vẫn giữ chỗ khi có khách mới hỏi thêm. */
+  function draw() {
+    shown = rows.filter((c, i) => expanded || i < FIRST || c.id === editing || c.id === selected);
+    sync(list, shown);
+    all.hidden = rows.length <= FIRST;
+    all.textContent = expanded ? 'Thu gọn' : `Xem hết ${rows.length} câu`;
+    all.setAttribute('aria-expanded', String(expanded));
   }
 
   function render() {
-    const before = rows, old = PO.unverifiedCustomers || [];
-    const previousIndex = before.findIndex(c => c.id === selected);
-    rows = PO.customers || [];
-    const editor = list.querySelector('.buyer-edit');
-    const refreshRows = (container, data) => syncRows(container, data, c => c.id,
-      c => JSON.stringify([c, accName(c.acc)]), markup, 'buyer');
-    refreshRows(list, rows);
-    refreshRows(oldList, old);
-    if (poCustMutating) $('#po_custCard').querySelectorAll('[data-drop]').forEach(ButtonUI.sync);
-    $('#po_custN').textContent = PO.newBuyers ? PO.newBuyers + ' chưa trả lời' : '';
-    $('#po_custKeys').hidden = !rows.length;
-    $('#po_custEmpty').hidden = !!rows.length;
-    $('#po_custEmpty').textContent = 'Chưa có câu hỏi mới.';
-    $('#po_oldCustomers').hidden = !old.length;
-    $('#po_oldSummary').textContent = `Câu hỏi cũ chưa xác minh (${old.length}${old.length === 60 ? '+' : ''})`;
-    clear.disabled = !rows.length && !old.length;
-    const fresh = rows.length && !before.some(c => c.id === rows[0].id) && rows[0].id > (before[0]?.id || 0);
+    const before = shown.findIndex(c => c.id === selected), old = PO.unverifiedCustomers || [];
+    const done = (PO.customers || []).filter(c => c.replied === 1);
+    rows = (PO.customers || []).filter(c => c.replied !== 1);
     if (editing) {
       const current = rows.find(c => c.id === editing);
-      if (!current || current.replied === 1 || current.replied === -1 && editor?.querySelector('textarea')) {
-        closeEditor();
-      } else if (editor && !editor.isConnected) node(editing).append(editor);
+      if (!current || current.replied === -1 && node(editing)?.querySelector('textarea')) closeEditor();
     }
-    if (fresh && !editing) select(rows[0].id, before.length > 0);
-    else if (!node(selected)) select(rows[Math.max(0, Math.min(previousIndex, rows.length - 1))]?.id);
-    else node(selected).setAttribute('aria-current', 'true');
+    draw();
+    sync($('#po_doneRows'), done);
+    sync($('#po_oldRows'), old);
+    if (poCustMutating) card.querySelectorAll('[data-drop]').forEach(ButtonUI.sync);
+    const count = $('#po_custN');
+    count.hidden = !PO.newBuyers;
+    count.textContent = PO.newBuyers || '';
+    count.title = PO.newBuyers + ' câu chưa trả lời';
+    const empty = $('#po_custEmpty');
+    empty.hidden = !!rows.length;
+    empty.innerHTML = icon('circle-check') + ' Đã trả lời hết khách.';
+    $('#po_doneCustomers').hidden = !done.length;
+    $('#po_doneSummary').textContent = `Đã trả lời gần đây (${done.length})`;
+    $('#po_oldCustomers').hidden = !old.length;
+    $('#po_oldSummary').textContent = `Câu hỏi cũ chưa xác minh (${old.length}${old.length === 60 ? '+' : ''})`;
+    clear.hidden = !rows.length && !done.length && !old.length;
+    if (!selected) return;
+    if (node(selected)) node(selected).setAttribute('aria-current', 'true');
+    else select(shown[Math.max(0, Math.min(before, shown.length - 1))]?.id);
   }
 
   async function mutate(action, data) {
@@ -116,6 +129,7 @@ const buyerInbox = (() => {
   function closeEditor() {
     list.querySelector('.buyer-edit')?.remove();
     node(editing)?.querySelector('[data-reply]')?.focus({preventScroll:true});
+    if (node(editing)) node(editing).renderStamp = '';   // vẽ lại dòng này ở lần cập nhật tới
     editing = 0;
   }
 
@@ -136,9 +150,10 @@ const buyerInbox = (() => {
     if (item.replied === 0) {
       if (!await mutate('manual', {id,confirm:false})) return;
       item = rows.find(c => c.id === id);
-      if (!item || item.replied === 1 || tab !== 'post' || poSub !== 'cust') return;
+      if (!item || item.replied === 1 || tab !== 'home') return;
     }
     editing = id;
+    node(id).renderStamp = 'editing';
     select(id);
     const panel = document.createElement('div');
     panel.className = 'buyer-edit';
@@ -147,7 +162,7 @@ const buyerInbox = (() => {
       ? `<p>Radar đã thử gửi. Kiểm tra trên Facebook trước khi xác nhận.</p>
          <button type="button" class="btn" data-open>Kiểm tra trên Facebook</button>`
       : `<textarea rows="2" maxlength="1500" placeholder="Soạn câu trả lời để dán trên Facebook…" aria-label="Soạn câu trả lời cho ${esc(item.author)}"></textarea>
-         <button type="button" class="btn pri" data-copy>Sao chép và mở Facebook</button>`;
+         <button type="button" class="btn hm-primary" data-copy>Sao chép và mở Facebook</button>`;
     panel.insertAdjacentHTML('beforeend', `<button type="button" class="btn" data-replied>Đã gửi trên Facebook</button>
       <button type="button" class="btn" data-close>Đóng</button>`);
     node(id).append(panel);
@@ -177,11 +192,26 @@ const buyerInbox = (() => {
       return openComment(id);
     }
     if (button.hasAttribute('data-replied')) {
-      if (await mutate('manual', {id,confirm:true})) drafts.delete(id);
+      const item = rows.find(c => c.id === id), draft = drafts.get(id);
+      if (!await mutate('manual', {id,confirm:true})) return;
+      drafts.delete(id);
+      if (item?.replied === 0) undoOffer('Đã đánh dấu trả lời ' + (item.author || 'khách'), [], async () => {
+        await mutate('manual', {id,undo:true});
+        if (draft) drafts.set(id, draft);
+      });
     }
   }
 
-  $('#po_custCard').addEventListener('click', e => {
+  all.onclick = () => {
+    expanded = !expanded;
+    if (!expanded && !editing) select(0);
+    draw();
+  };
+  // Phím tắt chỉ dùng khi đang chọn một câu, để ↑ ↓ vẫn cuộn Trang chủ như thường.
+  document.addEventListener('click', e => {
+    if (selected && !editing && e.target.isConnected && !card.contains(e.target) && !e.target.closest('#undoBar, dialog')) select(0);
+  });
+  card.addEventListener('click', e => {
     const row = e.target.closest('[data-buyer]');
     if (!row) return;
     const id = Number(row.dataset.buyer);
@@ -195,25 +225,25 @@ const buyerInbox = (() => {
   });
 
   clear.onclick = ButtonUI.action(() => {
-    const through = Math.max(...[...rows,...(PO.unverifiedCustomers || [])].map(c => c.id));
+    const through = Math.max(...[...PO.customers,...(PO.unverifiedCustomers || [])].map(c => c.id));
     if (through > 0) return remove({through}).catch(() => {});
   });
 
   document.addEventListener('keydown', event => {
-    if (tab !== 'post' || poSub !== 'cust' || !rows.length || event.defaultPrevented ||
+    if (tab !== 'home' || !selected || !PO || event.defaultPrevented ||
         event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat ||
         event.isComposing || document.querySelector('dialog[open], [popover]:popover-open')) return;
     if (editing && event.key === 'Escape') { event.preventDefault(); closeEditor(); return; }
-    if (event.target.closest('input, textarea, select, [contenteditable], #po_activity')) return;
+    if (event.target.closest('input, textarea, select, [contenteditable]')) return;
     const key = event.key.toLowerCase();
     if (!['arrowup','arrowdown','t','e','r'].includes(key)) return;
     event.preventDefault();
     if (poCustMutating) return;
-    const index = rows.findIndex(c => c.id === selected);
+    const index = shown.findIndex(c => c.id === selected);
     if (key === 'e') return node(selected)?.querySelector('[data-reply]')?.click();
     if (key === 'r') return node(selected)?.querySelector('[data-drop]')?.click();
     if (key !== 't' || opened === selected) {
-      const next = rows[index + (key === 'arrowup' ? -1 : 1)];
+      const next = shown[index + (key === 'arrowup' ? -1 : 1)];
       if (!next) return;
       closeEditor();
       select(next.id, true);

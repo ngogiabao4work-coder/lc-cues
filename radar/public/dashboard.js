@@ -3,7 +3,7 @@
 window.homePanel = (() => {
   const root = document.getElementById('homeRoot');
   const q = selector => root.querySelector(selector);
-  const labels = {tasks:'Cần xử lý', posting:'Đăng bài', sales:'Doanh số'};
+  const labels = {tasks:'Cần xử lý', posting:'Đăng bài', up:'Tỷ lệ up', sales:'Doanh số'};
   const periods = {today:'Hôm nay', yesterday:'Hôm qua', week:'7 ngày qua', days30:'30 ngày qua',
     month:'Tháng này', lastMonth:'Tháng trước', custom:'Chọn ngày…'};
   const icon = svgIco, arrow = icon('chevron-right');
@@ -22,6 +22,8 @@ window.homePanel = (() => {
     const saved = JSON.parse(localStorage.getItem(key));
     if (Array.isArray(saved)) {
       const valid = saved.filter(x => x && Object.hasOwn(labels,x.id) && typeof x.visible === 'boolean');
+      // Bố cục lưu trước khi có thẻ Tỷ lệ up: đặt ngay sau Đăng bài, giữ nguyên các lựa chọn khác.
+      if (!valid.some(x=>x.id==='up')) valid.splice(valid.findIndex(x=>x.id==='posting')+1,0,{id:'up',visible:true});
       if (valid.length === layout.length && new Set(valid.map(x=>x.id)).size === layout.length && valid.some(x=>x.visible)) {
         layout = valid;
       }
@@ -40,6 +42,8 @@ window.homePanel = (() => {
   <div id="hmError" role="alert" hidden></div>
   <div id="hmContent" aria-live="off">Đang đọc số liệu…</div>
   <dialog id="hmDialog" aria-labelledby="hmTitle"></dialog>`;
+  // Khung Khách hỏi nằm ngoài phần vẽ lại mỗi phút, để chữ đang soạn không mất.
+  q('#hmContent').before(document.getElementById('po_custCard'));
   const modal = q('#hmDialog'), dates = q('#hmDates'), filter = q('#hmPeriod');
   const notice = q('#hmError');
   function error(message) {
@@ -155,7 +159,6 @@ window.homePanel = (() => {
   function tasks({stock,tasks,systems,needs={}}) {
     const rows = [
       [tasks.paused,'paused','Acc đang nghỉ vì cảnh báo','triangle-alert'],
-      [tasks.buyers,'cust','Khách hỏi chưa trả lời','message-circle'],
       [tasks.publications,'review','Lượt gửi cần đối soát','circle-alert'],
       [tasks.fix,'fix','Bài cần sửa chữ','clipboard-list'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
@@ -184,25 +187,43 @@ window.homePanel = (() => {
     if (acc.held) return '<em>Đang tạm dừng</em>';
     return acc.target ? 'Mục tiêu '+acc.target+'/ngày' : 'Chưa đặt mục tiêu';
   }
+  const count = (n,of,label) => `<div class="hm-num"><b>${typeof n==='number'?number.format(n):n}</b><small>${of===undefined?'':'/ '+number.format(of)+' '}${label}</small></div>`;
+  const legend = (kinds,totals) => `<div class="hm-legend">${kinds.map(([k,label])=>`<span><i class="hm-${k}"></i>${label} <b>${number.format(totals[k])}</b></span>`).join('')}</div>`;
+  const postingPeriods = [['today','Hôm nay'],['yesterday','Hôm qua'],['7','7 ngày'],['30','30 ngày']];
+  const periodSwitch = (current,label) => `<div class="hm-switch" role="group" aria-label="${label}">${postingPeriods.map(([id,name])=>
+    `<button type="button" data-home="postingPeriod" data-period="${id}" aria-pressed="${id===current}">${name}</button>`).join('')}</div>`;
   function posting({posting:p,tasks}) {
     const a = p.activity, today = p.period === 'today';
     const showReview = tasks.publications && !layout.some(row=>row.id==='tasks' && row.visible);
     const max = Math.max(1,...p.accounts.map(acc=>Math.max(acc.sent,today ? acc.target : 0)));
-    const count = (n,of,label) => `<div class="hm-num"><b>${number.format(n)}</b><small>${of===undefined?'':'/ '+number.format(of)+' '}${label}</small></div>`;
     const bar = acc => `<div class="hm-result" role="img" aria-label="${outcomes.map(([k,label])=>label+' '+acc[k]).join(', ')}">
       <div style="width:${100*Math.max(acc.sent,today ? acc.target : 0)/max}%">${outcomes.filter(([k])=>acc[k]).map(([k])=>`<i class="hm-${k}" style="flex-grow:${acc[k]}"></i>`).join('')}
       ${today && acc.target>acc.sent ? `<i style="flex-grow:${acc.target-acc.sent}"></i>` : ''}</div></div>`;
     const t = p.total;
-    return `<div class="hm-head"><h2>Đăng bài</h2><div class="hm-switch" role="group" aria-label="Kỳ đăng bài">
-        ${[['today','Hôm nay'],['yesterday','Hôm qua'],['7','7 ngày'],['30','30 ngày']].map(([id,label])=>
-          `<button type="button" data-home="postingPeriod" data-period="${id}" aria-pressed="${id===p.period}">${label}</button>`).join('')}</div></div>
+    return `<div class="hm-head"><h2>Đăng bài</h2>${periodSwitch(p.period,'Kỳ đăng bài')}</div>
       ${a.active || a.queued ? `<div class="hm-row"><b>${a.active} phiên chạy · ${a.queued} chờ</b></div>` : ''}
       ${p.accounts.map(acc=>`<div class="hm-account"><div class="hm-name"><b>${esc(String(acc.name))}</b><small>${accountState(acc)}</small></div>
         ${bar(acc)}${count(acc.live,acc.sent,'lên')}${count(acc.buyers,undefined,'khách hỏi')}</div>`).join('')}
       ${p.accounts.length>1 ? `<div class="hm-account hm-all"><b>Cả ${p.accounts.length} acc</b>${count(t.live,t.sent,'lên')}${count(t.buyers,undefined,'khách hỏi')}</div>` : ''}
-      <div class="hm-legend">${outcomes.map(([k,label])=>`<span><i class="hm-${k}"></i>${label} <b>${number.format(t[k])}</b></span>`).join('')}</div>
+      ${legend(outcomes,t)}
       <p class="hm-caption">Tự đối soát: ${esc(p.autoReview)}</p>
       <div class="hm-foot">${link('cal','Lịch đăng')}${showReview ? link('review',tasks.publications+' lượt cần đối soát') : ''}${link('rep','Chi tiết')}</div>`;
+  }
+  /* Một nút kỳ ở thẻ Đăng bài dùng cho cả hai thẻ. Đăng bài đang ẩn thì thẻ này có nút riêng. */
+  const upKinds = [['done','Đã up'],['unsure','Chưa xác nhận'],['skipped','Bỏ lượt']];
+  const upReasons = [['full','Hết lượt trong ngày'],['hot','Bài đang tự nổi'],['busy','Acc bận']];
+  function up({up:u}) {
+    const all = r => r.done+r.unsure+r.skipped, max = Math.max(1,...u.accounts.map(all)), t = u.total;
+    const rate = r => count(r.done,all(r),'lượt') + count(all(r) ? Math.round(100*r.done/all(r))+'%' : '–',undefined,'đã up');
+    const shared = layout.some(row=>row.id==='posting' && row.visible);
+    const why = upReasons.filter(([k])=>t[k]).sort(([a],[b])=>t[b]-t[a]);
+    return `<div class="hm-head"><h2>Tỷ lệ up</h2>${shared ? `<small>${postingPeriods.find(([id])=>id===u.period)[1]}, theo kỳ của Đăng bài</small>` : periodSwitch(u.period,'Kỳ up bài')}</div>
+      ${all(t) ? u.accounts.map(r=>`<div class="hm-account"><div class="hm-name"><b>${esc(String(r.name))}</b>${r.removed?'<small>Đã gỡ khỏi app</small>':''}</div>
+        <div class="hm-result" role="img" aria-label="${upKinds.map(([k,label])=>label+' '+r[k]).join(', ')}"><div style="width:${100*all(r)/max}%">
+          ${upKinds.filter(([k])=>r[k]).map(([k])=>`<i class="hm-${k}" style="flex-grow:${r[k]}"></i>`).join('')}</div></div>${rate(r)}</div>`).join('')
+        + (u.accounts.length>1 ? `<div class="hm-account hm-all"><b>Cả ${u.accounts.length} acc</b>${rate(t)}</div>` : '') + legend(upKinds,t)
+        : '<p class="hm-empty">Chưa có lượt up nào trong kỳ này.</p>'}
+      ${why.length ? `<div class="hm-foot"><span>Lý do bỏ: ${why.map(([k,label])=>label+' <b>'+number.format(t[k])+'</b>').join(' · ')}</span></div>` : ''}`;
   }
   let sourcesOpen = false;
   function systems({systems:s,posting:p}) {
@@ -239,7 +260,7 @@ window.homePanel = (() => {
     q('.hm-period').hidden = !showSales;
     dates.hidden = !showSales || filter.value !== 'custom';
     const content = layout.filter(x=>x.visible).map(({id})=>
-      `<article class="hm-box hm-${id}">${({sales,tasks,posting})[id](data)}</article>`).join('');
+      `<article class="hm-box hm-${id}">${({sales,tasks,posting,up})[id](data)}</article>`).join('');
     const html = '<div class="hm-grid">'+content+'</div>'+systems(data);
     if (html === last) return;
     last = html;
@@ -291,6 +312,7 @@ window.homePanel = (() => {
   }
   async function refresh(auto=false) {
     if (tab!=='home' || document.hidden) return;
+    refreshPostBadges(true).catch(()=>{});   // Khách hỏi đọc từ dữ liệu của Đăng bài
     if (auto && (loading || modal.open)) return idle();
     clearTimeout(timer);
     loading?.abort();

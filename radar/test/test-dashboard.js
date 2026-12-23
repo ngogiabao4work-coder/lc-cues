@@ -92,6 +92,25 @@ test('Tách doanh số ký gửi, khoản còn phải trả và chênh lệch th
   assert.equal(home().consign.missing,1);
   assert.equal(home().consign.gross,0);
 });
+test('Tỷ lệ up: đếm theo giờ gửi và giờ bỏ, đúng kỳ, giữ acc đã gỡ, không đưa mã bài ra ngoài',t=>{
+  const {sql,home} = fixture(t);
+  const vn = Date.parse('2026-12-19T17:00:00+07:00'), day = 86400000, midnight = Date.parse('2026-12-19T00:00:00+07:00');
+  sql.exec("DELETE FROM pact; DELETE FROM pup; DELETE FROM ppost; INSERT INTO ppost(id,acc) VALUES(1,'A'),(2,'gone')");
+  const act = sql.prepare("INSERT INTO pact(acc,kind,t,postId,facebookCommentId) VALUES(?,?,?,1,?)");
+  const slot = sql.prepare("INSERT INTO pup(postId,n,at,doneAt,skipNote) VALUES(?,1,?,?,?)");
+  act.run('A','up',midnight,'1'); act.run('A','up',vn,''); act.run('A','first',vn,'2'); act.run('A','reply',vn,'3');
+  act.run('A','up',midnight-1,'4');
+  slot.run(1,vn,vn,'bài đang tự nổi'); slot.run(1,vn,vn,''); slot.run(1,vn+day,0,''); slot.run(1,vn,vn,'món đã bán');
+  slot.run(2,vn-2*day,vn-2*day,'hết lượt hôm nay');
+  const up = q => home(q,vn).up, sum = u => [u.total.done,u.total.unsure,u.total.skipped];
+  assert.deepEqual(sum(up('posting=today')),[1,1,1]);
+  assert.deepEqual(sum(up('posting=yesterday')),[1,0,0]);
+  const week = up('posting=7');
+  assert.deepEqual(sum(week),[2,1,2]);
+  assert.deepEqual([week.total.full,week.total.hot,week.total.busy],[1,1,0]);
+  assert.deepEqual([week.accounts.at(-1).name,week.accounts.at(-1).removed,week.accounts.at(-1).skipped],['gone',true,1]);
+  assert.ok(week.accounts.every(r=>!('acc' in r)));
+});
 test('Thẻ Đăng bài: mỗi acc một dòng, ba kết quả cộng đủ số gửi, theo kỳ giờ Việt Nam',t=>{
   const {sql,store,home} = fixture(t);
   const vn = Date.parse('2026-12-19T17:00:00+07:00'), day = 86400000, midnight = Date.parse('2026-12-19T00:00:00+07:00');

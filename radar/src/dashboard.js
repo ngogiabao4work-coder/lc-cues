@@ -1,7 +1,7 @@
 'use strict';
 
 const { pendingCount } = require('./order-finance');
-const { accountSummary, countToFix } = require('./post-report');
+const { accountSummary, upRates, countToFix } = require('./post-report');
 const { statusLine } = require('./auto-review');
 
 // Ngày lịch theo máy, cùng múi giờ với Lịch đăng. Tính khoảng bằng ngày UTC
@@ -75,7 +75,7 @@ function sales(sql, range) {
   return {current, previous, series, monthAmount};
 }
 
-function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today, now, postingPeriod) {
+function operations({db,poster,inventory,scanner,saleCheck}, today, now, postingPeriod) {
   const sql = db.db;
   const stock = sql.prepare(`SELECT COUNT(*) available, COALESCE(SUM(i.cost) FILTER (WHERE i.cost>0),0) capital,
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')) held,
@@ -103,6 +103,8 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
     held:!!poster.runners?.[acc]?.hold,
     pausedUntil:Number(settings.pausedUntil?.[acc]) > now ? Number(settings.pausedUntil[acc]) : 0
   }))};
+  const rates = upRates(poster.store, postingPeriod, now);
+  const up = {...rates, accounts:rates.accounts.map(({acc,...row}) => row)};
   const {notion,drive} = inventory.status();
   const sync = source => ({configured:!!source.configured, busy:!!source.busy, error:!!source.configured && !!source.error, at:Number(source.lastAt)||0});
   let published = 0;
@@ -110,10 +112,10 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
   catch { /* Bản ghi cũ hỏng không được làm mất số liệu bán hàng. */ }
   const systems = {notion:sync(notion), drive:sync(drive), scanning:!!scanner.status.running, published};
   // Lượt chờ đối soát không mất theo ngày, nên lấy đúng tổng của bảng Đối soát lượt gửi.
-  const tasks = {pending:pendingCount(sql), buyers:newBuyerCount(), review:saleCheck.count(), backlog:notion.backlog || 0,
+  const tasks = {pending:pendingCount(sql), review:saleCheck.count(), backlog:notion.backlog || 0,
     publications:poster.store.reviewPublications(1)[0]?.total || 0,
     paused:posting.accounts.filter(a => a.pausedUntil).length, fix:countToFix(poster.store, now)};
-  return {stock,kg,posting,systems,tasks};
+  return {stock,kg,posting,up,systems,tasks};
 }
 
 function createDashboard(deps) {

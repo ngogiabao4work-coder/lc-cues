@@ -169,7 +169,7 @@
 #post .pw-why { flex-wrap: wrap; }
 #post .pw-why:empty { display:none; }
 #post .po-library-bar { justify-content: space-between; margin: 16px 0 12px; }
-#post :is(#po_jobs, #po_runs, #po_cust, #po_review, .po-list) { overflow-x: auto; }
+#post :is(#po_jobs, #po_runs, #po_review, .po-list) { overflow-x: auto; }
 #post #po_jobs th { position: static; white-space: nowrap; }
 #post #po_jobs :is(td,th) { padding: 12px 8px; vertical-align: middle; }
 #post #po_jobs td { overflow-wrap: anywhere; }

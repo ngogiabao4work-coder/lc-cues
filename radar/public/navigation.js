@@ -38,6 +38,7 @@ const navigation = (() => {
   }
 
   function go(name, sub, side, restoring = false) {
+    if (name === 'post' && sub === 'cust') name = 'home';   // Khách hỏi nằm ở Trang chủ
     if (name === 'stock') name = 'ctl';
     if (name === 'post' && (sub || read('lcr_posub')) === 'kg') {
       sub = 'wait';

@@ -31,9 +31,10 @@
 #homeRoot [data-home=reload], #homeRoot [data-home=close] { width:36px; padding:0 }
 #hmDates label { display:flex; gap:8px; align-items:center }
 #hmError { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:12px; margin-bottom:14px; color:var(--warn); background:var(--warnbg) }
-.hm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px }
+.hm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:dense; gap:18px }
 .hm-box { min-width:0; display:flex; flex-direction:column; padding:var(--hm-pad); background:var(--card); border:1px solid var(--line); border-radius:16px; container-type:inline-size }
-.hm-box:last-child:nth-child(odd) { grid-column:1/-1 }
+/* Cần xử lý luôn trọn hàng. Các thẻ còn lại đi từng đôi, thẻ lẻ cuối cùng cũng trọn hàng. */
+.hm-tasks, .hm-box:nth-last-child(1 of :not(.hm-tasks)):nth-child(odd of :not(.hm-tasks)) { grid-column:1/-1 }
 #homeRoot h2 { margin:0; font-size:19px; font-weight:640; line-height:1.35; letter-spacing:-.02em; color:var(--ink) }
 .hm-head,.hm-row,.hm-foot { justify-content:space-between; flex-wrap:wrap }
 .hm-head { margin-bottom:15px }
@@ -98,8 +99,9 @@
 .hm-legend { display:flex; flex-wrap:wrap; gap:4px 18px; padding:4px 0 10px; font-size:13px; color:var(--mut) }
 .hm-legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px }
 .hm-legend b { color:var(--ink); font-weight:620 }
-#homeRoot i.hm-live { background:light-dark(#137046,#36A56C) }
-#homeRoot i.hm-waiting { background:light-dark(#B7B3AB,#6A6862) }
+#homeRoot i:is(.hm-live,.hm-done) { background:light-dark(#137046,#36A56C) }
+#homeRoot i.hm-unsure { background:light-dark(#C98A12,#BF8413) }
+#homeRoot i:is(.hm-waiting,.hm-skipped) { background:light-dark(#B7B3AB,#6A6862) }
 #homeRoot i.hm-failed { background:light-dark(#B3352A,#D95F4E) }
 .hm-goal progress { width:100%; height:7px; border:none; border-radius:10px; background:var(--card2); accent-color:var(--hm-accent) }
 .hm-goal progress::-webkit-progress-bar { background:var(--card2); border-radius:10px }
@@ -125,6 +127,12 @@
 @media (prefers-reduced-motion:no-preference) {
   #hmDialog[open] { animation:hm-enter .23s cubic-bezier(.16,1,.3,1) }
   @keyframes hm-enter { from { opacity:.8; transform:translateY(8px); box-shadow:0 5px 16px #0001 } }
+}
+@container (min-width:700px) {
+  .hm-tasks .hm-taskList { display:grid; grid-template-columns:1fr 1fr; gap:0 36px }
+  .hm-tasks .hm-clear { grid-column:1/-1 }
+  #homeRoot .hm-tasks .hm-task+.hm-task { border-top:0 }
+  .hm-tasks .hm-quick { grid-template-columns:repeat(4,1fr) }
 }
 @container (max-width:815px) {
   .hm-grid { grid-template-columns:1fr; gap:14px }

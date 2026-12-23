@@ -70,6 +70,7 @@ test('Radar và Khách hỏi mở cùng hồ sơ, giữ lịch sử bình luận
   assert.equal(await p.locator('#nav [data-t=cmt]').count(),0);
   for(const [route,source] of [['radar','radar'],['post/cust','publication']]) {
     await p.goto(base+'/#'+route);
+    if(source==='publication')await p.click('#po_doneSummary');
     await p.click('[data-customer='+source+']');
     await p.locator('.cr-event').first().waitFor();
     const content=await p.innerText('#customerDialog');

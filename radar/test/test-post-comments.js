@@ -190,6 +190,10 @@ test('Bấm trả lời thủ công dừng lịch và chỉ ghi đã trả lời
   assert.equal(store.reserveComment(p,'reply','Xin chào',id),0);
   store.manualReply(id,true);
   assert.equal(state().replied,1);
+  store.reopenReply(id);
+  assert.deepEqual([state().replied,state().replyAt],[0,0]);
+  assert.equal(store.reserveComment(p,'reply','Xin chào',id),0,'hoàn tác xong app vẫn không tự trả lời');
+  store.manualReply(id,true);
   const other = add.run(p.id,'Khách khác').lastInsertRowid;
   const event = store.reserveComment(p,'reply','Chào em',other);
   assert.ok(event);
@@ -197,4 +201,5 @@ test('Bấm trả lời thủ công dừng lịch và chỉ ghi đã trả lời
   assert.equal(store.reserveComment(p,'reply','Chào em',other),0);
   assert.equal(store.confirmPublicationComment(p.id,event,'2000',other),true);
   assert.equal(x.prepare('SELECT handled FROM pcmt WHERE id=?').get(other).handled,1);
+  assert.throws(() => store.reopenReply(other),/thay đổi/,'câu app đã gửi thì không đưa về chưa trả lời');
 });

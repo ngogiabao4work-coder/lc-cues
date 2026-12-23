@@ -351,7 +351,7 @@ const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buy
 
 const driveThumbs = require('./src/drive-thumbs').createThumbs({dataDir:DATA_DIR,mediaDir:MEDIA_DIR});
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive,thumbs:driveThumbs});
-const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck, newBuyerCount});
+const dashboard = require('./src/dashboard').createDashboard({db, poster, inventory, scanner, saleCheck});
 const needs = require('./src/needs-worker').customerNeeds(db, DATA_DIR);
 const inbox = require('./src/showroom-inbox').createDesktopInbox(process.env, path.join(DATA_DIR, 'web-dist'));
 const routes = {
@@ -807,6 +807,7 @@ const routes = {
   },
   'POST /api/post/cmt/restore': b => ({ ok: true, restored: poster.store.restoreCustomers(b.token) }),
   'POST /api/post/cmt/manual': b => {
+    if (b.undo === true) { poster.store.reopenReply(positiveId(b.id, 'Mã bình luận')); return { ok: true }; }
     if (typeof b.confirm !== 'boolean') throw Object.assign(new Error('Chọn cách trả lời.'), { http: 400 });
     poster.store.manualReply(positiveId(b.id, 'Mã bình luận'), b.confirm);
     return { ok: true };

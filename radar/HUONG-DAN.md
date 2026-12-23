@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.51.0 – Khách hỏi và Tỷ lệ up trên Trang chủ
+
+- **Khách hỏi chuyển hẳn sang Trang chủ**, nằm trên cùng. Hiện 5 câu mới nhất, bấm **Xem hết** để xem thêm. Tab Khách hỏi trong Đăng bài đã bỏ, số khách chưa trả lời hiện ở nút Trang chủ.
+- Câu đã trả lời gom vào **Đã trả lời gần đây**. Lỡ bấm **Đã trả lời rồi** thì có Hoàn tác trong 6 giây.
+- Phím ↑ ↓ T E R dùng được sau khi em bấm chọn một câu. Chưa chọn thì ↑ ↓ vẫn cuộn trang.
+- Đang soạn câu trả lời mà có thêm khách hay trang tự làm mới thì chữ vẫn còn.
+- **Tỷ lệ up:** mỗi acc một dòng, gồm đã up, chưa xác nhận và bỏ lượt, kèm lý do bỏ. Kỳ xem đi theo nút ở thẻ Đăng bài. Lượt chưa tới giờ và lượt gỡ vì món đã bán không tính.
+- Bố cục em đã lưu trong **Tùy chỉnh** giữ nguyên, thẻ Tỷ lệ up được thêm sau Đăng bài.
+- **Bình luận của mình · 7 ngày qua** chuyển sang **Lịch sử gửi**. Dòng số up cũ trong Cài đặt đăng bài đã bỏ.
+
 ## v5.50.0 – Trả lời khách hỏi dưới bài kỹ hơn
 
 - **Nhận thêm câu hỏi:** "giá", "mã 2", "ip mình nhé", "quan tâm", "có ship k", "sđt"… Câu khen, người bán chen vào không bị tính là khách.
