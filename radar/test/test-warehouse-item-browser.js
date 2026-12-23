@@ -396,3 +396,21 @@ test('Lưu lỗi thì giữ nguyên chữ và sửa tiếp được', async () =
   await said('Đã lưu');
   assert.equal(await note(),'Giữ lại thêm');
 });
+
+test('Đổi món hoặc đóng khi đang ẩn món, bật tắt bài thì báo đúng tên món', async () => {
+  await fresh(1);
+  let release = await hold('/api/web/item');
+  await wi('[data-wi=toggle]').click();
+  await open(2);
+  await release();
+  await said('Chuôi Mộc: Đã ẩn');
+  await fresh(1);
+  release = await hold('/api/post/job/active');
+  await wi(`[data-wi=job][data-id="${single}"]`).click();
+  await wi('.wi-head [data-wi=close]').click();
+  assert.equal(await isOpen(),false);
+  await release();
+  await page.waitForFunction(()=>/^Chuôi Mộc: Đã (bật|tắt) bài$/.test(document.querySelector('#flash')?.textContent));
+  assert.ok((await post('/api/web/item',{id:id(1),prefs:{hidden:false}})).ok());
+  assert.deepEqual(failures,[]);
+});

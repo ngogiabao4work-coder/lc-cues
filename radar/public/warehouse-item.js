@@ -516,10 +516,9 @@ window.itemPanel = (() => {
         await navigator.clipboard.writeText(link());
         return say(row.web.live!=null?'Đã chép link':'Đã chép link. Khách mở được sau lần đăng web tiếp theo.');
       case 'toggle': {
-        const hidden = !row.prefs.hidden;
+        const hidden = !row.prefs.hidden, mine = token, name = row.name;
         await api('/api/web/item','POST',{id:row.id,prefs:{hidden}},true);
-        await refresh();
-        return say(hidden?'Đã ẩn. Web gỡ món này ở lần đăng tiếp theo.':'Đã hiện lại. Món lên web ở lần đăng tiếp theo.');
+        return finish(mine,name,hidden?'Đã ẩn. Web gỡ món này ở lần đăng tiếp theo.':'Đã hiện lại. Món lên web ở lần đăng tiếp theo.');
       }
       case 'preview': {
         await api('/api/web/build','POST',{},true);
@@ -533,12 +532,11 @@ window.itemPanel = (() => {
         return a.focus();
       }
       case 'job': {
-        const job = row.posts.jobs.find(j=>j.id===Number(b.dataset.id));
+        const job = row.posts.jobs.find(j=>j.id===Number(b.dataset.id)), mine = token, name = row.name;
         if (job.kind==='tong' && !confirm(job.active?'Tắt cả bài tổng này? Các món khác trong bài cũng ngừng đăng theo.':'Bật cả bài tổng này? Các món khác trong bài cũng được đăng theo.')) return;
         await api('/api/post/job/active','POST',{id:job.id,on:!job.active},true);
-        loadPost();
-        await refresh();
-        return say(job.active?'Đã tắt bài':'Đã bật bài');
+        loadPost().catch(()=>{});
+        return finish(mine,name,job.active?'Đã tắt bài':'Đã bật bài');
       }
       case 'edit': return openJob(Number(b.dataset.id));
       case 'compose': case 'kg': {
