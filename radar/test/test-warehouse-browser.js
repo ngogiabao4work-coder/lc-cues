@@ -299,6 +299,28 @@ test('thanh web khi tự đăng, web bận, chưa rõ web có gì và chỉ còn
   assert.match(await set({ error: '', connected: false }), /^Kho chưa đồng bộ Notion Bấm Đồng bộ/);
 });
 
+test('đang kiểm ảnh ở nền: tự xem lại sau 5 giây tới khi xong, không vẽ lại khi không đổi, dừng khi rời Kho', async t => {
+  const data = DATA();
+  data.web.checking = true;
+  const { page, mock } = await open(t, { data });
+  await page.locator('#wh_web').getByText('Đang kiểm ảnh').waitFor();
+  await page.evaluate(() => { window.changes = 0; new MutationObserver(list => { changes += list.length; }).observe(document.querySelector('#wh_main'), { childList: true, subtree: true, attributes: true, characterData: true }); });
+  const first = mock.reads;
+  await page.waitForTimeout(3500);
+  assert.equal(mock.reads, first, 'không hỏi dày hơn 5 giây');
+  await page.waitForTimeout(2500);
+  assert.equal(mock.reads, first + 1);
+  assert.equal(await page.evaluate(() => changes), 0);
+  mock.data.web.checking = false;
+  await page.locator('#wh_web').getByText('Đang kiểm ảnh').waitFor({ state: 'detached' });
+  const done = mock.reads;
+  mock.data.web.checking = true;
+  await page.evaluate(() => warehouse.reload());
+  await page.evaluate(() => show('post', 'jobs'));
+  await page.waitForTimeout(5600);
+  assert.equal(mock.reads, done + 1, 'rời Kho thì thôi hỏi');
+});
+
 test('chọn nhiều: ẩn hiện một lượt, giữ món lỗi để thử lại, web bận thì giữ nguyên', async t => {
   let busy = true;
   const { page, mock } = await open(t, { reply: { visibility: ({ ids }, m) => {

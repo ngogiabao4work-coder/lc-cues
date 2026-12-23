@@ -5,7 +5,7 @@
 const warehouse = (() => {
   const root = $('#wh_main');
   const picked = new Set();
-  let rows = [], web = {}, comparisons = [], folders = 0, loadedAt = 0, revision = 0, loadError = '', timer;
+  let rows = [], web = {}, comparisons = [], folders = 0, loadedAt = 0, revision = 0, loadError = '', seen = '', timer;
   let mode = 'catalog', state = '', check = 'all', category = '', query = '';
   let deploying = false, deployError = '', working = '', failure = null;
 
@@ -263,6 +263,7 @@ const warehouse = (() => {
       if (unknown && !web.busy) notes.push(unknown.web.why && !what && !/^Chưa có lần đăng/.test(unknown.web.why) ? unknown.web.why+'.' :
         (what?'Chưa biết web đang có gì. ':'')+'Đăng một lần để Kho theo dõi.');
       if (web.busy) notes.push('Đợi việc web đang chạy xong rồi đăng tiếp.');
+      if (web.checking) notes.push('Đang kiểm ảnh.');
       if (!web.connected) notes.push('Bấm Đồng bộ để nối lại Kho Notion.');
     }
     const calm = web.auto && !error.length && !unknown;
@@ -292,6 +293,7 @@ const warehouse = (() => {
       linkSay('Chưa đăng được. '+deployError);
     } finally {
       deploying = false;
+      draw();
       await load();
     }
   }
@@ -338,6 +340,7 @@ const warehouse = (() => {
       }
     } catch(e) { failure = {hidden,text:'Chưa '+verb+' được món nào. '+(e.message || 'Mất kết nối với Radar.')}; }
     working = '';
+    draw();
     await load();
   }
 
@@ -400,6 +403,10 @@ const warehouse = (() => {
     try {
       const data = await api('/api/warehouse','GET',null,true);
       if (request!==revision) return;
+      if (data.web.busy && !deploying || data.web.checking) later(5000);   // xem lại tới khi web rảnh và kiểm xong ảnh
+      const payload = JSON.stringify(data);
+      if (payload===seen && !loadError && !root.querySelector('.is-broken')) { loadedAt = Date.now(); return; }
+      seen = payload;
       const featured = data.featured || [];
       const rank = r => {
         if (offWeb(r)) return featured.length+2;
@@ -423,7 +430,6 @@ const warehouse = (() => {
       loadError = e.message || 'Mất kết nối với Radar.';
     }
     draw();
-    if (web.busy && !deploying) later(5000);
   }
   function later(ms) {
     clearTimeout(timer);
@@ -492,6 +498,7 @@ const warehouse = (() => {
       case 'compare': return run(async()=>{
         await api('/api/web/compare','POST',{ids:[...picked]},true);
         picked.clear();
+        draw();
         await load();
         openLinks('Đã tạo link. Đăng web xong là chép gửi khách được.');
       });
@@ -563,6 +570,7 @@ const warehouse = (() => {
   };
   window.addEventListener('pricesaved',e=>{
     const change = e.detail, r = find(change.id);
+    seen = '';   // thẻ đã đổi trước máy chủ, lần tải tới phải vẽ lại
     if (r) {
       r.price = change.dang;
       r.priceUp = change.up;
@@ -586,7 +594,7 @@ const warehouse = (() => {
     if (tab==='warehouse' && (mode!=='prices' || !loadedAt)) later(400);
   });
   document.addEventListener('visibilitychange',()=>{
-    if (!document.hidden && tab==='warehouse' && mode!=='prices' && Date.now()-loadedAt>30000) load();
+    if (!document.hidden && tab==='warehouse' && mode!=='prices' && (web.checking || Date.now()-loadedAt>30000)) load();
   });
   return {open,openChecks,reload:load,rows:()=>rows,find};
 })();
