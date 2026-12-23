@@ -57,10 +57,19 @@ window.itemPanel = (() => {
   // Vẽ lại một khối mà không làm mất nút đang được chọn bằng bàn phím.
   function put(node,html) {
     const old = document.activeElement;
-    const key = node.contains(old) && old.dataset.wi;
+    const had = node.contains(old), key = had && old.dataset.wi;
     const again = key && `[data-wi="${key}"]`+(old.dataset.id?`[data-id="${old.dataset.id}"]`:'');
     node.innerHTML = html;
     if (again) node.querySelector(again)?.focus({preventScroll:true});
+    if (had) settle();
+  }
+  // Nút vừa bấm không còn thì đưa tiêu điểm tới chỗ gần nhất, để Tab và Esc vẫn chạy trong hồ sơ.
+  function settle(...places) {
+    if (dlg.contains(document.activeElement)) return;
+    for (const place of [...places,'#wi_name']) {
+      const el = q(place);
+      if (el && !el.disabled) return el.focus({preventScroll:true});
+    }
   }
 
   /* ---------- khung ---------- */
@@ -303,7 +312,7 @@ window.itemPanel = (() => {
       const line = qa('.wmark')[draft.activeMark];
       line.scrollIntoView({block:'center'});
       line.querySelector(key==='mark'?'input':'.wtarget').focus({preventScroll:true});
-    }
+    } else settle(`.wmark [data-wi=${key}][data-index="${index}"]`,`.wmark [data-wi=${key}][data-index="${index-1}"]`,'.wpic [data-wi=mark]');
   }
   function readProfile(inputs) {
     const { marks = [], spin = [] } = draft.prefs.profile || {};
@@ -348,6 +357,7 @@ window.itemPanel = (() => {
     if (notion && !confirm('Ghi các ô vừa sửa vào Kho Notion?')) return;
     // Khóa form đến khi vẽ lại xong, chữ gõ thêm trong lúc chờ sẽ mất mà không ai hay.
     const mine = token, name = base.name;
+    const at = form.contains(document.activeElement) && document.activeElement.name;
     saving = form.inert = true;
     try {
       if (notion || Object.keys(prefs).length) await api('/api/web/item','POST',{id:base.id,updatedAt:base.updatedAt,patch,prefs,
@@ -358,6 +368,7 @@ window.itemPanel = (() => {
     } finally {
       if (mine===token) saving = false;
       form.inert = false;
+      if (mine===token) settle(...(at?[`#wi_form [name="${at}"]`]:[]));
     }
   }
   async function finish(mine,name,text) {
@@ -461,7 +472,8 @@ window.itemPanel = (() => {
   });
   // Esc phải tự xử lý: Chrome đóng thẳng hộp thoại ở lần Esc thứ hai, không hỏi lại.
   window.addEventListener('keydown',e=>{
-    if (e.key!=='Escape' || !dlg.open || !(picking || dlg.contains(e.target))) return;
+    if (e.key!=='Escape' || !dlg.open || $('#sale_record')?.open) return;
+    if (!picking && !dlg.contains(e.target) && e.target!==document.body) return;
     e.preventDefault();
     if (!picking && !e.repeat) leave();
   },true);
@@ -503,12 +515,17 @@ window.itemPanel = (() => {
       case 'fix': return fix(b.dataset.id);
       case 'folder': return pickFolder(b);
       case 'photo': cover = row.photos[Number(b.dataset.id)]; return side();
-      case 'left': case 'right': return move(at,at+(key==='left'?-1:1));
+      case 'left': case 'right': {
+        const to = at+(key==='left'?-1:1), moved = `.wpic[data-index="${to}"] `;
+        move(at,to);
+        return settle(moved+`[data-wi=${key}]`,moved+'[data-wi=mark]');
+      }
       case 'mark': case 'locate': case 'removeMark': return editMark(key,b,index);
       case 'clearSpin':
         draft.prefs.profile.spin = [];
         for (const el of qa('[name=spin]')) el.checked = false;
         drawMarks();
+        settle('[name=spin]');
         return touch();
       case 'drop':
         if (saving) return ask();
