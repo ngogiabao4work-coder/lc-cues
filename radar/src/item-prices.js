@@ -47,9 +47,9 @@ function parse(input,kg) {
   }
   return out;
 }
-function conflict(snapshot,edited,local=false) {
+function conflict(snapshot,edited,local=false,at=0) {
   return Object.assign(error(local ? 'Giá trong Radar vừa thay đổi' : 'Giá trên Notion vừa thay đổi',409),
-    { conflict:{snapshot,edited,local} });
+    { conflict:{snapshot,edited,local,at} });
 }
 
 function createPrices({db,inventory,settings,request}) {
@@ -125,7 +125,7 @@ function createPrices({db,inventory,settings,request}) {
     if (migrate && legacy(id) !== input.web) return; // Một lượt lưu trước đã xử lý giá này.
     const values = parse(input,kg);
     if (expected && !same(expected,known)) {
-      throw conflict(known,0,true);
+      throw conflict(known,0,true,history(id)[0]?.at || 0);
     }
     if (kg || id.startsWith('trade:')) return commit(id,before,values,'app');
     let result = values, by = 'app';
@@ -173,7 +173,7 @@ function createPrices({db,inventory,settings,request}) {
       if (!web || !available(row.id)) continue;
       const expected = numbers(row);
       try { await setItemPrices(row.id,{...expected,web},{expected,migrate:true}); }
-      catch { db.log?.('warn','Còn giá web cũ chưa chuyển. Kiểm tra trong Đăng bài → Giá.'); }
+      catch { db.log?.('warn','Còn giá web cũ chưa chuyển. Kiểm tra trong Kho → Bảng giá.'); }
     }
   }
   function detail(id) {

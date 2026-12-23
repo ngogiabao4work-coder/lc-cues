@@ -7,7 +7,7 @@ window.pricePanel = (() => {
     ['nhay','Nhảy'], ['pha nhay','Phá nhảy'], ['bao','Bao'], ['phu kien','Phụ kiện'], ['khac','Khác']
   ]);
   const keys = row => row.kg ? ['dang','up'] : ['dang','up','web'];
-  const time = n => n ? new Date(n).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'2-digit'}) : '—';
+  const time = n => n ? new Date(n).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'2-digit'}) : '';
   const snapshot = r => ({dang:r.dang,up:r.up,web:r.web});
   const normalize = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
   const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll');
@@ -108,6 +108,15 @@ window.pricePanel = (() => {
     all.hidden = !bulk && !n;
     all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả'+(n ? ' ('+n+')' : '');
   }
+  // Đổi giá đăng không kéo theo giá đã đặt riêng. Nhắc lại để khỏi quên, không tự xoá.
+  const automatic = {up:['Bằng giá đăng',n=>n],web:['Để tự tính',webPrice]};
+  function kept(state,dang) {
+    if (!dang || dang===state.expected.dang || state.conflict) return [];
+    return keys(state).filter(k=>{
+      const own = k==='web' && state.legacy || state.expected[k];
+      return k!=='dang' && own && state.values[k].trim()===inputPrice(own) && own!==automatic[k][1](dang);
+    });
+  }
   const views = id => document.querySelectorAll('[data-pr-row="'+CSS.escape(id)+'"]');
   function update(id,redraw=false) {
     const state = edits.get(id);
@@ -122,6 +131,14 @@ window.pricePanel = (() => {
         field.setAttribute('aria-invalid',String(!!field.value && !parse(field.value)));
       }
       paintMargin(node,id,dang);
+      const separate = kept(state,dang), reminder = node.querySelector('[data-pr-kept]');
+      if (reminder.dataset.prKept !== separate.join()) {
+        reminder.dataset.prKept = separate.join();
+        reminder.hidden = !separate.length;
+        reminder.innerHTML = separate.map(k=>`<div><span>${labels[k]} vẫn <b>${parse(state.values[k]).toLocaleString('vi-VN')}</b> (đặt riêng)</span>
+          <button type="button" class="btn" data-pr-auto="${k}">${automatic[k][0]}</button></div>`).join('');
+      }
+      for (const el of reminder.querySelectorAll('button')) el.disabled = busy;
       const btn = node.querySelector('[data-pr-save]');
       btn.hidden = !!state.conflict || !busy && !dirty(state);
       btn.disabled = busy;
@@ -154,14 +171,15 @@ window.pricePanel = (() => {
       ${item}${fields}${r.kg && !inline?'<span class="mut pr-na">—</span>':''}
       ${inline?'':`<time class="mut" data-pr-time>${time(r.at)}</time>`}
       <div class="pr-submit"><button type="button" class="btn pri" data-pr-save>Lưu</button></div>
+      <div class="pr-kept" role="status" data-pr-kept="" hidden></div>
       <div class="pr-msg" role="status" data-pr-notice hidden></div></div>`;
   }
-  function history(r) {
-    return `<details class="pr-log" open><summary>Lịch sử giá</summary>
+  function history(r,open) {
+    return `<details class="pr-log"${open?' open':''}><summary>Lịch sử giá</summary>
       ${r.history.map(c=>`<div><time>${time(c.at)}</time><span>${esc(labels[c.kind]||c.kind.replace(/^phu:/,'Giá '))}</span><b>${fmt(c.oldPrice)||'—'} → ${fmt(c.newPrice)||'—'}</b><span>${c.by==='app'?'Radar':'Notion'}</span></div>`).join('') || '<p>Chưa có thay đổi.</p>'}</details>`;
   }
   async function mount(node,id,onLoad) {
-    const active = {id,onLoad};
+    const active = {id,onLoad}, reading = panels.get(node)?.id===id && !!node.querySelector('.pr-log')?.open;
     for (const el of panels.keys()) if (!el.isConnected) panels.delete(el);
     panels.set(node,active);
     node.hidden = !id;
@@ -175,7 +193,7 @@ window.pricePanel = (() => {
         edits.delete(id);
         if (previous.message && keys(row).every(k=>row[k]===previous.expected[k])) model(row).message=previous.message;
       }
-      node.innerHTML = `<div class="pr-section"><h3>Giá</h3>${form(row,true)}${history(row)}</div>`;
+      node.innerHTML = `<div class="pr-section"><h3>Giá</h3>${form(row,true)}${history(row,reading)}</div>`;
       update(id);
       onLoad?.(row);
     } catch (err) {
@@ -191,7 +209,7 @@ window.pricePanel = (() => {
       priceFilter.value = 'missing';
     } else if (priceFilter.value==='missing') priceFilter.value = '';
     if (rows.size) draw({pickTab:true});
-    show('post','prices');
+    show('warehouse','prices');
     window.scrollTo({top:0,behavior:'instant'});
   }
   function matchesPrice(row) {
@@ -297,7 +315,7 @@ window.pricePanel = (() => {
     s.message='';
     saving.add(id); update(id);
     try {
-      const result = conflict?.local && choice==='notion' ? {...s.expected,message:'Đã giữ giá Radar'} :
+      const result = conflict?.local && choice==='notion' ? {...s.expected,at:conflict.at,message:'Đã giữ giá Radar'} :
         await api('/api/prices','POST',{id,prices,expected:s.expected,resolve},true);
       ++loading; // Không cho lần tải cũ ghi đè giá vừa lưu.
       if (status.textContent==='Đang cập nhật…') status.textContent='';
@@ -333,20 +351,32 @@ window.pricePanel = (() => {
       return false;
     } finally {saving.delete(id);update(id);}
   }
+  function setValue(id,key,value) {
+    const state=edits.get(id);
+    state.values[key]=value;
+    state.failure=false; state.message=''; state.conflict=null;
+    update(id);
+  }
   document.addEventListener('input',e=>{
     const field=e.target.closest('[data-pr-key]');
     if (!field) return;
-    const id=field.closest('[data-pr-row]').dataset.prRow, state=edits.get(id);
-    state.values[field.dataset.prKey]=field.value;
-    state.failure=false; state.message=''; state.conflict=null;
-    update(id);
+    setValue(field.closest('[data-pr-row]').dataset.prRow,field.dataset.prKey,field.value);
   });
   document.addEventListener('click',e=>{
     const name=e.target.closest('[data-price-id]');
     if (name) {
-      $('#pr_title').textContent=name.textContent;
-      mount($('#pr_item'),name.dataset.priceId);
+      const id=name.dataset.priceId;
+      if (window.itemPanel && name.closest('#pr_table')) return void itemPanel.open(id,'gia');
+      $('#pr_title').textContent=rows.get(id)?.name || name.textContent;
+      mount($('#pr_item'),id);
       $('#pr_dialog').showModal();
+      return;
+    }
+    const auto=e.target.closest('[data-pr-auto]');
+    if (auto) {
+      const node=auto.closest('[data-pr-row]'), key=auto.dataset.prAuto;
+      setValue(node.dataset.prRow,key,'');
+      node.querySelector('[data-pr-key="'+key+'"]').focus({preventScroll:true});
       return;
     }
     const btn=e.target.closest('[data-pr-save],[data-pr-choice]');
@@ -366,7 +396,14 @@ window.pricePanel = (() => {
         status.textContent='Đang lưu '+(++processed)+' / '+ids.length;
         if (await save(id)) n++;
       }
-      status.textContent='Đã lưu '+n+' / '+ids.length+' món.'+(n<ids.length?' Kiểm tra các dòng chưa lưu.':'');
+      const left = [...edits.values()].filter(s=>rows.has(s.id) && !visible.includes(s.id) && dirty(s));
+      const other = left.filter(s=>rows.get(s.id).posting!==posting).length;
+      status.textContent=['Đã lưu '+n+' / '+ids.length+' món.',
+        n<ids.length && 'Kiểm tra các dòng chưa lưu.',
+        other && 'Còn '+other+' món chưa lưu ở tab '+(posting?'Chưa đăng':'Đang đăng')+'.',
+        left.length>other && 'Còn '+(left.length-other)+' món chưa lưu đang bị bộ lọc che.'
+      ].filter(Boolean).join(' ');
+      flash(status.textContent,5000,n<ids.length);
     } finally {
       bulk=false;
       if (priceFilter.value==='missing') draw({pickTab:true});

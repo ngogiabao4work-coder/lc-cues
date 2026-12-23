@@ -54,7 +54,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       }
       const writes = inventory.notionWrites;
       const config = settings.config(), {rows:list} = await rows();
-      if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Đăng bài → Giá để kiểm tra.');
+      if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Kho → Bảng giá để kiểm tra.');
       const amounts = db.db.prepare('SELECT cost, price FROM items').all();
       const privateNumbers = amounts.flatMap(r => [r.cost,r.price]);
       if (db.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kg_item'").get()) {
