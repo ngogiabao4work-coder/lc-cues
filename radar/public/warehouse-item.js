@@ -11,8 +11,9 @@ window.itemPanel = (() => {
   const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
   const money = n => n ? n.toLocaleString('vi-VN')+' ₫' : 'Hỏi giá';
   const btn = (action,label,extra='') => `<button type="button" class="btn" data-wi="${action}" ${extra}>${label}</button>`;
-  const src = (r,file,thumb) => '/api/web/photo?'+new URLSearchParams({dir:r.dir,f:file,...(thumb?{thumb:'1'}:{})});
-  const thumb = (r,file) => file ? `<img loading="lazy" class="wthumb" src="${esc(src(r,file,true))}" alt="">` : '<span class="wthumb">—</span>';
+  const src = (r,file,size) => '/api/web/photo?'+new URLSearchParams({dir:r.dir,f:file,...size}); // không có size là ảnh gốc
+  const wide = {w:1280};
+  const thumb = (r,file) => file ? `<img loading="lazy" class="wthumb" src="${esc(src(r,file,{thumb:1}))}" alt="">` : '<span class="wthumb">—</span>';
   const specLabels = {type:'Loại',brand:'Hãng',joint:'Ren',condition:'Tình trạng %',tipMm:'Đường kính tẩy (mm)',tip:'Đầu tẩy',material:'Chất liệu',size:'Kích cỡ bao'};
   // Tên ô thiếu do máy chủ trả về → tên ô trong form.
   const lackFields = {'Loại':'type','Hãng':'brand','Ren':'joint','BU':'spa','Tình trạng %':'condition','Đường kính tẩy (mm)':'tipMm',
@@ -108,7 +109,7 @@ window.itemPanel = (() => {
   }
   function head() {
     const i = ids.indexOf(row.id), n = ids.length;
-    put(q('.wi-head'),`<div class="wi-title"><h2 id="wi_name" tabindex="-1">${esc(row.name)}</h2>
+    put(q('.wi-head'),`<div class="wi-title"><h2 id="wi_name" tabindex="-1" title="${esc(row.name)}">${esc(row.name)}</h2>
         <small>${[row.kg?'Ký gửi':row.trade?'Nhận đổi':'',row.code?'#'+row.code:'',row.kg?'':row.specs.type,row.specs.brand,row.held?'Đang giữ cọc':''].filter(Boolean).map(esc).join(' · ')}</small></div>
       ${i>=0 && n>1?`<div class="wi-step">${btn('step',svgIco('chevron-left'),`data-id="-1" aria-label="Món trước" ${i?'':'disabled'}`)}
         <span>${i+1} / ${n}</span>${btn('step',svgIco('chevron-right'),`data-id="1" aria-label="Món sau" ${i<n-1?'':'disabled'}`)}</div>`:''}
@@ -116,7 +117,7 @@ window.itemPanel = (() => {
   }
   function side() {
     if (!row.photos.includes(cover)) cover = row.photos.includes(row.prefs?.gridCover) ? row.prefs.gridCover : row.photos[0] || '';
-    const large = cover ? `<a class="wi-photo" href="${esc(src(row,cover))}" target="_blank" rel="noopener" title="Mở ảnh gốc"><img src="${esc(src(row,cover))}" alt="${esc(row.name)}"></a>`
+    const large = cover ? `<a class="wi-photo" href="${esc(src(row,cover))}" target="_blank" rel="noopener" title="Mở ảnh gốc"><img src="${esc(src(row,cover,wide))}" alt="${esc(row.name)}"></a>`
       : row.cover ? `<div class="wi-photo"><img src="${esc(row.cover)}" alt="${esc(row.name)}"></div>`
       : `<div class="wi-photo wi-nophoto"><span>Chưa có ảnh</span>${onWeb()?btn('folder','Chọn thư mục ảnh'):''}</div>`;
     const lacks = row.missing.filter(m=>m==='Giá' ? !row.held : onWeb());
@@ -256,7 +257,7 @@ window.itemPanel = (() => {
           </div>
           ${open?`<small>Chọn vị trí trên ảnh hoặc dùng phím mũi tên để dịch dấu.</small>
             <button type="button" class="wtarget" ${attr} aria-label="Vị trí dấu ${i+1}">
-              <img src="${esc(src(draft,file))}" alt="Ảnh ${pos+1}" draggable="false">
+              <img src="${esc(src(draft,file,wide))}" alt="Ảnh ${pos+1}" draggable="false">
               <span style="left:${Number(x)}%;top:${Number(y)}%"></span>
             </button>`:''}
         </div>`;
@@ -431,6 +432,7 @@ window.itemPanel = (() => {
     }
   }
   async function open(id,section='') {
+    if (!dlg.open) await gone;
     if (dlg.open && row?.id===id) return go(section);
     if (dlg.open && row && !ask()) return;
     if (tab!=='warehouse') show('warehouse');
@@ -439,6 +441,7 @@ window.itemPanel = (() => {
     if (!dlg.open) {
       dlg.innerHTML = '<p id="wi_name" class="wi-say" role="status">Đang đọc món…</p>';
       dlg.showModal();
+      push();
       pricePanel.mask(); // Bảng giá phía sau có thể đang hiện vốn.
     }
     if (!warehouse.find(id)) await warehouse.reload();
@@ -458,6 +461,7 @@ window.itemPanel = (() => {
   function close() {
     if (dlg.open) dlg.close();
     clean();
+    return drop();
   }
   // Dọn ngay lúc đóng: sự kiện close đến trễ, có thể rơi vào món vừa mở tiếp theo.
   function clean() {
@@ -472,8 +476,60 @@ window.itemPanel = (() => {
       document.querySelector('#warehouse [data-item="'+CSS.escape(id)+'"] button')?.focus({preventScroll:true});
     }
   }
-  dlg.addEventListener('close',()=>{ if (!dlg.open) clean(); });
-  const leave = () => { if (!row || ask()) close(); };
+  dlg.addEventListener('close',()=>{
+    if (dlg.open) return;
+    if (!row) return close();
+    // Android có thể tự đóng hộp thoại mà không cho chặn. Còn nội dung chưa lưu thì mở lại rồi hỏi.
+    dlg.showModal();
+    leave();
+  });
+  function leave() {
+    if (!row || ask()) close();
+    return !dlg.open;
+  }
+
+  /* ---------- nút Back ---------- */
+  // Hồ sơ mở thì đứng trên một mục lịch sử riêng, cùng địa chỉ với Kho phía sau.
+  let home = '', dropping = false, gone = Promise.resolve();
+  const onEntry = () => !!history.state?.itemPanel;
+  function push() {
+    home = location.hash;
+    history.pushState({itemPanel:true},'',home);
+  }
+  // Lùi khỏi mục đó. Trình duyệt lùi trễ, nên việc chuyển trang tiếp theo phải chờ gone.
+  function drop() {
+    if (onEntry() && !dropping) {
+      dropping = true;
+      gone = new Promise(done=>window.addEventListener('popstate',()=>{ dropping = false; done(); },{once:true}));
+      history.back();
+    }
+    return gone;
+  }
+  function closeChild() {
+    const sale = $('#sale_record');
+    if (sale?.open) $('#sr_close').click();
+    else if (picking) $('#pw_dlg').click();
+    else return false;
+    return true;
+  }
+  function onHistory(e) {
+    if (!dlg.open) {
+      if (e.type==='popstate') drop(); // Bấm Tới về mục của hồ sơ đã đóng.
+      return;
+    }
+    const back = location.hash===home;
+    if (back && onEntry()) return;
+    if (!closeChild() && leave()) return;
+    if (back) return history.forward();
+    // Đã sang địa chỉ khác mà chọn ở lại: trả về Kho, không cho trang phía sau đổi theo.
+    e.stopImmediatePropagation();
+    history.pushState(null,'',home);
+    push();
+  }
+  // Đăng ký trước navigation.js để chặn được nó.
+  window.addEventListener('popstate',onHistory);
+  window.addEventListener('hashchange',onHistory);
+  drop(); // Tải lại trang khi hồ sơ đang mở.
   dlg.addEventListener('cancel',e=>{
     if (e.target!==dlg) return;
     e.preventDefault();
@@ -486,9 +542,6 @@ window.itemPanel = (() => {
     e.preventDefault();
     if (!picking && !e.repeat) leave();
   },true);
-  window.addEventListener('hashchange',()=>{
-    if (dlg.open && !location.hash.startsWith('#warehouse') && !dirty && !priceUnsaved()) close();
-  });
 
   /* ---------- thao tác ---------- */
   async function pickFolder(trigger) {
@@ -512,7 +565,7 @@ window.itemPanel = (() => {
       if (!poLeaveDraft()) return;
       poEdClose();
     }
-    close();
+    await close();
     await poEdit(id);
   }
   async function act(b) {
@@ -571,7 +624,7 @@ window.itemPanel = (() => {
       case 'compose': case 'kg': {
         if (!ask()) return;
         const id = row.id;
-        close();
+        await close();
         return key==='kg' ? pwOpenMatch(id) : pwCompose(id);
       }
       case 'sell':

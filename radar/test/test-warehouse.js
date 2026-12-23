@@ -398,6 +398,50 @@ test('quét thư mục cùng lúc tối đa 4, giữ đúng thứ tự và báo 
   assert.equal(busy,0);
 });
 
+test('ảnh món theo cỡ: w=640, w=1280, cỡ lạ báo 400, ảnh thay trùng tên ra ảnh mới', async t => {
+  const {web,driveRoot,dataDir,folder} = await fixture(t,1);
+  const file = path.join(driveRoot,folder(1),'1.png');
+  const paint = (background,at) => sharp({create:{width:2400,height:1800,channels:3,background}}).png().toFile(file)
+    .then(() => fs.utimesSync(file,at,at));
+  await paint('#b02020',1700000000);
+  fs.writeFileSync(path.join(driveRoot,folder(1),'hong.jpg'),'không phải ảnh');
+  const send = (res,code,body,type,headers = {}) => { res.writeHead(code,{'Content-Type':type,...headers}); res.end(body); };
+  const server = require('node:http').createServer((req,res) => web.serve(new URL(req.url,'http://x'),res,send)).listen(0,'127.0.0.1');
+  t.after(() => server.close());
+  await require('node:events').once(server,'listening');
+  const get = (q,headers) => fetch('http://127.0.0.1:'+server.address().port+'/api/web/photo?'+new URLSearchParams({dir:folder(1),f:'1.png',...q}),{headers});
+  const bytes = async res => Buffer.from(await res.arrayBuffer());
+  let first;
+  for (const w of [640,1280]) {
+    const res = await get({w}), size = await sharp(await bytes(res)).metadata();
+    assert.deepEqual([res.status,size.format,size.width,size.height],[200,'jpeg',w,w*3/4]);
+    first ||= res;
+  }
+  assert.equal(fs.readdirSync(path.join(dataDir,'thumbs')).length,2);
+  const etag = first.headers.get('etag');
+  assert.equal((await get({w:640},{'If-None-Match':etag})).status,304);
+  for (const w of ['641','6000','-1','abc']) assert.equal((await get({w})).status,400,w);
+
+  await paint('#2020b0',1700000100);
+  const next = await get({w:640},{'If-None-Match':etag});
+  assert.equal(next.status,200);
+  const {dominant} = await sharp(await bytes(next)).stats();
+  assert.ok(dominant.b > dominant.r,'Phải ra ảnh mới');
+
+  // Cách gọi cũ giữ nguyên.
+  const small = await get({thumb:'1'});
+  assert.equal(small.headers.get('content-type'),'image/webp');
+  assert.deepEqual(await bytes(await get({})),fs.readFileSync(file));
+
+  for (const q of [{dir:'../ngoai'},{dir:'.an/mon'},{f:'../1.png'},{f:'khong-co.png'}]) assert.equal((await get({w:640,...q})).status,404);
+  const broken = await get({w:640,f:'hong.jpg'});
+  assert.equal(broken.status,422);
+  assert.equal(await broken.text(),'Ảnh không đọc được: hong.jpg');
+  fs.renameSync(driveRoot,driveRoot+'-mat');
+  const gone = await get({w:640});
+  assert.deepEqual([gone.status,await gone.text()],[404,'Không có']);
+});
+
 test('kho lớn: đọc bài bằng vài câu, không tăng theo số món', async t => {
   const {x,sql,open} = await fixture(t,0);
   x.exec('BEGIN');

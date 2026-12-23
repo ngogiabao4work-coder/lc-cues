@@ -19,7 +19,7 @@
 .wi-side { position:sticky; top:0; min-width:0 }
 .wi-main,#wi_form { display:grid; gap:12px; min-width:0 }
 
-.wi-photo { display:block; height:min(44dvh,420px); border-radius:12px; overflow:hidden; background:#151814 }
+.wi-photo { display:block; height:min(44dvh,420px); border-radius:12px; overflow:hidden; background:var(--card2) }
 .wi-photo img { width:100%; height:100%; object-fit:contain; display:block }
 .wi-nophoto { display:grid; place-content:center; justify-items:center; gap:12px; height:200px; background:var(--card2); color:var(--mut) }
 .wi-strip { display:flex; gap:6px; overflow-x:auto; padding:10px 3px 6px; scrollbar-width:thin }
@@ -86,8 +86,9 @@
 @media(max-width:760px) {
   #wi { width:100vw; height:100dvh; margin:0; border-radius:0 }
   .wi-head { padding:10px 12px 6px }
-  #wi h2 { font-size:21px }
+  #wi h2 { font-size:21px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
   .wi-step { gap:4px }
+  .wi-step span { display:none }
   .wi-nav { padding:0 12px; gap:18px }
   .wi-body { display:block; padding:12px }
   .wi-side { position:static; margin-bottom:12px }
