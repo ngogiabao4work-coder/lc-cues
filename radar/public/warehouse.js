@@ -1,7 +1,7 @@
 'use strict';
 
 const warehouse = (() => {
-  const root = $('#warehouse');
+  const root = $('#wh_main'), prices = $('#wh_prices');
   const picked = new Set();
   let rows = [], filter = '', category = '', query = '', revision = 0;
   const issue = row => row.missing.includes('Loại không khớp tên');
@@ -49,15 +49,19 @@ const warehouse = (() => {
     $('#wh_grid').innerHTML = list.map(card).join('') || '<p class="mut">Không có món phù hợp.</p>';
     selection();
   }
+  function tabBar() {
+    const table = !prices.hidden;
+    return `<div class="wh-tabs">
+      <button data-wh="catalog" aria-pressed="${!table && !filter}">Sản phẩm</button>
+      <button data-wh="prices" aria-pressed="${table}">Bảng giá</button>
+      <button data-wh="issues" aria-pressed="${!table && !!filter}">Cần kiểm tra</button>
+      <button data-wh="kg">Ký gửi</button>
+    </div>`;
+  }
   function render() {
     const types = [...new Set(rows.map(type))];
     if (!types.includes(category)) category='';
-    root.innerHTML = `<div class="wh-tabs">
-      <button data-wh="catalog" aria-pressed="${!filter}">Sản phẩm</button>
-      <button data-wh="prices">Bảng giá</button>
-      <button data-wh="issues" aria-pressed="${!!filter}">Cần kiểm tra</button>
-      <button data-wh="kg">Ký gửi</button>
-    </div>
+    root.innerHTML = tabBar() + `
     <div class="wh-tools">
       <label>${svgIco('search')}<input id="wh_query" type="search" placeholder="Tìm tên hoặc mã cây" aria-label="Tìm trong kho" value="${esc(query)}"></label>
       <small id="wh_count" role="status"></small>
@@ -69,9 +73,16 @@ const warehouse = (() => {
     $('#wh_query').oninput = e=>{ query=e.target.value; draw(); };
     draw();
   }
-  async function open() {
+  async function open(sub) {
     const request = ++revision;
-    if (!rows.length) root.innerHTML='<p role="status">Đang đọc kho…</p>';
+    prices.hidden = sub !== 'prices';
+    if (sub === 'prices') {
+      root.innerHTML = tabBar();
+      return pricePanel.open();
+    }
+    if (sub === 'issues' && !filter) filter = 'all';
+    if (rows.length) render();
+    else root.innerHTML=tabBar()+'<p role="status">Đang đọc kho…</p>';
     try {
       const data=await api('/api/web/status?compact=1');
       if (request!==revision) return;
@@ -87,7 +98,7 @@ const warehouse = (() => {
       render();
     } catch(e) {
       if (request!==revision) return;
-      root.innerHTML='<p role="alert">'+esc(e.message)+'</p><button class="btn" data-wh="refresh">Thử lại</button>';
+      root.innerHTML=tabBar()+'<p role="alert">'+esc(e.message)+'</p><button class="btn" data-wh="refresh">Thử lại</button>';
     }
   }
   function detail(r) {
@@ -131,7 +142,7 @@ const warehouse = (() => {
       case 'issues': filter='all'; category=''; break;
       case 'type': category=b.dataset.key; break;
       case 'check': filter=b.dataset.key; break;
-      case 'prices': return show('post','prices');
+      case 'prices': return show('warehouse','prices');
       case 'kg': return show('post','wait','kg');
       case 'detail': return detail(item);
       case 'clear': picked.clear(); return draw();
@@ -154,9 +165,10 @@ const warehouse = (() => {
           } catch(e) { flash(e.message,5000,true); }
         });
     }
+    if (!prices.hidden) return show('warehouse');
     render();
     root.querySelectorAll('.wh-chips [aria-pressed=true]').forEach(el=>el.scrollIntoView({block:'nearest',inline:'nearest'}));
   };
-  window.addEventListener('pricesaved',()=>{ if(tab==='warehouse') open(); });
+  window.addEventListener('pricesaved',()=>{ if(tab==='warehouse' && prices.hidden) open(); });
   return {open};
 })();

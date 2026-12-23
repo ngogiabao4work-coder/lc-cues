@@ -120,7 +120,7 @@ test('Màn hình nhỏ, thêm thủ công, kiểm tra ngân sách, thoát, xóa,
   await p.locator('#ndDialog').waitFor({state:'hidden'});
   assert.equal((await (await api({action:'list',q:'Predator'})).json()).total,0);
 });
-test('Giảm giá mở từ Trang chủ, xem một lần, số khách trong Giá và loại hàng đã bán',async t=>{
+test('Giảm giá mở từ Trang chủ, xem một lần, số khách trong Bảng giá và loại hàng đã bán',async t=>{
   child.send('drop');await once(child,'message',{signal:AbortSignal.timeout(3000)});
   const p=await open(t,'#home');
   await p.click('[data-home=needDrop]');
@@ -129,7 +129,7 @@ test('Giảm giá mở từ Trang chủ, xem một lần, số khách trong Giá
   await p.locator('#ndResults .nd-empty').waitFor();
   await p.keyboard.press('Escape');
   await p.locator('[data-home=needDrop]').waitFor({state:'detached'});
-  await p.goto(base+'/#post/prices');await p.click('#pr_idle');
+  await p.goto(base+'/#warehouse/prices');await p.click('#pr_idle');
   const btn=p.locator('#pr_table [data-nd-item="item"]');
   await btn.waitFor();
   assert.match(await btn.textContent(),/1 khách/);
@@ -143,7 +143,10 @@ test('Giảm giá mở từ Trang chủ, xem một lần, số khách trong Giá
 test('Vốn che khi chuyển tab và lãi đổi theo giá đang nhập',async t=>{
   child.send('restore');
   await once(child,'message',{signal:AbortSignal.timeout(3000)});
+  // Địa chỉ đã lưu từ lúc bảng giá còn ở Đăng bài.
   const p=await open(t,'#post/prices');
+  assert.equal(new URL(p.url()).hash,'#warehouse/prices');
+  assert.equal(await p.locator('#warehouse.on #prices').isVisible(),true);
   const info=p.locator('#pr_table [data-pr-margin]').first();
   await info.waitFor({state:'attached'});
   assert.equal(await info.innerText(),'');
@@ -151,14 +154,23 @@ test('Vốn che khi chuyển tab và lãi đổi theo giá đang nhập',async t
   await p.waitForFunction(()=>document.querySelector('[data-pr-margin]')?.textContent.includes('7.200.000'));
   await p.fill('#pr_table [data-pr-key=dang]','8m2');
   assert.match(await info.innerText(),/1.000.000/);
+  await p.getByRole('button',{name:'Sản phẩm',exact:true}).click();
+  await p.waitForURL('**/#warehouse');
+  assert.equal(await p.locator('#wh_prices').isVisible(),false);
+  assert.equal(await info.textContent(),'');
+  await p.getByRole('button',{name:'Bảng giá',exact:true}).click();
+  await p.waitForURL('**/#warehouse/prices');
+  assert.equal(await p.inputValue('#pr_table [data-pr-key=dang]'),'8m2');
+  await p.click('#pr_cost');
+  await p.waitForFunction(()=>document.querySelector('[data-pr-margin]')?.textContent.includes('1.000.000'));
   await p.click('#nav [data-t=home]');
   assert.equal(await info.textContent(),'');
 });
 
-test('Mở Giá từ Trang chủ, lọc theo mã và xem món thiếu ảnh trên màn hình hẹp',async t=>{
+test('Mở Bảng giá từ Trang chủ, lọc theo mã và xem món thiếu ảnh trên màn hình hẹp',async t=>{
   const p=await open(t,'#home',390);
   await p.locator('.hm-quick [data-home=prices]').click();
-  await p.waitForURL('**/#post/prices');
+  await p.waitForURL('**/#warehouse/prices');
   const card=p.locator('#pr_table [data-pr-row="item"]');
   await card.waitFor();
   assert.match(await card.innerText(),/Mezz EC9/);

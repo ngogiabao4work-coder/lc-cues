@@ -498,7 +498,7 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
 
 test('tải trùng chỉ đọc một lần, giữ ô giá và con trỏ, báo lag không gửi bản nháp',async t=>{
   const page=await open(t);
-  await page.locator('#po_sub [data-p="prices"]').click();
+  await page.evaluate(()=>show('warehouse','prices'));
   const field=page.locator('#pr_table [data-pr-key="dang"]').first();
   await field.fill('3m999');
   const handle=await field.elementHandle();

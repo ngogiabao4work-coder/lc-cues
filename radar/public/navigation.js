@@ -50,6 +50,7 @@ const navigation = (() => {
   function go(name, sub, side, restoring = false) {
     if (name === 'post' && sub === 'cust') name = 'home';   // Khách hỏi nằm ở Trang chủ
     if (name === 'stock') name = 'ctl';
+    if (name === 'post' && sub === 'prices') name = 'warehouse';   // Bảng giá nằm trong Kho
     if (name === 'post' && (sub || read('lcr_posub')) === 'kg') {
       sub = 'wait';
       side = 'kg';
@@ -57,6 +58,8 @@ const navigation = (() => {
     const link = links.find(b => b.dataset.t === name) || links.find(b => b.dataset.t === 'radar');
     const next = link.dataset.t;
     let hash = '#' + next;
+    const stockTab = next === 'warehouse' && ['prices','issues'].includes(sub) ? sub : '';
+    if (stockTab) hash += '/' + stockTab;
     if (next === 'post') {
       lastPost = validPost(sub || lastPost);
       hash += '/' + lastPost;
@@ -76,7 +79,7 @@ const navigation = (() => {
     }
     const entering = !current || tab !== next;
     if (current) scrolls.set(current, window.scrollY);
-    if (current === '#post/prices' && hash !== current) window.pricePanel?.mask();
+    if (current === '#warehouse/prices' && hash !== current) window.pricePanel?.mask();
     current = hash;
     if (moreTabs.getAttribute('aria-expanded') === 'true') expandPostTabs(false);
     if (tab === 'home' && next !== 'home') window.homePanel.close();
@@ -91,7 +94,7 @@ const navigation = (() => {
     const [title, subtitle] = PAGES[tab];
     $('#pgT').textContent = title;
     $('#pgS').textContent = subtitle;
-    $('#densBtn').hidden = tab === 'warehouse' || tab === 'home' || (tab === 'post' && ['prices','wait','cfg'].includes(lastPost));
+    $('#densBtn').hidden = tab === 'warehouse' || tab === 'home' || (tab === 'post' && ['wait','cfg'].includes(lastPost));
     document.title = 'LC Radar · ' + title;
     if (entering) helpSync();
 
@@ -103,7 +106,7 @@ const navigation = (() => {
       }
       renderPostTab(lastPost);
     } else {
-      ({ warehouse: warehouse.open, home: window.homePanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
+      ({ warehouse: () => warehouse.open(stockTab), home: window.homePanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: () => { tick(); window.stockPanel.refreshImport(); } })[tab]();
     }
     window.scrollTo({top: scrolls.get(hash) || 0, behavior: 'instant'});

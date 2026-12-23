@@ -313,7 +313,7 @@ async function check(url,api) {
 }
 
 async function checkPrices(page,url,snap){
-  await page.goto(url+'/#post/prices');
+  await page.goto(url+'/#warehouse/prices');
   const box=page.locator('#prices'), rows=box.locator('[data-pr-row]');
   const item=rows.filter({hasText:'Chuôi Mộc'}), kg=rows.filter({hasText:'Ký gửi mẫu'});
   await kg.waitFor();
@@ -353,11 +353,19 @@ async function checkPrices(page,url,snap){
   assert.equal(await rows.count(),1);
   await item.locator('[data-pr-key=dang]').fill('7m5');
   assert.equal(await item.locator('[data-pr-key=up]').getAttribute('placeholder'),'= 7m5');
+  const kept=item.locator('[data-pr-kept]');
+  assert.match(await kept.innerText(),/^Giá web vẫn 3\.650\.000 \(đặt riêng\)\s*Để tự tính$/);
+  await kept.getByRole('button',{name:'Để tự tính'}).click();
+  assert.equal(await item.locator('[data-pr-key=web]').inputValue(),'');
+  assert.equal(await item.locator('[data-pr-key=web]').getAttribute('placeholder'),'Tự tính 7m8');
+  assert.equal(await kept.isVisible(),false);
+  await item.locator('[data-pr-key=web]').fill('3m65');
+  assert.equal(await kept.isVisible(),true);
   await box.locator('#pr_find').fill('');
   assert.equal(await kg.locator('[data-pr-key=up]').inputValue(),'900k');
   failNext=true;
   await box.locator('#pr_saveAll').click();
-  await box.getByText(/Đã lưu 1 \/ 2/).waitFor();
+  await box.getByText(/Đã lưu 1 \/ 2 món.*Còn 1 món chưa lưu ở tab Chưa đăng\.$/).waitFor();
   await idle.click();
   assert.equal(await idlePrice.inputValue(),'1tr2');
   await idlePrice.fill('');
@@ -365,9 +373,24 @@ async function checkPrices(page,url,snap){
   assert.equal(notionPage.properties['Giá bán đề xuất'].number,3400000);
   await item.getByText('Thử lại',{exact:true}).click();
   await item.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
-  await item.locator('[data-price-id]').click();
+  // Trong bảng, tên món mở Hồ sơ món. Nơi khác vẫn mở hộp giá nhanh.
+  assert.deepEqual(await item.evaluate(row=>{
+    const real=window.itemPanel, calls=[];
+    window.itemPanel={open:(...args)=>calls.push(args)};
+    row.querySelector('[data-price-id]').click();
+    window.itemPanel=real;
+    return calls;
+  }),[['1'.repeat(32),'gia']]);
   const dialog=page.locator('#pr_dialog');
-  await dialog.locator('.pr-log b').first().waitFor();
+  assert.equal(await dialog.isVisible(),false);
+  await page.evaluate(id=>{
+    window.savedPrices=[];
+    window.addEventListener('pricesaved',e=>window.savedPrices.push(e.detail));
+    const b=document.createElement('button');
+    b.dataset.priceId=id; b.textContent='Chuôi Mộc';
+    document.body.append(b); b.click(); b.remove();
+  },'1'.repeat(32));
+  await dialog.locator('.pr-log summary').click();
   assert.equal(await dialog.locator('.pr-log b').count(),2);
   await dialog.locator('[data-pr-key=up]').fill('1tr2');
   notionPage.properties['Giá bán đề xuất'].number=8100000;
@@ -376,6 +399,9 @@ async function checkPrices(page,url,snap){
   await snap('prices-confirm');
   await dialog.getByText('Giữ giá Notion').click();
   await dialog.getByText('Đã giữ giá Notion').waitFor();
+  const [saved]=await page.evaluate(()=>window.savedPrices);
+  assert.deepEqual([saved.id,saved.dang,saved.up,saved.web],['1'.repeat(32),8100000,null,3650000]);
+  assert.ok(saved.at>0);
   assert.equal(await item.locator('[data-pr-key=dang]').inputValue(),'8m1');
   await dialog.locator('#pr_close').click();
   const kgDang=kg.locator('[data-pr-key=dang]'), kgUp=kg.locator('[data-pr-key=up]');
@@ -386,7 +412,25 @@ async function checkPrices(page,url,snap){
   await kgUp.fill('999');
   await kg.locator('[data-pr-save]').click();
   await kg.getByText('Đã lưu giá ký gửi').waitFor();
+  await kgDang.fill('950k');
+  await kg.getByRole('button',{name:'Bằng giá đăng'}).click();
+  assert.equal(await kgUp.inputValue(),'');
+  await kgUp.fill('999');
+  await kgDang.fill('900500');
   assert.equal(await kgUp.getAttribute('aria-invalid'),'false');
+  // Giá trong Radar vừa đổi ở nơi khác: giữ giá Radar cũng báo đủ giá và mốc đổi cho Kho.
+  await kg.evaluate(async row=>{
+    const id=row.dataset.prRow, now=await api('/api/prices/item?id='+encodeURIComponent(id));
+    await api('/api/prices','POST',{id,prices:{dang:1100000,up:null},expected:{dang:now.dang,up:now.up,web:null}});
+  });
+  await kgDang.fill('1m2');
+  await kg.locator('[data-pr-save]').click();
+  await kg.getByRole('button',{name:'Giữ giá Radar'}).click();
+  await kg.getByText('Đã giữ giá Radar').waitFor();
+  assert.equal(await kgDang.inputValue(),'1m1');
+  const radar=await page.evaluate(()=>window.savedPrices.at(-1));
+  assert.deepEqual([radar.dang,radar.up,radar.web],[1100000,null,null]);
+  assert.ok(radar.at>0);
   await page.goto(url+'/#post/wait');
   await page.locator('#pw_list [data-price-id]').first().click();
   await dialog.locator('[data-pr-key=dang]').waitFor();
