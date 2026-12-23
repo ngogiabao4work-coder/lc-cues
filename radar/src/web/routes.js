@@ -9,6 +9,8 @@ const { connection } = require('./notion');
 const { build } = require('./build');
 const { comparisons } = require('./comparisons');
 const { deploy, scheduler } = require('./deploy');
+const imprint = require('./imprint');
+const { warehouse, visibility } = require('../warehouse');
 const { invoice, orderInvoice } = require('./invoice');
 const { invoiceQr } = require('./invoice-qr');
 const { invoiceCart, consignedProducts } = require('./invoice-cart');
@@ -54,13 +56,15 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       }
       const writes = inventory.notionWrites;
       const config = settings.config(), {rows:list} = await rows();
-      if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Đăng bài → Giá để kiểm tra.');
+      if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Kho → Bảng giá để kiểm tra.');
       const amounts = db.db.prepare('SELECT cost, price FROM items').all();
       const privateNumbers = amounts.flatMap(r => [r.cost,r.price]);
       if (db.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kg_item'").get()) {
         for (const r of db.db.prepare('SELECT DISTINCT due FROM kg_item WHERE due>0').iterate()) privateNumbers.push(r.due);
       }
       const publishedInput = auto && !settings.get('uploadPending') && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
+      // Giá có thể đổi trong lúc tải lên, nên ghi dấu từ chính danh sách đem dựng.
+      const items = publish && await imprint.capture(list,config.driveRoot);
       const output = await build({dataDir, config, rows:list, publishedInput, comparisons:links.read(), privateNumbers});
       if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
@@ -73,7 +77,10 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
         if (message === 'Đã đăng lên lccues.com') duration = ' · ' + ((Date.now()-start)/1000).toFixed(1) + ' giây';
         if (publish) published = {input:output.input, hash:output.hash};
       }
-      if (publish) links.published();
+      if (publish) {
+        imprint.record(settings,items);
+        links.published();
+      }
       const { count,sold,skipped } = output;
       if (output.videoBytes) message += ' · ' + (output.videoBytes/1e6).toFixed(1) + ' MB video';
       if (output.omittedVideos.length) message += ' · Bỏ video vượt 150 MB của mã ' + output.omittedVideos.join(', ');
@@ -92,6 +99,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     encoder().catch(() => {});
     timer.start();
   }
+  const connected = () => !!inventory.writableScope() && !inventory.notions.error;
   // Không gọi Notion/Drive và không gửi dữ liệu ảnh khi mở Tổng quan.
   async function overview() {
     const {qr,...config} = settings.config();
@@ -107,9 +115,11 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       };
     } catch { /* Chưa dựng trên máy này. */ }
     return {config,snapshot,needsEncoder:!(await encoder()),published:settings.get('published',null),log:settings.get('log',[]),
-      connected:!!inventory.writableScope() && !inventory.notions.error,busy};
+      connected:connected(),busy};
   }
   const routes = {
+    'GET /api/warehouse': () => warehouse({db,settings,prices,comparisons:links.read(),busy:()=>busy,connected:connected()}),
+    'POST /api/web/visibility': exclusive(b => visibility({db,settings},b)),
     'GET /api/web/overview': overview,
     'GET /api/web/video-count': async () => {
       const unique = new Set();
@@ -122,7 +132,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     'GET /api/web/status': async (_,url) => {
       let state;
       try { state = await rows(); }
-      catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Drive và đường dẫn ở mục Từ Drive.'}; }
+      catch (err) { state = {rows:[],orphan:[],error:'Không đọc được thư mục ảnh. Kiểm tra Google Drive và đường dẫn ở Quản trị web → Ảnh và video.'}; }
       const config = settings.config();
       const forInvoice = url?.searchParams.get('invoice')==='1';
       if (forInvoice) {
@@ -137,7 +147,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
         config.qrUnreadable = !config.qr;
       }
       return { ...state, config, comparisons:links.read(), published:settings.get('published',null), log:settings.get('log',[]),
-        connected:!!inventory.writableScope() && !inventory.notions.error, busy };
+        connected:connected(), busy };
     },
     'POST /api/web/refresh': exclusive(async () => { await refresh(); return {ok:true}; }),
     'POST /api/web/compare': exclusive(async b => links.create(b.ids, (await rows()).rows)),

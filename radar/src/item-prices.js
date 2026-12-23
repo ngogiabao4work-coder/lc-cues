@@ -173,7 +173,7 @@ function createPrices({db,inventory,settings,request}) {
       if (!web || !available(row.id)) continue;
       const expected = numbers(row);
       try { await setItemPrices(row.id,{...expected,web},{expected,migrate:true}); }
-      catch { db.log?.('warn','Còn giá web cũ chưa chuyển. Kiểm tra trong Đăng bài → Giá.'); }
+      catch { db.log?.('warn','Còn giá web cũ chưa chuyển. Kiểm tra trong Kho → Bảng giá.'); }
     }
   }
   function detail(id) {
@@ -184,4 +184,4 @@ function createPrices({db,inventory,settings,request}) {
   }
   return { list, detail, setItemPrices, migrateOverrides, history:id=>{get(id);return history(id);}, legacy };
 }
-module.exports = { createPrices, priceLogger };
+module.exports = { createPrices, priceLogger, categoryOf };
