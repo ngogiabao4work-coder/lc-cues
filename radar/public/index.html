@@ -350,9 +350,9 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 #flash{border-radius:var(--r-panel)!important;font-weight:550;box-shadow:0 10px 30px -10px rgba(var(--black-rgb), .45)}
 
 /* ---------- ⓘ hướng dẫn (khung bên phải) ---------- */
-.hpane{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);z-index:40;background:var(--card);border-left:1px solid var(--line);box-shadow:-20px 0 40px -20px rgba(var(--black-rgb), .25);
+.hpane{position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);z-index:40;background:var(--card);border-left:1px solid var(--line);
   transform:translateX(102%);transition:transform .22s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;overscroll-behavior:contain}
-.hpane.on{transform:none}
+.hpane.on{transform:none;box-shadow:-20px 0 40px -20px rgba(var(--black-rgb), .25)}
 .hpane .hh{display:flex;align-items:center;gap:var(--s-10px);padding:var(--s-14px) var(--s-18px);border-bottom:1px solid var(--line)}
 .hpane .hh b{font-size:var(--fs-lg);font-stretch:108%}
 .hpane .hh button{margin-left:auto}

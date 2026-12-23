@@ -36,11 +36,13 @@
   background:var(--card); border:1px solid var(--line2); border-radius:9px; color:var(--mut);
 }
 .wh-tools label:focus-within { border-color:var(--acc); box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 22%,transparent) }
-.wh-tools input,.wh-tools input:focus { background:none; border:0; box-shadow:none; width:100%; min-width:0; min-height:38px }
+.wh-tools input,.wh-tools input:focus { background:none; border:0; box-shadow:none; outline:0; width:100%; min-width:0; min-height:38px }
 .wh-tools select { flex:none; min-height:40px; border-radius:9px }
 .wh-tools select.is-on { border-color:var(--acc); background-color:var(--accbg); font-weight:600 }
 .wh-tools .btn { min-height:40px; flex:none }
-#wh_count { margin-right:auto; color:var(--mut); font-size:13px; white-space:nowrap }
+#wh_sort { margin-right:auto }
+#wh_type { display:none }
+#wh_count { flex:none; padding-right:12px; color:var(--mut); font-size:13px; white-space:nowrap }
 #wh_linkCount:empty { display:none }
 #wh_linkCount { padding:0 6px; border-radius:9px; background:var(--accbg); color:var(--acc); font-size:12px }
 #wh_msg { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px }
@@ -130,10 +132,14 @@
   .wh-web { flex-wrap:wrap; padding:9px 10px 10px 12px; margin-bottom:10px }
   .wh-web > div:first-child { flex:1 1 170px }
   .wh-tools { flex-wrap:wrap; gap:6px; margin-bottom:8px }
-  .wh-tools label { flex:1 1 calc(100% - 150px) }
-  .wh-tools:has(#wh_state[hidden]) label { flex-basis:100% }
-  #wh_state { width:138px; text-overflow:ellipsis }
-  #wh_sort { border-color:transparent; background-color:transparent; color:var(--mut); font-size:13px; padding-block:0 }
+  /* Hàng trên: tìm và hai nút. Hàng dưới: ba ô chọn, thay cho hàng chip loại. */
+  .wh-tools label { flex:1 1 58% }
+  .wh-tools select { order:1; flex:1 1 28%; min-width:0; margin:0; padding:0 0 0 7px; font-size:13px; text-overflow:ellipsis }
+  .wh-tools:has(#wh_state[hidden]) #wh_sort { display:none }
+  .wh-tools #wh_state { flex-basis:33% }
+  .wh-tools #wh_type { flex-basis:24% }
+  #wh_type { display:block }
+  #wh_types { display:none }
   .wh-tools .btn { padding-inline:11px }
   .wh-web .btn { min-height:40px }
   #wh_grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px }

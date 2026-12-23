@@ -51,9 +51,9 @@ const warehouse = (() => {
     <div id="wh_web"></div>
     <div id="wh_list">
       <div class="wh-tools">
-        <label>${svgIco('search')}<input id="wh_query" type="search" placeholder="Tìm mã, tên, hãng" aria-label="Tìm trong kho" autocomplete="off"></label>
+        <label>${svgIco('search')}<input id="wh_query" type="search" placeholder="Tìm mã, tên, hãng" aria-label="Tìm trong kho" autocomplete="off"><small id="wh_count" role="status"></small></label>
         <select id="wh_state" aria-label="Lọc theo trạng thái"></select>
-        <small id="wh_count" role="status"></small>
+        <select id="wh_type" aria-label="Loại hàng"></select>
         <select id="wh_sort" aria-label="Sắp xếp">${sorts.map(([key,title])=>`<option value="${key}">${title}</option>`).join('')}</select>
         <button data-wh="sync" class="btn" title="Đồng bộ Notion và đọc lại ảnh trên Drive" aria-label="Đồng bộ">${svgIco('refresh-cw')}<span>Đồng bộ</span></button>
         <button data-wh="links" class="btn" title="Link so sánh gửi khách" aria-label="Link gửi khách">${svgIco('external-link')}<span>Link gửi khách</span><b id="wh_linkCount"></b></button>
@@ -92,7 +92,7 @@ const warehouse = (() => {
   function cover(r) {
     if (r.cover) return r.cover;
     const file = r.photos.includes(r.prefs?.gridCover) ? r.prefs.gridCover : r.photos[0];
-    return file ? '/api/web/photo?'+new URLSearchParams({dir:r.dir,f:file,thumb:'1'}) : '';
+    return file ? '/api/web/photo?'+new URLSearchParams({dir:r.dir,f:file,w:'640'}) : '';
   }
   // Mỗi bên trả [chữ, ghi chú, có việc cần làm hay không].
   function webNote(r) {
@@ -193,10 +193,19 @@ const warehouse = (() => {
     if (links.open) drawLinks();
     if (mode==='prices') return;
 
-    const types = [...new Set(rows.map(type))];
-    if (!types.includes(category)) category = '';
-    const pool = rows.filter(r=>!category || type(r)===category);
-    put($('#wh_types'),types.length>1?['',...types].map(t=>chip('type',t,t||'Mọi loại',t===category)).join(''):'');
+    // Đăng web xong thì hết món chờ, về lại đủ món để khỏi tưởng mất hàng.
+    if (state==='waiting' && !rows.some(waiting)) state = '';
+    const types = [...new Set((issues ? rows.filter(test(checks,check)) : rows).map(type))];
+    if (!issues && !types.includes(category)) category = '';
+    const kind = types.includes(category) ? category : '';   // loại đang lọc ở lưới không có món cần kiểm tra thì tạm bỏ
+    const pool = rows.filter(r=>!kind || type(r)===kind);
+    // Máy tính bấm chip, điện thoại chọn trong ô cho đỡ một hàng.
+    const kinds = types.length>1 ? ['',...types] : [];
+    put($('#wh_types'),kinds.map(t=>chip('type',t,t||'Mọi loại',t===kind)).join(''));
+    put($('#wh_type'),kinds.map(t=>`<option value="${esc(t)}">${esc(t||'Mọi loại')}</option>`).join(''));
+    $('#wh_type').hidden = !kinds.length;
+    $('#wh_type').value = kind;
+    $('#wh_type').classList.toggle('is-on',!!kind);
     put($('#wh_checks'),!issues ? '' : checks.map(([key,title,ok])=>{
       const n = pool.filter(ok).length;
       return n || key==='all' || key===check ? chip('check',key,title+' · '+n,key===check) : '';
@@ -214,13 +223,12 @@ const warehouse = (() => {
     setText($('#wh_count'),!rows.length ? '' : list.length===rows.length ? total : list.length+' / '+total);
     syncRows($('#wh_grid'),list,r=>r.id,r=>String(offWeb(r)),shell,'item');
     for (const [i,node] of [...$('#wh_grid').children].entries()) patch(node,list[i]);
-    message(list.length,rows.filter(search).length);
+    message(list.length,rows.filter(search).length,!!kind || (issues ? check!=='all' : !!state));
     setText($('#wh_linkCount'),comparisons.length?String(comparisons.length):'');
     selection();
   }
-  function message(shown, elsewhere) {
+  function message(shown, elsewhere, filtered) {
     const typed = query.trim();
-    const filtered = !!category || (mode==='issues' ? check!=='all' : !!state);
     const html = [];
     if (loadError) html.push(`<p role="alert" class="wh-alert">${rows.length?'Chưa tải lại được Kho, đang xem dữ liệu lần trước':'Chưa đọc được Kho'}. ${esc(loadError)}</p>
       <button class="btn" data-wh="again">Thử lại</button>`);
@@ -437,7 +445,7 @@ const warehouse = (() => {
     timer = setTimeout(()=>{ if (tab==='warehouse' && !document.hidden) load(); },ms);
   }
   async function countFolders() {
-    try { folders = (await api('/api/stock/import','GET',null,true)).rows.filter(r=>r.canCreate).length; }
+    try { folders = (await api('/api/stock/import','GET',null,true)).rows.filter(r=>r.kind!=='ignored').length; }
     catch { folders = 0; }
     if (mode==='issues') draw();
   }
@@ -553,6 +561,7 @@ const warehouse = (() => {
   });
   $('#wh_query').oninput = e => { query = e.target.value; draw(); };
   $('#wh_state').onchange = e => { state = e.target.value; draw(); };
+  $('#wh_type').onchange = e => { category = e.target.value; draw(); };
   $('#wh_sort').onchange = e => {
     sort = e.target.value;
     try { localStorage.setItem('lcr_whsort',sort); } catch {}
