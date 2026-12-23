@@ -112,7 +112,9 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
   try { published = Number(JSON.parse(sql.prepare("SELECT v FROM web_settings WHERE k='published'").get()?.v || 'null')?.at) || 0; }
   catch { /* Bản ghi cũ hỏng không được làm mất số liệu bán hàng. */ }
   const systems = {notion:sync(notion), drive:sync(drive), scanning:!!scanner.status.running, published};
-  const tasks = {pending:pendingCount(sql), buyers:newBuyerCount(), review:saleCheck.count(), backlog:notion.backlog || 0};
+  // Lượt chờ đối soát không mất theo ngày, nên lấy đúng tổng của bảng Đối soát lượt gửi.
+  const tasks = {pending:pendingCount(sql), buyers:newBuyerCount(), review:saleCheck.count(), backlog:notion.backlog || 0,
+    publications:poster.store.reviewPublications(1)[0]?.total || 0};
   return {stock,kg,posting,systems,tasks};
 }
 

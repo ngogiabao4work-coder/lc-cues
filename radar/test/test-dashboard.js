@@ -27,7 +27,7 @@ function fixture(t,withData=true) {
   if(withData) seed(db,now);
   const inventory = {status:()=>({drive:{configured:true,error:'PRIVATE_PATH'},notion:{configured:true,customerUrl:'PRIVATE_URL',backlog:3}})};
   const read = createDashboard({db,poster,inventory,scanner:{status:{running:true}},saleCheck:{count:()=>4},newBuyerCount:()=>3});
-  return {sql:db.db, home:(p='',at=now)=>read(params(p),at)};
+  return {sql:db.db, store:poster.store, home:(p='',at=now)=>read(params(p),at)};
 }
 
 test('Ngày trên máy, kỳ so sánh cùng độ dài, đầu năm và năm nhuận',()=>{
@@ -106,6 +106,20 @@ test('Vận hành đếm theo ngày hiện tại và pact, loại lượt up và
   assert.equal(d.systems.published,123);
   assert.equal(d.systems.drive.error,true);
   assert.equal(home('',tomorrow).posting.sent,1);
+});
+test('Qua 0 giờ vẫn nhắc đủ lượt cần đối soát như bảng đối soát, số trong ngày tính lại từ đầu',t=>{
+  const {sql,store,home} = fixture(t);
+  const add = sql.prepare("INSERT INTO ppost(acc,postedAt,status,link) VALUES('A',?,?,?)");
+  add.run(now-2*86400000,'ok','');
+  for (const status of ['ok','khong_len','khong_thay','het_han']) add.run(now-2*86400000,status,'PRIVATE_LINK');
+  for (const at of [now,new Date(2026,11,19,23,59).getTime(),new Date(2026,11,20,0,1).getTime(),new Date(2026,11,22,9,0).getTime()]) {
+    const d = home('',at);
+    assert.equal(d.tasks.publications,4);
+    assert.equal(d.tasks.publications,store.reviewPublications().length);
+    assert.equal(d.posting.uncertain,at<new Date(2026,11,20).getTime()?1:0);
+  }
+  store.skipReviews();
+  assert.equal(home().tasks.publications,0);
 });
 test('Chỉ đọc dữ liệu tổng hợp, loại tên khách, link, ghi chú, đường dẫn và cấu hình',t=>{
   const {sql,home} = fixture(t);

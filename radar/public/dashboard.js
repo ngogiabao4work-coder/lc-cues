@@ -152,10 +152,10 @@ window.homePanel = (() => {
       <div class="hm-foot"><span>Ký gửi · ${k.orders} đơn</span><b>${money(k.amount)}</b>
       <span>Chênh lệch ${k.orders && k.orders===k.missing?'chưa rõ':money(k.gross)}${k.missing?' (thiếu giá '+k.missing+' đơn)':''}</span></div>`;
   }
-  function tasks({posting,stock,tasks,systems,needs={}}) {
+  function tasks({stock,tasks,systems,needs={}}) {
     const rows = [
       [tasks.buyers,'cust','Khách hỏi chưa trả lời','message-circle'],
-      [posting.uncertain,'review','Lượt chưa rõ kết quả','circle-alert'],
+      [tasks.publications,'review','Lượt gửi cần đối soát','circle-alert'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
       [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],

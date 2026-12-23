@@ -10,6 +10,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(),'lc-dashboard-ui-'));
 process.env.LCR_DATA_DIR=dir;
 process.env.LCR_TEST='1';
 process.env.LCR_DB='';
+// Chọn múi giờ đang giữa trưa để bài thử không vắt qua 0 giờ. App và trình duyệt dùng chung múi giờ này.
+const gmt = new Date().getUTCHours()-12;
+process.env.TZ='Etc/GMT'+(gmt<0?'':'+')+gmt;
 const {DB} = require('../src/db');
 const {PostStore} = require('../src/poster');
 const {SalesStore} = require('../src/sales');
@@ -22,6 +25,8 @@ test.before(async()=>{
   new SalesStore(db,{});
   new Consign({poster:{store}});
   seed(db);
+  // Lượt gửi hôm kia chưa rõ kết quả: vẫn phải nhắc, không cộng vào số hôm nay.
+  db.db.prepare("INSERT INTO ppost(acc,postedAt,status,link) VALUES('A',?,'khong_ro','')").run(Date.now()-2*86400000);
   db.db.exec("UPDATE sales_order SET itemName='<img src=x onerror=alert(1)>' WHERE id=1");
   db.db.close();
   const socket=net.createServer();
@@ -48,7 +53,7 @@ test.after(async()=>{
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4});
 });
 async function open(t,width=1280) {
-  const page=await browser.newPage({viewport:{width,height:900},locale:'vi-VN'});
+  const page=await browser.newPage({viewport:{width,height:900},locale:'vi-VN',timezoneId:process.env.TZ});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.stack));
   t.after(async()=>{ await page.close(); assert.deepEqual(errors,[]); });
@@ -108,7 +113,7 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
   assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
   assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
   assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
-    [row.dataset.home,row.querySelector('b').textContent])),[['cust','3'],['review','1'],['missingPrice','2']]);
+    [row.dataset.home,row.querySelector('b').textContent])),[['cust','3'],['review','4'],['missingPrice','2']]);
   assert.equal(await p.locator('.hm-posting').getByText(/lượt chưa rõ/i).count(),0);
   assert.equal(await p.locator('#densBtn').isVisible(),false);
   assert.deepEqual(await p.locator('.hm-pulse b').allTextContents(),['32','29','2']);
@@ -118,6 +123,9 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
   await showSales(p);
   assert.equal(await p.isVisible('#hmPeriod'),true);
   assert.match(await p.locator('.hm-totals').innerText(),/8\.700\.000/);
+  assert.match(await p.locator('.hm-task[data-home=review]').innerText(),/Lượt gửi cần đối soát\s*4/);
+  await action(p,'review');
+  await p.locator('#po_reviewAll:text-is("Đối soát hết ngay (4)")').waitFor();
 });
 
 test('Doanh số lưu mục tiêu tháng qua lần mở sau trên màn hình hẹp',async t=>{
