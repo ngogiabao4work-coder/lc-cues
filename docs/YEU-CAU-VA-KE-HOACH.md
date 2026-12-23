@@ -28,8 +28,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 
 - [ ] Đăng bài: Long nói còn nhiều chỗ muốn sửa, chưa ghi cụ thể.
 - [ ] Khách hỏi giá, địa chỉ, cân nặng: app chỉ đáp "ib em nha". Muốn đáp đúng ý thì Long chốt câu mẫu và cho phép nêu giá.
-- [ ] Nút Giữ cọc: ẩn món khỏi web, tắt bài đơn và ghi tiền cọc trong một lần bấm. Chờ Long chốt.
-- [ ] Menu Radar: xem mục nào ít dùng thì gom lại.
+- [ ] Đơn giản hoá Radar, gồm cả menu: giao ChatGPT, làm theo [DON-GIAN-HOA-RADAR.md](DON-GIAN-HOA-RADAR.md).
 - [ ] Ảnh trên web: làm cho đồng bộ hơn.
 - [ ] Đồng bộ màu: hiện chỉ áp dụng cho nền tối của khung ghép, ảnh riêng từng món giữ màu gốc. Mở rộng hay không là do Long.
 
