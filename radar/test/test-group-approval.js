@@ -145,10 +145,61 @@ test('đối soát trễ hoặc app tắt không biến thành nhóm duyệt lâ
   for (const age of [100, 110, 120]) f.post('a1', 'N', 'ok', age, { up: 60, held: true });
   g = f.group('N');
   assert.deepEqual([g.advice, g.accs[0].typicalHours, g.accs[0].timed], ['few', null, 0]);
-  for (const age of [45, 55, 65]) f.visit('a1', age);   // acc vẫn đối soát đều trước đó thì con số dùng được
+  for (let age = 120; age >= 40; age -= 5) f.visit('a1', age);   // acc vẫn đối soát đều trước đó thì con số dùng được
   const a = f.group('N').accs[0];
   assert.deepEqual([a.typicalHours, a.timed], [60, 3]);
   assert.match(f.group('N').text, /Acc Một phải chờ duyệt lâu/);
+});
+
+test('app tắt 40 giờ rồi mở lại: mọi nhóm đối soát sau đó đều không rõ giờ chờ', t => {
+  const f = fixture(t);
+  for (let age = 200; age >= 110; age -= 6) f.visit('a1', age);
+  for (let i = 0; i < 9; i++) f.visit('a1', 70 - i / 6);   // mở lại, cứ 10 phút một nhóm
+  for (const [i, gid] of ['U1', 'U2', 'U3'].entries()) {
+    for (const age of [111, 113, 115]) f.post('a1', gid, 'ok', age, { up: age - 70 + (i * 3 + 1) / 6, held: true });
+    f.straight('a2', gid, [100, 105, 108]);
+    const g = f.group(gid);
+    assert.deepEqual([g.advice, g.accs[0].typicalHours, g.accs[0].timed], ['ok', null, 0], gid);
+  }
+});
+
+test('còn nhiều bài chưa rõ thì không khuyên bỏ nhóm, còn ít thì phải nói ra', t => {
+  const f = fixture(t);
+  f.waiting('a1', 'V', [96, 120, 144, 168, 192]);
+  assert.equal(f.group('V').advice, 'never');
+  f.post('a1', 'V', 'khong_ro', 30);
+  let g = f.group('V');
+  assert.equal(g.advice, 'never');
+  assert.match(g.text, /đã gửi 6 bài trong 30 ngày, chưa thấy bài nào lên, còn 1 bài chưa rõ kết quả\./);
+  assert.doesNotMatch(g.text, /chưa lên bài nào/);
+  for (const [i, status] of ['ok', 'ok', 'khong_ro', 'khong_thay'].entries()) f.post('a1', 'V', status, 40 + i * 10);
+  g = f.group('V');
+  assert.equal(g.advice, 'few');
+  assert.doesNotMatch(g.text, /bỏ nhóm|chưa lên bài nào/);
+  f.waiting('a1', 'V2', [96, 120, 144, 168, 192]);
+  for (const age of [90, 100]) f.post('a1', 'V2', 'cho_duyet', age, { seen: age - 1, note: 'Không mở được trang' });
+  assert.equal(f.group('V2').advice, 'few', 'bài chờ mà lần kiểm cuối lỗi trang cũng là chưa rõ');
+});
+
+test('một lần đọc trang lỗi không biến acc đang chờ thành acc lên được', t => {
+  const f = fixture(t);
+  f.waiting('a1', 'X', [48, 96, 144, 192, 240]);
+  f.straight('a2', 'X', [168, 192, 216]);
+  f.waiting('a2', 'X', [30, 48, 72, 96, 120, 144]);
+  assert.equal(f.group('X').advice, 'all');
+  f.x.exec("UPDATE ppost SET reviewNote = 'Không mở được trang' WHERE acc = 'a2' AND status = 'cho_duyet'");
+  let g = f.group('X');
+  assert.equal(g.advice, 'few');
+  assert.equal(g.text, 'Chưa đủ số để so: Acc Một phải chờ duyệt lâu, còn Acc Hai cũng có bài gửi hơn 1 ngày chưa lên.');
+  f.x.exec("UPDATE ppost SET status = 'het_han' WHERE acc = 'a2' AND status = 'cho_duyet'");
+  assert.equal(f.group('X').advice, 'few', 'hết hạn khi chưa kiểm lại được cũng vậy');
+  f.straight('a3', 'X', [50, 90, 130]);
+  assert.match(f.group('X').text, /còn Acc Ba lên bình thường. Em thử chuyển bài sang Acc Ba\.$/);
+  f.straight('a2', 'X', [28]);   // có bài mới lên sau các bài chờ thì lại chọn được
+  assert.match(f.group('X').text, /Acc Hai và Acc Ba lên bình thường/);
+  f.straight('a2', 'X2', [168, 192, 216]);
+  for (const age of [30, 60, 90]) f.post('a2', 'X2', 'cho_duyet', age, { seen: 10, note: 'Không mở được trang' });
+  assert.equal(f.group('X2').advice, 'few', 'không báo lên bình thường khi nhiều bài mới còn treo');
 });
 
 test('đọc đúng dấu vết do chính luồng gửi và đối soát ghi lại', t => {
