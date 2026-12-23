@@ -6,11 +6,13 @@ window.pricePanel = (() => {
     ['nguyen bo','Cơ nguyên cây'], ['ngon','Ngọn'], ['chuoi','Chuôi'], ['pha','Phá'],
     ['nhay','Nhảy'], ['pha nhay','Phá nhảy'], ['bao','Bao'], ['phu kien','Phụ kiện'], ['khac','Khác']
   ]);
-  const keys = row => row.kg ? ['dang','up'] : ['dang','up','web'];
+  // Ký gửi và cây nhận đổi không lên web nên không có giá web.
+  const offWeb = row => row.kg || row.id.startsWith('trade:');
+  const keys = row => offWeb(row) ? ['dang','up'] : ['dang','up','web'];
   const time = n => n ? new Date(n).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'2-digit'}) : '';
   const snapshot = r => ({dang:r.dang,up:r.up,web:r.web});
   const normalize = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
-  const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll');
+  const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll'), bar = $('#pr_drafts');
   const rows = new Map(), edits = new Map(), saving = new Set(), panels = new Map();
   const tabs = [$('#pr_active'),$('#pr_idle')];
   const priceFilter = $('#pr_filter');
@@ -90,9 +92,10 @@ window.pricePanel = (() => {
   // Giá lẻ như 900.500 phải đọc lại được khi người dùng chỉ sửa cột bên cạnh.
   const inputPrice = value => value && value < 1e6 && value % 1000 ? String(value) : fmt(value);
   function model(r) {
+    const legacy = !offWeb(r) && r.legacy;
     if (!edits.has(r.id)) edits.set(r.id,{id:r.id,kg:r.kg,expected:snapshot(r),values:{
-      dang:inputPrice(r.dang),up:inputPrice(r.up),web:inputPrice(r.legacy || r.web)
-    },legacy:r.legacy});
+      dang:inputPrice(r.dang),up:inputPrice(r.up),web:inputPrice(legacy || r.web)
+    },legacy});
     return edits.get(r.id);
   }
   const changed = (edit,k) => edit.values[k].trim()!==inputPrice(edit.expected[k]);
@@ -117,24 +120,69 @@ window.pricePanel = (() => {
       <div class="pr-actions"><button type="button" class="btn" data-pr-choice="notion">Giữ giá ${place}</button>
       <button type="button" class="btn" data-pr-choice="app">Dùng giá vừa nhập</button></div>`;
   }
-  const draftIds = () => visible.filter(id=>edits.has(id) && dirty(edits.get(id)) && !edits.get(id).conflict);
+  // Thanh dính đáy: mọi giá chưa lưu của cả hai tab, kể cả món đang bị lọc che.
+  const drafts = () => [...edits.values()].filter(s=>rows.has(s.id) && dirty(s));
+  const trouble = s => s.conflict ? 'chờ chọn giá' : s.invalid ? 'sai '+labels[s.invalid].toLowerCase() : s.failure ? 'chưa lưu được' : '';
+  let result = '';
   function count() {
-    const n = draftIds().length;
+    const list = drafts(), stuck = list.filter(trouble);
+    const cells = list.reduce((n,s)=>n+keys(s).filter(k=>typed(s,k)).length,0);
     for (const [i,button] of tabs.entries()) {
-      const unsaved = [...edits.values()].some(s=>rows.get(s.id)?.posting===(i===0) && dirty(s));
+      const unsaved = list.some(s=>rows.get(s.id).posting===(i===0));
       button.classList.toggle('pr-draft',unsaved);
       button.title=unsaved?'Có giá chưa lưu':'';
     }
-    all.title='Lưu các dòng đang hiển thị';
-    all.disabled = bulk || !n || !!saving.size;
-    all.hidden = !bulk && !n;
-    all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả'+(n ? ' ('+n+')' : '');
+    bar.hidden = !bulk && !list.length;
+    all.hidden = !bulk && !list.some(s=>!s.conflict);
+    all.disabled = bulk || !!saving.size || all.hidden;
+    all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả';
+    const text = bulk ? result : [result,cells+' giá chưa lưu'].filter(Boolean).join(' ');
+    const label = bar.querySelector('b'), chips = bar.querySelector('div');
+    if (label.textContent!==text) label.textContent = text;
+    const html = bulk ? '' : stuck.map(s=>`<button type="button" data-pr-goto="${esc(s.id)}">${esc(rows.get(s.id).name)}: ${trouble(s)}</button>`).join('');
+    if (chips.markup!==html) chips.innerHTML = chips.markup = html;
+  }
+  function goTo(id) {
+    const r = rows.get(id);
+    if (!r) return;
+    posting = r.posting;
+    draw();
+    if (!visible.includes(id)) {
+      $('#pr_find').value = $('#pr_type').value = priceFilter.value = '';
+      draw();
+    }
+    const node = table.querySelector('[data-pr-row="'+CSS.escape(id)+'"]'), s = edits.get(id);
+    const field = s && keys(s).find(k=>typed(s,k));
+    const target = node.querySelector('[data-pr-choice],[data-pr-key][aria-invalid=true]') || node.querySelector('[data-pr-key='+(field || 'dang')+']');
+    node.scrollIntoView({block:'center',behavior:'instant'});
+    target.focus({preventScroll:true});
+  }
+  bar.onclick = e => {
+    const chip = e.target.closest('[data-pr-goto]');
+    if (chip) goTo(chip.dataset.prGoto);
+  };
+  // Bàn phím ảo che phần dưới trang: nâng thanh lên trên bàn phím và không để thanh đè ô đang gõ.
+  const view = window.visualViewport;
+  function lift(e) {
+    const keyboard = view.scale>1.05 ? 0 : Math.round(innerHeight-view.height-view.offsetTop);
+    bar.style.bottom = keyboard>120 ? keyboard+8+'px' : '';
+    const field = document.activeElement;
+    if (e.type==='scroll' || keyboard<=120 || bar.hidden || !field?.matches('#pr_table [data-pr-key]')) return;
+    const hidden = field.getBoundingClientRect().bottom+12-bar.getBoundingClientRect().top;
+    if (hidden>0) window.scrollBy({top:hidden,behavior:'instant'});
+  }
+  if (view) {
+    for (const type of ['resize','scroll']) view.addEventListener(type,lift);
+    table.addEventListener('focusin',lift);
   }
   // Đổi giá đăng không kéo theo giá đã đặt riêng. Nhắc lại để khỏi quên, không tự xoá.
+  // Lưu xong vẫn nhắc (state.kept) đến khi bấm, đặt giá khác hoặc sang món khác.
   const automatic = {up:['Bằng giá đăng',n=>n],web:['Để tự tính',webPrice]};
   function kept(state,dang) {
-    if (!dang || dang===state.expected.dang || state.conflict) return [];
+    if (!dang || state.conflict) return [];
+    const moved = dang!==state.expected.dang;
     return keys(state).filter(k=>{
+      if (!moved && !state.kept?.includes(k)) return false;
       const own = k==='web' && state.legacy || state.expected[k];
       return k!=='dang' && own && state.values[k].trim()===inputPrice(own) && own!==automatic[k][1](dang);
     });
@@ -150,7 +198,7 @@ window.pricePanel = (() => {
         field.disabled = busy;
         if (field.value !== state.values[k]) field.value = state.values[k];
         field.placeholder = k === 'dang' ? 'Bắt buộc' : !dang ? '' : k === 'up' ? '= '+fmt(dang) : 'Tự tính '+fmt(webPrice(dang));
-        field.setAttribute('aria-invalid',String(!!field.value && !parse(field.value)));
+        field.setAttribute('aria-invalid',String(state.invalid===k || !!field.value && !parse(field.value)));
       }
       paintMargin(node,id,dang);
       const separate = kept(state,dang), reminder = node.querySelector('[data-pr-kept]');
@@ -166,7 +214,7 @@ window.pricePanel = (() => {
       btn.disabled = busy;
       btn.textContent = busy ? 'Đang lưu…' : state.failure ? 'Thử lại' : 'Lưu';
       const notice = node.querySelector('[data-pr-notice]');
-      notice.classList.toggle('pr-error',!!state.failure);
+      notice.classList.toggle('pr-error',!!(state.failure || state.invalid));
       notice.textContent = state.message || (state.legacy ? 'Giá web cũ chưa chuyển lên Notion' : '');
       if (state.conflict) notice.innerHTML = question(state);
       notice.hidden = !notice.textContent;
@@ -176,7 +224,7 @@ window.pricePanel = (() => {
   function form(r,inline,heading = null) {
     model(r);
     const fields = keys(r).map(k=>`<label class="pr-field"><span>${labels[k]}</span>
-      <input type="text" autocomplete="off" maxlength="18" spellcheck="false" aria-label="${labels[k]}${inline?'':' · '+esc(r.name)}" data-pr-key="${k}"></label>`).join('');
+      <input type="text" autocomplete="off" enterkeyhint="done" maxlength="18" spellcheck="false" aria-label="${labels[k]}${inline?'':' · '+esc(r.name)}" data-pr-key="${k}"></label>`).join('');
     const item = inline ? '' : `<div class="pr-product">${r.cover?`<img alt="" loading="lazy" src="${esc(r.cover)}">`:'<span class="pr-blank" aria-hidden="true"></span>'}
       <div><button class="pr-name" data-price-id="${esc(r.id)}" type="button">${esc(r.name)}</button>
       <small>${esc(r.code)} · ${esc(r.type)}</small>
@@ -184,7 +232,7 @@ window.pricePanel = (() => {
       <button type="button" data-nd-item="${esc(r.id)}" hidden aria-haspopup="dialog"></button></div></div>`;
     return `<div class="pr-row ${inline?'pr-inline':''}" data-pr-row="${esc(r.id)}">
       ${heading ? `<h3 class="pr-category">${esc(categories.get(r.category))}<small>${heading} món</small></h3>` : ''}
-      ${item}${fields}${r.kg && !inline?'<span class="mut pr-na">—</span>':''}
+      ${item}${fields}${offWeb(r) && !inline?'<span class="mut pr-na">—</span>':''}
       ${inline?'':`<time class="mut" data-pr-time>${time(r.at)}</time>`}
       <div class="pr-submit"><button type="button" class="btn pri" data-pr-save>Lưu</button></div>
       <div class="pr-kept" role="status" data-pr-kept="" hidden></div>
@@ -199,9 +247,18 @@ window.pricePanel = (() => {
     const old = edits.get(row.id);
     if (!old || dirty(old) || saving.has(row.id)) return;
     edits.delete(row.id);
-    if (keep && old.message && keys(row).every(k=>row[k]===old.expected[k])) model(row).message = old.message;
+    if (keep && keys(row).every(k=>row[k]===old.expected[k])) Object.assign(model(row),{message:old.message,kept:old.kept});
   }
+  let viewed = '';
   async function mount(node,id,onLoad) {
+    if (id && id!==viewed) {
+      const left = edits.get(viewed);
+      if (left) {
+        left.kept = null;
+        update(viewed);
+      }
+      viewed = id;
+    }
     const active = {id,onLoad}, reading = panels.get(node)?.id===id && !!node.querySelector('.pr-log')?.open;
     for (const el of panels.keys()) if (!el.isConnected) panels.delete(el);
     panels.set(node,active);
@@ -214,6 +271,7 @@ window.pricePanel = (() => {
       renew(row,true);
       node.innerHTML = `<div class="pr-section"><h3>Giá</h3>${form(row,true)}${history(row,reading)}</div>`;
       update(id);
+      refocus(id);
       onLoad?.(row);
     } catch (err) {
       if (panels.get(node)!==active) return;
@@ -236,7 +294,7 @@ window.pricePanel = (() => {
     switch (priceFilter.value) {
       case 'missing': return !row.kg && !(row.dang > 0);
       case 'up': return !row.up;
-      case 'web': return !row.kg && !row.web;
+      case 'web': return !offWeb(row) && !row.web;
       default: return true;
     }
   }
@@ -332,11 +390,14 @@ window.pricePanel = (() => {
       const text = choice==='app' && !typed(s,k) ? inputPrice(conflict.snapshot[k]) : s.values[k].trim();
       prices[k] = parse(text);
       if (choice!=='notion' && !prices[k] && (k==='dang'||text)) {
+        s.invalid = k;
         s.message = 'Kiểm tra '+labels[k].toLowerCase()+'. Ví dụ 7m5 hoặc 900k.';
         update(id);
         return false;
       }
     }
+    // Cây nhận đổi còn giá web cũ trong máy thì giữ nguyên, máy chủ vẫn cần nhận đủ ô.
+    if (!s.kg && offWeb(s)) prices.web = (conflict?.snapshot || s.expected).web;
     const resolve = conflict && !conflict.local ? {...conflict,choice} : undefined;
     if (conflict?.local && choice==='app') {
       // Từ đây so với giá mới của Radar, chỉ còn ô đã gõ là khác.
@@ -345,6 +406,7 @@ window.pricePanel = (() => {
     }
     s.conflict=null;
     s.message='';
+    const separate = choice==='notion' ? [] : kept(s,prices.dang);
     saving.add(id); update(id);
     try {
       const keep = conflict?.local && choice==='notion' && await api('/api/prices/item?id='+encodeURIComponent(id),'GET',null,true);
@@ -356,7 +418,7 @@ window.pricePanel = (() => {
       const row = {...rows.get(id),...result,id,kg:s.kg,legacy:null};
       if (rows.has(id)) rows.set(id,row);
       edits.delete(id);
-      model(row).message=result.message;
+      Object.assign(model(row),{message:result.message,kept:separate});
       for (const el of views(id)) {
         const when = el.querySelector('time');
         if (when) when.textContent=time(row.at);
@@ -389,13 +451,31 @@ window.pricePanel = (() => {
   function setValue(id,key,value) {
     const state=edits.get(id);
     state.values[key]=value;
-    state.failure=false; state.message=''; state.conflict=null;
+    result='';
+    state.failure=false; state.invalid=''; state.message=''; state.conflict=null;
     update(id);
   }
   document.addEventListener('input',e=>{
     const field=e.target.closest('[data-pr-key]');
     if (!field) return;
     setValue(field.closest('[data-pr-row]').dataset.prRow,field.dataset.prKey,field.value);
+  });
+  // Enter trong ô giá lưu món đó. Đang gõ dấu tiếng Việt thì Enter chỉ để chốt chữ.
+  // Lưu xong ô bị vẽ lại, nên trả tiêu điểm về đúng ô vừa gõ.
+  let typing = null;
+  function refocus(id) {
+    if (typing?.id!==id || !typing.root.isConnected || document.activeElement!==document.body) return;
+    typing.root.querySelector('[data-pr-row="'+CSS.escape(id)+'"] [data-pr-key="'+typing.key+'"]:enabled')?.focus({preventScroll:true});
+  }
+  document.addEventListener('keydown',async e=>{
+    const field=e.target.closest?.('[data-pr-key]');
+    if (!field || e.key!=='Enter' || e.isComposing || e.keyCode===229) return;
+    e.preventDefault();
+    const id=field.closest('[data-pr-row]').dataset.prRow;
+    if (e.repeat || saving.has(id)) return;
+    typing={id,key:field.dataset.prKey,root:field.closest('#pr_table') || field.closest('.pr-section').parentElement};
+    await save(id);
+    refocus(id);
   });
   document.addEventListener('click',e=>{
     const name=e.target.closest('[data-price-id]');
@@ -423,29 +503,28 @@ window.pricePanel = (() => {
   priceFilter.onchange=()=>draw({pickTab:true});
   $('#pr_type').onchange=draw;
   all.onclick=async ()=>{
-    const ids=draftIds();
-    bulk=true;count();
+    const ids=drafts().filter(s=>!s.conflict).map(s=>s.id);
     let n=0, processed=0;
+    bulk=true;
     try {
       for (const id of ids) {
-        status.textContent='Đang lưu '+(++processed)+' / '+ids.length;
+        result='Đang lưu '+(++processed)+' / '+ids.length+' món';
+        count();
         if (await save(id)) n++;
       }
-      const left = [...edits.values()].filter(s=>rows.has(s.id) && !visible.includes(s.id) && dirty(s));
-      const failed = ids.filter(id=>edits.has(id) && dirty(edits.get(id)) && !edits.get(id).conflict).length;
-      const waiting = visible.filter(id=>edits.get(id)?.conflict).length;
-      const other = left.filter(s=>rows.get(s.id).posting!==posting).length;
-      status.textContent=['Đã lưu '+n+' / '+ids.length+' món.',
-        failed && 'Kiểm tra các dòng chưa lưu.',
-        waiting && 'Còn '+waiting+' món đang chờ chọn giá.',
-        other && 'Còn '+other+' món chưa lưu ở tab '+(posting?'Chưa đăng':'Đang đăng')+'.',
-        left.length>other && 'Còn '+(left.length-other)+' món chưa lưu đang bị bộ lọc che.'
-      ].filter(Boolean).join(' ');
-      flash(status.textContent,5000,n<ids.length || waiting>0);
     } finally {
       bulk=false;
+      result=n ? 'Đã lưu '+n+' món. Còn' : 'Còn';
       if (priceFilter.value==='missing') draw({pickTab:true});
       else count();
+      if (!drafts().length) {
+        result='';
+        flash('Đã lưu '+n+' món.',3000);
+      }
+      if (document.activeElement===document.body) {
+        const next = bar.hidden ? tabs[posting?0:1] : bar.querySelector('[data-pr-goto]') || all;
+        next.focus({preventScroll:true});
+      }
       resume();
     }
   };

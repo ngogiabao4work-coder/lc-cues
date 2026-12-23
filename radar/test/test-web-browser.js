@@ -338,7 +338,8 @@ async function checkPrices(page,url,snap){
   await idle.click();
   assert.equal(await rows.count(),2);
   assert.equal(await kg.count(),0);
-  assert.equal(await box.locator('#pr_saveAll').isDisabled(),true);
+  const drafts=page.locator('#pr_drafts');
+  assert.equal(await drafts.locator('b').innerText(),'1 giá chưa lưu');
   const idlePrice=rows.first().locator('[data-pr-key=up]');
   await idlePrice.fill('1tr2');
   await idle.press('ArrowLeft');
@@ -363,13 +364,15 @@ async function checkPrices(page,url,snap){
   assert.equal(await kept.isVisible(),true);
   await box.locator('#pr_find').fill('');
   assert.equal(await kg.locator('[data-pr-key=up]').inputValue(),'900k');
-  failNext=true;
-  await box.locator('#pr_saveAll').click();
-  await box.getByText(/Đã lưu 1 \/ 2 món.*Còn 1 món chưa lưu ở tab Chưa đăng\.$/).waitFor();
+  // Các dòng dùng chung một trang Notion giả, nên chỉ để lại món ký gửi và món nhà.
+  assert.equal(await drafts.locator('b').innerText(),'3 giá chưa lưu');
   await idle.click();
-  assert.equal(await idlePrice.inputValue(),'1tr2');
   await idlePrice.fill('');
   await active.click();
+  failNext=true;
+  await drafts.locator('#pr_saveAll').click();
+  await drafts.getByText('Đã lưu 1 món. Còn 1 giá chưa lưu').waitFor();
+  assert.equal(await drafts.locator('[data-pr-goto]').innerText(),'Chuôi Mộc: chưa lưu được');
   assert.equal(notionPage.properties['Giá bán đề xuất'].number,3400000);
   await item.getByText('Thử lại',{exact:true}).click();
   await item.getByText('Đã lưu lên Notion',{exact:true}).waitFor();

@@ -11,6 +11,14 @@
   .pr-tabs{display:flex;flex:1 0 100%}
   .pr-tabs button{flex:1;font-size:var(--fs-sm);padding:6px 3px;min-height:40px;gap:5px}
 }
+/* Cùng kiểu với thanh chọn món của Kho, nằm sau thẻ nên cuộn hết bảng thì không che dòng cuối. */
+#pr_drafts{position:sticky;bottom:10px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding:10px 10px 10px 14px;background:var(--card);border:1px solid var(--line2);border-radius:12px;box-shadow:var(--sh2)}
+#pr_drafts[hidden],#pr_drafts [hidden],#pr_drafts div:empty{display:none}
+#pr_drafts b{flex:1;min-width:0;font-weight:600;font-variant-numeric:tabular-nums}
+#pr_drafts div{display:flex;flex:1 0 100%;flex-wrap:wrap;gap:6px;max-height:96px;overflow:auto}
+#pr_drafts div button{max-width:100%;min-height:36px;padding:5px 10px;border:1px solid var(--line2);border-radius:8px;background:none;color:var(--ban);font:inherit;font-size:var(--fs-sm);text-align:left;overflow-wrap:anywhere;cursor:pointer}
+#pr_drafts div button:hover{background:var(--card2)}
+#pr_table :is(input,button){scroll-margin-bottom:90px}
 .pr-bar{margin:var(--s3) 0 var(--s2)}
 .pr-bar input{flex:1;min-width:160px}
 .pr-bar select{width:auto}
@@ -55,6 +63,11 @@
   .pr-product{grid-column:1/-1}
   .pr-field span{display:block}
   .pr-row time{align-self:center}
+}
+@media(max-width:700px){
+  #pr_drafts{gap:6px;padding:7px 7px 7px 12px;bottom:calc(62px + env(safe-area-inset-bottom))}
+  #pr_drafts div button{min-height:40px}
+  #pr_table :is(input,button){scroll-margin-bottom:calc(150px + env(safe-area-inset-bottom))}
 }
 @media(max-width:560px){
   .pr-bar input{flex-basis:100%}
