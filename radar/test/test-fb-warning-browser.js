@@ -18,6 +18,7 @@ test('chữ của người dùng không bị coi là cảnh báo',async t=>{
     `<div aria-posinset="1">${S}</div>`,
     `<div role="dialog"><h2>Bài viết</h2><div data-ad-rendering-role="story_message">${S}</div><div role="article">${S}</div></div>`,
     `<h2>Giới thiệu</h2><span>Không đăng bài đi ngược lại tiêu chuẩn cộng đồng. Admin giới hạn số lần đăng. ${S}</span>`,
+    '<div>Các bạn tạm thời không đăng bài bán trong tuần này. Mã 9991390008999</div>',
     `<div role="dialog" aria-label="Đoạn chat với Khách">${S}</div>`,
     `<div role="dialog"><a href="/messages/t/1">Khách</a>${S}<div role="textbox"></div></div>`,
     `<div role="dialog"><div role="textbox" contenteditable="true">${S}</div></div>`,
@@ -37,6 +38,9 @@ test('cảnh báo thật vẫn bắt được, kể cả khung báo nằm trong 
     ['<div role="feed"><div>Bạn tạm thời không thể bình luận</div><div role="article">Bài mẫu</div></div>','bạn tạm thời không'],
     ['<div role="article">Bài mẫu<div aria-live="polite">Account restricted</div></div>','account restricted'],
     ['<span style="display:contents">Hãy xác nhận danh tính của bạn</span>','xác nhận danh tính của bạn'],
+    ['<div role="dialog"><a href="/messages/t/1">Nhắn tin</a><div role="article">Bài mẫu</div><div role="textbox"></div><p>Hãy xác nhận danh tính</p></div>','xác nhận danh tính'],
+    ['<div role="dialog" aria-label="Messenger"><div role="alert">Bạn tạm thời bị chặn</div></div>','tạm thời bị chặn'],
+    ['<div role="article">Bài mẫu</div><div>Bài viết của bạn đi ngược lại Tiêu chuẩn cộng đồng</div>','bài viết của bạn đi ngược lại'],
     ['<div role="alert">Bài này đi ngược lại Tiêu chuẩn cộng đồng</div>','đi ngược lại tiêu chuẩn cộng đồng'],
     ['<div role="feed"><div>Bài mẫu</div></div><div>You’re temporarily blocked from posting</div>',"you're temporarily blocked"]]){
     await page.setContent(html);
@@ -67,6 +71,10 @@ test('cảnh báo hiện ngay trong bài sau khi app gửi vẫn bắt được,
   await put('Bạn tạm thời bị chặn bình luận');
   assert.equal(await findWarning(page),null);
   assert.equal((await findWarning(page,{before}))?.word,'tạm thời bị chặn');
+  await put('khách khác: nhớ xác minh danh tính nha');
+  assert.equal(await findWarning(page,{before}),null,'bình luận mới của người khác');
+  await put('em bạn tạm thời bị chặn hả');
+  assert.equal(await findWarning(page,{before,mine:'em bạn tạm thời bị chặn hả'}),null);
   await put('em xác minh danh tính rồi nha');
   assert.equal(await findWarning(page,{before,mine:'em xác minh danh tính rồi nha'}),null);
 });

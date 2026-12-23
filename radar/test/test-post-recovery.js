@@ -222,3 +222,39 @@ test('Facebook cảnh báo và lúc hết nghỉ đều xếp lại lịch, khô
   await f.e.tick();
   assert.ok(f.e._pendingReplan);
 });
+
+// Trang giả: bad(url) trả câu cảnh báo, 'login' hoặc rỗng
+function warnPage(r,bad) {
+  let url='about:blank'; const seen=[];
+  r.page={goto:async u=>{seen.push(u);url=bad(u)==='login'?'https://www.facebook.com/login/?next=x':u;return {ok:()=>true};},
+    url:()=>url,waitForTimeout:async()=>{},screenshot:async()=>{},evaluate:async fn=>fn.name==='inPage'?{notice:bad(url)}:'',
+    mouse:{move:async()=>{},wheel:async()=>{}},keyboard:{press:async()=>{}}};
+  delete r.postOne;
+  return seen;
+}
+const unpause=f=>f.db.saveSettings({postPausedUntil:{}});
+
+test('nhóm vừa có cảnh báo thì hết nghỉ không vào lại ngay, acc khác cũng không',async t=>{
+  const f=fixture(t),j=f.job(), seen=warnPage(f.ba,u=>/test-a/.test(u)?'bạn tạm thời bị chặn':'');
+  f.ba.enqueue(f.run(j)); await until(()=>!f.ba.busy);
+  assert.equal(f.st.paused('ba'),true,'cảnh báo thì acc vẫn nghỉ');
+  assert.equal(seen.length,1);
+  unpause(f);
+  for(const acc of ['ba','gb'])assert.deepEqual(f.st.dueGroups(j,acc).map(g=>g.gid).filter(g=>g==='test-a'),[]);
+  assert.ok(f.st.dueGroups(j,'ba').length,'nhóm khác vẫn đăng được');
+});
+
+test('bài vừa có cảnh báo thì hết nghỉ không mở lại đầu tiên; bị đăng xuất thì không dời bài',async t=>{
+  const f=fixture(t),j=f.job(), add=n=>Number(f.x.prepare(`INSERT INTO ppost(jobId,acc,gid,link,itemId,postedAt,status,nextCheckAt,firstAt,firstDone)
+    VALUES(?,'ba','test-a',?,'stock',?,'ok',1,1,0)`).run(j.id,'https://www.facebook.com/groups/test-a/posts/'+n,Date.now()-36e5).lastInsertRowid);
+  const id=add(901), row=()=>f.x.prepare('SELECT nextCheckAt,firstAt FROM ppost WHERE id=?').get(id);
+  f.x.prepare("INSERT INTO pcmt(postId,author,text,buyer,verified,replyAt) VALUES(?,'Khách','giá?',1,1,5)").run(id);
+  let state='login'; const seen=warnPage(f.ba,()=>state), open=()=>f.ba.openPublication(f.x.prepare('SELECT * FROM ppost').get()).then(()=>null,e=>e);
+  assert.equal((await open()).login,true);
+  assert.equal(row().nextCheckAt,1);
+  state='bạn tạm thời bị chặn';
+  assert.equal((await open()).blocked,true);
+  assert.ok(row().nextCheckAt>Date.now()+72*36e5&&row().firstAt>Date.now()+72*36e5);
+  assert.ok(f.x.prepare('SELECT replyAt FROM pcmt').get().replyAt>Date.now()+72*36e5);
+  assert.equal(seen.length,2);
+});

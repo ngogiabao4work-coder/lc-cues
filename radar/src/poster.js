@@ -1954,7 +1954,8 @@ class AccountRunner {
     } catch { } finally { if (cdp) cdp.detach().catch(() => { }); }
   }
   async close() { try { await this.ctx?.close(); } catch { } this.ctx = null; this.page = null; }
-  async openForLogin() { await this.launch(true); this.lastUse = Date.now() + 30 * 60e3; await this.page.goto('https://www.facebook.com/', { waitUntil: 'domcontentloaded' }).catch(() => { }); this.phase = 'Đã mở Chrome – em đăng nhập Facebook cho acc này (chỉ cần 1 lần)'; }
+  async openForLogin() { await this.launch(true); this.nextMaint = this.nextReview = this.lastUse = Date.now() + 30 * 60e3;   /* đang đăng nhập thì đừng tự chuyển trang */
+    await this.page.goto('https://www.facebook.com/', { waitUntil: 'domcontentloaded' }).catch(() => { }); this.phase = 'Đã mở Chrome – em đăng nhập Facebook cho acc này (chỉ cần 1 lần)'; }
   paused() { return this.st.paused(this.acc.id); }
   enqueue(item) {
     if (!this.queue.some(q => q.kind === item.kind && q.id === item.id)) {
@@ -2121,6 +2122,8 @@ class AccountRunner {
             if (publicationId) st.finishPublication(publicationId, 'khong_ro', '', s, e.message);
             e.publicationUncertain = Boolean(publicationId);
             st.log({ ...base, status: publicationId ? 'khong_ro' : 'chan', msg: e.message, text, publicationId });
+            // Nhóm vừa có cảnh báo thì không acc nào vào lại ngay, kẻo hết nghỉ lại dính đúng nhóm đó.
+            if (!e.login) for (const a of s.accs) st.setGstate(a.id, g.gid, 'canh_bao', 7 * 24, `Facebook cảnh báo ở nhóm này: ${e.message}`);
             throw e;
           }
           if (publicationId) { res = { status: 'khong_ro', msg: 'Mất xác nhận sau khi gửi, mở nhóm để đối soát' }; break; }
@@ -2455,8 +2458,15 @@ class AccountRunner {
       }
       return true;
     } catch (e) {
-      if (e.blocked) throw e;
-      return false;
+      if (!e.blocked) return false;
+      // Acc nghỉ tối đa 72 giờ. Hẹn bài này sau đó nữa, kẻo hết nghỉ lại mở đúng trang vừa có cảnh báo.
+      const later = Date.now() + 96 * H;
+      if (!e.login) {
+        this.st.x.prepare(`UPDATE ppost SET lastCheckAt = ?, nextCheckAt = ?, firstAt = CASE WHEN firstDone = 0 THEN ? ELSE firstAt END WHERE id = ?`).run(Date.now(), later, later, p.id);
+        this.st.x.prepare('UPDATE pcmt SET replyAt = ? WHERE postId = ? AND replied = 0 AND replyAt > 0 AND replyAt < ?').run(later, p.id, later);
+        this.st.deferUp(p.id, 96 * H);
+      }
+      throw e;
     }
   }
 
@@ -2739,7 +2749,7 @@ async function pendingEvidence(page) {
   }).catch(() => ({ count: 0, messages: [] }));
 }
 async function checkWarn(page, sent) {
-  const found = await findWarning(page, sent), locked = /facebook\.com\/(login|checkpoint|two_step_verification)/.test(page.url());
+  const found = await findWarning(page, sent), locked = /facebook\.com\/(login(?!\/save-device)|checkpoint|two_step_verification)(\.php)?([/?#]|$)/.test(page.url());
   if (!found && !locked) return;
   const e = new Blocked(found ? found.word : 'Facebook yêu cầu đăng nhập / xác minh');
   e.around = found?.around || ''; e.login = !found; e.url = page.url().split('?')[0];
