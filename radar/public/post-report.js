@@ -128,6 +128,7 @@
       const data = await api('/api/post/review' + query, 'GET', null, true);
       if (request !== reviewSeq) return;
       renderBulk(data.bulk, data.total);
+      el('po_reviewAuto').textContent = data.auto ? 'Tự đối soát: ' + data.auto : '';
       if (document.activeElement?.closest('.po-review-row form')) return;
       const key = JSON.stringify([data.total, data.rows]);
       if (key !== reviewKey) {

@@ -44,7 +44,8 @@ const { inPageComments, readComments } = require('./comments');
 const listText = require('./list-text');
 const commentReplies = require('./comment-replies');
 const { findWarning, pageText } = require('./fb-warning');
-const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
+const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, REVIEW_WAIT, reviewDelay } = require('./publication-review');
+const autoReview = require('./auto-review');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const MAX_IMAGES = 30, TONG_IMAGES = 12;   // mức ảnh một bài: tối đa cho mọi bài, mặc định của bài tổng
@@ -483,7 +484,7 @@ class PostStore {
       upPricePct: Math.max(0, Math.min(100, Number.isFinite(Number(s.postUpPricePct)) ? Number(s.postUpPricePct) : 20)), upWin: UP.windowOf(s.postUpWindow), upWinTxt: Array.isArray(s.postUpWindow) && s.postUpWindow.length === 2 ? s.postUpWindow : ['07:00', '23:00'],
       upShare: Math.max(0.1, Math.min(1, Number(s.postUpShare) || 0.6)), upPause: s.postUpPause && typeof s.postUpPause === 'object' ? s.postUpPause : {},
       upPriceTexts: Array.isArray(s.postUpPriceTexts) && s.postUpPriceTexts.length ? s.postUpPriceTexts : UP_PRICE_DEFAULT,
-      reviewPerHour: Math.max(1, Math.min(60, Number.isFinite(Number(s.postReviewPerHour)) ? Math.round(Number(s.postReviewPerHour)) : 6)),
+      reviewPerHour: Math.max(1, Math.min(autoReview.MAX_PER_HOUR, Number.isFinite(Number(s.postReviewPerHour)) ? Math.round(Number(s.postReviewPerHour)) : 6)),
       groupDayMax: Math.max(0, Math.min(10, Number.isFinite(Number(s.postGroupDayMax)) ? Math.round(Number(s.postGroupDayMax)) : 3)),   // v5.9.1: tối đa N bài / nhóm / ngày; v5.32.1: tính riêng từng acc (0 = không giới hạn)
       gapHours: Number(s.postGroupGapHours) || 6, repostMin: Number(s.postRepostMin) || 24, repostMax: Math.max(Number(s.postRepostMax) || 36, Number(s.postRepostMin) || 24),
       autoGroups: Number(s.postAutoGroupsMax) || 30, dailyTarget: Number(s.postDailyTarget) || 0,
@@ -1511,8 +1512,8 @@ class PostStore {
         this.x.exec('ROLLBACK');
         return 0;
       }
-      const id = Number(this.x.prepare(`INSERT INTO ppost (jobId, itemId, acc, gid, groupName, status, text, postedAt, hour, title, nextReviewAt, priceAt, coverInfo)
-        VALUES (?, ?, ?, ?, ?, 'gui', ?, ?, ?, ?, ?, ?, ?)`).run(j.id, j.itemId, acc, g.gid, g.name || '', text.slice(0, 10000), now, new Date(now).getHours(), j.title || '', now + H, this.rawPrice(j),coverInfo).lastInsertRowid);
+      const id = Number(this.x.prepare(`INSERT INTO ppost (jobId, itemId, acc, gid, groupName, status, text, postedAt, hour, title, priceAt, coverInfo)
+        VALUES (?, ?, ?, ?, ?, 'gui', ?, ?, ?, ?, ?, ?)`).run(j.id, j.itemId, acc, g.gid, g.name || '', text.slice(0, 10000), now, new Date(now).getHours(), j.title || '', this.rawPrice(j),coverInfo).lastInsertRowid);
       this.act(acc, 'post');
       onSending?.(id);
       this.x.exec('COMMIT');
@@ -1526,10 +1527,10 @@ class PostStore {
     const now = Date.now(), live = status === 'ok';
     const scheduleUp = live && upEnabled(s);
     this.x.prepare(`UPDATE ppost SET status = ?, link = ?, upsMax = ?, nextUpAt = ?, nextCheckAt = ?, firstAt = ?,
-      reason = ?, confirmedAt = ?, facebookId = ?, nextReviewAt = ? WHERE id = ?`)
+      reason = ?, confirmedAt = ?, facebookId = ? WHERE id = ?`)
       .run(status, link, scheduleUp ? rint(s.upCount[0], s.upCount[1]) : 0, scheduleUp ? now + rnd(s.upDelay[0], s.upDelay[1]) * H : 0,
         live ? now + rnd(25, 50) * 60e3 : 0, live && s.firstOn ? now + rnd(...firstDelay(s.firstDelay)) * 60e3 : 0,
-        reason, live && link ? now : 0, link ? link.replace(/\/$/, '').split('/').at(-1) : (facebookId || ''), needsReview({ status, link }) ? now + rnd(20, 40) * 60e3 : 0, id);
+        reason, live && link ? now : 0, link ? link.replace(/\/$/, '').split('/').at(-1) : (facebookId || ''), id);
     this._ss = null;
   }
   reviewPublications(limit = 100, focus = 0) {
@@ -1682,12 +1683,6 @@ class PostStore {
     }
     return n;
   }
-  /* v5.9.1: đối soát nền – mỗi acc tối đa N lượt mỗi giờ (mặc định 6), ưu tiên lượt mới */
-  reviewBudget(acc, s = this.settings(), now = Date.now()) {
-    const cap = s.reviewPerHour;
-    const used = this.x.prepare('SELECT COUNT(*) n FROM ppost WHERE acc = ? AND reviewedAt >= ?').get(acc, now - H).n;
-    return Math.max(0, cap - used);
-  }
   reviewGroups(days = 14) {
     return this.x.prepare(`SELECT acc, gid, COUNT(*) n FROM ppost WHERE postedAt > ? AND (status IN ('cho_duyet', 'khong_ro') OR (status = 'ok' AND COALESCE(link, '') = ''))
       GROUP BY acc, gid ORDER BY MIN(postedAt)`).all(Date.now() - days * DAY);
@@ -1695,11 +1690,6 @@ class PostStore {
   linkUsed(p, facebookId, link = '') {
     return this.x.prepare(`SELECT 1 FROM ppost WHERE id != ? AND (
       (gid = ? AND facebookId != '' AND facebookId = ?) OR (link != '' AND link = ?))`).get(p.id, p.gid, facebookId, link);
-  }
-  reviewDue(acc, now) {
-    return this.x.prepare(`SELECT id FROM ppost WHERE acc = ? AND postedAt > ? AND nextReviewAt <= ?
-      AND (status IN ('cho_duyet','khong_ro') OR (status = 'ok' AND link = ''))
-      ORDER BY postedAt DESC LIMIT 1`).get(acc, now - 7 * DAY, now);
   }
   recordPublicationReview(p, result) {
     const current = this.x.prepare('SELECT * FROM ppost WHERE id = ?').get(p.id);
@@ -1709,17 +1699,18 @@ class PostStore {
     const valid = ['ok', 'cho_duyet', 'tu_choi', 'da_go'].includes(result.status) && /^\d+$/.test(result.facebookId || '') &&
       (result.status !== 'ok' || linked.endsWith('/' + result.facebookId));
     if (!valid || this.linkUsed(p, result.facebookId, linked)) {
-      const spaced = !current.reviewTries || now - (current.reviewTriedAt || 0) >= 3 * H;   // 2 lần đếm phải cách nhau ≥ 3 giờ
-      const tries = (current.reviewTries || 0) + (result.notFound && spaced ? 1 : 0);
+      const firstDue = current.postedAt + REVIEW_WAIT, early = now < firstDue;   // mở nhóm sớm vì bài khác: chưa thấy bài mới gửi thì chưa tính
+      const missed = result.notFound && !early && (!current.reviewTries || now - (current.reviewTriedAt || 0) >= REVIEW_WAIT);   // 2 lần đếm phải cách nhau ≥ 3 giờ
+      const tries = (current.reviewTries || 0) + (missed ? 1 : 0);
       if (result.notFound && this.matchRadar(now) && this.x.prepare("SELECT status FROM ppost WHERE id = ?").get(p.id)?.status === 'ok') return true;
-      if (result.notFound && spaced && (tries >= 2 || now - current.postedAt > 3 * DAY)) {   // v4.3: Long chốt – 2 lần không thấy hoặc quá 3 ngày
+      if (missed && (tries >= 2 || now - current.postedAt > 3 * DAY)) {   // v4.3: Long chốt – 2 lần không thấy hoặc quá 3 ngày
         this.x.prepare(`UPDATE ppost SET status = 'khong_thay', reviewTries = ?, reviewTriedAt = ${now}, reviewedAt = ?, nextReviewAt = 0, reviewNote = '',
           reason = ? WHERE id = ?`).run(tries, now, `Không tìm thấy bài trên Facebook sau ${tries} lần đối soát (Đã đăng / Chờ duyệt / Bị từ chối / Đã gỡ)`, p.id);
         this._ss = null;
         return true;
       }
       this.x.prepare('UPDATE ppost SET reviewedAt = ?, nextReviewAt = ?, reviewNote = ?, reviewTries = ?, reviewTriedAt = CASE WHEN ? THEN ? ELSE reviewTriedAt END WHERE id = ?')
-        .run(now, now + (result.notFound ? Math.max(reviewDelay(p, now), 3 * H) : reviewDelay(p, now)), result.note || 'Link đã được ghi cho một lượt gửi khác', tries, result.notFound && spaced ? 1 : 0, now, p.id);
+        .run(now, !result.notFound ? now + reviewDelay(p, now) : early ? firstDue : now + REVIEW_WAIT, result.note || 'Link đã được ghi cho một lượt gửi khác', tries, missed ? 1 : 0, now, p.id);
       return false;
     }
     const live = result.status === 'ok';
@@ -2578,6 +2569,7 @@ class AccountRunner {
     let found = 0, missing = 0, changed = false;
     try {
       await this.launch();
+      st.act(acc, 'review');   // mức mỗi giờ tính theo nhóm đã mở
       const { results } = await readGroupStatuses(this.page, gid, posts, taken, checkWarn, () => this.stopFlag);
       if (this.stopFlag) return done({ skipped: true });
       for (const p of posts) {
@@ -2592,7 +2584,7 @@ class AccountRunner {
       if (e.blocked) { done({ error: e.message }); throw e; }
     } finally {
       this.reviewId = 0; this.reviewIds = null;
-      this.nextReview = Date.now() + (manual ? 60e3 : 20 * 60e3);
+      this.nextReview = Date.now() + rnd(...autoReview.GAP);
       if (changed) this.eng.markReplan();
     }
     return done({ found, missing, total: posts.length });
@@ -3648,9 +3640,9 @@ class PostEngine {
         r.nextFirstCheck = time + 60e3;
         r.enqueue({ kind: 'maint', id: 0, firstOnly: true });
       }
-      if (!r.busy && !r.queue.length && time >= r.nextReview && m >= s.win[0] && m <= s.win[1] && !r.paused()) {
-        const due = st.reviewBudget(a.id, s, time) > 0 ? st.reviewDue(a.id, time) : null;
-        if (due) r.enqueue({ kind: 'review', id: due.id });
+      if (!r.busy && !r.queue.length && m >= s.win[0] && m <= s.win[1] && !r.paused()) {
+        const due = autoReview.nextVisit(st, a.id, s, time, r);
+        if (due && due.at <= time) r.enqueue({ kind: 'review', id: due.id });
       }
       // Chrome rảnh lâu → đóng cho nhẹ máy
       if (r.ctx && !r.busy && !r.queue.length && Date.now() - r.lastUse > (s.winMode === 'hien' || r.winShown ? 15 : 60) * 60e3) await r.close();   // cửa sổ ẩn thì giữ lâu hơn → ít lần mở lại (mỗi lần mở Chrome có thể giành con trỏ 1 chút)

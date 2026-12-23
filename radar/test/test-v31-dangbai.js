@@ -361,7 +361,7 @@ async function runLayoutSuite(port) {
   // v4.3: đối soát theo nhóm – 2 lần đọc đủ 4 mục mà không thấy → Không tìm thấy, nhóm mở khoá; nút Bỏ qua tất cả
   const lost = x.prepare("SELECT * FROM ppost WHERE gid = 'netonly'").get();
   if (lost) {
-    x.prepare("UPDATE ppost SET status = 'khong_ro', link = '', facebookId = '', reviewTries = 0, postedAt = ? WHERE id = ?").run(Date.now() - 30 * 60e3, lost.id);
+    x.prepare("UPDATE ppost SET status = 'khong_ro', link = '', facebookId = '', reviewTries = 0, postedAt = ? WHERE id = ?").run(Date.now() - 4 * H, lost.id);   // dưới 3 giờ thì chưa tính lần không thấy
     FB.authorContent.netonly = null;
     await r.reviewGroup('netonly', { manual: true });
     const l1 = x.prepare('SELECT * FROM ppost WHERE id = ?').get(lost.id);

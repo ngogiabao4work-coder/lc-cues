@@ -98,6 +98,7 @@ const { notionId } = require('./src/match');
 const sales = new SalesStore(db, drive);
 const { calendarDays } = require('./src/calendar-days');
 const { stateReader } = require('./src/post-state');
+const autoReview = require('./src/auto-review');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
 const revisions = new ViewRevisions(db.db);
 const meter = require('./src/lag').lagMeter();
@@ -611,7 +612,7 @@ const routes = {
       'postUpOn', 'postUpTexts', 'postUpPerDay', 'postUpDays', 'postUpPricePct', 'postUpWindow', 'postUpShare', 'postUpPriceTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
       'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
-    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, 60); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150);
+    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, autoReview.MAX_PER_HOUR); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
     if (b.postWatermark !== undefined) o.postWatermark = watermark.validated(b.postWatermark);
     if (o.postPace !== undefined && !['nhanh', 'vua', 'cham', 'tuy'].includes(o.postPace)) delete o.postPace;
@@ -814,7 +815,7 @@ const routes = {
   'GET /api/post/review': (_, u) => {
     const focus = u.searchParams.get('focus');
     const st = poster.store, s = st.settings(), rows = st.reviewPublications(100, focus ? positiveId(focus, 'Mã lượt gửi') : 0);
-    return { rows: rows.map(row => ({ ...row, accName: st.accName(row.acc, s), checking: poster.checkingPublication(row.id) })), total: rows[0]?.total || 0, bulk: poster.bulkStatus() };
+    return { rows: rows.map(row => ({ ...row, accName: st.accName(row.acc, s), checking: poster.checkingPublication(row.id) })), total: rows[0]?.total || 0, bulk: poster.bulkStatus(), auto: autoReview.statusLine(poster) };
   },
   'POST /api/post/review': b => { const result = poster.store.resolvePublication(b.id, b.status, b.link); poster.markReplan(); return result; },
   'POST /api/post/review/check': b => { poster.checkPublication(b.id); return { ok: true }; },
