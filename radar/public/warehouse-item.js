@@ -398,6 +398,7 @@ window.itemPanel = (() => {
     if (!dlg.open) {
       dlg.innerHTML = '<p id="wi_name" class="wi-say" role="status">Đang đọc món…</p>';
       dlg.showModal();
+      pricePanel.mask(); // Bảng giá phía sau có thể đang hiện vốn.
     }
     if (!warehouse.find(id)) await warehouse.reload();
     if (mine!==token || !dlg.open) return;
