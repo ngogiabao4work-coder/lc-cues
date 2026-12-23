@@ -472,3 +472,50 @@ test('Sửa ảnh chỉ bằng bàn phím: tiêu điểm ở lại, Esc nhiều 
   await said('Đã lưu');
   assert.equal(await now(),'wi_name ');
 });
+
+test('Quá 12 video thì báo và giữ nguyên, không cắt lặng lẽ', async () => {
+  await fresh(1);
+  const video = Array.from({length:13},(_,i)=>'video-drive-mau-'+String(i+1).padStart(2,'0'));
+  await wi('#wi_kiemtra').evaluate(el=>{ el.open = true; });
+  await wi('[name=videos]').fill(video.join('\n'));
+  await wi('.wi-foot [type=submit]').click();
+  await said('Tối đa 12 video');
+  assert.equal(await page.evaluate(()=>document.activeElement.name),'videos');
+  assert.equal(await wi('[name=videos]').inputValue(),video.join('\n'));
+  await wi('[name=videos]').fill(video.slice(0,12).join('\n'));
+  await wi('.wi-foot [type=submit]').click();
+  await said('Đã lưu');
+  assert.equal((await status()).find(r=>r.id===id(1)).prefs.videos.length,12);
+});
+
+test('Đủ 20 dấu và bộ xoay 360° lưu đúng, sai số ảnh thì báo rõ', async () => {
+  assert.ok((await post('/api/web/item',{id:id(1),prefs:{excluded:[]}})).ok());
+  await fresh(1,'anh');
+  const profile = async () => (await status()).find(r=>r.id===id(1)).prefs.profile || {};
+  const pic = n => page.locator('#wi .wpic').nth(n), had = await page.locator('#wi .wmark').count();
+  for (let i=had; i<20; i++) {
+    await pic(i%5).locator('[data-wi=mark]').click();
+    await page.locator('#wi [name=markText]').nth(i).fill('Vết '+(i+1));
+  }
+  await pic(0).locator('[data-wi=mark]').click();
+  await said('tối đa 20 vị trí');
+  assert.equal(await page.locator('#wi .wmark').count(),20);
+  for (const n of [4,2,0]) await pic(n).locator('[name=spin]').check();
+  assert.match(await wi('.wi-marks b').innerText(),/3 góc · Chọn thêm 1 ảnh/);
+  await wi('.wi-foot [type=submit]').click();
+  await said('4 đến 72 ảnh');
+  await pic(1).locator('[name=spin]').check();
+  await wi('.wi-foot [type=submit]').click();
+  await said('Đã lưu');
+  const names = await page.evaluate(()=>warehouse.find('1'.repeat(32)).names);
+  assert.deepEqual((await profile()).spin,[0,1,2,4].map(n=>names[n]),'Góc xoay theo thứ tự ảnh, không theo thứ tự bấm');
+  assert.deepEqual([(await profile()).marks.length,(await profile()).marks[19].label],[20,'Vết 20']);
+  await pic(1).locator('[name=skip]').check();
+  assert.match(await wi('.wi-marks b').innerText(),/tạm ẩn/);
+  await pic(1).locator('[name=skip]').uncheck();
+  await wi('[data-wi=clearSpin]').click();
+  await page.locator('#wi .wmark').nth(3).locator('[data-wi=removeMark]').click();
+  await wi('.wi-foot [type=submit]').click();
+  await said('Đã lưu');
+  assert.deepEqual([(await profile()).spin,(await profile()).marks.length],[undefined,19]);
+});

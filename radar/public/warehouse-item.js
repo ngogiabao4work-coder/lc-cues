@@ -339,6 +339,13 @@ window.itemPanel = (() => {
     if (!same(draft.prefs.excluded,old.excluded)) prefs.excluded = draft.prefs.excluded;
     if ((draft.prefs.gridCover||'')!==(old.gridCover||'')) prefs.gridCover = draft.prefs.gridCover || '';
     const videos = inputs.get('videos').trim().split(/\s+/).filter(Boolean);
+    if (videos.length>12) {
+      const input = q('#wi_form [name=videos]');
+      go('kiemtra',false);
+      input.scrollIntoView({block:'center'});
+      input.focus({preventScroll:true});
+      throw Error('Tối đa 12 video Drive, đang có '+videos.length+'. Bớt lại rồi lưu.');
+    }
     if (!same(videos,old.videos)) prefs.videos = videos;
     const info = readProfile(inputs), sorted = o => Object.entries(o).sort(([a],[b])=>a<b?-1:1);
     const {hashes,...before} = old.profile || {};
