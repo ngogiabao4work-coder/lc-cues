@@ -364,6 +364,8 @@ window.pricePanel = (() => {
         rows.set(r.id,r);
         renew(r,quiet);
       }
+      // Món vừa bán không còn dòng để sửa, bỏ giá gõ dở để app khỏi hỏi mãi.
+      for (const id of edits.keys()) if (!rows.has(id) && !saving.has(id)) edits.delete(id);
       const types = $('#pr_type'), old = types.value;
       types.innerHTML='<option value="">Tất cả loại</option>';
       const present = new Set(data.map(r=>r.category));

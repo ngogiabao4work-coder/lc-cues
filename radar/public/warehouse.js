@@ -256,8 +256,8 @@ const warehouse = (() => {
     if (!loadedAt || !(items || shares || unknown || error.length || deploying || web.busy || !web.connected)) return put(box,'');
     const what = [items?items+' món đổi':'',shares?shares+' link so sánh':''].filter(Boolean).join(' và ');
     const shown = rows.filter(waiting).length, viewing = mode==='catalog' && state==='waiting';
-    // Đã có lần đăng để so mà chưa đọc được ảnh thì đăng lại cũng không giúp gì, chỉ báo lỗi.
-    const why = /^Chưa có lần đăng/.test(unknown?.web.why || '') ? '' : unknown?.web.why, unread = why && error.length;
+    // Đang có lỗi, ví dụ mất ổ Drive, thì đăng lại không giúp gì, chỉ báo lỗi.
+    const why = /^Chưa có lần đăng/.test(unknown?.web.why || '') ? '' : unknown?.web.why, unread = error.length>0;
     const notes = [];
     let title;
     if (deploying) {

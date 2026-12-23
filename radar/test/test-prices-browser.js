@@ -265,6 +265,18 @@ test('Lưu xong vẫn nhắc giá đặt riêng đến khi bấm hoặc sang mó
   assert.equal(await item.locator('[data-pr-kept]').isVisible(),false);
 });
 
+test('Món bán ở nơi khác khi còn giá gõ dở: bảng tải lại thì hết báo giá chưa lưu', async () => {
+  sql.prepare("INSERT INTO items(id,name,price,status,stt) VALUES ('trade:77','Cây sắp bán',2000000,'Còn hàng',77)").run();
+  await table();
+  await page.locator('#pr_idle').click();
+  await input('trade:77','up').fill('1m9');
+  assert.equal(await page.evaluate(()=>pricePanel.unsaved()),true);
+  sql.prepare("UPDATE items SET status='Đã bán' WHERE id='trade:77'").run();
+  await page.evaluate(()=>pricePanel.open());
+  await row('trade:77').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>pricePanel.unsaved()),false);
+});
+
 test('Giá sai báo màu lỗi, Enter lưu đúng món đang gõ và không cướp Enter khi gõ dấu', async () => {
   await table();
   const notice = row('trade:1').locator('[data-pr-notice]');
