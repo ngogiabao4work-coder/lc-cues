@@ -44,7 +44,10 @@
   const todayDow = () => (new Date().getDay() + 6) % 7;
   const selDow = () => pcDow ?? (pcWk ? 0 : todayDow());
   const selDay = () => { const d = monday(); d.setDate(d.getDate() + selDow()); return d; };
-  const mine = () => CAL ? CAL.events.filter(e => pcAcc === 'all' || e.acc === pcAcc) : [];
+  // Lịch tải 8 ngày: đêm Chủ nhật có thể lố qua 0h Thứ 2 tuần sau. Lưới lấy tới hết ngày đăng Chủ nhật, còn đếm phiên và tìm giờ trống chỉ tính trong tuần.
+  const weekEnd = () => dayStart(7).getTime();
+  const inWeek = () => { const end = weekEnd(); return CAL.events.filter(e => (e.plannedAt || e.start) < end); };
+  const mine = () => { if (!CAL) return []; const end = weekEnd() + cutM() * 60e3; return CAL.events.filter(e => e.start < end && (pcAcc === 'all' || e.acc === pcAcc)); };
   const live = e => { if (!CAL) return null; const L = CAL.live[e.acc]; if (!L || !L.busy || !L.cur) return null;
     if (e.run && L.cur.runId === e.run.id) return L; if (e.planId && L.cur.planId === e.planId) return L; return null; };
   /* tình trạng 1 khối → lớp CSS + chữ ngắn */
@@ -85,7 +88,7 @@
       const current = CAL?.from === from && (!CAL.daily?.refreshAt || CAL.daily.refreshAt > Date.now());
       const prior = current ? CAL : null;
       const keys = prior?.parts?.map(p => p.key).join(',') || '';
-      const url = versionedPath('/api/post/calendar?from=' + from + '&parts=' + encodeURIComponent(keys), prior?.v);
+      const url = versionedPath('/api/post/calendar?from=' + from + '&days=8&parts=' + encodeURIComponent(keys), prior?.v);
       const next = await api(url, 'GET', null, quiet);
       if (from !== monday().getTime()) return;
       if (next.same) { renderStats(); renderDay(); renderItems(); return; }
@@ -158,7 +161,7 @@
   });
 
   function renderTabs() {
-    const cnt = id => CAL.events.filter(e => (id === 'all' || e.acc === id) && e.start >= Date.now() - 3600e3 && !['gone'].includes(stateOf(e).cls)).length;
+    const cnt = id => inWeek().filter(e => (id === 'all' || e.acc === id) && e.start >= Date.now() - 3600e3 && !['gone'].includes(stateOf(e).cls)).length;
     const html = [['all', 'Tất cả']].concat(accs().map(a => [a.id, a.name])).map(([id, n]) =>
       `<button role="tab" aria-selected="${pcAcc === id}" data-a="${esc(id)}">${id === 'all' ? '' : PostDay.who(id, viewCtx())}${esc(n)}<small>${cnt(id)}</small></button>`).join('');
     if (renderHTML($('#pc_tabs'), html)) $$('#pc_tabs button').forEach(b => b.onclick = () => { pcAcc = b.dataset.a; try { localStorage.setItem('lcr_pcacc', pcAcc); } catch { } pcRender(); });
@@ -212,7 +215,7 @@
   const viewCtx = () => {
     const list = accs(), known = new Set(list.map(a => a.id));
     // Phiên của tài khoản đã gỡ khỏi cài đặt vẫn phải thấy được.
-    for (const e of CAL.events) if (!known.has(e.acc)) { known.add(e.acc); list.push({ id: e.acc, name: aName(e.acc) }); }
+    for (const e of mine()) if (!known.has(e.acc)) { known.add(e.acc); list.push({ id: e.acc, name: aName(e.acc) }); }
     return { now: Date.now(), esc, ico: svgIco, time: t => fmt(minOf(t)), name: aName, color: accChip, state: stateOf, live, describe,
       all: pcAcc === 'all', accs: list.filter(a => pcAcc === 'all' || a.id === pcAcc), on: CAL.on, paused: CAL.paused || {}, open: pcOpened };
   };
@@ -229,7 +232,7 @@
     let html = '<p class="mut pd-empty" role="status">Đang tải lịch…</p>';
     if (CAL.from === monday().getTime()) {
       const first = dkey(CAL.from);
-      // Phiên sau 0h thuộc ngày đăng hôm trước. Riêng hôm nay và Thứ 2 (tuần trước không tải tới đó) vẫn hiện phiên từ 0h.
+      // Phiên sau 0h thuộc ngày đăng hôm trước. Riêng hôm nay và Thứ 2 (đầu tuần, lưới tuần này không có cột cho phiên đó) vẫn hiện phiên từ 0h.
       const events = mine().filter(e => { const { dk } = evPos(e.start); return dk === key || ([first, dkey(now)].includes(key) && dkey(e.start) === key); });
       html = PostDay.html(events, { ...viewCtx(), day: key, today: key === dkey(now), over: d.getTime() + DAY <= now, future: d.getTime() > now, merge: narrow.matches && pcAcc === 'all' });
     }
@@ -478,7 +481,7 @@
     // v5.35.0: estMin chỉ có ở máy chủ – trước đây nút Tìm giờ trống báo lỗi "estMin is not defined"
     const speed = Number(CAL.speed) || 25, need = Math.max(5, Math.round(n * speed / 5 + Math.floor(Math.max(0, n - 1) / 9) * 17 * Math.min(1, speed / 25)));
     const [w0, w1] = (CAL.win || ['07:00', '23:30']).map(t => { const [a, b] = t.split(':').map(Number); return a * 60 + b; });
-    const busy = dw => CAL.events.filter(e => e.acc === acc && new Date(e.start).getDay() === dw && !(e.type === 'lich' && e.jobId === poEd.id) && stateOf(e).cls !== 'gone')
+    const busy = dw => inWeek().filter(e => e.acc === acc && new Date(e.start).getDay() === dw && !(e.type === 'lich' && e.jobId === poEd.id) && stateOf(e).cls !== 'gone')
       .map(e => [minOf(e.start) - 15, minOf(e.start) + (e.end - e.start) / 60e3 + 15]);
     const B = days.map(busy);
     for (let m = w0; m + need <= w1; m += 5) if (B.every(iv => !iv.some(([a, b]) => m < b && a < m + need))) {

@@ -27,6 +27,11 @@ test.before(async () => {
   const job = store.saveJob({title:'Món thử lịch',itemId:'ui-stock',acc:'ba',captions:{ba:'Bán món thử lịch'},timeMode:'manual',days:[0,1,2,3,4,5,6],times:['18:30']});
   const at = new Date().setHours(0,30,0,0);   // sau 0h: Hôm nay vẫn phải thấy, chạy test giờ nào cũng như nhau
   db.db.prepare("INSERT INTO prun(jobId,acc,slot,kind,status,createdAt,startedAt,endedAt) VALUES(?,'ba',?,'ngay','xong',?,?,?)").run(job,dayKey(at)+' 18:30',at,at,at+5000);
+  // Thứ 2 tuần trước: một lượt lố qua 0h của Chủ nhật và một lượt ban ngày. Tuần đã qua nên chạy test giờ nào cũng như nhau
+  for(const [h,m] of [[1,30],[8,0]]){
+    const d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7-7);const late=d.setHours(h,m,0,0);
+    db.db.prepare("INSERT INTO prun(jobId,acc,slot,kind,status,total,ok,createdAt,startedAt,endedAt) VALUES(?,'ba',?,'ngay','xong',2,2,?,?,?)").run(job,'dem '+h,late,late,late+5000);
+  }
   db.db.close();
   const socket=net.createServer();
   socket.listen(0,'127.0.0.1');
@@ -895,6 +900,36 @@ test('chế độ Ngày: ba cột, gộp phiên bị bỏ, tiến độ tự c�
   const starts=await day.locator('.pd-row:is(.run,.wait) .pd-h time').allTextContents();
   assert.deepEqual(starts,[...starts].sort(),'Màn hẹp trộn ba tài khoản theo giờ');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
+test('chế độ Tuần: phiên lố qua 0h đêm Chủ nhật nằm ở cột Chủ nhật, không mất ở cả hai tuần',async t=>{
+  const page=await pageFor(t,{viewport:{width:1440,height:950}});
+  await calendarView(page,'week');
+  await page.goto(base+'/#post/cal');
+  const times=k=>page.locator(`#pc_grid .pc-col[data-k="${k}"] .pc-ev time`).allTextContents();
+  const week=re=>page.waitForFunction(re=>new RegExp(re).test(document.querySelector('#pc_wk').textContent),re);
+  await week('Tuần này');
+  await page.locator('#pc_prev').click();
+  await week('Tuần trước');
+  assert.deepEqual(await times(0),['08:00'],'Lượt 01:30 thuộc ngày đăng Chủ nhật tuần trước nữa');
+  await page.locator('#pc_prev').click();
+  await week('^Tuần \\d');
+  assert.deepEqual(await times(6),['01:30'],'Chỉ thêm phiên trước giờ chạy, không kéo theo phiên ban ngày của Thứ 2');
+  assert.equal(await page.locator('#pc_grid .pc-ev').count(),1);
+  const sunday=page.locator('#pc_grid .pc-hd[data-day="6"]');
+  assert.match(await sunday.textContent(),/2\/2 nhóm/);
+  await page.locator('#pc_range').click();
+  assert.equal(await page.locator('#pc_grid .pc-ev').count(),0,'Xem cả ngày thì cột Chủ nhật dừng ở 24h');
+  await page.locator('#pc_range').click();
+  await page.locator('#pc_grid .pc-ev').click();
+  await page.locator('#pc_dBody').filter({hasText:/Thứ 2 .*01:30/}).waitFor();
+  await page.locator('#pc_dlg [data-op=close]').click();
+  await sunday.click();
+  await page.locator('#pc_day .pd-row').waitFor();
+  assert.match(await page.locator('#pc_day .pd-row').textContent(),/01:30/);
+  await page.locator('#pc_next').click();
+  await page.waitForFunction(()=>document.querySelectorAll('#pc_day .pd-row').length===2);
+  assert.match(await page.locator('#pc_wk').textContent(),/Thứ 2/,'Thứ 2 xem theo Ngày vẫn thấy phiên từ 0h');
 });
 
 test('chế độ Tuần: kéo sang cột có độ rộng khác, phiên sát giờ gom lại và mở ra ngày đó',async t=>{
