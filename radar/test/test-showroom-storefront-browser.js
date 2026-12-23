@@ -123,7 +123,8 @@ test('Web khách → giữ chỗ, tra cứu, phản hồi Radar, hủy và 6 lu�
   await p.getByText('Đã hủy',{exact:true}).waitFor();
   assert(!p.url().includes(token));
   await close();
-  await click('[data-act=trade]:visible');
+  await click('#item .other-options summary');
+  await click('#item [data-act=trade]');
   await p.fill('[name=model]','Cây thử');
   await p.fill('[name=asking]','1200000');
   assert.match(await p.innerText('#difference'),/800\.000/);
@@ -144,6 +145,10 @@ test('Web khách → giữ chỗ, tra cứu, phản hồi Radar, hủy và 6 lu�
   await p.waitForFunction(()=>document.querySelector('#hero-art img')?.naturalWidth > 0);
   assert.equal(await p.locator('.comparison thead a').first().innerText(),'Mẫu 001 · #001');
   await click('#panel [data-act=visit]');
+  await click('#new-request [type=submit]');
+  assert.equal(await p.locator('#new-request .field-error:visible').count(),3);
+  await p.fill('[name=appointment]','2001-01-01T10:00');
+  assert.match(await p.innerText('#error-appointment'),/tương lai/);
   await p.fill('[name=appointment]',new Date(Date.now()+86400000).toISOString().slice(0,16));
   await send();
   await close();
@@ -256,6 +261,7 @@ test('Web khách → giữ chỗ, tra cứu, phản hồi Radar, hủy và 6 lu�
     await p.goBack();
     await p.waitForSelector(firstNew);
     assert(await focused(firstNew), 'Nút Back trình duyệt trả lại đúng cây');
+    assert.equal(await p.locator('#recent-grid a').count(),0,'Không lặp lại cây vừa xem có trong lưới');
     assert(Math.abs(await p.evaluate(() => scrollY) - scrollBefore) < 3);
     await p.keyboard.press('Enter');
     await p.waitForSelector('#back');

@@ -134,12 +134,16 @@ async function check(url) {
     await prices.locator('[data-pr-save]').click();
     await prices.getByText('Đã lưu lên Notion',{exact:true}).waitFor();
     assert.equal(notionPage.properties['Giá web'].number,3650000);
+    await input('gridCover').check();
     await btn('right').click();
+    assert.ok(await web.locator('[name=gridCover]').nth(1).isChecked());
     await snap('web-edit');
     await web.locator('button[type=submit]').click();
     await web.getByText('3.650.000 đ',{exact:true}).waitFor();
     const view=async()=>await (await page.request.get(url+'/api/web/status')).json();
-    assert.equal((await view()).rows.find(r=>r.code==='001').photos[0],'og-cover.jpg');
+    const edited=(await view()).rows.find(r=>r.code==='001');
+    assert.equal(edited.photos[0],'og-cover.jpg');
+    assert.equal(edited.prefs.gridCover,edited.photos[1]);
     await btn('toggle').click(); await web.getByText('Đã ẩn',{exact:true}).waitFor();
     await btn('toggle').click(); await web.getByText('Đang bật',{exact:true}).waitFor();
     const prevScans=scans;
@@ -297,7 +301,8 @@ async function check(url) {
     await page.goto(url+'/web-preview/p/002/');
     await page.locator('#i-name').waitFor();
     assert.equal(await page.locator('#i-name').textContent(),'Ngọn Carbon');
-    assert.match(await page.locator('#i-spec').textContent(),/Hỏi em/);
+    assert.match(await page.locator('.pending-spec').textContent(),/Hỏi về #002/);
+    assert.equal(await page.locator('#i-spec .muted').count(),0);
     // Mô phỏng tên miền bằng bản thử trên máy. Chặn toàn bộ yêu cầu ra Google.
     await page.route('https://lccues.com/**',async route=>{
       const path=new URL(route.request().url()).pathname;

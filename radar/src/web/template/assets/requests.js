@@ -233,25 +233,27 @@
     const sell = trade || kind === 'consign';
     const budget = kind === 'hunt' || trade;
     const message = options.message || '';
+    const required = kind === 'visit' ? ' *' : '';
     const amount = (key, title, value='') => `<label>${title} (đồng)
       <input type="number" inputmode="numeric" name="${key}" min="0" max="1000000000000" value="${esc(value)}"></label>`;
     return `<form class="shop-form" id="new-request">
+      ${kind === 'visit' ? '<small class="required-note">Các mục có dấu * là bắt buộc.</small>' : ''}
       ${code ? `<p><b>#${esc(code)} ${esc(item?.name)}</b>${item && price(item) ? ' · ' + money(price(item)) : ''}</p>` : ''}
       ${kind === 'hold' ? '<p>Giữ tạm 30 phút kể từ khi tiếp nhận. Long sẽ liên hệ để xác nhận trước khi đặt cọc.</p>' : ''}
       ${sell ? `<label>Tên cây của bạn<input name="model" value="${esc(options.model || '')}" maxlength="100" placeholder="Hãng và dòng cơ" required></label>
       ${amount('asking',trade ? 'Giá mong muốn cho cây cũ' : 'Số tiền muốn nhận')}
       <output class="muted" id="difference"></output>` : ''}
       ${budget ? amount('budget',trade ? 'Ngân sách bù tối đa' : 'Ngân sách tối đa',options.budget) : ''}
-      ${kind === 'visit' ? `<label>Giờ muốn thử (giờ Việt Nam)<input type="datetime-local" required name="appointment"></label>
+      ${kind === 'visit' ? `<label>Giờ muốn thử (giờ Việt Nam) *<input type="datetime-local" required name="appointment"></label>
         <small>Long sẽ xác nhận giờ và địa điểm với bạn.</small>` : ''}
-      <label>${sell ? 'Tình trạng, thông số và phụ kiện' : kind === 'hunt' ? 'Bạn đang tìm cây nào?' : 'Lời nhắn'}
+      <label>${sell ? 'Tình trạng, thông số và phụ kiện' : kind === 'hunt' ? 'Bạn đang tìm cây nào?' : kind === 'visit' ? 'Lời nhắn (tùy chọn)' : 'Lời nhắn'}
         <textarea name="message" rows="3" maxlength="1600" ${['hunt','inquiry'].includes(kind) ? 'required' : ''}>${esc(message)}</textarea>
       </label>
       ${sell && state.online ? `<label>Ảnh thực tế (tối đa 4 ảnh)<input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple></label>
         <div class="attachments"></div>` : ''}
       ${state.online ? `<label>Tên của bạn (tùy chọn)<input name="name" autocomplete="given-name" maxlength="100"></label>
-        <label>Zalo, điện thoại hoặc link Messenger<input name="contact" autocomplete="tel" minlength="3" maxlength="150" required></label>
-        <label class="check"><input type="checkbox" name="consent" required> Tôi đồng ý để LC Cues lưu thông tin và liên hệ về yêu cầu này.</label>` :
+        <label>Số điện thoại, Zalo hoặc link Messenger${required}<input name="contact" autocomplete="tel" minlength="3" maxlength="150" required></label>
+        <label class="check"><input type="checkbox" name="consent" required> Tôi đồng ý để LC Cues lưu thông tin và liên hệ về yêu cầu này.${required}</label>` :
         '<p class="muted">Bạn có thể chép yêu cầu rồi dán vào Zalo hoặc Messenger. Gửi kèm ảnh nếu cần.</p>'}
       <p role="alert" hidden></p>
       <button type="submit" class="pill dark">${state.online ? 'Gửi yêu cầu' : 'Soạn tin nhắn'}</button>
@@ -274,6 +276,42 @@
     body.querySelector('#copy-draft').onclick = () => copy(body.querySelector('textarea').value,'Đã chép tin nhắn');
   }
 
+  function prepareVisit(form) {
+    form.noValidate = true;
+    const fields = [...form.querySelectorAll('[required]')];
+    function validate(input) {
+      const error = form.querySelector('#error-'+input.name);
+      let message = '';
+      if (input.name === 'appointment') {
+        const time = Date.parse(input.value+'+07:00');
+        if (!Number.isFinite(time) || !input.validity.valid) message = 'Chọn ngày và giờ bạn muốn thử cơ.';
+        else if (time <= Date.now()) message = 'Chọn giờ thử trong tương lai.';
+      } else if (input.name === 'contact' && input.value.trim().length < 3) {
+        message = 'Nhập số điện thoại, Zalo hoặc link Messenger để Long xác nhận.';
+      } else if (input.name === 'consent' && !input.checked) {
+        message = 'Bạn cần đồng ý để Long liên hệ xác nhận lịch.';
+      }
+      error.textContent = message;
+      error.hidden = !message;
+      input.setAttribute('aria-invalid',String(!!message));
+      return !message;
+    }
+    for (const input of fields) {
+      const error = document.createElement('small');
+      error.className = 'field-error';
+      error.hidden = true;
+      error.id = 'error-'+input.name;
+      input.setAttribute('aria-describedby',error.id);
+      input.closest('label').after(error);
+      input.addEventListener('input',()=>validate(input));
+    }
+    return () => {
+      const invalid = fields.filter(input=>!validate(input));
+      invalid[0]?.focus();
+      return !invalid.length;
+    };
+  }
+
   function request(kind, options={}) {
     if (!Object.hasOwn(labels,kind)) return;
     const code = options.code || '';
@@ -288,6 +326,7 @@
     if (retry?.template === 'price') options = {...options,message:priceText(retry.targets.map(p=>p.code))};
     const form = open(labels[kind],compose(kind,options)).querySelector('form');
     const online = !!form.elements.consent;
+    const validateVisit = kind === 'visit' && !retry ? prepareVisit(form) : null;
     const amount = price(any(options.code) || {});
     if (form.elements.asking && amount && kind === 'trade') {
       const hint = form.querySelector('output');
@@ -320,7 +359,7 @@
     const submit = form.querySelector('[type=submit]');
     form.onsubmit = async e => {
       e.preventDefault();
-      if (submit.disabled) return;
+      if (submit.disabled || (validateVisit && !validateVisit())) return;
       const fields = Object.fromEntries(new FormData(form));
       delete fields.photos;
       const message = [fields.model?.trim(),fields.message.trim()].filter(Boolean).join('\n');

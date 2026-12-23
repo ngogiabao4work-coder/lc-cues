@@ -173,12 +173,14 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     if (!/^K?\d{1,9}$/.test(row.code) || codes.has(row.code)) throw Error('Mã cây không hợp lệ hoặc trùng');
     codes.add(row.code);
     const photos = [], published = new Map();
+    let coverIndex = 0;
     for (const file of row.photos) {
       if (/[\\/:]/.test(file) || !/\.(png|jpe?g|webp)$/i.test(file)) throw Error('Tên ảnh không hợp lệ');
       const names = await prepareImage(path.join(root,row.dir,file), cache, root);
       if (!names) { skipped.push(row.code); continue; }
       files.add(names.thumb); files.add(names.src);
       if (row.prefs.profile) published.set(file, {index:photos.length, hash:names.src.split('-')[0]});
+      if (file === row.prefs.gridCover) coverIndex = photos.length;
       photos.push({thumb:'/img/'+names.thumb, src:'/img/'+names.src});
     }
     if (!photos.length) continue;
@@ -190,6 +192,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
       clips.push({src:'/v/'+v.video, poster:'/v/'+v.poster});
     }
     const p = publicItem(row,photos,clips,published);
+    if (coverIndex) p.coverIndex = coverIndex;
     if (p.displayPrice != null && (!Number.isSafeInteger(p.displayPrice) || p.displayPrice < 0)) {
       throw Error('Giá web không hợp lệ cho mã ' + p.code);
     }

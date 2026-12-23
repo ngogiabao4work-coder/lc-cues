@@ -75,7 +75,14 @@ test('Trợ lý trên điện thoại và máy tính, tìm theo ảnh tại ch�
   assert.deepEqual(await page.evaluate(()=>window.requested),
     {kind:'inquiry',data:{code:'001',budget:5e6,message:'Chuôi, 5 triệu, Radial'}});
 
-  await btn('Chọn lại').click();
+  await btn('Chọn lại từ đầu').click();
+  await btn('Nguyên bộ').click();
+  await btn('5 triệu').click();
+  await btn('← Đổi ngân sách').click();
+  assert.equal(await query.inputValue(),'Nguyên bộ');
+  await btn('10 triệu').click();
+  assert.equal(await query.inputValue(),'Nguyên bộ, 10 triệu');
+  await btn('Chọn lại từ đầu').click();
   for (const answer of ['Ngọn','Bỏ qua','Chưa rõ ren','Carbon']) await btn(answer).click();
   assert.match(await first.textContent(),/Ngọn <img src="bad">/);
   assert.equal(await first.locator('img').count(),0);

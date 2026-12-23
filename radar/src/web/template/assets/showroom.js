@@ -203,17 +203,18 @@
 
   const hero = window.createHero({$,state,featured,itemLink,icon,esc,imageUrl});
 
-  function toggleIcon(code, action) {
+  function toggleIcon(code, action, showLabel=false) {
     const saved = action === 'favorite';
     const on = saved ? state.favorites.has(code) : state.compare.has(code);
     const label = saved ? 'Yêu thích' : 'So sánh';
     return `<button class="icon ${action}" data-code="${code}" data-act="${action}" aria-pressed="${on}"
-      aria-label="${label} #${code}" title="${label}">${icon(saved ? 'heart' : 'compare')}</button>`;
+      aria-label="${label} #${code}" title="${label}">${icon(saved ? 'heart' : 'compare')}${showLabel ? `<span>${label}</span>` : ''}</button>`;
   }
   function card(p, isSold=false, canRemove=false) {
-    const [cover,second] = p.photos;
+    const cover = p.photos[p.coverIndex] || p.photos[0];
+    const second = cover === p.photos[0] ? p.photos[1] : p.photos[0];
     const label = isSold ? 'Đã bán' : state.held.has(p.code) ? 'Đang giữ' : '';
-    const meta = [p.type,p.condition ? p.condition + '%' : '',p.jointVerified ? p.joint : ''].filter(Boolean);
+    const meta = [window.LCCatalog.unclearBundle(p) ? 'Cần xác nhận bộ cơ' : p.type,p.condition ? p.condition + '%' : '',p.jointVerified ? p.joint : ''].filter(Boolean);
     return `<article class="card">
       <a href="${itemLink(p.code)}">
         <div class="ph">
@@ -246,7 +247,8 @@
   }
   $('#daban details').addEventListener('toggle', sold);
   function recent() {
-    const rows = state.recent.map(find).filter(Boolean).slice(0,4);
+    const visible = new Set($$('#grid a').map(a=>a.getAttribute('href')));
+    const rows = state.recent.map(find).filter(p=>p && !visible.has(itemLink(p.code))).slice(0,4);
     $('#recent').hidden = !rows.length;
     $('#recent-grid').innerHTML = rows.map(p=>card(p)).join('');
   }
@@ -269,6 +271,7 @@
         <button class="pill dark" data-act="hunt">Nhờ Long tìm</button></div></div>`;
     if (appendFrom) $('#grid').insertAdjacentHTML('beforeend',markup);
     else $('#grid').innerHTML = markup;
+    recent();
     $('#more-stock').hidden = list.length <= limit;
     $('#more-stock').textContent = 'Xem thêm ' + Math.min(16,list.length-limit) + ' sản phẩm';
     const labels = {query,brand:filters.brand, pin:filters.pin, min:filters.min && 'Từ ' + money(filters.min),
@@ -464,6 +467,7 @@
     next(){ state.slide++; hero(); $('#picked [data-act=next]')?.focus({preventScroll:true}); },
     category(button) {
       state.category = button.dataset.t;
+      button.scrollIntoView({inline:'nearest',block:'nearest'});
       $$('.tab').forEach(el=>el.setAttribute('aria-pressed',el === button));
       grid();
     },
@@ -710,7 +714,6 @@
       const link = active.closest('.card')?.querySelector('a');
       hero();
       grid(false);
-      recent();
       // Trạng thái giữ chỗ có thể đổi trong khi khách đang duyệt danh sách bằng Tab.
       if (section && !active.isConnected) {
         const card = link ? section.querySelector(`a[href="${link.getAttribute('href')}"]`)?.closest('.card') : section;
@@ -744,7 +747,6 @@
     }
     tabs();
     grid();
-    recent();
     updateMarks();
     route();
     addEventListener('popstate',route);

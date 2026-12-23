@@ -103,6 +103,10 @@
       .sort((a,b) => b.rank - a.rank).slice(0,4).map(entry => entry.p);
   }
 
+  function unclearBundle(p) {
+    return fold(p.type) === 'nguyen bo' && /^chuoi /.test(fold(p.name)) && !p.full;
+  }
+
   function facts(p) {
     const tags = index(p).tags;
     const rows = [['Loại',p.type],['Hãng',p.brand]];
@@ -157,7 +161,7 @@
     return {title,url,tags,structured};
   }
 
-  const api = {shareDetails,priceLabel,fold,joint,names,categories,lookup,featured,related,facts,price,money};
+  const api = {unclearBundle,shareDetails,priceLabel,fold,joint,names,categories,lookup,featured,related,facts,price,money};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.LCCatalog = api;
 })(globalThis);

@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.47.0 – Xem kho và chọn cơ trên điện thoại
+
+- Trong **Quản trị web → Sản phẩm**, chọn **Bìa lưới** dưới ảnh muốn hiển thị ngoài kho. Bỏ chọn để dùng ảnh đầu tiên. Thứ tự khi xem chi tiết được lưu riêng.
+- Banner gọn hơn, mục Vừa xem bỏ các cây đã hiện trong lưới. Mở **Thêm lựa chọn** dưới Hẹn thử để đổi bù, nhận báo giảm giá hoặc lưu vào túi cơ.
+- Tư vấn cho phép quay lại sửa lựa chọn. Hẹn thử đánh dấu mục bắt buộc và kiểm tra giờ Việt Nam.
+
 ## v5.46.1 – Sửa nền đen khi mở lại trang chủ
 
 - Trình duyệt tự lấy đồng bộ mã và kiểu hiển thị khi giao diện đổi. Ảnh cũ vẫn hiện nếu máy khách đang giữ mã của phiên bản trước.

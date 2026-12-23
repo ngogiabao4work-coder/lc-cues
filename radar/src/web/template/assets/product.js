@@ -218,15 +218,29 @@
     };
   }
 
+  function specifications(p, sold) {
+    const unclear = window.LCCatalog.unclearBundle(p);
+    const rows = facts(p).filter(([key]) => !(unclear && key === 'Loại'));
+    const details = rows.filter(([,value])=>value)
+      .map(([key,value])=>`<div><dt>${esc(key)}</dt><dd>${esc(value)}</dd></div>`).join('');
+    const missing = rows.filter(([,value])=>!value).map(([key])=>key.toLowerCase());
+    const list = details ? `<dl id="i-spec">${details}</dl>` : '';
+    if (sold || (!unclear && !missing.length)) return list;
+    const title = unclear ? 'Sản phẩm gồm những gì?' : 'Thông tin đang cập nhật';
+    const description = unclear
+      ? 'Hỏi Long để xác nhận giá này gồm riêng chuôi hay cả ngọn, cùng thông số ren và tình trạng thực tế.'
+      : 'Bạn có thể hỏi Long về ' + missing.join(', ') + '.';
+    return list + `<div class="pending-spec"><h3>${title}</h3><p>${esc(description)}</p>
+      <button type="button" data-act="inquiry" data-code="${p.code}">Hỏi về #${p.code} ${icon('arrow')}</button></div>`;
+  }
+
   function renderProduct(p, sold) {
-    const info = facts(p).filter(([,v])=>!sold || v);
     const chat = esc($('.js-mess').href);
     const zalo = esc($('.js-zalo').href);
     const more = related(p,state.products,state.held);
-    const details = info.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${v ? esc(v) : '<span class="muted">Hỏi em</span>'}</dd></div>`).join('');
     $('#item').innerHTML = `<div class="product-nav">
       <a href="#hang" id="back">${icon('left')} Kho cơ</a>
-      <div class="actions">${sold ? '' : toggleIcon(p.code,'favorite') + toggleIcon(p.code,'compare')}
+      <div class="actions">${sold ? '' : toggleIcon(p.code,'favorite',true) + toggleIcon(p.code,'compare',true)}
         <button class="icon" data-act="share" aria-label="Chia sẻ" title="Chia sẻ">${icon('share')}</button>
       </div></div>
       <div class="product-layout">
@@ -252,14 +266,20 @@
             <button data-act="visit">${icon('calendar')}Hẹn thử</button>
             <button id="reserve" data-act="hold" hidden>Giữ cây 30 phút</button>
             <button id="check-stock" hidden>Kiểm tra lại</button>
-            ${state.site.layout?.buy === false ? '' : '<button data-act="trade">Đổi bù</button>'}
-            ${p.displayPrice ? '<button data-act="alert">Báo giảm giá</button>' : ''}
-          </div>`}
-          <dl id="i-spec">${details}</dl>
+          </div>
+          <details class="other-options">
+            <summary>Thêm lựa chọn ${icon('chevron')}</summary>
+            <div>
+              ${state.site.layout?.buy === false ? '' : '<button data-act="trade">Đổi bù</button>'}
+              ${p.displayPrice ? '<button data-act="alert">Báo giảm giá</button>' : ''}
+              <button data-code="${p.code}" data-act="bag">Lưu vào túi cơ của tôi</button>
+            </div>
+          </details>`}
+          ${specifications(p,sold)}
           ${p.conditionNote ? `<p class="condition-note">${esc(p.conditionNote)}</p>` : ''}
           <div id="inspection"></div>
           ${sold ? '' : '<details id="price-log" hidden><summary>Lịch sử giá trên web</summary><ol>Đang tải…</ol></details>'}
-          <button class="text-btn" data-code="${p.code}" data-act="bag">Lưu vào túi cơ của tôi</button>
+          ${sold ? `<button class="text-btn" data-code="${p.code}" data-act="bag">Lưu vào túi cơ của tôi</button>` : ''}
         </div>
       </div>
       ${more.length ? `<section class="related"><div class="section-head"><h2>Gợi ý cùng xem</h2><a href="#hang">Xem kho cơ ${icon('arrow')}</a></div>
