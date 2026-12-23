@@ -2492,14 +2492,14 @@ class AccountRunner {
     if (target && !/^\d+$/.test(target.id)) return skip('bình luận của khách chưa có mã');
     const reply = target && before.comments.find(c => !c.reply && c.id === target.id && c.authorId === target.authorId && c.text === target.text);
     if (target && !reply) return skip('không còn thấy bình luận của khách (đã xoá / sửa / bị ẩn)');
-    if (target && before.ownComments.some(c => c.parentId === target.id)) {
+    if (target && commentReplies.answerTo(reply, before.ownComments, before.comments)) {
       st.x.prepare(`UPDATE pcmt SET replied=1, handled=1, replyAt=0
         WHERE id=? AND postId=? AND facebookId=? AND dismissedAt=0 AND replied=0`).run(target.rowId, p.id, target.id);
       return { attempted: false, confirmed: true };
     }
-    if (target && before.comments.some(c => c.parentId === target.id && C.strip(c.author) === C.strip(this.acc.name))) {
-      // Tên trùng chưa đủ để xác nhận chủ bài. Giữ lại cho người dùng xem, tránh phản hồi hai lần.
-      return skip('đã có phản hồi mang tên acc dưới bình luận này (có thể em đã trả lời tay)');
+    if (target && commentReplies.ownReplies(before, st.settings()).some(c => c.parentId === target.id)) {
+      // Có câu của em trong nhánh này nhưng chưa chắc trả lời đúng khách này. Giữ lại cho người dùng xem, tránh phản hồi hai lần.
+      return skip('đã có câu của em trong nhánh bình luận này (có thể em đã trả lời tay)');
     }
     const allowed = () => (!snapshot?.extra || JP.eq(snapshot.extra,st.job(p.jobId)?.extraPrices)) &&
       this.commentAllowed(p, action, target?.rowId) &&

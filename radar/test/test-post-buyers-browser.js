@@ -159,6 +159,25 @@ test('Phản hồi theo mã đúng khách, có thẻ tên sẵn và ô nằm c�
   assert.equal(store.countToday('ba','reply'),1);
 });
 
+test('Trước khi tự trả lời: em chỉ mới trả lời người khác trong nhánh thì không gửi, cũng không ghi Đã trả lời',async t=>{
+  const db=new DB(':memory:'), store=new PostStore(db), x=db.db; t.after(()=>x.close());
+  db.saveSettings({postAccounts:[{id:'ba',name:'Bá Mẫu'}]});
+  const link='https://www.facebook.com/groups/demo/posts/123';
+  x.prepare("INSERT INTO ppost(id,jobId,acc,gid,status,link) VALUES(1,1,'ba','demo','ok',?)").run(link);
+  x.prepare("INSERT INTO pcmt(id,postId,author,authorId,text,buyer,verified,seenAt,facebookId) VALUES(1,1,'An','5','giá nhiêu ạ',1,1,1,'10')").run();
+  const an={id:'10',author:'An',authorId:'5',text:'giá nhiêu ạ',reply:false,parentId:'',order:0};
+  const binh={id:'11',author:'Bình',authorId:'6',text:'còn không ạ',reply:true,parentId:'10',order:1};
+  const runner=new AccountRunner({db,store},{id:'ba',name:'Bá Mẫu'}), send=text=>{
+    runner.page={url:()=>link,screenshot:async()=>{},evaluate:async()=>({confirmed:true,comments:[an,binh],ownComments:[{id:'12',author:'Bá Mẫu',text,reply:true,parentId:'10',order:2}]})};
+    return runner.sendPublicationComment(store.x.prepare('SELECT * FROM ppost').get(),'reply','dạ còn',0,{...an,rowId:1});
+  };
+  const replied=()=>x.prepare('SELECT replied FROM pcmt').get().replied;
+  assert.equal((await send('Bình dạ còn em ib')).attempted,false);
+  assert.equal(replied(),0,'An vẫn còn chờ');
+  assert.deepEqual(await send('An 500k nha'),{attempted:false,confirmed:true});
+  assert.equal(replied(),1);
+});
+
 test('Em đã trả lời trên Facebook: mở đúng phản hồi thu gọn, ghi Đã trả lời, không đụng khách khác',async t=>{
   const {readComments}=require('../src/comments');
   const db=new DB(':memory:'), store=new PostStore(db), x=db.db;

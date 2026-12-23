@@ -30,7 +30,7 @@ function inPage() {
 }
 
 const clean = text => text.normalize('NFC').replace(/\s+/g, ' '), lower = text => text.toLowerCase().replace(/’/g, "'");
-const read = async page => { const t = await page.evaluate(inPage).catch(() => ({notice: '', all: ''})); return {notice: clean(t.notice), all: clean(t.all)}; };
+const read = async page => { const {notice = '', all = ''} = await page.evaluate(inPage).catch(() => null) || {}; return {notice: clean(notice), all: clean(all)}; };
 const pageText = async page => (await read(page)).all;
 const around = (text, at, word) => text.slice(Math.max(0, at - 80), at + word.length + 160).trim();
 
