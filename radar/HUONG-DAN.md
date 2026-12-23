@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.52.0 – Giao diện Ô liu cho LC Cues
+
+Trong **Quản trị web → Giao diện**, chọn **Ô liu** để dùng nền cát, tiêu đề Spectral và thanh menu đổi màu khi cuộn. Khách mở hồ sơ riêng, xem thông số, hỏi Long hoặc chuyển cây tiếp theo. Ảnh và thứ tự chỉnh trong **Trang chủ**.
+
 ## v5.51.0 – Khách hỏi và Tỷ lệ up trên Trang chủ
 
 - **Khách hỏi chuyển hẳn sang Trang chủ**, nằm trên cùng. Hiện 5 câu mới nhất, bấm **Xem hết** để xem thêm. Tab Khách hỏi trong Đăng bài đã bỏ, số khách chưa trả lời hiện ở nút Trang chủ.
