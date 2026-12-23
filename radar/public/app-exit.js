@@ -14,10 +14,20 @@
   notice.append(info, action);
   notice.hidden = true;
   document.body.appendChild(notice);
-  let boot = 0, pending = null, checking = false, writing = false, revision = 0, historyVersion = 0;
+  let boot = 0, pending = null, leaving = false, checking = false, writing = false, revision = 0, historyVersion = 0;
   const oldServer = 'Bản Radar đang chạy đã cũ, chưa hỗ trợ nút này. Hãy tắt hẳn Radar rồi mở lại để dùng bản mới.';
   const source = e => ({control:'qQuit', page:tab, view,
     input:e.isTrusted ? (e.detail ? 'pointer' : 'key') : ''});
+
+  // Hỏi trước khi mất giá đang gõ. Đang tắt app hoặc đã bấm Tải lại trang thì không hỏi thêm.
+  const unsavedPrices = () => !!window.pricePanel?.unsaved();
+  window.addEventListener('beforeunload', e => {
+    if (!leaving && (!pending || pending.action === 'restart') && unsavedPrices()) e.preventDefault();
+  });
+  function reload() {
+    leaving = true;
+    location.reload();
+  }
 
   function show(text, label, fn) {
     notice.hidden = !text;
@@ -84,6 +94,7 @@
     if (v.exit.pending) return render(v.exit);
     const detail = v.exit.busy ? 'Có ' + v.exit.active + ' việc đang chạy và ' + v.exit.queued + ' việc đang chờ. ' : '';
     if (confirm('Tắt Radar ngay?\n\n' + detail + 'Radar dừng mọi việc ngay lập tức (kể cả bài đang đăng dở), đóng trình duyệt Facebook rồi thoát. Lượt đang gửi dở sẽ chuyển sang cần đối soát.')) {
+      leaving = true;
       await send('/api/app/exit', source(e));
     }
   });
@@ -100,11 +111,13 @@
       if (seq !== revision) return;
       if (boot && v.boot !== boot) {
         const typing = document.activeElement?.matches('input,textarea,select,[contenteditable]');
-        if (typing || poEd || poCfgTouched) return show('Đã mở Radar ' + v.version + '.', 'Tải lại trang', () => location.reload());
-        location.reload();
-        return;
+        const prices = unsavedPrices();
+        if (typing || poEd || poCfgTouched || prices) return show('Đã mở Radar ' + v.version + '.' +
+          (prices ? ' Còn giá chưa lưu, tải lại sẽ mất.' : ''), 'Tải lại trang', reload);
+        return reload();
       }
       boot = v.boot;
+      leaving = false;
       const ver = document.getElementById('appVer');
       if (ver) {
         const text = v.version === UI_VERSION ? 'Bản ' + v.version : 'Máy chủ ' + v.version + ' · giao diện ' + UI_VERSION + ' (tải lại trang)';
