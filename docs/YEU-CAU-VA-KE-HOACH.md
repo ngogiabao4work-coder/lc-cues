@@ -1,21 +1,22 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 23/12/2026, bản 5.56.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 23/12/2026, bản 5.58.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
 
 | # | Việc | Ai làm | Trạng thái | Cần gì để bắt đầu |
 |---|---|---|---|---|
-| 1 | Dùng thử bản 5.56.0 trên Facebook thật | Long | Chờ Long | Xem mục 2 |
+| 1 | Dùng thử bản 5.58.0 với Kho, web và Facebook thật | Long | Chờ Long | Xem mục 2 |
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
-## 2. Cần Long xem sau khi cập nhật 5.56.0
+## 2. Cần Long xem sau khi cập nhật 5.58.0
 
 Các phần này đã qua test bằng trang giả, chưa chạy trên Facebook thật.
 
+- **Kho:** đăng web một lần, sau đó đổi giá một món và xem Kho có báo đúng một món chưa lên web không. Mở Kho có chậm không.
 - **Nhóm duyệt lâu:** xem gợi ý có khớp với những gì Long thấy không. Bài thiếu dấu vết chờ duyệt thì không có giờ chờ, nên số ban đầu có thể ít.
 - **Ngưng up:** xem mục Đang ngưng up có đúng những nhóm không có ô bình luận không. Sai thì bấm Up lại và chụp gửi Claude.
 - **Gợi ý số lần up:** chỉ hiện khi đủ 3 ngày và 30 lượt, và phần bỏ do hết lượt đủ lớn.
@@ -27,6 +28,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 
 - [ ] Đăng bài: Long nói còn nhiều chỗ muốn sửa, chưa ghi cụ thể.
 - [ ] Khách hỏi giá, địa chỉ, cân nặng: app chỉ đáp "ib em nha". Muốn đáp đúng ý thì Long chốt câu mẫu và cho phép nêu giá.
+- [ ] Nút Giữ cọc: ẩn món khỏi web, tắt bài đơn và ghi tiền cọc trong một lần bấm. Chờ Long chốt.
+- [ ] Chờ lên bài: bỏ nút Đồng bộ Notion và Quét thư mục vì trùng với Kho, nhãn Thiếu giá bấm vào là điền được. Chờ Long chốt.
 - [ ] Menu Radar: xem mục nào ít dùng thì gom lại.
 - [ ] Ảnh trên web: làm cho đồng bộ hơn.
 - [ ] Đồng bộ màu: hiện chỉ áp dụng cho nền tối của khung ghép, ảnh riêng từng món giữ màu gốc. Mở rộng hay không là do Long.
@@ -36,7 +39,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Người | Phụ trách | Khu vực code |
 |---|---|---|
 | **Long** | Chốt ý, thử trên Facebook thật, gửi số liệu, cho phép gộp | Không cần sửa code |
-| **Claude** | Đăng bài, Trang chủ Radar, quét nhóm, đối soát, khách hỏi | `radar/src/*.js`, `radar/public/post-*`, `radar/public/dashboard.*` |
+| **Claude** | Kho, Đăng bài, Trang chủ Radar, quét nhóm, đối soát, khách hỏi | `radar/src/*.js`, `radar/public/warehouse*`, `radar/public/prices.*`, `radar/public/post-*`, `radar/public/dashboard.*` |
 | **ChatGPT** | Web lccues.com, màu sắc và kiểu chữ | `radar/src/web/`, `radar/public/web*`, `radar/public/theme-lccues.css` |
 
 **File dùng chung**, sửa ít nhất có thể: `radar/server.js`, `radar/public/index.html`, `radar/package.json`, `radar/package-lock.json`, `radar/HUONG-DAN.md`.
@@ -56,6 +59,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 |---|---|---|
 | Bỏ nhóm Thêm lựa chọn, hẹn giờ và lịch sử giá trên web | Chỉ hiện giá hiện tại. Gỡ Hẹn thử, Giữ cây 30 phút và nhóm thao tác phụ. Chặn tạo lịch và giữ cây mới, giữ tra cứu mã cũ. | 5.57.0 |
 | Tách Kho, tinh gọn Đăng bài và Quản trị web | Chọn món từ Kho sang bài đơn hoặc bài tổng, xem ảnh cạnh caption, gom menu web và sửa lựa chọn Ô liu | 5.55.0 |
+| Kho nối với giá và sản phẩm trên web | Hồ sơ món gom ảnh, giá, web, bài đăng. Kho báo món chưa khớp web và đăng web tại chỗ | 5.58.0 |
+| Bỏ phần thừa sau khi có Kho | Bỏ mục Giá trong Đăng bài và mục Sản phẩm trong Quản trị web, mọi việc cũ làm trong Kho | 5.58.0 |
 
 ### Đăng bài và tài khoản
 | Yêu cầu của Long | Kết quả | Bản |

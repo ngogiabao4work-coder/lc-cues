@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.56.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.58.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -10,7 +10,7 @@ Kho Notion (tên, giá, trạng thái) ─┐
 Ảnh Google Drive ──────────────────┘                   └─> Web lccues.com
 ```
 
-- **Kho Notion là gốc** cho tên, giá và trạng thái còn hàng. Đổi giá trong Kho thì bài dùng `{giá}` tự theo.
+- **Kho Notion là gốc** cho tên, giá và trạng thái còn hàng. Đổi giá trong Kho thì bài mới và lượt up sau tự theo. Bài đã lên Facebook vẫn giữ chữ cũ. Web đổi sau lần đăng web kế tiếp.
 - **Google Drive là gốc** cho ảnh. Ký gửi đọc từ thư mục `Ký Gửi`.
 - Radar chạy trên máy Windows, nên máy tắt thì không đăng bài và không trả lời khách.
 
@@ -21,14 +21,17 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Xem hôm nay cần làm gì, trả lời khách, xem tỷ lệ up | **Trang chủ** |
 | Tìm người đang cần mua | **Radar** |
 | Tìm món, xem ảnh, chọn món để tạo bài | **Kho** |
+| Sửa giá, thông số web, ẩn hoặc hiện một món | **Kho → bấm vào món** |
+| Sửa giá nhiều món | **Kho → Bảng giá** |
+| Xem món nào thiếu ảnh, thiếu giá, sai loại | **Kho → Cần kiểm tra** |
+| Đưa thay đổi lên lccues.com | **Kho → Đăng web** |
 | Mở lại bài đang soạn dở hoặc đang tắt | **Đăng bài → Bản nháp** |
 | Xem giờ đăng, dời phiên | **Đăng bài → Lịch đăng** |
 | Tạo bài cho món mới hoặc ký gửi mới | **Đăng bài → Chờ lên bài** |
 | Sửa, bật tắt, chuyển tài khoản | **Đăng bài → Bài đăng** |
 | Gom nhiều món vào một bài | **Đăng bài → Bài tổng** |
-| Sửa giá bán | **Đăng bài → Giá** |
 | Xem từng lượt gửi, chọn nhóm, đổi giới hạn | **Đăng bài → Nâng cao** |
-| Hóa đơn, web lccues.com | **Quản trị web** |
+| Hóa đơn, giao diện và nội dung web | **Quản trị web** |
 | Quét nhóm, đồng bộ Kho và Drive | **Điều khiển** |
 
 ## 3. Một ngày dùng Radar
@@ -46,7 +49,7 @@ Kho Notion (tên, giá, trạng thái) ─┐
 4. Bật bài. Radar tự xếp giờ.
 
 **Khi bán được**
-- Hàng của mình: bấm **Ghi bán** ở Bài đăng.
+- Hàng của mình: mở món trong Kho hoặc vào Bài đăng, bấm **Ghi bán**.
 - Ký gửi: bấm **Bán / trả chủ**, nhập giá bán và tiền trả chủ.
 
 **Tối, khoảng 2 phút**
@@ -73,6 +76,8 @@ npm run kham
 | Báo **Chrome bị sập hoặc treo quá 3 lần** | Máy yếu hoặc Chrome lỗi | Đóng bớt chương trình hoặc khởi động lại máy, rồi bấm Quét |
 | Báo **Cửa sổ Chrome đã bị đóng** | Cửa sổ quét bị đóng tay | Bấm Quét khi muốn chạy tiếp |
 | Thông báo có chữ **"thử"** | Test của bản cũ, không phải Facebook | Cập nhật code từ 5.54.0 trở lên |
+| Kho ghi **Chưa biết web đang có gì** | Chưa có lần đăng web nào từ bản 5.58.0 | Bấm **Đăng web** một lần |
+| Kho ghi **Web khác Kho** | Web chưa nhận thay đổi mới nhất | Bấm **Đăng web**, hoặc chờ nếu đang bật tự đăng |
 | Nút **Cập nhật lỗi · thử lại** | Máy có sửa đổi riêng hoặc mất mạng | Rê chuột vào nút để xem lý do, chụp lại rồi hỏi |
 
 ## 5. Giữ tài khoản an toàn
