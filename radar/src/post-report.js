@@ -1,6 +1,7 @@
 'use strict';
 
 const { publicationLink } = require('./publication-review');
+const { upAdvice, countFrom, SPAN_DAYS } = require('./up-advice');
 
 const DAY = 86400000;
 const VN_OFFSET = 7 * 60 * 60 * 1000;
@@ -129,8 +130,8 @@ function accountSummary(store, value, now = Date.now()) {
 }
 /* Trang chủ: lượt up đã xong trong kỳ. Lượt chưa tới giờ và lượt gỡ vì món đã bán thì không tính. */
 const UP_SKIPS = { 'hết lượt hôm nay': 'full', 'bài đang tự nổi': 'hot', 'lỡ giờ (acc bận, không kịp mở bài)': 'busy' };
-function upRates(store, value, now = Date.now()) {
-  const { period, since, until } = reportPeriod(value, now), rows = new Map();
+function upRates(store, value, now = Date.now(), from = 0) {
+  const { period, since: start, until } = reportPeriod(value, now), since = Math.max(start, from), rows = new Map();
   const empty = () => ({ done: 0, unsure: 0, skipped: 0, full: 0, hot: 0, busy: 0 });
   const at = acc => { if (!rows.has(acc)) rows.set(acc, empty()); return rows.get(acc); };
   for (const r of store.x.prepare(`SELECT acc, SUM(facebookCommentId != '') done, SUM(facebookCommentId = '') unsure
@@ -143,6 +144,17 @@ function upRates(store, value, now = Date.now()) {
     at(r.acc).skipped += r.n;
   }
   return { period, ...byAccount(store.settings(), rows.keys(), (acc, name) => ({ acc, name, ...(rows.get(acc) || empty()) }), empty()) };
+}
+/* Gợi ý của thẻ Tỷ lệ up: 7 ngày gần nhất, bỏ phần số liệu trước lần đổi cài đặt up gần nhất. */
+function upSuggestion(store, now = Date.now()) {
+  const s = store.settings();
+  if (!s.upOn) return null;
+  const { since: start, until } = reportPeriod(SPAN_DAYS, now), since = Math.max(start, countFrom(s.upChangedAt, s.upDays));
+  if (since >= now) return null;
+  const { days } = store.x.prepare(`SELECT COUNT(DISTINCT date(t / 1000, 'unixepoch', '+7 hours')) days FROM (
+    SELECT t FROM pact WHERE kind = 'up' AND t >= ? AND t < ?
+    UNION ALL SELECT doneAt FROM pup WHERE skipNote != '' AND skipNote != 'món đã bán' AND doneAt >= ? AND doneAt < ?)`).get(since, until, since, until);
+  return upAdvice({ rows: upRates(store, SPAN_DAYS, now, since).accounts, days, perDay: s.upPerDay, span: Math.ceil((now - since) / DAY) });
 }
 const countToFix = (store, now = Date.now()) => store.x.prepare(`SELECT COUNT(*) n FROM ppost p WHERE p.postedAt >= ? AND ${FIX}`).get(reportPeriod(30, now).since).n;
 
@@ -178,5 +190,5 @@ function itemStats(store, acc, now = Date.now()) {
   return { acc, accName: store.accName(acc, store.settings()), rows };
 }
 
-module.exports = { publicationReport, accountSummary, upRates, countToFix, notionPostingDates, itemStats,
+module.exports = { publicationReport, accountSummary, upRates, countToFix, notionPostingDates, itemStats, upSuggestion,
   LIVE, APPROVED, PENDING, NOT_LIVE, REMOVED, EXPIRED, confirmationSource };

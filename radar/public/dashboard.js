@@ -223,6 +223,8 @@ window.homePanel = (() => {
           ${upKinds.filter(([k])=>r[k]).map(([k])=>`<i class="hm-${k}" style="flex-grow:${r[k]}"></i>`).join('')}</div></div>${rate(r)}</div>`).join('')
         + (u.accounts.length>1 ? `<div class="hm-account hm-all"><b>Cả ${u.accounts.length} acc</b>${rate(t)}</div>` : '') + legend(upKinds,t)
         : '<p class="hm-empty">Chưa có lượt up nào trong kỳ này.</p>'}
+      ${u.advice ? `<div class="hm-advice"><p>${esc(u.advice.text)}</p>${u.advice.perDay ? `<button type="button" data-home="upPerDay" data-n="${u.advice.perDay}"
+        data-confirm="Đổi số lần up mỗi bài từ ${u.advice.from} còn ${u.advice.perDay} lần/ngày cho mọi acc?\n\nBài đã xếp lịch up giữ nguyên lịch cũ. Bài lên sau khi đổi mới theo số mới.">Đổi còn ${u.advice.perDay} lần/ngày</button>` : ''}</div>` : ''}
       ${why.length ? `<div class="hm-foot"><span>Lý do bỏ: ${why.map(([k,label])=>label+' <b>'+number.format(t[k])+'</b>').join(' · ')}</span></div>` : ''}`;
   }
   let sourcesOpen = false;
@@ -403,6 +405,13 @@ window.homePanel = (() => {
       case 'day': return detail(from,to,Number(page)||0);
       case 'amount': case 'orders': metric=action; return paint();
       case 'postingPeriod': postingPeriod=el.dataset.period; return refresh();
+      case 'upPerDay': return ButtonUI.run(el,async()=>{
+        const n = Number(el.dataset.n);
+        try { await api('/api/post/settings','POST',{postUpPerDay:n}); } catch { return; }
+        $('#pu_pd').value = n;   // Cài đặt đăng bài đang mở dở cũng theo số mới, lưu sau không ghi lại số cũ
+        flash('Đã đổi còn '+n+' lần up mỗi ngày');
+        return refresh();
+      });
       case 'rep': return window.poGoHistory(data.posting.period);
       case 'fix': return window.poGoHistory(30,'fix');
       case 'paused':

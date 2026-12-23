@@ -100,6 +100,7 @@ const sales = new SalesStore(db, drive);
 const { calendarDays } = require('./src/calendar-days');
 const { stateReader } = require('./src/post-state');
 const autoReview = require('./src/auto-review');
+const { loadChanged } = require('./src/up-advice');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
 const revisions = new ViewRevisions(db.db);
 const meter = require('./src/lag').lagMeter();
@@ -625,7 +626,9 @@ const routes = {
     rng('postUpDelay', 1, 48, 'Up lần đầu sau (giờ)'); rng('postUpCount', 0, 5, 'Số lần up mỗi bài'); rng('postUpGap', 2, 72, 'Các lần up cách nhau (giờ)');
     if (o.postUpWindow && !(Array.isArray(o.postUpWindow) && o.postUpWindow.length === 2 && o.postUpWindow.every(t => /^\d{1,2}:\d{2}$/.test(t)))) delete o.postUpWindow;
     if (o.postWindow && !(Array.isArray(o.postWindow) && o.postWindow.every(t => /^\d{1,2}:\d{2}$/.test(t)))) delete o.postWindow;
-    db.saveSettings(o); if ('driveRoot' in o) inventory.refreshDrive(false);
+    const before = poster.store.settings(); db.saveSettings(o);
+    if (loadChanged(before, poster.store.settings())) db.saveSettings({ postUpChangedAt: Date.now() });
+    if ('driveRoot' in o) inventory.refreshDrive(false);
     if ('postAuto' in o) db.log('info', 'Đăng bài: ' + (o.postAuto ? 'BẬT tự chạy' : 'TẮT tự chạy')); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job': async b => {
     const st=poster.store, J=require('./src/job-prices'), old=b.id?st.job(b.id):null;

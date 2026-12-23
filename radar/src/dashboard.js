@@ -1,7 +1,7 @@
 'use strict';
 
 const { pendingCount } = require('./order-finance');
-const { accountSummary, upRates, countToFix } = require('./post-report');
+const { accountSummary, upRates, upSuggestion, countToFix } = require('./post-report');
 const { statusLine } = require('./auto-review');
 
 // Ngày lịch theo máy, cùng múi giờ với Lịch đăng. Tính khoảng bằng ngày UTC
@@ -104,7 +104,7 @@ function operations({db,poster,inventory,scanner,saleCheck}, today, now, posting
     pausedUntil:Number(settings.pausedUntil?.[acc]) > now ? Number(settings.pausedUntil[acc]) : 0
   }))};
   const rates = upRates(poster.store, postingPeriod, now);
-  const up = {...rates, accounts:rates.accounts.map(({acc,...row}) => row)};
+  const up = {...rates, accounts:rates.accounts.map(({acc,...row}) => row), advice:upSuggestion(poster.store, now)};
   const {notion,drive} = inventory.status();
   const sync = source => ({configured:!!source.configured, busy:!!source.busy, error:!!source.configured && !!source.error, at:Number(source.lastAt)||0});
   let published = 0;

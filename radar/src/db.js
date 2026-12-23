@@ -66,6 +66,7 @@ const DEFAULT_SETTINGS = {
   postAccTargets: {},      // v4.3.33: mục tiêu gửi/ngày riêng từng acc { ba: 150, ... }
   postWindow: ['06:00', '23:59'],   // khung giờ được đăng / up / trả lời
   postUpOn: true, postUpTexts: [], postUpPerDay: 5, postUpDays: 3, postUpPricePct: 20, postUpWindow: ['07:00', '23:00'], postUpShare: 0.6, postUpPriceTexts: [], postUpPause: {},
+  postUpChangedAt: 0,      // lần gần nhất đổi số lần up; gợi ý ở thẻ Tỷ lệ up chỉ đọc số liệu sau mốc này
   postReplyOn: true, postReplyTexts: [],
   postNotify: true,
   // v3.6 bảo vệ acc + bình luận đầu + đổi nhẹ ảnh

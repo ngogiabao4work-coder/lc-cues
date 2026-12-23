@@ -465,7 +465,7 @@ class PostStore {
       upDelay: rangeOf(s.postUpDelay, 1, 48, [2, 8]), upCount: rangeOf(s.postUpCount, 0, 5, [1, 2]), upGap: rangeOf(s.postUpGap, 2, 72, [6, 20]), rampStart: Number(s.postRampStart) || 120, rampMax: Number(s.postRampMax) || 150, ramp: s.postRamp || {},
       upPerDay: Math.max(0, Math.min(8, Number.isFinite(Number(s.postUpPerDay)) ? Math.round(Number(s.postUpPerDay)) : 5)), upDays: Math.max(1, Math.min(5, Math.round(Number(s.postUpDays)) || 3)),
       upPricePct: Math.max(0, Math.min(100, Number.isFinite(Number(s.postUpPricePct)) ? Number(s.postUpPricePct) : 20)), upWin: UP.windowOf(s.postUpWindow), upWinTxt: Array.isArray(s.postUpWindow) && s.postUpWindow.length === 2 ? s.postUpWindow : ['07:00', '23:00'],
-      upShare: Math.max(0.1, Math.min(1, Number(s.postUpShare) || 0.6)), upPause: s.postUpPause && typeof s.postUpPause === 'object' ? s.postUpPause : {},
+      upShare: Math.max(0.1, Math.min(1, Number(s.postUpShare) || 0.6)), upChangedAt: Number(s.postUpChangedAt) || 0, upPause: s.postUpPause && typeof s.postUpPause === 'object' ? s.postUpPause : {},
       upPriceTexts: Array.isArray(s.postUpPriceTexts) && s.postUpPriceTexts.length ? s.postUpPriceTexts : UP_PRICE_DEFAULT,
       reviewPerHour: Math.max(1, Math.min(autoReview.MAX_PER_HOUR, Number.isFinite(Number(s.postReviewPerHour)) ? Math.round(Number(s.postReviewPerHour)) : 6)),
       groupDayMax: Math.max(0, Math.min(10, Number.isFinite(Number(s.postGroupDayMax)) ? Math.round(Number(s.postGroupDayMax)) : 3)),   // v5.9.1: tối đa N bài / nhóm / ngày; v5.32.1: tính riêng từng acc (0 = không giới hạn)

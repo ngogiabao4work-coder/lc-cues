@@ -96,6 +96,8 @@
 .hm-result > div { display:flex; gap:2px; height:9px; border-radius:5px; overflow:hidden }
 .hm-result i { min-width:3px; background:var(--card2); border-radius:2px }
 .hm-posting .hm-caption { margin:0 0 14px }
+.hm-advice { display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; padding:11px 13px; margin-bottom:12px; background:var(--card2); border-radius:10px }
+.hm-advice p { flex:1 1 230px; margin:0; font-size:13px; line-height:1.5 }
 .hm-legend { display:flex; flex-wrap:wrap; gap:4px 18px; padding:4px 0 10px; font-size:13px; color:var(--mut) }
 .hm-legend i { display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:6px }
 .hm-legend b { color:var(--ink); font-weight:620 }

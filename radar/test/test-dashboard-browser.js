@@ -358,3 +358,42 @@ test('Lỗi đọc giữ kết quả cũ, thử lại được, rời trang khô
   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   assert.equal(requests,2);
 });
+
+// Để cuối tệp: thêm lượt up vào dữ liệu thử và đổi cài đặt thật qua máy chủ.
+test('Tỷ lệ up tự gợi ý giảm, hỏi lại rồi chỉ lưu đúng một cài đặt, đổi xong không giục tiếp',async t=>{
+  const {DatabaseSync} = require('node:sqlite'), sql=new DatabaseSync(path.join(dir,'radar.db'),{timeout:5000}), now=Date.now();
+  const slot=sql.prepare("INSERT INTO pup(postId,n,at,doneAt,skipNote) VALUES(2,1,?,?,'hết lượt hôm nay')");
+  const act=sql.prepare("INSERT INTO pact(acc,kind,t,postId,facebookCommentId) VALUES('A','up',?,2,?)");
+  for(let d=1;d<=4;d++) for(let i=0;i<20;i++) {
+    const at=now-d*86400000;
+    if(i<8) slot.run(at,at); else act.run(at,'9'+d+i);
+  }
+  sql.close();
+  const settings=async()=>(await (await fetch(base+'/api/post/state')).json()).settings;
+  const p=await open(t,390), advice=p.locator('.hm-up .hm-advice'), sent=[];
+  await p.route('**/api/post/settings',r=>{ sent.push(r.request().postDataJSON()); return r.continue(); });
+  const before=await settings();
+  assert.equal(before.upPerDay,5);
+  assert.match(await advice.innerText(),/^7 ngày qua bỏ 38% lượt up vì hết lượt trong ngày\. Giảm còn 3 lần\/ngày thì lượt up rải đều hơn\.\s+Đổi còn 3 lần\/ngày$/);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  let question='';
+  p.once('dialog',d=>{ question=d.message(); d.dismiss(); });
+  await advice.getByRole('button').click();
+  assert.match(question,/từ 5 còn 3 lần\/ngày cho mọi acc\?\s+Bài đã xếp lịch up giữ nguyên/);
+  assert.deepEqual(sent,[]);
+  assert.equal((await settings()).upPerDay,5);
+  p.once('dialog',d=>d.accept());
+  await advice.getByRole('button').click();
+  await advice.waitFor({state:'detached'});
+  assert.deepEqual(sent,[{postUpPerDay:3}]);
+  const after=await settings();
+  assert.ok(after.upChangedAt>=now);
+  assert.deepEqual({...after,upPerDay:5,upChangedAt:0},before);
+  assert.equal(await p.locator('#pu_pd').inputValue(),'3');
+  // Lưu lại đúng giá trị cũ thì không tính là đổi. Long tự đổi trong Cài đặt đăng bài thì có tính.
+  const post=body=>fetch(base+'/api/post/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  await post({postUpPerDay:3,postUpDays:3,postUpShare:0.6,postUpChangedAt:1});
+  assert.equal((await settings()).upChangedAt,after.upChangedAt);
+  await post({postUpPerDay:4});
+  assert.ok((await settings()).upChangedAt>after.upChangedAt);
+});
