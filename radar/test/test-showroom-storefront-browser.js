@@ -59,6 +59,15 @@ test('Web khách → giữ chỗ, tra cứu, phản hồi Radar, hủy và 6 lu�
   await p.waitForSelector('#reserve:visible');
   assert.equal(await p.locator('#hero-art img').count(),0);
   assert.equal(coverRequests.length,0);
+  await p.locator('.mobile-menu').click();
+  await p.locator('dialog [data-mode=classic]').click();
+  await p.waitForSelector('.item-info .services [data-act=trade]');
+  await p.reload();
+  await p.waitForSelector('html[data-appearance=classic] #reserve');
+  await p.locator('.mobile-menu').click();
+  await p.locator('dialog [data-mode=""]').click();
+  await p.waitForSelector('html[data-appearance=modern] .other-options summary');
+  assert.equal(await p.locator('.other-options [data-act=trade]').count(),1);
   assert.equal(p.url(),url+'/p/001/');
   assert.match(await p.locator('meta[property="og:image"]').getAttribute('content'),/001\.jpg/);
   const firstImage = await p.locator('meta[property="og:image"]').getAttribute('content');

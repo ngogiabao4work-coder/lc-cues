@@ -1,11 +1,16 @@
 # LC Radar – Hướng dẫn
 
-## v5.47.2 – Sửa tiếp báo nhầm cảnh báo, cài FFmpeg không cần winget
+## v5.48.1 – Sửa tiếp báo nhầm cảnh báo, cài FFmpeg không cần winget
 
 - **Cảnh báo:** phần Giới thiệu, nội quy nhóm hay khung chat có câu kiểu "đi ngược lại tiêu chuẩn cộng đồng" không còn làm acc bị nghỉ. Các cụm này chỉ tính khi nằm trong khung báo hoặc vừa hiện ra sau khi app bấm gửi.
 - **Không báo lặp:** nhóm vừa có cảnh báo được nghỉ 7 ngày ở mọi acc, bài vừa có cảnh báo được dời 4 ngày. Trước đây hết nghỉ app lại mở đúng trang đó và báo tiếp. Đang mở cửa sổ đăng nhập thì app không tự chuyển trang trong 30 phút.
 - **Nhật ký** ghi thêm trang gây ra cảnh báo. Acc bị đăng xuất hay cần xác minh thì thông báo ghi riêng, không gọi chung là bị cảnh báo.
 - **Cai-ffmpeg.bat** tải thẳng bản chính thức và kiểm tra tệp trước khi dùng. Máy không có winget vẫn cài được.
+
+## v5.48.0 – Chuyển giao diện kho cơ
+
+- Vào **Quản trị web → Giao diện và bố cục → Giao diện mặc định**. Chọn **Mới** (ảnh gọn, nút lớn, gom thao tác phụ) hoặc **Cũ** (ảnh lớn, thao tác xếp cùng hàng). Khung xem trước đổi ngay khi chọn. Lưu và xem trước, sau đó đăng web hoặc chờ lượt tự đăng nếu đang bật.
+- Trên lccues.com, mở menu điện thoại hoặc đến cuối trang để đổi giao diện riêng trên trình duyệt. Bấm **Theo cửa hàng** để dùng lại lựa chọn của Radar. Hai giao diện dùng chung kho, bộ lọc và mục yêu thích.
 
 ## v5.47.1 – Bớt báo nhầm "acc bị Facebook cảnh báo", nhận đúng khách đã trả lời
 

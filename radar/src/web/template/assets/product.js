@@ -234,6 +234,21 @@
       <button type="button" data-act="inquiry" data-code="${p.code}">Hỏi về #${p.code} ${icon('arrow')}</button></div>`;
   }
 
+  function syncProductLayout() {
+    const extra = $('#item .other-options');
+    if (!extra) return;
+    const classic = document.documentElement.dataset.appearance === 'classic';
+    const group = classic ? $('#item .services') : extra.querySelector('div');
+    for (const button of document.querySelectorAll('#item .item-info [data-act=trade], #item .item-info [data-act=alert]')) {
+      group.append(button);
+    }
+    const bag = $('#item .item-info [data-act=bag]');
+    bag.classList.toggle('text-btn', classic);
+    if (classic) $('#price-log').after(bag);
+    else group.append(bag);
+    extra.hidden = classic;
+  }
+
   function renderProduct(p, sold) {
     const chat = esc($('.js-mess').href);
     const zalo = esc($('.js-zalo').href);
@@ -284,6 +299,7 @@
       </div>
       ${more.length ? `<section class="related"><div class="section-head"><h2>Gợi ý cùng xem</h2><a href="#hang">Xem kho cơ ${icon('arrow')}</a></div>
         <div class="grid">${more.map(other=>card(other)).join('')}</div></section>` : ''}`;
+    syncProductLayout();
     gallery(p);
     updateAvailability();
     if (p.profile) {
@@ -407,5 +423,5 @@
   }
 
   commands.share = share;
-  Object.assign(app,{renderProduct,updateAvailability});
+  Object.assign(app,{renderProduct,updateAvailability,syncProductLayout});
 })();

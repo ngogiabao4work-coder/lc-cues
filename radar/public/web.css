@@ -52,6 +52,12 @@
 #web .wend{margin-top:20px}
 #web .wsplit{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,1.1fr);gap:16px;align-items:start}
 #web .wpreview{position:sticky;top:76px}
+#web .w-appearance{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;min-width:0}
+#web .w-appearance legend{padding:0 5px;font-weight:600}
+#web .w-appearance label{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;margin:0 6px 4px 0;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+#web .w-appearance label:has(:checked){border-color:var(--acc);background:var(--card2)}
+#web .w-appearance label input[type=radio]{width:16px;height:16px;margin:0;accent-color:var(--acc)}
+#web .w-appearance p{margin:5px 0 0}
 #web iframe{display:block;width:100%;height:68vh;border:1px solid var(--line);border-radius:10px;background:var(--card2);margin:12px 0}
 #web input[type=color]{height:38px;padding:4px}
 #web .wqr{width:80px}
