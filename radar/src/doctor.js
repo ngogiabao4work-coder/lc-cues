@@ -32,7 +32,7 @@ function runDoctor({ engine, db, dataDir, version, now = Date.now(), drive = nul
   /* ---------------- LỖI ---------------- */
   const errs = q(`SELECT substr(msg,1,70) m, COUNT(*) n, COUNT(DISTINCT gid) g FROM plog WHERE t > ? AND status = 'loi' GROUP BY m ORDER BY n DESC LIMIT 8`, now - 7 * DAY);
   if (errs.length) add('loi', 'Đăng bài', `Lỗi khi đăng 7 ngày qua: ${errs.reduce((a, r) => a + r.n, 0)} lượt`,
-    errs.map(r => `${r.n}× (${r.g} nhóm) ${short(r.m.replace(/ · ảnh:.*/, ''))}`), 'Xem ảnh chụp lỗi trong Báo cáo vận hành; lỗi lặp ở cùng nhóm thì gỡ nhóm khỏi list.');
+    errs.map(r => `${r.n}× (${r.g} nhóm) ${short(r.m.replace(/ · ảnh:.*/, ''))}`), 'Xem ảnh chụp lỗi trong Lịch sử gửi; lỗi lặp ở cùng nhóm thì gỡ nhóm khỏi list.');
 
   const loudGroups = q(`SELECT acc, gid, MAX(name) name, COUNT(*) n FROM plog WHERE t > ? AND status = 'loi' GROUP BY acc, gid HAVING n >= 3 ORDER BY n DESC LIMIT 10`, now - 7 * DAY);
   if (loudGroups.length) add('loi', 'Nhóm', `${loudGroups.length} nhóm lỗi từ 3 lần trở lên trong 7 ngày`,

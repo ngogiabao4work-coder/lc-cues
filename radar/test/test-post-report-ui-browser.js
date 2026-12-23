@@ -84,30 +84,21 @@ for (const width of [1280, 390]) {
     await page.addInitScript(() => localStorage.setItem('lcr_posub', 'rep'));
     await page.goto(base + '/#post');
     await page.locator('#po_sub [data-p="rep"]').click();
-    const periods = page.locator('#po_rdays'), review = page.locator('#po_reportReview');
+    const periods = page.locator('#po_rdays'), status = page.locator('#po_repStatus');
     const matching = page.locator('#po_reportMatching');
     const ids = () => page.locator('#po_rep tr[data-attempt-id]').evaluateAll(rows => rows.map(row => +row.dataset.attemptId));
-    await waitForCount(page, 'po_reportSent', 106);
+    await waitForCount(page, 'po_reportMatching', '106 lượt');
     assert.equal(await page.locator('#po_reportPeriod').innerText(), '12/12/2026');
     assert.equal(await periods.getByRole('button', { name: 'Hôm nay', exact: true }).getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('#po_controlsDetails').evaluate(e => e.open), false);
 
     await periods.getByRole('button', { name: 'Hôm qua', exact: true }).click();
-    await waitForCount(page, 'po_reportSent', 40);
+    await waitForCount(page, 'po_reportMatching', '40 lượt');
     assert.equal(await page.locator('#po_reportPeriod').innerText(), '11/12/2026');
-    assert.equal(await page.locator('#po_reportLive').innerText(), '3');
-    assert.equal(await page.locator('#po_reportPending').innerText(), '2');
-    assert.match(await page.locator('#po_reportMeta').innerText(), /4 bài từng lên/);
-    assert.match(await page.locator('#po_linkRate').innerText(), /7,5\s*%/);
-    assert.equal(await page.locator('#po_reportGroups').count(), 0);
-    // Danh sách nằm trong mục thu gọn. Mở trước khi kiểm tra phần chữ và kích thước.
-    const list = page.locator('#po_reportList');
-    if (!await list.evaluate(el => el.open)) await list.locator(':scope > summary').click();
-    assert.equal(await matching.innerText(), '40 lượt');
     assert.equal((await ids()).length, 30);
-    const layout = await page.locator('#po_reportReview').evaluate(button => {
+    const layout = await status.evaluate(select => {
       const table = document.querySelector('#po_rep .po-report-table');
-      return { visible: button.getBoundingClientRect().bottom <= innerHeight, fits: table.scrollWidth <= table.clientWidth };
+      return { visible: select.getBoundingClientRect().bottom <= innerHeight, fits: table.scrollWidth <= table.clientWidth };
     });
     assert.deepEqual(layout, { visible: true, fits: true });
     const shots = process.env.LCR_UI1_SCREENSHOTS;
@@ -116,22 +107,12 @@ for (const width of [1280, 390]) {
       await page.screenshot({ path: path.join(shots, 'report-' + width + '.png'), animations: 'disabled' });
     }
 
-    if (width === 390) await review.press('Enter'); else await review.click();
+    await status.selectOption('review');
     await page.getByText('34 lượt · Cần đối soát', { exact: true }).waitFor();
-    assert.equal(await page.locator('#po_repStatus').inputValue(), 'review');
-    assert.equal(await review.getAttribute('aria-pressed'), 'true');
     assert.deepEqual(await ids(), yesterdayReview.slice(0, 30));
     await page.getByRole('button', { name: 'Trang sau' }).click();
     await page.getByText('31–34 / 34', { exact: true }).waitFor();
     assert.deepEqual(await ids(), yesterdayReview.slice(30));
-
-    await page.getByRole('button', { name: 'Xem biểu đồ' }).click();
-    const totals = page.locator('#po_dailyChartTotals');
-    await totals.waitFor();
-    assert.match(await totals.innerText(), /^40 lượt · 3 đã lên có link \(7,5\s*%\)$/);
-    const day = page.locator('[data-report-day="2026-12-11"] title');
-    assert.match(await day.textContent(), /40 lượt · Đã lên có link 3 · Chờ duyệt 2 · Không lên \/ gỡ \/ mất link 1 · Cần đối soát 34/);
-    if (shots) await page.screenshot({ path: path.join(shots, 'charts-' + width + '.png'), animations: 'disabled' });
 
     const expected = yesterdayReview[30];
     await page.locator('#po_rep').getByRole('button', { name: 'Đối soát', exact: true }).first().click();
@@ -139,10 +120,10 @@ for (const width of [1280, 390]) {
     assert.equal(await page.locator('#po-review-' + expected + ' form').getAttribute('data-review-id'), String(expected));
 
     await periods.getByRole('button', { name: 'Hôm nay', exact: true }).click();
-    await waitForCount(page, 'po_reportSent', 106);
+    await waitForCount(page, 'po_reportMatching', '105 lượt · Cần đối soát');
     assert.equal(await matching.innerText(), '105 lượt · Cần đối soát');
     assert.ok((await ids()).every(id => !yesterdayReview.includes(id)));
-    await page.locator('#po_reportPending').click();
+    await status.selectOption('pending');
     await page.getByText('Kỳ này chưa có lượt gửi thuộc trạng thái đã chọn.', { exact: true }).waitFor();
     assert.deepEqual(await ids(), []);
     assert.equal(await matching.innerText(), '0 lượt · Chờ duyệt');

@@ -443,17 +443,10 @@ nav.more-open .navmore{display:flex}
 .po-review-row input{width:100%;min-width:0}
 .po-review-caption{white-space:pre-wrap;overflow-wrap:anywhere;max-width:75ch}
 .po-report-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);flex-wrap:wrap}
-.po-report-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s-6px) var(--s-10px);margin:var(--s3) 0;padding:var(--s2) 0;border-block:1px solid var(--line)}
-.po-report-stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:0;gap:var(--s-2px);padding:var(--s-6px) var(--s2)}
-.po-report-stat span{color:var(--mut);font-size:var(--fs-sm)}
-.po-report-stat strong{font-size:var(--fs-xl);font-weight:650;font-variant-numeric:tabular-nums}
-button.po-report-stat{border:1px solid var(--line2);border-radius:var(--r2);background:var(--card2);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-button.po-report-stat:hover,button.po-report-stat[aria-pressed="true"]{border-color:var(--acc);background:var(--accbg)}
-button.po-report-stat:focus-visible,#po_rdays button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#po_rdays button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .po-report-period{margin:var(--s1) 0 0;font-variant-numeric:tabular-nums}
-.po-report-meta.po-report-detail{margin:0 0 calc(var(--s1) * 3.75)}
 #po_rdays button{min-height:38px}
-#po_reportListTitle,#po_reportGraphs{scroll-margin-top:112px}
+#po_reportListTitle{scroll-margin-top:112px}
 #po_reportMatching{margin:var(--s2) 0 0;font-variant-numeric:tabular-nums}
 main > section{scroll-margin-top:100px}
 #po_controlsSummary{min-height:26px;cursor:pointer;font-weight:600}
@@ -494,7 +487,6 @@ main > section{scroll-margin-top:100px}
 .po-report-rank{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:var(--s4)}
 .po-report-actions{margin-top:var(--s2);gap:var(--s2);flex-wrap:wrap}
 @media (max-width:660px){
-  .po-report-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
   #po_rdays button{min-height:42px}
   #po_rep .po-report-table{overflow:visible}
   #po_rep table,#po_rep tbody{display:block;width:100%;min-width:0}
@@ -551,14 +543,6 @@ tr.empty:hover td{background:none}
 .tag.hot{background:var(--fresh-bg);color:var(--fresh-ink)}
 tr.rsep td{padding:var(--s-6px) var(--s3);background:var(--warnbg);color:var(--warn);font-size:var(--fs-sm);font-weight:650;letter-spacing:.2px}
 tr.rsep:hover td{background:var(--warnbg)}
-.po-charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--s-14px);margin:var(--s3) 0 var(--s4)}
-.po-chart{border:1px solid var(--line);border-radius:var(--r);padding:var(--s3) var(--s-14px);background:var(--card)}
-.po-chart h4{margin:0 0 var(--s-2px);font-size:var(--fs-md)}.po-chart .sub{color:var(--mut);font-size:var(--fs-sm);margin-bottom:var(--s2)}
-.po-chart svg{width:100%;height:auto;display:block;overflow:visible}.po-chart svg text{fill:var(--mut);font-family:var(--f);font-size:var(--fs-xs)}
-.po-legend{display:flex;gap:var(--s3);flex-wrap:wrap;font-size:var(--fs-sm);color:var(--mut);margin-top:var(--s-6px)}.po-legend i{display:inline-block;width:10px;height:10px;border-radius:calc(var(--r-xs) - var(--r-step));margin-right:var(--s1);vertical-align:-1px}
-.po-hbar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:var(--s2);align-items:center;font-size:var(--fs-sm);margin:var(--s-5px) 0}
-.po-hbar .tr{height:12px;border-radius:var(--r-chip);background:var(--card2);overflow:hidden;display:flex}.po-hbar .tr span{height:100%}
-.po-hbar .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .appver{display:block;margin-top:6px;font-size:11px;opacity:.65;text-align:center}.appver.old{opacity:1;color:var(--warn,#b45309);font-weight:600}.appupd{display:block;width:100%;margin-top:6px;font-size:12px}
 </style>
 <link rel="stylesheet" href="/post-cal.css">
@@ -779,13 +763,13 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-p="tong">🧩 Bài tổng</button>
       <button data-p="prices">Giá</button>
       <div id="po_advanced">
-        <button data-p="rep">📈 Báo cáo vận hành</button>
+        <button data-p="rep">📈 Lịch sử gửi</button>
         <button data-p="lists">👥 Nhóm đăng bài</button>
         <button data-p="cfg">⚙️ Cài đặt đăng bài</button>
       </div>
     </div>
     <div class="po-shortcuts">
-      <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Báo cáo vận hành, nhóm và cài đặt">Nâng cao</button>
+      <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Lịch sử gửi, nhóm và cài đặt">Nâng cao</button>
       <button type="button" class="btn pri" id="po_quickCreate" disabled>➕ <span>Tạo bài</span></button>
     </div>
     <details id="po_controlsDetails">
@@ -1052,10 +1036,10 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="card">
     <div class="po-report-head">
       <div>
-        <h2 style="margin:0">Báo cáo đăng bài</h2>
+        <h2 style="margin:0" id="po_reportListTitle" tabindex="-1">Lịch sử gửi</h2>
         <p class="po-report-meta po-report-period" id="po_reportPeriod"></p>
       </div>
-      <div class="chips" id="po_rdays" role="group" aria-label="Kỳ báo cáo">
+      <div class="chips" id="po_rdays" role="group" aria-label="Kỳ xem">
         <button type="button" data-d="today" onclick="ButtonUI.run(this, () => poReport('today'))">Hôm nay</button>
         <button type="button" data-d="yesterday" onclick="ButtonUI.run(this, () => poReport('yesterday'))">Hôm qua</button>
         <button type="button" data-d="7" onclick="ButtonUI.run(this, () => poReport(7))">7 ngày</button>
@@ -1064,34 +1048,16 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <p class="mut" id="po_reportNotice" role="status" hidden></p>
     <div id="po_reportData" hidden>
-      <div class="po-report-summary" id="po_reportSummary">
-        <button type="button" class="po-report-stat" data-status="" aria-controls="po_rep"><span>Lượt gửi</span><strong id="po_reportSent"></strong></button>
-        <button type="button" class="po-report-stat" data-status="live" aria-controls="po_rep"><span>Đã lên có link</span><strong id="po_reportLive"></strong></button>
-        <button type="button" class="po-report-stat" data-status="pending" aria-controls="po_rep"><span>Chờ duyệt</span><strong id="po_reportPending"></strong></button>
-        <button type="button" class="po-report-stat" id="po_reportReview" data-status="review" aria-pressed="false" aria-controls="po_rep">
-          <span>Cần đối soát</span><strong id="po_reportUncertain"></strong>
-        </button>
-      </div>
-      <div class="po-result"><span>Tỷ lệ có link <strong id="po_linkRate"></strong></span><div id="po_linkBar" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
-      <p class="po-report-meta po-report-detail" id="po_reportMeta"></p>
-      <details class="po-report-section" id="po_reportList"><summary>Xem từng lượt gửi</summary>
       <div class="po-report-head">
-        <h3 id="po_reportListTitle" style="margin:0" tabindex="-1">Từng lượt gửi</h3>
-        <div class="row" style="gap:var(--s2)">
-          <label>Trạng thái <select id="po_repStatus">
+        <p class="po-report-meta" id="po_reportMatching" role="status"></p>
+        <label>Trạng thái <select id="po_repStatus">
             <option value="">Tất cả</option><option value="live">Đã lên bài</option><option value="pending">Chờ duyệt</option>
             <option value="review">Cần đối soát</option><option value="failed">Từ chối / Không lên</option>
             <option value="fix">Cần sửa chữ</option><option value="removed">Đã gỡ / Link không mở được</option><option value="notfound">Không tìm thấy</option><option value="expired">Không rõ sau 14 ngày</option>
           </select></label>
-          <button type="button" class="btn" id="po_reportShowCharts">Xem biểu đồ</button>
-        </div>
       </div>
-      <p class="po-report-meta" id="po_reportMatching" role="status"></p>
       <div id="po_rep" style="margin-top:var(--s2)"></div>
-      </details>
       <div id="po_reportWhy"></div>
-      <details class="po-report-section" id="po_reportGraphs"><summary>Biểu đồ theo kỳ</summary><div id="po_reportCharts" class="po-charts"></div></details>
-      <details class="po-report-section"><summary>Nhật ký bình luận hẹn giờ</summary><div id="po_reportComments"></div></details>
     </div>
   </div>
   <div class="card" id="po_reviewPanel">

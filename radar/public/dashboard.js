@@ -3,7 +3,7 @@
 window.homePanel = (() => {
   const root = document.getElementById('homeRoot');
   const q = selector => root.querySelector(selector);
-  const labels = {tasks:'Cần xử lý', posting:'Đăng bài hôm nay', sales:'Doanh số'};
+  const labels = {tasks:'Cần xử lý', posting:'Đăng bài', sales:'Doanh số'};
   const periods = {today:'Hôm nay', yesterday:'Hôm qua', week:'7 ngày qua', days30:'30 ngày qua',
     month:'Tháng này', lastMonth:'Tháng trước', custom:'Chọn ngày…'};
   const icon = svgIco, arrow = icon('chevron-right');
@@ -17,7 +17,7 @@ window.homePanel = (() => {
   const link = (act,label) => button(act,label + arrow,null,'hm-link');
   const key = 'lc_home_layout_v1';
   const defaults = () => Object.keys(labels).map(id=>({id,visible:id!=='sales'}));
-  let layout = defaults(), draft, data, last, timer, loading, selection = 'period=today', metric = 'amount', detailId = 0;
+  let layout = defaults(), draft, data, last, timer, loading, selection = 'period=today', postingPeriod = 'today', metric = 'amount', detailId = 0;
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (Array.isArray(saved)) {
@@ -154,8 +154,10 @@ window.homePanel = (() => {
   }
   function tasks({stock,tasks,systems,needs={}}) {
     const rows = [
+      [tasks.paused,'paused','Acc đang nghỉ vì cảnh báo','triangle-alert'],
       [tasks.buyers,'cust','Khách hỏi chưa trả lời','message-circle'],
       [tasks.publications,'review','Lượt gửi cần đối soát','circle-alert'],
+      [tasks.fix,'fix','Bài cần sửa chữ','clipboard-list'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
       [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],
@@ -172,20 +174,34 @@ window.homePanel = (() => {
       <div class="hm-quick">${button('match','Tin cần mua','magnet')}${button('prices','Chỉnh giá','tag')}
       ${button('wait','Chờ lên bài','calendar-days')}${button('sync','Đồng bộ kho','refresh-cw')}</div>`;
   }
-  function posting({posting:p}) {
-    const a = p.activity;
-    const showReview = p.uncertain && !layout.some(row=>row.id==='tasks' && row.visible);
-    return `<div class="hm-head"><h2>Đăng bài hôm nay</h2>${link('cal','Lịch đăng')}</div>
-      <div class="hm-pulse">
-        <div><b>${p.sent}</b><span>Lượt gửi</span></div>
-        <div><b>${p.live}</b><span>Có link</span></div>
-        <div><b>${p.pending}</b><span>Chờ duyệt</span></div>
-      </div>
+  const outcomes = [['live','Đã lên'],['waiting','Đang chờ kết quả'],['failed','Không lên']];
+  function accountState(acc) {
+    if (acc.removed) return 'Đã gỡ khỏi app';
+    if (acc.pausedUntil) {
+      const today = new Date(acc.pausedUntil).toDateString() === new Date().toDateString();
+      return `<em>Đang nghỉ tới ${time(acc.pausedUntil)}${today ? '' : ' ' + new Date(acc.pausedUntil).toLocaleDateString('vi-VN',{day:'numeric',month:'numeric'})}</em>`;
+    }
+    if (acc.held) return '<em>Đang tạm dừng</em>';
+    return acc.target ? 'Mục tiêu '+acc.target+' lượt/ngày' : 'Chưa đặt mục tiêu';
+  }
+  function posting({posting:p,tasks}) {
+    const a = p.activity, today = p.period === 'today';
+    const showReview = tasks.publications && !layout.some(row=>row.id==='tasks' && row.visible);
+    const max = Math.max(1,...p.accounts.map(acc=>Math.max(acc.sent,today ? acc.target : 0)));
+    const count = (n,of,label) => `<div class="hm-num"><b>${number.format(n)}</b><small>${of===undefined?'':'/ '+number.format(of)+' '}${label}</small></div>`;
+    const bar = acc => `<div class="hm-result" role="img" aria-label="${outcomes.map(([k,label])=>label+' '+acc[k]).join(', ')}">
+      <div style="width:${100*Math.max(acc.sent,today ? acc.target : 0)/max}%">${outcomes.filter(([k])=>acc[k]).map(([k])=>`<i class="hm-${k}" style="flex-grow:${acc[k]}"></i>`).join('')}
+      ${today && acc.target>acc.sent ? `<i style="flex-grow:${acc.target-acc.sent}"></i>` : ''}</div></div>`;
+    const t = p.total;
+    return `<div class="hm-head"><h2>Đăng bài</h2><div class="hm-switch" role="group" aria-label="Kỳ đăng bài">
+        ${[['today','Hôm nay'],['yesterday','Hôm qua'],['7','7 ngày'],['30','30 ngày']].map(([id,label])=>
+          `<button type="button" data-home="postingPeriod" data-period="${id}" aria-pressed="${id===p.period}">${label}</button>`).join('')}</div></div>
       ${a.active || a.queued ? `<div class="hm-row"><b>${a.active} phiên chạy · ${a.queued} chờ</b></div>` : ''}
-      ${p.accounts.map(acc=>`<div class="hm-account"><span>${esc(String(acc.name))}${acc.paused?' · Tạm dừng':''}</span>
-        ${acc.target?`<progress aria-label="Mục tiêu của ${esc(String(acc.name))}" value="${Math.min(acc.sent,acc.target)}" max="${acc.target}"></progress>`:
-          '<small>Chưa đặt mục tiêu</small>'}<b>${acc.sent}${acc.target?' / '+acc.target:''}</b></div>`).join('')}
-      <div class="hm-foot">${showReview ? link('review',p.uncertain+' lượt chưa rõ') : ''}${link('rep','Báo cáo vận hành')}</div>`;
+      ${p.accounts.map(acc=>`<div class="hm-account"><div class="hm-name"><b>${esc(String(acc.name))}</b><small>${accountState(acc)}</small></div>
+        ${bar(acc)}${count(acc.live,acc.sent,'lên')}${count(acc.buyers,undefined,'khách hỏi')}</div>`).join('')}
+      ${p.accounts.length>1 ? `<div class="hm-account hm-all"><b>Cả ${p.accounts.length} acc</b>${count(t.live,t.sent,'lên')}${count(t.buyers,undefined,'khách hỏi')}</div>` : ''}
+      <div class="hm-legend">${outcomes.map(([k,label])=>`<span><i class="hm-${k}"></i>${label} <b>${number.format(t[k])}</b></span>`).join('')}</div>
+      <div class="hm-foot">${link('cal','Lịch đăng')}${showReview ? link('review',tasks.publications+' lượt cần đối soát') : ''}${link('rep','Chi tiết')}</div>`;
   }
   let sourcesOpen = false;
   function systems({systems:s,posting:p}) {
@@ -282,7 +298,7 @@ window.homePanel = (() => {
     reload.disabled = true;
     if (!auto) error('');
     try {
-      const response = await fetch('/api/home?'+selection,{signal:request.signal});
+      const response = await fetch('/api/home?'+selection+'&posting='+postingPeriod,{signal:request.signal});
       if (!response.ok) throw Error();
       const result = await response.json();
       if (loading!==request || tab!=='home') return;
@@ -363,6 +379,13 @@ window.homePanel = (() => {
       case 'ordersDetail': return detail(data.range.from,data.range.to);
       case 'day': return detail(from,to,Number(page)||0);
       case 'amount': case 'orders': metric=action; return paint();
+      case 'postingPeriod': postingPeriod=el.dataset.period; return refresh();
+      case 'rep': return window.poGoHistory(data.posting.period);
+      case 'fix': return window.poGoHistory(30,'fix');
+      case 'paused':
+        show('post','cal');
+        $('#po_controlsDetails').open = true;
+        return;
       case 'check': return window.pwSaleOpen();
       case 'review': return window.poGoReview();
       case 'missingPrice': case 'prices': return pricePanel.fromHome(action==='missingPrice');

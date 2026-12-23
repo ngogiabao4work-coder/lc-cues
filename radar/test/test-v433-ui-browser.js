@@ -552,7 +552,7 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
   }
   assert.equal(await page.locator('#po_tab_insights, #po_tab_kg').count(), 0);
   await more.click();
-  await advanced.getByRole('tab',{name:'Báo cáo vận hành'}).click();
+  await advanced.getByRole('tab',{name:'Lịch sử gửi'}).click();
   await page.reload();
   await expectPage(page,'post/rep');
   assert.equal(await advanced.locator('button:visible').count(),1);

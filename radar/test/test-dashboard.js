@@ -10,6 +10,7 @@ const {PostStore,dayKey} = require('../src/poster');
 const {SalesStore} = require('../src/sales');
 const {Consign} = require('../src/consign');
 const {createDashboard,period} = require('../src/dashboard');
+const {publicationReport} = require('../src/post-report');
 const {seed} = require('./dashboard-fixture');
 const now = new Date(2026,11,19,10,0).getTime();
 const params = s => new URLSearchParams(s);
@@ -91,23 +92,41 @@ test('Tách doanh số ký gửi, khoản còn phải trả và chênh lệch th
   assert.equal(home().consign.missing,1);
   assert.equal(home().consign.gross,0);
 });
-test('Vận hành đếm theo ngày hiện tại và pact, loại lượt up và ngày khác',t=>{
-  const {sql,home} = fixture(t);
-  const tomorrow = new Date(2026,11,20).getTime();
-  sql.prepare("INSERT INTO pact(acc,kind,t) VALUES('A','up',?),('A','post',?),('A','post',?)").run(now,tomorrow,tomorrow-1);
-  const d = home('period=yesterday');
-  assert.equal(d.posting.sent,33);
-  assert.equal(d.posting.accounts[0].target,24);
-  assert.equal(d.posting.accounts[0].sent,19);
+test('Thẻ Đăng bài: mỗi acc một dòng, ba kết quả cộng đủ số gửi, theo kỳ giờ Việt Nam',t=>{
+  const {sql,store,home} = fixture(t);
+  const vn = Date.parse('2026-12-19T17:00:00+07:00'), day = 86400000, midnight = Date.parse('2026-12-19T00:00:00+07:00');
+  sql.exec('DELETE FROM ppost; DELETE FROM pact');
+  const post = sql.prepare("INSERT INTO ppost(acc,postedAt,status,link,buyers,reviewNote) VALUES(?,?,?,?,?,?)");
+  const add = (acc,at,status,link='',buyers=0,note='') => post.run(acc,at,status,link,buyers,note);
+  add('A',midnight,'ok','PRIVATE_LINK',2);
+  add('A',vn,'ok','PRIVATE_LINK',1,'Sai số thứ tự 2');
+  add('A',vn,'cho_duyet'); add('A',vn,'khong_ro'); add('A',vn,'ok');           // gửi rồi mà chưa có link: còn chờ
+  for (const status of ['tu_choi','khong_len','da_go','mat','khong_thay','het_han']) add('B',vn,status);
+  add('A',midnight-1,'ok','PRIVATE_LINK',4); add('gone',vn-3*day,'ok','PRIVATE_LINK'); add('A',vn-8*day,'khong_thay');
+  add('A',midnight+day,'ok','PRIVATE_LINK');
+  store.db.saveSettings({postPausedUntil:{B:vn+3600000}});
+  const d = home('period=yesterday',vn), row = (r,...keys) => keys.map(k=>r[k]);
+  assert.equal(d.posting.period,'today');
+  assert.deepEqual(d.posting.accounts.map(r=>row(r,'name','sent','live','waiting','failed','buyers','target')),
+    [['Tài khoản A',5,2,3,0,3,24],['Tài khoản B',6,0,0,6,0,20],['Tài khoản C',0,0,0,0,0,12]]);
+  assert.deepEqual(d.posting.total,{sent:11,live:2,waiting:3,failed:6,buyers:3});
   assert.equal(d.posting.activity.queued,1);
-  assert.equal(d.posting.live,29);
-  assert.equal(d.posting.pending,2);
-  assert.equal(d.posting.uncertain,1);
+  assert.deepEqual(d.posting.accounts.map(r=>r.pausedUntil),[0,vn+3600000,0]);
+  assert.deepEqual([d.tasks.paused,d.tasks.fix],[1,1]);
+  assert.deepEqual(home('posting=yesterday',vn).posting.total,{sent:1,live:1,waiting:0,failed:0,buyers:4});
+  const week = home('posting=7',vn).posting;
+  assert.equal(week.total.sent,13);
+  assert.deepEqual([week.accounts.at(-1).removed,week.accounts.at(-1).sent,week.accounts.at(-1).target],[true,1,0]);
+  // Cùng kỳ thì khớp với Lịch sử gửi.
+  for (const period of ['today','yesterday','7','30']) {
+    const list = publicationReport(store,params('compact=1&days='+period),vn).total, sum = home('posting='+period,vn).posting.total;
+    assert.deepEqual([sum.sent,sum.live,sum.waiting],[list.attempts,list.posts,list.pending+list.uncertain]);
+  }
+  assert.equal(home('',vn+2*3600000).tasks.paused,0);
   assert.equal(d.systems.published,123);
   assert.equal(d.systems.drive.error,true);
-  assert.equal(home('',tomorrow).posting.sent,1);
 });
-test('Qua 0 giờ vẫn nhắc đủ lượt cần đối soát như bảng đối soát, số trong ngày tính lại từ đầu',t=>{
+test('Qua 0 giờ vẫn nhắc đủ lượt cần đối soát như bảng đối soát',t=>{
   const {sql,store,home} = fixture(t);
   const add = sql.prepare("INSERT INTO ppost(acc,postedAt,status,link) VALUES('A',?,?,?)");
   add.run(now-2*86400000,'ok','');
@@ -116,7 +135,6 @@ test('Qua 0 giờ vẫn nhắc đủ lượt cần đối soát như bảng đ�
     const d = home('',at);
     assert.equal(d.tasks.publications,4);
     assert.equal(d.tasks.publications,store.reviewPublications().length);
-    assert.equal(d.posting.uncertain,at<new Date(2026,11,20).getTime()?1:0);
   }
   store.skipReviews();
   assert.equal(home().tasks.publications,0);

@@ -1,6 +1,7 @@
 'use strict';
 
 const { pendingCount } = require('./order-finance');
+const { accountSummary, countToFix } = require('./post-report');
 
 // Ngày lịch theo máy, cùng múi giờ với Lịch đăng. Tính khoảng bằng ngày UTC
 // để không mất một ngày khi thời gian tiết kiệm ánh sáng thay đổi.
@@ -73,8 +74,8 @@ function sales(sql, range) {
   return {current, previous, series, monthAmount};
 }
 
-function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today, now) {
-  const sql = db.db, start = midnight(today), end = midnight(offset(today,1));
+function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today, now, postingPeriod) {
+  const sql = db.db;
   const stock = sql.prepare(`SELECT COUNT(*) available, COALESCE(SUM(i.cost) FILTER (WHERE i.cost>0),0) capital,
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')) held,
     COUNT(*) FILTER (WHERE COALESCE(i.cost,0)<=0) missingCost,
@@ -95,17 +96,12 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
     COUNT(*) FILTER (WHERE state='sold' AND COALESCE(due,0)<=0) unknown
     FROM kg_item`).get();
   const settings = poster.store.settings();
-  // Dùng pact như Lịch đăng. ppost chỉ phản ánh trạng thái đối soát.
-  const sent = sql.prepare(`SELECT acc, COUNT(*) n FROM pact WHERE kind='post' AND t>=? AND t<? GROUP BY acc`).all(start,end);
-  const accounts = settings.accs.map(a => ({
-    name:a.name || a.id, sent:sent.find(r=>r.acc===a.id)?.n || 0,
-    target:poster.store.targetOf(a.id,settings),
-    paused:!!poster.runners?.[a.id]?.hold || Number(settings.pausedUntil?.[a.id]) > now
-  }));
-  const posts = sql.prepare(`SELECT COUNT(*) FILTER (WHERE status='ok' AND link!='') live,
-    COUNT(*) FILTER (WHERE status='cho_duyet') pending, COUNT(*) FILTER (WHERE status='khong_ro') uncertain
-    FROM ppost WHERE postedAt>=? AND postedAt<?`).get(start,end);
-  const posting = {...posts, sent:sent.reduce((sum,r)=>sum+r.n,0), accounts, activity:poster.activity()};
+  const summary = accountSummary(poster.store, postingPeriod, now);
+  const posting = {...summary, activity:poster.activity(), accounts:summary.accounts.map(({acc,...row}) => ({...row,
+    target:row.removed ? 0 : poster.store.targetOf(acc,settings),
+    held:!!poster.runners?.[acc]?.hold,
+    pausedUntil:Number(settings.pausedUntil?.[acc]) > now ? Number(settings.pausedUntil[acc]) : 0
+  }))};
   const {notion,drive} = inventory.status();
   const sync = source => ({configured:!!source.configured, busy:!!source.busy, error:!!source.configured && !!source.error, at:Number(source.lastAt)||0});
   let published = 0;
@@ -114,7 +110,8 @@ function operations({db,poster,inventory,scanner,saleCheck,newBuyerCount}, today
   const systems = {notion:sync(notion), drive:sync(drive), scanning:!!scanner.status.running, published};
   // Lượt chờ đối soát không mất theo ngày, nên lấy đúng tổng của bảng Đối soát lượt gửi.
   const tasks = {pending:pendingCount(sql), buyers:newBuyerCount(), review:saleCheck.count(), backlog:notion.backlog || 0,
-    publications:poster.store.reviewPublications(1)[0]?.total || 0};
+    publications:poster.store.reviewPublications(1)[0]?.total || 0,
+    paused:posting.accounts.filter(a => a.pausedUntil).length, fix:countToFix(poster.store, now)};
   return {stock,kg,posting,systems,tasks};
 }
 
@@ -133,7 +130,7 @@ function createDashboard(deps) {
       COALESCE(SUM(final-due) FILTER (WHERE due>0 AND final>0),0) gross,
       COUNT(*) FILTER (WHERE COALESCE(due,0)<=0 OR COALESCE(final,0)<=0) missing
       FROM kg_item WHERE state='sold' AND closedAt>=? AND closedAt<?`).get(midnight(from),midnight(offset(to,1)));
-    return {at:now,range,...sales(sql,range),consign,...operations(deps,today,now)};
+    return {at:now,range,...sales(sql,range),consign,...operations(deps,today,now,params.get('posting') || 'today')};
   };
 }
 

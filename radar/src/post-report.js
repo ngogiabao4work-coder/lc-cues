@@ -25,6 +25,8 @@ const COUNTS = `COUNT(*) attempts,
   COALESCE(SUM(CASE WHEN ${LIVE} THEN p.buyers END),0) buyers,
   COALESCE(SUM(CASE WHEN ${LIVE} THEN p.cmts END),0) cmts`;
 
+const BY_ACC = `SELECT acc, ${COUNTS} FROM ppost p WHERE p.postedAt >= ? AND p.postedAt < ? GROUP BY acc ORDER BY attempts DESC`;
+
 const nameRows = (store, s, rows) => rows.map(r => ({ ...r, accName: store.accName(r.acc, s) }));
 const vietnamMidnight = time => Math.floor((time + VN_OFFSET) / DAY) * DAY - VN_OFFSET;
 
@@ -66,6 +68,20 @@ function publicationReport(store, params, now = Date.now()) {
     COALESCE(NULLIF(p.title,''),j.title,'') title
     FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId WHERE ${postedInRange} AND ${condition}
     ORDER BY p.postedAt DESC, p.id DESC LIMIT ? OFFSET ?`).all(since, until, limit, offset);
+  const beforeSend = q(`SELECT status, msg, COUNT(*) n FROM plog WHERE t >= ? AND t < ? AND publicationId = 0
+    AND status IN ('loi','bo','chua_vao','chan','dung') AND msg != '' GROUP BY status,msg ORDER BY n DESC LIMIT 6`);
+  const dayKeys = [];
+  for (let day = vietnamMidnight(since); day < until; day += DAY) {
+    dayKeys.push(new Date(day + VN_OFFSET).toISOString().slice(0, 10));
+  }
+  const uncertainWhy = nameRows(store, s, q(`SELECT p.acc, COALESCE(NULLIF(substr(p.reason, 1, 90), ''), 'Chưa có lý do') why, COUNT(*) n FROM ppost p
+    WHERE ${postedInRange} AND (${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}) GROUP BY p.acc, why ORDER BY n DESC LIMIT 12`));
+  const report = {
+    ...range, dayKeys, filter, total: { ...total }, matched, more: offset + limit < matched, offset, limit,
+    attempts: nameRows(store, s, detail).map(r => ({ ...r, confirmationSource: confirmationSource(r), link: publicationLink(r.link, r.gid) })),
+    uncertainWhy, beforeSend
+  };
+  if (params.get('compact') === '1') return report;   // màn Lịch sử gửi chỉ cần danh sách và lý do
   const comments = q(`SELECT a.rowid id, a.kind, a.acc, a.t, a.scheduledAt, a.confirmedAt, a.facebookCommentId AS commentId, a.text, p.gid, p.groupName, p.link,
       COALESCE(NULLIF(p.title,''),j.title,'') title
     FROM pact a JOIN ppost p ON p.id = a.postId LEFT JOIN pjob j ON j.id = p.jobId
@@ -73,37 +89,43 @@ function publicationReport(store, params, now = Date.now()) {
   const commentTotals = { first: { attempted: 0, published: 0 }, up: { attempted: 0, published: 0 }, reply: { attempted: 0, published: 0 } };
   for (const {kind,attempted,published} of q(`SELECT kind, COUNT(*) attempted, SUM(facebookCommentId != '') published
     FROM pact WHERE t >= ? AND t < ? AND kind IN ('first','up','reply') GROUP BY kind`)) commentTotals[kind] = { attempted, published };
-  const beforeSend = q(`SELECT status, msg, COUNT(*) n FROM plog WHERE t >= ? AND t < ? AND publicationId = 0
-    AND status IN ('loi','bo','chua_vao','chan','dung') AND msg != '' GROUP BY status,msg ORDER BY n DESC LIMIT 6`);
-  const dayKeys = [];
-  for (let day = vietnamMidnight(since); day < until; day += DAY) {
-    dayKeys.push(new Date(day + VN_OFFSET).toISOString().slice(0, 10));
-  }
   return {
-    ...range, dayKeys, filter, total: { ...total }, matched, more: offset + limit < matched, offset, limit,
-    attempts: nameRows(store, s, detail).map(r => ({ ...r, confirmationSource: confirmationSource(r), link: publicationLink(r.link, r.gid) })),
-    ...(params.get('compact') === '1' ? {} : {
-      byGroup: q(`SELECT gid, MAX(groupName) name, ${COUNTS} FROM ppost p WHERE ${postedInRange}
-        GROUP BY gid ORDER BY approved DESC, attempts DESC, gid LIMIT 60`),
-      byHour: q(`SELECT CAST(strftime('%H', p.postedAt / 1000, 'unixepoch', '+7 hours') AS INTEGER) hour, ${COUNTS}
-        FROM ppost p WHERE ${postedInRange} GROUP BY 1 ORDER BY 1`),
-      byAcc: nameRows(store, s, q(`SELECT acc, ${COUNTS} FROM ppost p WHERE ${postedInRange} GROUP BY acc ORDER BY attempts DESC`)),
-      byJob: nameRows(store, s, q(`SELECT p.jobId, MAX(COALESCE(NULLIF(p.title,''),j.title)) title, p.acc, ${COUNTS}
-        FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId WHERE ${postedInRange} GROUP BY p.jobId,p.acc ORDER BY attempts DESC LIMIT 60`)),
-      weakGroups: q(`SELECT gid, MAX(groupName) name, COUNT(*) attempts, COALESCE(SUM(${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}),0) unclear FROM ppost p WHERE ${postedInRange}
-        GROUP BY gid HAVING attempts >= 5 AND unclear * 10 > attempts * 3 ORDER BY unclear DESC LIMIT 10`),
-    }),
-    uncertainWhy: nameRows(store, s, q(`SELECT p.acc, COALESCE(NULLIF(substr(p.reason, 1, 90), ''), 'Chưa có lý do') why, COUNT(*) n FROM ppost p
-      WHERE ${postedInRange} AND (${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}) GROUP BY p.acc, why ORDER BY n DESC LIMIT 12`)),
+    ...report,
+    byGroup: q(`SELECT gid, MAX(groupName) name, ${COUNTS} FROM ppost p WHERE ${postedInRange}
+      GROUP BY gid ORDER BY approved DESC, attempts DESC, gid LIMIT 60`),
+    byHour: q(`SELECT CAST(strftime('%H', p.postedAt / 1000, 'unixepoch', '+7 hours') AS INTEGER) hour, ${COUNTS}
+      FROM ppost p WHERE ${postedInRange} GROUP BY 1 ORDER BY 1`),
+    byAcc: nameRows(store, s, q(BY_ACC)),
+    byJob: nameRows(store, s, q(`SELECT p.jobId, MAX(COALESCE(NULLIF(p.title,''),j.title)) title, p.acc, ${COUNTS}
+      FROM ppost p LEFT JOIN pjob j ON j.id = p.jobId WHERE ${postedInRange} GROUP BY p.jobId,p.acc ORDER BY attempts DESC LIMIT 60`)),
+    weakGroups: q(`SELECT gid, MAX(groupName) name, COUNT(*) attempts, COALESCE(SUM(${UNCERTAIN} OR ${NOT_FOUND} OR ${EXPIRED}),0) unclear FROM ppost p WHERE ${postedInRange}
+      GROUP BY gid HAVING attempts >= 5 AND unclear * 10 > attempts * 3 ORDER BY unclear DESC LIMIT 10`),
     commentTotals,
     byDay: q(`SELECT date(p.postedAt / 1000, 'unixepoch', '+7 hours') day, p.acc, ${COUNTS}
       FROM ppost p WHERE ${postedInRange} GROUP BY day, p.acc ORDER BY day`),
     commentsByDay: q(`SELECT date(t / 1000, 'unixepoch', '+7 hours') day, kind, COUNT(*) n, SUM(facebookCommentId != '') ok
       FROM pact WHERE t >= ? AND t < ? AND kind IN ('first','up','reply') GROUP BY day, kind ORDER BY day`),
-    comments: nameRows(store, s, comments).map(r => ({ ...r, link: publicationLink(r.link, r.gid) })),
-    beforeSend
+    comments: nameRows(store, s, comments).map(r => ({ ...r, link: publicationLink(r.link, r.gid) }))
   };
 }
+
+/* Trang chủ: mỗi acc một dòng, gộp còn 3 kết quả. Cùng kỳ và cách đếm với Lịch sử gửi. */
+function accountSummary(store, value, now = Date.now()) {
+  const { period, since, until } = reportPeriod(value, now), s = store.settings();
+  const rows = new Map(store.x.prepare(BY_ACC).all(since, until).map(r => [r.acc, r]));
+  const line = (acc, name) => {
+    const r = rows.get(acc) || { attempts: 0, posts: 0, pending: 0, uncertain: 0, buyers: 0 };
+    const waiting = r.pending + r.uncertain;
+    return { acc, name, sent: r.attempts, live: r.posts, waiting, failed: r.attempts - r.posts - waiting, buyers: r.buyers };
+  };
+  const accounts = s.accs.map(a => line(a.id, a.name || a.id));
+  // Acc đã gỡ vẫn có bài trong kỳ: giữ lại để tổng khớp với danh sách.
+  for (const acc of rows.keys()) if (!s.accs.some(a => a.id === acc)) accounts.push({ ...line(acc, acc || 'Chưa rõ acc'), removed: true });
+  const total = { sent: 0, live: 0, waiting: 0, failed: 0, buyers: 0 };
+  for (const row of accounts) for (const k of Object.keys(total)) total[k] += row[k];
+  return { period, accounts, total };
+}
+const countToFix = (store, now = Date.now()) => store.x.prepare(`SELECT COUNT(*) n FROM ppost p WHERE p.postedAt >= ? AND ${FIX}`).get(reportPeriod(30, now).since).n;
 
 // v4.3.24: thống kê từng món của 1 acc – đăng từ bao giờ, bao nhiêu lượt, bao nhiêu bài lên, khách hỏi
 function itemStats(store, acc, now = Date.now()) {
@@ -137,4 +159,4 @@ function itemStats(store, acc, now = Date.now()) {
   return { acc, accName: store.accName(acc, store.settings()), rows };
 }
 
-module.exports = { publicationReport, notionPostingDates, itemStats };
+module.exports = { publicationReport, accountSummary, countToFix, notionPostingDates, itemStats };
