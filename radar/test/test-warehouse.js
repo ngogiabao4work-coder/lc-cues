@@ -376,7 +376,7 @@ test('quét thư mục cùng lúc tối đa 4, giữ đúng thứ tự và báo 
     // Thư mục đứng trước trả lời chậm hơn thư mục đứng sau.
     await new Promise(resolve => setTimeout(resolve,/01 Cây$/.test(dir) ? 25 : 2));
     try {
-      const hit = bad.find(name => String(dir).endsWith(name));
+      const hit = bad.find(name => String(dir).replaceAll('\\','/').endsWith(name));
       if (hit) throw Error(hit);
       return await readdir(dir,options);
     } finally { busy--; }
