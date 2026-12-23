@@ -10,20 +10,13 @@
   const photo = (dir, f) => `/drive-thumb?w=320&dir=${encodeURIComponent(dir)}&f=${encodeURIComponent(f)}`;
   const ago = t => { if (!t) return 'chưa quét'; const m = Math.round((Date.now() - t) / 60e3); return m < 1 ? 'vừa quét' : m < 60 ? `quét ${m} phút trước` : `quét lúc ${new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`; };
 
-  async function pwLoad(source, quiet = false) {
+  async function pwLoad(quiet = false) {
     if (pwBusy) {
-      if (!quiet && !source) reloadRequested = true;
+      if (!quiet) reloadRequested = true;
       return;
     }
     pwBusy = true;
-    const button = source ? $(source === 'notion' ? '#pw_notion' : '#pw_scan') : null;
-    const label = button?.textContent;
     try {
-      if (button) {
-        button.disabled = true; ButtonUI.busy(button, true);
-        button.textContent = source === 'notion' ? 'Đang đồng bộ…' : 'Đang quét…';
-        await api(source === 'notion' ? '/api/items/sync' : '/api/drive/scan', 'POST');
-      }
       const [result] = await Promise.all([api(versionedPath('/api/post/waiting', pwVersion), 'GET', null, quiet), pwCheckLoad(quiet)]);
       if (result.same) return;
       const { v, ...next } = result;
@@ -35,7 +28,6 @@
     finally {
       pwBusy = false;
       window.pwRevealMatch(false);
-      if (button) { button.disabled = false; ButtonUI.busy(button, false); button.textContent = label; }
       if (reloadRequested) { reloadRequested = false; pwLoad(); }
     }
   }
@@ -62,7 +54,7 @@
     card.focus({preventScroll:true});
     card.scrollIntoView({block:'center'});
   };
-  setInterval(() => { if (!document.hidden && tab === 'post' && poSub === 'wait') window.pwLoad(false, true); }, 45000);
+  setInterval(() => { if (!document.hidden && tab === 'post' && poSub === 'wait') window.pwLoad(true); }, 45000);
 
   function pwBadge(count) {
     const badge = $('#po_saleCnt');
@@ -313,7 +305,7 @@
         ? `<button class="noph pw-pick" type="button" data-pick="${esc(r.id)}" title="Chưa nối thư mục ảnh">${svgIco('folder')} Chọn thư mục ảnh</button>`
         : pwPhotos(r, cover)}</div>
       <div class="pw-bd">
-        <div class="pw-h"><button type="button" class="pr-name" data-price-id="${esc(r.id)}">${esc(r.name)}</button>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : '<span class="pw-pr pw-missing" title="Điền Giá bán đề xuất trên Notion">Thiếu giá</span>'}</div>
+        <div class="pw-h"><button type="button" class="pr-name" data-price-id="${esc(r.id)}">${esc(r.name)}</button>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : `<button type="button" class="pw-pr pw-missing" data-price-id="${esc(r.id)}">Thiếu giá</button>`}</div>
         <div class="pw-why">${state}${r.later ? ` <span class="mut">Đã ẩn ${esc(dm(r.later.at))}</span>` : ''}${!r.hasActive && r.posted ? ` <span class="mut">đã đăng ${r.posted} lượt, bài cuối ${esc(dm(r.lastAt))}</span>` : ''}${r.lastAt && r.hasActive ? ` <span class="mut">${r.groups} nhóm · ${r.buyers} khách</span>` : ''}${r.shared && r.nPhotos ? ' <span class="mut">Ảnh Drive dùng chung</span>' : ''}</div>
         ${needs.length ? `<ul class="pw-needs" aria-label="Việc còn thiếu">${needs.map(need => `<li>${esc(need)}</li>`).join('')}</ul>` : ''}
         <div class="row pw-act">
@@ -583,8 +575,6 @@
   }
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#pw_dlg').hidden) { ev.stopPropagation(); pwClose(); } }, true);
   $('#pw_dlg').addEventListener('click', ev => { if (ev.target.id === 'pw_dlg') pwClose(); });
-  $('#pw_scan').onclick = () => pwLoad('drive');
-  $('#pw_notion').onclick = () => pwLoad('notion');
   $('#pw_saleScan').onclick = async () => {
     const button = $('#pw_saleScan');
     button.disabled = true; ButtonUI.busy(button, true);

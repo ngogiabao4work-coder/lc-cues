@@ -220,6 +220,12 @@ for (const width of [1280, 390]) {
     } else assert.match(await visible.innerText(), /Thư mục chưa có ảnh/);
     const noPrice = await card('no-price').innerText();
     assert.match(noPrice, /Thiếu giá/);
+    // Bấm Thiếu giá là điền được ngay, đồng bộ và quét thư mục nằm ở Kho.
+    await card('no-price').getByRole('button',{name:'Thiếu giá'}).click();
+    await page.locator('dialog:modal [data-pr-key=dang]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('dialog:modal').waitFor({state:'detached'});
+    assert.equal(await page.locator('#pw_root').getByRole('button',{name:/Đồng bộ Notion|Quét thư mục/}).count(),0);
     assert.doesNotMatch(noPrice, /Chưa có bài/);
     const pick = card('no-price').getByRole('button',{name:'Chọn thư mục ảnh'});
     await pick.click();

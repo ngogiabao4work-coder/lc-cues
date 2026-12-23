@@ -417,9 +417,12 @@ test('Cần kiểm tra, Đồng bộ và Bài đơn', async t => {
   await page.locator('#flash', { hasText: 'Đã đồng bộ Kho' }).waitFor();
   assert.ok(mock.reads > reads);
   mock.offline = true; reads = mock.reads;
+  let scans = 0;
+  await page.route('**/api/drive/scan', r => { scans++; return r.fulfill({ json: {} }); });
   await page.locator('.wh-tools [data-wh=sync]').click();
   await page.locator('#flash', { hasText: 'Chưa đồng bộ được Notion. Mất mạng' }).waitFor();
   assert.equal(mock.reads, reads + 1, 'Notion lỗi thì vẫn đọc lại ảnh trên Drive');
+  assert.equal(scans, 1, 'Notion lỗi thì vẫn quét lại thư mục cho Đăng bài');
 
   await page.evaluate(() => { window.pwCompose = async id => { window.composed = id; }; });
   await card(page, 'm012').locator('.wh-pick').click();

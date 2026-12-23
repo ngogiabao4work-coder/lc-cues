@@ -1,4 +1,4 @@
-#post #pw_root.pw-kgmode :is(#pw_chips,#pw_saleWarn,#pw_warn,#pw_list,#pw_meta,.po-tools,#pw_saleScan){display:none!important}
+#post #pw_root.pw-kgmode :is(#pw_chips,#pw_saleWarn,#pw_warn,#pw_list,#pw_meta,#pw_reorg,#pw_saleScan){display:none!important}
 .pw-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 #pw_root .pw-card.hid{opacity:1}
 .kg-panel,:is(.kg-dialog,.pm-dialog) form{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}

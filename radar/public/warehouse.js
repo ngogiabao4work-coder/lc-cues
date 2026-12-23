@@ -484,8 +484,11 @@ const warehouse = (() => {
       case 'sync': return run(async()=>{
         let problem;
         try { await api('/api/web/refresh','POST',{},true); }
-        catch(err) { problem = err; }
-        await load();   // Notion lỗi thì ảnh trên Drive vẫn được đọc lại
+        catch(err) {
+          problem = err;
+          await api('/api/drive/scan','POST',{},true).catch(()=>{});   // Notion lỗi thì thư mục ảnh vẫn được quét lại
+        }
+        await load();
         if (mode==='issues') countFolders();
         if (problem) throw Error('Chưa đồng bộ được Notion. '+problem.message);
         flash('Đã đồng bộ Kho.',3000);

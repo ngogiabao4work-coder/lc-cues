@@ -29,7 +29,6 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 - [ ] Đăng bài: Long nói còn nhiều chỗ muốn sửa, chưa ghi cụ thể.
 - [ ] Khách hỏi giá, địa chỉ, cân nặng: app chỉ đáp "ib em nha". Muốn đáp đúng ý thì Long chốt câu mẫu và cho phép nêu giá.
 - [ ] Nút Giữ cọc: ẩn món khỏi web, tắt bài đơn và ghi tiền cọc trong một lần bấm. Chờ Long chốt.
-- [ ] Chờ lên bài: bỏ nút Đồng bộ Notion và Quét thư mục vì trùng với Kho, nhãn Thiếu giá bấm vào là điền được. Chờ Long chốt.
 - [ ] Menu Radar: xem mục nào ít dùng thì gom lại.
 - [ ] Ảnh trên web: làm cho đồng bộ hơn.
 - [ ] Đồng bộ màu: hiện chỉ áp dụng cho nền tối của khung ghép, ảnh riêng từng món giữ màu gốc. Mở rộng hay không là do Long.
@@ -60,7 +59,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Bỏ nhóm Thêm lựa chọn, hẹn giờ và lịch sử giá trên web | Chỉ hiện giá hiện tại. Gỡ Hẹn thử, Giữ cây 30 phút và nhóm thao tác phụ. Chặn tạo lịch và giữ cây mới, giữ tra cứu mã cũ. | 5.57.0 |
 | Tách Kho, tinh gọn Đăng bài và Quản trị web | Chọn món từ Kho sang bài đơn hoặc bài tổng, xem ảnh cạnh caption, gom menu web và sửa lựa chọn Ô liu | 5.55.0 |
 | Kho nối với giá và sản phẩm trên web | Hồ sơ món gom ảnh, giá, web, bài đăng. Kho báo món chưa khớp web và đăng web tại chỗ | 5.58.0 |
-| Bỏ phần thừa sau khi có Kho | Bỏ mục Giá trong Đăng bài và mục Sản phẩm trong Quản trị web, mọi việc cũ làm trong Kho | 5.58.0 |
+| Bỏ phần thừa sau khi có Kho | Bỏ mục Giá trong Đăng bài và mục Sản phẩm trong Quản trị web, mọi việc cũ làm trong Kho. Chờ lên bài bỏ nút Đồng bộ Notion và Quét thư mục | 5.58.0 |
 
 ### Đăng bài và tài khoản
 | Yêu cầu của Long | Kết quả | Bản |

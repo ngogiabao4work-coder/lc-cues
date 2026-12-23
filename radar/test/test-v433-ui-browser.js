@@ -711,8 +711,7 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
     await page.locator('#pw_empty').waitFor();
     await page.locator('#pw_find').fill('mon thu');
     await page.locator('#pw_list .pw-card').first().waitFor();
-    await page.locator('#pw_root .po-tools summary').click();
-    await page.locator('#pw_scan').waitFor();
+    await page.locator('#pw_reorg').waitFor();
     await fits();
     await go('lists');
     const list = page.locator('.po-list-toggle').first();
