@@ -187,7 +187,8 @@ async function check(url) {
     await bg.locator('.bg-time input').fill('4');
     const heroFrame = page.frameLocator('#web iframe');
     await heroFrame.locator('#hero-name').getByText('Ảnh nền thử').waitFor();
-    assert.equal(await heroFrame.locator('#hero-art img.show').evaluate(el=>el.style.transform),'scale(1.3)');
+    // Khung xem trước đổi tên trước, ảnh mới hiện sau một nhịp.
+    await heroFrame.locator('#hero-art img.show[style*="scale(1.3)"]').waitFor({timeout:10000});
     assert.equal((await view()).config.site.backgrounds.slides.length,0);
     await bg.locator('[data-bg=remove]').click();
     await bg.locator('[data-bg=remove]').click();
