@@ -229,8 +229,8 @@
     let html = '<p class="mut pd-empty" role="status">Đang tải lịch…</p>';
     if (CAL.from === monday().getTime()) {
       const first = dkey(CAL.from);
-      // Phiên sau 0h thuộc ngày đăng hôm trước. Riêng Thứ 2 giữ lại phiên lố của Chủ nhật, vì tuần trước không tải tới đó.
-      const events = mine().filter(e => { const { dk } = evPos(e.start); return dk === key || (key === first && dk < first); });
+      // Phiên sau 0h thuộc ngày đăng hôm trước. Riêng hôm nay và Thứ 2 (tuần trước không tải tới đó) vẫn hiện phiên từ 0h.
+      const events = mine().filter(e => { const { dk } = evPos(e.start); return dk === key || ([first, dkey(now)].includes(key) && dkey(e.start) === key); });
       html = PostDay.html(events, { ...viewCtx(), day: key, today: key === dkey(now), over: d.getTime() + DAY <= now, future: d.getTime() > now, merge: narrow.matches && pcAcc === 'all' });
     }
     if (rendered.get(box) === html) return;

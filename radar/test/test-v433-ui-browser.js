@@ -25,7 +25,7 @@ test.before(async () => {
     {id:'ui-wait',name:'Món thử chưa có bài',status:'Còn hàng',price:1500000}
   ],{replace:true});
   const job = store.saveJob({title:'Món thử lịch',itemId:'ui-stock',acc:'ba',captions:{ba:'Bán món thử lịch'},timeMode:'manual',days:[0,1,2,3,4,5,6],times:['18:30']});
-  const at = Date.now()-2*60e3;
+  const at = new Date().setHours(0,30,0,0);   // sau 0h: Hôm nay vẫn phải thấy, chạy test giờ nào cũng như nhau
   db.db.prepare("INSERT INTO prun(jobId,acc,slot,kind,status,createdAt,startedAt,endedAt) VALUES(?,'ba',?,'ngay','xong',?,?,?)").run(job,dayKey(at)+' 18:30',at,at,at+5000);
   db.db.close();
   const socket=net.createServer();

@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.45.3 – Bớt báo nhầm "acc bị Facebook cảnh báo", lịch Hôm nay đủ phiên đêm
+
+- **Cảnh báo:** app không còn dò chữ trong bài viết, bình luận, tin nhắn của người khác. Trước đây ai đó viết "xác minh danh tính" là acc bị cho nghỉ oan. Cảnh báo thật vẫn dừng và nghỉ 24–72 giờ như cũ.
+- Mỗi lần cảnh báo, **Nhật ký** ghi thêm câu app đọc được trên trang và chỗ lưu ảnh chụp, để em tự xem đúng hay nhầm.
+- **Lịch, chế độ Ngày:** "Hôm nay" hiện đủ phiên chạy sau 0 giờ. Phiên đó cũng nằm ở ngày hôm trước như cũ.
+
 ## v5.45.2 – Khách hỏi: tự nhận ra câu em đã trả lời
 
 - Em trả lời khách ngay trên Facebook thì lần xem bài kế tiếp app tự chuyển sang **Đã trả lời** và hủy lịch tự trả lời câu đó. Phản hồi đang thu gọn thì app bấm mở, tối đa 3 câu mỗi lần xem bài.

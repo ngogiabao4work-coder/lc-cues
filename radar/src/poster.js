@@ -43,6 +43,7 @@ const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const listText = require('./list-text');
 const commentReplies = require('./comment-replies');
+const { findWarning } = require('./fb-warning');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, reviewDelay } = require('./publication-review');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
@@ -159,8 +160,6 @@ function firstDelay(value, fallback = [15, 60]) {
 /* ---------- Bộ chọn phần tử Facebook (VN + EN) ---------- */
 const RE_COMPOSER = /^(Bạn viết gì đi|Viết gì đó|Bạn đang nghĩ gì|Viết bài|Bắt đầu thảo luận|Tạo bài viết công khai|Write something|What's on your mind|Start discussion|Create a public post)/i;
 const RE_POST_BTN = /^(Đăng|Post)$/i;
-const WARN_TEXT = ['tạm thời bị chặn', 'bạn tạm thời', 'chúng tôi giới hạn tần suất', 'giới hạn số lần', 'xác nhận danh tính', 'xác minh danh tính', 'tài khoản của bạn đã bị hạn chế', 'đi ngược lại tiêu chuẩn cộng đồng', 'có vẻ như bạn đã lạm dụng',
-  "you're temporarily blocked", 'you’re temporarily blocked', 'we limit how often', 'your account has been restricted', 'account restricted', 'confirm your identity', 'goes against our community standards', 'misusing this feature', '1390008'];
 const PENDING_TEXT = /(gửi để phê duyệt|chờ phê duyệt|chờ duyệt|quản trị viên sẽ xem xét|gửi (đến|cho) quản trị viên|chờ quản trị viên|submitted for approval|sent for approval|pending approval|is pending)/i;
 const PENDING_LIMIT = /(đạt giới hạn nội dung đang chờ|giới hạn bài viết đang chờ|limit for pending content|reached the pending content limit)/i;
 const UNAVAILABLE = /(nội dung này hiện không hiển thị|bạn hiện không xem được nội dung này|this content isn't available|this content isn.t available right now)/i;
@@ -1982,7 +1981,7 @@ class AccountRunner {
     this.busy = true;
     this.work = it;
     try { if (it.kind === 'run') await this.execRun(it.id, it.resume); else if (it.kind === 'plan') await this.execPlan(it.id, it.resume); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
-    catch (e) { if (e.blocked) this.onBlocked(e.message); else this.log('warn', 'Lỗi: ' + e.message); }
+    catch (e) { if (e.blocked) this.onBlocked(e.message, e); else this.log('warn', 'Lỗi: ' + e.message); }
     finally {
       if (!this.suspended) this.eng.recovery?.forget(this.acc.id,it);
       this.busy = false; this.work = null; this.stopFlag = false; this.cur = null;
@@ -1991,10 +1990,10 @@ class AccountRunner {
       this.lastUse = Date.now(); setTimeout(() => this.pump(), 1000);
     }
   }
-  onBlocked(msg) {
+  onBlocked(msg, { around = '', shot = '' } = {}) {
     const h = this.st.onWarn(this.acc.id);
     this.eng.markReplan();   // xếp lại để các ngày sau khi hết nghỉ và acc khác không bị trống lịch
-    this.log('alert', `Facebook cảnh báo "${msg}" → acc nghỉ ${Math.round(h)} giờ, quay lại ~40% số nhóm; bài tự xếp giờ chuyển sang acc khác`);
+    this.log('alert', `Facebook cảnh báo "${msg}" → acc nghỉ ${Math.round(h)} giờ, quay lại ~40% số nhóm; bài tự xếp giờ chuyển sang acc khác${around ? `. Câu trên trang: "${around}"` : ''}${shot ? `. Ảnh chụp: ${shot}` : ''}`);
     toast('LC Radar – acc bị Facebook cảnh báo', `${this.acc.name}: "${msg}". Acc nghỉ ${Math.round(h)} giờ.`);
   }
 
@@ -2735,9 +2734,15 @@ async function pendingEvidence(page) {
   }).catch(() => ({ count: 0, messages: [] }));
 }
 async function checkWarn(page) {
-  const t = (await bodyText(page)).toLowerCase();
-  const w = WARN_TEXT.find(x => t.includes(x)); if (w) throw new Blocked(w);
-  if (/facebook\.com\/(login|checkpoint|two_step_verification)/.test(page.url())) throw new Blocked('Facebook yêu cầu đăng nhập / xác minh');
+  const found = await findWarning(page), locked = /facebook\.com\/(login|checkpoint|two_step_verification)/.test(page.url());
+  if (!found && !locked) return;
+  const e = new Blocked(found ? found.word : 'Facebook yêu cầu đăng nhập / xác minh');
+  e.around = found?.around || '';
+  // Chụp lại để em tự xem app báo đúng hay nhầm.
+  const shot = path.join(SHOT_DIR, `canh-bao-${Date.now()}.png`);
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+  if (await page.screenshot({ path: shot, timeout: 5000 }).then(() => true, () => false)) e.shot = shot;
+  throw e;
 }
 async function closeComposer(page) {
   try { await page.keyboard.press('Escape'); await page.waitForTimeout(1200);
@@ -2889,7 +2894,7 @@ async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(u
     for (let k = 0; k < 75; k++) {
       await page.waitForTimeout(1000);
       const body = await bodyText(page);
-      const low = body.toLowerCase(); const w = WARN_TEXT.find(x => low.includes(x)); if (w) throw new Blocked(w);
+      await checkWarn(page);
       if (PENDING_LIMIT.test(body) && !PENDING_LIMIT.test(body0)) return { status: 'bo', msg: 'Nhóm đầy bài chờ duyệt của acc', group: { state: 'pending_limit', hours: 24 } };
       const pending = await pendingReason();
       if (pending) return { status: 'cho_duyet', msg: pending, facebookId: submitResult(net, gid).id || '', diag: { net: netSummary(net, gid) } };
