@@ -315,7 +315,8 @@ window.pricePanel = (() => {
     s.message='';
     saving.add(id); update(id);
     try {
-      const result = conflict?.local && choice==='notion' ? {...s.expected,at:conflict.at,message:'Đã giữ giá Radar'} :
+      const keep = conflict?.local && choice==='notion' && await api('/api/prices/item?id='+encodeURIComponent(id),'GET',null,true);
+      const result = keep ? {dang:keep.dang,up:keep.up,web:keep.web,at:keep.history[0]?.at || 0,message:'Đã giữ giá Radar'} :
         await api('/api/prices','POST',{id,prices,expected:s.expected,resolve},true);
       ++loading; // Không cho lần tải cũ ghi đè giá vừa lưu.
       if (status.textContent==='Đang cập nhật…') status.textContent='';

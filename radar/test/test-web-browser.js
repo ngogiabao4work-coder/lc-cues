@@ -453,6 +453,19 @@ async function checkPrices(page,url,snap){
   await kgUp.fill('999');
   await kgDang.fill('900500');
   assert.equal(await kgUp.getAttribute('aria-invalid'),'false');
+  // Giá trong Radar vừa đổi ở nơi khác: giữ giá Radar cũng báo đủ giá và mốc đổi cho Kho.
+  await kg.evaluate(async row=>{
+    const id=row.dataset.prRow, now=await api('/api/prices/item?id='+encodeURIComponent(id));
+    await api('/api/prices','POST',{id,prices:{dang:1100000,up:null},expected:{dang:now.dang,up:now.up,web:null}});
+  });
+  await kgDang.fill('1m2');
+  await kg.locator('[data-pr-save]').click();
+  await kg.getByRole('button',{name:'Giữ giá Radar'}).click();
+  await kg.getByText('Đã giữ giá Radar').waitFor();
+  assert.equal(await kgDang.inputValue(),'1m1');
+  const radar=await page.evaluate(()=>window.savedPrices.at(-1));
+  assert.deepEqual([radar.dang,radar.up,radar.web],[1100000,null,null]);
+  assert.ok(radar.at>0);
   await page.goto(url+'/#post/wait');
   await page.locator('#pw_list [data-price-id]').first().click();
   await dialog.locator('[data-pr-key=dang]').waitFor();

@@ -47,9 +47,9 @@ function parse(input,kg) {
   }
   return out;
 }
-function conflict(snapshot,edited,local=false,at=0) {
+function conflict(snapshot,edited,local=false) {
   return Object.assign(error(local ? 'Giá trong Radar vừa thay đổi' : 'Giá trên Notion vừa thay đổi',409),
-    { conflict:{snapshot,edited,local,at} });
+    { conflict:{snapshot,edited,local} });
 }
 
 function createPrices({db,inventory,settings,request}) {
@@ -125,7 +125,7 @@ function createPrices({db,inventory,settings,request}) {
     if (migrate && legacy(id) !== input.web) return; // Một lượt lưu trước đã xử lý giá này.
     const values = parse(input,kg);
     if (expected && !same(expected,known)) {
-      throw conflict(known,0,true,history(id)[0]?.at || 0);
+      throw conflict(known,0,true);
     }
     if (kg || id.startsWith('trade:')) return commit(id,before,values,'app');
     let result = values, by = 'app';
