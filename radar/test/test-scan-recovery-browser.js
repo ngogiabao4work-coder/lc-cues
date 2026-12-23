@@ -14,7 +14,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const until = async (ok, ms, what) => { const t0 = Date.now(); while (!ok()) { if (Date.now() - t0 > ms) assert.fail('Quá giờ chờ: ' + what); await wait(50); } return Date.now() - t0; };
 
 /* bad(n, sc) chạy ngay sau khi trang của lượt mở thứ n (từ 1) đã hiện bài */
-function setup(t, { groups = 4, bad = () => { }, fast = true, settings = {} } = {}) {
+function setup(t, { groups = 4, bad = () => { }, fast = true, realLoop = false, settings = {} } = {}) {
   VISIT.clear();
   const db = new DB(':memory:');
   db.importGroups(Array.from({ length: groups }, (_, i) => ({ id: 'g' + (i + 1), name: 'Nhóm ' + (i + 1) })));
@@ -28,6 +28,7 @@ function setup(t, { groups = 4, bad = () => { }, fast = true, settings = {} } = 
   sc.launch = async () => {
     const before = sc.ctx; await launch(); if (sc.ctx === before) return;
     launches++;
+    if (!realLoop) sc.loop.busy = () => false;   // máy chạy test nặng không làm đổi kết quả
     await sc.ctx.route('**/*', async r => {
       const q = r.request();
       if (/\/api\/graphql\//.test(q.url())) return r.fulfill({ body: q.postData() || '', contentType: 'text/html' });
@@ -79,6 +80,27 @@ test('Long tự đóng cửa sổ Chrome: dừng, báo, không mở lại; Bắt
   assert.match(h.pool.status.alert, /Cửa sổ Chrome đã bị đóng/);
   VISIT.clear(); h.pool.start(); await wait(300);
   await until(h.idle, 60000, 'hết vòng'); assert.equal(h.pool.status.alert, ''); assert.equal(h.seen.length, 6);
+});
+
+test('Long đóng cửa sổ đúng lúc app đang bận: vẫn không mở lại', { skip }, async t => {
+  for (const ms of [30, 60, 200]) {
+    const h = setup(t, { realLoop: true, bad: async (n, sc) => {
+      if (n !== 2) return;
+      const c = await sc.ctx.newCDPSession(sc.page); c.send('Browser.close').catch(() => { });
+      await new Promise(r => setImmediate(r)); const t0 = performance.now(); while (performance.now() - t0 < ms);
+    } });
+    h.pool.start(); await until(h.idle, 30000, 'dừng');
+    assert.equal(h.launches, 1, 'bận ' + ms + ' ms\n' + h.logs()); assert.match(h.pool.status.alert, /Chrome đã bị đóng/);
+  }
+});
+
+test('Chrome chết lúc app rảnh: đo thật vẫn nhận ra là sập', { skip }, async t => {
+  const h = setup(t, { realLoop: true }), got = [];
+  for (let i = 0; i < 5 && !got.includes('sap'); i++) {   // máy test nghẽn thì được ra 'ngo', thử lại
+    await h.sc.launch(); await wait(500); await kill(h.sc); await until(() => h.sc.lost, 5000, 'nhận ra Chrome chết'); await wait(50);
+    got.push(h.sc.lost);
+  }
+  assert.ok(got.includes('sap'), got.join()); assert.ok(!got.includes('dong'), got.join());
 });
 
 test('trang xác minh của Facebook rồi treo: vẫn dừng hẳn, không mở lại', { skip }, async t => {
