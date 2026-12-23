@@ -147,7 +147,7 @@ class ScannerPool {
       phase: run.length > 1 ? `${run.length} tài khoản đang quét` : first.status.phase,
       source: first.status.source, sourceIdx: first.status.sourceIdx, sourcesTotal: run.length > 1 ? 0 : first.status.sourcesTotal,
       session, startedAt: (() => { const t = scs.map(s => s.status.startedAt).filter(Boolean); return t.length ? Math.min(...t) : null; })(),
-      alert: alerts.join(' | '), nextRoundAt: next.length ? Math.min(...next) : null, multi: run.length > 1,
+      alert: alerts.join(' | '), alertChrome: scs.every(s => !s.status.alert || s.status.alertChrome), nextRoundAt: next.length ? Math.min(...next) : null, multi: run.length > 1,
       accounts: scs.map(s => ({ id: s.acc.id, name: s.acc.name, enabled: s.acc.enabled, mode: s.cfg().mode, speed: s.cfg().speed,
         running: s.status.running, waiting: !!s.startTimer, browserOpen: s.status.browserOpen, phase: s.status.phase, source: s.status.source, nextRoundAt: s.status.nextRoundAt,
         sourceIdx: s.status.sourceIdx, sourcesTotal: s.status.sourcesTotal, alert: s.status.alert, session: s.status.session }))
