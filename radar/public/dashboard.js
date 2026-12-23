@@ -211,7 +211,7 @@ window.homePanel = (() => {
   }
   /* Một nút kỳ ở thẻ Đăng bài dùng cho cả hai thẻ. Đăng bài đang ẩn thì thẻ này có nút riêng. */
   const upKinds = [['done','Đã up'],['unsure','Chưa xác nhận'],['skipped','Bỏ lượt']];
-  const upReasons = [['full','Hết lượt trong ngày'],['hot','Bài đang tự nổi'],['busy','Acc bận']];
+  const upReasons = [['full','Hết lượt trong ngày'],['hot','Bài đang tự nổi'],['busy','Acc bận'],['noBox','Nhóm không có ô bình luận']];
   function up({up:u}) {
     const all = r => r.done+r.unsure+r.skipped, max = Math.max(1,...u.accounts.map(all)), t = u.total;
     const rate = r => count(r.done,all(r),'lượt') + count(all(r) ? Math.round(100*r.done/all(r))+'%' : '–',undefined,'đã up');

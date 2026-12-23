@@ -1,6 +1,7 @@
 'use strict';
 
 const { publicationLink } = require('./publication-review');
+const { NOTE: NO_BOX } = require('./up-block');
 
 const DAY = 86400000;
 const VN_OFFSET = 7 * 60 * 60 * 1000;
@@ -128,10 +129,10 @@ function accountSummary(store, value, now = Date.now()) {
   return { period, ...byAccount(s, rows.keys(), line, { sent: 0, live: 0, waiting: 0, failed: 0, buyers: 0 }) };
 }
 /* Trang chủ: lượt up đã xong trong kỳ. Lượt chưa tới giờ và lượt gỡ vì món đã bán thì không tính. */
-const UP_SKIPS = { 'hết lượt hôm nay': 'full', 'bài đang tự nổi': 'hot', 'lỡ giờ (acc bận, không kịp mở bài)': 'busy' };
+const UP_SKIPS = { 'hết lượt hôm nay': 'full', 'bài đang tự nổi': 'hot', 'lỡ giờ (acc bận, không kịp mở bài)': 'busy', [NO_BOX]: 'noBox' };
 function upRates(store, value, now = Date.now()) {
   const { period, since, until } = reportPeriod(value, now), rows = new Map();
-  const empty = () => ({ done: 0, unsure: 0, skipped: 0, full: 0, hot: 0, busy: 0 });
+  const empty = () => ({ done: 0, unsure: 0, skipped: 0, full: 0, hot: 0, busy: 0, noBox: 0 });
   const at = acc => { if (!rows.has(acc)) rows.set(acc, empty()); return rows.get(acc); };
   for (const r of store.x.prepare(`SELECT acc, SUM(facebookCommentId != '') done, SUM(facebookCommentId = '') unsure
     FROM pact WHERE kind = 'up' AND t >= ? AND t < ? GROUP BY acc`).all(since, until)) Object.assign(at(r.acc), { done: r.done, unsure: r.unsure });

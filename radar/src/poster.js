@@ -47,6 +47,7 @@ const buyerReply = require('./buyer-reply');
 const { findWarning, pageText } = require('./fb-warning');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, REVIEW_WAIT, reviewDelay } = require('./publication-review');
 const autoReview = require('./auto-review');
+const upBlock = require('./up-block');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const MAX_IMAGES = 30, TONG_IMAGES = 12;   // mức ảnh một bài: tối đa cho mọi bài, mặc định của bài tổng
@@ -219,6 +220,7 @@ function readXlsx(buf) {
 class PostStore {
   constructor(db) {
     this.db = db; this._stmt = Object.create(null); const x = db.db;
+    upBlock.table(x);
     x.exec(`CREATE TABLE IF NOT EXISTS pupdate_work (acc TEXT, pos INTEGER, kind TEXT, ref TEXT, runId INTEGER, planId INTEGER, payload TEXT NOT NULL, PRIMARY KEY(acc,pos));
       CREATE TABLE IF NOT EXISTS plist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, note TEXT DEFAULT '', createdAt INTEGER);
       CREATE TABLE IF NOT EXISTS plist_groups (listId INTEGER, gid TEXT, url TEXT, name TEXT DEFAULT '', pos INTEGER DEFAULT 0, PRIMARY KEY (listId, gid));
@@ -794,7 +796,8 @@ class PostStore {
       WHERE p.acc = ? AND p.firstAt > 0 AND p.firstAt <= ? AND p.postedAt >= ? AND p.firstDone = 0
         AND p.link != '' AND p.status = 'ok' AND j.active = 1 AND j.status != 'daban'
         AND p.itemId != '' AND p.itemId = j.itemId
-      ORDER BY p.firstAt LIMIT ?`).all(acc, now, now - 3 * H, limit);
+        AND NOT EXISTS (SELECT 1 FROM up_block b WHERE b.acc = p.acc AND b.gid = p.gid AND b.until > ?)
+      ORDER BY p.firstAt LIMIT ?`).all(acc, now, now - 3 * H, now, limit);
   }
   commentText(p, action, s, price, override = null, random = Math.random, draft = null) {
     const history = this.x.prepare(`SELECT text, t FROM (
@@ -1494,6 +1497,7 @@ class PostStore {
       WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ?`).all(now, acc, UP.endOf(now, 1) - s.upDays * DAY);
     const due = [];
     for (const p of rows) {
+      if (upBlock.skipDue(this, p, now)) continue;
       if (p.slotAt < now - 4 * H) { this.skipUp(p.id, 'lỡ giờ (acc bận, không kịp mở bài)', now); continue; }
       if (x.prepare('SELECT 1 FROM pcmt WHERE postId = ? AND seenAt >= ? LIMIT 1').get(p.id, now - 2 * H)) { this.skipUp(p.id, 'bài đang tự nổi', now); continue; }
       const j = this.job(p.jobId);
@@ -2506,13 +2510,19 @@ class AccountRunner {
       this.commentAllowed(p, action, target?.rowId) &&
       (action === 'up' ? st.canSendUp(st.job(p.jobId),snapshot) : st.priceOf(st.job(p.jobId)) === price);
     let eventId = 0;
+    const note = {};   // lý do của riêng lượt này, nhiều acc chạy song song không lẫn nhau
     await commentOnPost(this.page, text, reply, allowed, () => {
       if (st[action === 'reply' ? 'commentBudget' : 'openBudget'](p.acc, st.settings()) <= 0) return false;
       if(action==='first'||action==='up')st.priceWarning(st.job(p.jobId),text,action==='first'?'Bình luận đầu':'Câu up');
       eventId = st.reserveComment(p, action, text, target?.rowId);
       return !!eventId;
-    }, p.link).catch(e => { if (e.blocked) throw e; commentOnPost.why = e.message; return false; });
-    if (!eventId) return target ? skip(commentOnPost.why || (!this.commentAllowed(p, action, target.rowId) ? 'ngoài giờ / hết lượt / bài hoặc món đã đổi' : 'chưa gửi')) : { attempted: false, confirmed: false };
+    }, p.link, note).catch(e => { if (e.blocked) throw e; note.why = e.message; return false; });
+    if (note.code === upBlock.NO_BOX) {
+      const until = upBlock.miss(st.x, p), end = new Date(until);
+      if (until) this.log('info', `⏸ ${p.groupName || p.gid}: không có ô bình luận → ngưng up ở nhóm này đến ${end.getDate()}/${end.getMonth() + 1}, vẫn trả lời khách`);
+    }
+    if (!eventId) return target ? skip(note.why || (!this.commentAllowed(p, action, target.rowId) ? 'ngoài giờ / hết lượt / bài hoặc món đã đổi' : 'chưa gửi')) : { attempted: false, confirmed: false, why: note.why || '', code: note.code || '' };
+    if (!target) upBlock.clear(st.x, p.acc, p.gid);   // đã gõ được vào ô bình luận của bài
     // v4.3.9: bình luận vừa gửi chưa có link giờ (Facebook chỉ gắn href khi rê chuột) → chờ, rê chuột lên mốc giờ rồi đọc lại, tối đa 4 lần
     const existing = new Set([...before.ownComments, ...before.comments].map(c => c.id).filter(Boolean));
     let matches = [], after = null;
@@ -2532,6 +2542,7 @@ class AccountRunner {
         (target ? c.parentId === target.id : !c.reply));
     }
     const confirmed = matches.length === 1 && st.confirmPublicationComment(p.id, eventId, matches[0].id, target?.rowId);
+    if (confirmed && target) upBlock.clear(st.x, p.acc, p.gid);
     if (!confirmed) {   // ghi chẩn đoán để sửa tiếp: bài, số bình luận của mình đọc được, có bình luận chưa đọc được không
       try { const f = path.join(SHOT_DIR, `${p.acc}-${p.gid}-${Date.now()}-readback`); fs.mkdirSync(SHOT_DIR, { recursive: true });
         await this.page.screenshot({ path: f + '.png' }).catch(() => { });
@@ -2615,15 +2626,16 @@ class AccountRunner {
           AND p.cmts = 0 AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ?
           AND NOT EXISTS (SELECT 1 FROM pup WHERE postId = p.id)
         ORDER BY p.nextUpAt LIMIT 2`).all(acc, now, now - 3 * DAY);
-      ups.push(...legacy);
+      ups.push(...legacy.filter(p => !upBlock.skipDue(st, p, now)));
     }
     if (!check.length && !replies.length && !ups.length && !firsts.length) return;
     await this.launch(); const page = this.page;
     // Giữ lượt cuối trong hạn mức hiện có cho khách đang đợi.
     for (const p of firsts.slice(0, Math.max(0, Math.min(open, budget - replies.length)))) {
       if (this.eng.updating || this.stopFlag || st.openBudget(acc, st.settings()) <= 0) break;
+      if (upBlock.until(x, acc, p.gid)) continue;
       const j = st.job(p.jobId);
-      const defer = () => x.prepare('UPDATE ppost SET firstAt = ? WHERE id = ? AND firstDone = 0').run(Date.now() + 5 * 60e3, p.id);
+      const defer = (ms = 5 * 60e3) => x.prepare('UPDATE ppost SET firstAt = ? WHERE id = ? AND firstDone = 0').run(Date.now() + ms, p.id);
       if (st.stockIssue(j)) { defer(); continue; }
       const price = st.priceOf(j);
       const txt = st.commentText(p, 'first', s, price);
@@ -2632,14 +2644,15 @@ class AccountRunner {
       if (!await this.openPublication(p)) { defer(); continue; }
       const { confirmed, diagnostics } = await readComments(page, { expand: 0, wait: 5000, publication: p.link });
       if (!confirmed) { await this.saveRootDiagnostics(p, diagnostics); defer(); continue; }
-      await this.sendPublicationComment(p, 'first', txt, price,null,{extra:j.extraPrices});
-      defer();
+      const { code } = await this.sendPublicationComment(p, 'first', txt, price,null,{extra:j.extraPrices});
+      defer(code === upBlock.NO_BOX ? upBlock.GAP : undefined);
       await sleep(rnd(5, 12) * 1000);
     }
-    const posts = new Map();
+    const posts = new Map(), forBuyers = new Set([...replies, ...check].map(p => p.id));
     for (const p of [...replies, ...check, ...ups]) posts.set(p.id, p);
     for (const p of posts.values()) {
       if (this.eng.updating || this.stopFlag) break;
+      if (!forBuyers.has(p.id) && upBlock.skipDue(st, p)) continue;   // nhóm vừa bị ngưng trong vòng này: không mở bài chỉ để up
       this.phase = 'Xem bài: ' + (p.groupName || p.gid);
       if (!await this.openPublication(p)) {
         x.prepare("UPDATE ppost SET nextCheckAt = ? WHERE id = ? AND status = 'ok'").run(now + 30 * 60e3, p.id);
@@ -2690,7 +2703,7 @@ class AccountRunner {
       // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
       if (this.eng.updating) break;
       if (st.stockIssue(j)) continue;
-      if (allowUp && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now()) {
+      if (allowUp && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now() && !upBlock.skipDue(st, pp)) {
         const slot = st.dueSlot(pp.id), planned = !!x.prepare('SELECT 1 FROM pup WHERE postId = ? LIMIT 1').get(pp.id);
         const left = Math.min(planned ? st.upBudget(acc, st.settings()) : 1, st.openBudget(acc, st.settings()));
         const why = !planned && (otherCount || pp.cmts) ? 'Đã có người khác bình luận → không cần up' : unread ? 'Chưa đọc chắc được bình luận dưới bài – thử lại sau'
@@ -2716,12 +2729,12 @@ class AccountRunner {
             }
             const note = !sent.attempted && !st.canSendUp(st.job(pp.jobId),snapshot)
               ? 'Giá vừa đổi hoặc không hợp lệ, kiểm tra lại ở lượt sau'
-              : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
+              : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : sent.code === upBlock.NO_BOX ? 'Nhóm không có ô bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
             // v5.38.0: chỉ tính lần đã bấm gửi mà không xác nhận được; chưa mở được ô bình luận không phải bị Facebook chặn
             if (sent.confirmed) this.upFails = 0; else if (sent.attempted) this.upFails = (this.upFails || 0) + 1;
             if (this.upFails >= 3) { this.upFails = 0; st.setUpPause(acc, 6 * H); this.log('alert', '⏸ Up thất bại 3 lần liên tiếp → acc nghỉ up 6 giờ'); }
             x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(note, pp.id);
-            if (!sent.attempted) st.deferUp(pp.id, rnd(40, 90) * 60e3);
+            if (!sent.attempted && !upBlock.skipDue(st, pp)) st.deferUp(pp.id, rnd(40, 90) * 60e3);
           }
           else x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run('Không có câu up dùng được (kiểm tra câu up / chữ cấm)', pp.id);
         }
@@ -3064,9 +3077,8 @@ async function findPostLink(page, gid, text, { reload = true, exclude = [] } = {
   return f.ids.length === 1 ? postLink(gid, f.ids[0]) : '';
 }
 /* bình luận vào bài đang mở; có `author` thì bấm "Phản hồi" dưới bình luận của người đó */
-async function commentOnPost(page, text, target = null, beforeSend = () => true, reserve = () => true, publication = '') {
-  commentOnPost.why = '';
-  const no = why => { commentOnPost.why = why; return false; };
+async function commentOnPost(page, text, target = null, beforeSend = () => true, reserve = () => true, publication = '', note = {}) {   // note: nhận lý do chưa gửi { why, code }
+  const no = (why, code = '') => { note.why = why; note.code = code; return false; };
   await checkWarn(page);
   if (!beforeSend()) return null;
   let box = null, sameComment;
@@ -3106,14 +3118,19 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
       }, selector)) return no('ô trả lời mở ra không thuộc bình luận của khách');
     }
   } else if (publication) {
-    if (!(await page.evaluate(inPageComments, publication)).confirmed) return false;
+    if (!(await page.evaluate(inPageComments, publication)).confirmed) return no('chưa nhận ra đúng khung bài trên trang');
     box = page.locator(`${EDIT}[data-lcr-comment-box]`).filter({ visible: true });
     if (!(await box.count())) {
       const open = page.locator('[data-lcr-open-comment]');
-      if (await open.count() !== 1) return false;
+      if (await open.count() !== 1) {
+        const missing = await upBlock.surelyNoBox(page, publication);
+        await checkWarn(page);
+        if (!beforeSend()) return null;
+        return missing ? no('nhóm không có ô bình luận', upBlock.NO_BOX) : no('chưa thấy ô bình luận dưới bài');
+      }
       await open.click();
       await page.waitForTimeout(1200);
-      if (!(await page.evaluate(inPageComments, publication)).confirmed) return false;
+      if (!(await page.evaluate(inPageComments, publication)).confirmed) return no('bấm bình luận xong thì khung bài đổi');
     }
   } else {
     box = page.locator(`${EDIT}[aria-label^="Viết bình luận"], ${EDIT}[aria-label^="Bình luận"], ${EDIT}[aria-label^="Write a comment"], ${EDIT}[aria-label^="Comment"]`).filter({ visible: true });
