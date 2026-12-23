@@ -52,6 +52,13 @@ test('lý do khác: acc bận và chưa xác nhận thì nói đúng lý do, t�
   assert.equal(say({ done: 40, full: 25, noBox: 35 }), null, 'hết lượt không phải phần lớn');
   assert.equal(say({ done: 40, constructor: 60 }), null);
 });
+test('một acc hết lượt không làm acc còn dư bị bớt quá tay', () => {
+  const free = row({ done: 300 }), tight = row({ done: 60, full: 180 });
+  const a = upAdvice({ rows: [free, tight], days: 7, perDay: 5 });
+  const kept = n => Math.min(300, 300 * n / 5) + Math.min(60, 240 * n / 5);
+  assert.ok(!a?.perDay || kept(a.perDay) >= 0.85 * 360, JSON.stringify(a));
+  assert.equal(upAdvice({ rows: [free, row({ done: 10, full: 180 })], days: 7, perDay: 3 }), null);
+});
 test('acc đã gỡ không kéo gợi ý', () => {
   assert.equal(upAdvice({ rows: [row({ done: 90, full: 5 }), row({ full: 300, removed: true })], days: 7, perDay: 5 }), null);
 });

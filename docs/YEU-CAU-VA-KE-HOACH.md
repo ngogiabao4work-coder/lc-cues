@@ -1,69 +1,33 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 23/12/2026, bản 5.54.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 23/12/2026, bản 5.55.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
-## 1. Làm theo thứ tự này
+## 1. Việc còn lại
 
 | # | Việc | Ai làm | Trạng thái | Cần gì để bắt đầu |
 |---|---|---|---|---|
-| 1 | Bảng Nhóm duyệt lâu, chia theo tài khoản | Claude | Chờ Long xem demo | Không |
-| 2 | Ngưng up ở nhóm không có ô bình luận | Claude | Chờ Long đồng ý | Không, làm chung bản với việc 1 được |
-| 3 | Chỉnh số lần up mỗi bài | Long xem số, Claude sửa | Chờ số liệu | Bảng Tỷ lệ up chạy thật 3–4 ngày |
-| 4 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
-| 5 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
-| 6 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
+| 1 | Dùng thử bản 5.55.0 trên Facebook thật | Long | Chờ Long | Xem mục 2 |
+| 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
+| 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
+| 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
-Vì sao xếp vậy: bài chờ duyệt 2–3 ngày làm mất khách nhiều nhất nên đi đầu. Việc 2 nhỏ, đỡ mở bài vô ích. Việc 3 và 4 cần số thật, làm sớm là đoán.
+## 2. Cần Long xem sau khi cập nhật 5.55.0
 
-## 2. Mô tả từng việc
+Các phần này đã qua test bằng trang giả, chưa chạy trên Facebook thật.
 
-### Việc 1 · Bảng Nhóm duyệt lâu
-
-**Vấn đề:** trước đây bài đăng lên ngay, nay nhiều nhóm bắt chờ 2–3 ngày. Long chưa biết do nhóm duyệt mọi người hay chỉ duyệt một tài khoản, nên khó quyết định chuyển bài.
-
-**Cần có:**
-- Mỗi nhóm: từng tài khoản đã gửi, đã lên, còn chờ bao nhiêu bài, thường chờ bao lâu.
-- Một câu gợi ý cho mỗi nhóm:
-  - Tài khoản nào cũng chờ: nhóm duyệt mọi người, chuyển tài khoản không giúp được.
-  - Chỉ một tài khoản chờ: thử chuyển bài sang tài khoản khác.
-  - Gửi nhiều mà không lên bài nào: nên bỏ nhóm.
-  - Mới có một tài khoản hoặc quá ít bài: ghi "chưa đủ số để so".
-- Chỉ hiện số tổng, không hiện link từng bài.
-
-**Dữ liệu:** đọc bảng `ppost` (`acc`, `gid`, `status`, `postedAt`, `publishedAt`, `confirmedAt`). Không mở Facebook thêm lần nào.
-
-**Giới hạn:** nếu Facebook không cho giờ lên chính xác thì dùng lúc Radar kiểm tra thấy bài. Phải ghi rõ là gần đúng.
-
-**Xong khi:** test có đủ bốn trường hợp gợi ý, bài chưa đối soát không bị tính là bị từ chối, màn hình điện thoại không tràn ngang.
-
-### Việc 2 · Ngưng up ở nhóm không có ô bình luận
-
-**Vấn đề:** gặp bài không có ô bình luận, Radar hẹn thử lại sau 40–90 phút và cứ mở lại bài đó.
-
-**Cần có:**
-- Hai lần liên tiếp không thấy ô bình luận thì ngưng up ở nhóm đó vài ngày, chỉ với tài khoản đang gặp lỗi.
-- Hiện tên nhóm và lý do cho Long thấy, có nút cho up lại.
-- Vẫn đọc bình luận của khách như cũ.
-
-**Chỗ sửa:** đoạn up bài trong `radar/src/poster.js` (tìm "Chưa mở được ô bình luận đúng bài"). Luật mới đặt ở file riêng.
-
-**Xong khi:** test chứng minh một lần lỗi thì chưa ngưng, hai lần thì ngưng, tài khoản khác không bị ảnh hưởng, mạng chậm không bị tính nhầm.
-
-### Việc 3 · Chỉnh số lần up
-
-Long gửi ảnh thẻ **Tỷ lệ up** ở kỳ 7 ngày. Nếu phần bỏ lượt chủ yếu vì hết lượt trong ngày thì **giảm** số lần up mỗi bài. Không nâng giới hạn an toàn của tài khoản.
-
-### Việc 4 · Kiểm tra trả lời khách bằng câu thật
-
-Dùng câu khách hỏi thật để tìm câu app đọc sót hoặc nhận nhầm. Trong test chỉ viết lại mẫu câu, không chép nguyên văn.
+- **Nhóm duyệt lâu:** xem gợi ý có khớp với những gì Long thấy không. Bài thiếu dấu vết chờ duyệt thì không có giờ chờ, nên số ban đầu có thể ít.
+- **Ngưng up:** xem mục Đang ngưng up có đúng những nhóm không có ô bình luận không. Sai thì bấm Up lại và chụp gửi Claude.
+- **Gợi ý số lần up:** chỉ hiện khi đủ 3 ngày và 30 lượt, và phần bỏ do hết lượt đủ lớn.
+- **Quét tự mở lại:** thử tự đóng cửa sổ Chrome đang quét. Radar phải dừng và báo, không tự mở lại.
 
 ## 3. Ý tưởng chờ Long chọn
 
 Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung một bản để giao diện khỏi đổi nhiều lần.
 
 - [ ] Đăng bài: Long nói còn nhiều chỗ muốn sửa, chưa ghi cụ thể.
-- [ ] Vòng quét có thể dừng lặng lẽ khi Chrome chết giữa chừng. Cần xem lại và báo cho Long.
+- [ ] Khách hỏi giá, địa chỉ, cân nặng: app chỉ đáp "ib em nha". Muốn đáp đúng ý thì Long chốt câu mẫu và cho phép nêu giá.
+- [ ] Khách nói "em ib rồi" mà app vẫn đáp "ib em nha". Có thể đổi thành chỉ hiện cho Long xem.
 - [ ] Menu Radar: xem mục nào ít dùng thì gom lại.
 - [ ] Ảnh trên web: làm cho đồng bộ hơn.
 - [ ] Đồng bộ màu: hiện chỉ áp dụng cho nền tối của khung ghép, ảnh riêng từng món giữ màu gốc. Mở rộng hay không là do Long.
@@ -95,6 +59,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Chuyển bài từ tài khoản này sang tài khoản khác | Chuyển một hoặc nhiều bài, gồm bài tổng và ký gửi | 5.54.0 |
 | Bài đăng phải hiện cả ký gửi | Hiện chung danh sách, có nhãn và ô lọc | 5.54.0 |
 | Đối soát chạy ngầm sau 3 tiếng | Tự kiểm tra khi tài khoản rảnh, tối đa 6 nhóm mỗi giờ | 5.49.0 |
+| Biết nhóm nào duyệt lâu, theo từng tài khoản | Bảng Nhóm duyệt lâu kèm gợi ý, trong Nhóm đăng bài | 5.55.0 |
+| Vài nhóm không có ô bình luận | Hai lần liền không có ô thì ngưng up 5 ngày, chỉ với tài khoản đó | 5.55.0 |
 | Test giao diện lịch bị đỏ | Sửa để không phụ thuộc giờ chạy | 5.47.1 |
 
 ### Bài tổng
@@ -118,12 +84,15 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Báo cáo gọn, chỉ xem tổng quát, không trùng | Gom về Trang chủ | 5.49.0 |
 | Đưa Khách hỏi lên Trang chủ | Nằm trên cùng Trang chủ | 5.51.0 |
 | Bảng tỷ lệ up chỉ có số tổng | Mỗi tài khoản một dòng, kèm lý do bỏ lượt | 5.51.0 |
+| Chỉnh số lần up theo số liệu | Radar tự gợi ý giảm, có nút đổi ngay | 5.55.0 |
+| Nhận khách hỏi kỹ hơn | Thêm nhiều kiểu hỏi, bớt đáp nhầm người bán và tin rác | 5.55.0 |
 
 ### Cảnh báo và cài đặt
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
 | Hay báo tài khoản bị Facebook cảnh báo | Không còn đọc nhầm bài viết, nội quy và khung chat | 5.45.3–5.48.1 |
 | Tìm nguyên nhân thật của thông báo "thử" | Do test chạy trên máy Long. Test không còn hiện thông báo | 5.54.0 |
+| Vòng quét dừng mà không báo | Tự mở lại có giới hạn, quá thì dừng và báo rõ | 5.55.0 |
 | Tab trình duyệt không có logo | Đã thêm | 5.40.0 |
 | Cài FFmpeg báo lỗi winget | Tải thẳng, không cần winget | 5.48.1 |
 

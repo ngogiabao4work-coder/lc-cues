@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.54.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.55.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -52,7 +52,7 @@ Kho Notion (tên, giá, trạng thái) ─┐
 
 **Mỗi tuần một lần**
 - Xem Tỷ lệ up và kết quả đăng ở kỳ 7 ngày.
-- Bỏ nhóm gửi hoài không lên bài.
+- Mở **Đăng bài → Nâng cao → Nhóm đăng bài**, xem thẻ Nhóm duyệt lâu. Nhóm nào gợi ý bỏ thì bỏ, nhóm nào gợi ý chuyển thì chuyển thử 2–3 bài.
 - Mở Radar rồi chạy lệnh khám tổng quát trong thư mục `radar`:
 
 ```bash
@@ -64,10 +64,12 @@ npm run kham
 | Thấy gì | Nghĩa là gì | Làm gì |
 |---|---|---|
 | Bài **Đang chờ kết quả** | Nhóm chưa duyệt hoặc Radar chưa kiểm tra | Chờ, đừng đăng lại cùng món vào nhóm đó |
-| Bài chờ nhiều ngày ở một nhóm | Nhóm bật duyệt bài | Chuyển thử 2–3 bài sang tài khoản khác. Vẫn chờ thì là do nhóm |
-| Không có ô bình luận ở vài nhóm | Bài chờ duyệt, bài bị tắt bình luận, hoặc nhóm hạn chế mình | Mở nhóm xem lý do, cần thì bỏ nhóm khỏi danh sách |
+| Bài chờ nhiều ngày ở một nhóm | Nhóm bật duyệt bài, hoặc chỉ duyệt một tài khoản | Xem thẻ **Nhóm duyệt lâu** rồi làm theo gợi ý |
+| Không có ô bình luận ở vài nhóm | Bài chờ duyệt, bài bị tắt bình luận, hoặc nhóm hạn chế mình | Radar tự ngưng up ở nhóm đó 5 ngày. Muốn chạy lại sớm thì bấm **Up lại** trong thẻ Nhóm duyệt lâu |
 | Không có ô bình luận ở mọi nơi | Tài khoản có thể bị Facebook hạn chế | Tắt tự chạy, xem Trạng thái tài khoản trên Facebook |
 | Thẻ tài khoản ghi **Nghỉ tới…** | Radar gặp cảnh báo và tự cho nghỉ | Vào Facebook kiểm tra. Chưa chắc thì đừng bấm Bỏ tạm nghỉ |
+| Báo **Chrome bị sập hoặc treo quá 3 lần** | Máy yếu hoặc Chrome lỗi | Đóng bớt chương trình hoặc khởi động lại máy, rồi bấm Quét |
+| Báo **Cửa sổ Chrome đã bị đóng** | Cửa sổ quét bị đóng tay | Bấm Quét khi muốn chạy tiếp |
 | Thông báo có chữ **"thử"** | Test của bản cũ, không phải Facebook | Cập nhật code từ 5.54.0 trở lên |
 | Nút **Cập nhật lỗi · thử lại** | Máy có sửa đổi riêng hoặc mất mạng | Rê chuột vào nút để xem lý do, chụp lại rồi hỏi |
 
