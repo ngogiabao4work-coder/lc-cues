@@ -191,7 +191,7 @@
     $('#terms').hidden = !(site.policy?.show && site.policy.text);
     $('#terms-h').textContent = site.policy?.title || '';
     $('#terms-text').textContent = site.policy?.text || '';
-    $$('#trade, .primary [data-act=trade], .primary [data-act=consign]').forEach(el => { el.hidden = site.layout?.buy === false; });
+    $$('#trade, .primary [data-act=trade], .services [data-act=consign]').forEach(el => { el.hidden = site.layout?.buy === false; });
     const ct = site.contact || {};
     if (/^https:\/\/(m\.me|www\.facebook\.com)\/[\w.-]+\/?$/.test(ct.messenger)) $('.js-mess').href = ct.messenger;
     if (/^\d{9,11}$/.test(ct.zalo)) $('.js-zalo').href = 'https://zalo.me/' + ct.zalo;
@@ -200,35 +200,7 @@
     sold();
   }
 
-  function hero() {
-    // Khách mở link sản phẩm chỉ cần ảnh của cây đang xem.
-    if ($('#home').hidden) return;
-    const focus = featured(state.products,state.site.showcase,state.held);
-    const el = $('#picked');
-    const art = $('#hero-art');
-    art.classList.toggle('fallback',!focus.length);
-    if (!focus.length) {
-      el.replaceChildren();
-      art.replaceChildren();
-      return;
-    }
-    const i = state.slide = (state.slide + focus.length) % focus.length;
-    const p = focus[i];
-    const photo = state.site.showcase?.codes?.includes(p.code) ? p.photos[0] : p.photos[1] || p.photos[0];
-    const src = esc(imageUrl(photo.src || photo.thumb));
-    if (art.querySelector('img')?.getAttribute('src') !== src) {
-      art.innerHTML = `<img fetchpriority="high" src="${src}" alt="" decoding="async">`;
-      art.firstElementChild.onerror = event => {
-        if (event.currentTarget === art.firstElementChild) art.classList.add('fallback');
-      };
-    } else if (!art.firstElementChild.naturalWidth && art.firstElementChild.complete) {
-      art.classList.add('fallback');
-    }
-    const nav = focus.length > 1 ? `<div class="hero-controls">
-      <button class="icon" data-act="prev" aria-label="Cây nổi bật trước">${icon('left')}</button>
-      <button class="icon" data-act="next" aria-label="Cây nổi bật sau">${icon('right')}</button></div>` : '';
-    el.innerHTML = `<a href="${itemLink(p.code)}"><span>${esc(p.name)}</span> ${icon('upRight')}</a>${nav}`;
-  }
+  const hero = window.createHero({$,state,featured,itemLink,icon,esc,imageUrl});
 
   function toggleIcon(code, action) {
     const saved = action === 'favorite';
@@ -791,7 +763,7 @@
     if (location.pathname.startsWith('/web-preview/') && window.parent !== window) {
       addEventListener('message', e => {
         if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'lc-preview') return;
-        state.slide = 0;
+        state.slide = e.data.slide || 0;
         applySite(e.data.site);
       });
       window.parent.postMessage({type:'lc-ready'},location.origin);

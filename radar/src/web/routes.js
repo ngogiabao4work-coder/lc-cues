@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('node:fs/promises'), path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const backgrounds = require('./backgrounds');
 const { Settings, preferences } = require('./settings');
 const { inventoryRows } = require('./drive-scan');
 const { drivePhotoFile, rootKey } = require('../drive');
@@ -141,7 +142,13 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     'POST /api/web/refresh': exclusive(async () => { await refresh(); return {ok:true}; }),
     'POST /api/web/compare': exclusive(async b => links.create(b.ids, (await rows()).rows)),
     'POST /api/web/compare/revoke': exclusive(b => links.revoke(b.token)),
+    'POST /api/web/background': exclusive(b => backgrounds.upload(dataDir,b.data)),
     'POST /api/web/config': exclusive(async b => {
+      if (b.site?.backgrounds) {
+        for (const slide of backgrounds.normalize(b.site.backgrounds).slides) {
+          await fs.access(backgrounds.imagePath(dataDir,slide.id)).catch(() => { throw Error('Thiếu ảnh nền, hãy chọn lại ảnh.'); });
+        }
+      }
       const cropped = b.qr && await invoiceQr(b.qr);
       if (b.qr && !cropped) throw Error('Chưa đọc được mã QR. Chọn ảnh rõ có một mã, đủ bốn góc.');
       const saved = settings.save(cropped ? {...b,qr:cropped} : b);
@@ -245,7 +252,12 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
     const fail = () => send(res,404,'Không có','text/plain');
     if (u.pathname === '/web-preview') return send(res,302,'','text/plain',{Location:'/web-preview/'});
     let file;
-    if (u.pathname === '/api/web/photo') {
+    if (u.pathname === '/api/web/photo' && u.searchParams.has('background')) {
+      try {
+        file = backgrounds.imagePath(dataDir,u.searchParams.get('background'));
+        await fs.access(file);
+      } catch { return fail(); }
+    } else if (u.pathname === '/api/web/photo') {
       const folder = u.searchParams.get('dir') || '';
       if (!/^[^/\\:]+\/[^/\\:]+(?:\/[^/\\:]+)?$/.test(folder) || folder.split('/').some(s => s.startsWith('.'))) return fail();
       file = await drivePhotoFile(settings.config().driveRoot,u.searchParams.get('dir') || '',u.searchParams.get('f') || '');

@@ -37,6 +37,7 @@ function siteConfig(input = {}) {
   site.policy.show = input.policy?.show === true && !!site.policy.text;
   site.seo.title = text(input.seo?.title, 80) || site.seo.title;
   site.seo.description = text(input.seo?.description, 200) || site.seo.description;
+  site.backgrounds = require('./backgrounds').normalize(input.backgrounds);
   return site;
 }
 function preferences(p = {}) {

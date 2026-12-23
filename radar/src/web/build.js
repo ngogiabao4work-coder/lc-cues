@@ -225,6 +225,9 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     await fs.writeFile(dest('sitemap.xml'),sitemap(catalog.products));
     await fs.writeFile(dest('robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+base+'/sitemap.xml\n');
     await fs.mkdir(dest('img'));
+    for (const {id} of site.backgrounds.slides) {
+      await fs.copyFile(require('./backgrounds').imagePath(dataDir,id),dest('img','hero-'+id+'.webp'));
+    }
     await fs.mkdir(dest('assets','og'));
     for (const name of files) await fs.copyFile(path.join(cache,name), dest('img',name));
     if (clipFiles.size) { await fs.mkdir(dest('v')); for (const name of clipFiles) await fs.copyFile(path.join(vcache,name), dest('v',name)); }

@@ -5,7 +5,19 @@ const { promisify } = require('node:util');
 const { hashTree } = require('./build');
 const interval = 10 * 60 * 1000;
 
-async function deploy(result, settings, run = promisify(execFile)) {
+const execute = promisify(execFile);
+async function runHostinger(command, args, options) {
+  try {
+    return await execute(command,args,options);
+  } catch (error) {
+    // Trình chạy Radar có thể đang dùng PATH cũ từ trước lúc cài Hostinger.
+    if (error.code !== 'ENOENT' || process.platform !== 'win32') throw error;
+    const cli = require('node:path').join(require('node:os').homedir(),'.local','bin','hostinger.exe');
+    return execute(cli,args,options);
+  }
+}
+
+async function deploy(result, settings, run = runHostinger) {
   if (!result.count && !result.sold) throw Error('Chặn đăng bản rỗng. Kiểm tra Kho và Drive.');
   if (result.skipped.length) throw Error('Có ảnh không đọc được. Kiểm tra các mã ' + [...new Set(result.skipped)].join(', '));
   if (await hashTree(result.dir) !== result.hash) throw Error('Thư mục web đã thay đổi, hãy tạo lại');

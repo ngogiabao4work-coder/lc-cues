@@ -19,10 +19,12 @@ window.webPanel = (() => {
   const list = () => state.rows.filter(r=>!r.sold);
   const control = name => q('[name="'+name+'"]');
   const selected = new Set();
+  let heroEditor;
   const render = () => {
     root.innerHTML = `<div class="wtabs" role="group" aria-label="Quản lý web">${tabs.map(([i,t])=>btn('tab',t,`data-index="${i}" aria-pressed="${i===page}"`)).join('')}</div>
       ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${btn('drive','Mở Từ Drive')}</div>`:''}
       <div id="wcontent">${[stock,drive,style,bill,publish,overview,home,policy,seo][page]()}</div>`;
+    heroEditor = page===6 ? window.backgroundEditor(q('.bg-panel'),state.config.site.backgrounds,post,safe,previewDraft) : null;
     if (page===0) table();
     if (page===3) updateBill();
   };
@@ -289,7 +291,7 @@ window.webPanel = (() => {
     const s=state.config.site, items=publishedRows(), codes=s.showcase.codes;
     const choices=[['','Chưa chọn'],...items.map(p=>[p.code,'#'+p.code+' · '+p.name])];
     for(const c of codes) if(!items.some(p=>p.code===c)) choices.push([c,'#'+c+' · Chưa có trong bản trên máy']);
-    return siteForm('Nội dung trang chủ',`${area('heroTitle','Tiêu đề chính',s.hero.title)}${area('heroSub','Lời giới thiệu',s.hero.sub)}
+    return siteForm('Nội dung trang chủ',`<div class="bg-panel"></div>${area('heroTitle','Tiêu đề chính',s.hero.title)}${area('heroSub','Lời giới thiệu',s.hero.sub)}
       ${field('buyTitle','Tiêu đề thu gậy',s.buy.title)}${area('buyText','Nội dung thu gậy',s.buy.text)}
       <h3>Cây nổi bật</h3>${check('featured','Hiện trước danh sách sản phẩm',s.showcase.show)}
       <small>Chọn tối đa 3 cây từ bản trên máy. Cây đã bán hoặc bị ẩn sẽ không hiện.</small>
@@ -339,6 +341,7 @@ window.webPanel = (() => {
       s.hero={title:get('heroTitle'),sub:get('heroSub')}; s.buy={title:get('buyTitle'),text:get('buyText')};
       const codes=[0,1,2].map(i=>get('pick'+i)).filter(Boolean);
       if(new Set(codes).size!==codes.length) throw Error('Mỗi vị trí cần một cây khác nhau.');
+      s.backgrounds=heroEditor.read();
       s.showcase={show:f.has('featured'),codes};
     } else if(page===7){
       s.contact={area:get('area'),zalo:get('zalo'),messenger:get('messenger')};
@@ -359,7 +362,7 @@ window.webPanel = (() => {
       if (!form.isConnected || !frame.contentWindow) return;
       let patch;
       try { patch=stylePatch(form); } catch { return; }
-      frame.contentWindow.postMessage({type:'lc-preview',site:patch.site},location.origin);
+      frame.contentWindow.postMessage({type:'lc-preview',site:patch.site,slide:heroEditor?.index()},location.origin);
     },140);
   }
   window.addEventListener('message',e=>{

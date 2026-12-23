@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.46.0 – Ảnh nền trang chủ LC Cues
+
+- Vào **Quản trị web → Trang chủ**, thêm ảnh từ máy hoặc kho trên web. Kéo thả ảnh hoặc dùng mũi tên để xếp thứ tự. Chọn từng ảnh để sửa tên, căn khung, phóng to và chỉnh sáng. Gỡ ảnh chỉ bỏ khỏi trình chiếu.
+- Đặt thời gian từ 3 đến 120 giây rồi bấm **Lưu và xem trước**. Khi bật tự đăng, bản đã lưu sẽ lên web ở lượt kế tiếp. Nếu bỏ hết ảnh nền, trang chủ dùng ảnh cây nổi bật.
+
 ## v5.45.2 – Khách hỏi: tự nhận ra câu em đã trả lời
 
 - Em trả lời khách ngay trên Facebook thì lần xem bài kế tiếp app tự chuyển sang **Đã trả lời** và hủy lịch tự trả lời câu đó. Phản hồi đang thu gọn thì app bấm mở, tối đa 3 câu mỗi lần xem bài.

@@ -662,3 +662,26 @@ test('catalog cho phép trùng số trong ô giá bán, vẫn chặn dữ liệu
   assert.equal(await amount(),webPrice(3400000));
   await check(webPrice(3400000));
 });
+
+test('Ảnh nền chỉ xuất tệp được chọn theo thứ tự, giữ ảnh gốc riêng và kiểm tra thông số', async t => {
+  const {settings,dataDir,generate} = await fixture(t);
+  const {upload,imagePath} = require('../src/web/backgrounds');
+  const photo = await upload(dataDir,'data:image/png;base64,'+(await png()).toString('base64'));
+  const other = await upload(dataDir,'data:image/webp;base64,'+(await sharp(await png()).negate().webp().toBuffer()).toString('base64'));
+  const backgrounds = {seconds:6,slides:[{...other,title:'Ảnh hai',zoom:120,privateDir:'không xuất'},{...photo,y:42,sold:true}]};
+  settings.save({site:{backgrounds}});
+  const {dir} = await generate();
+  const site = JSON.parse(await fs.readFile(path.join(dir,'site.json'),'utf8'));
+  assert.deepEqual(site.backgrounds.slides.map(s=>s.id),[other.id,photo.id]);
+  assert.equal(site.backgrounds.slides[0].privateDir,undefined);
+  assert.equal(site.backgrounds.seconds,6);
+  assert.equal(site.backgrounds.slides[1].y,42);
+  assert.equal((await sharp(await fs.readFile(path.join(dir,'img','hero-'+photo.id+'.webp'))).metadata()).width,60);
+  settings.save({site:{backgrounds:{slides:[photo]}}});
+  await generate();
+  await assert.rejects(fs.access(path.join(dir,'img','hero-'+other.id+'.webp')));
+  await fs.access(imagePath(dataDir,other.id));
+  assert.throws(()=>siteConfig({backgrounds:{slides:[{id:'../x'}]}}));
+  assert.throws(()=>siteConfig({backgrounds:{seconds:2}}));
+  await assert.rejects(upload(dataDir,'data:image/png;base64,AAAA'));
+});
