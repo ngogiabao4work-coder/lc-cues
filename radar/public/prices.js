@@ -12,7 +12,7 @@ window.pricePanel = (() => {
   const time = n => n ? new Date(n).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'2-digit'}) : '';
   const snapshot = r => ({dang:r.dang,up:r.up,web:r.web});
   const normalize = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
-  const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll');
+  const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll'), bar = $('#pr_drafts');
   const rows = new Map(), edits = new Map(), saving = new Set(), panels = new Map();
   const tabs = [$('#pr_active'),$('#pr_idle')];
   const priceFilter = $('#pr_filter');
@@ -120,18 +120,60 @@ window.pricePanel = (() => {
       <div class="pr-actions"><button type="button" class="btn" data-pr-choice="notion">Giữ giá ${place}</button>
       <button type="button" class="btn" data-pr-choice="app">Dùng giá vừa nhập</button></div>`;
   }
-  const draftIds = () => visible.filter(id=>edits.has(id) && dirty(edits.get(id)) && !edits.get(id).conflict);
+  // Thanh dính đáy: mọi giá chưa lưu của cả hai tab, kể cả món đang bị lọc che.
+  const drafts = () => [...edits.values()].filter(s=>rows.has(s.id) && dirty(s));
+  const trouble = s => s.conflict ? 'chờ chọn giá' : s.invalid ? 'sai '+labels[s.invalid].toLowerCase() : s.failure ? 'chưa lưu được' : '';
+  let result = '';
   function count() {
-    const n = draftIds().length;
+    const list = drafts(), stuck = list.filter(trouble);
+    const cells = list.reduce((n,s)=>n+keys(s).filter(k=>typed(s,k)).length,0);
     for (const [i,button] of tabs.entries()) {
-      const unsaved = [...edits.values()].some(s=>rows.get(s.id)?.posting===(i===0) && dirty(s));
+      const unsaved = list.some(s=>rows.get(s.id).posting===(i===0));
       button.classList.toggle('pr-draft',unsaved);
       button.title=unsaved?'Có giá chưa lưu':'';
     }
-    all.title='Lưu các dòng đang hiển thị';
-    all.disabled = bulk || !n || !!saving.size;
-    all.hidden = !bulk && !n;
-    all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả'+(n ? ' ('+n+')' : '');
+    bar.hidden = !bulk && !list.length;
+    all.hidden = !bulk && !list.some(s=>!s.conflict);
+    all.disabled = bulk || !!saving.size || all.hidden;
+    all.textContent = bulk ? 'Đang lưu…' : 'Lưu tất cả';
+    const text = bulk ? result : [result,cells+' giá chưa lưu'].filter(Boolean).join(' ');
+    const label = bar.querySelector('b'), chips = bar.querySelector('div');
+    if (label.textContent!==text) label.textContent = text;
+    const html = bulk ? '' : stuck.map(s=>`<button type="button" data-pr-goto="${esc(s.id)}">${esc(rows.get(s.id).name)}: ${trouble(s)}</button>`).join('');
+    if (chips.markup!==html) chips.innerHTML = chips.markup = html;
+  }
+  function goTo(id) {
+    const r = rows.get(id);
+    if (!r) return;
+    posting = r.posting;
+    draw();
+    if (!visible.includes(id)) {
+      $('#pr_find').value = $('#pr_type').value = priceFilter.value = '';
+      draw();
+    }
+    const node = table.querySelector('[data-pr-row="'+CSS.escape(id)+'"]'), s = edits.get(id);
+    const field = s && keys(s).find(k=>typed(s,k));
+    const target = node.querySelector('[data-pr-choice],[data-pr-key][aria-invalid=true]') || node.querySelector('[data-pr-key='+(field || 'dang')+']');
+    node.scrollIntoView({block:'center',behavior:'instant'});
+    target.focus({preventScroll:true});
+  }
+  bar.onclick = e => {
+    const chip = e.target.closest('[data-pr-goto]');
+    if (chip) goTo(chip.dataset.prGoto);
+  };
+  // Bàn phím ảo che phần dưới trang: nâng thanh lên trên bàn phím và không để thanh đè ô đang gõ.
+  const view = window.visualViewport;
+  function lift(e) {
+    const keyboard = view.scale>1.05 ? 0 : Math.round(innerHeight-view.height-view.offsetTop);
+    bar.style.bottom = keyboard>120 ? keyboard+8+'px' : '';
+    const field = document.activeElement;
+    if (e.type==='scroll' || keyboard<=120 || bar.hidden || !field?.matches('#pr_table [data-pr-key]')) return;
+    const hidden = field.getBoundingClientRect().bottom+12-bar.getBoundingClientRect().top;
+    if (hidden>0) window.scrollBy({top:hidden,behavior:'instant'});
+  }
+  if (view) {
+    for (const type of ['resize','scroll']) view.addEventListener(type,lift);
+    table.addEventListener('focusin',lift);
   }
   // Đổi giá đăng không kéo theo giá đã đặt riêng. Nhắc lại để khỏi quên, không tự xoá.
   // Lưu xong vẫn nhắc (state.kept) đến khi bấm, đặt giá khác hoặc sang món khác.
@@ -409,6 +451,7 @@ window.pricePanel = (() => {
   function setValue(id,key,value) {
     const state=edits.get(id);
     state.values[key]=value;
+    result='';
     state.failure=false; state.invalid=''; state.message=''; state.conflict=null;
     update(id);
   }
@@ -460,29 +503,28 @@ window.pricePanel = (() => {
   priceFilter.onchange=()=>draw({pickTab:true});
   $('#pr_type').onchange=draw;
   all.onclick=async ()=>{
-    const ids=draftIds();
-    bulk=true;count();
+    const ids=drafts().filter(s=>!s.conflict).map(s=>s.id);
     let n=0, processed=0;
+    bulk=true;
     try {
       for (const id of ids) {
-        status.textContent='Đang lưu '+(++processed)+' / '+ids.length;
+        result='Đang lưu '+(++processed)+' / '+ids.length+' món';
+        count();
         if (await save(id)) n++;
       }
-      const left = [...edits.values()].filter(s=>rows.has(s.id) && !visible.includes(s.id) && dirty(s));
-      const failed = ids.filter(id=>edits.has(id) && dirty(edits.get(id)) && !edits.get(id).conflict).length;
-      const waiting = visible.filter(id=>edits.get(id)?.conflict).length;
-      const other = left.filter(s=>rows.get(s.id).posting!==posting).length;
-      status.textContent=['Đã lưu '+n+' / '+ids.length+' món.',
-        failed && 'Kiểm tra các dòng chưa lưu.',
-        waiting && 'Còn '+waiting+' món đang chờ chọn giá.',
-        other && 'Còn '+other+' món chưa lưu ở tab '+(posting?'Chưa đăng':'Đang đăng')+'.',
-        left.length>other && 'Còn '+(left.length-other)+' món chưa lưu đang bị bộ lọc che.'
-      ].filter(Boolean).join(' ');
-      flash(status.textContent,5000,n<ids.length || waiting>0);
     } finally {
       bulk=false;
+      result=n ? 'Đã lưu '+n+' món. Còn' : 'Còn';
       if (priceFilter.value==='missing') draw({pickTab:true});
       else count();
+      if (!drafts().length) {
+        result='';
+        flash('Đã lưu '+n+' món.',3000);
+      }
+      if (document.activeElement===document.body) {
+        const next = bar.hidden ? tabs[posting?0:1] : bar.querySelector('[data-pr-goto]') || all;
+        next.focus({preventScroll:true});
+      }
       resume();
     }
   };

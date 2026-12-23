@@ -266,7 +266,7 @@ test('Món thiếu giá mở đúng hàng nhà, giữ nháp và chuyển sang ta
   assert.equal(await p.locator('#pr_filter').inputValue(),'missing');
   assert.equal(await p.locator('#pr_find').inputValue(),'');
   assert.equal(await p.locator('#pr_idle span').textContent(),'1');
-  assert.equal(await p.locator('#pr_saveAll').isVisible(),false);
+  assert.equal(await p.locator('#pr_drafts b').innerText(),'1 giá chưa lưu','Nháp ở tab kia vẫn được nhắc');
   const shown = p.locator('#pr_table [data-pr-row]');
   assert.equal(await shown.count(),1);
   await shown.locator('[data-pr-key=dang]').fill('2m5');
