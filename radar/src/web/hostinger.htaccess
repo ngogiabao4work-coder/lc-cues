@@ -3,7 +3,7 @@ Options -Indexes
 RewriteEngine On
 RewriteCond %{HTTP:Authorization} ^(.+)$
 RewriteRule ^api/showroom/(track|cancel)$ - [E=HTTP_AUTHORIZATION:%1]
-RewriteRule ^api/showroom/(status|history|requests|track|cancel)$ lc-showroom.php [L]
+RewriteRule ^api/showroom/(status|requests|track|cancel)$ lc-showroom.php [L]
 </IfModule>
 <IfModule mod_headers.c>
 Header always set X-Content-Type-Options "nosniff"

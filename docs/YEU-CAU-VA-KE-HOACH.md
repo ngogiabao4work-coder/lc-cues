@@ -54,7 +54,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
-| Bỏ nhóm Thêm lựa chọn và hẹn giờ trên web | Gỡ Hẹn thử, Giữ cây 30 phút và nhóm thao tác phụ. Chặn tạo lịch và giữ cây mới, giữ tra cứu mã cũ. | 5.57.0 |
+| Bỏ nhóm Thêm lựa chọn, hẹn giờ và lịch sử giá trên web | Chỉ hiện giá hiện tại. Gỡ Hẹn thử, Giữ cây 30 phút và nhóm thao tác phụ. Chặn tạo lịch và giữ cây mới, giữ tra cứu mã cũ. | 5.57.0 |
 | Tách Kho, tinh gọn Đăng bài và Quản trị web | Chọn món từ Kho sang bài đơn hoặc bài tổng, xem ảnh cạnh caption, gom menu web và sửa lựa chọn Ô liu | 5.55.0 |
 
 ### Đăng bài và tài khoản

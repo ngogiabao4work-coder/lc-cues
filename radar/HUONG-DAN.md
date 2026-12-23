@@ -3,6 +3,7 @@
 ## v5.57.0 – Thu gọn trang sản phẩm
 
 - Bỏ Hẹn thử, Giữ cây 30 phút và nhóm Thêm lựa chọn. Trên giao diện Ô liu, khách có thể bấm **Hỏi Long về cây này** để nhắn trực tiếp.
+- Trang sản phẩm chỉ hiển thị giá hiện tại. Lịch sử giá vẫn có trong Radar.
 - Web ngừng nhận lịch hẹn và lượt giữ mới. Yêu cầu đã tiếp nhận vẫn tra cứu được bằng mã cũ.
 
 ## v5.56.1 – Lọc bài theo 1 ngày

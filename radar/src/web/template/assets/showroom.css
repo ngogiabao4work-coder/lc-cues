@@ -234,9 +234,6 @@ dialog.table-panel { width: min(1080px,96vw); }
 .shop-form textarea { resize: vertical; }
 .shop-form input[type=file] { max-width: 100%; }
 .shop-form input[type=search] { font-size: 16px; }
-#price-log { margin-top: 12px; font-size: 15px; }
-#price-log summary { cursor:pointer; padding:8px 0; }
-#price-log ol { padding: 0; list-style: none; }
 .attachments { display: flex; flex-wrap: wrap; gap: 8px; }
 .attachments:empty, #difference:empty { display: none; }
 .attachments button { position: relative; }

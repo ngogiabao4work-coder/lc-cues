@@ -175,30 +175,6 @@
 
   function updateAvailability() {
     const product = state.current;
-    const history = $('#price-log');
-    if (state.online && history && !history.dataset.init) {
-      history.dataset.init = '1';
-      history.hidden = false;
-      history.ontoggle = async () => {
-        if (!history.open) return;
-        const list = history.querySelector('ol');
-        try {
-          const params = new URLSearchParams({ code:product.code });
-          if (product.unitKey) params.set('unit',product.unitKey);
-          const r = await fetch('api/showroom/history?' + params,{cache:'no-store',signal:AbortSignal.timeout(5000)});
-          if (r.status === 409) {
-            list.textContent = 'Mã này đã đổi cây. Hãy tải lại trang.';
-            return;
-          }
-          if (!r.ok) throw Error();
-          const {points} = await r.json();
-          list.innerHTML = points.slice(-12).reverse().map(row => {
-            const date = new Date(row.at).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
-            return '<li>' + date + ' · ' + money(row.price) + '</li>';
-          }).join('') || '<li>Chưa có lịch sử giá.</li>';
-        } catch { list.textContent = 'Chưa tải được lịch sử giá.'; }
-      };
-    }
     const retry = $('#check-stock');
     if (!product || !retry) return;
     const held = state.held.has(product.code);
@@ -282,7 +258,6 @@
           <div class="spec-content">${specifications(p,sold)}</div>
           ${p.conditionNote ? `<p class="condition-note">${esc(p.conditionNote)}</p>` : ''}
           <div id="inspection"></div>
-          ${sold ? '' : '<details id="price-log" hidden><summary>Lịch sử giá trên web</summary><ol>Đang tải…</ol></details>'}
           ${sold ? `<button class="text-btn" data-code="${p.code}" data-act="bag">Lưu vào túi cơ của tôi</button>` : ''}
         </div>
       </div>

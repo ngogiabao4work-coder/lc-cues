@@ -9,6 +9,8 @@ const path = require('node:path');
 const { once } = require('node:events');
 const { createShowroom } = require('../src/showroom/server');
 const legacyRequest = require('./showroom-legacy-fixture');
+const { RequestStore } = require('../src/showroom/store');
+const { catalogReader } = require('../src/showroom/public');
 const { listing } = require('../src/showroom/signals');
 
 const cue = (code, displayPrice, extra={}) => ({
@@ -56,13 +58,18 @@ async function fixture(t) {
   };
   await publish([]);
   await start();
+  const store = new RequestStore(dataDir, catalogReader(publicDir), ()=>time);
   t.after(async () => {
+    store.close();
     await service.close();
     await fs.rm(root,{recursive:true,force:true});
   });
   return {
     publish, start, submit, api, advance:ms=>{time+=ms;},
-    history:(code='064',status=200)=>api('history?code='+code,{status}),
+    history(code='064',status=200) {
+      if (status === 200) return structuredClone(store.history(code));
+      assert.throws(()=>store.history(code),{status});
+    },
     detail:row=>api('admin/requests/'+row.id,{token:adminToken}),
     list:()=>api('admin/requests',{token:adminToken}),
     track:row=>api('track',{token:row.token}),
@@ -71,7 +78,7 @@ async function fixture(t) {
 }
 
 test('Giá web theo từng mã, đổi bìa, khởi động lại và ngừng công khai giá', async t => {
-  const {publish,history,start} = await fixture(t);
+  const {publish,history,start,api} = await fixture(t);
   const extra = {cost:732211, webPrice:888822, customerName:'PRIVATE'};
   const first = await publish([cue('064',3900000,extra),cue('068',5400000)]);
   assert.deepEqual(await history(),{points:[{at:first,price:3900000}]});
@@ -84,7 +91,7 @@ test('Giá web theo từng mã, đổi bìa, khởi động lại và ngừng c�
   await publish([cue('064',null,extra)]);
   assert.deepEqual(await history(),{points:[]});
   await history('068',404);
-  await history('foo',400);
+  await api('history?code=064',{status:404});
   const third = await publish([cue('064',2200000)]);
   assert.deepEqual(await history(),{points:[{at:third,price:2200000}]});
 });

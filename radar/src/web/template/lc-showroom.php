@@ -21,7 +21,6 @@ const SHOWROOM = 'https://showroom.lccues.com/api/showroom/';
 const MAX_BODY = 6 * 1024 * 1024;
 const METHODS = [
     'status' => 'GET',
-    'history' => 'GET',
     'requests' => 'POST',
     'track' => 'GET',
     'cancel' => 'POST',
@@ -41,15 +40,6 @@ if (isset($_SERVER['HTTP_ORIGIN']) && !in_array($_SERVER['HTTP_ORIGIN'], ['https
 
 $url = SHOWROOM . $route;
 $headers = ['Accept: application/json', 'Cache-Control: no-store'];
-if ($route === 'history') {
-    $code = $_GET['code'] ?? '';
-    $unit = $_GET['unit'] ?? null;
-    if (!is_string($code) || !preg_match('/^K?[0-9]{1,9}$/D', $code)
-        || ($unit !== null && (!is_string($unit) || !preg_match('/^[a-f0-9]{32}$/D', $unit)))) {
-        failRequest(400, 'Kiểm tra lại mã cây.');
-    }
-    $url .= '?' . http_build_query(['code' => $code, 'unit' => $unit]);
-}
 if ($route === 'track' || $route === 'cancel') {
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     if (!preg_match('/^Bearer [a-zA-Z0-9_-]{43}$/D', $auth)) {

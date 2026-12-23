@@ -150,7 +150,8 @@ test('Giữ cấu hình Hostinger khi tạo lại web để tự đăng', async 
   const gateway = path.join(out.dir,'lc-showroom.php');
   const template = await fs.readFile(path.join(__dirname,'../src/web/template/lc-showroom.php'),'utf8');
   assert.equal(await fs.readFile(gateway,'utf8'),template);
-  assert.ok(config.includes('^api/showroom/(status|history|requests|track|cancel)$ lc-showroom.php'));
+  assert.ok(config.includes('^api/showroom/(status|requests|track|cancel)$ lc-showroom.php'));
+  assert.doesNotMatch(template,/history/);
   assert.doesNotMatch(template,/LC_SHOWROOM_ADMIN_TOKEN|\/admin\//);
   await fs.unlink(gateway);
   assert.notEqual(await hashTree(out.dir),out.hash);

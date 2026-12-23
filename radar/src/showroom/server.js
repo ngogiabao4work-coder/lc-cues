@@ -128,13 +128,6 @@ function api(store, adminToken, now, trustProxy) {
     }
     limit('public:' + ip, 180);
     if (route === '/status' && req.method === 'GET') return json(res, store.status());
-    if (route === '/history' && req.method === 'GET') {
-      const code = url.searchParams.get('code');
-      if (!/^K?\d{1,9}$/.test(code)) throw new HttpError(400, 'Mã sản phẩm không hợp lệ.');
-      const unit = url.searchParams.get('unit');
-      if (unit !== null && !/^[a-f0-9]{32}$/.test(unit)) throw new HttpError(400, 'Khóa cây không hợp lệ.');
-      return json(res, store.history(code, unit));
-    }
     if (route === '/requests' && req.method === 'POST') {
       limit('send:' + ip, 20, 600_000);
       if (pending >= 8) throw busy();

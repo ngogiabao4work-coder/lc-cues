@@ -63,7 +63,7 @@ test('Web khách → hỏi về cây, tra cứu, phản hồi Radar, hủy và l
   await p.locator('dialog [data-mode=olive]').click();
   await p.waitForSelector('html[data-appearance=olive] .spec summary');
   const compactProduct = async () => {
-    assert.equal(await p.locator('#reserve, [data-act=visit], [data-act=hold], .other-options, .item-info .services').count(),0);
+    assert.equal(await p.locator('#price-log, #reserve, [data-act=visit], [data-act=hold], .other-options, .item-info .services').count(),0);
     assert.equal(await p.locator('.item-info [data-act=trade], .item-info [data-act=alert], .item-info [data-act=bag]').count(),0);
   };
   await compactProduct();
