@@ -136,7 +136,8 @@
   .wh-tools label { flex:1 1 58% }
   .wh-tools select { order:1; flex:1 1 28%; min-width:0; margin:0; padding:0 0 0 7px; font-size:13px; text-overflow:ellipsis }
   .wh-tools:has(#wh_state[hidden]) #wh_sort { display:none }
-  .wh-tools #wh_state { flex-basis:34% }
+  .wh-tools #wh_state { flex-basis:33% }
+  .wh-tools #wh_type { flex-basis:24% }
   #wh_type { display:block }
   #wh_types { display:none }
   .wh-tools .btn { padding-inline:11px }
