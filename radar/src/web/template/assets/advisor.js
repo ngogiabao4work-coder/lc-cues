@@ -229,7 +229,7 @@
     }
     if (criteria.joint) notices.push('Chỉ lọc theo ren đã xác nhận. Nên thử lắp trước khi chốt.');
     if (criteria.needJoint && !criteria.joint) notices.push('Cho LC biết tên ren hoặc gửi ảnh khớp nối để kiểm tra độ vừa.');
-    if (criteria.feel) notices.push('Cảm giác đánh tùy người. Bạn có thể nhờ LC tư vấn hoặc hẹn thử.');
+    if (criteria.feel) notices.push('Cảm giác đánh tùy người. Bạn có thể nhờ LC tư vấn.');
     if (criteria.weightG) notices.push('Khối lượng trong khoảng ±5 g.');
     if (criteria.max && criteria.min > criteria.max) notices.push('Bạn kiểm tra lại hai đầu khoảng giá nhé.');
     if (!terms.length && !distances) return {criteria, terms, notices, results:[], unclear:true};

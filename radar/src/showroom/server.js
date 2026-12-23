@@ -141,6 +141,9 @@ function api(store, adminToken, now, trustProxy) {
       pending++;
       try {
         const body = await readJson(req, 6 * 1024 * 1024);
+        if (body.kind === 'visit' || body.kind === 'hold' || body.appointment) {
+          throw new HttpError(410, 'LC Cues đã ngừng nhận lịch hẹn và giữ cây trên web. Bạn có thể nhắn Long trực tiếp.');
+        }
         const fields = requestFields(body);
         const photos = await preparePhotos(body.photos ?? []);
         const result = store.create(body.requestId.toLowerCase(), fields, photos, body.photos ?? []);

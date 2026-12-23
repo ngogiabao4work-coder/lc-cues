@@ -10,6 +10,7 @@ const sharp = require('sharp');
 const { createShowroom } = require('../src/showroom/server');
 const { build } = require('../src/web/build');
 
+const legacyRequest = require('./showroom-legacy-fixture');
 const prefix = '/api/showroom';
 const minute = 60_000;
 const day = 1440 * minute;
@@ -68,12 +69,13 @@ async function fixture(t) {
   }
 
   await stock();
-  return { dataDir, publicDir, photoRoot, root, adminToken, stock, start,
+  const legacy = body => legacyRequest(dataDir, publicDir, () => time, body);
+  return { dataDir, publicDir, photoRoot, root, adminToken, stock, start, legacy,
     advance: ms => { time += ms; }, now: () => time, ...await start() };
 }
 
 test('Máy chủ riêng đọc bản dựng LC thật, xem trang cũ, cache và tua video', async t => {
-  const { origin, api, photoRoot, root, publicDir, submit } = await fixture(t);
+  const { origin, api, photoRoot, root, publicDir, submit, legacy } = await fixture(t);
   await fs.mkdir(photoRoot);
   await fs.writeFile(path.join(photoRoot, 'demo.jpg'), await image());
   const compare = 'a'.repeat(32);
@@ -114,10 +116,10 @@ test('Máy chủ riêng đọc bản dựng LC thật, xem trang cũ, cache và 
   assert.equal(await range.text(), 'cde');
   assert.equal(await (await fetch(video, { headers: { range: 'bytes=-2' } })).text(), 'ef');
   assert.equal((await fetch(video, { headers: { range: 'bytes=10-' } })).status, 416);
-  for (const code of ['009', 'K09', '001']) await submit(sample({ kind: 'hold', code }), 409);
-  await submit(sample({ kind: 'hold', code: '007' }));
-  assert.deepEqual(await api('/status'), { ok: true, held: ['007'] });
-  await submit(sample({ kind: 'hold', code: '008' }));
+  for (const code of ['009', 'K09', '001', '007']) await submit(sample({ kind: 'hold', code }), 410);
+  assert.deepEqual(await api('/status'), { ok: true, held: [] });
+  legacy(sample({ kind: 'hold', code: '007' }));
+  legacy(sample({ kind: 'hold', code: '008' }));
   assert.deepEqual(await api('/status'), { ok: true, held: ['007', '008'] });
 });
 
@@ -150,41 +152,31 @@ test('Chỉ lộ trạng thái công khai, gửi lại sau mất mạng và kh�
   assert.equal((await another.api('/track', { auth: tracking })).status, 'cancelled');
 });
 
-test('Hai máy chủ nhận giữ cùng lúc, chờ 30 phút, ẩn và hủy hàng', async t => {
-  const { api, submit, start, now, advance, stock, publicDir } = await fixture(t);
+test('Trang cũ và lần gửi lại không thể tạo lịch hẹn hoặc lượt giữ mới', async t => {
+  const { api, submit, admin, start, advance, now, legacy } = await fixture(t);
   const other = await start();
-  const results = await Promise.all([submit, other.submit].map(send =>
-    send(sample({ kind: 'hold' }), [201, 409])));
-  // Máy chủ có thể xử lý kết nối thứ hai trước, chỉ một lượt được giữ.
-  const current = await api('/status');
-  assert.deepEqual(current.held, ['001']);
-  assert.equal(results.filter(row => row.error).length, 1);
-  assert.match(results.find(row => row.error).error, /đã có người giữ/);
-  assert.equal(results.find(row => row.id).expiresAt, now() + 30 * minute);
-  advance(30 * minute - 1);
-  await submit(sample({ kind: 'hold' }), 409);
-  advance(1);
-  const next = await submit(sample({ kind: 'hold' }));
-  assert.equal(next.expiresAt, now() + 30 * minute);
-  await fs.writeFile(path.join(publicDir, 'catalog.json'), '{');
-  await api('/status', { status: 503 });
-  await submit(sample({ kind: 'hold', code: 'K03' }), 503);
-  assert.equal((await api('/track', { auth: next.token })).status, 'new');
-  await stock(['K03']);
-  assert.equal((await api('/track', { auth: next.token })).status, 'expired');
-  const active = await submit(sample({ kind: 'hold', code: 'K03' }));
-  await api('/cancel', { method: 'POST', auth: active.token });
+  const input = sample({ kind: 'hold' });
+  const visit = sample({ kind: 'visit', appointment: '2026-10-10T12:30' });
+  const responses = await Promise.all([submit(input, 410), other.submit(input, 410), submit(visit, 410)]);
+  for (const response of responses) assert.match(response.error, /ngừng nhận/);
+  await submit(sample({ kind: 'inquiry', appointment: visit.appointment }), 410);
+  assert.equal((await admin('/requests')).total, 0);
+  const old = legacy(input);
+  const earlier = legacy(visit);
+  await submit(input, 410);
+  await submit(visit, 410);
+  assert.equal((await api('/track', { auth: old.token })).expiresAt, now() + 30 * minute);
+  assert.equal((await api('/track', { auth: earlier.token })).kind, 'visit');
+  await api('/cancel', { method: 'POST', auth: earlier.token });
+  advance(30 * minute);
+  assert.equal((await api('/track', { auth: old.token })).status, 'expired');
+  assert.equal((await admin('/requests')).total, 2);
   assert.deepEqual((await api('/status')).held, []);
-  await other.submit(sample({ kind: 'hold', code: 'K03' }));
 });
 
-test('Catalog lỗi tạm thời không xóa lượt giữ khi tải lại hoặc gửi lại cùng yêu cầu', async t => {
-  const { api, submit, publicDir, stock, start, admin } = await fixture(t);
-  const other = await start();
-  const request = sample({ kind: 'hold' });
-  const [a, b] = await Promise.all([submit(request, [200,201]), other.submit(request, [200,201])]);
-  assert.deepEqual(a, b);
-  assert.equal((await admin('/requests')).total, 1);
+test('Catalog lỗi tạm thời vẫn giữ tra cứu và cho hủy yêu cầu cũ', async t => {
+  const { api, publicDir, stock, legacy } = await fixture(t);
+  const row = legacy(sample({ kind: 'hold' }));
   const pathCatalog = path.join(publicDir, 'catalog.json');
   for (const bad of [
     { products: [{code: '001'}] },
@@ -193,35 +185,18 @@ test('Catalog lỗi tạm thời không xóa lượt giữ khi tải lại hoặ
   ]) {
     await fs.writeFile(pathCatalog, JSON.stringify(bad));
     await api('/status', { status: 503 });
-    assert.deepEqual(await other.submit(request, 200), a);
+    assert.equal((await api('/track', { auth: row.token })).status, 'new');
   }
   await stock();
   assert.deepEqual(await api('/status'), { ok: true, held: ['001'] });
-});
-
-test('Thử lại khi đã gửi xong nhưng mất phản hồi không kéo dài lượt giữ', async t => {
-  const { origin, api, admin, submit, advance, now } = await fixture(t);
-  const original = sample({ kind: 'hold' });
-  const submittedAt = now();
-  const response = await fetch(origin + prefix + '/requests', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(original)
-  });
-  assert.equal(response.status, 201);
-  await response.body.cancel();
-  advance(25 * minute);
-  const retried = await submit(original, 200);
-  assert.equal(retried.expiresAt, submittedAt + 30 * minute);
-  assert.equal((await api('/track', { auth: retried.token })).id, retried.id);
-  advance(5 * minute);
-  assert.equal((await submit(original, 200)).status, 'expired');
-  assert.equal((await admin('/requests')).total, 1);
+  await api('/cancel', { method: 'POST', auth: row.token });
   assert.deepEqual((await api('/status')).held, []);
 });
 
 test('Xác nhận giữ chỗ, đối chiếu thay đổi đồng thời và chặn trùng khi Kho chưa cập nhật', async t => {
-  const { api, admin, submit, update, advance, now, stock } = await fixture(t);
+  const { api, admin, submit, update, advance, now, stock, legacy } = await fixture(t);
   const input = sample({ kind: 'hold' });
-  const { id, token: auth, updatedAt } = await submit(input);
+  const { id, token: auth, updatedAt } = legacy(input);
   const reviewing = await update(id, { status: 'reviewing', updatedAt, reply: 'Đang kiểm tra' });
   await update(id, { status: 'confirmed', updatedAt }, 409);
   await update(id, { status: 'shipping' }, 409);
@@ -234,15 +209,15 @@ test('Xác nhận giữ chỗ, đối chiếu thay đổi đồng thời và ch�
   await update(id, { status: 'shipping' });
   advance(2 * day);
   assert.equal((await api('/track', { auth })).status, 'shipping');
-  await submit(sample({ kind: 'hold' }), 409);
+  await submit(sample({ kind: 'hold' }), 410);
   await update(id, { status: 'completed' });
   assert.equal((await admin('/requests/' + id)).status, 'completed');
-  await submit(sample({ kind: 'hold' }), 409);
+  await submit(sample({ kind: 'hold' }), 410);
   assert.deepEqual((await api('/status')).held, ['001']);
   await stock(['K03']);
   assert.deepEqual((await api('/status')).held, []);
   await stock();
-  await submit(sample({ kind: 'hold' }));
+  await submit(sample({ kind: 'hold' }), 410);
 });
 
 test('Ảnh ký gửi chỉ có ở API nội bộ, không còn EXIF và được xóa cùng hồ sơ', async t => {
@@ -272,14 +247,11 @@ test('Ảnh ký gửi chỉ có ở API nội bộ, không còn EXIF và đượ
 });
 
 test('Lịch hẹn Việt Nam, bộ lọc tiếng Việt, thống kê nhu cầu và ngừng nhận tin', async t => {
-  const { submit, admin, api, update, advance } = await fixture(t);
+  const { submit, admin, api, update, legacy } = await fixture(t);
   const input = sample({ kind: 'visit', appointment: '2026-10-10T12:30' });
-  const visit = await submit(input);
+  const visit = legacy(input);
   assert.equal((await admin('/requests/' + visit.id)).appointment, '2026-10-10T05:30:00.000Z');
-  advance(120 * minute);
-  assert.deepEqual(await submit(input, 200), visit);
-  await submit({ ...input, requestId: randomUUID() }, 400);
-  await submit(sample({ kind: 'visit', appointment: '2026-11-31T12:30' }), 400);
+  assert.equal((await admin('/requests?kind=visit')).total, 1);
   const tracked = await submit(sample({ kind: 'alert', budget: 4_500_000 }));
   await submit(sample({ kind: 'hunt', budget: 5_000_000, contact: 'demo@example.test' }));
   await submit(sample({ kind: 'hunt', budget: 6_000_000, contact: 'B@example.test' }));
@@ -308,7 +280,7 @@ test('Từ chối yêu cầu và ảnh không hợp lệ trước khi ghi', asyn
   const { api, submit, admin, origin } = await fixture(t);
   const invalid = [
     { consent: false }, { consent: 1 }, { requestId: 'invalid' }, { kind: 'payment' },
-    { kind: 'hold', code: '' }, { code: '../' }, { contact: '' }, { message: 'a'.repeat(2001) },
+    { code: '../' }, { contact: '' }, { message: 'a'.repeat(2001) },
     { budget: -1 }, { asking: '100' }, { photos: ['data:image/jpeg;base64,/9j/AAAA'] },
     { photos: ['data:image/svg+xml;base64,AA=='] }, { photos: Array(5).fill('x') }
   ];

@@ -73,7 +73,13 @@ test('Thử lại sau mất mạng giữ đúng một yêu cầu trong hộp th�
   };
   const stored = () => page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
   await page.goto(url+'/p/001/');
-  await page.click('#reserve');
+  await page.waitForFunction(()=>window.LC?.state.online);
+  await page.click('#item .product-nav .favorite');
+  const alertFavorites = async () => {
+    await page.click('.utilities [data-act=saved]');
+    await page.click('[data-list=favorites]');
+  };
+  await alertFavorites();
   drop = 'after';
   await submit();
   await page.waitForSelector(error);
@@ -83,16 +89,16 @@ test('Thử lại sau mất mạng giữ đúng một yêu cầu trong hộp th�
   rows[0].priceWeb = 2500000;
   await publish();
   await page.reload();
-  await page.waitForSelector('#reserve[data-act=alert]');
+  await page.waitForFunction(()=>window.LC?.state.online);
   await retry();
   assert.equal(await page.inputValue('[name=contact]'),'');
   await submit();
   assert.equal(await page.inputValue('#ticket'),lostTicket);
   assert.equal(submitted[0],submitted[1]);
-  assert.equal(requests[0].expectedPrice,2000000);
-  assert.equal(requests[1].expectedPrice,2000000);
-  assert.match(requests[0].expectedUnit,/^[a-f0-9]{32}$/);
-  assert.equal(requests[1].expectedUnit,requests[0].expectedUnit);
+  const [target] = requests[0].expectedTargets;
+  assert.equal(target.displayPrice,2000000);
+  assert.match(target.unitKey,/^[a-f0-9]{32}$/);
+  assert.deepEqual(requests[1].expectedTargets,[target]);
   assert(!(await stored()).includes(submitted[0]));
   assert(!(await stored()).includes(lostTicket));
   await page.keyboard.press('Escape');
@@ -140,22 +146,20 @@ test('Thử lại sau mất mạng giữ đúng một yêu cầu trong hộp th�
   assert.equal(result.items.find(row=>row.kind==='consign').photoCount,1);
   await page.keyboard.press('Escape');
 
-  // Lập cảnh báo hết lượt giữ từ trang chi tiết. Đổi giá trong khi đang gõ.
-  await page.click('#reserve[data-act=alert]');
+  // Đổi giá trong lúc khách đang đăng ký báo giảm giá.
+  await alertFavorites();
   rows[0].priceWeb = 2600000;
   await publish();
   await submit();
   assert.match(await page.innerText(error),/#001.*thay đổi/);
-  assert.deepEqual(requests.at(-1).expectedTargets,[{code:'001',unitKey:requests[0].expectedUnit,displayPrice:2500000}]);
+  assert.deepEqual(requests.at(-1).expectedTargets,[{code:'001',unitKey:target.unitKey,displayPrice:2500000}]);
   await page.keyboard.press('Escape');
 
   // Hai cây yêu thích, lần gửi đầu đã được nhận nhưng mất phản hồi. Đổi giá rồi tải lại tab.
   await page.goto(url+'/');
   await page.waitForFunction(()=>window.LC.state.online);
-  await page.click('#grid .favorite[data-code="001"]');
   await page.click('#grid .favorite[data-code="002"]');
-  await page.click('.utilities [data-act=saved]');
-  await page.click('[data-list=favorites]');
+  await alertFavorites();
   drop = 'after';
   await submit();
   await page.waitForSelector(error);

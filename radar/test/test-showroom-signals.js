@@ -8,6 +8,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { once } = require('node:events');
 const { createShowroom } = require('../src/showroom/server');
+const legacyRequest = require('./showroom-legacy-fixture');
 const { listing } = require('../src/showroom/signals');
 
 const cue = (code, displayPrice, extra={}) => ({
@@ -48,9 +49,11 @@ async function fixture(t) {
     return data;
   }
 
-  const submit = (kind, fields={}) => api('requests',{status:201,body:{
-    kind, requestId:randomUUID(), contact:'demo@example.test', name:'Người thử', consent:true, ...fields
-  }});
+  const submit = (kind, fields={}) => {
+    const body = {kind, requestId:randomUUID(), contact:'demo@example.test', name:'Người thử', consent:true, ...fields};
+    if (kind === 'hold') return legacyRequest(dataDir, publicDir, ()=>time, body);
+    return api('requests',{status:201,body});
+  };
   await publish([]);
   await start();
   t.after(async () => {

@@ -27,7 +27,6 @@
     check:'m4 12 5 5L20 6',
     share:'M12 3v12M7 8l5-5 5 5M5 11H3v10h18V11h-2',
     zoom:'M21 21l-5.2-5.2 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0M7 10.5h7M10.5 7v7',
-    calendar:'M3 5h18v16H3zM3 10h18M7 3v4M17 3v4M8 15h1M14 15h1',
     link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l2-2',
     download:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5'
   };
@@ -361,7 +360,7 @@
       </fieldset>
       <label>Hãng<select name="brand">${options(state.products.map(p=>p.brand),current.brand)}</select></label>
       ${pins.size ? `<label>Ren đã xác nhận<select name="pin">${options([...pins.values()],current.pin)}</select></label>` : ''}
-      ${state.online ? `<label class="check"><input type="checkbox" name="ready" ${current.ready ? 'checked' : ''}> Chưa có người giữ</label>` : ''}
+      ${state.online && state.held.size ? `<label class="check"><input type="checkbox" name="ready" ${current.ready ? 'checked' : ''}> Chưa có người giữ</label>` : ''}
       <p role="alert" hidden></p><div class="actions"><button type="button" class="pill outline" data-act="clear">Đặt lại</button><button class="pill dark" type="submit">Xem kết quả</button></div></form>`);
     const form = $('#filters');
     form.onclick = e => {
@@ -455,7 +454,6 @@
       </table></div>
       <div class="actions">
         <button class="pill dark" data-act="shareList">${icon('link')}Chép link so sánh</button>
-        <button class="pill outline" data-act="visit">Hẹn thử các cây</button>
       </div>`, 'table-panel');
   }
   async function advisor() {
@@ -500,7 +498,6 @@
       <button data-act="hunt">Nhờ tìm cơ ${icon('right')}</button>
       ${state.site.layout?.buy === false ? '' : `<button data-act="trade">Thu cũ lên đời ${icon('right')}</button>
         <button data-act="consign">Ký gửi ${icon('right')}</button>`}
-      <button data-act="visit">Hẹn thử cơ ${icon('calendar')}</button>
       <button data-act="bag">Túi cơ của tôi ${icon('right')}</button>
       <button data-act="track">Tra cứu yêu cầu ${icon('right')}</button>
       <button data-act="contact">Liên hệ ${icon('chat')}</button>
@@ -512,8 +509,7 @@
     open('Liên hệ LC Cues',`<p>${esc(ct.area)}</p><div class="menu-list">
       <a target="_blank" rel="noopener" href="${esc($('.js-mess').href)}">Messenger ${icon('upRight')}</a>
       <a target="_blank" rel="noopener" href="${esc($('.js-zalo').href)}">Zalo ${esc(ct.zalo)} ${icon('upRight')}</a>
-      <button data-act="inquiry">Gửi lời nhắn ${icon('chat')}</button>
-      <button data-act="visit">Hẹn thử cơ ${icon('calendar')}</button></div>`);
+      <button data-act="inquiry">Gửi lời nhắn ${icon('chat')}</button></div>`);
   }
 
   const commands = {
@@ -751,7 +747,8 @@
     } catch { /* Web tĩnh vẫn có thể soạn lời nhắn khi máy chủ tạm ngưng. */ }
     if (sequence !== statusSequence) return;
     const before = [...state.held].join();
-    const clearReady = held === null && state.filters.ready;
+    const clearReady = !held?.length && state.filters.ready;
+    if (clearReady) delete state.filters.ready;
     state.statusStale = held === null && (state.online || state.statusStale || !staticSite);
     state.online = held !== null;
     lastStatus = Date.now();
@@ -760,7 +757,6 @@
       state.held = new Set(held);
     } else {
       // Giữ kết quả gần nhất khi mất mạng. Trang tĩnh trả HTML hoặc 404 ngay từ đầu.
-      delete state.filters.ready;
       if (state.statusStale && failures < retryDelays.length) {
         statusTimer = setTimeout(() => {
           if (!document.hidden) refreshStatus();

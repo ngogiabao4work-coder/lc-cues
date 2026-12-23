@@ -107,8 +107,6 @@ html[data-appearance=olive] #home .grid .card-body h3 { font-size:22px; line-hei
 [data-appearance=olive] .advisor-entry { align-items:center; font-size:14px; font-weight:600; color:var(--olive); min-height:44px; }
 
 /* Product page */
-[data-appearance=olive] .item-info .services button:first-child { color:var(--paper); background:var(--olive); border-color:var(--olive); }
-[data-appearance=olive] .item-info .services button { border-radius:7px; }
 [data-appearance=olive] .item-info .ask .pill { border-radius:7px; min-width:0; }
 [data-appearance=olive] .spec { border-block:1px solid var(--line); margin-top:18px; }
 [data-appearance=olive] .spec summary { cursor:pointer; font-weight:600; padding:14px 0; color:var(--olive); }
@@ -119,13 +117,10 @@ html[data-appearance=olive] #home .grid .card-body h3 { font-size:22px; line-hei
 [data-appearance=olive] .item-info .muted { color:#935c3b; flex-wrap:wrap; }
 [data-appearance=olive] .item-info .muted small { font-size:13px; color:var(--olive); }
 [data-appearance=olive] .grid .card-body h3 { font-size:20px; }
-[data-appearance=olive] .item-info .other-options summary { min-height:44px; }
 [data-appearance=olive] .item-info { padding-bottom:36px; }
 [data-appearance=olive] #availability { color:var(--olive); }
 [data-appearance=olive] .product-layout { align-items:start; gap:12px; }
 [data-appearance=olive] .frame[data-photo="0"] img { object-fit:contain; }
-[data-appearance=olive] .other-options { border-bottom:none; }
-[data-appearance=olive] .other-options[open] { padding-bottom:20px; scroll-margin-bottom:90px; }
 @media(min-width:741px){
   [data-appearance=olive] .item-info { display:flex; flex-direction:column; }
   [data-appearance=olive] .ask { order:10; }
@@ -153,7 +148,6 @@ html[data-appearance=olive] #home .grid .card-body h3 { font-size:22px; line-hei
   [data-appearance=olive] #hang .advisor-entry { font-size:13px; }
   [data-appearance=olive] #i-name { font-size:27px; }
   [data-appearance=olive] .frame { height:clamp(240px,38svh,385px); }
-  [data-appearance=olive] .item-info .services button { font-size:14px; }
   [data-appearance=olive] .item-info .ask { padding:10px 12px calc(10px + env(safe-area-inset-bottom)); gap:7px; }
   [data-appearance=olive] .item-info .ask .pill { font-size:clamp(12px,3.45vw,14px); padding-inline:2px; line-height:1.3; }
 }

@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.57.0 – Thu gọn trang sản phẩm
+
+- Bỏ Hẹn thử, Giữ cây 30 phút và nhóm Thêm lựa chọn. Trên giao diện Ô liu, khách có thể bấm **Hỏi Long về cây này** để nhắn trực tiếp.
+- Web ngừng nhận lịch hẹn và lượt giữ mới. Yêu cầu đã tiếp nhận vẫn tra cứu được bằng mã cũ.
+
 ## v5.56.1 – Lọc bài theo 1 ngày
 
 - Ô thời gian ở **Radar** giờ là **3 ngày** hoặc **1 ngày**, thay cho 1 giờ.

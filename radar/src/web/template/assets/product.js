@@ -199,17 +199,13 @@
         } catch { list.textContent = 'Chưa tải được lịch sử giá.'; }
       };
     }
-    const button = $('#reserve');
-    if (!product || !button) return;
+    const retry = $('#check-stock');
+    if (!product || !retry) return;
     const held = state.held.has(product.code);
-    button.hidden = !state.online;
-    button.dataset.act = held ? 'alert' : 'hold';
-    button.textContent = held ? 'Báo khi có thể giữ lại' : 'Giữ cây 30 phút';
     const label = held ? 'Đang có người giữ' : 'Đang bán';
     $('#availability').textContent = state.statusStale
-      ? (held ? 'Đã có người giữ · Chờ kiểm tra lại' : 'Chờ kiểm tra tình trạng giữ cây')
+      ? (held ? 'Đã có người giữ · Chờ kiểm tra lại' : 'Chờ kiểm tra tình trạng')
       : label;
-    const retry = $('#check-stock');
     retry.hidden = !state.statusStale;
     retry.onclick = async () => {
       retry.disabled = true;
@@ -235,34 +231,20 @@
   }
 
   function syncProductLayout() {
-    const extra = $('#item .other-options');
-    if (!extra) return;
-    const mode = document.documentElement.dataset.appearance;
-    const classic = mode === 'classic';
-    const olive = mode === 'olive';
     const info = $('#item .item-info');
+    if (!info || !app.find(state.current?.code)) return;
+    const olive = document.documentElement.dataset.appearance === 'olive';
     const specs = info.querySelector('.spec');
     if (olive && !specs) {
       const group = document.createElement('details');
       group.className = 'spec';
       group.innerHTML = '<summary>Tình trạng & thông số</summary>';
-      group.append(info.querySelector('.spec-content'));
-      info.querySelector('.services').before(group);
+      const content = info.querySelector('.spec-content');
+      content.before(group);
+      group.append(content);
     } else if (!olive && specs) {
-      extra.after(specs.querySelector('.spec-content'));
-      specs.remove();
+      specs.replaceWith(specs.querySelector('.spec-content'));
     }
-    const contacts = olive ? extra.querySelector('div') : info.querySelector('.ask');
-    for (const link of info.querySelectorAll('#i-mess,#i-zalo')) contacts.append(link);
-    const group = classic ? $('#item .services') : extra.querySelector('div');
-    for (const button of document.querySelectorAll('#item .item-info [data-act=trade], #item .item-info [data-act=alert]')) {
-      group.append(button);
-    }
-    const bag = $('#item .item-info [data-act=bag]');
-    bag.classList.toggle('text-btn', classic);
-    if (classic) $('#price-log').after(bag);
-    else group.append(bag);
-    extra.hidden = classic;
   }
 
   function renderProduct(p, sold) {
@@ -293,22 +275,10 @@
             ${sold ? '' : `<button class="pill dark olive-only" data-act="inquiry" data-code="${p.code}">Hỏi Long về cây này</button>
             <button class="pill outline olive-only" data-act="nextProduct" ${state.products.length < 2 ? 'hidden' : ''}>Cây tiếp theo →</button>`}
             ${sold ? `<button class="pill dark" data-act="hunt" data-code="${p.code}">Tìm cây tương tự</button>` :
-            `<a class="pill dark" id="i-mess" href="${chat}" target="_blank" rel="noopener">${icon('chat')} Messenger</a>
-            <a class="pill outline" id="i-zalo" href="${zalo}" target="_blank" rel="noopener">Zalo</a>`}
+            `<a class="pill dark standard-only" id="i-mess" href="${chat}" target="_blank" rel="noopener">${icon('chat')} Messenger</a>
+            <a class="pill outline standard-only" id="i-zalo" href="${zalo}" target="_blank" rel="noopener">Zalo</a>`}
           </div>
-          ${sold ? '' : `<div class="services">
-            <button data-act="visit">${icon('calendar')}Hẹn thử</button>
-            <button id="reserve" data-act="hold" hidden>Giữ cây 30 phút</button>
-            <button id="check-stock" hidden>Kiểm tra lại</button>
-          </div>
-          <details class="other-options">
-            <summary>Thêm lựa chọn ${icon('chevron')}</summary>
-            <div>
-              ${state.site.layout?.buy === false ? '' : '<button data-act="trade">Đổi bù</button>'}
-              ${p.displayPrice ? '<button data-act="alert">Báo giảm giá</button>' : ''}
-              <button data-code="${p.code}" data-act="bag">Lưu vào túi cơ của tôi</button>
-            </div>
-          </details>`}
+          ${sold ? '' : '<button class="text-btn" id="check-stock" hidden>Kiểm tra lại</button>'}
           <div class="spec-content">${specifications(p,sold)}</div>
           ${p.conditionNote ? `<p class="condition-note">${esc(p.conditionNote)}</p>` : ''}
           <div id="inspection"></div>
@@ -320,12 +290,6 @@
         <div class="grid">${more.map(other=>card(other)).join('')}</div></section>` : ''}`;
     syncProductLayout();
     gallery(p);
-    const options = $('#item .other-options');
-    if (options) options.ontoggle = () => {
-      if (options.open && document.documentElement.dataset.appearance === 'olive') {
-        options.scrollIntoView({block:'nearest'});
-      }
-    };
     updateAvailability();
     if (p.profile) {
       const container = $('#inspection');

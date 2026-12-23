@@ -73,6 +73,11 @@ if ($route === 'requests') {
     if (strlen($body) > MAX_BODY) {
         failRequest(413, 'Hãy chọn ít ảnh hơn.');
     }
+    $payload = json_decode($body);
+    if (in_array($payload->kind ?? null, ['visit', 'hold'], true) || !empty($payload->appointment)) {
+        failRequest(410, 'LC Cues đã ngừng nhận lịch hẹn và giữ cây trên web. Bạn có thể nhắn Long trực tiếp.');
+    }
+    unset($payload);
     $headers[] = 'Content-Type: application/json';
 }
 
