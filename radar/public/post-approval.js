@@ -7,7 +7,8 @@ window.postApproval = (() => {
   let days = 30, data = null, blocks = [], failed = '', pending = 0, readId = 0, resumed = 0, painted = '';
   const expanded = { groups: false, blocks: false };
 
-  const needsCare = g => ['never', 'one', 'all'].includes(g.advice) || (g.advice === 'few' && g.waiting > 0);
+  // Mới chờ vài giờ thì chưa cần để ý, từ 1 ngày mới hiện.
+  const needsCare = g => ['never', 'one', 'all'].includes(g.advice) || (g.advice === 'few' && g.oldestHours >= 24);
   const about = h => h < 36 ? `khoảng ${Math.max(1, Math.round(h))} giờ` : `khoảng ${Math.round(h / 24)} ngày`;
   const dayMonth = t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
   const groupName = g => {

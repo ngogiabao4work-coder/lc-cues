@@ -45,14 +45,14 @@ test.after(async()=>{
 const acc = (id, live, waiting, more={}) => ({acc:id,name:id==='a1'?'Acc Một':'Acc Hai',sent:live+waiting,live,waiting,notLive:0,unknown:0,typicalHours:null,timed:0,oldestHours:null,...more});
 const group = (gid, name, advice, text, accs) => {
   const sum = k => accs.reduce((n,a)=>n+a[k],0);
-  return {gid,name,url:'https://www.facebook.com/groups/'+gid,advice,text,sent:sum('sent'),live:sum('live'),waiting:sum('waiting'),notLive:sum('notLive'),unknown:sum('unknown'),oldestHours:null,accs};
+  return {gid,name,url:'https://www.facebook.com/groups/'+gid,advice,text,sent:sum('sent'),live:sum('live'),waiting:sum('waiting'),notLive:sum('notLive'),unknown:sum('unknown'),oldestHours:Math.max(...accs.map(a=>a.oldestHours||0))||null,accs};
 };
 const GROUPS = () => [
   group('1','Nhóm A','never','Chưa bài nào lên. Nên bỏ nhóm này khỏi danh sách.',[acc('a1',0,6,{oldestHours:130}),acc('a2',0,2,{notLive:3,oldestHours:50})]),
   group('2','Nhóm <img src=x onerror=boom()> B & bạn','one','Acc Một bị duyệt lâu, Acc Hai lên nhanh. Nên đăng bằng Acc Hai.',[acc('a1',2,5,{typicalHours:52,timed:2}),acc('a2',9,0,{typicalHours:.4,timed:9})]),
   group('3','Nhóm C có tên rất dài để thử xem dòng chữ xuống hàng thế nào','all','Cả hai tài khoản đều chờ lâu. Nên đăng sớm hơn hoặc giảm bài.',[acc('a1',3,4,{typicalHours:30,timed:3}),acc('a2',4,3,{typicalHours:28,timed:4})]),
-  ...'DEFGHIK'.split('').map((c,i)=>group('1'+i,'Nhóm '+c,'few','Mới gửi ít bài, xem thêm vài ngày nữa.',[acc('a1',1,1,{oldestHours:i?5+i:null})])),
-  group('30','Nhóm L','few','Ít bài.',[acc('a1',1,0)]),
+  ...'DEFGHIK'.split('').map((c,i)=>group('1'+i,'Nhóm '+c,'few','Mới gửi ít bài, xem thêm vài ngày nữa.',i?[acc('a1',1,1,{oldestHours:25+i})]:[acc('a1',1,1),acc('a2',1,0,{waiting:0,oldestHours:30})])),
+  group('30','Nhóm L','few','Ít bài.',[acc('a1',1,1,{oldestHours:6})]),
   group('31','Nhóm M','ok','Lên bình thường.',[acc('a1',8,0,{typicalHours:1,timed:8})]),
   group('32','Nhóm N','ok','Lên bình thường.',[acc('a2',7,1,{typicalHours:2,timed:7})])
 ];
