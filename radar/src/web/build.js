@@ -10,7 +10,8 @@ const { siteConfig, preferences } = require('./settings');
 const { webPrice } = require('./price');
 const { comparisonPages } = require('./comparisons');
 const { publicInspection, hasContactNumber } = require('./inspection');
-const { prepareVideo, VIDEO } = require('./video');
+const { prepareVideo } = require('./video');
+const { publishable, publicClips } = require('./imprint');
 const template = path.join(__dirname,'template');
 const base = 'https://lccues.com';
 const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -169,7 +170,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   guard(site);
   const sorted = [...rows].sort((a,b) => b.soldAt - a.soldAt || a.code.localeCompare(b.code));
   for (const row of sorted) {
-    if (row.prefs.hidden || !row.code || !row.photos.length) continue;
+    if (!publishable(row)) continue;
     if (!/^K?\d{1,9}$/.test(row.code) || codes.has(row.code)) throw Error('Mã cây không hợp lệ hoặc trùng');
     codes.add(row.code);
     const photos = [], published = new Map();
@@ -186,7 +187,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     if (!photos.length) continue;
     // 14/12 (Mít): video trong thư mục cây → mp4 720p đăng cùng web (tối đa 2 video/cây, cây đã bán thì bỏ)
     const clips = [];
-    if (!row.sold) for (const file of (row.clips || []).filter(n => VIDEO.test(n) && !/[\\/:]/.test(n) && !row.prefs.excluded.includes(n)).slice(0, 2)) {
+    for (const file of publicClips(row)) {
       const v = await encode(path.join(root,row.dir,file), vcache, root, {ffmpeg:config.ffmpeg});
       if (!v) continue;
       clips.push({src:'/v/'+v.video, poster:'/v/'+v.poster});
