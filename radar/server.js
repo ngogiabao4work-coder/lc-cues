@@ -1059,7 +1059,8 @@ server.on('request', async (req, res) => {
       }
       if (req.method !== 'POST' || !sameOrigin) return send(res,403,{error:'Hãy mở hộp thư trong Radar'});
     }
-    if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock')) && ((req.method==='POST' && !sameOrigin) ||
+    if ((u.pathname.startsWith('/api/needs') || u.pathname.startsWith('/api/stock') ||
+        ['/api/warehouse','/api/web/visibility'].includes(u.pathname)) && ((req.method==='POST' && !sameOrigin) ||
         (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
       return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
     if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||

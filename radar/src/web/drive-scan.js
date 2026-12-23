@@ -67,10 +67,20 @@ function matchFolders(items, folders, links) {
   return { matches, orphan: folders.filter(f => !f.sold && f.photos.length && !used.has(f.dir)) };
 }
 
-async function inventoryRows(db, settings) {
+// Lần quét gần nhất đã lưu trên máy, dùng khi chưa đọc được ổ Drive.
+function savedFolders(db, settings) {
+  const current = db.getSettings();
+  if (!driveSnapshotMatches(current) || rootKey(settings.config().driveRoot) !== rootKey(current.driveRoot)) return [];
+  return db.db.prepare('SELECT dir,name,catName,photos FROM drivedirs ORDER BY dir').all().map(f => ({
+    dir:f.dir, name:f.name, type:(f.catName || '').replace(/^\d+\s*[.)-]\s*/, ''), sold:norm(f.dir.split('/')[0]) === 'da ban',
+    consigned:false, photos:JSON.parse(f.photos || '[]'), videos:[]
+  }));
+}
+
+async function inventoryRows(db, settings, folders) {
   const { driveRoot } = settings.config();
   const sql = db.db;
-  const folders = await scan(driveRoot);
+  folders ??= await scan(driveRoot);
   const items = sql.prepare("SELECT id,name,price,priceWeb,status,stt,webSpec,saleDate FROM items WHERE id NOT LIKE 'trade:%' ORDER BY stt DESC").all();
   const soldIds = new Set();
   if (sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sales_order'").get()) {
@@ -129,4 +139,4 @@ async function inventoryRows(db, settings) {
   for (const rs of live.values()) if (rs.length > 1) for (const r of rs) r.missing.push('Ảnh dùng chung với ' + rs.filter(x => x !== r).map(x => '#' + (x.code || x.name)).join(', '));
   return { rows, orphan };
 }
-module.exports = { scan, matchFolders, inventoryRows };
+module.exports = { scan, matchFolders, inventoryRows, savedFolders };

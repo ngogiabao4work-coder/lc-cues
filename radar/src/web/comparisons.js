@@ -1,8 +1,9 @@
 'use strict';
 const { createHash, randomBytes } = require('node:crypto');
+const { publishable } = require('./imprint');
 
 const tokenPattern = /^[a-f0-9]{32}$/;
-const canShow = r => !r.sold && !r.prefs.hidden && r.code && r.photos.length;
+const canShow = r => !r.sold && publishable(r);
 
 // Lưu cả id Kho và mã công khai để không thế cây khác khi STT được dùng lại.
 function comparisons(settings) {

@@ -184,4 +184,4 @@ function createPrices({db,inventory,settings,request}) {
   }
   return { list, detail, setItemPrices, migrateOverrides, history:id=>{get(id);return history(id);}, legacy };
 }
-module.exports = { createPrices, priceLogger };
+module.exports = { createPrices, priceLogger, categoryOf };
