@@ -559,6 +559,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-tong.css">
 <link rel="stylesheet" href="/post-buyers.css">
 <link rel="stylesheet" href="/post-move.css">
+<link rel="stylesheet" href="/post-approval.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/assistant.css">
 <link rel="stylesheet" href="/needs.css">
@@ -1090,6 +1091,14 @@ tr.rsep:hover td{background:var(--warnbg)}
   <details class="card po-fold" id="po_history"><summary>Lịch sử đăng</summary><div id="po_runs"></div></details>
   </div>
   <div class="popane" data-p="lists">
+  <div class="card" id="pa_root">
+    <div class="po-section-head">
+      <h2 id="pa_title" tabindex="-1">Nhóm duyệt lâu</h2>
+      <div class="chips" role="group" aria-label="Khoảng thời gian"><button type="button" data-days="7">7 ngày</button><button type="button" data-days="30">30 ngày</button></div>
+    </div>
+    <p id="pa_say" role="status"></p>
+    <div id="pa_body"></div>
+  </div>
   <div class="card">
     <div class="po-section-head">
       <h2>Danh sách nhóm</h2>
@@ -2942,6 +2951,7 @@ function renderPostTab(p) {
   if (p === 'tong') window.ptList?.();
   if (p === 'prices') pricePanel.open();
   if (p === 'rep') { poReview(); poReport(); }
+  if (p === 'lists') window.postApproval?.open();
 }
 $('#post .popane[data-p="cfg"]').addEventListener('input', event => {
   if (event.target.closest('#rc_settings')) return;
@@ -3989,6 +3999,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-buyers.js"></script>
 <script src="/post-layout.js"></script>
 <script src="/post-move.js"></script>
+<script src="/post-approval.js"></script>
 <dialog id="rc_pause" aria-labelledby="rc_title">
   <form>
     <h2 id="rc_title">Tạm dừng đăng</h2>

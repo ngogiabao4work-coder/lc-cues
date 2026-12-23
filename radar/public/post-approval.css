@@ -1,0 +1,45 @@
+/* Nhóm duyệt lâu và chỗ đang ngưng up. Màu, chữ và nút theo giao diện chung. */
+#pa_title:focus { outline: none; }
+#pa_body { overflow-wrap: anywhere; }
+#pa_body[aria-busy=true] { opacity: .6; }
+#pa_body ul { list-style: none; margin: 0; padding: 0; }
+#pa_body h3 { margin: 0; color: var(--ink); font-size: var(--fs-lg); font-weight: 620; line-height: 1.35; }
+#pa_body p { margin: 0; }
+#pa_body a { color: inherit; font-weight: inherit; text-decoration: none; }
+#pa_body a:hover { text-decoration: underline; text-underline-offset: 3px; }
+#pa_say { margin: 10px 0 0; font-size: var(--fs-md); font-weight: 600; }
+#pa_body .pa-rest { margin-top: 14px; }
+.pa-fail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; font-size: var(--fs-md); color: var(--warn); }
+#pa_body .pa-groups {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 12px; margin-top: 12px;
+}
+.pa-group { container-type: inline-size; min-width: 0; padding: 14px 16px; background: var(--card2); border-radius: 12px; }
+.pa-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; }
+#pa_body .pa-top p { grid-column: 1/-1; grid-row: 2; font-size: var(--fs-md); line-height: 1.5; }
+#pa_body .pa-accs { margin-top: 10px; font-size: var(--fs-sm); color: var(--mut); }
+.pa-accs li {
+  display: grid; grid-template-columns: minmax(0, 1fr) 66px 78px 176px; gap: 2px 8px; align-items: baseline;
+  padding: 7px 0; border-top: 1px solid var(--po-hair);
+}
+.pa-accs li:last-child { padding-bottom: 0; }
+.pa-accs .pa-acc { color: var(--ink); font-weight: 600; }
+.pa-time { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.pa-accs span b { font-weight: 600; color: var(--ink); }
+.pa-accs .pa-on, .pa-accs .pa-on b { color: var(--copper); }
+@container (max-width: 419px) {
+  .pa-top { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .pa-top .btn { margin-top: 4px; }
+  .pa-accs li { display: flex; flex-wrap: wrap; gap: 2px 14px; }
+  .pa-accs .pa-acc { flex: 1 0 100%; }
+}
+#pa_body .pa-more { margin-top: 12px; }
+.pa-paused { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--po-hair); }
+#pa_body .pa-blocks { margin-top: 8px; }
+.pa-blocks li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.pa-blocks li + li { border-top: 1px solid var(--po-hair); }
+.pa-blocks li > div { display: grid; gap: 2px; min-width: 0; }
+.pa-blocks b { font-weight: 600; }
+.pa-blocks .btn { flex: none; }
+@media (max-width: 620px), (pointer: coarse) {
+  #pa_root .btn, #pa_root .chips button { min-height: 44px; }
+}
