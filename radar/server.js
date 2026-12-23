@@ -45,6 +45,7 @@ const scanner = new ScannerPool(db);
 const { PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, firstDelay, MEDIA_DIR, SHOT_DIR } = require('./src/poster');
 const { publicationReport, notionPostingDates, itemStats } = require('./src/post-report');
 const poster = new PostEngine(db, { recover: false });
+require('./src/toast').enable();   // chỉ app thật mới hiện thông báo trên máy
 const { DriveLink, drivePhotoFile, postFolderPhotos } = require('./src/drive');
 const { readCaptionNote } = require('./src/caption-note');
 const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');

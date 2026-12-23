@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.51.1 – Hết thông báo "acc bị Facebook cảnh báo" do chạy test
+
+- Bộ test của app có tạo cảnh báo giả cho acc mẫu tên "Bá Long". Khi test chạy trên máy em (ChatGPT/Codex sửa code là chạy), Windows hiện thông báo y như thật, dù acc không bị gì.
+- Từ bản này chỉ app đang chạy thật mới hiện thông báo. Cảnh báo thật của Facebook vẫn báo như cũ và có ghi trong Nhật ký.
+
 ## v5.51.0 – Khách hỏi và Tỷ lệ up trên Trang chủ
 
 - **Khách hỏi chuyển hẳn sang Trang chủ**, nằm trên cùng. Hiện 5 câu mới nhất, bấm **Xem hết** để xem thêm. Tab Khách hỏi trong Đăng bài đã bỏ, số khách chưa trả lời hiện ở nút Trang chủ.

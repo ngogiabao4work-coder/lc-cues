@@ -1,4 +1,5 @@
 'use strict';
+const { toast } = require('./toast');
 const consignMix = require('./consign-mix');
 const handoff = require('./update-resume');
 const {Recovery,durable} = require('./post-recovery');
@@ -31,7 +32,6 @@ const JP = require('./job-prices');
    ===================================================================== */
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
 const watermark = require('./watermark');
@@ -213,16 +213,6 @@ function readXlsx(buf) {
     rows.push(cells);
   }
   return rows;
-}
-
-/* ---------- thông báo trên máy (Windows) – chữ đi qua biến môi trường, không ghép vào lệnh ---------- */
-function toast(title, body) {
-  if (process.platform !== 'win32' || process.env.LCR_TEST) return;
-  const ps = `$ErrorActionPreference='SilentlyContinue';[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null;
-$t=[Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02);
-$x=$t.GetElementsByTagName('text');$x.Item(0).AppendChild($t.CreateTextNode($env:LCR_T)) > $null;$x.Item(1).AppendChild($t.CreateTextNode($env:LCR_B)) > $null;
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe').Show([Windows.UI.Notifications.ToastNotification]::new($t))`;
-  try { execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], { env: { ...process.env, LCR_T: String(title).slice(0, 120), LCR_B: String(body).slice(0, 240) }, windowsHide: true }, () => { }); } catch { }
 }
 
 /* ===================================================================== */
@@ -3978,4 +3968,4 @@ class PostEngine {
   }
 }
 
-module.exports = { AccountRunner, gapPlan, varyImages, FIRST_DEFAULT, PRESENCE_TXT, dayKey, PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, bannedIn, chooseComment, firstDelay, postToGroup, commentOnPost, findPostLink, gidOf, MEDIA_DIR, SHOT_DIR, toast };
+module.exports = { AccountRunner, gapPlan, varyImages, FIRST_DEFAULT, PRESENCE_TXT, dayKey, PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, bannedIn, chooseComment, firstDelay, postToGroup, commentOnPost, findPostLink, gidOf, MEDIA_DIR, SHOT_DIR };
