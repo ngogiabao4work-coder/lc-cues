@@ -91,12 +91,13 @@ const postLayout = (() => {
     $(empty).hidden = !rows.length || count > 0;
   }
   function filterJobs() {
-    const query = normalize($('#po_find').value), state = $('#po_filter').value;
+    const query = normalize($('#po_find').value), state = $('#po_filter').value, source = $('#po_source').value;
     const numeric = /^k?\d{1,4}$/.test(query);
     if (numeric) loadCodes();
     filter($$('#po_jobs [data-job-row]'), row => {
       const job = jobIndex.get(row.dataset.jobRow);
       if (state && state !== row.dataset.state) return false;
+      if (source && source !== row.dataset.source) return false;
       return !query || job?.text.includes(query) || (numeric && codes.get(job?.item)?.includes(query));
     }, '#po_empty');
   }
@@ -119,6 +120,7 @@ const postLayout = (() => {
   }
   $('#po_find').addEventListener('input', filterJobs);
   $('#po_filter').addEventListener('change', filterJobs);
+  $('#po_source').addEventListener('change', filterJobs);
   $('#po_groupFind').addEventListener('input', filterLists);
   $('#pw_find').addEventListener('input', filterWaiting);
   controls.addEventListener('toggle', () => { if (PO && controls.open) poAccs(); });

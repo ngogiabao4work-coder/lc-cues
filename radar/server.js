@@ -665,6 +665,14 @@ const routes = {
   },
   'POST /api/post/job/del': b => { consign.guard(b.id,'del',b); poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
   'POST /api/post/job/active': b => { consign.guard(b.id,'active',b); poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/job/acc': b => {
+    const r = require('./src/job-transfer').moveJobs(poster.store, b.ids, b.to, id => consign.guard(id, 'acc', { on: false }));
+    if (r.moved.length) {
+      poster.markReplan();
+      db.log('info', `Đăng bài: chuyển ${r.moved.length} bài sang ${poster.store.settings().accs.find(a => a.id === b.to).name}`);
+    }
+    return r;
+  },
   'POST /api/post/job/sold': b => { consign.guard(b.id,'sold',b); poster.store.setSold(b.id, !!b.sold); poster.markReplan(); db.log('info', `Đăng bài: món #${b.id} ${b.sold ? 'ĐÃ BÁN – ngừng đăng / up / trả lời' : 'bán lại'}`); return { ok: true }; },
   'POST /api/post/job/copy': b => { consign.guard(b.id,'copy',b); const st = poster.store, j = st.job(b.id); const id = st.saveJob({ ...j, wm:undefined, id: 0, title: j.title + ' (bản sao)', active: false });
     const src = path.join(MEDIA_DIR, String(j.id)), dst = path.join(MEDIA_DIR, String(id));

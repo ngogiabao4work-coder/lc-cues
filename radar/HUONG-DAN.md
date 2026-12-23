@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.52.0 – Chuyển bài sang tài khoản khác, Bài đăng hiện cả ký gửi
+
+- **Chuyển tài khoản:** Đăng bài → Bài đăng → **Chuyển tài khoản**, chọn từ acc nào sang acc nào, tick các bài rồi bấm Chuyển. Chuyển riêng một bài thì bấm **Thêm → Chuyển tài khoản** ở bài đó. Chuyển được cả bài tổng và ký gửi.
+- Bài chưa có caption cho acc mới thì app chép tạm caption đang có, em nên sửa lại cho khác giọng.
+- Bài đã lên nhóm vẫn được up, trả lời và đối soát bằng acc cũ. Mức đăng mỗi ngày của acc mới giữ nguyên. Bài đang chạy hoặc chờ chạy thì chưa chuyển được.
+- **Ký gửi** hiện chung trong Bài đăng, có ô lọc Hàng của em / Ký gửi. Bấm **Bán / trả chủ** để mở khung chi tiết ký gửi.
+
 ## v5.51.1 – Hết thông báo "acc bị Facebook cảnh báo" do chạy test
 
 - Bộ test của app có tạo cảnh báo giả cho acc mẫu tên "Bá Long". Khi test chạy trên máy em (ChatGPT/Codex sửa code là chạy), Windows hiện thông báo y như thật, dù acc không bị gì.

@@ -184,6 +184,7 @@
       dlg.close();
       flash('Đã lưu '+r.code);
       await load();
+      await loadPost();
     }
     for (const action of ['sell','return']) {
       const button = dlg.querySelector('[data-kg='+action+']');
@@ -261,6 +262,12 @@
       panel.innerHTML = '<p class="mut" role="alert">Không tải được. Bấm lại Ký gửi để thử lại. '+esc(e.message)+'</p>';
     }
   }
+  // Mở Chi tiết ngay từ danh sách Bài đăng, không cần chuyển sang Chờ lên bài.
+  window.kgDetail = async jobId => {
+    const row = (await api('/api/consign','GET',null,true)).rows.find(r => r.job?.id===jobId);
+    if (!row) return flash('Không tìm thấy món ký gửi của bài này.',5000,true);
+    detail(row);
+  };
   window.kgLedger = () => show('post','wait','kg');
   window.pwSelectSide = side => {
     for (const b of $$('#pw_side button')) {

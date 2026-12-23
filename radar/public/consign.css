@@ -1,12 +1,12 @@
 #post #pw_root.pw-kgmode :is(#pw_chips,#pw_saleWarn,#pw_warn,#pw_list,#pw_meta,.po-tools,#pw_saleScan){display:none!important}
 .pw-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 #pw_root .pw-card.hid{opacity:1}
-.kg-panel,.kg-dialog form{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.kg-panel,:is(.kg-dialog,.pm-dialog) form{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .kg-line,.kg-filters,.kg-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .kg-line{justify-content:space-between}
-.kg-panel h2,.kg-dialog h3{margin:0}
+.kg-panel h2,:is(.kg-dialog,.pm-dialog) h3{margin:0}
 .kg-panel :is(.chips,.kg-buttons){width:fit-content}
-.kg-panel small,.kg-dialog small{display:block;color:var(--mut);font-size:var(--fs-sm);line-height:1.55;overflow-wrap:anywhere}
+.kg-panel small,:is(.kg-dialog,.pm-dialog) small{display:block;color:var(--mut);font-size:var(--fs-sm);line-height:1.55;overflow-wrap:anywhere}
 .kg-filters :is(input,select){min-width:0;width:auto;max-width:100%;min-height:37px;border-radius:10px}
 .kg-filters{min-width:0;max-width:100%}
 .kg-filters input{flex:1 1 160px}
@@ -18,14 +18,14 @@
 .kg-money{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kg-buttons{gap:6px;justify-content:flex-end;justify-self:end}
 .kg-foot{border-top:1px solid var(--po-hair);padding-top:12px}
-.kg-dialog :is(h3,p){margin:0;overflow-wrap:anywhere}
+:is(.kg-dialog,.pm-dialog) :is(h3,p){margin:0;overflow-wrap:anywhere}
 .kg-folder{background:var(--bg);padding:12px;border-radius:10px;font-weight:600}
-.kg-dialog{width:min(500px,94vw);border:1px solid var(--line);border-radius:20px;padding:22px;background:var(--card);color:var(--ink);max-height:90vh;overflow:auto}
-.kg-dialog::backdrop{background:#1d191444;backdrop-filter:blur(3px)}
-.kg-dialog label{display:grid;gap:6px;font-size:var(--fs-sm);flex:1 1 155px;min-width:0}
-.kg-dialog :is(input,textarea){width:100%;min-width:0}
-.kg-dialog [role=alert]{color:var(--ban);margin:0}
-.kg-dialog [role=alert]:empty{display:none}
+:is(.kg-dialog,.pm-dialog){width:min(500px,94vw);border:1px solid var(--line);border-radius:20px;padding:22px;background:var(--card);color:var(--ink);max-height:90vh;overflow:auto}
+:is(.kg-dialog,.pm-dialog)::backdrop{background:#1d191444;backdrop-filter:blur(3px)}
+:is(.kg-dialog,.pm-dialog) label{display:grid;gap:6px;font-size:var(--fs-sm);flex:1 1 155px;min-width:0}
+:is(.kg-dialog,.pm-dialog) :is(input,textarea){width:100%;min-width:0}
+:is(.kg-dialog,.pm-dialog) [role=alert]{color:var(--ban);margin:0}
+:is(.kg-dialog,.pm-dialog) [role=alert]:empty{display:none}
 @media(max-width:1100px){
  #post #pw_kg .kg-product{grid-template-columns:56px minmax(0,1fr) auto;gap:10px}
  .kg-product .kg-buttons{grid-column:2/-1}

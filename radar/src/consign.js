@@ -192,7 +192,7 @@ class Consign {
     const row=this.x.prepare('SELECT * FROM kg_item WHERE job=?').get(jobId);
     if(!row)return;
     if(this.removing.has(row.id))fail('Đang chuyển món vào Thùng rác. Hãy tải lại sau.',409);
-    if(row.state!=='open'||!['edit','active'].includes(action)) fail('Quản lý món ở Chờ lên bài → Ký gửi để giữ đúng công nợ.');
+    if(row.state!=='open'||!['edit','active','acc'].includes(action)) fail('Quản lý món ở Chờ lên bài → Ký gửi để giữ đúng công nợ.');
     const j=this.store.job(jobId);
     if(action==='edit'){
       if(b.kind!=='kygui'||b.itemId)fail('Không thể đổi nguồn bài ký gửi.');

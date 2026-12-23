@@ -1,0 +1,15 @@
+.pm-dialog { width: min(560px, 94vw); }
+.pm-accs { display: flex; align-items: end; gap: 10px; }
+.pm-accs > span { padding-bottom: 9px; color: var(--mut); }
+.pm-accs select { width: 100%; min-width: 0; }
+.pm-tools { display: flex; align-items: center; gap: 12px; }
+.pm-tools input[type=search] { flex: 1; min-width: 0; }
+.pm-dialog .pm-all, .pm-dialog .pm-row { display: flex; align-items: center; gap: 10px; flex: none; }
+.pm-dialog .pm-all input, .pm-dialog .pm-row input { width: auto; flex: none; }
+.pm-list { max-height: 38vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-panel); }
+.pm-list > p { padding: 12px; }
+.pm-dialog .pm-row { padding: 9px 12px; cursor: pointer; }
+.pm-row + .pm-row { border-top: 1px solid var(--line); }
+.pm-row > span { min-width: 0; overflow-wrap: anywhere; }
+.pm-note { margin: 0; padding-left: 18px; color: var(--mut); font-size: var(--fs-sm); line-height: 1.55; }
+.pm-actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -559,6 +559,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-layout.css">
 <link rel="stylesheet" href="/post-tong.css">
 <link rel="stylesheet" href="/post-buyers.css">
+<link rel="stylesheet" href="/post-move.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/assistant.css">
 <link rel="stylesheet" href="/needs.css">
@@ -909,14 +910,18 @@ tr.rsep:hover td{background:var(--warnbg)}
       <h2>Bài đăng</h2>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_find" placeholder="Tìm tên hoặc mã kho" aria-label="Tìm tên món hoặc mã kho" autocomplete="off"></label>
       <button class="btn" type="button" id="po_random" aria-haspopup="dialog" onclick="if(poEdit()) captionMaker.openSingle()">Random caption</button>
+      <button class="btn" type="button" id="po_move" aria-haspopup="dialog" onclick="postMove.open()">Chuyển tài khoản</button>
       <button class="btn pri" id="po_new" onclick="poEdit()">➕ Tạo bài</button>
     </div>
     <div class="po-library-bar">
       <div id="po_jobTabs" class="chips" role="group" aria-label="Tài khoản đăng bài"></div>
+      <div class="row"><select id="po_source" aria-label="Nguồn hàng">
+        <option value="">Mọi nguồn</option><option value="own">Hàng của em</option><option value="kg">Ký gửi</option>
+      </select>
       <select id="po_filter" aria-label="Trạng thái bài đăng">
         <option value="">Mọi trạng thái</option><option value="on">Đang bật</option>
         <option value="off">Đang tắt</option><option value="sold">Đã bán</option>
-      </select>
+      </select></div>
     </div>
     <small class="mut" id="po_age" hidden></small>
     <div id="po_jobs"></div>
@@ -1530,7 +1535,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.51.1';
+const UI_VERSION = '5.52.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3088,7 +3093,7 @@ function poNext(j) { if (j.timeMode !== 'manual' || !j.active || !j.times.length
 let poJobAcc = (() => { try { return localStorage.getItem('lcr_jobacc') || ''; } catch { return ''; } })();
 function poJobTab(a) { poJobAcc = a; try { localStorage.setItem('lcr_jobacc', a); } catch { } poJobs(); $('#po_jobTabs .on')?.focus({preventScroll:true}); }
 function poJobs() {
-  const jobsAll = PO.jobs; PO = { ...PO, jobs: jobsAll.filter(j => j.kind !== 'tong' && (j.kind !== 'kygui' || !j.srcDir)) };
+  const jobsAll = PO.jobs; PO = { ...PO, jobs: jobsAll.filter(j => j.kind !== 'tong') };
   try { return poJobsDraw(); } finally { PO = { ...PO, jobs: jobsAll }; }
 }
 function poJobsDraw() {
@@ -3107,23 +3112,26 @@ function poJobsDraw() {
   const box = $('#po_jobs');
   if (!box.querySelector('tbody')) box.innerHTML = `<table><thead><tr><th>Bật</th><th>Món</th><th>Tài khoản</th><th>Nhóm</th><th>Lịch</th><th>Kết quả</th><th>Thao tác</th></tr></thead><tbody></tbody></table>`;
   syncRows(box.querySelector('tbody'),shown,j=>j.id,j => { const sold = j.status === 'daban' || j.saleOrderId;
+    // Ký gửi có công nợ với chủ: bán, trả, bỏ món đều đi qua khung Chi tiết ký gửi.
+    const kg = j.kind === 'kygui' && !!j.srcDir, noPrice = kg && !j.price && !j.active;
     const capDots = PO.settings.accs.map(a => { const c = j.caps[a.id]; const has = c.spins > 1 || (j.captions[a.id] || '').trim(); return `<span title="${esc(a.name)}: ${has ? c.spins.toLocaleString('vi') + ' bản' + (c.issues.length ? ' · ' + c.issues.join('; ') : '') : 'chưa có caption'}" style="display:inline-block;width:9px;height:9px;border-radius:var(--r-circle);margin-right:var(--s-3px);background:${!has ? 'var(--line)' : c.issues.length ? 'var(--warn)' : 'var(--mua)'}"></span>`; }).join('');
     const nx = poNext(j);
-    return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}"><td><input type="checkbox" title="Bật/tắt" aria-label="Bật đăng ${esc(j.title)}" ${j.active ? 'checked' : ''} ${sold ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
+    return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}" data-source="${j.kind === 'kygui' ? 'kg' : 'own'}"><td><input type="checkbox" title="${noPrice ? 'Cần nhập giá bán trước' : 'Bật/tắt'}" aria-label="Bật đăng ${esc(j.title)}" ${j.active ? 'checked' : ''} ${sold || noPrice ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
     <td style="max-width:340px"><div class="row" style="gap:var(--s2);flex-wrap:nowrap">${j.images[0] ? `<img alt="" loading="lazy" decoding="async" src="/media/${j.id}/${j.images[0]}" style="width:46px;height:46px;object-fit:cover;border-radius:var(--r-sm)">` : '<div style="width:46px;height:46px;border-radius:var(--r-sm);background:var(--card2);display:grid;place-items:center" data-ui-icons>📝</div>'}
-      <div><b>${esc(j.title || '(chưa đặt tên)')}</b>${captionPrices.badge(j)} ${sold ? poTag('ĐÃ BÁN', 'mua') : ''}<div class="mut" style="font-size:var(--fs-sm)">${capDots} ${j.images.length} ảnh${j.item ? ' · ' + svgIco('package') + ' ' + esc(j.item.name) : ''}${j.note && !sold ? ' · <span class="down">' + esc(j.note) + '</span>' : ''}</div>${!sold && j.autoIssue ? `<div class="down">${esc(j.autoIssue)}</div>` : ''}${!sold && j.priceMissing ? '<div class="mut">Cần bổ sung giá bán trong kho</div>' : ''}</div></div></td>
+      <div><b>${esc(j.title || '(chưa đặt tên)')}</b>${captionPrices.badge(j)} ${j.kind === 'kygui' ? poTag('Ký gửi', 'khac') : ''} ${sold ? poTag(kg ? 'ĐÃ ĐÓNG' : 'ĐÃ BÁN', 'mua') : ''}<div class="mut" style="font-size:var(--fs-sm)">${capDots} ${j.images.length} ảnh${j.item ? ' · ' + svgIco('package') + ' ' + esc(j.item.name) : ''}${j.note && !sold ? ' · <span class="down">' + esc(j.note) + '</span>' : ''}</div>${!sold && j.autoIssue ? `<div class="down">${esc(j.autoIssue)}</div>` : ''}${!sold && noPrice ? '<div class="mut">Chưa có giá bán</div>' : ''}${!sold && j.priceMissing ? '<div class="mut">Cần bổ sung giá bán trong kho</div>' : ''}</div></div></td>
     <td>${esc(accName(j.acc))}${j.accNow && j.accNow !== j.acc ? `<div class="down" style="font-size:var(--fs-sm)">→ đang dùng ${esc(accName(j.accNow))}</div>` : !j.accNow && !sold ? '<div class="down" style="font-size:var(--fs-sm)">không acc nào đăng được</div>' : ''}</td>
     <td>${j.groupMode === 'auto' ? svgIco('bot') + ' Tự chọn' : svgIco('clipboard-list') + ' ' + (PO.lists.filter(l => j.lists.includes(l.id)).map(l => esc(l.name)).join(', ') || '<span class="down">chưa chọn list</span>')}<div class="mut" style="font-size:var(--fs-sm)">${j.nGroups} nhóm · ${j.due} tới hạn</div></td>
     <td>${j.timeMode === 'auto' ? svgIco('bot') + ' Tự xếp' : (j.times.join(', ') || '—') + `<div class="mut" style="font-size:var(--fs-sm)">${j.days.length === 7 ? 'Mỗi ngày' : DAYO.filter(d => j.days.includes(d)).map(d => DAYN[d]).join(' ') || '—'}${nx ? ' · tới: ' + hm(nx) : ''}</div>`}</td>
     <td>${j.posts ? `${j.posts} bài đã xác nhận · <b class="${j.buyers ? 'up' : ''}">${j.buyers} bình luận hỏi mua</b><div class="mut" style="font-size:var(--fs-sm)">gần nhất ${hm(j.lastAt)}</div>` : '<span class="mut">Chưa có bài đã xác nhận</span>'}</td>
-    <td><div class="po-row-tools">
+    <td><div class="po-row-tools">${kg && sold ? '' : `
       <button class="btn" title="Sửa" onclick="poEdit(${j.id})">Sửa</button>
-      ${!sold && !j.itemId ? '' : j.saleOrderId ? `<button class="btn" type="button" onclick="ButtonUI.run(this, () => saleRecord.view(${j.saleOrderId},this))">Xem đơn bán</button>` : `<button class="btn ${sold ? '' : 'ok'}" title="${sold ? 'Bán lại (đăng tiếp)' : 'Ghi bán'}" data-task="poSold:${j.id},${!sold},this" onclick="ButtonUI.run(this, () => poSold(${j.id},${!sold},this))">${sold ? 'Bán lại' : 'Ghi bán'}</button>`}
+      ${kg ? `<button class="btn ok" title="Bán, trả chủ hoặc sửa giá ký gửi" data-task="kgDetail:${j.id}" onclick="ButtonUI.run(this, () => kgDetail(${j.id}))">Bán / trả chủ</button>` : !sold && !j.itemId ? '' : j.saleOrderId ? `<button class="btn" type="button" onclick="ButtonUI.run(this, () => saleRecord.view(${j.saleOrderId},this))">Xem đơn bán</button>` : `<button class="btn ${sold ? '' : 'ok'}" title="${sold ? 'Bán lại (đăng tiếp)' : 'Ghi bán'}" data-task="poSold:${j.id},${!sold},this" onclick="ButtonUI.run(this, () => poSold(${j.id},${!sold},this))">${sold ? 'Bán lại' : 'Ghi bán'}</button>`}
       <button type="button" class="btn" popovertarget="po_more_${j.id}" title="Thêm thao tác cho bài đăng">Thêm</button>
       <div popover id="po_more_${j.id}" class="po-menu" role="group" aria-label="Thao tác khác">
         <button class="btn" title="Chạy thử 1 nhóm bằng acc chính: mở khung, gõ chữ, gắn ảnh, KHÔNG bấm Đăng" data-task="poNow:${j.id},true" onclick="ButtonUI.run(this, () => poNow(${j.id},true))">Chạy thử 1 nhóm</button> <button class="btn ok" title="Đăng ngay các nhóm tới hạn" data-task="poNow:${j.id},false" onclick="ButtonUI.run(this, () => poNow(${j.id},false))" ${sold || j.manualIssue || !j.due ? 'disabled' : ''}>Đăng ngay</button>
-        <button class="btn" title="Sao chép" data-task="poCopy:${j.id}" onclick="ButtonUI.run(this, () => poCopy(${j.id}))">Sao chép</button> <button class="btn del" title="Xoá" data-task="poDel:${j.id}" onclick="ButtonUI.run(this, () => poDel(${j.id}))">Xoá bài</button>
-      </div>
+        ${sold ? '' : `<button class="btn" onclick="postMove.open(${j.id})">Chuyển tài khoản</button>`}
+        ${kg ? '' : `<button class="btn" title="Sao chép" data-task="poCopy:${j.id}" onclick="ButtonUI.run(this, () => poCopy(${j.id}))">Sao chép</button> <button class="btn del" title="Xoá" data-task="poDel:${j.id}" onclick="ButtonUI.run(this, () => poDel(${j.id}))">Xoá bài</button>`}
+      </div>`}
     </div></td></tr>`; }, (_,html)=>html, 'jobRow');
   postLayout.filterJobs();
 }
@@ -3980,6 +3988,7 @@ document.addEventListener('keydown', e => {
 <script src="/watermark.js"></script>
 <script src="/post-buyers.js"></script>
 <script src="/post-layout.js"></script>
+<script src="/post-move.js"></script>
 <dialog id="rc_pause" aria-labelledby="rc_title">
   <form>
     <h2 id="rc_title">Tạm dừng đăng</h2>
