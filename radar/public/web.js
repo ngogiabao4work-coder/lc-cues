@@ -21,8 +21,17 @@ window.webPanel = (() => {
   const control = name => q('[name="'+name+'"]');
   const selected = new Set();
   let heroEditor;
+  function navigation() {
+    const link = ([i,title]) => btn('tab',title,`data-index="${i}" aria-pressed="${i===page}"`);
+    const primary = [5,0,2];
+    const more = !primary.includes(page);
+    return `<div class="wtabs" role="group" aria-label="Quản lý web">
+      ${tabs.filter(([i])=>primary.includes(i)).map(link).join('')}
+      <button type="button" class="btn" id="webMore" aria-expanded="${more}" aria-controls="webExtra">Thêm ▾</button>
+    </div><div id="webExtra" ${more?'':'hidden'}>${tabs.filter(([i])=>!primary.includes(i)).map(link).join('')}</div>`;
+  }
   const render = () => {
-    root.innerHTML = `<div class="wtabs" role="group" aria-label="Quản lý web">${tabs.map(([i,t])=>btn('tab',t,`data-index="${i}" aria-pressed="${i===page}"`)).join('')}</div>
+    root.innerHTML = `${navigation()}
       ${state.error?`<div class="card down" role="alert">${safe(state.error)} ${btn('drive','Mở Từ Drive')}</div>`:''}
       <div id="wcontent">${[stock,drive,style,bill,publish,overview,home,policy,seo][page]()}</div>`;
     heroEditor = page===6 ? window.backgroundEditor(q('.bg-panel'),state.config.site.backgrounds,post,safe,previewDraft) : null;
@@ -275,7 +284,7 @@ window.webPanel = (() => {
       ${state.snapshot?'<small>'+stamp(state.snapshot.at)+'</small><iframe title="Xem trước lccues.com" src="/web-preview/"></iframe>':'<p class="mut">Lưu và xem trước để dựng web trên máy.</p>'}</div>`;
   }
   function siteForm(title,body,side=preview()) {
-    return `<div class="wsplit"><form class="card" data-form="site"><h2>${title}</h2>${body}
+    return `<div class="wsplit"><form class="card" data-form="site"><h2>${title}</h2>${page===2?link(6,'Chỉnh ảnh nền và nội dung trang chủ'):''}${body}
       <p class="mut">${state.config.auto?'Tự đăng đang bật. Thay đổi đã lưu sẽ lên web ở lượt tiếp theo.':'Bản lưu chỉ ở trên máy đến khi anh bấm đăng.'}</p>
       <div class="wa wend">${save('Lưu và xem trước')}${btn('saveOnly','Lưu nhanh')}</div></form>${side}</div>`;
   }
@@ -285,7 +294,7 @@ window.webPanel = (() => {
       <fieldset class="w-appearance">
         <legend>Giao diện mặc định</legend>
         <label><input type="radio" name="appearance" value="olive" ${s.layout.appearance==='olive'?'checked':''}>Ô liu</label>
-        <label><input type="radio" name="appearance" value="modern" ${s.layout.appearance!=='classic'?'checked':''}>Mới</label>
+        <label><input type="radio" name="appearance" value="modern" ${!['classic','olive'].includes(s.layout.appearance)?'checked':''}>Mới</label>
         <label><input type="radio" name="appearance" value="classic" ${s.layout.appearance==='classic'?'checked':''}>Cũ</label>
         <p class="mut">Ô liu dùng tiêu đề Spectral và màu cát cố định. Bảng màu bên dưới áp dụng cho Mới và Cũ.</p>
         <p class="mut">Áp dụng cho khách lần đầu ghé web và khách chọn “Theo cửa hàng”.</p>
@@ -823,6 +832,12 @@ window.webPanel = (() => {
     editing=''; await load();
   }
   root.addEventListener('click', e=>{
+    if (e.target.closest('#webMore')) {
+      const extra=q('#webExtra');
+      extra.hidden=!extra.hidden;
+      q('#webMore').setAttribute('aria-expanded',String(!extra.hidden));
+      return;
+    }
     const b=e.target.closest('[data-web]');
     if (b) perform(b,()=>action(b));
     else placeMark(e);
@@ -928,7 +943,15 @@ window.webPanel = (() => {
       if (f.dataset.form==='invoice') await exportBill(f);
     });
   });
-  return {selectInvoices() {
+  let pendingItem='';
+  return {selectItem(id) {
+    if (dirty || busy) return false;
+    pendingItem=id;
+    page=0;
+    search='';
+    onlyMissing=false;
+    return true;
+  }, selectInvoices() {
     if (dirty || busy) return false;
     page = 3;
     return true;
@@ -936,6 +959,17 @@ window.webPanel = (() => {
     if (dirty || busy) return;
     editing='';
     if(!state.config) root.innerHTML='<div class="card" role="status">Đang mở quản trị website…</div>';
-    return perform(null,()=>load());
+    const id=pendingItem;
+    pendingItem='';
+    return perform(null,async()=>{
+      await load();
+      if (!id || tab!=='web') return;
+      const row=list().find(item=>item.id===id);
+      if (!row) throw Error('Món này không còn trong kho web.');
+      editing=id;
+      draft=structuredClone(row);
+      table();
+      q('.wdetail').scrollIntoView({block:'start'});
+    });
   }};
 })();

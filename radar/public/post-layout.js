@@ -31,6 +31,27 @@ const postLayout = (() => {
       $('#po_edT').focus({preventScroll:true});
     } else poEdit();
   });
+  $('#po_drafts').onclick = ButtonUI.action(async () => {
+    try { await loadPost(true); }
+    catch (e) { return flash(e.message,5000,true); }
+    if (tab !== 'post' || !PO) return;
+    const jobs = PO.jobs.filter(j=>!j.active && !j.saleOrderId && j.status!=='daban');
+    const dialog = document.createElement('dialog');
+    dialog.className = 'wh-dialog';
+    dialog.setAttribute('aria-label','Bản nháp và bài đang tắt');
+    dialog.innerHTML = `<div class="wh-tools"><h2>Bản nháp và bài đang tắt</h2><button class="btn" aria-label="Đóng">${svgIco('x')}</button></div>
+      ${jobs.map(j=>`<button class="po-resume" data-id="${j.id}"><b>${esc(j.title || 'Chưa đặt tên')}</b>
+        <small>${j.kind==='tong'?'Bài tổng':j.kind==='kygui'?'Ký gửi':'Bài đơn'} · ${esc(accName(j.acc))}</small></button>`).join('') || '<p>Chưa có bài nào được lưu ở trạng thái tắt.</p>'}`;
+    dialog.onclose = () => dialog.remove();
+    dialog.onclick = e=>{
+      const button = e.target.closest('button');
+      if (!button) return;
+      dialog.close();
+      if (button.dataset.id && PO.jobs.some(j=>j.id===Number(button.dataset.id))) poEdit(Number(button.dataset.id));
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
   let backTo = null;
   let jobIndex = new Map(), groupIndex = new Map();
   function status(data) {

@@ -4,6 +4,7 @@ window.postRecovery = (() => {
   const endpoint='/api/post/recovery', notice=$('#rc_notice'), live=$('#rc_live');
   const dialog=$('#rc_pause'), duration=$('#rc_duration'), time=$('#rc_time');
   const fields=[$('#rc_auto'),$('#rc_seconds'),$('#rc_hours')];
+  let expanded = false, interrupted = false;
   let previous='', writing=false, target='', revision=0;
   function el(tag,text,cls) {
     const node=document.createElement(tag);
@@ -43,8 +44,28 @@ window.postRecovery = (() => {
       const list=rows.filter(r=>!!r.type===held);
       parent.replaceChildren();
       parent.hidden=!list.length;
-      if (!list.length) continue;
+      if (!list.length) {
+        if (held) {
+          interrupted=false;
+          expanded=false;
+        }
+        continue;
+      }
       const title=held ? (list.some(r=>r.type==='crash')?'Phiên đăng bị gián đoạn':'Đã giữ phiên đăng') : 'Phiên đang chạy';
+      if (held) {
+        const crash=list.some(r=>r.type==='crash');
+        if (crash && !interrupted) expanded=true;
+        interrupted=crash;
+        const toggle=el('button',title+' · '+list.length,'rc-toggle');
+        toggle.type='button';
+        const update=()=>{
+          toggle.setAttribute('aria-expanded',String(expanded));
+          notice.classList.toggle('rc-folded',!expanded);
+        };
+        toggle.onclick=()=>{ expanded=!expanded; update(); };
+        parent.append(toggle);
+        update();
+      }
       const head=line(parent,title,held?'Lượt chưa rõ kết quả sẽ được đối soát.':null);
       if (!held) head.append(button('Lưu phiên và đóng Radar','saveQuit','*'));
       if (list.length>1) {

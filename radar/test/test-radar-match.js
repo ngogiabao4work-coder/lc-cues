@@ -20,7 +20,9 @@ test('Sao lưu và nhập lại Kho gốc giữ bộ lọc, người đăng và 
   const source=setup(t), target=setup(t);
   source.post('a','Tìm ngọn Revo 12.4 tại HCM',{region:'HCM'});
   source.post('b','Tìm ngọn Revo 12.4 tại Hà Nội');
-  source.x.exec(`UPDATE posts SET authorId='123456',akey='123456',author='Khách thử',origin='canhan',
+  // Hai bài trong cùng lần quét có thể trùng cả mili giây.
+  source.x.exec(`UPDATE posts SET capturedAt=(SELECT MAX(capturedAt) FROM posts);
+    UPDATE posts SET authorId='123456',akey='123456',author='Khách thử',origin='canhan',
     cmtCnt=5,aiBy='test',copyOf='nguồn',note='Mã 001' WHERE id='a';
     UPDATE posts SET akey='anon:b',author='Thành viên ẩn danh',anon=1,hn=1 WHERE id='b'`);
   const rows=JSON.parse(JSON.stringify(source.db.exportAll()));

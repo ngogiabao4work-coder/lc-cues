@@ -242,6 +242,7 @@ test('ngắt tiến trình, mở lại, giữ phiên trên Chrome rồi lưu và
   assert.equal(saved.rows[0].wake,0);
   assert.equal(saved.rows[0].done,1);
   await page.reload();
+  await held.locator('.rc-toggle[aria-expanded=false]').click();
   await held.locator('[data-action="cancel"]').click();
   await held.waitFor({state:'hidden'});
   assert.equal((await get('/api/post/recovery')).rows.length,0);

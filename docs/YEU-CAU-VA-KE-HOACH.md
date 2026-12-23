@@ -88,6 +88,11 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 
 ## 5. Yêu cầu đã làm
 
+### Kho và giao diện bán hàng
+| Yêu cầu của Long | Kết quả | Bản |
+|---|---|---|
+| Tách Kho, tinh gọn Đăng bài và Quản trị web | Chọn món từ Kho sang bài đơn hoặc bài tổng, xem ảnh cạnh caption, gom menu web và sửa lựa chọn Ô liu | 5.55.0 |
+
 ### Đăng bài và tài khoản
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|

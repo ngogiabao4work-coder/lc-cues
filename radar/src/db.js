@@ -1837,7 +1837,7 @@ class DB {
     c.black = this.authorList('black').size;
     return c;
   }
-  exportAll() { return this.db.prepare('SELECT * FROM posts ORDER BY capturedAt DESC').all(); }
+  exportAll() { return this.db.prepare('SELECT * FROM posts ORDER BY capturedAt DESC, id DESC').all(); }
   importRows(rows) {
     if (!Array.isArray(rows)) throw Object.assign(new Error('Tệp JSON cần chứa danh sách bài.'), { http:400 });
     const cols = [

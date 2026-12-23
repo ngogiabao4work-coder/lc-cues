@@ -471,12 +471,14 @@
   }
   function add(ids) {
     if (S.members.length + ids.length > MAX_ITEMS) { $('#pt_pickmsg').textContent = `Mỗi bài tổng tối đa ${MAX_ITEMS} món.`; return; }
+    $('#pt_pickmsg').textContent = '';
     const added = ids.map(itemId => ({ itemId, photos: [], auto: true }));
     S.members.push(...added);
     membersChanged();
     for (const m of added) loadPhotos(m);
-    const box = $('#pt_members');
-    box.scrollTop = box.scrollHeight;
+    if (S.members.length===added.length && document.activeElement?.closest('#pt_pick')) {
+      $('#pt_pick').scrollIntoView({block:'nearest'});
+    }
   }
   function remove(gone) {
     S.members = S.members.filter(m => !gone.includes(m));
@@ -539,9 +541,15 @@
   }
 
   /* ---------- hộp thoại ---------- */
-  async function open(job) {
+  async function open(job, selected = []) {
     await tongKit.load();
     if (S) return;
+    if (selected.length && (tab !== 'post' || poSub !== 'tong')) return;
+    if (selected.some(id => itemOf(id)?.status !== 'Còn hàng')) {
+      flash('Kho vừa thay đổi. Mở lại Kho để kiểm tra món đã chọn.', 5000, true);
+      return;
+    }
+    if (!PO.settings.accs.length) return flash('Thêm tài khoản đăng trước khi tạo bài tổng.');
     const accs = PO.settings.accs, acc = job?.acc || accs[0].id, last = job?.collage?.style ? job.collage : tongKit.look, autoCap = job ? null : tongKit.caption('all');
     S = { id: job?.id || 0, updatedAt: job?.updatedAt, title: job?.title || '', acc, frames: job?.collage?.frames || 1, autoFrames: !job,
       style: last.style || 'luoi', hero: job?.collage?.hero || '', own: last.own !== false, tidy: last.tidy !== false, max: last.max || 12,
@@ -560,19 +568,22 @@
       dlg.addEventListener('click', onClick);
       dlg.addEventListener('input', onInput);
       dlg.addEventListener('cancel', e => { if (e.target === dlg && !leave()) e.preventDefault(); });
-      dlg.addEventListener('close', e => { if (e.target !== dlg) return; S.frame.destroy(); S = null; dlg.replaceChildren(); });
+      dlg.addEventListener('close', e => { if (e.target !== dlg) return; clearTimeout(S.sizing); S.frame.destroy(); S = null; dlg.replaceChildren(); });
     }
     const main = !S.id ? 'Lưu và bật đăng' : S.active ? 'Lưu thay đổi' : 'Lưu và bật đăng';
     dlg.innerHTML = `<div class="pt-head"><h2 id="pt_heading">${S.id ? 'Sửa bài tổng' : 'Tạo bài tổng'}</h2>
         <input id="pt_title" aria-label="Tên bài" value="${esc(S.title)}" placeholder="Tên bài cho dễ nhận, ví dụ Ngọn mộc dưới 3 triệu"><button type="button" class="btn" data-pt-close>Đóng</button></div>
+      <div class="pt-jump" role="group" aria-label="Đi tới phần soạn bài">
+        <button type="button" data-pt-jump="pt-col-pick">Chọn món</button>
+        <button type="button" data-pt-jump="pt-col-photos">Ảnh</button>
+        <button type="button" data-pt-jump="pt-layout">Khung</button>
+        <button type="button" data-pt-jump="pt-text">Caption</button>
+        <button type="button" data-pt-jump="pt-target">Nhóm</button>
+      </div>
       <div class="pt-body">
-        <div class="pt-part pt-col-pick"><h3><span>1</span>Chọn món</h3><div id="pt_types" role="group" aria-label="Loại bài"></div><div id="pt_groups">${groupControl()}</div>
-          <input type="search" id="pt_find" aria-label="Tìm món" placeholder="Tìm món còn hàng"><div class="warnline" id="pt_pickmsg" role="status"></div><div id="pt_pick"></div></div>
-        <div class="pt-part pt-col-photos"><h3><span>2</span>Ảnh từng món</h3><div class="mut">Thứ tự món là số trên ảnh. Mỗi món tối đa ${MAX_PHOTOS} ảnh.</div>
-          <div><button type="button" class="btn btn-sm" data-pt-best>Chọn ảnh đẹp nhất cho từng món</button></div>
-          <div class="pt-drop" id="pt_drop" hidden></div><div id="pt_members" data-empty="Bấm món ở mục 1 để thêm vào bài."></div></div>
-        <div class="pt-col-post">
-          <div class="pt-part"><h3><span>3</span>Kiểu ảnh<b id="pt_set" role="status"></b></h3>
+        <div class="pt-work">
+          <div class="pt-part pt-layout"><h3><span>3</span>Kiểu ảnh<b id="pt_set" role="status"></b></h3>
+            <div id="pt_shots"></div>
             <div class="pt-styles" role="radiogroup" aria-label="Kiểu khung">${Object.entries(STYLES).map(([key, [name, art]]) => `<label><input type="radio" name="pt_style" value="${key}"><svg viewBox="0 0 64 80" width="48" height="60" aria-hidden="true">${art}</svg><span>${name}</span></label>`).join('')}</div>
             ${job && !job.collage?.style ? '<div class="mut">Bài này đang dùng khung kiểu cũ. Lưu lại sẽ đổi sang kiểu đang chọn.</div>' : ''}
             <label class="f pt-hero" hidden><span>Cây chính</span><select id="pt_hero"></select></label>
@@ -585,15 +596,22 @@
             <div class="pt-frames"><label class="f"><span>Số khung</span><select id="pt_frames">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join('')}</select></label>
               <label class="f"><span>Tối đa</span><select id="pt_max">${[...new Set([...MAX_CHOICES, S.max])].sort((a, b) => a - b).map(n => `<option value="${n}">${n} ảnh một bài</option>`).join('')}</select></label>
               <button type="button" class="btn btn-sm" data-pt-prev disabled>Xem đúng cỡ đăng</button></div>
-            <div id="pt_shots"></div><div class="mut" id="pt_left"></div><div id="pt_sizes" role="status"></div></div>
-          <div class="pt-part"><h3><span>4</span>Caption</h3><label class="f pt-acc"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+            <div class="mut" id="pt_left"></div><div id="pt_sizes" role="status"></div></div>
+          <div class="pt-part pt-col-pick"><h3><span>1</span>Chọn món</h3><div id="pt_types" role="group" aria-label="Loại bài"></div><div id="pt_groups">${groupControl()}</div>
+            <input type="search" id="pt_find" aria-label="Tìm món" placeholder="Tìm món còn hàng"><div class="warnline" id="pt_pickmsg" role="status"></div><div id="pt_pick"></div></div>
+          <div class="pt-part pt-col-photos"><h3><span>2</span>Ảnh từng món</h3><div class="mut">Thứ tự món là số trên ảnh. Mỗi món tối đa ${MAX_PHOTOS} ảnh.</div>
+            <div><button type="button" class="btn btn-sm" data-pt-best>Chọn ảnh đẹp nhất cho từng món</button></div>
+            <div class="pt-drop" id="pt_drop" hidden></div><div id="pt_members" data-empty="Bấm món ở mục 1 để thêm vào bài."></div></div>
+        </div>
+        <div class="pt-col-post">
+          <div class="pt-part pt-text"><h3><span>4</span>Caption</h3><label class="f pt-acc"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
             <div class="pt-kit"><button type="button" class="btn btn-sm" data-pt-use></button><button type="button" class="btn btn-sm" data-pt-keep></button><button type="button" class="btn btn-sm" data-pt-forget data-confirm="Bỏ mẫu đã lưu, dùng lại mẫu có sẵn?">Bỏ mẫu đã lưu</button></div>
             <div id="pt_cap_main"></div>
             <details id="pt_lines_box" open><summary>Sửa từng dòng trong {ds}</summary><div class="mut">Sửa chữ nào cũng được. {số} và {giá mx} để app tự điền số và giá trong Kho.</div><div id="pt_lines"></div></details>
             <label class="f pt-acc"><span>Mỗi dòng {ds}</span><select id="pt_line">${[...tongCaption.presets, ...(tongCaption.presets.some(p => p[1] === S.lineTemplate) ? [] : [['Mẫu riêng của bài', S.lineTemplate]])].map(([name, value]) => `<option value="${esc(value)}" ${value === S.lineTemplate ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select></label>
             <div class="mut">{ds chi tiết} ghi giá đầy đủ. Giá lấy từ Kho lúc đăng.</div>
             <details id="pt_others"><summary></summary><div id="pt_cap_rest">${accs.map(capHtml).join('')}</div></details></div>
-          <div class="pt-part"><h3><span>5</span>Nhóm đăng</h3><div id="pt_lists" tabindex="-1">${PO.lists.map(l => `<label><input type="checkbox" data-pt-list="${l.id}" ${S.lists.includes(l.id) ? 'checked' : ''}><span>${esc(l.name)} <small class="mut">${l.n} nhóm</small></span></label>`).join('') || '<span class="mut">Chưa có danh sách nhóm. Tạo ở Nâng cao → Nhóm đăng bài.</span>'}</div>
+          <div class="pt-part pt-target"><h3><span>5</span>Nhóm đăng</h3><div id="pt_lists" tabindex="-1">${PO.lists.map(l => `<label><input type="checkbox" data-pt-list="${l.id}" ${S.lists.includes(l.id) ? 'checked' : ''}><span>${esc(l.name)} <small class="mut">${l.n} nhóm</small></span></label>`).join('') || '<span class="mut">Chưa có danh sách nhóm. Tạo ở Nâng cao → Nhóm đăng bài.</span>'}</div>
             <div class="mut">Giờ đăng do app tự xếp.</div></div>
           <div class="pt-part"><h3><span>6</span>Xem trước</h3><div id="pt_fb"></div></div>
         </div>
@@ -609,8 +627,14 @@
     S.frame = fbFrame.init($('#pt_fb'), () => S && { jobId: S.id || undefined, kind: 'tong', members: payload(), ...look(), lineTemplate: S.lineTemplate, captions: S.caps, acc: S.acc, lists: S.lists, groupMode: 'list', ignoredPrices: S.ignored }, {},
       async () => (await api('/api/post/collage/preview', 'POST', { jobId: S.id || undefined, members: payload(), ...look() }, true)).frames, drawShots);
     dlg.showModal();
-    $('#pt_find').focus();
-    for (const m of S.members) loadPhotos(m);
+    if (selected.length) {
+      setType(tongKit.guess(selected));
+      add(selected);
+      $('#pt_title').focus({preventScroll:true});
+    } else {
+      if (!job) $('#pt_find').focus();
+      for (const m of S.members) loadPhotos(m);
+    }
     for (const a of accs) if (S.caps[a.id]?.trim()) S.checkCap[a.id]();
     status();
   }
@@ -667,7 +691,18 @@
   async function onClick(ev) {
     const t = ev.target.closest('button'); if (!t || !S) return;
     const d = t.dataset, m = S.members.find(x => x.node === t.closest('.pt-card'));
-    if (d.ptClose !== undefined) { if (leave()) $('#pt_dlg').close(); }
+    if (d.ptJump) {
+      if (d.ptJump === 'pt-col-photos' && !S.members.length) {
+        $('#pt_find').focus();
+        $('#pt_pickmsg').textContent = 'Chọn món trước để xem ảnh.';
+        return;
+      }
+      const part = $('#pt_dlg .' + d.ptJump);
+      part.tabIndex = -1;
+      part.focus({preventScroll:true});
+      part.scrollIntoView({block:'start'});
+    }
+    else if (d.ptClose !== undefined) { if (leave()) $('#pt_dlg').close(); }
     else if (d.ptAdd) {
       const i = Array.from(t.parentElement.children).indexOf(t);
       add([d.ptAdd]);
@@ -781,6 +816,7 @@
     list();
   });
 
+  window.ptLimit = MAX_ITEMS;
   window.ptEdit = open;
   window.ptList = list;
 })();

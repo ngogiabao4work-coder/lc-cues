@@ -1,0 +1,132 @@
+/* Kho, điều hướng bán hàng và các phần dùng chung với Quản trị web. */
+#warehouse { min-width:0; padding-bottom:90px }
+.wh-tabs,.wh-tools,.wh-chips,#wh_selection,#webExtra,.pt-jump {
+  display:flex; align-items:center; gap:8px;
+}
+.wh-tabs,.wh-chips,.pt-jump {
+  overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin;
+}
+.wh-tabs,.wh-tools,.wh-chips { margin-bottom:16px }
+.wh-tabs button,.wh-chips button,.pt-jump button,.rc-toggle,#wh_grid button {
+  border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:0;
+}
+.wh-tabs button,.pt-jump button,.wh-chips button {
+  flex:none; min-height:41px; font-weight:550; color:var(--mut); padding:6px 10px;
+}
+.wh-tabs { border-bottom:1px solid var(--line); gap:20px }
+.wh-tabs button { padding-inline:0; border-bottom:3px solid transparent }
+.wh-tabs button[aria-pressed=true] { color:var(--acc); border-color:var(--acc) }
+.wh-chips button { border-radius:24px; padding:6px 14px }
+.wh-chips button[aria-pressed=true],.wh-chips button:hover {
+  color:var(--card); background:var(--acc);
+}
+.wh-tools label {
+  background:var(--card); border:1px solid var(--line2); border-radius:9px;
+  display:flex; align-items:center; padding-left:12px; min-width:0; width:min(340px,65%);
+}
+.wh-tools input { background:transparent; border:none; width:100%; min-width:0; min-height:40px }
+.wh-tools small { color:var(--mut); white-space:nowrap }
+.wh-tools .btn { margin-left:auto }
+#wh_grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:22px 16px }
+#wh_grid article { min-width:0; position:relative }
+#wh_grid .wh-photo {
+  display:block; width:100%; aspect-ratio:1.38; overflow:hidden; position:relative;
+  background:var(--card2); border-radius:10px; margin-bottom:10px;
+}
+.wh-photo img,.wh-dialog img { width:100%; height:100%; object-fit:cover; display:block }
+.wh-photo span:not(.mut) {
+  position:absolute; bottom:9px; left:9px; background:#111c; color:white;
+  padding:3px 7px; border-radius:5px; font-size:12px;
+}
+#wh_grid .wh-pick {
+  display:grid; place-items:center; background:var(--card); color:var(--acc);
+  position:absolute; top:8px; right:8px; width:40px; height:40px; border-radius:50%;
+  border:1px solid var(--line2);
+}
+#wh_grid .wh-pick[aria-pressed=true] { background:#eedfb8; color:#20371f }
+#wh_grid article:has([aria-pressed=true]) .wh-photo { outline:3px solid var(--acc); outline-offset:1px }
+#wh_grid h3 {
+  margin:3px 0; font:500 20px/1.22 var(--display); color:var(--ink); letter-spacing:-.025em;
+}
+#wh_grid h3 button { text-align:left; overflow-wrap:anywhere }
+#wh_grid small { display:block; color:var(--copper); font-size:13px }
+#wh_grid [data-price-id] { font-weight:680; color:var(--acc); min-height:34px }
+#wh_grid [data-price-id] svg { width:14px; opacity:.65 }
+#wh_grid .wh-issue { margin-top:5px; color:var(--mut) }
+#wh_selection {
+  position:sticky; bottom:10px; background:var(--card); border:1px solid var(--line);
+  padding:10px; border-radius:12px; margin-top:16px; box-shadow:var(--sh2); z-index:5;
+}
+#wh_selection[hidden],#webExtra[hidden] { display:none }
+#wh_selection button:first-child { margin-right:auto }
+.wh-dialog { width:min(540px,96vw); max-height:94dvh; padding:18px; border:0; border-radius:16px; background:var(--card); color:var(--ink) }
+.po-resume {
+  width:100%; display:grid; gap:3px; padding:12px 6px; text-align:left;
+  font:inherit; background:none; color:var(--ink); border:none; border-top:1px solid var(--line);
+  cursor:pointer; overflow-wrap:anywhere;
+}
+.po-resume:hover { background:var(--card2) }
+.po-resume small { color:var(--mut) }
+.wh-dialog::backdrop { background:var(--command-backdrop) }
+.wh-dialog h2 { margin:0; font:500 22px var(--display) }
+.wh-large img { height:min(42dvh,420px); object-fit:contain; background:#151814; border-radius:10px }
+.wh-dialog .wh-chips { padding:6px 2px }
+.wh-dialog .wh-chips button { width:68px; height:68px; padding:3px; border-radius:8px }
+.wh-dialog .wh-chips img { border-radius:6px }
+#rc_notice { margin:6px 0 8px; padding:0 12px; border-radius:9px }
+#rc_notice.rc-folded .rc-row { display:none }
+.rc-toggle { display:flex; align-items:center; width:100%; min-height:38px; font-size:13px; font-weight:600 }
+.rc-toggle::after { content:'Thu gọn ▴'; margin-left:auto; color:var(--mut) }
+.rc-toggle[aria-expanded=false]::after { content:'Xem ▾' }
+#webExtra { flex-wrap:wrap; margin-bottom:14px }
+#webExtra button[aria-pressed=true],#webMore[aria-expanded=true] { background:var(--accbg); color:var(--acc) }
+#web .wtabs { flex-wrap:nowrap; justify-content:flex-start; gap:clamp(6px,2vw,22px) }
+#web .wtabs button { padding-inline:0; min-width:0 }
+#web .wdetail { scroll-margin-top:88px }
+#post #po_sub:not(.po-expanded) { border-radius:0; background:transparent; border-bottom:1px solid var(--line); padding:0; overflow-x:auto }
+#post #po_sub:not(.po-expanded) button { min-height:42px; border-radius:0; border-bottom:3px solid transparent }
+#post #po_sub:not(.po-expanded) button.on { background:none; color:var(--acc); box-shadow:none; border-color:var(--acc) }
+@media(max-width:700px) {
+  .wh-tabs { gap:13px }
+  .wh-tabs button,.wh-chips button { font-size:13px }
+  .wh-tools,.wh-chips,.wh-tabs { margin-bottom:10px }
+  .wh-chips button { padding-inline:10px }
+  #wh_grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 12px }
+  #wh_grid .wh-photo { aspect-ratio:.97 }
+  #wh_grid h3 { font-size:18px }
+  #wh_selection { gap:4px; padding:6px; bottom:calc(62px + env(safe-area-inset-bottom)) }
+  #wh_selection .btn { padding-inline:7px; min-height:42px; font-size:13px }
+  #web .wtabs { justify-content:space-between }
+  #web .wtabs button { font-size:clamp(12px,3.4vw,14px) }
+  #post .po-shell { gap:5px }
+  #post .po-shortcuts .btn { font-size:13px; min-width:0; padding-inline:4px }
+  #post #po_sub:not(.po-expanded) button { padding-inline:6px; font-size:13px }
+  #web .wsplit:has(.w-appearance) .wpreview { order:-1 }
+  #web .wsplit:has(.w-appearance) iframe { height:clamp(310px,42dvh,430px) }
+}
+
+#salesNav { display:none }
+@media(max-width:700px) {
+  .in-sales aside { position:static }
+  .in-sales .top { padding-block:6px; margin-bottom:6px }
+  .in-sales #rc_notice.rc-folded { background:transparent; border:0; padding:0; margin:0 }
+  .in-sales #rc_notice.rc-folded .rc-toggle { color:var(--copper); min-height:34px }
+  .in-sales #rc_live .rc-row { padding-block:6px }
+  .in-sales #rc_live .rc-desc span { display:inline; margin-left:6px }
+  .in-sales #rc_live .rc-row:first-child .rc-desc { flex:1 1 100px }
+  .in-sales #rc_live strong { font-size:13px }
+  .in-sales #salesNav {
+    display:flex; position:fixed; inset:auto 0 0; z-index:14;
+    background:var(--side); padding:4px 5px calc(4px + env(safe-area-inset-bottom));
+  }
+  #salesNav button {
+    display:grid; flex:1; justify-items:center; border:none; border-radius:8px;
+    color:var(--sideInk); background:none; padding:5px 0; font:550 12px/1.5 var(--f);
+  }
+  #salesNav button[aria-current] { color:var(--side); background:var(--sideInk) }
+  body.in-sales main { padding-bottom:calc(136px + env(safe-area-inset-bottom)) }
+  .in-sales #post .pe-editor-actions { bottom:calc(59px + env(safe-area-inset-bottom)) }
+  .in-sales #flash { bottom:calc(70px + env(safe-area-inset-bottom)) !important }
+  .in-sales #salesNav:has(~ main .pc-modal:not([hidden])) { display:none }
+  .in-sales:has(.hpane.on) #salesNav { display:none }
+}

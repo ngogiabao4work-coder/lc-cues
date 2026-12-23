@@ -204,6 +204,15 @@
     } catch (e) { flash('Lỗi: ' + e.message); }
   }
 
+  window.pwCompose = async id => {
+    const [data] = await Promise.all([api('/api/post/waiting'),loadPost(true)]);
+    if (tab !== 'warehouse') return;
+    const item = data.rows.find(row => row.id === id && !row.sold);
+    if (!item) return flash('Món này không còn trong Kho.');
+    if (item.jobs.length > 1) return window.pwOpenMatch(id);
+    return pwEdit(item,item.jobs[0]?.id);
+  };
+
   async function pwEdit(item, jobId = 0) {
     if (!PO || (jobId && !PO.jobs.some(j => j.id === jobId))) await loadPost();
     if (!PO || (jobId && !PO.jobs.some(j => j.id === jobId))) return flash('Bài này vừa thay đổi. Mở lại mục Chờ lên bài để tải trạng thái mới.');

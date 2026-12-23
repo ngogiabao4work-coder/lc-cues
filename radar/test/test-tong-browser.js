@@ -119,6 +119,28 @@ test('tạo bài: món thiếu ảnh bỏ một lần bấm, thiếu nhóm thì 
   assert.deepEqual([saved.collage.style, saved.images.length], ['luoi', 5], 'mặc định Lưới kín, sáu ảnh thành hai khung, thêm ba ảnh riêng');
 });
 
+test('Kho chọn nhiều món theo thứ tự, giữ lựa chọn khi lọc và mở Bài tổng', async t => {
+  const page = await open(t, 390);
+  await page.click('#salesNav [data-page=warehouse]');
+  await page.fill('#wh_query','ngon hai');
+  await page.click('[data-item=m2] [data-wh=pick]');
+  await page.fill('#wh_query','ngon mot');
+  await page.click('[data-item=m1] [data-wh=pick]');
+  await page.click('[data-wh=bundle]');
+  await page.waitForSelector('#pt_dlg [data-pt-cell]');
+  assert.deepEqual(await page.locator('#pt_members .pt-card').evaluateAll(cards=>cards.map(c=>c.dataset.ptMember)), ['m2','m1']);
+  await page.click('[data-pt-jump=pt-text]');
+  assert.ok(await page.locator('#pt_cap_main textarea').first().isVisible());
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  await page.fill('#pt_title','Bài từ kho');
+  await page.click('[data-pt-draft]');
+  await page.waitForSelector('#pt_dlg',{state:'hidden'});
+  await page.click('#po_drafts');
+  await page.getByRole('button',{name:/Bài từ kho/}).click();
+  await page.waitForSelector('#pt_dlg[open]');
+  assert.equal(await page.inputValue('#pt_title'),'Bài từ kho');
+});
+
 test('bài cũ không đăng được hiện lý do, sửa xong thì hết', async t => {
   const page = await open(t), row = page.locator('.pt-row').filter({ hasText: 'Bài cũ thiếu nhóm' });
   assert.match(await row.innerText(), /Không đăng được[\s\S]+Chưa chọn danh sách nhóm đăng/);

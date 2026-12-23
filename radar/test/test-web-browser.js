@@ -96,13 +96,16 @@ async function check(url) {
     }), 'Tiêu đề Radar tải được Spectral tiếng Việt');
     const web=page.locator('#web'), btn=k=>web.locator('[data-web="'+k+'"]').first();
     const tab=async i=>{
-      await web.locator('[data-web="tab"][data-index="'+i+'"]').click();
+      const target=web.locator('[data-web="tab"][data-index="'+i+'"]');
+      if(!await target.isVisible()) await web.locator('#webMore').click();
+      await target.click();
       await web.locator('[data-web="tab"][data-index="'+i+'"][aria-pressed=true]').waitFor();
     };
     const input=k=>web.locator('[name="'+k+'"]').first();
     const snap=async name=>{if(process.env.LCR_WEB_SHOT)await page.screenshot({path:process.env.LCR_WEB_SHOT+'/'+name+'.png'});};
     await web.locator('.wsummary').waitFor();
     assert.equal(await web.locator('[data-web=tab]').count(),9);
+    assert.equal(await web.locator('.wtabs button:visible').count(),4);
     assert.equal(scans,0);
     assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(248, 242, 228)');
     await snap('web-dashboard');
@@ -160,6 +163,12 @@ async function check(url) {
     await input('videos').waitFor();
     await btn('cancel').click();
     await tab(2);
+    await web.locator('[name=appearance][value=olive]').check();
+    await btn('saveOnly').click();
+    await page.waitForFunction(()=>!document.querySelector('#web [aria-busy=true]'));
+    await tab(5);
+    await tab(2);
+    assert.equal(await web.locator('[name=appearance]:checked').inputValue(),'olive');
     await web.locator('[name=appearance][value=classic]').check();
     await input('columns').selectOption('3');
     await btn('saveOnly').click();

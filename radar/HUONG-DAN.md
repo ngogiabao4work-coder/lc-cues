@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.55.0 – Kho riêng và màn hình soạn bài mới
+
+- Mở Kho để tìm theo mã, tên hoặc loại. Chạm ảnh để xem từng góc, sửa thông số web hoặc mở bài và ghi bán. Chạm giá để chỉnh bằng bảng giá hiện có.
+- Bấm dấu cộng theo thứ tự muốn đăng, rồi chọn Tạo bài tổng. Chạm vào khung ghép để đổi ảnh, dùng các nút đầu cửa sổ để đến phần chọn món, ảnh, caption và nhóm. Lưu nháp hoặc bật đăng theo lịch Radar. Nút Bản nháp mở cả bài đơn, bài tổng và ký gửi đang tắt.
+- Trên điện thoại, dùng thanh dưới để đổi giữa Kho, Đăng bài và Quản trị web. Bấm Xem ở dòng giữ phiên để tiếp tục, hẹn giờ hoặc hủy.
+- Quản trị web có Tổng quan, Sản phẩm, Giao diện và Thêm. Trong Giao diện, chọn Chỉnh ảnh nền và nội dung trang chủ. Mục Thêm còn có ảnh và video, chính sách, SEO, hóa đơn và xuất bản.
+- Kho gốc giữ thứ tự bản sao khi nhiều bài trùng thời điểm quét.
+
 ## v5.54.0 – Chuyển bài sang tài khoản khác, Bài đăng hiện cả ký gửi
 
 - **Chuyển tài khoản:** Đăng bài → Bài đăng → **Chuyển tài khoản**, chọn từ acc nào sang acc nào, tick các bài rồi bấm Chuyển. Chuyển riêng một bài thì bấm **Thêm → Chuyển tài khoản** ở bài đó. Chuyển được cả bài tổng và ký gửi.

@@ -4,7 +4,17 @@
 const navigation = (() => {
   const menu = $('#nav');
   const links = $$('#nav button[data-t]');
-  const shortcuts = $$('#nav > button[data-t]').filter(b => b.dataset.t !== 'home').slice(0, 8);
+  const sales = $('#salesNav');
+  for (const name of ['warehouse','post','web']) {
+    const source = links.find(b=>b.dataset.t===name);
+    const b = document.createElement('button');
+    b.type='button';
+    b.append(source.querySelector('.i').cloneNode(true),name==='web'?'Quản trị web':PAGES[name][0]);
+    b.dataset.page=name;
+    b.onclick=()=>go(name);
+    sales.append(b);
+  }
+  const shortcuts = $$('#nav > button[data-t]').filter(b => !['home','warehouse'].includes(b.dataset.t)).slice(0, 8);
   const postButtons = $$('#po_sub button[data-p]');
   const moreTabs = $('#po_moreTabs');
   function expandPostTabs(open) {
@@ -58,6 +68,12 @@ const navigation = (() => {
     if (hash !== location.hash) history[restoring ? 'replaceState' : 'pushState'](null, '', hash);
     if (link.closest('#navMore')) navMoreSet(true);
     // Bấm lại trang vẫn làm mới, nhưng không ghi thêm lịch sử.
+    const inSales = ['warehouse','post','web'].includes(next);
+    document.body.classList.toggle('in-sales',inSales);
+    for (const b of sales.children) {
+      if (b.dataset.page===next) b.setAttribute('aria-current','page');
+      else b.removeAttribute('aria-current');
+    }
     const entering = !current || tab !== next;
     if (current) scrolls.set(current, window.scrollY);
     if (current === '#post/prices' && hash !== current) window.pricePanel?.mask();
@@ -75,7 +91,7 @@ const navigation = (() => {
     const [title, subtitle] = PAGES[tab];
     $('#pgT').textContent = title;
     $('#pgS').textContent = subtitle;
-    $('#densBtn').hidden = tab === 'home' || (tab === 'post' && ['prices','wait','cfg'].includes(lastPost));
+    $('#densBtn').hidden = tab === 'warehouse' || tab === 'home' || (tab === 'post' && ['prices','wait','cfg'].includes(lastPost));
     document.title = 'LC Radar · ' + title;
     if (entering) helpSync();
 
@@ -87,7 +103,7 @@ const navigation = (() => {
       }
       renderPostTab(lastPost);
     } else {
-      ({ home: window.homePanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
+      ({ warehouse: warehouse.open, home: window.homePanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: () => { tick(); window.stockPanel.refreshImport(); } })[tab]();
     }
     window.scrollTo({top: scrolls.get(hash) || 0, behavior: 'instant'});
