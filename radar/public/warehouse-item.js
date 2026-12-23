@@ -26,7 +26,7 @@ window.itemPanel = (() => {
     hidden:'Đang ẩn trên web', blocked:'Chưa lên web được', unknown:'Chưa rõ trên web'
   };
   // row: món mới nhất từ Kho · base: món lúc dựng form · draft: phần ảnh và hồ sơ đang sửa
-  let row, base, draft, ids = [], cover = '', dirty = false, priceTouched = false, picking = false, token = 0, dragging = null;
+  let row, base, draft, ids = [], cover = '', jumped = '', dirty = false, priceTouched = false, picking = false, token = 0, dragging = null;
 
   const onWeb = () => row.web.state!=='none'; // Ký gửi và cây nhận đổi không lên web.
   const visible = () => !row.prefs.hidden && row.code && row.photos.length;
@@ -61,7 +61,7 @@ window.itemPanel = (() => {
     const parts = [['gia','Giá'],...(web?[['web','Web']]:[]),['bai','Bài đăng'],
       ...(web?[['thongso','Thông số'],['anh','Ảnh'],['kiemtra','Kiểm tra']]:[])];
     dlg.innerHTML = `<header class="wi-head"></header>
-      <nav class="wi-nav" aria-label="Các phần của hồ sơ">${parts.map(([key,title])=>`<button type="button" data-wi="go" data-id="${key}">${title}</button>`).join('')}</nav>
+      <div class="wi-nav" role="navigation" aria-label="Các phần của hồ sơ">${parts.map(([key,title])=>`<button type="button" data-wi="go" data-id="${key}">${title}</button>`).join('')}</div>
       <div class="wi-body"><div class="wi-side"></div><div class="wi-main">
         ${box('gia','Giá')}${web?box('web','Trên web'):''}${box('bai','Bài đăng')}
         ${web?'<form id="wi_form"></form>':''}
@@ -69,8 +69,12 @@ window.itemPanel = (() => {
       <p class="wi-say" role="status"></p>
       <footer class="wi-foot"></footer>`;
     q('#wi_gia').innerHTML = row.held ? '<h3>Giá</h3><p>Đang giữ cọc. Giá giữ nguyên đến khi chốt hoặc bỏ cọc.</p>' : '<div id="wi_prices"></div>';
-    if (!row.held) pricePanel.mount(q('#wi_prices'),row.id);
-    cover = '';
+    if (!row.held) pricePanel.mount(q('#wi_prices'),row.id,()=>{
+      // Khung giá về sau làm các phần bên dưới tụt xuống, nhảy lại đúng chỗ vừa chọn.
+      if (jumped) go(jumped,false);
+      else follow();
+    });
+    cover = jumped = '';
     reset();
     paint();
     q('.wi-body').onscroll = follow;
@@ -86,7 +90,7 @@ window.itemPanel = (() => {
   function head() {
     const i = ids.indexOf(row.id), n = ids.length;
     put(q('.wi-head'),`<div class="wi-title"><h2 id="wi_name" tabindex="-1">${esc(row.name)}</h2>
-        <small>${[row.kg?'Ký gửi':'',row.code?'#'+row.code:'',row.kg?'':row.specs.type,row.specs.brand,row.held?'Đang giữ cọc':''].filter(Boolean).map(esc).join(' · ')}</small></div>
+        <small>${[row.kg?'Ký gửi':row.trade?'Nhận đổi':'',row.code?'#'+row.code:'',row.kg?'':row.specs.type,row.specs.brand,row.held?'Đang giữ cọc':''].filter(Boolean).map(esc).join(' · ')}</small></div>
       ${i>=0 && n>1?`<div class="wi-step">${btn('step',svgIco('chevron-left'),`data-id="-1" aria-label="Món trước" ${i?'':'disabled'}`)}
         <span>${i+1} / ${n}</span>${btn('step',svgIco('chevron-right'),`data-id="1" aria-label="Món sau" ${i<n-1?'':'disabled'}`)}</div>`:''}
       ${btn('close',svgIco('x'),'aria-label="Đóng hồ sơ"')}`);
@@ -96,7 +100,7 @@ window.itemPanel = (() => {
     const large = cover ? `<a class="wi-photo" href="${esc(src(row,cover))}" target="_blank" rel="noopener" title="Mở ảnh gốc"><img src="${esc(src(row,cover))}" alt="${esc(row.name)}"></a>`
       : row.cover ? `<div class="wi-photo"><img src="${esc(row.cover)}" alt="${esc(row.name)}"></div>`
       : `<div class="wi-photo wi-nophoto"><span>Chưa có ảnh</span>${onWeb()?btn('folder','Chọn thư mục ảnh'):''}</div>`;
-    const lacks = row.missing.filter(m=>!(row.held && m==='Giá'));
+    const lacks = row.missing.filter(m=>m==='Giá' ? !row.held : onWeb());
     put(q('.wi-side'),`${large}
       ${row.photos.length>1?`<div class="wi-strip">${row.photos.map((file,i)=>`<button type="button" data-wi="photo" data-id="${i}" aria-label="Ảnh ${i+1}" aria-pressed="${file===cover}">${thumb(row,file)}</button>`).join('')}</div>`:''}
       ${lacks.length?`<div class="wi-lack"><b>Cần bổ sung</b><div>${lacks.map(lack).join('')}</div></div>`:''}`);
@@ -130,10 +134,10 @@ window.itemPanel = (() => {
   function posts() {
     const {jobs,groups,lastAt} = row.posts;
     const facts = [groups?'Đang có ở '+groups+' nhóm':'', lastAt?'gần nhất '+hm(lastAt):''].filter(Boolean).join(' · ');
-    const state = j => !j.active ? 'Đang tắt' : j.blocked ? '<span class="down">Đang bật, tạm dừng vì có món đã hết</span>' : '<span class="up">Đang bật</span>';
+    const state = j => !j.active ? 'Đang tắt' : j.blocked ? '<span class="down">Đang bật nhưng tạm dừng, có món đã hết hoặc giữ cọc</span>' : '<span class="up">Đang bật</span>';
     put(q('#wi_bai'),`<div class="wi-line"><h3>Bài đăng</h3>${facts?'<span class="mut">'+facts+'</span>':''}</div>
       ${jobs.map(j=>`<div class="wi-job"><div><b>${esc(j.title||'(chưa đặt tên)')}</b>
-        <small>${[j.kind==='tong'?'Bài tổng':'',PO?esc(accName(j.acc)):'',state(j)].filter(Boolean).join(' · ')}</small></div>
+        <small>${[j.kind==='tong'?'Bài tổng':'',PO && j.acc?esc(accName(j.acc)):'',state(j)].filter(Boolean).join(' · ')}</small></div>
         <div class="wi-acts">${btn('job',j.active?'Tắt':'Bật',`data-id="${j.id}" aria-label="${j.active?'Tắt':'Bật'} bài ${esc(j.title)}"`)}
         ${btn('edit','Mở bài',`data-id="${j.id}" aria-label="Mở bài ${esc(j.title)}"`)}</div></div>`).join('')||'<p class="mut">Chưa có bài nào.</p>'}
       ${row.held || row.kg || jobs.some(j=>j.kind!=='tong') ? '' : '<div class="wi-acts">'+btn('compose','Tạo bài')+'</div>'}
@@ -362,8 +366,10 @@ window.itemPanel = (() => {
   function go(key,focus=true) {
     const el = q('#wi_'+key);
     if (!el) return;
+    jumped = key;
     if (el.matches('details')) el.open = true;
     el.scrollIntoView({block:'start'});
+    follow();
     if (focus) (el.querySelector('summary')||el).focus({preventScroll:true});
   }
   function fix(name) {
@@ -376,7 +382,8 @@ window.itemPanel = (() => {
   }
   function follow() {
     const top = q('.wi-body').getBoundingClientRect().top+90, parts = qa('[data-part]');
-    const now = (parts.filter(el=>el.getBoundingClientRect().top<=top).at(-1) || parts[0]).id.slice(3);
+    // Phần gần cuối không cuộn lên đỉnh được, nên vừa bấm phần nào thì sáng phần đó.
+    const now = jumped || (parts.filter(el=>el.getBoundingClientRect().top<=top).at(-1) || parts[0]).id.slice(3);
     for (const b of qa('.wi-nav button')) {
       if (b.dataset.id===now) b.setAttribute('aria-current','true');
       else b.removeAttribute('aria-current');
@@ -539,6 +546,7 @@ window.itemPanel = (() => {
     else placeMark(e);
   });
   dlg.addEventListener('keydown',placeMark);
+  for (const type of ['wheel','touchmove','pointerdown','keydown']) dlg.addEventListener(type,()=>{ jumped = ''; },{passive:true,capture:true});
   dlg.addEventListener('invalid',e=>{
     const el = e.target.closest('details');
     if (el) el.open = true;

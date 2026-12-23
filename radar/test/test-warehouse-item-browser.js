@@ -47,6 +47,7 @@ before(async () => {
     old.joint = notionPage.properties.Ren.rich_text[0]?.text.content || old.joint;
     old.updatedAt = Date.parse(notionPage.last_edited_time);
     sql.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify(old),id(1));
+    return {ok:true};
   };
   let tick = 0;
   require('../src/match').notionRequestPaced = async (_,__,method,body) => {
@@ -104,11 +105,12 @@ test('Mở hồ sơ thấy đủ giá, web, bài đăng và chuyển món', asyn
   assert.match(await wi('.wi-photo img').getAttribute('src'),/IMG_3/);
   await shot('ho-so-1280');
   await wi('[data-wi=step][data-id="1"]').click();
-  await page.waitForFunction(()=>document.querySelector('#wi_name').textContent==='Ngọn Carbon');
+  await page.waitForFunction(next=>document.querySelector('#wi_name').textContent===warehouse.find(next).name,ids[at+1]);
   assert.equal(await wi('.wi-step span').innerText(),`${at+2} / ${ids.length}`);
 });
 
 test('Bấm ô còn thiếu thì tới đúng ô cần điền', async () => {
+  await open(2);
   await wi('.wi-lack [data-id=Ren]').click();
   assert.ok(await wi('#wi_thongso').evaluate(el=>el.open));
   assert.equal(await page.evaluate(()=>document.activeElement.name),'joint');
@@ -298,5 +300,43 @@ test('Mở bài và ghi bán đi đúng luồng sẵn có', async () => {
   await page.reload();
   await open(2);
   assert.equal(await wi('#wi_name').innerText(),'Ngọn Carbon');
+  assert.deepEqual(failures,[]);
+});
+
+test('Ghi bán xong thì hồ sơ đóng và Kho tải lại', async () => {
+  await page.evaluate(()=>{
+    window.saleOpen = saleRecord.open;
+    saleRecord.open = (itemId,options) => { window.sold = {itemId,options}; };
+  });
+  await wi('[data-wi=sell]').click();
+  await page.waitForFunction(()=>window.sold);
+  const loaded = page.waitForResponse(r=>r.url().endsWith('/api/warehouse'));
+  await page.evaluate(()=>{ saleRecord.open = saleOpen; sold.options.saved(); });
+  await loaded;
+  assert.equal(await page.evaluate(()=>sold.itemId),id(2));
+  assert.equal(await isOpen(),false);
+});
+
+test('Món giữ cọc, bài vướng món đã hết và món còn trên web dù đã ẩn', async () => {
+  const change = async route => {
+    const data = await (await route.fetch()).json();
+    const row = data.rows.find(r=>r.id===id(1));
+    Object.assign(row,{held:true,price:null});
+    row.missing.push('Giá');
+    row.web = {state:'hidden',live:0,next:null,why:'Đã ẩn, web còn hiện'};
+    row.posts.jobs.forEach(j=>{ j.active = j.blocked = true; });
+    await route.fulfill({json:data});
+  };
+  await page.route('**/api/warehouse',change);
+  await page.evaluate(()=>warehouse.reload());
+  await open(1,'bai');
+  assert.match(await wi('#wi_gia').innerText(),/Đang giữ cọc/);
+  assert.equal(await page.locator('#wi [data-pr-key], #wi .wi-lack [data-id="Giá"]').count(),0);
+  assert.match(await wi('#wi_web').innerText(),/web còn hiện/);
+  assert.match(await wi('#wi_web').innerText(),/Liên hệ/);
+  assert.match(await wi('#wi_bai').innerText(),/tạm dừng/);
+  assert.equal(await wi('.wi-nav [aria-current]').innerText(),'Bài đăng');
+  await shot('giu-coc-1280');
+  await page.unroute('**/api/warehouse',change);
   assert.deepEqual(failures,[]);
 });
