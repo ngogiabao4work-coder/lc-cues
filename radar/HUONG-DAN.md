@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.47.2 – Sửa tiếp báo nhầm cảnh báo, cài FFmpeg không cần winget
+
+- **Cảnh báo:** phần Giới thiệu, nội quy nhóm hay khung chat có câu kiểu "đi ngược lại tiêu chuẩn cộng đồng" không còn làm acc bị nghỉ. Các cụm này chỉ tính khi nằm trong khung báo hoặc vừa hiện ra sau khi app bấm gửi.
+- **Nhật ký** ghi thêm trang gây ra cảnh báo. Acc bị đăng xuất hay cần xác minh thì thông báo ghi riêng, không gọi chung là bị cảnh báo.
+- **Cai-ffmpeg.bat** tải thẳng bản chính thức và kiểm tra tệp trước khi dùng. Máy không có winget vẫn cài được.
+
 ## v5.47.1 – Bớt báo nhầm "acc bị Facebook cảnh báo", nhận đúng khách đã trả lời
 
 - **Cảnh báo:** app không còn dò chữ trong bài viết, bình luận, tin nhắn có sẵn trên trang. Trước đây ai đó viết "xác minh danh tính" là acc bị cho nghỉ oan. Riêng câu cảnh báo vừa hiện ra sau khi app bấm gửi thì ở đâu cũng tính. Cảnh báo thật vẫn dừng và nghỉ 24–72 giờ.

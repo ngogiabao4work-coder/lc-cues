@@ -2,7 +2,7 @@
 /* 14/12 (Mít): video cho lccues.com, không cần dán link.
    Long bỏ video (mp4/mov/m4v/webm) vào thư mục của cây trên Drive → lần dựng web kế tiếp Radar nén thành mp4 720p
    (H.264 + AAC, tối đa 45 giây, +faststart để mở là chạy) kèm 1 ảnh bìa, rồi đăng cùng web. Cây bán rồi thì không đưa video lên.
-   Cần ffmpeg trên máy (Cap-nhat.bat cài hoặc tự cài). Không có ffmpeg thì web vẫn dựng bình thường, chỉ không có video. */
+   Cần ffmpeg trên máy (Cai-ffmpeg.bat cài hoặc tự cài). Không có ffmpeg thì web vẫn dựng bình thường, chỉ không có video. */
 const fs = require('node:fs/promises');
 const fss = require('node:fs');
 const path = require('node:path');

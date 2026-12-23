@@ -1995,11 +1995,11 @@ class AccountRunner {
       this.lastUse = Date.now(); setTimeout(() => this.pump(), 1000);
     }
   }
-  onBlocked(msg, { around = '', shot = '' } = {}) {
+  onBlocked(msg, { around = '', shot = '', url = '', login = false } = {}) {
     const h = this.st.onWarn(this.acc.id);
     this.eng.markReplan();   // xếp lại để các ngày sau khi hết nghỉ và acc khác không bị trống lịch
-    this.log('alert', `Facebook cảnh báo "${msg}" → acc nghỉ ${Math.round(h)} giờ, quay lại ~40% số nhóm; bài tự xếp giờ chuyển sang acc khác${around ? `. Câu trên trang: "${around}"` : ''}${shot ? `. Ảnh chụp: ${shot}` : ''}`);
-    toast('LC Radar – acc bị Facebook cảnh báo', `${this.acc.name}: "${msg}". Acc nghỉ ${Math.round(h)} giờ.`);
+    this.log('alert', `Facebook cảnh báo "${msg}" → acc nghỉ ${Math.round(h)} giờ, quay lại ~40% số nhóm; bài tự xếp giờ chuyển sang acc khác${around ? `. Câu trên trang: "${around}"` : ''}${url ? `. Trang: ${url}` : ''}${shot ? `. Ảnh chụp: ${shot}` : ''}`);
+    toast(login ? 'LC Radar – acc cần đăng nhập lại hoặc xác minh' : 'LC Radar – acc bị Facebook cảnh báo', `${this.acc.name}: "${msg}". Acc nghỉ ${Math.round(h)} giờ.`);
   }
 
   postingIssue(job, { dry = false, scheduled = false } = {}) {
@@ -2742,7 +2742,7 @@ async function checkWarn(page, sent) {
   const found = await findWarning(page, sent), locked = /facebook\.com\/(login|checkpoint|two_step_verification)/.test(page.url());
   if (!found && !locked) return;
   const e = new Blocked(found ? found.word : 'Facebook yêu cầu đăng nhập / xác minh');
-  e.around = found?.around || '';
+  e.around = found?.around || ''; e.login = !found; e.url = page.url().split('?')[0];
   // Chụp lại để em tự xem app báo đúng hay nhầm. Không chụp được thì vẫn phải dừng.
   try {
     const shot = path.join(SHOT_DIR, `canh-bao-${Date.now()}.png`);

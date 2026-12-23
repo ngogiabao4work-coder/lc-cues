@@ -17,6 +17,9 @@ test('chữ của người dùng không bị coi là cảnh báo',async t=>{
     `<div role="article"><h3>Khách</h3><span lang="vi">${S}</span></div>`,
     `<div aria-posinset="1">${S}</div>`,
     `<div role="dialog"><h2>Bài viết</h2><div data-ad-rendering-role="story_message">${S}</div><div role="article">${S}</div></div>`,
+    `<h2>Giới thiệu</h2><span>Không đăng bài đi ngược lại tiêu chuẩn cộng đồng. Admin giới hạn số lần đăng. ${S}</span>`,
+    `<div role="dialog" aria-label="Đoạn chat với Khách">${S}</div>`,
+    `<div role="dialog"><a href="/messages/t/1">Khách</a>${S}<div role="textbox"></div></div>`,
     `<div role="dialog"><div role="textbox" contenteditable="true">${S}</div></div>`,
     `<div style="visibility:hidden">${S}</div>`,
     `<div hidden>${S}</div><script>"${S}"</script>`]){
@@ -31,9 +34,10 @@ test('cảnh báo thật vẫn bắt được, kể cả khung báo nằm trong 
     ['<div>Bạn <b>tạm thời</b> bị chặn</div>','tạm thời bị chặn'],
     ['<div role="dialog">Hãy&nbsp;xác nhận<br> danh tính</div>','xác nhận danh tính'],
     ['<div role="article">Bài mẫu<div role="alert">Tài khoản của bạn đã bị hạn chế</div></div>','tài khoản của bạn đã bị hạn chế'],
-    ['<div role="feed"><div>Bạn tạm thời không thể bình luận</div><div role="article">Bài mẫu</div></div>','bạn tạm thời'],
+    ['<div role="feed"><div>Bạn tạm thời không thể bình luận</div><div role="article">Bài mẫu</div></div>','bạn tạm thời không'],
     ['<div role="article">Bài mẫu<div aria-live="polite">Account restricted</div></div>','account restricted'],
-    ['<span style="display:contents">Hãy xác nhận danh tính</span>','xác nhận danh tính'],
+    ['<span style="display:contents">Hãy xác nhận danh tính của bạn</span>','xác nhận danh tính của bạn'],
+    ['<div role="alert">Bài này đi ngược lại Tiêu chuẩn cộng đồng</div>','đi ngược lại tiêu chuẩn cộng đồng'],
     ['<div role="feed"><div>Bài mẫu</div></div><div>You’re temporarily blocked from posting</div>',"you're temporarily blocked"]]){
     await page.setContent(html);
     assert.equal((await findWarning(page))?.word,word,html);
@@ -51,6 +55,7 @@ test('gặp cảnh báo thật thì dừng, có câu xung quanh và ảnh chụp
   const error=await run().then(()=>null,e=>e);
   assert.equal(error.blocked,true);
   assert.match(error.around,/Rất tiếc, bạn tạm thời không thể đăng/);
+  assert.deepEqual([error.url,error.login],['https://www.facebook.com/groups/g1',false]);
   assert.ok(fs.statSync(error.shot).size>0);
 });
 

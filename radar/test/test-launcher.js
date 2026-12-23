@@ -13,3 +13,15 @@ test('lỗi khởi động ẩn ghi nguyên nhân và thoát trước pause', {s
   }),e=>e.status===1 && !e.killed);
   assert.match(fs.readFileSync(path.join(tmp,'loi-khoi-dong.txt'),'utf8'),/Chuan bi thu vien/);
 });
+test('Cai-ffmpeg.bat tải và cài được khi máy không có winget', {skip:process.platform!=='win32'||!process.env.CI,timeout:240000}, t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'lcr ffmpeg-'));
+  t.after(()=>fs.rmSync(tmp,{recursive:true,force:true,maxRetries:3}));
+  fs.copyFileSync(path.join(radar,'Cai-ffmpeg.bat'),path.join(tmp,'Cai-ffmpeg.bat'));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k])=>k.toUpperCase()!=='PATH'));
+  const run = () => execFileSync(path.join(process.env.SystemRoot,'System32','cmd.exe'),['/d','/c','Cai-ffmpeg.bat'],{
+    cwd:tmp,env:{...env,PATH:path.join(process.env.SystemRoot,'System32')},windowsHide:true,timeout:220000,input:'\r\n',encoding:'utf8',stdio:['pipe','pipe','pipe']});
+  assert.match(run(),/Xong\./);
+  assert.deepEqual(fs.readdirSync(path.join(tmp,'tools')),['ffmpeg.exe']);
+  assert.match(execFileSync(path.join(tmp,'tools','ffmpeg.exe'),['-hide_banner','-encoders'],{encoding:'utf8'}),/libx264/);
+  assert.match(run(),/Da co ffmpeg/);
+});
