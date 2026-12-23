@@ -101,6 +101,8 @@ test('Mở hồ sơ thấy đủ giá, web, bài đăng và chuyển món', asyn
   assert.match(await wi('#wi_bai').innerText(),/không sửa bài đã lên Facebook/);
   assert.equal(await page.locator('#wi_form details[open]').count(),0,'Mọi phần sửa gập sẵn');
   await wi('.wi-photo img').evaluate(img=>img.decode());
+  assert.match(await wi('.wi-photo img').getAttribute('src'),/w=1280/);
+  assert.doesNotMatch(await wi('a.wi-photo').getAttribute('href'),/w=|thumb/,'Bấm vào ảnh mới mở bản gốc');
   await wi('.wi-strip button:nth-child(3)').click();
   assert.match(await wi('.wi-photo img').getAttribute('src'),/IMG_3/);
   await shot('ho-so-1280');
@@ -279,6 +281,14 @@ test('Điện thoại: kín màn hình, không tràn, nhảy nhanh, cả nền t
     await wi('.wi-photo img').evaluate(img=>img.decode());
     const size = await page.locator('#wi').boundingBox();
     assert.deepEqual([size.x,size.y,size.width,size.height],[0,0,390,844]);
+    assert.ok(await wi('.wi-step span').isHidden());
+    assert.ok(await wi('#wi_name').evaluate(el=>{
+      const old = el.textContent;
+      el.textContent = 'Cây gậy có cái tên rất dài '.repeat(6);
+      const lines = el.clientHeight/parseFloat(getComputedStyle(el).lineHeight);
+      el.textContent = old;
+      return lines<2.1;
+    }),'Tên dài tối đa hai dòng');
     await shot('ho-so-390-'+theme);
     await wi('.wi-nav [data-id=bai]').click();
     await shot('bai-390-'+theme);
@@ -591,5 +601,165 @@ test('Khách cọc trong lúc đang gõ thông số: giữ chữ, bỏ xong thì
   await page.waitForFunction(()=>/Đang giữ cọc/.test(document.querySelector('#wi_gia').textContent));
   assert.equal(await page.locator('#wi [data-pr-key]').count(),0);
   await page.unroute('**/api/warehouse',held);
+  assert.deepEqual(failures,[]);
+});
+
+/* ---------- nút Back ---------- */
+const where = () => page.evaluate(()=>[location.hash,document.querySelector('#wi').open,!!history.state?.itemPanel,tab]);
+const settled = () => page.waitForTimeout(120);
+const goBack = async () => { await page.evaluate(()=>history.back()); await settled(); };
+// Lịch sử rõ ràng: Đăng bài → Kho → hồ sơ.
+async function trail(n=1) {
+  await page.evaluate(()=>itemPanel.close());
+  await settled();
+  await page.evaluate(()=>{ show('post','cal'); show('warehouse'); });
+  await page.locator(`#warehouse [data-item="${id(n)}"] h3 button`).click();
+  await wi('[data-pr-key=dang]').waitFor();
+  await settled();
+  assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);
+}
+
+test('Back đóng hồ sơ và ở lại Kho, Back nữa mới rời Kho', async () => {
+  await trail();
+  await goBack();
+  assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
+  // Bấm Tới không rơi vào mục trống.
+  await page.evaluate(()=>history.forward());
+  await settled();
+  assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
+  await goBack();
+  assert.deepEqual(await where(),['#post/cal',false,false,'post']);
+});
+
+test('Đang sửa dở thì Back hỏi: ở lại giữ nguyên mọi thứ, đồng ý mới đóng', async () => {
+  await trail();
+  await wi('.wi-nav [data-id=thongso]').click();
+  await wi('[name=joint]').fill('Gõ dở');
+  answer = false;
+  for (let i=1; i<=3; i++) {
+    asked.length = 0;
+    await goBack();
+    assert.equal(asked.length,1);
+    assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);
+    assert.equal(await wi('[name=joint]').inputValue(),'Gõ dở');
+  }
+  // Nhảy hẳn sang địa chỉ khác, ở lại thì trang phía sau cũng không đổi.
+  asked.length = 0;
+  await page.evaluate(()=>history.go(-2));
+  await settled();
+  assert.equal(asked.length,1);
+  assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);
+  assert.ok(await page.evaluate(()=>document.querySelector('#warehouse').classList.contains('on')));
+  assert.equal(await wi('[name=joint]').inputValue(),'Gõ dở');
+  answer = true;
+  await goBack();
+  assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
+});
+
+test('Đóng bằng nút X, Esc hoặc Ghi bán xong không để lại mục lịch sử thừa', async () => {
+  const ways = {
+    x: () => wi('.wi-head [data-wi=close]').click(),
+    esc: () => page.keyboard.press('Escape'),
+    sale: async () => {
+      await page.evaluate(()=>{ window.saleOpen = saleRecord.open; saleRecord.open = (_,options) => { window.sold = options; }; });
+      await wi('[data-wi=sell]').click();
+      await page.evaluate(()=>{ saleRecord.open = saleOpen; return sold.saved(); });
+    }
+  };
+  for (const [name,close] of Object.entries(ways)) {
+    await trail();
+    await close();
+    await settled();
+    assert.deepEqual(await where(),['#warehouse',false,false,'warehouse'],name);
+    await goBack();
+    assert.deepEqual(await where(),['#post/cal',false,false,'post'],name);
+  }
+});
+
+test('Chuyển món không thêm lịch sử, đóng rồi mở lại ngay vẫn đúng', async () => {
+  await trail();
+  const before = await page.evaluate(()=>history.length);
+  for (const step of [1,1,-1]) {
+    const name = await wi('#wi_name').innerText();
+    await wi(`[data-wi=step][data-id="${step}"]:not(:disabled), [data-wi=step]:not(:disabled)`).click();
+    await page.waitForFunction(old=>document.querySelector('#wi_name').textContent!==old,name);
+  }
+  assert.equal(await page.evaluate(()=>history.length),before);
+  await page.evaluate(b=>{ itemPanel.close(); return itemPanel.open(b); },id(2));
+  await settled();
+  assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);
+  assert.equal(await wi('#wi_name').innerText(),'Ngọn Carbon');
+  await goBack();
+  await goBack();
+  assert.deepEqual(await where(),['#post/cal',false,false,'post']);
+});
+
+test('Back đóng hộp con trước, hồ sơ sau', async () => {
+  await trail();
+  await wi('.wi-nav [data-id=anh]').click();
+  await wi('#wi_anh [data-wi=folder]').click();
+  await page.locator('#pw_dlg #pw_q').waitFor();
+  await goBack();
+  assert.ok(await page.locator('#pw_dlg').isHidden());
+  assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);
+  await wi('[data-wi=sell]').click();
+  await page.locator('#sale_record #sr_form').waitFor();
+  await goBack();
+  assert.equal(await page.locator('#sale_record').evaluate(el=>el.open),false);
+  assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);
+  await goBack();
+  assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
+});
+
+test('Mở bài và Ký gửi tới đúng trang, Back về Kho rồi về trang trước', async () => {
+  const kgId = 'kg:'+kg;
+  for (const [n,button,hash] of [[1,`[data-wi=edit][data-id="${single}"]`,'#post/jobs'],[0,'[data-wi=kg]','#post/wait/kg']]) {
+    await trail();
+    if (!n) {
+      await open(kgId);
+      await wi('[data-wi=kg]').waitFor();
+    }
+    await wi(button).click();
+    await page.waitForFunction(h=>location.hash===h,hash);
+    await settled();
+    assert.deepEqual(await where(),[hash,false,false,'post']);
+    await goBack();
+    assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
+    await goBack();
+    assert.equal((await where())[0],'#post/cal');
+  }
+});
+
+test('Mở từ Bảng giá rồi Back vẫn ở Bảng giá, tải lại trang lúc hồ sơ mở không để mục thừa', async () => {
+  await page.evaluate(()=>{ show('post','cal'); show('warehouse','prices'); });
+  await open(1);
+  await wi('[data-pr-key=dang]').waitFor();
+  await goBack();
+  assert.deepEqual(await where(),['#warehouse/prices',false,false,'warehouse']);
+  await open(1);
+  await page.reload();
+  await page.waitForFunction(()=>!history.state?.itemPanel);
+  await settled();
+  assert.deepEqual(await where(),['#warehouse/prices',false,false,'warehouse']);
+  await goBack();
+  assert.equal((await where())[0],'#post/cal');
+  assert.deepEqual(failures,[]);
+});
+
+test('Trình duyệt tự đóng hộp thoại lúc còn chữ chưa lưu thì mở lại và hỏi', async () => {
+  await trail();
+  await wi('.wi-nav [data-id=thongso]').click();
+  await wi('[name=joint]').fill('Gõ dở');
+  answer = false;
+  asked.length = 0;
+  await page.evaluate(()=>document.querySelector('#wi').close());
+  await settled();
+  answer = true;
+  assert.equal(asked.length,1);
+  assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);
+  assert.equal(await wi('[name=joint]').inputValue(),'Gõ dở');
+  await page.evaluate(()=>document.querySelector('#wi').close());
+  await settled();
+  assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
   assert.deepEqual(failures,[]);
 });
