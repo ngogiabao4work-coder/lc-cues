@@ -152,6 +152,38 @@ test('đủ số nhóm thì phần dư là dự phòng, nhóm đang dùng bị t
   assert.throws(() => pool.setGroup(st, 'khongco', 'cho'), /Không còn nhóm/);
 });
 
+test('một nửa nhóm đăng thường xuyên, lượt gửi theo tỷ lệ 2:1, em đổi được từng nhóm', () => {
+  const { st, x, group, row } = shop();
+  for (let i = 0; i < 40; i++) group('g' + String(i).padStart(2, '0'), 'Mua bán gậy bida ' + i, { ban: 30 });
+  pool.apply(st);
+  const often = () => new Set(pool.members(st).filter(g => g.often).map(g => g.gid));
+  assert.equal(often().size, 20);
+  for (let i = 0; i < 3; i++) {
+    x.prepare("INSERT INTO items (id, name, status, price) VALUES (?, ?, 'Còn hàng', 1000000)").run('i' + i, 'Predator mẫu ' + i);
+    st.saveJob({ itemId: 'i' + i, title: 'Predator mẫu ' + i, acc: 'ba', captions: { ba: 'a' }, images: [], active: true, timeMode: 'auto', groupMode: 'auto', lists: [] });
+  }
+  const order = st.dueTasks('ba').map(t => often().has(t.g.gid));
+  assert.equal(order.length, 40);   // mỗi nhóm một lượt, không mất nhóm nào
+  for (const n of [6, 9, 15, 30]) assert.equal(order.slice(0, n).filter(Boolean).length, n * 2 / 3);
+  assert.ok(order.slice(30).every(v => !v));   // hết nhóm thường xuyên thì nhóm thỉnh thoảng lấp chỗ
+
+  const gid = [...often()][0];
+  pool.setTier(st, gid, 'rare');
+  assert.equal(row(gid).often, false);
+  assert.equal(often().has(gid), false);
+  pool.setTier(st, gid, 'often');
+  assert.equal(often().has(gid), true);
+  assert.throws(() => pool.setTier(st, gid, 'abc'), /thường xuyên/);
+});
+
+test('món đặt giờ cố định chỉ lấy tối đa 30 nhóm một lượt, món tự xếp giờ thì lấy hết', () => {
+  const { st, group, job } = shop();
+  for (let i = 0; i < 60; i++) group('g' + i, 'Mua bán gậy bida ' + i, { ban: 30 });
+  pool.apply(st);
+  const lists = st.lists().map(l => l.id), n = more => st.groupsOf(st.job(job('Predator SP2', more))).length;
+  assert.deepEqual([n({}), n({ timeMode: 'manual' }), n({ timeMode: 'manual', groupMode: 'list', lists }), n({ groupMode: 'list', lists })], [60, 30, 30, 60]);
+});
+
 test('AI chỉ được hỏi tên chưa rõ, nhãn lạ thì để Long xếp, không đè lựa chọn của Long', async () => {
   const { st, group, row } = shop();
   for (const [id, name] of [['a', 'Anh em cơ thủ Dĩ An'], ['b', 'Hội Cuelees'], ['c', 'Phòng bida Sao'], ['d', 'Tên lạ']]) group(id, name, { uniq: 5 });

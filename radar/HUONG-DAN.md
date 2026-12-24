@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.65.1 – Nhóm thường xuyên và nhóm thỉnh thoảng
+
+- **Chia đôi số nhóm dùng để đăng:** 200 nhóm thì 100 nhóm **thường xuyên**, 100 nhóm **thỉnh thoảng**, lượt đăng chia 2:1. Radar chọn nhóm nhiều khách và dễ lên bài làm nhóm thường xuyên. Em đổi từng nhóm ở **Nhóm đăng bài**, nhóm em đã đổi thì Radar giữ nguyên.
+- Dòng trên cùng của Nhóm đăng bài đếm số lượt đã gửi vào mỗi loại trong 7 ngày.
+- **Món đặt giờ cố định** gửi tối đa 30 nhóm một lượt, lấy nhóm tốt nhất trước. Món để app tự xếp giờ thì lấy đủ nhóm và rải ra nhiều ngày.
+
 ## v5.65.0 – Nhóm đăng bài chia theo hãng
 
 - **Đăng bài → Nâng cao → Nhóm đăng bài** cho biết Radar biết bao nhiêu nhóm, bao nhiêu nhóm dùng để đăng, các bài đang bật sẽ gửi vào bao nhiêu nhóm, và 7 ngày qua đã gửi vào bao nhiêu nhóm.

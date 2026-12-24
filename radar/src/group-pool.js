@@ -3,6 +3,7 @@
    Điểm quét đo số người HỎI MUA nên nhóm chợ toàn bài bán bị điểm thấp rồi bị loại, dù vẫn đáng đăng.
    Ở đây nhóm chỉ bị nghỉ vì: Long tắt, không liên quan gậy, không có bài nào, hoặc đăng nhiều mà không lên.
    Mỗi nhóm có nhãn: hang:<Hãng> (riêng), chung (từ 3 hãng), cho (chợ gậy), phanhay, bao, lip, khac (không đăng).
+   Một nửa số nhóm dùng để đăng là nhóm thường xuyên, nửa kia thỉnh thoảng. Xếp lịch theo tỷ lệ lượt 2:1.
    Radar viết các danh sách nhóm (plist có key) từ nhãn, nên phần chọn nhóm và xếp lịch cũ dùng tiếp như thường. */
 const C = require('./core');
 const { groupApproval } = require('./group-approval');
@@ -23,9 +24,12 @@ const nameOf = key => NAMES[key] || 'Riêng · ' + key.slice(5);
 const bad = text => Object.assign(new Error(text), { http: 400 });
 
 function table(x) {
-  x.exec(`CREATE TABLE IF NOT EXISTS pgroup (gid TEXT PRIMARY KEY, name TEXT DEFAULT '', keys TEXT DEFAULT '', by TEXT DEFAULT '', off INTEGER DEFAULT 0, old INTEGER DEFAULT 0, t INTEGER);   -- old: Long từng chọn nhóm này vào danh sách cũ
+  x.exec(`CREATE TABLE IF NOT EXISTS pgroup (gid TEXT PRIMARY KEY, name TEXT DEFAULT '', keys TEXT DEFAULT '', by TEXT DEFAULT '', off INTEGER DEFAULT 0, old INTEGER DEFAULT 0, tier TEXT DEFAULT '', t INTEGER);   -- old: Long từng chọn nhóm này vào danh sách cũ
     CREATE TABLE IF NOT EXISTS plist_backup (id INTEGER PRIMARY KEY CHECK (id = 1), t INTEGER, data TEXT)`);
-  if (!x.prepare('PRAGMA table_info(plist)').all().some(c => c.name === 'key')) x.exec("ALTER TABLE plist ADD COLUMN key TEXT DEFAULT ''");
+  const column = (name, col, type) => { if (!x.prepare(`PRAGMA table_info(${name})`).all().some(c => c.name === col)) x.exec(`ALTER TABLE ${name} ADD COLUMN ${col} ${type}`); };
+  column('plist', 'key', "TEXT DEFAULT ''");
+  column('pgroup', 'tier', "TEXT DEFAULT ''");   // 'often' | 'rare' do Long chọn, trống thì Radar tự xếp
+  column('plist_groups', 'often', 'INTEGER DEFAULT 0');
 }
 const managed = store => !!store.x.prepare("SELECT 1 FROM plist WHERE key != '' LIMIT 1").get();
 const brandsOf = (text, cx) => [...new Set(C.brandsIn(text, cx).map(b => SAME[b] || b))];
@@ -66,7 +70,7 @@ function read(store, now = Date.now()) {
     let keys = own?.by ? own.keys.split(',').filter(Boolean) : byName(g.name, cx, { read: st.uniq || 0, trade: st.trade || 0 });
     const unsure = !keys.length && !mine;
     if (trusted && !mine && (unsure || keys.includes('khac'))) keys = ['cho'];
-    const row = { gid: g.gid, name: g.name || g.gid, url: g.url, keys, unsure, by: own?.by || 'ten', status: 'used', why: '', sent: p?.sent || 0, live: p?.live || 0, trade: st.trade || 0,
+    const row = { gid: g.gid, name: g.name || g.gid, url: g.url, keys, unsure, by: own?.by || 'ten', status: 'used', why: '', sent: p?.sent || 0, live: p?.live || 0, trade: st.trade || 0, tier: own?.tier || '', often: false,
       rank: (mine ? 1000 : 0) + (trusted ? 3 : 0) + (sale.get(g.gid)?.sale || 0) + store.livePenalty(g.gid, rates) };
     const stop = (status, why) => { row.status = status; row.why = why; };
     if (own?.off) stop('off', 'Em đã tắt');
@@ -79,6 +83,9 @@ function read(store, now = Date.now()) {
   }
   rows.sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name, 'vi') || a.gid.localeCompare(b.gid));
   rows.filter(r => r.status === 'used').slice(s.autoGroups).forEach(r => { r.status = 'spare'; r.why = `Dự phòng, đã đủ ${s.autoGroups} nhóm`; });
+  // Nhóm thường xuyên: Long chọn trước, rồi tới nhóm nhiều khách và dễ lên bài nhất (đang xếp đầu).
+  const used = rows.filter(r => r.status === 'used'), score = r => (r.tier === 'often' ? 2000 : r.tier === 'rare' ? -2000 : 0) + r.rank - (r.by === 'em' ? 1000 : 0);
+  used.slice().sort((a, b) => score(b) - score(a)).forEach((r, i) => { r.often = r.tier ? r.tier === 'often' : i < Math.ceil(used.length / 2); });
   return rows;
 }
 
@@ -88,16 +95,18 @@ function rebuild(store, now = Date.now()) {
   for (const g of read(store, now)) if (g.status === 'used') for (const key of g.keys) (want.get(key) || want.set(key, []).get(key)).push(g);
   if (!want.size) return false;
   const have = new Map(x.prepare("SELECT * FROM plist WHERE key != ''").all().map(l => [l.key, l]));
-  const sign = list => JSON.stringify(list.map(g => [g.gid, g.name]).sort());
+  const sign = list => JSON.stringify(list.map(g => [g.gid, g.name, +g.often]).sort());
   let changed = false;
   store.db.writeBatch(() => {
     for (const [key, groups] of want) {
       const old = have.get(key); have.delete(key);
-      if (old && sign(groups) === sign(x.prepare('SELECT gid, name FROM plist_groups WHERE listId = ?').all(old.id))) continue;
+      if (old && sign(groups) === sign(x.prepare('SELECT gid, name, often FROM plist_groups WHERE listId = ?').all(old.id))) continue;
       let name = old?.name || nameOf(key);
       if (!old && x.prepare('SELECT 1 FROM plist WHERE name = ?').get(name)) name += ' (Radar)';
       const id = store.saveList({ id: old?.id, name, note: old?.note || '', groups });
       x.prepare('UPDATE plist SET key = ? WHERE id = ?').run(key, id);
+      const mark = x.prepare('UPDATE plist_groups SET often = 1 WHERE listId = ? AND gid = ?');
+      for (const g of groups) if (g.often) mark.run(id, g.gid);
       changed = true;
     }
     for (const old of have.values()) {   // hết nhóm: bài nào còn chọn thì giữ danh sách trống, kẻo mất lựa chọn
@@ -186,6 +195,23 @@ function setGroup(store, gid, value, now = Date.now()) {
   }
   if (managed(store)) rebuild(store, now);
 }
+function setTier(store, gid, tier, now = Date.now()) {
+  const g = read(store, now).find(r => r.gid === String(gid || ''));
+  if (!g) throw bad('Không còn nhóm này');
+  if (!['often', 'rare', ''].includes(tier)) throw bad('Chọn thường xuyên hoặc thỉnh thoảng');
+  store.x.prepare('INSERT INTO pgroup (gid, name, tier, t) VALUES (?, ?, ?, ?) ON CONFLICT(gid) DO UPDATE SET tier = excluded.tier').run(g.gid, g.name, tier, now);
+  if (managed(store)) rebuild(store, now);
+}
+/* Xếp các lượt tới hạn theo nhịp thường xuyên, thỉnh thoảng, thường xuyên. Bên nào hết nhóm thì bên kia lấp chỗ. */
+function alternate(store, tasks) {
+  if (!managed(store)) return tasks;
+  const often = new Map(store.candidates().map(g => [g.gid, g.often])), place = new Map(), n = [0, 0];
+  for (const { g } of tasks) if (!place.has(g.gid)) {
+    const i = often.get(g.gid) ? n[1]++ : n[0]++;
+    place.set(g.gid, often.get(g.gid) ? (i >> 1) * 3 + (i & 1) * 2 : i * 3 + 1);
+  }
+  return tasks.map((t, i) => [place.get(t.g.gid), i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(r => r[2]);
+}
 
 /* ---------- AI đọc các tên chưa rõ ---------- */
 function question(rows, brands) {
@@ -243,6 +269,8 @@ function report(store, now = Date.now()) {
   const inUse = new Set();
   store.withPlanContext(() => { for (const j of store.jobs()) if (j.active && j.status !== 'daban') for (const g of store.groupsOf(j)) inUse.add(g.gid); });
   const sent7 = x.prepare("SELECT COUNT(DISTINCT gid) n FROM ppost WHERE postedAt > ? AND status NOT IN ('loi', 'bo', 'chua_vao', 'dung', 'thu')").get(now - 7 * DAY).n;
+  const tier = new Map(used.map(g => [g.gid, g.often])), ratio = { often: 0, rare: 0 };
+  for (const r of x.prepare("SELECT gid, COUNT(*) n FROM ppost WHERE postedAt > ? AND status NOT IN ('loi', 'bo', 'chua_vao', 'dung', 'thu') GROUP BY gid").all(now - 7 * DAY)) if (tier.has(r.gid)) ratio[tier.get(r.gid) ? 'often' : 'rare'] += r.n;
   const states = x.prepare('SELECT acc, gid, state FROM pgstate WHERE until > ?').all(now), inPool = new Map(used.map(g => [g.gid, g]));
   const accs = s.accs.map(a => {
     const mine = states.filter(r => r.acc === a.id && inPool.has(r.gid)), join = mine.filter(r => r.state === 'chua_vao');
@@ -251,7 +279,7 @@ function report(store, now = Date.now()) {
   const keys = [...new Set(rows.flatMap(g => g.keys).filter(k => k !== 'khac'))];
   const brands = store.db.cdict().brands.filter(b => !['Phụ kiện', 'Bao'].includes(b.defaultType) && !SAME[b.name]).map(b => 'hang:' + b.name);
   const order = k => ['chung', 'cho', 'phanhay', 'bao', 'lip'].indexOf(k) + 1 || 9;
-  return { managed: on, limit: s.autoGroups, known: rows.length, unsure: rows.filter(g => g.unsure && g.name !== g.gid).length, inUse: inUse.size, sent7, accs,
+  return { managed: on, limit: s.autoGroups, known: rows.length, unsure: rows.filter(g => g.unsure && g.name !== g.gid).length, inUse: inUse.size, sent7, ratio, often: used.filter(g => g.often).length, accs,
     backupAt: on ? x.prepare('SELECT t FROM plist_backup WHERE id = 1').get()?.t || 0 : 0,
     kinds: [...Object.keys(NAMES), ...brands].map(key => ({ key, name: nameOf(key) })),
     lists: keys.sort((a, b) => order(a) - order(b) || a.localeCompare(b)).map(key => ({ key, name: nameOf(key), n: used.filter(g => g.keys.includes(key)).length })).filter(l => l.n),
@@ -261,8 +289,8 @@ function report(store, now = Date.now()) {
 function members(store) {
   if (!managed(store)) return null;
   const m = new Map();
-  for (const g of store.x.prepare("SELECT g.gid, g.url, g.name, l.key FROM plist_groups g JOIN plist l ON l.id = g.listId WHERE l.key != ''").all()) {
-    const o = m.get(g.gid) || { gid: g.gid, url: g.url, name: g.name, inList: true, dead: false, score: null, brands: [], bao: false, lip: false, pha: false };
+  for (const g of store.x.prepare("SELECT g.gid, g.url, g.name, g.often, l.key FROM plist_groups g JOIN plist l ON l.id = g.listId WHERE l.key != ''").all()) {
+    const o = m.get(g.gid) || { gid: g.gid, url: g.url, name: g.name, inList: true, often: !!g.often, dead: false, score: null, brands: [], bao: false, lip: false, pha: false };
     if (g.key.startsWith('hang:')) o.brands.push(g.key.slice(5));
     else if (g.key === 'phanhay') o.pha = true;
     else if (g.key === 'bao' || g.key === 'lip') o[g.key] = true;
@@ -270,4 +298,4 @@ function members(store) {
   }
   return [...m.values()];
 }
-module.exports = { table, managed, members, apply, undo, setGroup, editList, sort, refresh, rebuild, report, read, byName, listsFor, SAME };
+module.exports = { table, managed, members, apply, undo, setGroup, setTier, alternate, editList, sort, refresh, rebuild, report, read, byName, listsFor, SAME };

@@ -84,6 +84,12 @@ test('chia nhóm theo hãng: xem trước, dùng, đổi loại, nhập nhóm, q
   await page.locator('[data-id=cho]').click();
   assert.match(await page.locator('[data-list-row=cho]').innerText(), /Cơ thủ giao lưu\s+Chưa đăng · Em xếp/);
 
+  // Đổi nhịp đăng của một nhóm.
+  assert.match(await page.locator('#pg_top').innerText(), /2 nhóm đăng thường xuyên, 2 nhóm thỉnh thoảng/);
+  const pace = page.locator('[data-pg-tier="4"]'), other = await pace.inputValue() === 'often' ? 'rare' : 'often';
+  await pace.selectOption(other);
+  await page.waitForFunction(v => { const s = document.querySelector('[data-pg-tier="4"]'); return !s.disabled && s.value === v && s.options.length === 3; }, other);
+
   // Tìm theo tên nhóm, bỏ dấu cũng ra.
   await page.locator('#po_groupFind').fill('hoi mua ban mezz');
   assert.deepEqual(await names(), ['Riêng · Mezz']);

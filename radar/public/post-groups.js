@@ -13,7 +13,10 @@ window.postGroups = (() => {
     const groups = data?.groups || [], byId = new Map(groups.map(g => [g.gid, g])), part = status => groups.filter(g => g.status === status);
     const ask = part('ask'), spare = part('spare'), off = part('off');
     const own = manual().map(l => ({ id: 'l' + l.id, list: l.id, name: l.name, note: l.note, rows: l.groups.map(g => ({ ...byId.get(g.gid), ...g, name: g.name || byId.get(g.gid)?.name })) }));
-    const radar = (data?.lists || []).map(l => ({ id: l.key, name: l.name, rows: groups.filter(g => g.status === 'used' && g.keys.includes(l.key)) }));
+    const radar = (data?.lists || []).map(l => {
+      const rows = groups.filter(g => g.status === 'used' && g.keys.includes(l.key)).sort((a, b) => b.often - a.often);
+      return { id: l.key, name: l.name, rows, note: rows.filter(g => g.often).length + ' thường xuyên' };
+    });
     const rest = [ask.length && { id: 'ask', name: 'Cần em xem', rows: ask, note: 'chọn loại để dùng, hoặc để yên thì không đăng' },
       spare.length && { id: 'spare', name: 'Dự phòng', rows: spare, note: 'tự vào thay khi có nhóm bị nghỉ' },
       off.length && { id: 'off', name: 'Không đăng', rows: off }].filter(Boolean);
@@ -30,8 +33,9 @@ window.postGroups = (() => {
       ${data.kinds.map(k => `<option value="${esc(k.key)}" ${k.key === now ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}
       <option value="off" ${now === 'off' ? 'selected' : ''}>Không đăng</option>${g.by === 'em' ? '<option value="auto">Để Radar tự xếp</option>' : ''}</select>`;
   }
+  const tier = g => `<select data-pg-tier="${esc(g.gid)}" aria-label="Nhịp đăng của nhóm ${esc(g.name)}"><option value="often" ${g.often ? 'selected' : ''}>Thường xuyên</option><option value="rare" ${g.often ? '' : 'selected'}>Thỉnh thoảng</option>${g.tier ? '<option value="">Để Radar tự chọn</option>' : ''}</select>`;
   const groupRow = (g, s) => `<li><div><b>${link(g)}</b><span class="mut">${esc(facts(g))}</span></div>${s.list
-    ? `<button type="button" class="btn btn-sm" data-pg="drop" data-list="${s.list}" data-gid="${esc(g.gid)}" data-confirm="Bỏ nhóm này khỏi danh sách đăng bài?" aria-label="Bỏ ${esc(g.name || g.gid)} khỏi danh sách">Bỏ</button>` : picker(g)}</li>`;
+    ? `<button type="button" class="btn btn-sm" data-pg="drop" data-list="${s.list}" data-gid="${esc(g.gid)}" data-confirm="Bỏ nhóm này khỏi danh sách đăng bài?" aria-label="Bỏ ${esc(g.name || g.gid)} khỏi danh sách">Bỏ</button>` : `<div class="pg-pickers">${g.status === 'used' ? tier(g) : ''}${picker(g)}</div>`}</li>`;
   function section(s, query) {
     const rows = query ? s.rows.filter(g => plain(g.name || g.gid).includes(query)) : s.rows, hit = !query || rows.length || plain(s.name).includes(query);
     if (!hit) return '';
@@ -51,6 +55,7 @@ window.postGroups = (() => {
     return `<div class="pg-stats">${stat(data.known, 'nhóm Radar biết')}${stat(used, data.managed ? 'nhóm dùng để đăng' : 'nhóm đủ điều kiện đăng')}${stat(data.inUse, 'nhóm các bài đang bật sẽ gửi')}${stat(data.sent7, 'nhóm đã gửi trong 7 ngày')}</div>
       <p class="pg-say">${data.managed ? 'Mỗi món tự lấy nhóm riêng của hãng và mọi nhóm chung. Điểm ở Chấm điểm nhóm chỉ quyết định việc quét, không bỏ nhóm khỏi chỗ đăng bài.'
         : 'Radar đã xếp thử theo hãng ở phần xem trước. Em xem qua rồi bấm dùng, bài đang bật sẽ tự đổi sang danh sách mới.'}</p>
+      ${used ? `<p class="pg-say">${data.often} nhóm đăng thường xuyên, ${used - data.often} nhóm thỉnh thoảng, chia lượt đăng 2:1.${data.managed && data.ratio.often + data.ratio.rare ? ` 7 ngày qua đã gửi ${data.ratio.often} và ${data.ratio.rare} lượt.` : ''}</p>` : ''}
       <div class="row pg-act">${data.managed ? '' : `<button type="button" class="btn pri" data-pg="apply" ${used ? '' : 'disabled'}>Dùng cách chia mới</button>`}
         ${unsure && data.ai.ready ? `<button type="button" class="btn" data-pg="sort">Nhờ AI xếp ${unsure} nhóm chưa rõ</button>` : ''}
         ${data.backupAt ? '<button type="button" class="btn" data-pg="undo">Quay lại danh sách cũ</button>' : ''}</div>
@@ -69,6 +74,7 @@ window.postGroups = (() => {
     $('#po_lists').innerHTML = parts.map(p => `<div class="pg-part"><h3>${p.head}</h3>${p.html}</div>`).join('') || (query ? '' : '<p class="mut">Chưa có danh sách nhóm.</p>');
     $('#po_groupEmpty').hidden = !query || parts.length > 0;
     if (focus?.pg) [...root.querySelectorAll(`[data-pg="${focus.pg}"]`)].find(b => (b.dataset.id || b.dataset.list) === (focus.id || focus.list))?.focus({ preventScroll: true });
+    else if (focus?.pgTier) root.querySelector(`[data-pg-tier="${CSS.escape(focus.pgTier)}"]`)?.focus({ preventScroll: true });
     else if (focus?.pgKind) root.querySelector(`[data-pg-kind="${CSS.escape(focus.pgKind)}"]`)?.focus({ preventScroll: true });
   }
 
@@ -112,8 +118,9 @@ window.postGroups = (() => {
     else ButtonUI.run(b, () => actions[b.dataset.pg](b));
   });
   root.addEventListener('change', e => {
-    const gid = e.target.dataset.pgKind;
-    if (gid) { e.target.disabled = true; send('group', { gid, kind: e.target.value }, 'Đã đổi loại nhóm'); }
+    const gid = e.target.dataset.pgKind, tierOf = e.target.dataset.pgTier;
+    if (tierOf) { e.target.disabled = true; send('tier', { gid: tierOf, tier: e.target.value }, 'Đã đổi nhịp đăng'); }
+    else if (gid) { e.target.disabled = true; send('group', { gid, kind: e.target.value }, 'Đã đổi loại nhóm'); }
     else if (e.target.id === 'pi_file') { readFile(e.target.files[0]); e.target.value = ''; }
   });
   $('#po_groupFind').addEventListener('input', () => { shown = PAGE; draw(); });

@@ -758,6 +758,7 @@ const routes = {
   'GET /api/post/pool': () => poolReport(),
   'POST /api/post/pool/sort': async () => { const r = await groupPool.sort(poster.store, poster.askAI, { again: true }); if (groupPool.managed(poster.store) && groupPool.rebuild(poster.store)) poster.markReplan(); const out = poolReport(); return { ...out, ai: { ...out.ai, ...r } }; },
   'POST /api/post/pool/group': b => { groupPool.setGroup(poster.store, b.gid, b.kind); if (groupPool.managed(poster.store)) poster.markReplan(); return poolReport(); },
+  'POST /api/post/pool/tier': b => { groupPool.setTier(poster.store, b.gid, b.tier); if (groupPool.managed(poster.store)) poster.markReplan(); return poolReport(); },
   'POST /api/post/pool/apply': () => { groupPool.apply(poster.store); poster.markReplan(); db.log('info', 'Nhóm đăng bài: dùng cách chia theo hãng'); return poolReport(); },
   'POST /api/post/pool/undo': () => { groupPool.undo(poster.store); poster.markReplan(); db.log('info', 'Nhóm đăng bài: quay lại danh sách cũ'); return poolReport(); },
   'POST /api/post/list/parse': b => { let groups;

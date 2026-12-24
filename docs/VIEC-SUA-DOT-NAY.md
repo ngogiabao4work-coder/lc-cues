@@ -1,7 +1,7 @@
 # LC Radar · Việc đã duyệt, bàn từng nhóm rồi mới làm
 
 Lập 24/12/2026, sau đợt soát bản 5.63.0. Tới 5.65.0 đã sửa xong nhóm 1, các nhóm còn lại chưa sửa.
-**Luật của đợt này:** Long bàn và chốt xong nhóm nào thì mới sửa code nhóm đó. Mỗi nhóm ra bản riêng, test xanh mới gộp.
+**Luật của đợt này:** Long duyệt làm hết các nhóm còn lại (24/12), chỗ chưa chốt thì Claude chọn phương án an toàn và ghi rõ. Mỗi nhóm ra bản riêng, test xanh mới gộp.
 Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1, 2, 7, 8.** Đường dẫn tính từ `radar/`.
 
 | Nhóm | Gồm | Trạng thái |
@@ -20,6 +20,7 @@ Long chốt 24/12: chia theo hãng (riêng và chung, đăng cả hai), nhóm c�
 - [x] **Kho nhóm, tối đa 200:** gom mọi nhóm Radar biết, xếp theo tên, tên mơ hồ thì hỏi AI, còn lại Long tự chọn. `src/group-pool.js`, `public/post-groups.js`
 - [x] **Tách điểm quét khỏi chỗ đăng:** nhóm chỉ ngưng đăng khi Long tắt, không liên quan gậy, hoặc từ 2 acc đã gửi mà chưa bài nào lên. `src/group-pool.js` `read`
 - [x] **Mức đăng mỗi ngày:** 140 cho mỗi acc, đổi một lần khi lên 5.65.0. Acc bị cảnh báo trong 14 ngày giữ mức đã hạ. `src/poster.js` `raiseLimits`
+- [x] **Thường xuyên và thỉnh thoảng (5.65.1):** nửa số nhóm đăng thường xuyên, nửa thỉnh thoảng, lượt đăng 2:1. `src/group-pool.js` `alternate`
 - [x] **5.** Nhóm vẫn tốt bị bỏ vì trong trang có bài chia sẻ đã xoá. `src/poster.js` `isGone`
 
 **Chờ Long thử trên máy:** bấm **Dùng cách chia mới**, xem lại mục Cần em xem, cho từng acc tham gia các nhóm còn thiếu.

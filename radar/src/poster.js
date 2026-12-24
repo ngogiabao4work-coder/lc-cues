@@ -51,6 +51,7 @@ const upBlock = require('./up-block');
 const accHealth = require('./acc-health');
 const postProbe = require('./post-probe');
 const groupPool = require('./group-pool');
+const SLOT_MAX = 30;   // món đặt giờ cố định gửi hết nhóm trong một lượt, nên chỉ lấy tối đa 30 nhóm tốt nhất
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const MAX_IMAGES = 30, TONG_IMAGES = 12;   // mức ảnh một bài: tối đa cho mọi bài, mặc định của bài tổng
@@ -599,7 +600,7 @@ class PostStore {
   }
   /* app tự chọn nhóm theo món: nhóm cùng hãng + nhóm chung (không ghi hãng) điểm bán cao nhất */
   autoGroups(j, s = this.settings()) {
-    const prof = this.itemProfile(j), ss = this.saleStats(), max = Number(j.maxGroups) || s.autoGroups;
+    const prof = this.itemProfile(j), ss = this.saleStats(), max = Number(j.maxGroups) || (j.timeMode === 'manual' ? SLOT_MAX : s.autoGroups);
     const brands = prof.brands.map(b => groupPool.SAME[b] || b).concat(prof.brands);
     const out = [];
     for (const g of this.candidates()) {
@@ -611,15 +612,16 @@ class PostStore {
       const same = !multi && g.brands.length > 0 && brands.some(b => g.brands.includes(b));
       if (g.brands.length && !multi && !same) continue;                        // nhóm hãng khác → bỏ
       const st = ss.get(g.gid) || { ban: 0, mua: 0, cm: 0, sale: 0 };
-      const val = (st.sale || 0) + (same ? 6 : 0) + (g.inList ? 1 : 0);
+      const val = (st.sale || 0) + (same ? 6 : 0) + (g.inList ? 1 : 0) + (g.often ? 2 : 0);
       out.push({ ...g, sale: st.sale || 0, ban: st.ban || 0, mua: st.mua || 0, cm: st.cm || 0, same, val });
     }
     return out.sort((a, b) => b.val - a.val).slice(0, max);
   }
   listGroups(j, s = this.settings()) {
     const lists = this.lists().filter(l => (j.lists || []).includes(l.id)); const seen = new Set(), out = [], ss = this.saleStats();
-    for (const l of lists) for (const g of l.groups) { if (seen.has(g.gid)) continue; seen.add(g.gid); if (s.skipDead && g.dead && !l.key) continue; const st = ss.get(g.gid) || {}; out.push({ ...g, list: l.name, sale: st.sale || 0, val: st.sale || 0 }); }
-    return out.sort((a, b) => b.val - a.val);
+    for (const l of lists) for (const g of l.groups) { if (seen.has(g.gid)) continue; seen.add(g.gid); if (s.skipDead && g.dead && !l.key) continue; const st = ss.get(g.gid) || {}; out.push({ ...g, list: l.name, sale: st.sale || 0, val: (st.sale || 0) + (g.often ? 2 : 0) }); }
+    out.sort((a, b) => b.val - a.val);
+    return j.timeMode === 'manual' && lists.some(l => l.key) ? out.slice(0, Number(j.maxGroups) || SLOT_MAX) : out;
   }
   groupsOf(j, s = this.settings()) {
     return this.planValue(this._planCtx?.groups, j.id, () => j.groupMode === 'auto' ? this.autoGroups(j, s) : this.listGroups(j, s));
@@ -1876,13 +1878,14 @@ class PostStore {
     return best;
   }
   dueTasks(acc, s = this.settings(), now = Date.now(), sim = null) {
-    const tasks = [], rates = this.liveRates(now);
+    let tasks = [];
+    const rates = this.liveRates(now);
     for (const j of this.jobs()) {
       if (j.timeMode !== 'auto' || this.stockIssue(j)) continue;
       if (this.accFor(j, s) !== acc) continue;
       for (const g of this.dueGroups(j, acc, s, now, sim)) tasks.push({ j, g, pri: (g.val || 0) + (g.last ? Math.min(10, (now - g.last) / DAY) : 12) + this.livePenalty(g.gid, rates) + Math.random() * 3 });
     }
-    tasks.sort((a,b)=>b.pri-a.pri);
+    tasks = groupPool.alternate(this, tasks.sort((a, b) => b.pri - a.pri));
     // Chọn sau khi tính hạn mức, tránh để món ký gửi lấy mất chỗ hàng nhà cùng nhóm.
     if (tasks.some(t=>t.j.kind==='kygui')) {
       return consignMix.mix(tasks,this.consignHistory(),sim?.mix,dayKey(now),dayKey(Date.now()),sim?.budget);

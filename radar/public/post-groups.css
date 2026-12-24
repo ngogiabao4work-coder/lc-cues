@@ -19,7 +19,9 @@
 #post .pg .pg-rows a { color: inherit; text-decoration: none; }
 #post .pg .pg-rows a:hover { text-decoration: underline; text-underline-offset: 3px; }
 #post .pg .pg-rows .mut { font-size: var(--fs-sm); }
-#post .pg .pg-rows select { flex: none; width: 230px; }
+#post .pg .pg-rows .pg-pickers { flex: none; display: flex; gap: 8px; }
+#post .pg .pg-rows select { width: 210px; }
+#post .pg .pg-rows [data-pg-tier] { width: 160px; }
 #post .pg .pg-rows .btn { flex: none; }
 #post .pg .pg-more { margin: 4px 0 12px 32px; }
 #post .pg .pg-import { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 24px; margin-top: 14px; }
@@ -30,5 +32,5 @@
 @media (max-width: 640px) {
   #post .pg .pg-rows li { flex-wrap: wrap; padding-inline: 4px; }
   #post .pg .pg-rows li > div { flex: 1 1 100%; }
-  #post .pg .pg-rows select { width: 100%; }
+  #post .pg .pg-rows select, #post .pg .pg-rows [data-pg-tier] { width: auto; flex: 1 1 0; min-width: 0; }
 }
