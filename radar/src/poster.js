@@ -48,6 +48,7 @@ const { findWarning, pageText } = require('./fb-warning');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, REVIEW_WAIT, reviewDelay } = require('./publication-review');
 const autoReview = require('./auto-review');
 const upBlock = require('./up-block');
+const accHealth = require('./acc-health');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const MAX_IMAGES = 30, TONG_IMAGES = 12;   // mức ảnh một bài: tối đa cho mọi bài, mặc định của bài tổng
@@ -221,6 +222,7 @@ class PostStore {
   constructor(db) {
     this.db = db; this._stmt = Object.create(null); const x = db.db;
     upBlock.table(x);
+    accHealth.table(x);
     x.exec(`CREATE TABLE IF NOT EXISTS pupdate_work (acc TEXT, pos INTEGER, kind TEXT, ref TEXT, runId INTEGER, planId INTEGER, payload TEXT NOT NULL, PRIMARY KEY(acc,pos));
       CREATE TABLE IF NOT EXISTS plist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, note TEXT DEFAULT '', createdAt INTEGER);
       CREATE TABLE IF NOT EXISTS plist_groups (listId INTEGER, gid TEXT, url TEXT, name TEXT DEFAULT '', pos INTEGER DEFAULT 0, PRIMARY KEY (listId, gid));
@@ -1775,13 +1777,22 @@ class PostStore {
     const c = this.capFor(acc, s, now), t = this.targetOf(acc, s);
     return t ? Math.min(t, c.base) : c.cap;
   }
-  onWarn(acc) {
-    const s = this.settings(), r = { cap: s.rampStart, ...(s.ramp[acc] || {}) };
-    const hours = rnd(24, 72);
-    this.db.saveSettings({ postRamp: { ...s.ramp, [acc]: { cap: Math.max(10, Math.round(r.cap * 0.4)), since: Date.now() + hours * H, lastWarn: Date.now() } },
-      postPausedUntil: { ...s.pausedUntil, [acc]: Date.now() + hours * H } });
-    this.x.prepare(`UPDATE pplan SET status = 'bo', msg = 'Acc bị Facebook cảnh báo' WHERE acc = ? AND status = 'cho'`).run(acc);
-    return hours;
+  /* Cho acc nghỉ và hạ mức đăng còn 40%. until: mốc chính xác em ghi theo Facebook; không có thì nghỉ hours giờ và không rút ngắn lần nghỉ đang chạy. */
+  onWarn(acc, { kind = 'facebook', text = '', shot = '', hours = rnd(24, 72), until = 0 } = {}) {
+    const s = this.settings(), r = { cap: s.rampStart, ...(s.ramp[acc] || {}) }, now = Date.now(), resting = this.paused(acc, s);
+    const end = until || Math.max(now + hours * H, Number(s.pausedUntil[acc] || 0));
+    // Đang nghỉ mà ghi thêm hoặc sửa ngày thì không hạ mức lần nữa.
+    this.db.saveSettings({ postRamp: { ...s.ramp, [acc]: { cap: resting ? r.cap : Math.max(10, Math.round(r.cap * 0.4)), since: end, lastWarn: now } },
+      postPausedUntil: { ...s.pausedUntil, [acc]: end } });
+    this.x.prepare(`UPDATE pplan SET status = 'bo', msg = ? WHERE acc = ? AND status = 'cho'`).run('Acc đang nghỉ: ' + accHealth.WHY[kind], acc);
+    accHealth.record(this.x, acc, { kind, text, shot, until: end }, now);
+    return (end - now) / H;
+  }
+  /* Em bấm Bỏ tạm nghỉ: đếm lại từ đầu để bài cũ không làm acc bị dừng ngay lần nữa. */
+  unpause(acc) {
+    const until = { ...this.settings().pausedUntil }; delete until[acc];
+    this.db.saveSettings({ postPausedUntil: until });
+    accHealth.record(this.x, acc, { kind: 'resume', until: Date.now() });
   }
   paused(acc, s = this.settings()) { return Number(s.pausedUntil[acc] || 0) > Date.now(); }
   /* acc thực sự đăng món này: acc chính, hoặc acc khác còn chạy + có caption (acc chính đang bị chặn) */
@@ -1992,7 +2003,7 @@ class AccountRunner {
     }
   }
   onBlocked(msg, { around = '', shot = '', url = '', login = false } = {}) {
-    const h = this.st.onWarn(this.acc.id);
+    const h = this.st.onWarn(this.acc.id, { kind: login ? 'login' : 'facebook', text: around || msg, shot });
     this.eng.markReplan();   // xếp lại để các ngày sau khi hết nghỉ và acc khác không bị trống lịch
     this.log('alert', `Facebook cảnh báo "${msg}" → acc nghỉ ${Math.round(h)} giờ, quay lại ~40% số nhóm; bài tự xếp giờ chuyển sang acc khác${around ? `. Câu trên trang: "${around}"` : ''}${url ? `. Trang: ${url}` : ''}${shot ? `. Ảnh chụp: ${shot}` : ''}`);
     toast(login ? 'LC Radar – acc cần đăng nhập lại hoặc xác minh' : 'LC Radar – acc bị Facebook cảnh báo', `${this.acc.name}: "${msg}". Acc nghỉ ${Math.round(h)} giờ.`);
@@ -2164,6 +2175,7 @@ class AccountRunner {
     if (!dry) { const warn = st.escalateGroup(acc, g, res); if (warn) this.log('alert', warn); }
     if (res.group) st.setGstate(acc, g.gid, res.group.state, res.group.hours, res.msg);
     st.log({ ...base, ...res, text, publicationId });
+    if (!dry && res.status !== 'ok') { const refused = accHealth.refusedText(st.x, acc); if (refused) this.eng.stopAcc(acc, 'refused', refused); }
     return res;
   }
   async gapBetween(i, total, label, halted = () => this.stopFlag, snapshot) {
@@ -2733,7 +2745,7 @@ class AccountRunner {
               : sent.confirmed ? '' : sent.attempted ? 'Đã thử up, chưa đọc lại được mã bình luận' : sent.code === upBlock.NO_BOX ? 'Bài không có ô bình luận' : 'Chưa mở được ô bình luận đúng bài – thử lại sau';
             // v5.38.0: chỉ tính lần đã bấm gửi mà không xác nhận được; chưa mở được ô bình luận không phải bị Facebook chặn
             if (sent.confirmed) this.upFails = 0; else if (sent.attempted) this.upFails = (this.upFails || 0) + 1;
-            if (this.upFails >= 3) { this.upFails = 0; st.setUpPause(acc, 6 * H); this.log('alert', '⏸ Up thất bại 3 lần liên tiếp → acc nghỉ up 6 giờ'); }
+            if (this.upFails >= 3) { this.upFails = 0; const hours = accHealth.upRest(x, acc); st.setUpPause(acc, hours * H); this.log('alert', `⏸ Up thất bại 3 lần liên tiếp → acc nghỉ up ${hours} giờ`); }
             x.prepare('UPDATE ppost SET upNote = ? WHERE id = ?').run(note, pp.id);
             if (!sent.attempted && !upBlock.skipDue(st, pp)) st.deferUp(pp.id, rnd(40, 90) * 60e3);
           }
@@ -3621,6 +3633,7 @@ class PostEngine {
           this.planning(()=>this.planAccounts(date,s),false);
       }
     }
+    this.checkHealth(s);
     // phiên ngày trước chưa chạy: đóng lại, không để giữ chỗ nhóm của hôm nay
     x.prepare(`UPDATE pplan SET status = 'bo', msg = 'Quá giờ' WHERE status = 'cho' AND day < ?
       AND NOT EXISTS (SELECT 1 FROM preshift w WHERE w.kind = 'plan' AND w.ref = pplan.id)`).run(day);
@@ -3790,8 +3803,26 @@ class PostEngine {
         if (rep.unsure.length) out.push({ acc: j.acc, kind: 'giaxem', text: `"${j.title}": ${rep.unsure.slice(0, 3).map(u => `"${u.text}" ở ${u.where}`).join(', ')}${rep.unsure.length > 3 ? '…' : ''} khác giá Kho ${L(rep.price)}. Em xem lại rồi sửa tay hoặc thay bằng {giá}`, jobs: [j.id] });
       } catch (e) { this.store.db.log?.('warn', 'Kiểm tra giá món lỗi: ' + e.message); }
     }
-    for (const a of s.accs) if (Number(s.pausedUntil[a.id] || 0) > Date.now()) out.push({ acc: a.id, kind: 'nghi', text: `${a.name} đang nghỉ tới ${new Date(s.pausedUntil[a.id]).toLocaleString('vi-VN')} (Facebook cảnh báo)` });
+    for (const a of s.accs) if (Number(s.pausedUntil[a.id] || 0) > Date.now()) out.push({ acc: a.id, kind: 'nghi', text: `${a.name} đang nghỉ tới ${new Date(s.pausedUntil[a.id]).toLocaleString('vi-VN')} (${accHealth.pauseWhy(st.x, a.id)})` });
     return out;
+  }
+  /* App tự dừng acc khi thấy dấu hiệu bị chặn dù Facebook không hiện chữ cảnh báo. */
+  stopAcc(acc, kind, text) {
+    const st = this.store;
+    if (st.paused(acc)) return;
+    const hours = Math.round(st.onWarn(acc, { kind, text, hours: accHealth.REST })), name = st.accName(acc);
+    this.markReplan();
+    this.db.log('alert', `[Đăng · ${name}] ⏸ App tự dừng acc ${hours} giờ: ${text}`);
+    toast(`LC Radar – tự dừng ${name} ${hours} giờ`, text + ' Em mở Facebook xem Trạng thái tài khoản.');
+  }
+  checkHealth(s, now = Date.now()) {
+    if (now < (this._healthAt || 0)) return;
+    this._healthAt = now + 10 * 60e3;
+    for (const a of s.accs) {
+      if (this.store.paused(a.id, s)) continue;
+      try { const h = accHealth.judge(this.store.x, a.id, now); if (h.level === 'stop') this.stopAcc(a.id, 'low', h.text); }
+      catch (e) { this.db.log('warn', 'Kiểm tra sức khoẻ acc lỗi: ' + e.message); }
+    }
   }
   /* sửa phiên tự xếp trên lịch – phiên đã sửa thì khoá lại, xếp lại không đụng tới */
   planEdit(b) {
@@ -3981,7 +4012,7 @@ class PostEngine {
     const st = this.store, s = st.settings(), day = dayKey(Date.now());
     return { on: s.on, accs: s.accs.map(a => { const r = this.runners[a.id]; const c = st.capFor(a.id, s);
       return { ...a, browser: !!(r && r.ctx), shown: !!(r && r.ctx && r.winShown), busy: !!(r && r.busy), phase: r ? r.phase : 'Rảnh', restUntil: r?.restUntil || undefined, cur: r && r.cur, queue: r ? r.queue.filter(q => q.kind !== 'maint').length : 0,
-        today: st.doneToday(a.id), ups: st.countToday(a.id, 'up'), upPausedUntil: st.upPausedUntil(a.id, s), replies: st.countToday(a.id, 'reply'), cap: st.limitFor(a.id, s), target: st.targetOf(a.id, s), capBase: c.base, pausedUntil: Number(s.pausedUntil[a.id] || 0),
+        today: st.doneToday(a.id), ups: st.countToday(a.id, 'up'), upPausedUntil: st.upPausedUntil(a.id, s), replies: st.countToday(a.id, 'reply'), cap: st.limitFor(a.id, s), target: st.targetOf(a.id, s), capBase: c.base, pausedUntil: Number(s.pausedUntil[a.id] || 0), pauseWhy: st.paused(a.id, s) ? accHealth.pauseWhy(st.x, a.id) : '',
         plan: st.x.prepare(`SELECT id, at, size, status, done, msg FROM pplan WHERE acc = ? AND day = ? AND hiddenAt = 0 ORDER BY at`).all(a.id, day) }; }) };
   }
 }

@@ -4,7 +4,7 @@
 const STRONG = ['tạm thời bị chặn', 'bạn tạm thời không', 'bạn tạm thời bị', 'chúng tôi giới hạn tần suất', 'chúng tôi giới hạn số lần', 'xác nhận danh tính của bạn', 'xác minh danh tính của bạn', 'tài khoản của bạn đã bị hạn chế', 'tài khoản của bạn bị hạn chế', 'bài viết của bạn đi ngược lại', 'có vẻ như bạn đã lạm dụng',
   "you're temporarily blocked", "you've been temporarily blocked", 'we limit how often', 'your account has been restricted', 'your account is restricted', 'account restricted', 'your post goes against', 'confirm your identity', 'misusing this feature', '1390008'];
 // Cụm mà nội quy hay phần giới thiệu nhóm cũng hay viết: chỉ tính khi nằm trong khung báo, hoặc vừa hiện ra sau khi app bấm gửi.
-const WEAK = ['bạn tạm thời', 'giới hạn số lần', 'xác nhận danh tính', 'xác minh danh tính', 'đi ngược lại tiêu chuẩn cộng đồng', 'goes against our community standards'];
+const WEAK = ['bạn tạm thời', 'giới hạn số lần', 'xác nhận danh tính', 'xác minh danh tính', 'đi ngược lại tiêu chuẩn cộng đồng', 'không thể sử dụng tính năng này', 'không thể dùng tính năng này', 'đã hạn chế tài khoản', "can't use this feature", 'restricted your account', 'goes against our community standards'];
 
 function inPage() {
   const POST = '[role="article"],div[aria-posinset],[data-ad-preview="message"],[data-ad-comet-preview="message"],[data-ad-rendering-role="story_message"]';

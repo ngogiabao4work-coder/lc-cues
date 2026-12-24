@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.59.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.60.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -80,7 +80,7 @@ npm run kham
 | Bài chờ nhiều ngày ở một nhóm | Nhóm bật duyệt bài, hoặc chỉ duyệt một tài khoản | Xem thẻ **Nhóm duyệt lâu** rồi làm theo gợi ý |
 | Không có ô bình luận ở vài nhóm | Bài chờ duyệt, bài bị tắt bình luận, hoặc nhóm hạn chế mình | Hai bài khác nhau liên tiếp không có ô thì Radar ngưng up ở nhóm đó 5 ngày. Một bài bị khoá thì chỉ thôi up bài đó. Muốn chạy lại sớm thì bấm **Up lại** trong thẻ Nhóm duyệt lâu |
 | Không có ô bình luận ở mọi nơi | Tài khoản có thể bị Facebook hạn chế | Tắt tự chạy, xem Trạng thái tài khoản trên Facebook |
-| Thẻ tài khoản ghi **Nghỉ tới…** | Radar gặp cảnh báo và tự cho nghỉ | Vào Facebook kiểm tra. Chưa chắc thì đừng bấm Bỏ tạm nghỉ |
+| Thẻ tài khoản ghi **Nghỉ tới…** | Radar gặp cảnh báo hoặc thấy nhiều bài không lên | Xem lý do ở **Sức khoẻ tài khoản** rồi vào Facebook kiểm tra Trạng thái tài khoản. Có ngày hết hạn thì bấm **Báo bị hạn chế**. Chưa chắc thì đừng bấm Bỏ tạm nghỉ |
 | Báo **Chrome bị sập hoặc treo quá 3 lần** | Máy yếu hoặc Chrome lỗi | Đóng bớt chương trình hoặc khởi động lại máy, rồi bấm Quét |
 | Báo **Cửa sổ Chrome đã bị đóng** | Cửa sổ quét bị đóng tay | Bấm Quét khi muốn chạy tiếp |
 | Thông báo có chữ **"thử"** | Test của bản cũ, không phải Facebook | Cập nhật code từ 5.54.0 trở lên |

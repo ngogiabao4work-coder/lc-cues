@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.60.0 – Tự dừng khi acc có dấu hiệu bị Facebook bóp
+
+- **Đăng bài → Tài khoản → Sức khoẻ tài khoản** cho biết mỗi acc lên được bao nhiêu bài, tính theo kết quả sau khi đối soát.
+- **App tự dừng acc 72 giờ** và hạ số nhóm mỗi ngày còn 40% khi gặp một trong ba dấu hiệu:
+  - Ở ít nhất 4 nhóm mà acc khác lên bình thường, acc này gửi từ 8 bài mà lên chưa tới một nửa.
+  - Gửi từ 20 bài ở 8 nhóm trở lên mà lên dưới 35%. Nhóm mà acc nào gửi cũng không lên thì không tính.
+  - 4 nhóm khác nhau liền nhau không cho đăng.
+- **Báo bị hạn chế:** Facebook ghi hạn chế tới ngày nào thì chọn ngày đó. Hết ngày đó app mới dùng lại acc.
+- Thẻ tài khoản ghi đúng lý do đang nghỉ, có lưu các lần cảnh báo. Bấm **Bỏ tạm nghỉ** thì app đếm lại từ đầu.
+- Up lỗi 3 lần liền nhiều lần trong 3 ngày thì nghỉ up lâu dần: 6, 24 rồi 72 giờ.
+
 ## v5.59.0 – Dọn Kho, Chờ lên bài và Bài đăng
 
 - **Kho** chỉ báo việc ưu tiên nhất trên mỗi thẻ. Bấm thẻ để mở hồ sơ, bấm **+** để chọn. **Thêm** chứa loại hàng, sắp xếp, Đồng bộ và Link gửi khách.

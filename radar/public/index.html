@@ -560,6 +560,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-buyers.css">
 <link rel="stylesheet" href="/post-move.css">
 <link rel="stylesheet" href="/post-approval.css">
+<link rel="stylesheet" href="/acc-health.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/assistant.css">
 <link rel="stylesheet" href="/needs.css">
@@ -836,12 +837,13 @@ tr.rsep:hover td{background:var(--warnbg)}
       <div class="row" style="gap:var(--s-6px)"><button class="btn" id="po_reviewBtn" hidden onclick="poGoReview()">Đối soát lượt gửi</button><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch tự động</button></div>
     </div>
     <div id="po_accs" class="grid" style="margin-top:var(--s3);grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))"></div>
+    <div id="ah_root" role="group" aria-label="Sức khoẻ tài khoản"></div>
     <div id="po_conf" style="margin-top:var(--s-10px)"></div>
     <details class="help"><summary>Cách hoạt động & an toàn</summary>
       Mỗi acc có <b>một Chrome riêng</b> (đăng nhập 1 lần). Tới giờ, app vào từng nhóm, lướt một chút, bấm "Bạn viết gì đi…", gõ chữ, gắn ảnh, <b>kiểm chữ đủ – ảnh hiện – nút Đăng sáng</b> rồi mới bấm Đăng.<br>
       <b>Giờ:</b> "App tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món – cùng nhóm đăng lại sau 24–36 giờ. "Em chọn giờ" chạy đúng giờ em đặt.<br>
       <b>Nhóm:</b> "App tự chọn" lấy nhóm cùng hãng với món + nhóm chung ra khách nhiều nhất (khách hỏi mua dưới bài bán, bài cần mua), bỏ nhóm hãng khác / nhóm chết. "Em chọn list" đăng đúng list.<br>
-      <b>Số nhóm/ngày tự tăng:</b> mỗi acc 120/ngày, tuần nào không bị cảnh báo +30% (tối đa 150). Facebook cảnh báo → acc nghỉ 24–72 giờ, quay lại ~40%, món chuyển sang acc khác (dùng caption của acc đó).<br>
+      <b>Số nhóm/ngày tự tăng:</b> mỗi acc 120/ngày, tuần nào không bị cảnh báo +30% (tối đa 150). Facebook cảnh báo → acc nghỉ 24–72 giờ, quay lại ~40%. Nhiều bài không lên, hoặc 4 nhóm khác nhau liền nhau không cho đăng → app tự dừng acc 72 giờ. Trong lúc nghỉ, món chuyển sang acc khác (dùng caption của acc đó).<br>
       <b>Ngẫu nhiên:</b> giãn cách không đều, 6–12 nhóm nghỉ 10–25 phút, xáo thứ tự nhóm, mỗi nhóm 1 bản spintax, gõ theo cụm, CN đăng nhẹ, up sau 2–10 giờ (chỉ bài chưa ai bình luận), trả lời khách sau 2–15 phút, mỗi khách 1 lần.<br>
       Bấm Đăng mà không chắc → ghi <b>không rõ</b>, KHÔNG đăng lại. Hỏng 3 nhóm liền → dừng (có ảnh chụp lỗi). Tự động hoá vẫn trái điều khoản Facebook: không có cách nào an toàn 100%.</details>
     </div>
@@ -1549,7 +1551,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.59.0';
+const UI_VERSION = '5.60.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3097,13 +3099,13 @@ function poAccs() {
   $('#po_accs').innerHTML = PO.accs.map(a => { const paused = a.pausedUntil > Date.now();
     const plan = a.plan.length ? a.plan.map(p => `<span title="${esc(p.msg || '')}" style="display:inline-block;font-size:var(--fs-xs);padding:var(--s-2px) var(--s-7px);border-radius:calc(var(--r-sm) - var(--r-step));margin:var(--s-2px) var(--s-3px) 0 0;background:${p.status === 'xong' ? 'var(--muabg)' : p.status === 'dang' ? 'var(--accbg)' : p.status === 'bo' ? 'var(--khacbg)' : 'var(--card)'};border:1px solid var(--line)">${hhmm(p.at)} · ${p.status === 'xong' ? p.done : p.size} ${PLAN_ST[p.status] || ''}</span>`).join('') : '<span class="mut" style="font-size:var(--fs-sm)">Chưa có phiên tự xếp hôm nay</span>';
     return `<div class="stat" style="display:flex;flex-direction:column;gap:var(--s-6px)"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="mut" title="Số nhóm tối đa hôm nay (tự tăng mỗi tuần không bị cảnh báo; nền ${a.capBase})">${a.today}/${a.cap} nhóm · ${a.ups} lượt thử up · ${a.replies} lượt thử trả lời</span></div>
-      <div style="font-size:var(--fs-sm);min-height:34px">${paused ? `<span class="down">⛔ Nghỉ tới ${hm(a.pausedUntil)} (Facebook cảnh báo) – món tự chuyển sang acc khác</span>` : a.busy ? '<i class="dot on"></i>' + postPhase(a) + (a.cur ? ` <span class="mut">(${a.cur.i}/${a.cur.n})</span>` : '') : '<span class="mut">' + postPhase(a) + '</span>'}${a.queue ? ` <span class="mut">· ${a.queue} lượt đang chờ</span>` : ''}</div>
+      <div style="font-size:var(--fs-sm);min-height:34px">${paused ? `<span class="down">⛔ Nghỉ tới ${hm(a.pausedUntil)} (${esc(a.pauseWhy || 'Facebook cảnh báo')}) – món tự chuyển sang acc khác</span>` : a.busy ? '<i class="dot on"></i>' + postPhase(a) + (a.cur ? ` <span class="mut">(${a.cur.i}/${a.cur.n})</span>` : '') : '<span class="mut">' + postPhase(a) + '</span>'}${a.queue ? ` <span class="mut">· ${a.queue} lượt đang chờ</span>` : ''}</div>
       ${(() => { const u = PO.upInfo?.today?.[a.id]; if (!u) return ''; const pause = a.upPausedUntil > Date.now() ? ` · <span class="down">⏸ Up nghỉ tới ${hm(a.upPausedUntil)}</span>` : ''; return `<div class="mut" style="font-size:var(--fs-xs)">Up hôm nay: ${u.done} đã làm · ${u.full} bỏ vì hết lượt · ${u.hot} bỏ vì bài tự nổi${pause}</div>`; })()}
       <div class="row" style="gap:var(--s-6px)">${a.browser ? `${a.shown ? `<button class="btn" data-task="poWin:${a.id},0" onclick="ButtonUI.run(this, () => poWin('${a.id}',0))" title="Cất cửa sổ Chrome của acc này đi (vẫn chạy bình thường)">🙈 Ẩn cửa sổ</button>` : `<button class="btn" data-task="poWin:${a.id},1" onclick="ButtonUI.run(this, () => poWin('${a.id}',1))" title="Đưa cửa sổ Chrome của acc này ra giữa màn hình để xem máy đang làm gì">👁 Xem cửa sổ</button>`}<button class="btn" data-task="poAcc:close,${a.id}" onclick="ButtonUI.run(this, () => poAcc('close','${a.id}'))" ${a.busy ? 'disabled' : ''}>Đóng Chrome</button>` : `<button class="btn" data-task="poAcc:login,${a.id}" onclick="ButtonUI.run(this, () => poAcc('login','${a.id}'))">🔑 Mở Chrome / đăng nhập</button>`}
       ${a.busy || a.queue ? `<button class="btn stop" data-confirm="Dừng đăng bài trên tài khoản này?" data-task="poAcc:stop,${a.id}" onclick="ButtonUI.run(this, () => poAcc('stop','${a.id}'))">■ Dừng</button>` : ''}${paused ? `<button class="btn danger" onclick="if(confirm('Bỏ tạm nghỉ? Chỉ nên làm khi em đã vào Facebook kiểm tra acc bình thường.'))ButtonUI.run(this, () => poAcc('unpause','${a.id}'))">Bỏ tạm nghỉ</button>` : ''}</div></div>`; }).join('');
 }
 async function poWin(acc, show) { try { await api('/api/post/window', 'POST', { acc, show: !!show }); flash(show ? 'Đã đưa cửa sổ Chrome ra – xem xong bấm 🙈 Ẩn cửa sổ' : 'Đã cất cửa sổ Chrome'); } catch (e) { flash('Lỗi: ' + e.message); } loadPost(); }
-async function poAcc(what, acc) { try { await api('/api/post/' + what, 'POST', { acc }); flash({ login: 'Đã mở Chrome – em đăng nhập Facebook cho acc này', stop: 'Đã dừng', close: 'Đã đóng', unpause: 'Đã bỏ tạm nghỉ' }[what]); } catch (e) { flash('Lỗi: ' + e.message); } loadPost(); }
+async function poAcc(what, acc) { try { await api('/api/post/' + what, 'POST', { acc }); flash({ login: 'Đã mở Chrome – em đăng nhập Facebook cho acc này', stop: 'Đã dừng', close: 'Đã đóng', unpause: 'Đã bỏ tạm nghỉ' }[what]); } catch (e) { flash('Lỗi: ' + e.message); } if (what === 'unpause') accHealth.load(); loadPost(); }
 let poCustMutating = false;
 async function poActive(id, on) { await api('/api/post/job/active', 'POST', { id, on }); loadPost(); }
 async function poSold(id, sold, trigger) {
@@ -3962,6 +3964,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-layout.js"></script>
 <script src="/post-move.js"></script>
 <script src="/post-approval.js"></script>
+<script src="/acc-health.js"></script>
 <dialog id="rc_pause" aria-labelledby="rc_title">
   <form>
     <h2 id="rc_title">Tạm dừng đăng</h2>
