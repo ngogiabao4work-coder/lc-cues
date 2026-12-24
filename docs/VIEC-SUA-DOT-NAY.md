@@ -1,0 +1,90 @@
+# LC Radar · Việc đã duyệt, bàn từng nhóm rồi mới làm
+
+Lập 24/12/2026, sau đợt soát bản 5.63.0. Đã xem lại với `main` 5.64.0, chưa lỗi nào dưới đây được sửa.
+**Luật của đợt này:** Long bàn và chốt xong nhóm nào thì mới sửa code nhóm đó. Mỗi nhóm ra bản riêng, test xanh mới gộp.
+Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1, 2, 7, 8.** Đường dẫn tính từ `radar/`.
+
+| Nhóm | Gồm | Trạng thái |
+|---|---|---|
+| 1. Nhóm đăng bài | 5, kho 200 nhóm, mức đăng mỗi ngày | Đang bàn |
+| 2. Tình trạng acc Facebook | 3, 4 | Chờ bàn |
+| 3. Khách hỏi và đọc giá | 9 đến 17 | Chờ bàn |
+| 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Chờ bàn |
+| 5. Web lccues.com | 27 đến 36 | Chờ bàn |
+| 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Chờ bàn |
+
+## Nhóm 1 · Nhóm đăng bài
+
+- [ ] **Kho nhóm, tối đa 200:** gom nhóm trong danh sách và nhóm đang quét. AI chia nhóm nhỏ (chợ chung, từng hãng, phá nhảy, bao và phụ kiện, khu vực), Long duyệt. Món tự lấy đúng nhóm nhỏ, mỗi ngày đăng một phần rồi xoay vòng. `src/poster.js` `autoGroups`, `candidates`; `src/ai.js`
+- [ ] **Mức đăng mỗi ngày:** đề nghị bắt đầu 20, tối đa 40 cho mỗi acc. `src/poster.js` `capFor`
+- [ ] **5.** Nhóm vẫn tốt bị bỏ 24 giờ rồi 7 ngày vì trong trang có bài chia sẻ đã xoá. Chỉ coi là mất nhóm khi không có ô viết bài. `src/poster.js` `UNAVAILABLE`
+
+**Cần chốt:** cách chia nhóm, mức đăng mỗi ngày, có đăng nhóm các tỉnh không, giữ hay thay 8 danh sách cũ.
+
+## Nhóm 2 · Tình trạng acc Facebook
+
+- [ ] **3.** Đăng dò bị một nhóm từ chối là acc nghỉ thêm 36 giờ. Chỉ kéo dài khi có bằng chứng về acc. Thêm khung ở Trang chủ cho từng acc: tỷ lệ bài lên, so với acc khác trong cùng nhóm, kết quả đăng dò, ngày hết hạn chế. Ghi rõ đây là ước tính. `src/post-probe.js`, `src/acc-health.js`, `public/dashboard.js`
+- [ ] **4.** Một món bị nhiều nhóm từ chối: dừng riêng món đó, không phạt acc, chỉ ra chỗ đáng nghi và gợi ý bản sửa. `src/acc-health.js` `refusedText`
+
+**Cần chốt:** khung ở Trang chủ hiện những gì, mấy nhóm từ chối thì dừng món.
+
+## Nhóm 3 · Khách hỏi và đọc giá
+
+- [ ] **9.** Nhiều khách hỏi cùng lúc chỉ báo một người. `src/poster.js` `newBuyers`
+- [ ] **10.** Khách mua viết "đánh hạng H", "rank I" bị đưa vào danh sách đen. Sửa luật và soát lại danh sách cũ. `src/core.js`, `src/db.js`
+- [ ] **11.** Đọc sai giá. Làm lại một bộ đọc giá dùng chung, biết giá bán, tiền cọc, phí ship. `src/core.js` `extractPrice`
+- [ ] **12.** Đã ghi nhớ bỏ sót khách tìm Revo, Cynergy vì tên trong kho thiếu chữ carbon. `src/needs-match.js`
+- [ ] **13.** Người mua bị xếp thành người bán. `src/core.js`
+- [ ] **14.** Đọc trống 3 lần thì bỏ hết nhóm 7 ngày, không báo. `src/scanner.js`
+- [ ] **15.** Khách đăng lại bài thì Radar giữ ngày cũ. `src/db.js`
+- [ ] **16.** Bài đã sửa thành ĐÃ BÁN vẫn ghi còn hàng. `src/db.js`, `src/core.js`
+- [ ] **17.** Hai bài mở đầu giống nhau bị gắn nhầm link và người đăng. `src/core.js`, `src/scanner.js`
+- [ ] Nhỏ: Thị trường cần ít nhất 3 bài mới rút giá giữa. Số ngày giữ bài trùng trên màn hình khớp với thực tế.
+
+**Cần chốt:** có tự quét lại sau khi mở app không.
+
+## Nhóm 4 · Bán, hoàn đơn, ký gửi
+
+- [ ] **18.** Dòng nhiều cây bị đóng như một lần bán khi kéo thư mục. `src/item-remove.js`
+- [ ] **19.** Cây khách trả, bán lại thì mất doanh thu lần sau. `src/match.js`
+- [ ] **20.** Hoàn đơn kẹt khi Drive cấp lại số thư mục. `src/item-remove.js`, `src/inventory-sync.js`
+- [ ] **21.** Ký gửi khách trả mà Notion vẫn ghi Đã bán. `src/order-finance.js`, `src/web/invoice-checkout.js`
+- [ ] **22.** Món trùng tên lấy nhầm thư mục ảnh. `src/drive.js`
+- [ ] **23.** Sửa Notion về Còn hàng mà Radar vẫn Đã bán. `src/db.js`
+- [ ] **24.** Một khách thành nhiều trang khách. `src/match.js`
+- [ ] **25.** Cây ký gửi dùng lại tên thư mục cũ không hiện. `src/consign.js`
+- [ ] **26.** Tự tạo dòng ký gửi có mã KG trên Notion. `src/job-close.js`
+- [ ] Làm lại hoàn đơn thành từng bước có lưu. Nối thư mục ảnh chỉ theo STT.
+
+**Cần chốt:** cho Radar tự tạo dòng ký gửi trên Notion không, cây khách trả thì gộp lại dòng gốc hay để dòng riêng.
+
+## Nhóm 5 · Web lccues.com
+
+- [ ] **27.** Giá thu gõ tắt trong tên hoặc mô tả lọt lên web. `src/web/build.js`
+- [ ] **28.** Món giữ cọc vẫn hiện còn hàng. `src/web/drive-scan.js`
+- [ ] **29.** Link cũ của món đã gỡ mở ra trang vỡ. `src/web/hostinger.htaccess`
+- [ ] **30.** Web tự đăng lỗi mà Trang chủ không báo. `src/dashboard.js`
+- [ ] **31.** Báo Đã đăng khi chưa kiểm lại web thật. `src/web/deploy.js`
+- [ ] **32.** Bị chặn đăng web mà không nói món nào, ô nào. `src/web/build.js`
+- [ ] **33.** Một ảnh hỏng chặn cả web. `src/web/deploy.js`
+- [ ] **34.** Máy chủ showroom giữ bản kho riêng. `src/showroom/server.js`
+- [ ] **35.** Mọi khách web chung một hạn mức gửi. `src/showroom/server.js`
+- [ ] **36.** Ảnh nhỏ bị phóng to. `src/web/images.js`
+- [ ] Khách gửi yêu cầu từ web thì báo ở Trang chủ. Khỏi đọc lại toàn bộ ảnh Drive mỗi 10 phút.
+
+**Cần chốt:** món giữ cọc ghi "Đang giữ" hay ẩn. Khu này ChatGPT cũng phụ trách, chốt ai làm trước khi sửa.
+
+## Nhóm 6 · Bài đăng và giao diện
+
+- [ ] **6.** Một món đổi giá hoặc vừa bán làm huỷ các món còn lại trong phiên. `src/poster.js`
+- [ ] **Xoá bài đăng quá 1 tháng.** Chưa rõ xoá trên Facebook hay chỉ dọn trong Radar.
+- [ ] **37.** Bật đăng bài không có ảnh mà không hỏi. Tự gắn ảnh từ thư mục. `public/index.html`
+- [ ] **38.** Tự tải lại sau cập nhật làm mất phần đang gõ. `public/app-exit.js`
+- [ ] **39.** Bấm tới Đối soát lượt gửi vào sai chỗ lần đầu. `public/post-report.js`
+- [ ] **40.** Tên món dài đẩy nút Sửa ra ngoài màn hình. `public/index.html`
+- [ ] **41.** Món thiếu giá lại báo Giá cũ trong caption. `public/caption-prices.js`
+- [ ] **42.** Còn chữ chỉ tới Chạy thử, Đăng ngay đã bỏ. `public/index.html`
+- [ ] **43.** Công tắc bài hiện sai khi lưu lỗi. `public/index.html`
+- [ ] Gộp tab Đã đăng vào Bài đăng, mỗi acc một khung ở Tài khoản, bỏ phần giao diện điện thoại.
+
+**Cần chốt:** xoá bài ở đâu và mỗi ngày bao nhiêu bài, có bỏ phần điện thoại không.

@@ -10,6 +10,7 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 1 | Dùng thử bản 5.58.0 với Kho, web và Facebook thật | Long | Chờ Long | Xem mục 2 |
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
+| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, bàn từng nhóm với Long | Đang bàn nhóm 1 | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
 ## 2. Cần Long xem sau khi cập nhật 5.58.0
