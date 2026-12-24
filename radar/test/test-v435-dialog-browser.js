@@ -130,6 +130,7 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
     assert.equal(await page.locator('#pw_rm input[value=ban]').count(), 0);
     await page.locator('#pw_rm').getByRole('button', { name:'Huỷ' }).click();
     assert.equal(await more.evaluate(b=>b===document.activeElement),true);
+    await card.locator('.pw-more').click();
     const trigger = card.getByRole('button', { name:'Ghi bán', exact:true });
     await trigger.click();
     const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Lưu đơn', exact:true });
@@ -159,9 +160,10 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
     if (shots) await page.screenshot({ path: path.join(shots, 'da-ban-' + width + '.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await sale.waitFor({ state:'hidden' });
-    await page.waitForFunction(() => document.activeElement?.hasAttribute('data-record-sale'));
+    await page.waitForFunction(() => document.activeElement?.matches('.pw-more'));
     if (width === 1280) {
       await page.locator('#po_sub [data-p=jobs]').click();
+      await page.locator('#po_jobs tr').filter({ hasText:stock.name }).locator('.po-job-more').click();
       await page.locator('#po_jobs tr').filter({ hasText:stock.name }).getByRole('button', { name:'Ghi bán', exact:true }).click();
       await sale.locator('#sr_form').waitFor();
       assert.equal(await sale.locator('[name=price]').inputValue(), '2000000');
@@ -177,6 +179,7 @@ test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử r
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().startsWith(base + '/api/sales/record')) sent.push(request.postDataJSON());
   });
+  await page.locator('.pw-card').filter({ hasText:stock.name }).locator('.pw-more').click();
   await page.locator('.pw-card').filter({ hasText:stock.name }).getByRole('button', { name:'Ghi bán', exact:true }).click({ timeout:5000 });
   const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Lưu đơn', exact:true });
   await sale.locator('[name=buyer]').fill('Quang Nguyễn');
@@ -204,6 +207,7 @@ test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử r
   await page.reload();
   await page.locator('#po_sub [data-p=jobs]').click();
   const job = page.locator('#po_jobs tr').filter({ hasText:stock.name });
+  await job.locator('.po-job-more').click();
   await job.getByRole('button', { name:'Xem đơn bán' }).click();
   await retry.waitFor();
   await schema(false);
@@ -231,6 +235,7 @@ test('ghi bán Zalo, xuất hóa đơn từ đơn đã bán, đối chiếu COD 
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(10000);
   await page.locator('#pw_chips [data-k=later]').click();
+  await page.locator('.pw-card').filter({ hasText:other.name }).locator('.pw-more').click();
   await page.locator('[data-record-sale="'+other.id+'"]').click();
   const sale=page.locator('#sale_record');
   await sale.locator('[name=channel]').selectOption('zalo');

@@ -245,12 +245,14 @@
       pwDraw();
       $('#pw_chips .on')?.focus({preventScroll:true});
     });
-    $('#pw_meta').innerHTML = PW.err ? `<span style="color:var(--ban)">${svgIco('triangle-alert')} ${esc(PW.err)}</span>` : `${esc(ago(PW.scannedAt))} · <span title="${esc(PW.root)}"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg> ${esc(PW.root.split(/[\\/]/).slice(-2).join('\\'))}</span>`;
+    $('#pw_meta').innerHTML = PW.err
+      ? `<span class="pw-missing">${svgIco('triangle-alert')} ${esc(PW.err)}</span> · ${esc([ago(PW.scannedAt), PW.root].filter(Boolean).join(' · '))}`
+      : '';
     // lệch thư mục ↔ Notion
     const W = PW.warns.filter(w => w.kind !== 'orphan'), imp = W.filter(w => ['notion', 'move', 'nodir', 'lost', 'sharedlive'].includes(w.kind)), np = W.filter(w => w.kind === 'nophoto');
     const icon = { notion: '<i class="dot" style="background:var(--ban)"></i>', move: '<i class="dot paused"></i>', nodir: '<svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>', lost: '<svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>', orphan: '<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>', nophoto: '<svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>', sharedlive: '<svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>' };   // v4.3.28: chấm màu + icon thay emoji
     const wl = list => list.map(w => `<li>${icon[w.kind] || '•'} ${esc(w.text)}${w.itemId && ['nodir', 'lost', 'nophoto'].includes(w.kind) ? ` <button class="btn pw-sm" data-pick="${esc(w.itemId)}">Chọn thư mục</button>` : ''}${w.itemId && w.kind === 'nodir' ? ` <button class="btn pw-sm" data-mkdir="${esc(w.itemId)}">📁 Tạo thư mục</button>` : ''}</li>`).join('');
-    $('#pw_warn').innerHTML = !W.length ? '' : `<details class="pw-warn" ${imp.some(w => ['notion', 'move', 'sharedlive'].includes(w.kind)) ? 'open' : ''}><summary><b>Thư mục ${svgIco('arrow-left-right')} Notion: ${imp.length} chỗ lệch</b>${np.length ? ` · ${np.length} món chưa có ảnh` : ''}</summary>
+    $('#pw_warn').innerHTML = !W.length ? '' : `<details class="pw-warn" ${imp.some(w => ['notion', 'move', 'sharedlive'].includes(w.kind)) ? 'open' : ''}><summary>${imp.length ? `<b>Thư mục ${svgIco('arrow-left-right')} Notion: ${imp.length} chỗ lệch</b>` : ''}${np.length ? `${imp.length ? ' · ' : ''}${np.length} món chưa có ảnh` : ''}</summary>
       ${imp.length ? `<ul>${wl(imp)}</ul>` : ''}${np.length ? `<details><summary>Món có thư mục nhưng chưa có ảnh JPG (${np.length})</summary><ul>${wl(np)}</ul></details>` : ''}
       <p class="mut" style="margin:var(--s-6px) 0 0">Thư mục nằm trong <b>Đã Bán</b> thì app ngừng đăng món đó ngay, kể cả khi Notion chưa sửa.</p></details>`;
     // danh sách
@@ -263,11 +265,11 @@
     pwRenderList(cards.length ? cards.join('') : `<p class="mut" style="padding:var(--s-18px) var(--s1)">${pwFilter === 'can' ? 'Không có món cần lên bài.' : 'Không có món nào trong mục này.'}</p>`);
     postLayout.filterWaiting(rows);
     if (pwFilter === 'sales') pwBindSale();
-    $$('#pw_root [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick, {trigger:b})));
+    $$('#pw_root [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick, {trigger:pwTrigger(b)})));
     $$('#pw_root [data-mkdir]').forEach(b => b.onclick = ButtonUI.action(() => pwMkdir(b.dataset.mkdir, b)));
     $$('#pw_list [data-later]').forEach(b => b.onclick = ButtonUI.action(() => pwLater(b.dataset.later, b.dataset.back === '1')));
     $$('#pw_list [data-remove]').forEach(b => b.onclick = () => pwOpenRemove(b));
-    $$('#pw_list [data-record-sale]').forEach(b => b.onclick = () => saleRecord.open(b.dataset.recordSale, { trigger: b, saved: () => pwLoad() }));
+    $$('#pw_list [data-record-sale]').forEach(b => b.onclick = () => saleRecord.open(b.dataset.recordSale, { trigger: pwTrigger(b), saved: () => pwLoad() }));
     $$('#pw_list [data-new]').forEach(b => b.onclick = ButtonUI.action(() => pwEdit(PW.rows.find(r => r.id === b.dataset.new))));
     $$('#pw_list [data-job]').forEach(b => b.onclick = ButtonUI.action(() => pwEdit(PW.rows.find(r => r.id === b.dataset.item), Number(b.dataset.job))));
   }
@@ -289,13 +291,28 @@
       </div></article>`;
   }
 
+  function pwTrigger(button) {
+    return button.closest('.po-menu')?.previousElementSibling || button;
+  }
+
+  function pwComposeButton(item, job, primary) {
+    const target = job ? `data-job="${job.id}" data-item="${esc(item.id)}"` : `data-new="${esc(item.id)}"`;
+    const missing = job ? job.caps < PW.captionTarget : item.captionMissing > 0;
+    let action = job ? 'Sửa bài' : 'Tạo bài';
+    if (item.draft && missing) action = 'Sửa caption nháp';
+    else if (job && missing) action = 'Bổ sung caption';
+    else if (job && !job.active && item.hasActive) action = 'Sửa bài (đang tắt)';
+    if (item.jobs.length > 1) action += primary ? ` #${job.id}` : ` #${job.id} · ${job.title || item.name}`;
+    const style = primary ? ' pw-primary' + (job?.active ? '' : ' pri') : '';
+    return `<button class="btn${style}" type="button" ${target}>${esc(action)}</button>`;
+  }
+
   function pwCard(r, index) {
-    const target = PW.captionTarget;
+    const main = r.jobs.find(j => j.active) || r.jobs[0];
     const cover = r.jobs.find(j => j.active && j.cover)?.cover || r.jobs.find(j => j.cover)?.cover;
     const noPhotos = r.jobs.filter(j => !j.imgs).length;
     const needs = [];
     if (noPhotos && (r.nPhotos || cover)) needs.push(r.jobs.length === 1 ? 'Chưa gắn ảnh vào bài' : `${noPhotos} bài chưa gắn ảnh`);
-    if (r.captionMissing > 0 && (!r.inBundle || r.jobs.length)) needs.push(`Thiếu ${r.captionMissing} caption${r.draft ? ' · có bản nháp' : ''}`);
     const state = r.hasActive ? poTag(r.inBundle ? 'Có trong bài tổng' : 'Đang bật', 'mua')
       : r.jobs.length || r.later ? poTag(r.why, 'ban') : '';
     const pick = !r.dir && !cover && !r.photos.length && !r.heic;
@@ -305,15 +322,17 @@
         ? `<button class="noph pw-pick" type="button" data-pick="${esc(r.id)}" title="Chưa nối thư mục ảnh">${svgIco('folder')} Chọn thư mục ảnh</button>`
         : pwPhotos(r, cover)}</div>
       <div class="pw-bd">
-        <div class="pw-h"><button type="button" class="pr-name" data-price-id="${esc(r.id)}">${esc(r.name)}</button>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : `<button type="button" class="pw-pr pw-missing" data-price-id="${esc(r.id)}">Thiếu giá</button>`}</div>
+        <div class="pw-h"><b>${esc(r.name)}</b>${r.price > 0 ? `<span class="pw-pr">${formatPrice(r.price)}</span>` : `<button type="button" class="pw-pr pw-missing" data-price-id="${esc(r.id)}">Thiếu giá</button>`}</div>
         <div class="pw-why">${state}${r.later ? ` <span class="mut">Đã ẩn ${esc(dm(r.later.at))}</span>` : ''}${!r.hasActive && r.posted ? ` <span class="mut">đã đăng ${r.posted} lượt, bài cuối ${esc(dm(r.lastAt))}</span>` : ''}${r.lastAt && r.hasActive ? ` <span class="mut">${r.groups} nhóm · ${r.buyers} khách</span>` : ''}${r.shared && r.nPhotos ? ' <span class="mut">Ảnh Drive dùng chung</span>' : ''}</div>
         ${needs.length ? `<ul class="pw-needs" aria-label="Việc còn thiếu">${needs.map(need => `<li>${esc(need)}</li>`).join('')}</ul>` : ''}
         <div class="row pw-act">
-          ${r.jobs.length ? r.jobs.map(j => `<button class="btn${j.active ? '' : ' pri'}" data-job="${j.id}" data-item="${esc(r.id)}">${r.draft && j.caps < target ? 'Sửa caption nháp' : j.active ? 'Sửa bài' : 'Sửa bài (đang tắt)'}</button>`).join('') : `<button class="btn pri" data-new="${esc(r.id)}">${r.draft ? 'Sửa caption nháp' : 'Tạo bài'}</button>`}
-          ${r.dir || pick ? '' : `<button class="btn" data-pick="${esc(r.id)}">Chọn thư mục</button>`}
-          <button class="btn" type="button" data-record-sale="${esc(r.id)}">Ghi bán</button>
+          ${pwComposeButton(r, main, true)}
           <button class="btn pw-more" type="button" popovertarget="${menuId}" aria-label="Thêm thao tác cho ${esc(r.name)}">Thêm ${svgIco('chevron-down')}</button>
           <div popover class="po-menu" role="group" id="${menuId}" aria-label="Thao tác khác">
+            <button class="btn" type="button" data-record-sale="${esc(r.id)}">Ghi bán</button>
+            ${r.price > 0 ? `<button class="btn" type="button" data-price-id="${esc(r.id)}">Sửa giá</button>` : ''}
+            ${r.jobs.filter(j => j !== main).map(j => pwComposeButton(r, j, false)).join('')}
+            ${r.dir || pick ? '' : `<button class="btn" type="button" data-pick="${esc(r.id)}">Chọn thư mục</button>`}
             <button class="btn" type="button" data-later="${esc(r.id)}" data-back="${r.later ? '1' : '0'}"
               title="${r.later ? 'Hiện lại trong danh sách' : 'Chỉ ẩn khỏi danh sách, giữ lịch đăng'}">${r.later ? 'Hiện lại' : 'Ẩn'}</button>
             <button class="btn danger" type="button" data-remove="${esc(r.id)}" title="Trả chủ, nhập nhầm hoặc lý do khác">Xoá</button>
@@ -332,7 +351,7 @@
 
   async function pwOpenRemove(trigger) {
     const itemId = trigger.dataset.remove, complete = trigger.dataset.complete === '1';
-    const pick = { trigger: trigger.closest('.po-menu')?.previousElementSibling || trigger, busy: false, refresh: false };
+    const pick = { trigger: pwTrigger(trigger), busy: false, refresh: false };
     pwPick = pick;
     trigger.disabled = true; ButtonUI.busy(trigger, true);
     let pv;
@@ -567,6 +586,7 @@
     pwPick = null;
     $('#pw_dlg').hidden = true;
     if (pick?.trigger?.isConnected) pick.trigger.focus();
+    else if ($('#pw_dBody .pw-reorg')) $('#pw_reorg').focus();
     if (pick?.refresh) {
       $('#pw_chips .on')?.focus();
       pwLoad();

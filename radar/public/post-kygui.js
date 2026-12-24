@@ -1,15 +1,25 @@
 /* v4.3.17: 🗂 Sắp xếp thư mục Drive – xem trước danh sách đổi tên, bấm làm, hoàn tác được */
 (() => {
   const dlg = () => $('#pw_dlg'), body = () => $('#pw_dBody');
-  const close = () => { dlg().hidden = true; };
+  const close = () => { dlg().hidden = true; $('#pw_reorg').focus(); };
   async function open() {
-    dlg().hidden = false; body().innerHTML = '<p class="mut">Đang xem các thư mục…</p>';
-    let r; try { r = await api('/api/drive/reorg'); } catch (e) { body().innerHTML = `<p class="warnline">${esc(e.message)}</p><button class="btn" data-x>Đóng</button>`; $('#pw_dBody [data-x]').onclick = close; return; }
+    dlg().hidden = false; body().innerHTML = '<p class="mut pw-reorg">Đang xem các thư mục…</p>';
+    const loading = body().firstElementChild;
+    let r;
+    try {
+      r = await api('/api/drive/reorg');
+    } catch (e) {
+      if (dlg().hidden || !loading.isConnected) return;
+      body().innerHTML = `<p class="warnline pw-reorg">${esc(e.message)}</p><button class="btn" data-x>Đóng</button>`; $('#pw_dBody [data-x]').onclick = close;
+      $('#pw_dBody [data-x]').focus();
+      return;
+    }
+    if (dlg().hidden || !loading.isConnected) return;
     const moves = r.ops.filter(o => o.op === 'move' && !o.file), files = r.ops.filter(o => o.file), mk = r.ops.filter(o => o.op === 'mkdir');
     const row = o => `<li style="margin:var(--s-3px) 0"><span class="mut">${esc(o.from || '')}</span>${o.from ? ' → ' : ''}<b>${esc(o.to)}</b> <span class="mut" style="font-size:var(--fs-sm)">· ${esc(o.why || '')}</span></li>`;
-    body().innerHTML = `<h3 id="pw_dT" style="margin-top:0">${svgIco('folder-tree')} Sắp xếp thư mục Drive</h3>
+    body().innerHTML = `<h3 id="pw_dT" class="pw-reorg" style="margin-top:0">${svgIco('folder-tree')} Sắp xếp thư mục Drive</h3>
       <p class="mut" style="font-size:var(--fs-sm)">Thư mục món đổi thành <b>&lt;STT&gt; &lt;tên món Notion&gt;</b> (STT = cột Notion tự đánh theo thứ tự nhập). Ký gửi đánh <b>K01, K02…</b>. Chỉ đổi tên / chuyển chỗ / tạo thư mục – <b>không xoá ảnh nào</b>, làm xong có nút hoàn tác.</p>
-      ${r.noStt ? '<p class="warnline">App chưa đọc được cột STT trên Notion – vào Kho bấm “Đồng bộ” rồi mở lại.</p>' : ''}
+      ${r.noStt ? '<p class="warnline">App chưa đọc được cột STT trên Notion – vào Kho → Thêm → Đồng bộ rồi mở lại.</p>' : ''}
       ${!r.ops.length ? '<p><b>Mọi thư mục đã đúng thứ tự rồi.</b></p>' : `<p><b>${moves.length}</b> thư mục đổi tên / chuyển chỗ · <b>${mk.length}</b> thư mục tạo mới${files.length ? ` · <b>${files.length}</b> ảnh gom vào thư mục con` : ''}</p>`}
       <div style="max-height:46vh;overflow:auto;font-size:var(--fs-sm);border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s-6px) var(--s-10px)">
         ${moves.length ? `<b>Đổi tên / chuyển chỗ</b><ul style="margin:var(--s1) 0 var(--s2);padding-left:var(--s-18px)">${moves.map(row).join('')}</ul>` : ''}
@@ -21,6 +31,7 @@
         <div>${r.logs.length ? `<button class="btn" data-undo="${esc(r.logs[0])}">↩️ Hoàn tác lần sắp xếp gần nhất</button>` : ''}</div>
         <div class="row" style="gap:var(--s2)"><button class="btn" data-x>Đóng</button>${r.ops.length && !r.noStt ? '<button class="btn pri" data-go>Sắp xếp ngay</button>' : ''}</div></div>`;
     $('#pw_dBody [data-x]').onclick = close;
+    $('#pw_dBody [data-x]').focus();
     const go = $('#pw_dBody [data-go]');
     if (go) go.onclick = ButtonUI.action(async () => { go.disabled = true; go.textContent = 'Đang sắp xếp…';
       try { const x = await api('/api/drive/reorg', 'POST'); flash(x.error ? 'Làm được ' + x.done + '/' + x.total + ' – ' + x.error : `Đã sắp xếp ${x.done} thư mục ✓`); close(); window.pwLoad && pwLoad(); }
@@ -72,7 +83,7 @@
     <div class="kg-content"></div>
     <div class="kg-line kg-foot">
       <small id="kg_per">Hôm nay có <b>${data.today}/${data.total}</b> lượt ký gửi · Mục tiêu 1/8</small>
-      <small>${esc(data.backup.err || ('Quét Drive lúc ' + time(data.at)))}</small>
+      ${data.err || data.backup.err ? `<small>${esc([data.backup.err, 'Quét Drive lúc ' + time(data.at)].filter(Boolean).join(' · '))}</small>` : ''}
     </div>`;
     const input = panel.querySelector('input');
     input.oninput = () => { query = input.value; content(); };
@@ -90,13 +101,15 @@
       : r.nPhotos ? btn('compose',r.id,'Tạo bài','pri') : '';
     const toggle = active(r) ? btn('active',r.id,'Tạm dừng')
       : j?.caps && j.images && r.price ? btn('active',r.id,'Bật đăng','pri') : '';
+    const remove = !active(r) && !r.missing ? btn('remove',r.id,'Bỏ món','danger') : '';
     return `<article class="kg-product pw-card pw-item-card" data-match-stock="${j ? 'kg:'+j.id : ''}">
       ${photo ? `<img loading="lazy" alt="" src="${esc(photo)}">` : '<span class="kg-nophoto">Chưa có ảnh</span>'}
-      <div class="kg-main"><b>${esc(r.name)}</b><small>${esc(info.join(' · '))}</small></div>
+      <div class="kg-main"><button type="button" data-kg="edit" data-id="${r.id}" title="Chi tiết">${esc(r.name)}</button><small>${esc(info.join(' · '))}</small></div>
       <div class="kg-money">${cash(r.price||null)}</div>
       <div class="kg-buttons">
-        ${btn('edit',r.id,'Chi tiết')}${edit}${toggle}
-        ${!active(r) && !r.missing ? btn('remove',r.id,'Bỏ món','danger') : ''}
+        ${edit}
+        ${toggle || remove ? `<button type="button" class="btn pw-more" popovertarget="kg_more_${r.id}">Thêm ${svgIco('chevron-down')}</button>
+          <div popover class="po-menu" id="kg_more_${r.id}" role="group" aria-label="Thao tác ký gửi">${toggle}${remove}</div>` : ''}
       </div>
     </article>`;
   }

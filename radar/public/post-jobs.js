@@ -1,0 +1,149 @@
+// Bài đơn và ký gửi. Bài tổng có danh sách và bộ lọc riêng.
+const postJobs = (() => {
+  const account = $('#po_account');
+  const list = $('#po_jobs');
+  let selected = '';
+  try { selected = localStorage.getItem('lcr_jobacc') || ''; } catch {}
+
+  function accounts(jobs) {
+    const accs = [{ id: '', name: 'Tất cả' }, ...PO.settings.accs];
+    if (!accs.some(a => a.id === selected)) selected = '';
+    const options = accs.map(a => {
+      const rows = a.id ? jobs.filter(j => j.acc === a.id) : jobs;
+      const active = rows.filter(j => j.active && j.status !== 'daban' && !j.saleOrderId).length;
+      return `<option value="${esc(a.id)}">${esc(a.name)} · ${active}/${rows.length} bật</option>`;
+    }).join('');
+    setH('#po_account', options);
+    account.value = selected;
+  }
+
+  account.addEventListener('change', () => {
+    selected = account.value;
+    try { localStorage.setItem('lcr_jobacc', selected); } catch {}
+    postLayout.filterJobs();
+  });
+
+  function issue(j) {
+    if (j.autoIssue && j.active && j.itemId) return j.autoIssue;
+    if (j.priceMissing || (j.kind === 'kygui' && !j.price)) return 'Thiếu giá';
+    if (!j.accNow) return 'Không tài khoản nào đăng được';
+    if (j.groupMode !== 'auto' && !j.lists.length) return 'Chưa chọn nhóm';
+    if (!j.nGroups) return 'Không có nhóm phù hợp';
+    if (j.active && j.autoIssue) return j.autoIssue;
+    if (j.timeMode === 'manual' && (!j.times.length || !j.days.length)) return 'Chưa chọn lịch đăng';
+    if (j.note) return j.note;
+    return j.priceWarnings?.length ? 'Kiểm tra giá trong caption' : '';
+  }
+
+  function results(j) {
+    if (!j.posts) return '<span class="mut">Chưa có bài xác nhận</span>';
+    let last = '';
+    if (j.lastAt) {
+      const date = new Date(j.lastAt).toDateString();
+      const day = new Date();
+      const today = day.toDateString();
+      day.setDate(day.getDate() - 1);
+      const when = date === today ? hhmm(j.lastAt) + ' hôm nay'
+        : date === day.toDateString() ? hhmm(j.lastAt) + ' hôm qua' : hm(j.lastAt);
+      last = `<small class="mut">Gần nhất ${when}</small>`;
+    }
+    return `${j.posts} bài lên · <span class="${j.buyers ? 'up' : ''}">${j.buyers} khách hỏi</span>${last}`;
+  }
+
+  function sale(j, sold, consign) {
+    // Ký gửi có công nợ với chủ, luôn mở Chi tiết ký gửi.
+    if (consign) return `<button class="btn" title="Bán, trả chủ hoặc sửa giá ký gửi" data-task="kgDetail:${j.id}" onclick="ButtonUI.run(this, () => kgDetail(${j.id}))">Bán / trả chủ</button>`;
+    if (j.saleOrderId) return `<button class="btn" onclick="ButtonUI.run(this, () => saleRecord.view(${j.saleOrderId},this.parentElement.previousElementSibling))">Xem đơn bán</button>`;
+    if (!sold && !j.itemId) return '';
+    return `<button class="btn" data-task="poSold:${j.id},${!sold},this" onclick="ButtonUI.run(this, () => poSold(${j.id},${!sold},this.parentElement.previousElementSibling))">${sold ? 'Bán lại' : 'Ghi bán'}</button>`;
+  }
+
+  function menu(j, sold, consign) {
+    return `<button type="button" class="btn po-job-more" popovertarget="po_more_${j.id}" title="Thêm thao tác cho ${esc(j.title)}">Thêm ${svgIco('chevron-down')}</button>
+      <div popover id="po_more_${j.id}" class="po-menu" role="group" aria-label="Thao tác khác">
+        ${sale(j, sold, consign)}
+        ${sold ? '' : `<button class="btn" onclick="postMove.open(${j.id})">Chuyển tài khoản</button>`}
+        ${j.priceWarnings?.length ? `<button class="btn" data-fix-price="${j.id}">Sửa caption</button>` : ''}
+        <button class="btn" title="Mở khung, gõ chữ, gắn ảnh, không bấm Đăng" data-task="poNow:${j.id},true" onclick="ButtonUI.run(this, () => poNow(${j.id},true))">Chạy thử 1 nhóm</button>
+        <button class="btn ok" title="Đăng ngay các nhóm tới hạn" data-task="poNow:${j.id},false" onclick="ButtonUI.run(this, () => poNow(${j.id},false))" ${sold || j.manualIssue || !j.due ? 'disabled' : ''}>Đăng ngay</button>
+        ${consign ? '' : `<button class="btn" data-task="poCopy:${j.id}" onclick="ButtonUI.run(this, () => poCopy(${j.id}))">Sao chép</button>
+        <button class="btn del" data-task="poDel:${j.id}" onclick="ButtonUI.run(this, () => poDel(${j.id}))">Xoá bài</button>`}
+      </div>`;
+  }
+
+  function row(j) {
+    const sold = j.status === 'daban' || !!j.saleOrderId;
+    const kg = j.kind === 'kygui', consign = kg && !!j.srcDir;
+    const closed = consign && sold;
+    const noPrice = consign && !j.price && !j.active;
+    const title = esc(j.title || j.item?.name || 'Chưa đặt tên');
+    const price = kg ? j.price : j.item?.price;
+    const accountName = j.accNow && j.accNow !== j.acc && !sold
+      ? 'Đang dùng ' + esc(accName(j.accNow)) : esc(accName(j.acc));
+    const warn = sold ? '' : issue(j);
+    return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}" data-source="${kg ? 'kg' : 'own'}" data-account="${esc(j.acc)}">
+      <td><input type="checkbox" title="${noPrice ? 'Cần nhập giá bán trước' : 'Bật/tắt'}" aria-label="Bật đăng ${title}" ${j.active ? 'checked' : ''} ${sold || noPrice ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
+      <td>
+        ${closed ? `<b>${title}</b>` : `<a href="#post/jobs/${j.id}" title="Sửa" class="po-job-name">${title}</a>`}
+        ${kg ? poTag('Ký gửi', 'khac') : ''} ${sold ? poTag(closed ? 'Đã đóng' : 'Đã bán', 'mua') : ''}
+        <small class="mut">${accountName}${price > 0 ? ' · ' + Number(price).toLocaleString('vi-VN') + ' ₫' : ''}</small>
+        ${warn ? `<small class="down">${esc(warn)}</small>` : ''}
+      </td>
+      <td>${results(j)}</td>
+      <td>${closed ? '' : menu(j, sold, consign)}</td>
+    </tr>`;
+  }
+
+  function draw() {
+    const jobs = PO.jobs.filter(j => j.kind !== 'tong');
+    accounts(jobs);
+    if (!jobs.length) {
+      list.innerHTML = '<p class="mut">Chưa có bài đăng. Chọn Tạo bài để bắt đầu.</p>';
+    } else {
+      if (!list.querySelector('tbody')) list.innerHTML = `<table aria-label="Bài đăng">
+        <thead><tr><th>Bật</th><th>Món</th><th>Hiệu quả</th><th>Thêm</th></tr></thead><tbody></tbody></table>`;
+      syncRows(list.querySelector('tbody'), jobs, j => j.id, row, (_, html) => html, 'jobRow');
+    }
+    postLayout.filterJobs();
+  }
+
+  list.addEventListener('click', e => {
+    const link = e.target.closest('.po-job-name');
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    poEdit(Number(link.closest('tr').dataset.jobRow));
+  });
+
+  // Mở liên kết tên món ở tab mới sau khi dữ liệu bài đăng đã về.
+  async function open(id) {
+    await loadPost(true);
+    if (tab !== 'post' || poSub !== 'jobs' || poEd) return;
+    if (!list.querySelector(`[data-job-row="${id}"] .po-job-name`)) {
+      return flash('Bài không còn trong danh sách chỉnh sửa.', 5000, true);
+    }
+    poEdit(id);
+  }
+
+  function nextTime(j) {
+    if (j.timeMode !== 'manual' || !j.active || !j.times.length || !j.days.length) return null;
+    const now = new Date();
+    const times = [...j.times].sort();
+    for (let offset = 0; offset < 8; offset++) {
+      const date = new Date(now);
+      date.setDate(date.getDate() + offset);
+      if (!j.days.includes(date.getDay())) continue;
+      for (const time of times) {
+        const [h, m] = time.split(':').map(Number);
+        date.setHours(h, m, 0, 0);
+        if (date > now) return date;
+      }
+    }
+  }
+
+  function editorStats(j) {
+    const next = nextTime(j);
+    $('#pe_next').textContent = next ? '· Tới ' + hm(next) : '';
+    $('#pe_due').textContent = j.id ? `· ${j.due} nhóm tới hạn` : '';
+  }
+  return { draw, open, editorStats };
+})();

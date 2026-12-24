@@ -89,7 +89,7 @@ const shot = async name => {
 };
 
 test('Mở hồ sơ thấy đủ giá, web, bài đăng và chuyển món', async () => {
-  await page.locator(`#warehouse [data-item="${id(1)}"] h3 button`).click();
+  await page.locator(`#warehouse [data-item="${id(1)}"] [data-wh=detail]`).click();
   await wi('[data-pr-key=dang]').waitFor();
   assert.equal(await wi('#wi_name').innerText(),'Chuôi Mộc');
   const ids = await page.locator('#wh_grid [data-item]').evaluateAll(list=>list.map(el=>el.dataset.item));
@@ -613,7 +613,7 @@ async function trail(n=1) {
   await page.evaluate(()=>itemPanel.close());
   await settled();
   await page.evaluate(()=>{ show('post','cal'); show('warehouse'); });
-  await page.locator(`#warehouse [data-item="${id(n)}"] h3 button`).click();
+  await page.locator(`#warehouse [data-item="${id(n)}"] [data-wh=detail]`).click();
   await wi('[data-pr-key=dang]').waitFor();
   await settled();
   assert.deepEqual(await where(),['#warehouse',true,true,'warehouse']);

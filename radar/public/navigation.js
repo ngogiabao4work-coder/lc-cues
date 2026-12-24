@@ -118,6 +118,7 @@ const navigation = (() => {
     const [name, sub, side] = location.hash.slice(1).split('/');
     // Liên kết cũ #post vẫn dùng tab con đã nhớ trên máy.
     go(name || 'home', sub, sub === 'wait' ? side || 'mine' : undefined, true);
+    if (name === 'post' && sub === 'jobs' && /^[1-9]\d*$/.test(side)) postJobs.open(Number(side));
   }
 
   menu.setAttribute('aria-label', 'Điều hướng chính');
