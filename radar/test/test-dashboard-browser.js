@@ -97,6 +97,23 @@ test('Trạng thái gộp khi chạy ổn, có lỗi hiện cách sửa trên đ
   assert.match(await sources.innerText(),/Notion đang đồng bộ/);
   await sources.locator('.hm-error').click();
   await page.locator('#ctl.on').waitFor();
+  // Web đăng hỏng, có cây bị giữ lại và khách gửi yêu cầu từ website.
+  data.systems.drive.error=false;
+  data.systems.web={failing:at-3600000,unchecked:false};
+  Object.assign(data.tasks,{webHeld:2,webRequests:3});
+  await page.route('**/api/web/overview',async route=>{
+    const response=await route.fetch(), body=await response.json();
+    await route.fulfill({json:{...body,publishState:{fails:2,since:at-3600000,message:'Hostinger chưa xác nhận',problems:[{code:'001',name:'Cây <b>mẫu</b>',why:'ô Tên có chữ "giá thu"'}]}}});
+  });
+  await page.locator('#nav [data-t=home]').click();
+  await refresh(page);
+  await sources.locator('.hm-error').filter({hasText:'Web chưa cập nhật được từ'}).waitFor();
+  await page.locator('.hm-task',{hasText:'Cây chưa lên được web'}).click();
+  await page.locator('#web.on #wHeld',{hasText:'Cây <b>mẫu</b>'}).waitFor();
+  assert.match(await page.locator('#web').innerText(),/Hostinger chưa xác nhận/);
+  await page.locator('#nav [data-t=home]').click();
+  await page.locator('.hm-task',{hasText:'Yêu cầu mới từ website'}).click();
+  await page.locator('#web .inbox-stats').waitFor({state:'attached'});
 });
 const numbers=p=>p.locator('.hm-posting .hm-account').evaluateAll(rows=>rows.map(r=>
   [...r.querySelectorAll('.hm-num')].map(n=>n.innerText.replace(/\s+/g,' ')).join(' · ')));

@@ -38,16 +38,18 @@ async function fixture(t, count = 2) {
       .run('m'+n,'Chuôi mẫu '+n,'Còn hàng',n,3000000+n*100000,COST,webSpec);
   };
   for (let n = 1; n <= count; n++) add(n);
-  const hosting = {fail:false,calls:0,during:null};
+  // live: dấu của bản đang chạy thật trên web giả.
+  const hosting = {fail:false,calls:0,during:null,live:''};
   const run = async () => {
     hosting.calls++;
     await hosting.during?.();
     if (hosting.fail) throw Error('fixture');
+    hosting.live = JSON.parse(fs.readFileSync(path.join(dataDir,'web-dist','build.json'),'utf8')).build;
     return {stdout:'{"success":true}'};
   };
   const inventory = {writableScope:() => 'nguon',notions:{},notionWrites:0,refreshNotion:async () => ({ok:true})};
   const deny = async () => { throw Error('Không được gọi Notion khi mở Kho'); };
-  const web = createWeb({db,inventory,dataDir,consign,run,request:deny,findEncoder:async () => ''});
+  const web = createWeb({db,inventory,dataDir,consign,run,live:async () => hosting.live,waits:[0,0],request:deny,findEncoder:async () => ''});
   const glance = () => web.routes['GET /api/warehouse']();
   // Giống giao diện: còn đọc tệp ở nền thì tải lại.
   const open = async () => {
@@ -178,7 +180,10 @@ test('món đã bán hoặc mất khỏi Kho còn trên web thì báo tên, mã 
   assert.equal((await states()).m5.state,'blocked');
   assert.equal((await states()).m5.why,'Trùng mã #001 với Chuôi mẫu 1 (đã bán)');
   assert.match((await open()).web.error,/Trùng mã #001/);
-  await assert.rejects(publish(),/trùng/);
+  // Hai cây trùng mã ở lại máy, các cây khác vẫn lên web.
+  const sent = await publish();
+  assert.deepEqual(sent.problems.map(p => p.code),['001','001']);
+  assert.match(sent.problems[0].why,/trùng mã/);
 });
 
 test('giá đổi trong lúc tải lên vẫn báo lệch, đăng lỗi không báo khớp', async t => {
@@ -353,7 +358,7 @@ test('ổ Drive chậm: mở Kho không chờ đọc từng ảnh, đọc nền 
   // Trong lúc còn nhớ kết quả cũ, đăng vẫn đọc lại nên dấu theo ảnh mới, Kho khớp ngay.
   fs.writeFileSync(path.join(driveRoot,folder(2),'1.png'),await image('#0000ff'));
   await publish();
-  assert.equal(calls,12);
+  assert.equal(calls,18,'lấy dấu 6 ảnh trước khi dựng, rồi xem 6 ảnh có đổi không');
   const after = await glance();
   assert.equal(after.web.checking,false);
   assert.deepEqual(after.rows.map(r => r.web.state),['live','live','live']);

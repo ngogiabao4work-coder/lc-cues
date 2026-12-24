@@ -7,7 +7,7 @@ const { VIDEO } = require('./video');
 
 const VERSION = 1; // Đổi cách tính bên dưới thì tăng số này, dấu cũ thành "chưa rõ" thay vì báo cả kho lệch.
 const labels = {code:'Đổi mã', name:'Đổi tên', specs:'Đổi thông số', photos:'Đổi ảnh', photoFiles:'Đổi ảnh',
-  videos:'Đổi video', videoFiles:'Đổi video', profile:'Đổi hồ sơ kiểm tra'};
+  videos:'Đổi video', videoFiles:'Đổi video', profile:'Đổi hồ sơ kiểm tra', held:'Đổi tình trạng giữ cọc'};
 const short = value => createHash('sha256').update(JSON.stringify(value ?? null)).digest('hex').slice(0,12);
 const money = price => price ? price.toLocaleString('vi-VN') : 'Hỏi giá';
 
@@ -32,7 +32,7 @@ function imprint(row, root, mark) {
   return {
     code:row.code, name, price:row.priceWeb || webPrice(row.price) || 0, specs:short(specs(row.specs)),
     photos:short([row.photos,Math.max(0,row.photos.indexOf(row.prefs.gridCover))]), photoFiles:contents(row.photos),
-    videos:short([clips,row.prefs.videos]), videoFiles:contents(clips), profile:short(row.prefs.profile)
+    videos:short([clips,row.prefs.videos]), videoFiles:contents(clips), profile:short(row.prefs.profile), held:row.held ? 1 : 0
   };
 }
 
@@ -52,13 +52,18 @@ function glance(rows, root, marks) {
 }
 
 // Chỉ gọi sau khi bản đăng được xác nhận. Gắn với mã bản đăng để dấu của lần khác không bị dùng nhầm.
-function record(settings, items) {
-  settings.set('publishedItems', {version:VERSION, hash:settings.get('published').hash, items});
+// Cây bị giữ lại máy thì ghi riêng lý do, kèm dấu lúc đó để sửa xong là hết báo.
+function record(settings, items, problems = []) {
+  const kept = {...items}, blocked = {};
+  for (const {id,why} of problems) if (kept[id]) { blocked[id] = {why, mark:kept[id]}; delete kept[id]; }
+  settings.set('publishedItems', {version:VERSION, hash:settings.get('published').hash, items:kept, blocked});
 }
-function recorded(settings) {
-  const saved = settings.get('publishedItems');
-  return saved?.version === VERSION && saved.hash === settings.get('published')?.hash ? saved.items : null;
+function saved(settings) {
+  const last = settings.get('publishedItems');
+  return last?.version === VERSION && last.hash === settings.get('published')?.hash ? last : null;
 }
+const recorded = settings => saved(settings)?.items || null;
+const withheld = settings => saved(settings)?.blocked || {};
 
 function difference(old, now) {
   if (old.sold) return 'Web còn ghi đã bán';
@@ -71,7 +76,7 @@ function difference(old, now) {
 
 // So cả Kho với bản đăng gần nhất. current: dấu hiện tại, null khi chưa đọc được Drive
 // nên chỉ so tên và giá, không kết luận gì từ ảnh. unsure: lần đăng gần nhất chưa rõ kết quả.
-function compare(rows, saved, current, unsure = '') {
+function compare(rows, saved, current, unsure = '', blocked = {}) {
   const states = new Map(), gone = [], counts = {changed:0, new:0, hidden:0, gone:0}, sharing = new Map();
   for (const row of rows) if (publishable(row)) sharing.set(row.code,[...(sharing.get(row.code) || []),row]);
   const left = new Map(Object.entries(saved || {}));
@@ -99,6 +104,8 @@ function compare(rows, saved, current, unsure = '') {
       set('blocked',clash,null);
     } else if (unsure || !saved) {
       set('unknown', unsure || 'Chưa có lần đăng để so');
+    } else if (current && !old && blocked[row.id] && !difference(blocked[row.id].mark,current[row.id])) {
+      set('blocked','Chưa lên web: '+blocked[row.id].why,null);
     } else if (current && !old) {
       counts.new++;
       set('new');
@@ -114,4 +121,4 @@ function compare(rows, saved, current, unsure = '') {
   return {states, gone, counts, pending:Object.values(counts).reduce((a,b) => a+b,0),
     duplicates:current ? [...sharing].filter(([,list]) => list.length > 1).map(([code]) => code) : []};
 }
-module.exports = { publishable, publicClips, capture, glance, record, recorded, compare };
+module.exports = { publishable, publicClips, capture, glance, record, recorded, withheld, compare };

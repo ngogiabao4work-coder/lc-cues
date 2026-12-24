@@ -10,8 +10,8 @@ Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1,
 | 2. Tình trạng acc Facebook | 3, 4, 6 | Xong ở 5.66.0 |
 | 3. Khách hỏi và đọc giá | 9 đến 17 | Xong ở 5.67.0 |
 | 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Xong ở 5.68.0 |
-| 5. Web lccues.com | 27 đến 36 | Đang làm |
-| 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Chờ làm |
+| 5. Web lccues.com | 27 đến 36 | Xong ở 5.69.0 |
+| 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Đang làm |
 
 ## Nhóm 1 · Nhóm đăng bài
 
@@ -62,21 +62,21 @@ Long chốt 24/12: chia theo hãng (riêng và chung, đăng cả hai), nhóm c�
 
 **Claude chọn khi Long chưa chốt:** tự tạo dòng KG (tắt được trong Cài đặt), cây khách trả giữ lại dòng gốc, bán 1 cây thì phần còn lại vẫn đăng, nhập thêm thì bài cũ dừng tới khi có ảnh mới.
 
-## Nhóm 5 · Web lccues.com
+## Nhóm 5 · Web lccues.com (xong, 5.69.0)
 
-- [ ] **27.** Giá thu gõ tắt trong tên hoặc mô tả lọt lên web. `src/web/build.js`
-- [ ] **28.** Món giữ cọc vẫn hiện còn hàng. `src/web/drive-scan.js`
-- [ ] **29.** Link cũ của món đã gỡ mở ra trang vỡ. `src/web/hostinger.htaccess`
-- [ ] **30.** Web tự đăng lỗi mà Trang chủ không báo. `src/dashboard.js`
-- [ ] **31.** Báo Đã đăng khi chưa kiểm lại web thật. `src/web/deploy.js`
-- [ ] **32.** Bị chặn đăng web mà không nói món nào, ô nào. `src/web/build.js`
-- [ ] **33.** Một ảnh hỏng chặn cả web. `src/web/deploy.js`
-- [ ] **34.** Máy chủ showroom giữ bản kho riêng. `src/showroom/server.js`
-- [ ] **35.** Mọi khách web chung một hạn mức gửi. `src/showroom/server.js`
-- [ ] **36.** Ảnh nhỏ bị phóng to. `src/web/images.js`
-- [ ] Khách gửi yêu cầu từ web thì báo ở Trang chủ. Khỏi đọc lại toàn bộ ảnh Drive mỗi 10 phút.
+- [x] **27.** Giá thu gõ tắt trong tên hoặc mô tả lọt lên web. `src/web/build.js`
+- [x] **28.** Món giữ cọc vẫn hiện còn hàng. `src/web/drive-scan.js`
+- [x] **29.** Link cũ của món đã gỡ mở ra trang vỡ. `src/web/hostinger.htaccess`
+- [x] **30.** Web tự đăng lỗi mà Trang chủ không báo. `src/dashboard.js`
+- [x] **31.** Báo Đã đăng khi chưa kiểm lại web thật. `src/web/deploy.js`
+- [x] **32.** Bị chặn đăng web mà không nói món nào, ô nào. `src/web/build.js`
+- [x] **33.** Một ảnh hỏng chặn cả web. `src/web/deploy.js`
+- [x] **34.** Máy chủ showroom giữ bản kho riêng. `src/showroom/server.js`
+- [x] **35.** Mọi khách web chung một hạn mức gửi. `src/showroom/server.js`
+- [x] **36.** Ảnh nhỏ bị phóng to. `src/web/images.js`
+- [x] Khách gửi yêu cầu từ web thì báo ở Trang chủ. Khỏi đọc lại toàn bộ ảnh Drive mỗi 10 phút.
 
-**Cần chốt:** món giữ cọc ghi "Đang giữ" hay ẩn. Khu này ChatGPT cũng phụ trách, chốt ai làm trước khi sửa.
+**Đã chọn:** món giữ cọc ghi "Đang giữ", vẫn xem được. Số 34 và 35 cần cập nhật máy chủ showroom mới có tác dụng.
 
 ## Nhóm 6 · Bài đăng và giao diện
 

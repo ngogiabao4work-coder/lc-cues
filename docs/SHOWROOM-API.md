@@ -19,7 +19,7 @@ node src/showroom/server.js
 
 Khi mở Radar, tiến trình Radar cần nhận cùng `LC_SHOWROOM_URL` và `LC_SHOWROOM_ADMIN_TOKEN`. Dùng URL gốc HTTPS của máy chủ khi đặt ở xa. Hai biến đặt ở cửa sổ PowerShell chỉ có hiệu lực trong cửa sổ đó và các tiến trình được mở từ cửa sổ này.
 
-Để hoạt động khi máy cá nhân tắt, đặt dịch vụ trên máy chủ Node chạy liên tục với ổ đĩa bền vững. Đặt `LC_SHOWROOM_DATA_DIR` ngoài `LC_SHOWROOM_PUBLIC_DIR`. Dùng reverse proxy HTTPS cùng tên miền cho cả web và API, chuyển nguyên Host. Nếu cần phân biệt hạn mức theo IP sau proxy, đặt `LC_SHOWROOM_TRUST_PROXY=1` khi proxy cục bộ ghi đè `X-Forwarded-For` bằng IP khách. Giữ bản xuất công khai và `catalog.json` của dịch vụ đồng bộ bằng cách thay toàn bộ thư mục công khai sau mỗi lần dựng. Việc tải bản tĩnh lên Hostinger bằng lệnh hiện có chỉ xuất giao diện.
+Để hoạt động khi máy cá nhân tắt, đặt dịch vụ trên máy chủ Node chạy liên tục với ổ đĩa bền vững. Đặt `LC_SHOWROOM_DATA_DIR` ngoài `LC_SHOWROOM_PUBLIC_DIR`. Dùng reverse proxy HTTPS cùng tên miền cho cả web và API, chuyển nguyên Host. Nếu cần phân biệt hạn mức theo IP sau proxy, đặt `LC_SHOWROOM_TRUST_PROXY=1` khi proxy cục bộ ghi đè `X-Forwarded-For` bằng IP khách. Dịch vụ tự đọc kho từ `https://lccues.com/catalog.json` mỗi phút, mất mạng thì giữ bản đọc được gần nhất trong thư mục dữ liệu riêng. Đổi địa chỉ bằng `LC_SHOWROOM_CATALOG_URL`, đặt rỗng để chỉ dùng `catalog.json` trong thư mục công khai. Việc tải bản tĩnh lên Hostinger bằng lệnh hiện có chỉ xuất giao diện.
 
 ## Phía khách
 
@@ -63,6 +63,6 @@ Trạng thái `expired` do hệ thống đặt. Khi xác nhận giữ hàng, th�
 
 - Dịch vụ lưu yêu cầu và ảnh riêng trong SQLite ở `LC_SHOWROOM_DATA_DIR`. Mỗi giờ hệ thống cho hết hạn những hồ sơ mới, đang xử lý hoặc đã xác nhận mà 180 ngày chưa cập nhật. Hồ sơ đã hủy, đã hoàn tất hoặc hết hạn được xóa cùng ảnh sau 90 ngày tính từ lần cập nhật cuối.
 - Khi gửi lại cùng `requestId` và nội dung, dịch vụ trả về trạng thái hiện tại cùng mã tra cứu ban đầu trong thời gian còn hồ sơ, kể cả khi khởi động lại. Hãy lưu mã tra cứu sau khi nhận. Nếu yêu cầu giữ chỗ đã hết hạn, muốn giữ lần nữa cần tạo yêu cầu mới.
-- Mỗi tiến trình giới hạn 180 lượt đọc/ghi API khách mỗi phút và 20 lượt gửi trong 10 phút trên mỗi IP, tối đa 8 lần nhận nội dung gửi đồng thời. Mỗi liên hệ tạo tối đa 8 yêu cầu trong 10 phút trên cơ sở dữ liệu chung.
+- Mỗi tiến trình giới hạn 180 lượt đọc/ghi API khách mỗi phút và 20 lượt gửi trong 10 phút trên mỗi khách. Yêu cầu đi qua `lc-showroom.php` được tính theo địa chỉ khách ở `X-LC-Visitor`, kèm mức chung 1.800 lượt mỗi phút và 200 lượt gửi trong 10 phút cho nơi chuyển. Dịch vụ xử lý tối đa 8 lần nhận nội dung gửi đồng thời. Mỗi liên hệ tạo tối đa 8 yêu cầu trong 10 phút trên cơ sở dữ liệu chung.
 - Trong tab đang sử dụng, mục Tra cứu giữ thông tin lần gửi chưa nhận được phản hồi tối đa 24 giờ. Sau khi tải lại, tab còn mã gửi, thời điểm, loại, mã sản phẩm và các mốc đối chiếu công khai. Người dùng nhập lại đúng liên hệ, lời nhắn và ảnh để nhận biên nhận cũ.
 - Nếu trình duyệt gặp lỗi 413, giảm số lượng hoặc dung lượng ảnh trước khi gửi lại. Lỗi 429 báo cần chờ rồi thử lại. Lỗi 503 khi giữ hàng báo kho đang cập nhật, khách vẫn có thể tra cứu hồ sơ đã tạo.

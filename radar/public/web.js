@@ -35,7 +35,7 @@ window.webPanel = (() => {
     heroEditor = page===6 ? window.backgroundEditor(q('.bg-panel'),state.config.site.backgrounds,post,safe,previewDraft) : null;
     if (page===3) updateBill();
   };
-  let state={rows:[],orphan:[]}, page=5, dirty=false, receipt, busy=false;
+  let state={rows:[],orphan:[]}, page=5, dirty=false, receipt, busy=false, wantInbox=false;
   async function load() {
     if ([1,3].includes(page)) {
       const data=await api('/api/web/status'+(page===3?'?invoice=1':'?compact=1'));
@@ -43,6 +43,7 @@ window.webPanel = (() => {
     } else state={...state,...await api('/api/web/overview'),error:''};
     dirty=false;
     render();
+    if (wantInbox && page===5) { wantInbox=false; await openInbox(); }
     const warning = document.getElementById('wVideoWarn');
     if (page===5 && state.needsEncoder && warning) {
       api('/api/web/video-count','GET',null,true).then(({count})=>{
@@ -62,6 +63,18 @@ window.webPanel = (() => {
       ${btn('create','Tạo dòng Kho',`data-index="${i}"`)}</div>`).join('') || '<p class="mut">Không có thư mục ảnh nào đang chờ nối.</p>'}</div>`;
   }
 
+  async function openInbox() {
+    const container=q('#wInbox');
+    await import('./showroom-inbox.js');
+    if (container.isConnected) window.showroomInbox(container,publishedRows(),value=>{ dirty=value; });
+  }
+  // Cây ở lại máy kèm lý do, và lần tự đăng đang hỏng.
+  function held() {
+    const s=state.publishState, rows=s?.problems || [];
+    return (s?.fails ? `<div class="card down" role="alert"><b>Web chưa cập nhật được từ ${stamp(s.since)}</b><p>${safe(s.message)}</p></div>` : '')+
+      (rows.length ? `<div class="card" id="wHeld"><h2>${rows.length} cây chưa lên được web</h2>${rows.map(r=>`<div class="wbar wdir"><div><b>#${safe(r.code)} ${safe(r.name)}</b><small>${safe(r.why)}</small></div>
+        ${btn('item','Sửa',`data-code="${safe(r.code)}" aria-label="Sửa cây #${safe(r.code)}"`)}</div>`).join('')}</div>` : '');
+  }
   const publishedRows = () => state.snapshot?.products || [];
   const link = (page,label,extra='')=>btn('jump',label,`data-index="${page}" ${extra}`);
   const online = 'https://lccues.com/';
@@ -76,7 +89,7 @@ window.webPanel = (() => {
       <div class="wbar"><div><h2>lccues.com</h2><small>${p?'Đăng lần cuối · '+stamp(p.at):'Chưa có lần đăng từ Radar'}</small></div>
       <div class="wa"><a class="btn" href="${online}" target="_blank" rel="noopener">Mở website ↗</a></div></div>
       <div class="wmetrics">${stat('Đang bán',p?.count,'Lần đăng gần nhất')}${stat('Đã bán',p?.sold,'Không hiển thị giá')}
-      ${stat('Ảnh sản phẩm',snap?photos:null,'Bản trên máy')}${stat('Thiếu thông tin',snap?incomplete.length:null,'Cây trong bản trên máy')}</div></div>
+      ${stat('Ảnh sản phẩm',snap?photos:null,'Bản trên máy')}${stat('Thiếu thông tin',snap?incomplete.length:null,'Cây trong bản trên máy')}</div></div>${held()}
       <div id="wInbox" class="card"><div class="wbar">
         <div><h2>Yêu cầu từ website</h2><small>Tư vấn, săn cơ, theo dõi giá, lên đời và ký gửi</small></div>
         ${btn('inbox','Mở hộp thư')}</div></div>
@@ -481,10 +494,7 @@ window.webPanel = (() => {
       return;
     }
     if (key==='inbox') {
-      const container=q('#wInbox');
-      await import('./showroom-inbox.js');
-      if (container.isConnected) window.showroomInbox(container,publishedRows(),value=>{ dirty=value; });
-      return;
+      return openInbox();
     }
     if (key==='tab' || key==='jump') {
       if (dirty && !confirm('Bỏ các thay đổi chưa lưu để chuyển mục?')) return;
@@ -590,5 +600,8 @@ window.webPanel = (() => {
     if (dirty || busy) return;
     if(!state.config) root.innerHTML='<div class="card" role="status">Đang mở quản trị website…</div>';
     return perform(null,()=>load());
+  }, inbox() {
+    if (!dirty) { page=5; wantInbox=true; }
+    show('web');
   }};
 })();

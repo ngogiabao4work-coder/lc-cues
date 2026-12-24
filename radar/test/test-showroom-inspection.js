@@ -41,11 +41,12 @@ async function fixture(t) {
   const {routes} = createWeb({db, inventory:{writableScope:()=>false}, dataDir});
   const saved = () => settings.get('item:'+id);
   const save = (prefs, options={}) => routes['POST /api/web/item']({id,prefs,...options});
+  const built = () => routes['POST /api/web/build']();
   const catalog = async () => {
-    await routes['POST /api/web/build']();
+    await built();
     return JSON.parse(await fs.readFile(path.join(dataDir, 'web-dist', 'catalog.json'), 'utf8'));
   };
-  return {dir,sql,save,saved,catalog,settings};
+  return {dir,sql,save,saved,built,catalog,settings};
 }
 
 test('Hồ sơ chỉ nhận ô công khai, số đo hợp lệ, đúng ngày và đúng ảnh', () => {
@@ -63,7 +64,7 @@ test('Hồ sơ chỉ nhận ô công khai, số đo hợp lệ, đúng ngày và
 });
 
 test('Chặn số liên hệ khi lưu và xuất hồ sơ cũ, vẫn sửa được hồ sơ trong Radar', async t => {
-  const {save,saved,catalog,settings} = await fixture(t);
+  const {save,saved,built,catalog,settings} = await fixture(t);
   const safe = {
     ...info, accessories:'Nắp ren 3/8–10 (2 chiếc)', repairs:'Tẩy 12,5 mm (đã thay tháng 03/2024)',
     marks:[mark]
@@ -81,7 +82,7 @@ test('Chặn số liên hệ khi lưu và xuất hồ sơ cũ, vẫn sửa đư�
     await assert.rejects(save({profile:{...safe,...patch}},options),/số liên hệ/);
     assert.deepEqual(saved(),original);
     settings.set('item:'+id,{...original,profile:{...original.profile,...patch}});
-    await assert.rejects(catalog(),/số liên hệ/);
+    assert.match((await built()).problems[0].why,/số liên hệ/);
     settings.set('item:'+id,original);
   }
   settings.set('item:'+id,{...original,profile:{...original.profile,repairs:'(090) 000 ' + tail}});
@@ -140,11 +141,11 @@ test('Thay ảnh cùng tên phải xem lại trước khi dùng dấu cũ hoặc
 });
 
 test('Chặn bộ xoay trùng nội dung, ảnh không thuộc cây và giá nội bộ trong hồ sơ', async t => {
-  const {dir,save,saved,catalog} = await fixture(t);
+  const {dir,save,saved,built} = await fixture(t);
   await fs.copyFile(path.join(dir,files[0]),path.join(dir,files[1]));
   await assert.rejects(save({profile:{spin:files}}),/trùng nội dung/);
   await assert.rejects(save({profile:{marks:[{...mark,file:'absent.png'}]}}),/không còn/);
   assert.equal(saved(),undefined);
   await save({profile:{accessories:'2.134.567'}});
-  await assert.rejects(catalog(),/nội bộ/);
+  assert.match((await built()).problems[0].why,/ô Hồ sơ kiểm tra có số .* nội bộ/);
 });

@@ -138,6 +138,8 @@ window.homePanel = (() => {
       [tasks.publications,'review','Lượt gửi cần đối soát','circle-alert'],
       [tasks.refused,'refused','Bài bị nhiều nhóm từ chối','circle-alert'],
       [tasks.blind,'ctl','Acc quét không đọc được bài nào','triangle-alert'],
+      [tasks.webRequests,'webInbox','Yêu cầu mới từ website','users'],
+      [tasks.webHeld,'web','Cây chưa lên được web','circle-alert'],
       [tasks.fix,'fix','Bài cần sửa chữ','clipboard-list'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
       [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
@@ -211,6 +213,8 @@ window.homePanel = (() => {
       else if (source.busy) notes.push(`${name} đang đồng bộ`);
       else if (!source.at) notes.push(`<a href="#ctl">Đồng bộ ${name}</a>`);
     }
+    if (s.web?.failing) notes.push(`<a href="#web" class="hm-error">Web chưa cập nhật được từ ${hm(s.web.failing)} · xem lý do</a>`);
+    else if (s.web?.unchecked) notes.push('<a href="#web">Web đã gửi lên, chưa kiểm lại được</a>');
     if (!s.published) notes.push('<a href="#web">Website chưa xuất bản · mở Quản trị web</a>');
     return `<div class="hm-systems" id="hmSources" role="status">${notes.length?notes.join(' · '):icon('circle-check')+' Mọi thứ đang chạy'}</div>`;
   }
@@ -434,7 +438,8 @@ window.homePanel = (() => {
       case 'needDue': return window.needPanel.open('due');
       case 'needNew': return window.needPanel.open('newStock');
       case 'needDrop': return window.needPanel.open('drop');
-      case 'ctl': return show(action);
+      case 'ctl': case 'web': return show(action);
+      case 'webInbox': return webPanel.inbox();
       case 'create':
         show('post','jobs');
         try { await loadPost(true); } catch { return; }

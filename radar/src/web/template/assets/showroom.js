@@ -360,7 +360,7 @@
       </fieldset>
       <label>Hãng<select name="brand">${options(state.products.map(p=>p.brand),current.brand)}</select></label>
       ${pins.size ? `<label>Ren đã xác nhận<select name="pin">${options([...pins.values()],current.pin)}</select></label>` : ''}
-      ${state.online && state.held.size ? `<label class="check"><input type="checkbox" name="ready" ${current.ready ? 'checked' : ''}> Chưa có người giữ</label>` : ''}
+      ${state.held.size ? `<label class="check"><input type="checkbox" name="ready" ${current.ready ? 'checked' : ''}> Chưa có người giữ</label>` : ''}
       <p role="alert" hidden></p><div class="actions"><button type="button" class="pill outline" data-act="clear">Đặt lại</button><button class="pill dark" type="submit">Xem kết quả</button></div></form>`);
     const form = $('#filters');
     form.onclick = e => {
@@ -730,6 +730,8 @@
   let statusTimer;
   let failures = 0;
   const retryDelays = [3000, 10000, 30000];
+  // Cây khách đã đặt cọc, ghi sẵn trong danh sách lúc đăng web.
+  const reserved = () => state.products.filter(p => p.held).map(p => p.code);
   async function refreshStatus() {
     if (location.pathname.startsWith('/web-preview/')) return;
     clearTimeout(statusTimer);
@@ -747,14 +749,15 @@
     } catch { /* Web tĩnh vẫn có thể soạn lời nhắn khi máy chủ tạm ngưng. */ }
     if (sequence !== statusSequence) return;
     const before = [...state.held].join();
-    const clearReady = !held?.length && state.filters.ready;
+    const deposits = reserved();
+    const clearReady = !held?.length && !deposits.length && state.filters.ready;
     if (clearReady) delete state.filters.ready;
     state.statusStale = held === null && (state.online || state.statusStale || !staticSite);
     state.online = held !== null;
     lastStatus = Date.now();
     if (state.online) {
       failures = 0;
-      state.held = new Set(held);
+      state.held = new Set([...deposits,...held]);
     } else {
       // Giữ kết quả gần nhất khi mất mạng. Trang tĩnh trả HTML hoặc 404 ngay từ đầu.
       if (state.statusStale && failures < retryDelays.length) {
@@ -786,6 +789,7 @@
     const visible = p => p && knownCode(p.code) && p.photos?.length;
     state.products = state.ready ? data.products.filter(p => visible(p) && p.status !== 'daban') : [];
     state.sold = Array.isArray(data?.sold) ? data.sold.filter(visible) : [];
+    state.held = new Set(reserved());
     if (state.ready) {
       state.favorites = new Set(restoreList('favorites'));
       state.recent = restoreList('recent').slice(0,8);

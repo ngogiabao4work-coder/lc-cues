@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.69.0 – Web lccues.com
+
+- **Một cây bị vướng thì chỉ cây đó ở lại**, các cây khác vẫn lên web. Quản trị web → Tổng quan ghi rõ cây nào, ô nào, chữ nào, kèm nút Sửa. Radar nhận ra cả giá thu gõ tắt như "thu 4tr5".
+- **Món khách đã đặt cọc** vẫn xem được trên web, có chữ **Đang giữ**. Bỏ cọc thì chữ đó tự mất ở lượt đăng sau.
+- **Link cũ của cây đã gỡ** mở ra trang "Cây này đã rời kho", có nút xem hàng đang bán, Messenger và Zalo.
+- **Đăng xong Radar đọc lại lccues.com** rồi mới ghi Đã đăng. Web còn bản cũ thì báo lỗi và lượt sau gửi lại. Không mở được web thì ghi rõ là chưa kiểm lại.
+- **Trang chủ báo** khi web không cập nhật được, có cây chưa lên web, hoặc khách vừa gửi yêu cầu từ website.
+- **Ảnh hỏng** chỉ bỏ đúng ảnh đó. Quá nhiều cây không đọc được ảnh thì Radar dừng đăng, vì thường là Google Drive chưa tải xong.
+- **Ảnh gốc nhỏ** giữ nguyên cỡ, không phóng to cho mờ. Lượt tự đăng chỉ đọc lại ảnh mới hoặc ảnh vừa thay.
+- **Máy chủ showroom** đọc kho thẳng từ lccues.com mỗi phút và tính hạn mức gửi theo từng khách. Phần này chỉ có tác dụng sau khi cập nhật máy chủ showroom.
+
 ## v5.68.0 – Bán, hoàn đơn và ký gửi
 
 - **Khách trả hàng:** Radar mang thư mục ảnh về lại Kho, xoá giá bán, ngày bán và khách của lần bán cũ trên Notion. Sổ của lần đó vẫn còn trong máy. Drive đang khoá hay đang mở ảnh thì Radar tự thử lại, bước nào xong rồi không làm lại.

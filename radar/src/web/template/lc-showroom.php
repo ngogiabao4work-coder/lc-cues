@@ -39,7 +39,8 @@ if (isset($_SERVER['HTTP_ORIGIN']) && !in_array($_SERVER['HTTP_ORIGIN'], ['https
 }
 
 $url = SHOWROOM . $route;
-$headers = ['Accept: application/json', 'Cache-Control: no-store'];
+// Showroom tính hạn mức theo từng khách, không gộp chung mọi khách của web.
+$headers = ['Accept: application/json', 'Cache-Control: no-store', 'X-LC-Visitor: ' . ($_SERVER['REMOTE_ADDR'] ?? '')];
 if ($route === 'track' || $route === 'cancel') {
     $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     if (!preg_match('/^Bearer [a-zA-Z0-9_-]{43}$/D', $auth)) {

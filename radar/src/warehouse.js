@@ -2,7 +2,7 @@
 const { categoryOf } = require('./item-prices');
 const { label } = require('./consign');
 const { inventoryRows, savedFolders } = require('./web/drive-scan');
-const { glance, recorded, compare } = require('./web/imprint');
+const { glance, recorded, withheld, compare } = require('./web/imprint');
 const { preferences } = require('./web/settings');
 const { specs } = require('./web/validate');
 
@@ -83,8 +83,8 @@ async function warehouse({db, settings, prices, marks, comparisons, busy, connec
   // Từ đây đọc SQLite liền một mạch nên dấu lần đăng và bài đăng cùng một thời điểm.
   const working = busy(), config = settings.config(), log = settings.get('log',[])[0];
   const unsure = !settings.get('uploadPending') ? '' : working ? 'Đang đăng web' : 'Chưa xác nhận lần đăng gần nhất';
-  const web = compare(list,recorded(settings),current,unsure);
-  if (!error && web.duplicates.length) error = 'Trùng mã #'+web.duplicates.join(', #')+'. Sửa STT trên Notion rồi mới đăng web được.';
+  const web = compare(list,recorded(settings),current,unsure,withheld(settings));
+  if (!error && web.duplicates.length) error = 'Trùng mã #'+web.duplicates.join(', #')+'. Các cây này chưa lên web, sửa STT trên Notion.';
   if (!error && !working) error = log?.error ? log.message : unsure;
 
   const priced = new Map(prices.list().map(r => [r.id,r]));

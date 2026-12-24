@@ -11,21 +11,33 @@ async function cached(file) {
 }
 
 // Đọc một lần để mã băm luôn khớp với chính ảnh đem nén, kể cả khi Drive đang đồng bộ.
-async function prepareImage(source, cacheDir, driveRoot) {
-  let bytes;
+// seen nhớ cỡ và giờ sửa của ảnh đã đọc, để lần tự đăng sau khỏi tải lại cả kho ảnh từ Drive.
+async function prepareImage(source, cacheDir, driveRoot, seen) {
+  let bytes, file, mark;
   try {
-    const file = await fs.realpath(source);
+    file = await fs.realpath(source);
     if (driveRoot) {
       const relative = path.relative(driveRoot, file);
       if (relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) return null;
     }
+    const { size, mtimeMs, ino } = await fs.stat(file);
+    mark = [size, mtimeMs, ino].join(':');
+    const known = seen?.get(file);
+    if (known?.mark === mark && await cached(path.join(cacheDir, known.names.thumb)) && await cached(path.join(cacheDir, known.names.src))) return known.names;
     bytes = await fs.readFile(file);
   } catch { return null; }
 
   const hash = createHash('sha256').update(bytes).digest('hex');
-  const names = { thumb: hash + '-600.webp', src: hash + '-1600.webp' };
+  let long;
+  try {
+    const { width, height } = await sharp(bytes, { limitInputPixels: 100000000 }).metadata();
+    long = Math.max(width, height);
+  } catch { return null; }
+  // Ảnh gốc nhỏ thì giữ cỡ gốc, phóng to chỉ làm mờ. Cỡ nằm trong tên tệp.
+  const [thumb, src] = [600, 1600].map(size => Math.min(size, long));
+  const names = { thumb: hash + '-' + thumb + '.webp', src: hash + '-' + src + '.webp' };
   await fs.mkdir(cacheDir, { recursive: true });
-  for (const [size, name] of [[600, names.thumb], [1600, names.src]]) {
+  for (const [size, name] of [[thumb, names.thumb], [src, names.src]]) {
     const target = path.join(cacheDir, name);
     if (await cached(target)) continue;
     let output;
@@ -41,6 +53,7 @@ async function prepareImage(source, cacheDir, driveRoot) {
       await fs.rename(temp, target);
     } finally { await fs.rm(temp, { force: true }); }
   }
+  seen?.set(file, { mark, names });
   return names;
 }
 

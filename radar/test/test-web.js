@@ -97,9 +97,8 @@ test('Xuất 21 cây, link thiếu thông số, bán ẩn giá, ảnh chuẩn, k
   assert.deepEqual(Object.keys(json.sold[0]).sort(),'code name type brand condition photos'.split(' ').sort());
   const meta = await sharp(await fs.readFile(file('assets/og/001.jpg'))).metadata();
   assert.deepEqual([meta.width,meta.height],[1200,630]);
-  for (const [size,key] of [[600,'thumb'],[1600,'src']]) {
-    assert.equal((await sharp(await fs.readFile(file(p.photos[0][key]))).metadata()).height,size);
-  }
+  // Ảnh gốc cao 80 thì giữ nguyên 80, không phóng to thành 600 và 1600.
+  for (const key of ['thumb','src']) assert.equal((await sharp(await fs.readFile(file(p.photos[0][key]))).metadata()).height,80);
   const html = await fs.readFile(file('p/001/index.html'),'utf8');
   assert.match(html,/og:image.*https:\/\/lccues.com\/assets\/og\/001.jpg/);
   assert.match(html,/X&lt;Y · 98%|X&lt;Y · Hỏi em/);
@@ -156,7 +155,7 @@ test('Giữ cấu hình Hostinger khi tạo lại web để tự đăng', async 
   await fs.unlink(gateway);
   assert.notEqual(await hashTree(out.dir),out.hash);
   assert.match(config,/^Options -Indexes$/m);
-  assert.match(config,/^ErrorDocument 404 \/index\.html$/m);
+  assert.match(config,/^ErrorDocument 404 \/404\.html$/m);
   assert.match(config,/^ExpiresByType application\/json "access plus 0 seconds"$/m);
   await fs.writeFile(file,'test');
   assert.notEqual(await hashTree(out.dir),out.hash);
@@ -179,8 +178,10 @@ test('Đổi thứ tự và ẩn ảnh, gõ đè giá, bảo toàn bản cũ khi
   assert.equal(item.gridCover,undefined);
   assert.equal(preferences({gridCover:'2.png',excluded:['2.png']}).gridCover,undefined);
   db.db.prepare('UPDATE items SET name=?').run('Giá thu 2345678');
-  await assert.rejects(generate(),/nội bộ/);
-  assert.equal(await hashTree(out.dir),out.hash);
+  const held = await generate();
+  assert.equal(held.count,0);
+  assert.match(held.problems[0].why,/ô Tên có chữ "Giá thu"/);
+  assert.doesNotMatch(await fs.readFile(path.join(held.dir,'catalog.json'),'utf8'),/2345678/);
   assert.throws(()=>siteConfig({contact:{messenger:'javascript:x'}}));
 });
 test('Hostinger chỉ đăng khi đổi, không ghi bí mật khi lỗi, chặn sửa ngoài luồng và bản rỗng',async t => {
@@ -193,13 +194,16 @@ test('Hostinger chỉ đăng khi đổi, không ghi bí mật khi lỗi, chặn 
     assert.deepEqual(args,['up',out.dir,'--domain','lccues.com','--yes','--format','json']);
     return {stdout:'{"success":true}'};
   };
-  await assert.rejects(deploy(out,settings,async()=>{throw Error('private data');}),/Hostinger chưa/);
+  const live = async () => calls ? out.input : '';
+  const waits = [0,0];
+  await assert.rejects(deploy(out,settings,{run:async()=>{throw Error('private data');},live,waits}),/Hostinger chưa/);
   assert.equal(settings.get('published'),undefined);
-  await deploy(out,settings,run); await deploy(out,settings,run);
+  assert.equal(await deploy(out,settings,{run,live,waits}),'Đã đăng lên lccues.com');
+  assert.equal(await deploy(out,settings,{run,live,waits}),'Nội dung không đổi');
   assert.equal(calls,1);
-  await assert.rejects(deploy({...out,count:0},settings,run),/rỗng/);
+  await assert.rejects(deploy({...out,count:0},settings,{run,live,waits}),/rỗng/);
   await fs.writeFile(path.join(out.dir,'foreign.txt'),'bad');
-  await assert.rejects(deploy(out,settings,run),/thay đổi/);
+  await assert.rejects(deploy(out,settings,{run,live,waits}),/thay đổi/);
 });
 test('Lịch tự đăng mặc định tắt, không chồng lượt và giữ mốc 10 phút',async t => {
   const {settings} = await fixture(t);
@@ -331,12 +335,12 @@ test('Link so sánh chỉ gồm ảnh, thông số và giá công khai, kiểm t
   assert.match(html,/&lt;script&gt;/);
   assert.doesNotMatch(html,/<script>|Cây mẫu 3/);
   sql.exec("CREATE TABLE kg_item(due); INSERT INTO kg_item VALUES(2923456); UPDATE items SET name='Thông tin 2.923.456' WHERE stt=2");
-  await assert.rejects(preview(),/nội bộ/);
-  assert.equal(await get(),html);
+  assert.match((await preview()).problems[0].why,/nội bộ/);
+  assert.doesNotMatch(await get(),/2\.923\.456/);
   sql.exec("UPDATE items SET name='Thông tin 2 923 456' WHERE stt=2");
-  await assert.rejects(preview(),/nội bộ/);
+  assert.match((await preview()).problems[0].why,/nội bộ/);
   sql.prepare("UPDATE items SET name='Mẫu',webSpec=? WHERE stt=2").run(JSON.stringify({...specs,conditionNote:'Khách 09'+'00 000 000'}));
-  await assert.rejects(preview(),/số liên hệ/);
+  assert.match((await preview()).problems[0].why,/số liên hệ/);
   sql.prepare('UPDATE items SET webSpec=? WHERE stt=2').run(JSON.stringify(specs));
   sql.exec("UPDATE items SET name='Cây mẫu 2' WHERE stt=2");
   const dist = path.join(dataDir,'web-dist');
@@ -358,10 +362,11 @@ test('Link so sánh chỉ gồm ảnh, thông số và giá công khai, kiểm t
 test('Link được xuất và thu hồi theo bản đăng thành công, kể cả khi chỉ đổi link', async t => {
   const env = await fixture(t);
   await env.insert(2,'Kho/1. Chuôi/002 Cây mẫu');
-  let fail = false, uploads = 0;
-  const {routes} = createWeb({...env,run:async()=>{
+  let fail = false, uploads = 0, live = '';
+  const {routes} = createWeb({...env,waits:[0,0],live:async()=>live,run:async()=>{
     if (fail) throw Error('fixture');
     uploads++;
+    live = JSON.parse(await fs.readFile(path.join(env.dataDir,'web-dist','build.json'),'utf8')).build;
     return {stdout:'{"success":true}'};
   }});
   const publish = () => routes['POST /api/web/deploy']({confirm:true});
@@ -386,7 +391,7 @@ test('Link được xuất và thu hồi theo bản đăng thành công, kể c�
   await routes['POST /api/web/compare/revoke'](retry);
   fail=false;
   await publish();
-  assert.equal(uploads,4);
+  assert.equal(uploads,3,'web thật đã đúng nội dung này nên khỏi tải lên lần nữa');
   assert.equal(env.settings.get('uploadPending'),false);
   assert.deepEqual(links(),[]);
   await assert.rejects(fs.access(path.join(env.dataDir,'web-dist','so-sanh',token)),{code:'ENOENT'});
@@ -422,7 +427,7 @@ test('Tự đăng bỏ qua dựng lại khi nội dung y nguyên, vẫn bắt �
   assert.notEqual(fourth.input,third.input);
   assert.equal((await generate(fourth.input)).unchanged,true);
   db.db.prepare('UPDATE items SET name=?').run('Giá thu 2345678');
-  await assert.rejects(generate(fourth.input),/nội bộ/);
+  assert.equal((await generate(fourth.input)).problems.length,1);
 });
 
 test('Không bỏ qua lượt tự đăng lại sau lỗi Hostinger hoặc tạo bản xem trước', async t => {
@@ -430,7 +435,8 @@ test('Không bỏ qua lượt tự đăng lại sau lỗi Hostinger hoặc tạo
   const {settings}=env;
   settings.save({auto:true});
   let attempts=0;
-  const web=createWeb({...env,run:async()=>{
+  const onWeb=()=>fs.readFile(path.join(env.dataDir,'web-dist','build.json'),'utf8').then(text=>JSON.parse(text).build);
+  const web=createWeb({...env,waits:[0,0],live:async()=>attempts>1 ? onWeb() : '',run:async()=>{
     if (++attempts===1) throw Error('fixture');
     return {stdout:'{"success":true}'};
   }});
@@ -670,7 +676,7 @@ test('catalog cho phép trùng số trong ô giá bán, vẫn chặn dữ liệu
     assert.equal(product.displayPrice,number);
     assert.ok(!Object.hasOwn(product,'cost'));
     list[0].name='Nội bộ '+number;
-    await assert.rejects(run(),/nội bộ/);
+    assert.match((await run()).problems[0].why,/ô Tên có số .* trùng một giá nội bộ/);
   };
   await check(3400000);
   db.db.prepare('UPDATE items SET priceWeb=NULL').run();

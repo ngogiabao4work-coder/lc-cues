@@ -27,7 +27,7 @@ function fixture(t,withData=true) {
     INSERT INTO web_settings VALUES('published','{"at":123,"hash":"PRIVATE_HASH"}')`);
   if(withData) seed(db,now);
   const inventory = {status:()=>({drive:{configured:true,error:'PRIVATE_PATH'},notion:{configured:true,customerUrl:'PRIVATE_URL',backlog:3}})};
-  const read = createDashboard({db,poster,inventory,scanner:{status:{running:true}},saleCheck:{count:()=>4},newBuyerCount:()=>3});
+  const read = createDashboard({db,poster,inventory,scanner:{status:{running:true}},saleCheck:{count:()=>4},newBuyerCount:()=>3,webRequests:()=>2});
   return {sql:db.db, store:poster.store, home:(p='',at=now)=>read(params(p),at)};
 }
 
@@ -144,6 +144,13 @@ test('Thẻ Đăng bài: mỗi acc một dòng, ba kết quả cộng đủ số
   }
   assert.equal(home('',vn+2*3600000).tasks.paused,0);
   assert.equal(d.systems.published,123);
+  assert.deepEqual([d.systems.web,d.tasks.webHeld,d.tasks.webRequests],[{failing:0,unchecked:false},0,2]);
+  const web = (k,v) => sql.prepare('INSERT OR REPLACE INTO web_settings VALUES(?,?)').run(k,JSON.stringify(v));
+  web('publishState',{fails:2,since:456,message:'PRIVATE_ERROR',problems:[{code:'001',name:'PRIVATE_NAME',why:'x'}]});
+  web('published',{at:123,verified:false});
+  const broken = home('',vn);
+  assert.deepEqual([broken.systems.web,broken.tasks.webHeld],[{failing:456,unchecked:true},1]);
+  assert.doesNotMatch(JSON.stringify(broken),/PRIVATE_/);
   assert.equal(d.systems.drive.error,true);
 });
 test('Qua 0 giờ vẫn nhắc đủ lượt cần đối soát như bảng đối soát',t=>{

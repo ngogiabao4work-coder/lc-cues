@@ -12,6 +12,7 @@ const { comparisonPages } = require('./comparisons');
 const { publicInspection, hasContactNumber } = require('./inspection');
 const { prepareVideo } = require('./video');
 const { publishable, publicClips } = require('./imprint');
+const { privacy } = require('./privacy');
 const template = path.join(__dirname,'template');
 const base = 'https://lccues.com';
 const escape = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,7 +33,7 @@ function publicItem(row, photos, clips, published) {
   return { ...common, status:'ban', joint:p.joint || defaultJoint(p.type, row.name),
     ...(p.joint || profile ? {jointVerified} : {}), ...(profile ? {profile} : {}),
     conditionNote:p.conditionNote, tipMm:p.tipMm, tip:p.tip,
-    material:p.material, size:p.size, spa:p.spa, full:!!p.full, displayPrice:row.priceWeb || webPrice(row.price),
+    material:p.material, size:p.size, spa:p.spa, full:!!p.full, displayPrice:row.priceWeb || webPrice(row.price), ...(row.held && {held:true}),
     updatedAt:Number.isSafeInteger(row.updatedAt) ? row.updatedAt : 0, videos:[...clips, ...prefs.videos.map(driveId => ({driveId:videoId(driveId)}))] };
 }
 function productPage(p, contact, revision, storefront) {
@@ -88,6 +89,10 @@ function homePage(html,site) {
     .replace('--bg:#F8F3E8;',()=> '--bg:'+site.colors.bg+';')
     .replace(/<h1 id="hero-h">.*?<\/h1>/,()=>'<h1 id="hero-h">'+escape(site.hero.title).replaceAll('\n','<br>')+'</h1>')
     .replace(/<p id="hero-sub">.*?<\/p>/,()=>'<p id="hero-sub">'+escape(site.hero.sub)+'</p>');
+}
+// Trang cho link cũ. Máy chủ trả trang này ở mọi đường dẫn nên mọi địa chỉ bên trong đều tính từ gốc.
+function missingPage(html, {colors,contact}) {
+  return html.replaceAll('{{bg}}',colors.bg).replaceAll('{{messenger}}',()=>escape(contact.messenger)).replaceAll('{{zalo}}',()=>escape(contact.zalo));
 }
 function sitemap(products) {
   const entry = (url, ms) => {
@@ -152,39 +157,36 @@ async function previousCards(file) {
   catch { return {}; }
 }
 
-async function build({dataDir, config, rows, comparisons = [], privateNumbers = [], publishedInput, videoLimit = 150_000_000, encode = prepareVideo}) {
+async function build({dataDir, config, rows, comparisons = [], privateNumbers = [], costs = new Map(), seen, publishedInput, videoLimit = 150_000_000, encode = prepareVideo}) {
   const root = await fs.realpath(config.driveRoot);
   const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
-  const site = siteConfig(config.site), catalog = {products:[],sold:[]}, codes = new Set();
+  const site = siteConfig(config.site), catalog = {products:[],sold:[]};
   if (!site.policy.show) site.policy = {show:false};
   if (config.analyticsOn && /^G-[A-Z0-9]{4,24}$/.test(config.analyticsId)) site.analyticsId = config.analyticsId;
   await fs.mkdir(dataDir, {recursive:true});
-  const blocked = new Set(privateNumbers.filter(x => x > 0).flatMap(n => [String(n), Number(n).toLocaleString('vi-VN')]));
-  function guard(value) {
-    const s = JSON.stringify(value).replace(/(\d)[ .,  -](?=\d{3}(?:\D|$))/g,'$1');
-    if (/ntn_|secret_|notionToken|giá thu|giá vốn|trả chủ|nợ chủ|ghi chú nội bộ|tên khách|customerName|ownerPayment|saleNote|\bcost\b/i.test(s) || [...blocked].some(v => v.length >= 5 && s.includes(v))) {
-      throw Error('Dừng xuất web vì có dữ liệu nội bộ trong nội dung công khai');
-    }
-  }
-  const skipped = [], files = new Set(), vcache = path.join(dataDir,'web-video');
-  guard(site);
+  const guard = privacy(privateNumbers), siteIssue = guard.site(site);
+  if (siteIssue) throw Error('Dừng xuất web vì có dữ liệu nội bộ: '+siteIssue+'. Sửa ở Quản trị web.');
+  // skipped: ảnh không đọc được. problems: cây ở lại máy kèm lý do, các cây khác vẫn lên web.
+  const skipped = [], problems = [], files = new Set(), vcache = path.join(dataDir,'web-video');
+  const hold = (row,why,photos = false) => { problems.push({id:row.id,code:row.code,name:clean(row.name),why,...(photos && {photos})}); };
+  const shared = new Map();
+  for (const row of rows) if (publishable(row)) shared.set(row.code,(shared.get(row.code) || 0)+1);
   const sorted = [...rows].sort((a,b) => b.soldAt - a.soldAt || a.code.localeCompare(b.code));
   for (const row of sorted) {
     if (!publishable(row)) continue;
-    if (!/^K?\d{1,9}$/.test(row.code) || codes.has(row.code)) throw Error('Mã cây không hợp lệ hoặc trùng');
-    codes.add(row.code);
-    const photos = [], published = new Map();
+    if (!/^K?\d{1,9}$/.test(row.code)) { hold(row,'mã không hợp lệ'); continue; }
+    if (shared.get(row.code) > 1) { hold(row,'trùng mã với cây khác, sửa STT trên Notion'); continue; }
+    const photos = [], published = new Map(), own = [];
     let coverIndex = 0;
     for (const file of row.photos) {
-      if (/[\\/:]/.test(file) || !/\.(png|jpe?g|webp)$/i.test(file)) throw Error('Tên ảnh không hợp lệ');
-      const names = await prepareImage(path.join(root,row.dir,file), cache, root);
+      const names = !/[\\/:]/.test(file) && /\.(png|jpe?g|webp)$/i.test(file) && await prepareImage(path.join(root,row.dir,file), cache, root, seen);
       if (!names) { skipped.push(row.code); continue; }
-      files.add(names.thumb); files.add(names.src);
+      own.push(names.thumb,names.src);
       if (row.prefs.profile) published.set(file, {index:photos.length, hash:names.src.split('-')[0]});
       if (file === row.prefs.gridCover) coverIndex = photos.length;
       photos.push({thumb:'/img/'+names.thumb, src:'/img/'+names.src});
     }
-    if (!photos.length) continue;
+    if (!photos.length) { hold(row,'không đọc được ảnh nào',true); continue; }
     // 14/12 (Mít): video trong thư mục cây → mp4 720p đăng cùng web (tối đa 2 video/cây, cây đã bán thì bỏ)
     const clips = [];
     for (const file of publicClips(row)) {
@@ -194,15 +196,13 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     }
     const p = publicItem(row,photos,clips,published);
     if (coverIndex) p.coverIndex = coverIndex;
-    if (p.displayPrice != null && (!Number.isSafeInteger(p.displayPrice) || p.displayPrice < 0)) {
-      throw Error('Giá web không hợp lệ cho mã ' + p.code);
-    }
+    if (p.displayPrice != null && (!Number.isSafeInteger(p.displayPrice) || p.displayPrice < 0)) { hold(row,'giá web không hợp lệ'); continue; }
     // Giá bán do chủ kho quyết định. Vẫn kiểm tra các con số nội bộ trong nội dung tự do.
     const descriptions = [p.name,p.type,p.brand,p.joint,p.conditionNote,p.tip,p.size,p.material];
-    if (hasContactNumber(p.profile, descriptions)) {
-      throw Error('Dừng xuất web vì có số liên hệ trong thông tin sản phẩm ' + p.code);
-    }
-    guard({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)});
+    if (hasContactNumber(p.profile, descriptions)) { hold(row,'có số liên hệ trong thông tin sản phẩm'); continue; }
+    const leak = guard.item({...p,displayPrice:undefined,photos:undefined,updatedAt:undefined,videos:p.videos?.filter(v => v.driveId)},costs.get(row.id));
+    if (leak) { hold(row,leak); continue; }
+    for (const file of own) files.add(file);
     // Mã bán có thể dùng lại. Chỉ gửi khóa đối chiếu, không xuất ID nội bộ.
     if (!row.sold && row.id) {
       p.unitKey = createHash('sha256').update('lc-cues:unit:' + String(row.id)).digest('hex').slice(0,32);
@@ -221,8 +221,8 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   const input = createHash('sha256').update(templateHash).update(renderer)
     .update(await fs.readFile(path.join(__dirname,'hostinger.htaccess')))
     .update(JSON.stringify({site,catalog,pages})).digest('hex');
-  const counts = {count:catalog.products.length,sold:catalog.sold.length,skipped,videoBytes,omittedVideos};
-  if (input === publishedInput && !skipped.length && (counts.count || counts.sold)) {
+  const counts = {count:catalog.products.length,sold:catalog.sold.length,skipped:[...new Set(skipped)],problems,videoBytes,omittedVideos};
+  if (input === publishedInput && (counts.count || counts.sold)) {
     return {...counts,unchanged:true};
   }
   const stage = await fs.mkdtemp(path.join(dataDir,'web-stage-'));
@@ -234,6 +234,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     const storefront = homePage(versionAssets(page,assetRevision),site)
       .replace('<head>', '<head><base href="./">');
     await fs.writeFile(dest('index.html'),storefront);
+    await fs.writeFile(dest('404.html'),missingPage(await fs.readFile(dest('404.html'),'utf8'),site));
     await fs.writeFile(dest('sitemap.xml'),sitemap(catalog.products));
     await fs.writeFile(dest('robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+base+'/sitemap.xml\n');
     await fs.mkdir(dest('img'));
@@ -269,6 +270,7 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
     if (pages.length) await fs.writeFile(dest('so-sanh','.htaccess'),
       '<IfModule mod_headers.c>\nHeader always set Cache-Control "private, no-store"\n</IfModule>\n');
     await fs.writeFile(dest('site.json'),JSON.stringify(site));
+    await fs.writeFile(dest('build.json'),JSON.stringify({build:input}));   // để đọc lại web thật sau khi đăng
     const hash = await hashTree(stage);
     const old = stage+'-old';
     let previous = false;

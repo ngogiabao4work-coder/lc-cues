@@ -128,7 +128,23 @@ function createInbox(env = process.env, publicDir) {
     if (!/^[0-3]$/.test(index)) throw error(400, 'Vị trí ảnh không hợp lệ.');
     return call(requestPath(params.get('id')) + '/photos/' + index, undefined, true);
   }
-  return { handle, photo };
+  return { handle, photo, waiting: waitingCount(handle) };
+}
+
+// Số yêu cầu mới cho Trang chủ. Trả ngay số đã biết và hỏi lại máy chủ ở nền, Trang chủ không phải chờ mạng.
+const FRESH = 5 * 60_000, RETRY = 60 * 60_000;
+function waitingCount(handle, now = Date.now) {
+  let count = 0, next = 0;
+  return () => {
+    if (now() >= next) {
+      next = now() + FRESH;
+      Promise.resolve().then(() => handle({action:'stats'})).then(
+        report => { count = Number(report?.byStatus?.new) || 0; },
+        // Chưa cấu hình showroom hoặc mất mạng thì không báo gì ở Trang chủ, lâu lâu mới thử lại.
+        () => { count = 0; next = now() + RETRY; });
+    }
+    return count;
+  };
 }
 
 // Lần khởi động lại từ file BAT có thể thiếu môi trường của shortcut Windows.
@@ -168,10 +184,11 @@ function createDesktopInbox(env, publicDir, platform = process.platform, readKey
     if (!loading) loading = openInbox();
     return loading;
   }
+  const handle = async input => (await connect()).handle(input);
   return {
-    async handle(input) { return (await connect()).handle(input); },
+    handle, waiting: waitingCount(handle),
     async photo(params) { return (await connect()).photo(params); }
   };
 }
 
-module.exports = { createInbox, createDesktopInbox };
+module.exports = { createInbox, createDesktopInbox, waitingCount };

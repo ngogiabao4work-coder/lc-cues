@@ -12,7 +12,7 @@ Header always set X-Frame-Options "SAMEORIGIN"
 Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
 </IfModule>
 AddType video/mp4 .mp4
-ErrorDocument 404 /index.html
+ErrorDocument 404 /404.html
 <IfModule mod_expires.c>
 ExpiresActive On
 ExpiresByType image/webp "access plus 30 days"

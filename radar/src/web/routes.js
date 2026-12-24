@@ -22,7 +22,7 @@ const safeMessage = e => String(e.message || 'Lỗi Web').replace(/(?:ntn_|secre
 const mime = {'.js':'text/javascript; charset=utf-8','.ico':'image/x-icon','.mp4':'video/mp4','.xml':'application/xml; charset=utf-8','.txt':'text/plain; charset=utf-8','.html':'text/html; charset=utf-8','.json':'application/json','.css':'text/css','.png':'image/png',
   '.jpg':'image/jpeg','.jpeg':'image/jpeg','.woff2':'font/woff2','.webp':'image/webp'};
 
-function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, request, run, findEncoder = ffmpegPath}) {
+function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, request, run, live, waits, findEncoder = ffmpegPath}) {
   const settings = new Settings(db);
   const links = comparisons(settings), marks = fileMarks();
   const prices = require('../item-prices').createPrices({db,inventory,settings,request});
@@ -35,6 +35,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
   const checkout = require('./invoice-checkout').checkout({db,cart,notion,remover,consign,runSaleSync});
   const log = entry => settings.set('log',[{at:Date.now(),...entry}, ...settings.get('log',[])].slice(0,40));
   let busy = false, published; // Chỉ nhớ lần đăng đã xác nhận trong phiên này.
+  const seen = new Map(); // Ảnh đã đọc trong phiên này.
   const exclusive = fn => async b => {
     if (busy) throw Error('Radar đang xử lý Web. Thử lại sau.');
     busy = true;
@@ -60,7 +61,8 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       const writes = inventory.notionWrites;
       const config = settings.config(), {rows:list} = await rows();
       if (list.some(r => !r.sold && !r.prefs.hidden && prices.legacy(r.id))) throw Error('Còn giá web cũ chưa chuyển. Vào Kho → Bảng giá để kiểm tra.');
-      const amounts = db.db.prepare('SELECT cost, price FROM items').all();
+      const amounts = db.db.prepare('SELECT id, cost, price FROM items').all();
+      const costs = new Map(amounts.filter(r => r.cost > 0).map(r => [r.id,[r.cost]]));
       const privateNumbers = amounts.flatMap(r => [r.cost,r.price]);
       if (db.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kg_item'").get()) {
         for (const r of db.db.prepare('SELECT DISTINCT due FROM kg_item WHERE due>0').iterate()) privateNumbers.push(r.due);
@@ -68,7 +70,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       const publishedInput = auto && !settings.get('uploadPending') && published && published.hash === settings.get('published')?.hash ? published.input : undefined;
       // Giá có thể đổi trong lúc tải lên, nên ghi dấu từ chính danh sách đem dựng.
       const items = publish && await imprint.capture(list,config.driveRoot,marks);
-      const output = await build({dataDir, config, rows:list, publishedInput, comparisons:links.read(), privateNumbers});
+      const output = await build({dataDir, config, rows:list, publishedInput, comparisons:links.read(), privateNumbers, costs, seen});
       if (publish && writes !== inventory.notionWrites) throw Error('Kho vừa thay đổi khi dựng web. Hãy đăng lại.');
       if (publish && (!inventory.writableScope() || inventory.notions.error)) throw Error('Mất kết nối Kho, chưa đăng');
       if (publish && !auto) settings.set('lastAuto', Date.now());
@@ -76,21 +78,27 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
       if (!output.unchanged) {
         published = undefined;
         const start = Date.now();
-        message = publish ? await deploy(output,settings,run) : 'Đã tạo bản xem trước';
+        message = publish ? await deploy(output,settings,{run,live,waits}) : 'Đã tạo bản xem trước';
         if (message === 'Đã đăng lên lccues.com') duration = ' · ' + ((Date.now()-start)/1000).toFixed(1) + ' giây';
-        if (publish) published = {input:output.input, hash:output.hash};
+        if (publish && settings.get('published').verified !== false) published = {input:output.input, hash:output.hash};
       }
       if (publish) {
-        imprint.record(settings,items);
+        imprint.record(settings,items,output.problems);
+        settings.set('publishState',{at:Date.now(),fails:0,problems:output.problems.map(({code,name,why}) => ({code,name,why}))});
         links.published();
       }
-      const { count,sold,skipped } = output;
+      const { count,sold,skipped } = output, problems = output.problems.map(({code,name,why}) => ({code,name,why}));
       if (output.videoBytes) message += ' · ' + (output.videoBytes/1e6).toFixed(1) + ' MB video';
       if (output.omittedVideos.length) message += ' · Bỏ video vượt 150 MB của mã ' + output.omittedVideos.join(', ');
-      const result = {message,count,sold,skipped,auto};
+      const result = {message,count,sold,skipped,problems,auto};
       log({...result,message:message+duration});
       return result;
-    } catch (e) { log({message:safeMessage(e),error:true,auto}); throw e; }
+    } catch (e) {
+      const last = settings.get('publishState',{});
+      if (publish) settings.set('publishState',{...last,fails:(last.fails || 0)+1,since:last.fails ? last.since : Date.now(),message:safeMessage(e)});
+      log({message:safeMessage(e),error:true,auto});
+      throw e;
+    }
   });
   const timer = scheduler(settings, () => generate({publish:true,auto:true}), Date.now, db);
   // Dò ffmpeg một lần ở nền. Hai lần mở Tổng quan cùng lúc dùng chung tiến trình.
@@ -117,7 +125,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
           videos:p.videos.length,missing:missing(p).length + (p.displayPrice ? 0 : 1)}))
       };
     } catch { /* Chưa dựng trên máy này. */ }
-    return {config,snapshot,needsEncoder:!(await encoder()),published:settings.get('published',null),log:settings.get('log',[]),
+    return {config,snapshot,needsEncoder:!(await encoder()),published:settings.get('published',null),publishState:settings.get('publishState',null),log:settings.get('log',[]),
       connected:connected(),busy};
   }
   const routes = {

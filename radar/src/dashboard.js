@@ -77,7 +77,7 @@ function sales(sql, range) {
   return {current, previous, series, monthAmount};
 }
 
-function operations({db,poster,inventory,scanner,saleCheck}, today, now, postingPeriod) {
+function operations({db,poster,inventory,scanner,saleCheck,webRequests}, today, now, postingPeriod) {
   const sql = db.db;
   const stock = sql.prepare(`SELECT COUNT(*) available, COALESCE(SUM(i.cost*i.qty) FILTER (WHERE i.cost>0),0) capital,
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')) held,
@@ -109,15 +109,19 @@ function operations({db,poster,inventory,scanner,saleCheck}, today, now, posting
   const up = {...rates, accounts:rates.accounts.map(({acc,...row}) => row), advice:upSuggestion(poster.store, now)};
   const {notion,drive} = inventory.status();
   const sync = source => ({configured:!!source.configured, busy:!!source.busy, error:!!source.configured && !!source.error, at:Number(source.lastAt)||0});
-  let published = 0;
-  try { published = Number(JSON.parse(sql.prepare("SELECT v FROM web_settings WHERE k='published'").get()?.v || 'null')?.at) || 0; }
-  catch { /* Bản ghi cũ hỏng không được làm mất số liệu bán hàng. */ }
-  const systems = {notion:sync(notion), drive:sync(drive), scanning:!!scanner.status.running, published};
+  const web = key => {
+    try { return JSON.parse(sql.prepare('SELECT v FROM web_settings WHERE k=?').get(key)?.v || 'null') || {}; }
+    catch { return {}; /* Bản ghi cũ hỏng không được làm mất số liệu bán hàng. */ }
+  };
+  const published = web('published'), publish = web('publishState');
+  const systems = {notion:sync(notion), drive:sync(drive), scanning:!!scanner.status.running, published:Number(published.at) || 0,
+    web:{failing:publish.fails > 0 ? Number(publish.since) || 0 : 0, unchecked:published.verified === false}};
   // Lượt chờ đối soát không mất theo ngày, nên lấy đúng tổng của bảng Đối soát lượt gửi.
   const tasks = {pending:pendingCount(sql), review:saleCheck.count(), backlog:notion.backlog || 0,
     publications:poster.store.reviewPublications(1)[0]?.total || 0,
     paused:posting.accounts.filter(a => a.pausedUntil).length, fix:countToFix(poster.store, now), refused:postRefused.total(poster.store),
-    blind:(scanner.status.accounts || []).filter(a => a.blind).length};
+    blind:(scanner.status.accounts || []).filter(a => a.blind).length,
+    webHeld:publish.problems?.length || 0, webRequests:webRequests?.() || 0};
   return {stock,kg,posting,up,systems,tasks,limits:accLimits.report(poster.store, now)};
 }
 

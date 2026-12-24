@@ -7,6 +7,7 @@ const { timingSafeEqual } = require('node:crypto');
 const { HttpError, requestFields, preparePhotos, changes, filters } = require('./validation');
 const { RequestStore } = require('./store');
 const { catalogReader, servePublic, within } = require('./public');
+const { liveCatalog } = require('./live-catalog');
 
 const prefix = '/api/showroom';
 const unauthenticated = () => new HttpError(401, 'Mã truy cập không hợp lệ.');
@@ -118,6 +119,9 @@ function api(store, adminToken, now, trustProxy) {
     const route = url.pathname.slice(prefix.length);
     const token = /^Bearer (.+)$/i.exec(req.headers.authorization || '')?.[1] || '';
     const ip = requestIp(req, trustProxy);
+    // Web lccues.com chuyển hộ yêu cầu của khách và gửi kèm địa chỉ của họ. Ai cũng ghi được dòng này
+    // nên vẫn giữ thêm một mức chung cho nơi chuyển.
+    const visitor = req.headers['x-lc-visitor'], relayed = !!isIP(visitor), client = relayed ? ip + '>' + visitor : ip;
     if (route.startsWith('/admin/')) {
       const provided = Buffer.from(token);
       if (provided.length !== secret.length || !timingSafeEqual(secret, provided)) {
@@ -126,10 +130,12 @@ function api(store, adminToken, now, trustProxy) {
       }
       return admin(req, res, route, url.searchParams, store);
     }
-    limit('public:' + ip, 180);
+    if (relayed) limit('relay:' + ip, 1800);
+    limit('public:' + client, 180);
     if (route === '/status' && req.method === 'GET') return json(res, store.status());
     if (route === '/requests' && req.method === 'POST') {
-      limit('send:' + ip, 20, 600_000);
+      if (relayed) limit('relay-send:' + ip, 200, 600_000);
+      limit('send:' + client, 20, 600_000);
       if (pending >= 8) throw busy();
       pending++;
       try {
@@ -153,7 +159,7 @@ function api(store, adminToken, now, trustProxy) {
   };
 }
 
-function createShowroom({ dataDir, publicDir, adminToken, now = Date.now, trustProxy = false }) {
+function createShowroom({ dataDir, publicDir, adminToken, now = Date.now, trustProxy = false, catalogUrl = '', get }) {
   if (typeof adminToken !== 'string' || !/^[\x21-\x7e]{32,256}$/.test(adminToken)) {
     throw new Error('Cần khóa quản trị ngẫu nhiên từ 32 đến 256 ký tự.');
   }
@@ -163,7 +169,9 @@ function createShowroom({ dataDir, publicDir, adminToken, now = Date.now, trustP
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   const privateDir = fs.realpathSync.native(dataDir);
   if (within(root, privateDir)) throw new Error('Hãy đặt dữ liệu khách bên ngoài thư mục web.');
-  const store = new RequestStore(privateDir, catalogReader(root), now);
+  const live = catalogUrl ? liveCatalog({ url: catalogUrl, dir: path.join(privateDir, 'live-catalog'), get }) : null;
+  const local = catalogReader(root);
+  const store = new RequestStore(privateDir, live ? () => live.read() || local() : local, now);
   const handleApi = api(store, adminToken, now, trustProxy);
   const server = http.createServer({ requestTimeout: 45_000, headersTimeout: 15_000 }, async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -196,6 +204,7 @@ function createShowroom({ dataDir, publicDir, adminToken, now = Date.now, trustP
   }, 3_600_000);
   cleanup.unref();
   server.once('close', () => {
+    live?.stop();
     clearInterval(cleanup);
     clearInterval(observe);
     store.close();
@@ -205,7 +214,7 @@ function createShowroom({ dataDir, publicDir, adminToken, now = Date.now, trustP
     if (!closing) closing = new Promise(resolve => server.close(() => resolve()));
     return closing;
   }
-  return { server, close };
+  return { server, close, live };
 }
 
 if (require.main === module) {
@@ -216,7 +225,9 @@ if (require.main === module) {
     dataDir: env.LC_SHOWROOM_DATA_DIR || path.join(data, 'showroom'),
     publicDir: env.LC_SHOWROOM_PUBLIC_DIR || path.join(data, 'web-dist'),
     adminToken: env.LC_SHOWROOM_ADMIN_TOKEN,
-    trustProxy: env.LC_SHOWROOM_TRUST_PROXY === '1'
+    trustProxy: env.LC_SHOWROOM_TRUST_PROXY === '1',
+    // Đọc kho từ chính web đang chạy, không dùng bản sao cũ trên máy chủ. Đặt rỗng để tắt.
+    catalogUrl: env.LC_SHOWROOM_CATALOG_URL ?? 'https://lccues.com/catalog.json'
   });
   server.listen(port, '127.0.0.1', () => {
     console.log('LC Cues đang chạy tại http://127.0.0.1:' + server.address().port + '/');

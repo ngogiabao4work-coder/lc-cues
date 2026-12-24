@@ -89,6 +89,9 @@ async function inventoryRows(db, settings, folders) {
   if (sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sales_order'").get()) {
     for (const order of sql.prepare('SELECT itemId FROM sales_order WHERE cancelledAt=0').iterate()) soldIds.add(order.itemId);
   }
+  // Khách đã cọc cây duy nhất của dòng: vẫn cho xem trên web, ghi Đang giữ.
+  const held = new Set(sql.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='sales_lead'").get() ? sql.prepare(`SELECT l.itemId
+    FROM sales_lead l JOIN items i ON i.id=l.itemId WHERE l.stage='deposit' AND i.qty<2`).all().map(r => r.itemId) : []);
   const links = new Map();
   const guarded = new Set();
   const current = db.getSettings();
@@ -132,7 +135,7 @@ async function inventoryRows(db, settings, folders) {
     if (!sold && !displayPrice) lack.push('Giá');
     if (!photos.length) lack.push('Ảnh');
     if (!code) lack.push('STT');
-    return { id:it.id, code, name:it.name, price:sold ? null : it.price, priceWeb:sold ? null : it.priceWeb, sold, specs:data, updatedAt:source.updatedAt || 0,
+    return { id:it.id, code, name:it.name, price:sold ? null : it.price, priceWeb:sold ? null : it.priceWeb, sold, ...(!sold && held.has(it.id) && {held:true}), specs:data, updatedAt:source.updatedAt || 0,
       soldAt:Date.parse(it.saleDate) || 0, prefs, names:ordered, photos, dir:f?.dir || '', clips:f?.videos || [],
       calculated, displayPrice, missing:lack };
   });

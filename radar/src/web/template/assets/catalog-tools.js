@@ -133,7 +133,7 @@
     const url = p ? base + '/p/' + p.code + '/' : base + '/';
     const title = p ? p.name + ' · #' + p.code + ' · LC Cues' : seo.title || 'LC Cues · Một cây gậy. Một chất riêng.';
     const description = p
-      ? [p.type,p.brand,p.condition ? p.condition+'%' : 'Hỏi em',priceLabel(p)].filter(Boolean).join(' · ')
+      ? [p.type,p.brand,p.condition ? p.condition+'%' : 'Hỏi em',priceLabel(p),p.held && 'Đang giữ'].filter(Boolean).join(' · ')
       : seo.description || 'Ảnh thật từng cây. Tìm cơ, lên đời và ký gửi.';
     const image = p
       ? base+'/assets/og/'+p.code+'.jpg'+(revision ? '?v='+encodeURIComponent(revision) : '')
@@ -155,7 +155,7 @@
       '@context':'https://schema.org','@type':'Product',name:p.name,sku:p.code,description,
       image:cover ? base+cover : image,
       offers:{'@type':'Offer',url,priceCurrency:'VND',
-        availability:'https://schema.org/'+(available?'InStock':'SoldOut'),
+        availability:'https://schema.org/'+(!available ? 'SoldOut' : p.held ? 'LimitedAvailability' : 'InStock'),
         ...(available && p.displayPrice > 0 ? {price:p.displayPrice} : {})}
     };
     return {title,url,tags,structured};
