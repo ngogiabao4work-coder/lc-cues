@@ -6,7 +6,7 @@ const dir = path.join(__dirname, '../src/web/template');
 const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
 
 test('Web chỉ kèm khung, đọc hai JSON cùng thư mục và đủ bộ phông ngoại tuyến', () => {
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['assets','favicon.ico','index.html','lc-showroom.php','site.json']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['404.html','assets','favicon.ico','index.html','lc-showroom.php','site.json']);
   const html = read('index.html');
   for (const file of ['site.json','catalog.json']) assert.ok(html.includes("fetch('" + file + "'"));
   const defaultFont = JSON.parse(read('site.json')).font;

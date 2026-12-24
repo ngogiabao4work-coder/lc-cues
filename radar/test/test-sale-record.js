@@ -416,7 +416,9 @@ test('Drive cấp số mới cho thư mục sau khi bán vẫn hoàn đơn và t
   const f = fixture(t), order = f.remover.record(f.body);
   f.remover.photos.push();
   await f.inventory.pushOne();
-  fs.cpSync(f.dest, f.dest + '.moi', { recursive:true });
+  // Không dùng fs.cpSync: Node 22 trên Windows sập khi đường dẫn có dấu.
+  fs.mkdirSync(f.dest + '.moi');
+  for (const name of fs.readdirSync(f.dest)) fs.copyFileSync(path.join(f.dest, name), path.join(f.dest + '.moi', name));
   fs.rmSync(f.dest, { recursive:true });
   fs.renameSync(f.dest + '.moi', f.dest);
   const lead = f.sales.lead(order.leadId);
