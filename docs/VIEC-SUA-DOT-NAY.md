@@ -7,11 +7,11 @@ Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1,
 | Nhóm | Gồm | Trạng thái |
 |---|---|---|
 | 1. Nhóm đăng bài | 5, kho 200 nhóm, mức đăng mỗi ngày | Xong ở 5.65.0 |
-| 2. Tình trạng acc Facebook | 3, 4 | Bàn tiếp theo |
-| 3. Khách hỏi và đọc giá | 9 đến 17 | Chờ bàn |
-| 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Chờ bàn |
-| 5. Web lccues.com | 27 đến 36 | Chờ bàn |
-| 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Chờ bàn |
+| 2. Tình trạng acc Facebook | 3, 4, 6 | Xong ở 5.66.0 |
+| 3. Khách hỏi và đọc giá | 9 đến 17 | Xong ở 5.67.0 |
+| 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Đang làm |
+| 5. Web lccues.com | 27 đến 36 | Chờ làm |
+| 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Chờ làm |
 
 ## Nhóm 1 · Nhóm đăng bài
 
@@ -25,27 +25,28 @@ Long chốt 24/12: chia theo hãng (riêng và chung, đăng cả hai), nhóm c�
 
 **Chờ Long thử trên máy:** bấm **Dùng cách chia mới**, xem lại mục Cần em xem, cho từng acc tham gia các nhóm còn thiếu.
 
-## Nhóm 2 · Tình trạng acc Facebook
+## Nhóm 2 · Tình trạng acc Facebook (xong, 5.66.0)
 
-- [ ] **3.** Đăng dò bị một nhóm từ chối là acc nghỉ thêm 36 giờ. Chỉ kéo dài khi có bằng chứng về acc. Thêm khung ở Trang chủ cho từng acc: tỷ lệ bài lên, so với acc khác trong cùng nhóm, kết quả đăng dò, ngày hết hạn chế. Ghi rõ đây là ước tính. `src/post-probe.js`, `src/acc-health.js`, `public/dashboard.js`
-- [ ] **4.** Một món bị nhiều nhóm từ chối: dừng riêng món đó, không phạt acc, chỉ ra chỗ đáng nghi và gợi ý bản sửa. `src/acc-health.js` `refusedText`
+- [x] **3.** Một nhóm từ chối bài dò không làm acc nghỉ thêm, hai nhóm liền nhau mới tính. Trang chủ có khung Mức hạn chế của Facebook cho từng acc. `src/post-probe.js`, `src/acc-limits.js`, `public/dashboard.js`
+- [x] **4.** Món bị 3 nhóm từ chối thì dừng riêng món đó, chỉ chỗ đáng nghi và gợi ý bản sửa, không phạt acc. `src/post-refused.js`, `public/post-refused.js`
+- [x] **6.** Món vừa bán, đổi giá hay sửa giữa phiên chỉ bỏ món đó. `src/poster.js` `execPlan`
 
-**Cần chốt:** khung ở Trang chủ hiện những gì, mấy nhóm từ chối thì dừng món.
+**Claude tự chọn:** ngưỡng 3 nhóm trong 7 ngày (`GROUPS` trong `src/post-refused.js`).
 
-## Nhóm 3 · Khách hỏi và đọc giá
+## Nhóm 3 · Khách hỏi và đọc giá (xong, 5.67.0)
 
-- [ ] **9.** Nhiều khách hỏi cùng lúc chỉ báo một người. `src/poster.js` `newBuyers`
-- [ ] **10.** Khách mua viết "đánh hạng H", "rank I" bị đưa vào danh sách đen. Sửa luật và soát lại danh sách cũ. `src/core.js`, `src/db.js`
-- [ ] **11.** Đọc sai giá. Làm lại một bộ đọc giá dùng chung, biết giá bán, tiền cọc, phí ship. `src/core.js` `extractPrice`
-- [ ] **12.** Đã ghi nhớ bỏ sót khách tìm Revo, Cynergy vì tên trong kho thiếu chữ carbon. `src/needs-match.js`
-- [ ] **13.** Người mua bị xếp thành người bán. `src/core.js`
-- [ ] **14.** Đọc trống 3 lần thì bỏ hết nhóm 7 ngày, không báo. `src/scanner.js`
-- [ ] **15.** Khách đăng lại bài thì Radar giữ ngày cũ. `src/db.js`
-- [ ] **16.** Bài đã sửa thành ĐÃ BÁN vẫn ghi còn hàng. `src/db.js`, `src/core.js`
-- [ ] **17.** Hai bài mở đầu giống nhau bị gắn nhầm link và người đăng. `src/core.js`, `src/scanner.js`
-- [ ] Nhỏ: Thị trường cần ít nhất 3 bài mới rút giá giữa. Số ngày giữ bài trùng trên màn hình khớp với thực tế.
+- [x] **9.** Nhiều khách hỏi trong một lượt đọc thì báo đủ số người và tên. `src/comment-replies.js` `newBuyersText`
+- [x] **10.** Khách mua viết "đánh hạng H", "rank I" không còn bị chặn. Chỉ tự chặn bài tổ chức giải, không đè danh sách tin cậy. Đọc lại bài 30 ngày và gỡ người bị chặn oan. `src/post-hints.js`, `src/post-refresh.js`
+- [x] **11.** Một bộ đọc giá dùng chung cho Radar, Khách hỏi, Thị trường, Săn hàng. Tách giá bán, cọc, ship, bù, giá mua mới, quà tặng, số điện thoại. `src/price-text.js`
+- [x] **12.** Khách tìm Revo, Cynergy khớp hàng trong kho dù tên món không ghi chữ carbon. `src/needs-match.js`
+- [x] **13.** "Ai cần bán… ib em" là người mua. `src/post-hints.js`
+- [x] **14.** Acc vào nhóm nào cũng đọc 0 bài thì báo, không bỏ nhóm. `src/scan-skip.js`
+- [x] **15.** Đăng lại món cũ thì mở bài mới, theo ngày mới, vẫn nhớ ngày đăng lần đầu. `src/post-refresh.js` `repost`
+- [x] **16.** Bài sửa thành ĐÃ BÁN hoặc đổi giá thì kho cập nhật. `src/post-refresh.js` `known`
+- [x] **17.** Hai bài mở đầu giống nhau không lấy nhầm link, người đăng. `src/story-index.js`
+- [x] Giá rao trong Thị trường cần từ 3 bài có giá. Ô "Dọn bài trùng" ghi đúng 7 ngày như app đang làm, em đổi số thì theo số đó.
 
-**Cần chốt:** có tự quét lại sau khi mở app không.
+**Chưa làm:** tự quét lại sau khi mở app, vì Long chưa chọn.
 
 ## Nhóm 4 · Bán, hoàn đơn, ký gửi
 
@@ -80,7 +81,6 @@ Long chốt 24/12: chia theo hãng (riêng và chung, đăng cả hai), nhóm c�
 
 ## Nhóm 6 · Bài đăng và giao diện
 
-- [ ] **6.** Một món đổi giá hoặc vừa bán làm huỷ các món còn lại trong phiên. `src/poster.js`
 - [ ] **Xoá bài đăng quá 1 tháng.** Chưa rõ xoá trên Facebook hay chỉ dọn trong Radar.
 - [ ] **37.** Bật đăng bài không có ảnh mà không hỏi. Tự gắn ảnh từ thư mục. `public/index.html`
 - [ ] **38.** Tự tải lại sau cập nhật làm mất phần đang gõ. `public/app-exit.js`

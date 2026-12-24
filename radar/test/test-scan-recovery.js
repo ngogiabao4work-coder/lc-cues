@@ -144,7 +144,7 @@ test('trang treo giữa nhóm: không tính là nhóm không đọc được; tr
   const src = { url: 'https://www.facebook.com/groups/g1', groupId: 'g1', name: 'Nhóm A' };
   const page = url => Object.assign(fake(sc).page, { goto: async () => { }, evaluate: never, mouse: { move: async () => { }, wheel: async () => { } }, url: () => url });
   for (let i = 0; i < 4; i++) { page(src.url); assert.equal(await sc.scanSource(src, sc.cfg()), ''); assert.equal(sc.lost, 'treo'); }
-  assert.equal(require('../src/scanner').skippedGroups(db, 'a1').size, 0);
+  assert.equal(require('../src/scan-skip').skippedGroups(db, 'a1').size, 0);
   assert.ok(!db.listGroups()[0].lastScanned);
   // đang đọc thì trang nhảy sang checkpoint rồi treo
   let url = src.url;

@@ -1,6 +1,7 @@
 'use strict';
 /* ĐĂNG DÒ: acc đang nghỉ vì Facebook hạn chế thì mỗi ngày gửi đúng MỘT bài tới hạn để xem đã hết hạn chế chưa.
-   Bài lên được → cho acc chạy lại với mức đã hạ. Chưa lên → nghỉ tiếp, hôm sau thử bài khác.
+   Bài lên được → cho acc chạy lại với mức đã hạ. Facebook cảnh báo → nghỉ tiếp.
+   Một nhóm không nhận bài thì chưa nói được gì về acc: hôm sau thử nhóm khác, hai nhóm liền nhau không nhận mới nghỉ tiếp.
    Acc cần đăng nhập hoặc xác minh thì không dò. Lượt dò vẫn qua mọi kiểm tra trước khi gửi, chỉ bỏ qua đúng chữ "đang nghỉ". */
 const accHealth = require('./acc-health');
 const { REVIEW_WAIT } = require('./publication-review');
@@ -9,6 +10,7 @@ const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const COOL = 12 * HOUR;       // vừa bị dừng thì đợi ít nhất nửa ngày, và phải sang ngày khác
 const GIVE_UP = 20 * HOUR;    // quá mốc này mà chưa rõ thì thôi, hôm sau dò bài khác
 const HOLD = 36 * HOUR;       // chưa lên thì nghỉ tới sau lượt dò kế tiếp
+const STREAK = 4 * DAY;       // hai lượt dò cách nhau quá mốc này thì không tính là liền nhau
 const RETRY = 10 * MINUTE;    // chưa có bài tới hạn thì lát nữa tìm lại
 const dayKey = t => { const d = new Date(t); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 const minuteOf = t => new Date(t).getHours() * 60 + new Date(t).getMinutes();
@@ -49,12 +51,13 @@ function nextAt(st, acc, s, now) {
 /* Ưu tiên nhóm gần đây bài thật sự lên, kẻo nhóm chờ duyệt làm tưởng acc còn bị chặn. Không dùng bài tổng và ký gửi. */
 function pick(st, acc, s, now) {
   const rates = st.liveRates(now), found = [];
+  const tried = new Set(st.x.prepare("SELECT gid FROM post_probe WHERE acc = ? AND at > ? AND result IN ('nhom', 'chua', 'khong_ro')").all(acc, now - 7 * DAY).map(r => r.gid));
   for (const j of st.jobs()) {
     if (j.kind === 'tong' || j.kind === 'kygui' || st.stockIssue(j) || !String(j.captions[acc] || '').trim()) continue;
     for (const g of st.dueGroups(j, acc, s, now)) {
       const r = rates.get(g.gid);
       if (r && r.sent >= 3 && !r.live) continue;
-      found.push({ j, g, score: (r ? r.live / r.sent * Math.min(1, r.sent / 3) : 0) * 10 + (j.acc === acc ? 1 : 0) });
+      found.push({ j, g, score: (r ? r.live / r.sent * Math.min(1, r.sent / 3) : 0) * 10 + (j.acc === acc ? 1 : 0) - (tried.has(g.gid) ? 20 : 0) });
     }
   }
   return found.sort((a, b) => b.score - a.score)[0] || null;
@@ -71,6 +74,14 @@ function stillBlocked(eng, probe, text, now) {
   st.db.saveSettings({ postPausedUntil: { ...s.pausedUntil, [probe.acc]: Math.max(Number(s.pausedUntil[probe.acc] || 0), now + HOLD) } });
   eng.markReplan();
 }
+/* Bài dò không lên ở một nhóm. Lượt dò liền trước cũng không lên ở nhóm khác thì mới coi là acc còn bị hạn chế. */
+function notUp(eng, probe, text, now) {
+  const x = eng.store.x, prior = x.prepare('SELECT gid, at, result FROM post_probe WHERE acc = ? AND at < ? ORDER BY at DESC LIMIT 1').get(probe.acc, probe.at);
+  if (prior && ['nhom', 'chua'].includes(prior.result) && prior.gid !== probe.gid && probe.at - prior.at < STREAK)
+    return stillBlocked(eng, probe, `${text} Hai nhóm liền nhau đều vậy nên acc nghỉ tiếp, mai thử lại.`, now);
+  finish(x, probe, 'nhom', now);
+  accHealth.record(x, probe.acc, { kind: 'probe', text: `${text} Một nhóm chưa đủ để kết luận, mai thử nhóm khác.` }, now);
+}
 /* Đọc kết quả của lượt dò sau khi Radar hoặc phần đối soát đã xác nhận. */
 function settle(eng, acc, now) {
   const st = eng.store, x = st.x, probe = last(x, acc);
@@ -80,7 +91,7 @@ function settle(eng, acc, now) {
   const where = `"${probe.title}" ở nhóm ${probe.groupName || probe.gid}`;
   // Nhóm chưa từng thấy bài lên thì chờ duyệt lâu không nói được gì về acc.
   if (live === 0 && post.status === 'cho_duyet' && !st.liveRates(now).get(probe.gid)?.live) { finish(x, probe, 'khong_ro', now); return; }
-  if (live === 0) return stillBlocked(eng, probe, `Đăng dò ${where}: bài chưa lên, acc nghỉ tiếp và mai thử lại.`, now);
+  if (live === 0) return notUp(eng, probe, `Đăng dò ${where}: bài chưa lên.`, now);
   if (live !== 1) { if (now - probe.at > GIVE_UP) finish(x, probe, 'khong_ro', now); return; }
   finish(x, probe, 'len', now);
   const stop = accHealth.lastStop(x, acc);
@@ -137,7 +148,7 @@ async function run(r) {
   x.prepare('UPDATE post_probe SET postId = ? WHERE acc = ? AND day = ?').run(postId, acc, probe.day);
   end('xong', { ok: 'ok', cho_duyet: 'pending', khong_ro: 'uncertain' }[res.status] || 'fail', res.msg || '');
   if (!postId) {
-    if (accHealth.REFUSED.test(res.msg || '')) stillBlocked(eng, probe, `Đăng dò "${j.title}": nhóm ${g.name || g.gid} không cho đăng, mai thử lại.`, Date.now());
+    if (accHealth.REFUSED.test(res.msg || '')) notUp(eng, { ...probe, gid: g.gid }, `Đăng dò "${j.title}": nhóm ${g.name || g.gid} không cho đăng.`, Date.now());
     else finish(x, probe, 'khong_gui', Date.now());
   }
 }

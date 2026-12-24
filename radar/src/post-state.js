@@ -43,7 +43,7 @@ function readPostState(poster, newBuyerCount, revision) {
       }
       if (j.kind === 'tong') j.setupIssue = st.tongSetupIssue(j, s);
       return { ...j, priceWarnings: cached.warnings, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
-        manualIssue, autoIssue: st.stockIssue(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
+        manualIssue, autoIssue: st.stockIssue(j), refused: st.holdText(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
         caps: cached.caps,
         item: itemById.get(j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
     const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, p.jobId, p.postedAt, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId

@@ -150,7 +150,7 @@ class ScannerPool {
       alert: alerts.join(' | '), alertChrome: scs.every(s => !s.status.alert || s.status.alertChrome), nextRoundAt: next.length ? Math.min(...next) : null, multi: run.length > 1,
       accounts: scs.map(s => ({ id: s.acc.id, name: s.acc.name, enabled: s.acc.enabled, mode: s.cfg().mode, speed: s.cfg().speed,
         running: s.status.running, waiting: !!s.startTimer, browserOpen: s.status.browserOpen, phase: s.status.phase, source: s.status.source, nextRoundAt: s.status.nextRoundAt,
-        sourceIdx: s.status.sourceIdx, sourcesTotal: s.status.sourcesTotal, alert: s.status.alert, session: s.status.session }))
+        sourceIdx: s.status.sourceIdx, sourcesTotal: s.status.sourcesTotal, alert: s.status.alert, blind: s.status.blind || '', session: s.status.session }))
     };
   }
 }

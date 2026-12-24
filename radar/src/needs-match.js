@@ -52,7 +52,7 @@ function kind(v) {
 function product(name,dict) {
   const p=C.extractProduct(name,dict);
   return {brand:code(p.brand),model:code(modelName(p.model,name)),
-    kind:kind(p.type)||M.typeOf(name)[0]||'',text:' '+fold(name).replace(/[^a-z0-9]+/g,' ')+' '};
+    kind:kind(p.type)||M.typeOf(name)[0]||'',carbon:/carbon/.test(fold(p.type)+' '+fold(name)),text:' '+fold(name).replace(/[^a-z0-9]+/g,' ')+' '};
 }
 function wanted(r) {
   return {brand:code(r.brand),model:code(r.model),kind:kind(r.type),carbon:/carbon/.test(fold(r.type)),min:r.min,max:r.max};
@@ -60,7 +60,7 @@ function wanted(r) {
 // Chỉ A tạo thông báo. Không ghép theo chuỗi con, ví dụ PS05 với PS050.
 function rank(n,p,price) {
   if(n.kind && p.kind && n.kind!==p.kind) return '';
-  const type=(!n.kind || n.kind===p.kind) && (!n.carbon || p.text.includes(' carbon '));
+  const type=(!n.kind || n.kind===p.kind) && (!n.carbon || p.carbon);
   const brand=n.brand && (n.brand===p.brand || p.text.includes(' '+n.brand+' '));
   const model=n.model && (n.model===p.model || p.text.includes(' '+n.model+' '));
   const exact=!!(brand && model && type);

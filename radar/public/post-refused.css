@@ -1,0 +1,11 @@
+/* Bài bị nhiều nhóm từ chối. */
+.rf-dialog { width: min(640px, 94vw); }
+.rf-head, .rf-do { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rf-head { justify-content: space-between; }
+.rf-head h3, .rf-item h4 { margin: 0; }
+.rf-item { display: grid; gap: 10px; padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; font-size: var(--fs-md); line-height: 1.5; }
+.rf-item p, .rf-item ul { margin: 0; }
+.rf-item ul { padding-left: 18px; }
+.rf-groups li { padding: 3px 0; }
+.rf-groups small { display: block; }
+.rf-fix pre { margin: 6px 0 0; padding: 10px 12px; white-space: pre-wrap; font: inherit; background: var(--card2); border-radius: 10px; }

@@ -554,6 +554,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-approval.css">
 <link rel="stylesheet" href="/post-groups.css">
 <link rel="stylesheet" href="/acc-health.css">
+<link rel="stylesheet" href="/post-refused.css">
 <link rel="stylesheet" href="/verdict.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/assistant.css">
@@ -1546,7 +1547,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.65.1';
+const UI_VERSION = '5.67.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1554,7 +1555,7 @@ const NAMES = {MUA:'CẦN MUA', BAN:'ĐANG BÁN', HOI_DAP:'HỎI ĐÁP', KHAC:'K
 const OFFN = {giai:'giải đấu', ban:'bàn / phòng', clb:'cơ CLB', phukien:'phụ kiện', spam:'spam', blacklist:'black list', em_sua:'em đánh dấu', dichvu:'dịch vụ', ngoai:'trang cá nhân, không về gậy', khac:'không liên quan'};
 const REGN = {HCM:'HCM', KHAC:'Tỉnh'};
 // v1.6: giờ ĐĂNG bài (từ dữ liệu Facebook). Không rõ thì ghi "thấy …" = lúc app tìm thấy, chữ mờ
-const postedAt = r => r.postedApprox ? `<span data-ago="${+r.postedApprox}" title="Đăng lúc ${new Date(r.postedApprox).toLocaleString('vi-VN')}">${ago(r.postedApprox)}</span>`
+const postedAt = r => r.postedApprox ? `<span data-ago="${+r.postedApprox}" title="Đăng lúc ${new Date(r.postedApprox).toLocaleString('vi-VN')}${r.firstPosted ? ' · đăng lần đầu ' + new Date(r.firstPosted).toLocaleDateString('vi-VN') : ''}">${ago(r.postedApprox)}</span>`
   : `<span class="mut" data-ago="${+r.capturedAt}" data-pre="thấy " title="Facebook không cho biết giờ đăng – đây là lúc app tìm thấy bài">thấy ${ago(r.capturedAt)}</span>`;
 // v1.6: nút ⊘ đánh dấu / bỏ đánh dấu Dealer cho người đăng
 const dealerBtn = r => !r.akey || r.akey === 'name:' || r.akey.startsWith('anon:') ? '' :
@@ -1947,7 +1948,7 @@ function rRowHtml(r) {
     <td class="r-cell"><div class="source-row"><div class="source-text">
       ${question}${product || r.region ? `<div class="r-product">${prodOf({product,region:r.region})}</div>` : ''}
       ${matchTools(r)}
-      <div class="r-meta"><div>${badge(r)}</div><div data-t="${+(r.postedApprox || r.capturedAt || 0)}">${postedAt(r)}${hotTag(r)}</div><div class="r-author">${who(r)}</div></div>
+      <div class="r-meta"><div>${badge(r)}${r.sold && r.intent === 'BAN' ? ' <span class="tag">Đã bán</span>' : ''}</div><div data-t="${+(r.postedApprox || r.capturedAt || 0)}">${postedAt(r)}${hotTag(r)}</div><div class="r-author">${who(r)}</div></div>
     </div><div class="source-actions">
       <div class="source-links">${linkOf(r)}${r.intent==='MUA' && !r.dealer && !r.black ? '<button type="button" class="btn nd-remember" data-nd-post aria-haspopup="dialog">Ghi nhớ</button><button type="button" class="btn btn-sm" data-customer="radar" aria-haspopup="dialog">Hồ sơ</button>' : ''}</div>
       <div class="source-review">${dealerBtn(r)} <button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn khách (xem lại ở Kho gốc → Đã nhắn)" data-act="xong">✓</button>
@@ -3802,6 +3803,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-approval.js"></script>
 <script src="/post-groups.js"></script>
 <script src="/acc-health.js"></script>
+<script src="/post-refused.js"></script>
 <dialog id="rc_pause" aria-labelledby="rc_title">
   <form>
     <h2 id="rc_title">Tạm dừng đăng</h2>

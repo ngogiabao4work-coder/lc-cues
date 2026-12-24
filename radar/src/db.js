@@ -10,6 +10,7 @@ const { DatabaseSync } = require('node:sqlite');
 const C = require('./core');
 const M = require('./match');
 const { StockIndex } = require('./radar-stock');
+const Refresh = require('./post-refresh');
 
 const DATA_DIR = require('./data-dir').resolveDataDir();
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -32,7 +33,8 @@ const DEFAULT_SETTINGS = {
   ownAuthors: ['Bá Long', 'Gia Bảo', 'Ngô Gia Bảo', 'Eric Ngô', 'LC Cues'],
   dealerMin: 8,            // Dealer = người đăng ≥ dealerMin bài KHÁC NHAU trong dealerDays ngày
   dealerDays: 7,
-  cleanDays: 30,           // v1.8: dọn kho – bài trùng / bài ẩn cũ hơn N ngày thì xoá (0 = không dọn)
+  cleanDays: 7,            // dọn kho: bài trùng / bài ẩn cũ hơn N ngày thì xoá (0 = không dọn)
+  readRules: 0,            // đã đọc lại bài cũ theo bộ luật số mấy (src/post-refresh.js)
   browserRefreshMinutes: 30, // v1.8: mỗi N phút mở tab mới, đóng tab cũ để Facebook nhả RAM (0 = tắt)
   geminiKey: '', geminiModel: 'gemini-2.5-flash', aiMinConfidence: 0.8, aiDelaySeconds: 5,
   groqKey: '', groqModel: 'llama-3.3-70b-versatile', openrouterKey: '', openrouterModel: 'meta-llama/llama-3.3-70b-instruct:free',
@@ -211,6 +213,7 @@ class DB {
     add('region', "TEXT DEFAULT ''");       // v1.3: HCM / KHAC / '' (bài không ghi)
     add('anon', 'INTEGER DEFAULT 0');
     add('hn', 'INTEGER DEFAULT 0');         // v2.5: bài ở Hà Nội (Radar: tick "Ẩn bài HN")       // v1.3: người đăng ẩn danh
+    add('firstPosted', 'INTEGER DEFAULT 0');   // bài được đăng lại: ngày của lần đầu, postedApprox là lần mới nhất
     add('origin', "TEXT DEFAULT 'nhom'");   // v1.4: nhom = quét nhóm / bảng tin nhóm · canhan = trang cá nhân
     add('aiBy', "TEXT DEFAULT ''");          // v1.5: bên AI nào gán nhãn (+ chốt chặn nếu có sửa)
     add('akey', "TEXT DEFAULT ''");          // v1.8.1: mã người đăng (xem akeyOf)
@@ -850,7 +853,7 @@ class DB {
     if (!force && Date.now() - last < 6 * 3600e3) return 0;
     const cut = Date.now() - days * 86400e3;
     const jd = Number(s.junkDays ?? 3);
-    const dupCut = Math.max(cut, Date.now() - 7 * 86400e3);
+    const dupCut = cut;
     const junkCut = jd > 0 ? Math.max(dupCut, Date.now() - jd * 86400e3) : dupCut;
     // Khoá ghi chỉ trong từng lô. Chặn trên cố định, không chạy đuổi theo bài mới.
     const range = this.db.prepare('SELECT MIN(rowid) lo, MAX(rowid) hi FROM posts').get();
@@ -1353,6 +1356,7 @@ class DB {
       this.db.prepare('UPDATE posts SET seen = seen + 1, groupsSeen = ?, link = COALESCE(NULLIF(link, \'\'), ?), linkHow = CASE WHEN COALESCE(link, \'\') = \'\' THEN ? ELSE linkHow END, cmtCnt = MAX(cmtCnt, ?) WHERE id = ?')
         .run(JSON.stringify([...gs]), p.link || '', p.linkHow || '', p.cmts ?? -1, p.id);
       if (p.groupId && p.origin !== 'canhan') this.gstat(p.groupId, p.postedApprox || p.capturedAt, { read: 1 });
+      Refresh.known(this, p.id, p);
       return 'known';
     }
     const gName = p.groupName || this.groupName(p.groupId);
@@ -1381,10 +1385,9 @@ class DB {
     // v1.7.1: bài từ TRANG CÁ NHÂN mà không thuộc nhóm trong danh sách và không có dấu hiệu gậy bi-a → ẩn (OFF 'ngoai'), không tốn lượt AI
     if (!['OFF', 'SKIP'].includes(cls.intent) && !(p.groupId && this.groupName(p.groupId)) && !C.cueRelevant(p.text, prod))
       cls = { intent: 'OFF', confidence: 0.8, evidence: ['trang cá nhân: không nói về gậy bi-a'], sold: false, off: 'ngoai' };
-    const price = C.extractPrice(p.text);
+    const price = C.postPrice(cls.intent, p.text);
     const own = settings.ownAuthors.some(a => a && C.strip(a) === C.strip(p.author));
-    // người đăng giải đấu → tự vào black list (bài sau của họ không còn được tính)
-    if (cls.off === 'giai' && !own && akey !== 'name:' && !akey.startsWith('anon:')) this.setAuthor(akey, 'black', p.author, 'Đăng giải đấu');
+    Refresh.blockOrganizer(this, cls, akey, p.author, own);
     // gộp trùng (v1.8.1): xem findDup
     const dupOf = this.findDup(p, akey, prod.name, settings, { prod, own });
     const copyOf = dupOf ? '' : (this._copyOf || '');
@@ -1403,6 +1406,7 @@ class DB {
       const gs = new Set(JSON.parse(this.db.prepare('SELECT groupsSeen FROM posts WHERE id = ?').get(dupOf).groupsSeen || '[]'));
       if (p.groupId) gs.add(p.groupId);
       this.db.prepare('UPDATE posts SET seen = seen + 1, groupsSeen = ?, cmtCnt = MAX(cmtCnt, ?) WHERE id = ?').run(JSON.stringify([...gs]), p.cmts ?? -1, dupOf);
+      Refresh.repost(this, dupOf, { ...p, groupName: gName }, akey);
       return 'dup';
     }
     if (this.stockIndex && cls.intent==='MUA') this.stockIndex.update({
@@ -1905,7 +1909,7 @@ class DB {
         if (r.origin === 'canhan' && !['OFF', 'SKIP'].includes(c.intent) && !(r.groupId && gids.has(r.groupId)) && !C.cueRelevant(r.text, pr))
           c = { intent: 'OFF', confidence: 0.8, evidence: ['trang cá nhân: không nói về gậy bi-a'], sold: false, off: 'ngoai' };
         up.run(c.intent, c.confidence, JSON.stringify(c.evidence), c.off || '', pr.name, pr.type, pr.brand, pr.model, region, author, anon, r.id);
-        if (c.off === 'giai' && !r.own) { const k = akeyOf({ id: r.id, authorId: r.authorId, author }); if (k !== 'name:' && !k.startsWith('anon:')) this.setAuthor(k, 'black', author, 'Đăng giải đấu'); }
+        Refresh.blockOrganizer(this, c, akeyOf({ id: r.id, authorId: r.authorId, author }), author, r.own);
       }
       beforeCommit?.();
       this.db.exec('COMMIT');

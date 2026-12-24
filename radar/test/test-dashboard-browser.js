@@ -108,7 +108,7 @@ async function showSales(p) {
 test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng, doanh số chỉ hiện khi chọn',async t=>{
   const p=await open(t);
   assert.equal(new URL(p.url()).hash,'#home');
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả']);
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả','Mức hạn chế của Facebook']);
   assert.equal(await p.isVisible('#hmPeriod'),false);
   assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
   assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
@@ -236,7 +236,7 @@ test('Bố cục cũ vẫn mở được cả bốn chỉ số, doanh số dùng
   ])));
   await p.reload();
   await p.locator('.hm-tasks').waitFor();
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả']);
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả','Mức hạn chế của Facebook']);
   assert.equal(await p.locator('.hm-metric').count(),4);
   assert.equal(await p.locator('#hmContent [data-home=layout], #hmContent [data-home=reload]').count(),0);
   await p.selectOption('#hmWindow','30');

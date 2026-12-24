@@ -20,7 +20,7 @@ function fixture(t) {
     add.run(acc, gid, status, live ? `https://www.facebook.com/groups/${gid}/posts/${n++}` : '', at, live ? at + H : 0, at + seen * H, reason);
   };
   const many = (acc, groups, each, status, more) => { for (let g = 1; g <= groups; g++) for (let i = 0; i < each; i++) post(acc, 'g' + g, status, more); };
-  const log = (acc, gid, status, msg) => st.log({ acc, gid, jobId: 1, status, msg });
+  const log = (acc, gid, status, msg, jobId = 1) => st.log({ acc, gid, jobId, status, msg });
   return { db, eng, st, x, post, many, log, judge: (acc = 'ba') => health.judge(x, acc, now) };
 }
 
@@ -87,7 +87,7 @@ test('nhiều nhóm khác nhau liền nhau không cho đăng mới tính, một 
   const f = fixture(t), msg = 'Không thấy ô "Bạn viết gì đi…" (nhóm khoá đăng / giao diện khác)';
   for (let i = 0; i < 26; i++) f.log('ba', 'g1', 'loi', msg);
   assert.equal(health.refusedText(f.x, 'ba'), '');
-  for (const g of ['g2', 'g3', 'g4']) f.log('ba', g, 'loi', g === 'g3' ? 'Nút Đăng không sáng · ảnh: a.png' : msg);
+  for (const g of ['g2', 'g3', 'g4']) f.log('ba', g, 'loi', g === 'g3' ? 'Nút Đăng không sáng · ảnh: a.png' : msg, g === 'g3' ? 2 : 1);
   assert.match(health.refusedText(f.x, 'ba'), /4 nhóm khác nhau/);
   f.log('ba', 'g5', 'khong_ro', 'Không có link: Facebook đã nhận bài (mã 1)');
   assert.equal(health.refusedText(f.x, 'ba'), '', 'có bài lọt thì đếm lại');

@@ -3,6 +3,8 @@
 const { pendingCount } = require('./order-finance');
 const { accountSummary, upRates, upSuggestion, countToFix } = require('./post-report');
 const { statusLine } = require('./auto-review');
+const accLimits = require('./acc-limits');
+const postRefused = require('./post-refused');
 
 // Ngày lịch theo máy, cùng múi giờ với Lịch đăng. Tính khoảng bằng ngày UTC
 // để không mất một ngày khi thời gian tiết kiệm ánh sáng thay đổi.
@@ -114,8 +116,9 @@ function operations({db,poster,inventory,scanner,saleCheck}, today, now, posting
   // Lượt chờ đối soát không mất theo ngày, nên lấy đúng tổng của bảng Đối soát lượt gửi.
   const tasks = {pending:pendingCount(sql), review:saleCheck.count(), backlog:notion.backlog || 0,
     publications:poster.store.reviewPublications(1)[0]?.total || 0,
-    paused:posting.accounts.filter(a => a.pausedUntil).length, fix:countToFix(poster.store, now)};
-  return {stock,kg,posting,up,systems,tasks};
+    paused:posting.accounts.filter(a => a.pausedUntil).length, fix:countToFix(poster.store, now), refused:postRefused.total(poster.store),
+    blind:(scanner.status.accounts || []).filter(a => a.blind).length};
+  return {stock,kg,posting,up,systems,tasks,limits:accLimits.report(poster.store, now)};
 }
 
 function createDashboard(deps) {

@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 24/12/2026, bản mới nhất 5.65.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 24/12/2026, bản mới nhất 5.67.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -10,7 +10,7 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 1 | Dùng thử bản 5.58.0 với Kho, web và Facebook thật | Long | Chờ Long | Xem mục 2 |
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
-| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, bàn từng nhóm với Long | Nhóm 1 xong ở 5.65.0, bàn tiếp nhóm 2 | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
+| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, Long đã duyệt làm hết | Nhóm 1 đến 3 xong (5.65.0 đến 5.67.0), đang làm nhóm 4 | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
 ## 2. Cần Long xem sau khi cập nhật 5.58.0
@@ -60,6 +60,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Đọc đúng khách mua, giá và bài đã bán | Một bộ đọc giá dùng chung, chỉ chặn người tổ chức giải, bài sửa hoặc đăng lại thì cập nhật, ghép link theo cả bài. | 5.67.0 |
+| Mức hạn chế của Facebook | Trang chủ ước tính từng acc bị chặn bao nhiêu %. Món bị 3 nhóm từ chối thì dừng riêng món đó, có bản sửa gợi ý. | 5.66.0 |
 | Nhóm đăng bài chia theo hãng | Riêng từng hãng và chung, AI xếp tên mơ hồ, tối đa 200 nhóm. Điểm quét không còn loại nhóm khỏi chỗ đăng. Mỗi acc 140 lần một ngày. | 5.65.0 |
 | Đơn giản hoá Radar, đợt 2 | Trang chủ ưu tiên khách và việc cần xử lý, bấm số để xem chi tiết. Điều khiển gập phần chỉnh tài khoản và công cụ xử lý trục trặc. | 5.64.0 |
 | Đơn giản hoá Radar, đợt 1 | Kho có hai điểm bấm trên thẻ, Chờ lên bài đưa Ghi bán vào Thêm, Bài đăng còn bốn cột. | 5.59.0 |

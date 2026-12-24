@@ -125,10 +125,10 @@ test('Mẫu nhập tay giữ đúng phiên bản, loại, thiếu ngân sách v�
 });
 
 test('Giá rõ có đơn vị. Loại giá khoảng, giá cọc, bộ, nhiều mức, số hiệu và giá ẩn',()=>{
-  for(const [text,expected] of [['8tr',8e6],['8m5',8.5e6],['8,5 triệu',8.5e6],['8.400.000đ',8.4e6],['850k',850000]]) {
+  for(const [text,expected] of [['8tr',8e6],['8m5',8.5e6],['8,5 triệu',8.5e6],['8.400.000đ',8.4e6],['850k',850000],['8 triệu rưỡi',8.5e6],['giá gốc 12tr, pass 8tr',8e6],['8tr, cọc 1tr, ship 50k',8e6]]) {
     assert.equal(asking({text:'Bán Mezz EC9 98% '+text}).price,expected,text);
   }
-  for(const text of ['8mx','8x triệu','8trxx','7–8 triệu','giá 8tr còn 6tr','cọc 1tr','combo 4tr','8 triệu rưỡi','liên hệ','Peri PS05 cũ','giá inbox','giá gốc 8tr, bán giá ib']) {
+  for(const text of ['8mx','8x triệu','8trxx','7–8 triệu','giá 8tr còn 6tr','cọc 1tr','combo 4tr','liên hệ','Peri PS05 cũ','giá inbox','giá gốc 8tr, bán giá ib']) {
     const p=C.extractPrice(text);
     assert.equal(asking({text,price:p.value,priceRaw:p.raw}).price,null,text);
   }

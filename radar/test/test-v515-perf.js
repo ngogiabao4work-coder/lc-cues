@@ -123,7 +123,7 @@ function originalState(engine,buyerCount) {
       const r=x.prepare("SELECT MAX(postedAt) t,COUNT(*) n,SUM(buyers) b FROM ppost WHERE jobId=? AND status='ok' AND link!=''").get(j.id);
       const manualIssue=st.stockIssue(j,true);
       return {...j,priceWarnings:st.priceTextReport(j,s).unsure,nGroups:gs.length,accNow:acc,due:acc&&!manualIssue?st.dueGroups(j,acc,s).length:0,
-        manualIssue,setupIssue:j.kind==='tong'?st.tongSetupIssue(j,s):undefined,autoIssue:st.stockIssue(j),priceMissing:!!j.itemId&&!st.priceOf(j),saleOrderId:orders.get(j.itemId)||0,
+        manualIssue,setupIssue:j.kind==='tong'?st.tongSetupIssue(j,s):undefined,autoIssue:st.stockIssue(j),refused:st.holdText(j),priceMissing:!!j.itemId&&!st.priceOf(j),saleOrderId:orders.get(j.itemId)||0,
         caps:Object.fromEntries(s.accs.map(a=>{
           const c=st.captionFor(j,a.id);
           return [a.id,{spins:spinCount(c.text),issues:[...capIssues(c.text,s.banned),...(c.missing?['có {giá} nhưng món chưa có giá bán']:[])]}];

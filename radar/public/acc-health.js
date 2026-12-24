@@ -5,7 +5,7 @@ window.accHealth = (() => {
   const root = $('#ah_root'), panel = $('#po_controlsDetails');
   const LEVEL = { stop: ['octagon-x', 'Nên dừng'], watch: ['triangle-alert', 'Cần để ý'], ok: ['circle-check', 'Ổn'], few: ['clock', 'Chưa đủ số'], rest: ['ban', 'Đang nghỉ'] };
   const KIND = { facebook: 'Facebook hiện cảnh báo', login: 'Facebook đòi đăng nhập hoặc xác minh', low: 'App tự dừng', refused: 'App tự dừng', manual: 'Em ghi hạn chế', up: 'Nghỉ up', probe: 'Đăng dò' };
-  const PROBE = { '': 'đang chờ kết quả', len: 'đã lên', chua: 'chưa lên', khong_ro: 'chưa rõ kết quả', khong_gui: 'chưa gửi được' };
+  const PROBE = { '': 'đang chờ kết quả', len: 'đã lên', chua: 'chưa lên', nhom: 'nhóm đó không nhận, mai thử nhóm khác', khong_ro: 'chưa rõ kết quả', khong_gui: 'chưa gửi được' };
   const icon = svgIco;
   let data = null, failed = false, editing = '', readId = 0;
   const day = t => { const d = new Date(t); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };

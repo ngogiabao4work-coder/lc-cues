@@ -3,7 +3,7 @@
 const {createHash}=require('node:crypto');
 const C=require('./core');
 const {DAY,clean,fold,code,safeLink,modelName}=require('./needs-match');
-const {priceVnd}=require('../public/sale-input');
+const {amounts}=require('./price-text');
 
 const hash=value=>createHash('sha256').update(value).digest('hex').slice(0,32);
 const version=/\b(gen(?:eration)?|v(?:er(?:sion)?)?|doi|(?:phien )?ban|the he)\s*[-.:]?\s*(\d{1,4}(?:\.\d+)?[a-z]?|ii|iii|iv)\b/g;
@@ -61,35 +61,20 @@ function conditionOf(raw) {
   return '';
 }
 
-// Giá Radar có thể là trung điểm ước tính của "8mx". Chỉ dùng số tiền rõ ràng,
-// không tự chọn giữa các giá, mức bù, tiền cọc, giá bộ hay khoảng giá.
-const amount=/(?<![\p{L}\d.,])(?:\d{1,3}(?:[.,]\d{3}){1,2}(?:\s*(?:đ|vnd|đồng))?|\d{1,3}(?:[.,]\d{1,2})?\s*(?:triệu|trieu|tr|củ|m)\d{0,3}|\d{2,4}\s*k|[1-9]\d{5,8}(?:\s*(?:đ|vnd|đồng))?)(?![\p{L}\d])/giu;
+/* Giá để đối chiếu phải chắc: đúng một giá bán rõ ràng. Tiền cọc, phí ship, giá mua mới, giá món tặng đã được price-text.js tách riêng. */
 function asking(p) {
-  const raw=C.lower(p.text);
-  const text=C.strip(raw+' '+(p.priceRaw||''));
+  const text=C.strip(p.text);
   const uncertain={price:null,problem:'Giá mơ hồ, xem lại bài'};
-  if(/\b(?:combo|tron bo|ca bo|nhieu cay|[2-9]\s*cay|tra gop|bu them|doi bu|coc)\b/.test(text))
-    return {price:null,problem:'Có thể là giá bộ, đổi bù hoặc tiền cọc'};
-  if(/\b(?:gia goc|gia niem yet|mua moi|mua luc|mua gia|gia\s*:?\s*(?:ib|inbox|lien he))\b/.test(text))return uncertain;
-  if(/\d\s*(?:(?:m|tr|trieu|cu)\s*)?x+|\bx+\d*(?:m|tr|k)\b|\b(?:tam|khoang|hon|duoi|tren|tu)\s*[:~]?\s*\d|(?:m|tr|trieu|cu)\s*(?:may|ruoi|hon|nho|trung|lon)\b|\d\s*(?:[-–—~]|den|toi)\s*\d+(?:[.,]\d+)?\s*(?:m|trieu|tr|k|cu)\b/.test(text))
-    return uncertain;
-  const tokens=[...raw.matchAll(amount)];
-  if(tokens.length>1)return uncertain;
-  const token=tokens[0]?.[0];
-  const plain=token?.replace(/\s+/g,'').replace(/(?:đồng|đ|vnd)$/i,'').replace(/(?:củ|triệu|trieu)/i,'m');
-  let price;
-  if(!plain) {
-    // Một số bản ghi cũ chỉ có cột giá. Không cứu số tự đoán từ “PS05 cũ”.
-    if(p.priceRaw || /\b(?:ib|inbox|lien he|xin gia|thuong luong)\b/.test(text))return uncertain;
-    price=priceVnd(p.price);
-  } else if(/^\d+[.,]\d{1,2}(?:m|tr)$/.test(plain)) {
-    price=Math.round(parseFloat(plain.replace(',','.'))*1e6);
-  } else {
-    price=priceVnd(plain);
-  }
-  if(!price || price<50000 || (p.price && price!==p.price))
-    return {price:null,problem:price || p.price ? uncertain.problem : 'Chưa ghi giá'};
-  return {price,problem:''};
+  if(/\b(?:combo|tron bo|ca bo|nhieu cay|[2-9]\s*cay)\b/.test(text))return {price:null,problem:'Có thể là giá cả bộ'};
+  const all=amounts(p.text),sale=all.filter(a=>a.role==='sale');
+  if(all.some(a=>a.role==='bu'))return {price:null,problem:'Có thể là tiền bù khi đổi'};
+  if(!sale.length)return all.length || p.price || p.priceRaw || /\b(?:ib|inbox|lien he|xin gia|thuong luong)\b/.test(text)
+    ? /\bcoc\b/.test(text)?{price:null,problem:'Chỉ thấy tiền cọc, chưa có giá bán'}:uncertain : {price:null,problem:'Chưa ghi giá'};
+  // "7–8 triệu", "tầm 8tr", "8mx", "8tr mấy": người bán chưa chốt giá.
+  if(sale.some(a=>a.value===null || a.approx || a.about) || /\d\s*(?:[-–—~]|den|toi)\s*\d+(?:[.,]\d+)?\s*(?:m|trieu|tr|k|cu)\b/.test(text))return uncertain;
+  const values=new Set(sale.map(a=>a.value));
+  const [price]=values;
+  return values.size>1 || price<50000 ? uncertain : {price,problem:''};
 }
 
 function readOffers(x,dict,blocked,{days,region,ptype},now) {

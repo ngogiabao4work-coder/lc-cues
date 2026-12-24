@@ -4,7 +4,7 @@ const assert = require('node:assert/strict'), { test } = require('node:test');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 process.env.LCR_DATA_DIR = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'lc-v537-'));
 const { DB } = require('../src/db');
-const { Scanner, noteRead, skippedGroups, SKIP_AFTER, VISIT } = require('../src/scanner');
+const { Scanner, VISIT } = require('../src/scanner'), { noteRead, skippedGroups, SKIP_AFTER } = require('../src/scan-skip');
 const db = new DB(':memory:');
 
 test('Săn khách không đè acc đặt Trang cá nhân', () => {
@@ -16,8 +16,8 @@ test('Săn khách không đè acc đặt Trang cá nhân', () => {
 });
 
 test('3 lần liền đọc 0 bài → riêng acc đó bỏ qua nhóm 7 ngày; đọc được thì xoá', () => {
-  for (let i = 1; i < SKIP_AFTER; i++) assert.equal(noteRead(db, 'a2', 'g1', 'Nhóm 1', 0), false);
-  assert.equal(noteRead(db, 'a2', 'g1', 'Nhóm 1', 0), true);
+  for (let i = 1; i < SKIP_AFTER; i++) assert.equal(noteRead(db, 'a2', 'g1', 'Nhóm 1', 0), '');
+  assert.equal(noteRead(db, 'a2', 'g1', 'Nhóm 1', 0), 'skip');
   assert.ok(skippedGroups(db, 'a2').has('g1'));
   assert.ok(!skippedGroups(db, 'a3').has('g1'));
   assert.ok(!skippedGroups(db, 'a2', Date.now() + 8 * 86400e3).has('g1'));

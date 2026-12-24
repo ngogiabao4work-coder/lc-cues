@@ -19,6 +19,7 @@ const postJobs = (() => {
   }
 
   function issue(j) {
+    if (j.refused && j.active) return j.refused;
     if (j.autoIssue && j.active && j.itemId) return j.autoIssue;
     if (j.priceMissing || (j.kind === 'kygui' && !j.price)) return 'Thiếu giá';
     if (!j.accNow) return 'Không tài khoản nào đăng được';
@@ -83,7 +84,7 @@ const postJobs = (() => {
         ${locked ? `<b>${title}</b>` : `<a href="#post/jobs/${j.id}" title="Sửa" class="po-job-name">${title}</a>`}
         ${kg ? poTag('Ký gửi', 'khac') : ''} ${sold ? poTag(locked ? 'Đã đóng' : 'Đã bán', 'mua') : ''}
         <small class="mut">${accountName}${price > 0 ? ' · ' + Number(price).toLocaleString('vi-VN') + ' ₫' : ''}</small>
-        ${warn ? `<small class="down">${esc(warn)}</small>` : ''}
+        ${warn ? `<small class="down">${esc(warn)}${warn === j.refused ? ` <button type="button" class="btn btn-sm" data-refused="${j.id}">Xem chỗ cần sửa</button>` : ''}</small>` : ''}
       </div></div></td>
       <td>${results(j)}</td>
       <td>${locked ? '' : `<div class="po-job-do"><button type="button" class="btn" aria-label="Sửa bài ${title}" onclick="poEdit(${j.id})">Sửa</button>${menu(j, sold, consign)}</div>`}</td>
@@ -104,6 +105,8 @@ const postJobs = (() => {
   }
 
   list.addEventListener('click', e => {
+    const refused = e.target.closest('[data-refused]');
+    if (refused) return postRefused.open(Number(refused.dataset.refused));
     const link = e.target.closest('.po-job-name');
     if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();

@@ -107,10 +107,10 @@ const market2 = (() => {
     const box = $('#mk_tong_model');
     const rows = d.models.map((m, i) => `<tr><td>${i + 1}</td><td><b>${esc(m.model)}</b> <span class="mut">${esc(m.brand)}</span></td><td class="num">${n(m.BAN)}</td><td class="num">${n(m.sellers)}</td><td class="num">${n(m.dealer)}</td>
       <td class="num">${n(m.MUA)}</td><td class="num">${m.ratio === null ? '–' : Math.round(m.ratio * 100) + '%'}</td>
-      <td class="num" title="${m.nPriceBan} bài có ghi giá">${money(m.priceBan)}</td><td class="num" title="${m.nPriceMua} bài có ghi giá">${m.nPriceMua >= 3 ? money(m.priceMua) : '<span class="mut">ít mẫu</span>'}</td></tr>`).join('');
+      <td class="num" title="${m.nPriceBan} bài có ghi giá">${m.nPriceBan >= 3 ? money(m.priceBan) : '<span class="mut">ít mẫu</span>'}</td><td class="num" title="${m.nPriceMua} bài có ghi giá">${m.nPriceMua >= 3 ? money(m.priceMua) : '<span class="mut">ít mẫu</span>'}</td></tr>`).join('');
     box.innerHTML = `<div class="card" style="margin:0"><h2>Model nhiều bài bán nhất</h2><div id="mk_model_chart"></div></div>
       <div class="card" style="margin:var(--s3) 0 0;overflow-x:auto"><table class="rank"><thead><tr><th>#</th><th>Model</th><th class="num">Bài bán</th><th class="num">Người bán</th><th class="num">Bài Dealer</th>
-        <th class="num">Cần mua</th><th class="num" title="Cần mua / đang bán">Tìm / bán</th><th class="num" title="Trung vị giá các bài bán có ghi giá">Giá rao</th><th class="num" title="Trung vị ngân sách người cần mua (cần ≥ 3 bài)">Khách trả</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="mut">Chưa có dữ liệu</td></tr>'}</tbody></table>
+        <th class="num">Cần mua</th><th class="num" title="Cần mua / đang bán">Tìm / bán</th><th class="num" title="Trung vị giá các bài bán có ghi giá (cần ≥ 3 bài)">Giá rao</th><th class="num" title="Trung vị ngân sách người cần mua (cần ≥ 3 bài)">Khách trả</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="mut">Chưa có dữ liệu</td></tr>'}</tbody></table>
         <p class="mut" style="font-size:var(--fs-sm)">Giá là <b>trung vị</b> (con số ở giữa) của bài có ghi giá, nên ít bị kéo lệch bởi bài rao quá cao / quá thấp. Rê chuột lên ô giá để xem số bài có giá.</p></div>`;
     const top = d.models.slice(0, 12);
     MiniChart.mount($('#mk_model_chart'), { id: 'mk_model', labels: top.map(m => m.model), series: [{ name: 'Đang bán', values: top.map(m => m.BAN), slot: 2 }, { name: 'Cần mua', values: top.map(m => m.MUA), slot: 1 }], labelName: 'Model', type: 'cot' });

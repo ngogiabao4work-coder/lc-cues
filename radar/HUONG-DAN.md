@@ -1,5 +1,22 @@
 # LC Radar – Hướng dẫn
 
+## v5.67.0 – Đọc đúng khách mua, đúng giá, đúng bài
+
+- **Khách mua không còn bị chặn nhầm** vì viết "em đánh hạng H", "rank I". Radar chỉ tự chặn bài tổ chức giải. Lần mở đầu tiên Radar tự đọc lại bài 30 ngày và gỡ những người bị chặn oan, xem kết quả ở **Nhật ký**.
+- **"Ai cần bán ngọn Revo thì ib em"** giờ là khách mua. Người viết "đã tìm được cây rồi" thì ra khỏi danh sách cần mua.
+- **Đọc giá làm lại một bộ dùng chung:** hiểu 3tr500, 3 củ rưỡi, 3,500k, tách tiền cọc, phí ship, giá mua mới và quà tặng. Không còn đọc "Predator 314 cũ" thành 314 triệu.
+- **Bài sửa thành ĐÃ BÁN hay đổi giá** thì Radar cập nhật theo và gắn nhãn **Đã bán**. Người ta đăng lại món cũ thì link mở bài mới, rê chuột vào giờ đăng để xem ngày đăng lần đầu.
+- **Khách tìm Revo, Cynergy** khớp với hàng của em dù tên món không ghi chữ carbon.
+- **Nhiều khách hỏi cùng lúc** thì thông báo ghi đủ số người và tên.
+- **Acc quét vào nhóm nào cũng không đọc được bài** thì Trang chủ báo, Radar không tự bỏ hết nhóm 7 ngày như trước.
+
+## v5.66.0 – Đo mức hạn chế của Facebook, bài bị từ chối có bản sửa
+
+- **Trang chủ có khung Mức hạn chế của Facebook:** mỗi acc một ô, ghi khoảng bao nhiêu % bài bị chặn, đáng ra lên mấy bài và thật ra lên mấy bài. Kèm ngày hết hạn chế, kết quả đăng dò, số lần Facebook cảnh báo và mức đăng hiện tại. Facebook không công bố con số này nên đây là số Radar tự ước tính từ bài đã gửi, so với acc khác và với chính acc đó trước đây ở cùng nhóm. Dưới 8 bài so được thì ghi "Chưa đủ số".
+- **Một món bị 3 nhóm khác nhau từ chối** thì Radar dừng riêng món đó. Acc và các món khác vẫn đăng. Mở **Cần xử lý → Bài bị nhiều nhóm từ chối** để xem nhóm nào từ chối, chỗ nào trong bài đáng nghi và bản sửa gợi ý. Em chọn dùng bản sửa, tự sửa, hoặc giữ nguyên và đăng tiếp.
+- **Đăng dò** bị một nhóm từ chối thì acc không nghỉ thêm nữa, hôm sau thử nhóm khác. Hai nhóm liền nhau không nhận, hoặc Facebook cảnh báo, mới nghỉ tiếp.
+- Đang chạy phiên mà một món vừa bán, vừa đổi giá hay vừa sửa thì chỉ bỏ món đó, các món sau đăng tiếp.
+
 ## v5.65.1 – Nhóm thường xuyên và nhóm thỉnh thoảng
 
 - **Chia đôi số nhóm dùng để đăng:** 200 nhóm thì 100 nhóm **thường xuyên**, 100 nhóm **thỉnh thoảng**, lượt đăng chia 2:1. Radar chọn nhóm nhiều khách và dễ lên bài làm nhóm thường xuyên. Em đổi từng nhóm ở **Nhóm đăng bài**, nhóm em đã đổi thì Radar giữ nguyên.

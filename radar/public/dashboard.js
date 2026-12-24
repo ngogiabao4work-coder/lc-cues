@@ -136,6 +136,8 @@ window.homePanel = (() => {
     const rows = [
       [tasks.paused,'paused','Acc đang nghỉ vì cảnh báo','triangle-alert'],
       [tasks.publications,'review','Lượt gửi cần đối soát','circle-alert'],
+      [tasks.refused,'refused','Bài bị nhiều nhóm từ chối','circle-alert'],
+      [tasks.blind,'ctl','Acc quét không đọc được bài nào','triangle-alert'],
       [tasks.fix,'fix','Bài cần sửa chữ','clipboard-list'],
       [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
       [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
@@ -231,12 +233,36 @@ window.homePanel = (() => {
       </div>`;
   }
 
+  // Facebook không cho biết mức hạn chế, nên số ở đây là Radar tự đo (src/acc-limits.js).
+  const LIMIT = {heavy:['octagon-x','Bị chặn nhiều'], some:['triangle-alert','Có dấu hiệu bị chặn'], ok:['circle-check','Bình thường'], few:['clock','Chưa đủ số']};
+  const PROBE = {'':'đang chờ kết quả', len:'bài đã lên', chua:'bài chưa lên', nhom:'nhóm đó không nhận, mai thử nhóm khác', khong_ro:'chưa rõ', khong_gui:'chưa gửi được'};
+  function limitCard(a) {
+    const [sym,label] = LIMIT[a.level], facts = [];
+    if (a.pausedUntil) facts.push(a.byFacebook ? `Hết hạn chế <b>${hm(a.pausedUntil)}</b>` : `Radar cho nghỉ tới <b>${hm(a.pausedUntil)}</b>, ${esc(a.why)}`);
+    if (a.probe?.last) facts.push(`Đăng dò ${hm(a.probe.last.at)}: <b>${PROBE[a.probe.last.result]}</b>`);
+    if (a.probe?.next) facts.push(`Đăng dò tiếp ${a.probe.next<=Date.now() ? 'trong hôm nay' : hm(a.probe.next)}`);
+    if (a.upPausedUntil>Date.now()) facts.push(`Nghỉ up tới <b>${hm(a.upPausedUntil)}</b>`);
+    facts.push(a.warns ? `Facebook cảnh báo <b>${a.warns} lần</b> trong 30 ngày` : 'Không có cảnh báo trong 30 ngày');
+    if (a.cap<a.usual) facts.push(`Đang đăng tối đa <b>${a.cap}/${a.usual}</b> lần mỗi ngày`);
+    const known = a.blocked!==null;
+    return `<div class="hm-limit" data-level="${a.level}" data-acc="${esc(a.acc)}"><div class="hm-limitTop"><b>${esc(a.name)}</b><span>${icon(sym)}${label}</span></div>
+      ${known ? `<p class="hm-limitNum"><strong>${a.blocked}%</strong> bài bị chặn</p>
+        <div class="hm-meter" role="img" aria-label="Khoảng ${a.blocked}% bài bị chặn"><i style="width:${a.blocked}%"></i></div>
+        <p>${a.up>=a.expected ? `Lên <b>${a.up}/${a.posts}</b> bài so được, không thua mức bình thường của nhóm.` : `${a.posts} bài so được: đáng ra lên khoảng <b>${a.expected}</b>, thật ra lên <b>${a.up}</b>.`}${a.before!==null ? ` Tuần trước đó ${a.before}%.` : ''}</p>`
+        : `<p>Mới có <b>${a.posts}</b> bài so được với mức bình thường của nhóm, cần ${a.need} bài ở 4 nhóm.${a.sent ? ` Bài lên ${a.live}/${a.sent}.` : ''}</p>`}
+      <ul>${facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>`;
+  }
+  const limits = ({limits:rows}) => `<div class="hm-head"><h2>Mức hạn chế của Facebook</h2>${link('paused','Tài khoản')}</div>
+    <div class="hm-limits">${rows.map(limitCard).join('')}</div>
+    <p class="hm-caption">Số ước tính trong 7 ngày. Facebook không công bố mức hạn chế, nên Radar lấy tỷ lệ bài lên bình thường của từng nhóm rồi so với số bài acc thật sự lên.</p>`;
+
   function paint() {
     const panel = q('#hmContent');
     const focus = panel.contains(document.activeElement) ? document.activeElement : null;
     const html = `<div class="hm-grid">
       <article class="hm-box hm-tasks">${tasks(data)}</article>
       <article class="hm-box hm-performance">${performanceSummary(data)}${systems(data)}</article>
+      ${data.limits?.length ? `<article class="hm-box">${limits(data)}</article>` : ''}
     </div>`;
     if (html === last) return;
     last = html;
@@ -396,6 +422,7 @@ window.homePanel = (() => {
       });
       case 'rep': return window.poGoHistory(data.posting.period);
       case 'fix': return window.poGoHistory(30,'fix');
+      case 'refused': return postRefused.open();
       case 'paused':
         show('post','cal');
         $('#po_controlsDetails').open = true;

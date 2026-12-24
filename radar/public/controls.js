@@ -106,11 +106,11 @@ function setupScanControls() {
       const name = row.querySelector('summary b');
       if (name.textContent !== a.name) name.textContent = a.name;
       const status = a.alert ? a.alert : a.waiting ? 'Đang chờ quét'
-        : a.running ? ['Đang quét', a.source, a.sourcesTotal ? a.sourceIdx + '/' + a.sourcesTotal : '', (a.session?.new || 0) + ' bài mới'].filter(Boolean).join(' · ')
+        : a.running ? ['Đang quét', a.source, a.sourcesTotal ? a.sourceIdx + '/' + a.sourcesTotal : '', (a.session?.new || 0) + ' bài mới', a.blind].filter(Boolean).join(' · ')
         : a.browserOpen ? 'Trình duyệt đang mở' : a.enabled ? 'Nghỉ' : 'Tắt quét chung';
       if (el.textContent !== status) el.textContent = status;
-      el.classList.toggle('down', !!a.alert);
-      el.classList.toggle('up', !a.alert && a.running);
+      el.classList.toggle('down', !!a.alert || !!a.blind);
+      el.classList.toggle('up', !a.alert && !a.blind && a.running);
       row.querySelector('[data-a=open]').disabled = a.running || a.browserOpen;
       row.querySelector('[data-a=close]').disabled = a.running || !a.browserOpen;
       const start = row.querySelector('[data-a=start]'), stop = row.querySelector('[data-a=stop]');

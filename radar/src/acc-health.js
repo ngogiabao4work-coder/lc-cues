@@ -69,13 +69,14 @@ function judge(x, acc, now = Date.now()) {
     return out('watch', `Chỉ ${pct(rest.live, rest.posts)}% bài lên được. Nên giảm số bài và xem lại các nhóm đang chờ duyệt.`);
   return out('ok', strict.posts ? `Lên bình thường. ${strict.posts} bài còn lại nằm ở nhóm duyệt mọi người.` : 'Bài lên bình thường.');
 }
-/* Nhiều nhóm KHÁC NHAU liền nhau không cho đăng, chưa có bài nào lọt. Một nhóm lỗi nhiều lần không tính. */
+/* Nhiều nhóm KHÁC NHAU liền nhau không cho đăng, chưa có bài nào lọt. Một nhóm lỗi nhiều lần không tính.
+   Phải từ 2 món khác nhau: chỉ một món bị từ chối thì lỗi ở bài đó (post-refused.js), không phạt acc. */
 function refusedText(x, acc, now = Date.now()) {
-  const groups = new Set();
-  for (const r of x.prepare('SELECT gid, status, msg FROM plog WHERE acc = ? AND t > ? ORDER BY t DESC, id DESC LIMIT 60').iterate(acc, Math.max(now - DAY, lastStop(x, acc)?.until || 0))) {
+  const groups = new Set(), jobs = new Set();
+  for (const r of x.prepare('SELECT jobId, gid, status, msg FROM plog WHERE acc = ? AND t > ? ORDER BY t DESC, id DESC LIMIT 60').iterate(acc, Math.max(now - DAY, lastStop(x, acc)?.until || 0))) {
     if (['ok', 'cho_duyet'].includes(r.status) || ACCEPTED.test(r.msg || '')) break;
-    if (REFUSED.test(r.msg || '')) groups.add(r.gid);
-    if (groups.size >= REFUSED_GROUPS) return `${REFUSED_GROUPS} nhóm khác nhau liền nhau không cho acc này đăng.`;
+    if (REFUSED.test(r.msg || '')) { groups.add(r.gid); jobs.add(r.jobId); }
+    if (groups.size >= REFUSED_GROUPS && jobs.size > 1) return `${groups.size} nhóm khác nhau liền nhau không cho acc này đăng, ở ${jobs.size} món khác nhau.`;
   }
   return '';
 }

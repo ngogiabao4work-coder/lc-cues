@@ -70,4 +70,15 @@ function markAnswered(x, postId, result, settings) {
 
 /* Facebook chỉ ghi "4 ngày", nên đây là giờ ước lượng. Không đọc được thì trả 0. */
 const askedAt = (time, now) => cardTime('', time, now)?.until || 0;
-module.exports = {openReplies, answerTo, ownReplies, markAnswered, askedAt};
+/* Một lượt đọc có thể gặp nhiều khách mới. Báo đủ số người và tên, mỗi người một dòng với câu mới nhất của họ. */
+function newBuyersText(list, item, group) {
+  const people = new Map();
+  for (const c of list) { const key = c.authorId || c.author || c.id; people.delete(key); people.set(key, c); }
+  const all = [...people.values()];
+  if (!all.length) return null;
+  const name = c => c.author || 'Khách ẩn danh', say = (c, n) => `${name(c)}: ${String(c.text || '').replace(/\s+/g, ' ').slice(0, n)}`, what = item || 'bài của em';
+  return { title: all.length === 1 ? `💬 Khách hỏi: ${what}` : `💬 ${all.length} khách hỏi: ${what}`,
+    body: all.length === 1 ? `${say(all[0], 100)} · ${group || ''}` : all.slice(0, 4).map(c => say(c, 40)).join('\n') + (all.length > 4 ? `\nvà ${all.length - 4} khách nữa` : ''),
+    log: `💬 ${all.length > 1 ? all.length + ' khách' : 'Khách'} hỏi dưới bài "${item || ''}" (${group || ''}): ${all.map(c => say(c, 60)).join(' · ')}` };
+}
+module.exports = { newBuyersText,openReplies, answerTo, ownReplies, markAnswered, askedAt};

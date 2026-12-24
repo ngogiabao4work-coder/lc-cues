@@ -50,6 +50,7 @@ const autoReview = require('./auto-review');
 const upBlock = require('./up-block');
 const accHealth = require('./acc-health');
 const postProbe = require('./post-probe');
+const postRefused = require('./post-refused');
 const groupPool = require('./group-pool');
 const SLOT_MAX = 30;   // món đặt giờ cố định gửi hết nhóm trong một lượt, nên chỉ lấy tối đa 30 nhóm tốt nhất
 
@@ -227,6 +228,7 @@ class PostStore {
     upBlock.table(x);
     accHealth.table(x);
     postProbe.table(x);
+    postRefused.table(x);
     x.exec(`CREATE TABLE IF NOT EXISTS pupdate_work (acc TEXT, pos INTEGER, kind TEXT, ref TEXT, runId INTEGER, planId INTEGER, payload TEXT NOT NULL, PRIMARY KEY(acc,pos));
       CREATE TABLE IF NOT EXISTS plist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, note TEXT DEFAULT '', createdAt INTEGER);
       CREATE TABLE IF NOT EXISTS plist_groups (listId INTEGER, gid TEXT, url TEXT, name TEXT DEFAULT '', pos INTEGER DEFAULT 0, PRIMARY KEY (listId, gid));
@@ -1825,6 +1827,7 @@ class PostStore {
   /* sim (khi xếp lịch trước): các (món, nhóm) đã xếp vào phiên khác chưa chạy → coi như đã đăng lúc đó */
   dueGroups(j, acc, s = this.settings(), now = Date.now(), sim = null, onlyGid = null) {
     const out = [];
+    if (this.holdText(j)) return out;
     // Chỉ nhớ phần cố định trong lượt xếp. Tính lại giới hạn và các chỗ đã giữ ở từng phiên.
     const cache = this._planCtx?.settings === s ? this._planCtx.eligibility : null;
     const candidates = cache ? this.planValue(cache, j.id + '|' + acc, () => {
@@ -1854,6 +1857,8 @@ class PostStore {
     }
     return out;
   }
+  /* Món bị nhiều nhóm từ chối đang chờ Long sửa bài. */
+  holdText(j) { return this.planValue(this._planCtx?.stock, 'refused:' + j.id, () => postRefused.holdText(this, j)); }
   /* mọi cặp (món, nhóm) tới hạn cho 1 acc – món tự xếp giờ, kể cả món của acc đang bị chặn chuyển sang */
   /* v4.3.1: tỷ lệ bài lên theo nhóm (14 ngày, lượt gửi đã quá 6 giờ để Radar kịp thấy): nhóm gửi hoài không lên → xếp sau */
   liveRates(now = Date.now()) {
@@ -2036,7 +2041,7 @@ class AccountRunner {
     if (dry) return job ? '' : 'Cấu hình đăng đã bị xóa';
     const issue = this.st.stockIssue(job, !scheduled);
     if (issue === SOLD_IN_STOCK || issue === SOLD_ON_DRIVE) this.st.setSold(job.id, true);
-    return issue;
+    return issue || (scheduled ? this.st.holdText(job) : '');
   }
 
   async prepareImages(j,acc,s,recordCover) {
@@ -2410,7 +2415,7 @@ class AccountRunner {
       let { g } = tasks[i];
       await this.eng.freshItems?.(st.jobItems(st.job(j.id) || j));   // v5.32.8: hỏi Kho Notion đúng món này ngay trước khi đăng
       const jj = st.job(j.id);
-      const issue = st.stockIssue(jj);
+      const issue = st.stockIssue(jj) || st.holdText(jj);
       if (issue || jj.updatedAt !== j.updatedAt) {
         st.log({ runId, jobId: j.id, acc, ...g, status: 'bo', msg: issue || 'Cấu hình món vừa đổi' });
         skipped++;
@@ -2429,6 +2434,12 @@ class AccountRunner {
       try {
         const res = await this.postOne(jj, g, { runId, scheduled: true });
         if (res.status==='giu' && this.eng.recovery.suspend(this,snapshot(i))) return;
+        // Món vừa bán, vừa sửa hoặc vừa bị nhiều nhóm từ chối thì chỉ bỏ món đó, các món còn lại đăng tiếp.
+        if (res.status === 'dung' && !stopped() && !st.sendLimitReason(acc)) {
+          skipped++;
+          if (i < tasks.length - 1) await this.gapBetween(i, tasks.length, 'phiên tự xếp', stopped, snapshot);
+          continue;
+        }
         if (res.status === 'dung' || res.status==='giu') { halted = res.msg || 'Em đã dừng lượt'; break; }
         done++;
         if (res.status === 'ok') ok++;
@@ -2711,11 +2722,8 @@ class AccountRunner {
       st.noteShown(pp, messages);
       const { newBuyers, visible, otherCount } = st.observePublicationComments(pp, comments, s, ownComments);
       const j = st.job(p.jobId);
-      const who = newBuyers.at(-1);
-      if (who) {
-        this.log('alert', `💬 Khách hỏi dưới bài "${j ? j.title : ''}" (${p.groupName || p.gid}): ${who.author}: ${who.text.slice(0, 80)}`);
-        if (s.notify) toast(`💬 Khách hỏi: ${j ? j.title : 'bài của em'}`, `${who.author}: ${who.text.slice(0, 100)} · ${p.groupName || ''}`);
-      }
+      const news = commentReplies.newBuyersText(newBuyers, j?.title, p.groupName || p.gid);
+      if (news) { this.log('alert', news.log); if (s.notify) toast(news.title, news.body); }
       if (!inWin || st.replyIssue(j)) continue;
       const price = st.priceOf(j);
       // trả lời khách tới hạn trên bài này
@@ -3858,6 +3866,11 @@ class PostEngine {
       if (this.store.paused(a.id, s)) continue;
       try { const h = accHealth.judge(this.store.x, a.id, now); if (h.level === 'stop') this.stopAcc(a.id, 'low', h.text); }
       catch (e) { this.db.log('warn', 'Kiểm tra sức khoẻ acc lỗi: ' + e.message); }
+    }
+    for (const j of postRefused.check(this.store, now)) {
+      this.markReplan();
+      this.db.log('alert', `[Đăng · ${this.store.accName(j.acc)}] ⏸ Dừng riêng "${j.title}": ${j.groups} nhóm từ chối bài này. Các món khác vẫn đăng. Mở Trang chủ, mục Cần xử lý để xem chỗ cần sửa.`);
+      toast('LC Radar – một bài bị nhiều nhóm từ chối', `"${j.title}": ${j.groups} nhóm từ chối. Radar dừng riêng món này, em xem bản sửa gợi ý.`);
     }
   }
   /* sửa phiên tự xếp trên lịch – phiên đã sửa thì khoá lại, xếp lại không đụng tới */

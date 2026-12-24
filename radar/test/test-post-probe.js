@@ -72,9 +72,16 @@ test('bài dò lên được thì cho acc chạy lại, mức đăng vẫn là m
   assert.equal(f.view(), null);
 });
 
-test('bài dò chưa lên thì nghỉ tới sau lượt dò kế tiếp, hôm sau thử lại', async t => {
-  const f = fixture(t);
+test('một nhóm không nhận bài dò thì chưa kéo dài, hôm sau nhóm khác cũng vậy mới nghỉ tiếp', async t => {
+  const f = fixture(t), until = f.st.settings().pausedUntil.ba;
   await f.go();
+  f.x.prepare("UPDATE ppost SET status='tu_choi'").run();
+  f.step();
+  assert.equal(f.row().result, 'nhom');
+  assert.equal(f.st.settings().pausedUntil.ba, until, 'một nhóm từ chối không làm acc nghỉ thêm');
+  t.mock.timers.tick(f.view().next - Date.now() + 60e3);
+  assert.equal((await f.go()).kind, 'probe');
+  assert.notEqual(f.sent[1], f.sent[0], 'hôm sau thử nhóm khác');
   f.db.saveSettings({ postPausedUntil: { ba: Date.now() + H } });
   f.x.prepare("UPDATE ppost SET status='tu_choi'").run();
   f.step();
@@ -83,13 +90,13 @@ test('bài dò chưa lên thì nghỉ tới sau lượt dò kế tiếp, hôm sa
   assert.equal(health.lastStop(f.x, 'ba').kind, 'facebook', 'ghi chép đăng dò không tính là một lần dừng mới');
   assert.match(f.view().last.result, /chua/);
   const next = f.view().next;
-  assert.equal(new Date(next).getDate(), 21);
+  assert.equal(new Date(next).getDate(), 22);
   t.mock.timers.tick(next - Date.now() + 60e3);
   assert.equal((await f.go()).kind, 'probe');
-  assert.equal(f.sent.length, 2);
+  assert.equal(f.sent.length, 3);
 });
 
-test('Facebook vẫn cảnh báo hoặc nhóm không cho đăng thì tính là chưa hết hạn chế', async t => {
+test('Facebook vẫn cảnh báo thì tính là chưa hết hạn chế', async t => {
   const f = fixture(t, { result: { throw: true } });
   await assert.rejects(f.go(), /tạm thời bị chặn/);
   assert.equal(f.row().result, 'chua');
@@ -97,10 +104,12 @@ test('Facebook vẫn cảnh báo hoặc nhóm không cho đăng thì tính là c
   assert.equal(f.st.paused('ba'), true);
 });
 
-test('nhóm không cho đăng thì nghỉ tiếp', async t => {
+test('một nhóm không cho đăng thì không kéo dài giờ nghỉ của acc', async t => {
   const f = fixture(t, { result: { status: 'loi', msg: 'Không thấy ô "Bạn viết gì đi..."' } });
+  const until = f.st.settings().pausedUntil.ba;
   await f.go();
-  assert.equal(f.row().result, 'chua');
+  assert.equal(f.row().result, 'nhom');
+  assert.equal(f.st.settings().pausedUntil.ba, until);
 });
 
 test('nhóm chưa rõ có duyệt bài hay không thì chờ duyệt lâu không bị tính là acc còn hạn chế', async t => {

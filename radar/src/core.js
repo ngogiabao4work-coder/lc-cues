@@ -5,6 +5,8 @@
    - So độ giống để gộp trùng
    - Đổi "2 giờ", "Hôm qua"… ra thời điểm gần đúng */
 
+const Money = require('./price-text'), Hints = require('./post-hints'), Stories = require('./story-index');
+
 // ---------- Chuẩn hoá ----------
 function lower(s) {
   return String(s || '').normalize('NFKC').normalize('NFC').toLowerCase() // NFKC: đổi chữ kiểu 𝐁𝐎𝐋𝐃 / 𝙞𝙩𝙖𝙡𝙞𝙘 về chữ thường
@@ -35,7 +37,7 @@ const RULE_DEFS = [
   ...R('OFF', 9, ['giải đấu', 'giải 9 bi', 'giải 9bi', 'giải 9 ball', 'giải 8 bi', 'giải 10 bi', 'giải open', 'giải pool', 'giải carom',
     'giải libre', 'giải đơn', 'giải đôi', 'giải bida', 'giải bi-a', 'giải billiards', 'đăng kí giải', 'đăng ký giải', 'cơ cấu giải thưởng',
     'cơ cấu giải', 'lệ phí', 'rank i-k', 'rank i', 'i-k', 'giải i', 'giải 9 bị', 'vđv', 'chưa có thành tích', 'tiếp nhận đki', 'tiếp nhận đăng ký', 'free slot', 'còn slot', 'slot cuối', 'sl cuối', 'chốt danh sách', 'chia bảng', 'rank h', 'hạng hi',
-    'hạng h', 'h-i-k', 'h-i', 'hik', 'xếp cao', 'bù 1 triệu', 'giải đấu sắp tới'], 'giai'),
+    'hạng h', 'h-i-k', 'h-i', 'hik', 'xếp cao', 'bù 1 triệu', 'giải đấu sắp tới', 'bán kết', 'tứ kết'], 'giai'),
   // từ hay đi kèm giải đấu nhưng cũng gặp trong bài bán ("dành cho cơ thủ") → nhẹ, phải có thêm từ khác mới thành OFF
   ...R('OFF', 3, ['cơ thủ', 'giải thưởng', 'vô địch'], 'giai'),
   // ===== OFF: bàn, phòng, khoá học, thảm =====
@@ -124,7 +126,6 @@ const RAW_RULES = RULE_DEFS; // giữ tên cũ cho chỗ khác dùng
 const BUDGET_RE = /((tầm|khoảng|dưới|tc|tài chính|tchinh|ngân sách|budget|tam|khoang|duoi|ngan sach)\s*\d)|(\d\s*(tr|m|k|củ|cu|triệu|trieu)?\d*\s*(đổ lại|trở xuống|đổ xuống|quay đầu|do lai|tro xuong|quay dau))|(\d[\d,.]*\s*(củ|cu)\b)/i;
 const PRICE_LABEL_RE = /(giá|💰|price|gia ban|gia:|\bgia\b)/i;
 const SPEC_LINE_RE = /^\s*[•➤\-+*✅🔹▪️◾●>]*\s*(hãng|hang|size|ren|phíp|phip|tẩy|tay|tip|ferrule|đầu|khớp|joint|tình trạng|tinh trang|tt\s*:|độ mới|cân nặng|trọng lượng|nặng|đường kính|chiều dài|taper|ngọn|chuôi|giá)\b/gim;
-const SOLD_RE = /(đã bán|đã pass|đã ra đi|đã chốt|sold|đã có chủ|da ban|da pass)/i;
 const CUE_WORD_RE = /(ngọn|chuôi|gậy|phá|nhảy|(?<![\p{L}])cơ(?![\p{L}])|cây|combo|full bộ|(?<![\p{L}])ngon(?![\p{L}])|chuoi|(?<![\p{L}])gay(?![\p{L}]))/iu; // v1.5: sửa lỗi chữ "cơ" không bao giờ khớp
 const SELL_SIGNALS = [
   /(^|\n)\s*[•➤\-+*]*\s*(tình trạng|tinh trang|tt)\s*:/i,
@@ -147,7 +148,7 @@ function classify(message, images = 0, prod = null) {
   const head = src.slice(0, 260);
   const rules = noAcc ? RULES_NOACC : RULES_ACC;
   const score = { MUA: 0, BAN: 0, HOI_DAP: 0, KHAC: 0, OFF: 0, SKIP: 0 };
-  const offWhy = {};
+  const offWhy = {}, soft = [];   // soft: chữ dễ đọc nhầm (hạng H, hoa hồng, diamond) xét lại sau khi biết bài có mua bán gậy không
   const evidence = [];
   const taken = [];
   const zOff = src.slice(0, 600).toLowerCase(), zHead = head.toLowerCase();
@@ -165,6 +166,7 @@ function classify(message, images = 0, prod = null) {
       if (r.off === 'dichvu' && s > 120) continue; // bài bán hay ghi thêm "nhận spa, thay tẩy" ở cuối → không tính
       score[r.label] += w;
       if (r.off) offWhy[r.off] = (offWhy[r.off] || 0) + w;
+      if (r.off === 'giai' || r.p === 'hoa hồng' || r.p.startsWith('diamo')) soft.push({ off: r.off, p: r.p, w });
       if (evidence.length < 8) evidence.push(m[0]);
     }
   }
@@ -173,13 +175,20 @@ function classify(message, images = 0, prod = null) {
   const budget = BUDGET_RE.test(src.replace(PRICE_TAG_RE, ' '));
   const specLines = (String(message).match(SPEC_LINE_RE) || []).length;
   const endsQ = /\?\s*$/.test(String(message).trim()) || (String(message).length < 160 && /\?/.test(message));
-  const sold = SOLD_RE.test(src);
+  const sold = Hints.sold(src, noAcc);
   const sellSig = SELL_SIGNALS.reduce((n, re) => n + (re.test(message) ? 1 : 0), 0);
   const hasCue = CUE_WORD_RE.test(src) || !!(prod && ((prod.brand && !prod.accBrand && prod.type !== 'Phụ kiện') || (prod.type && prod.type !== 'Phụ kiện')));
+
+  // Người mua bán cũng nhắc hạng H, giải đấu, hoa hồng. Có chữ mua bán rõ và có tên món thì không coi là bài giải hay quảng cáo.
+  const ask = hasCue && Hints.asksToBuy(src, noAcc), found = Hints.found(src, noAcc);
+  const named = !!(prod && ((prod.brand && !prod.accBrand && prod.type !== 'Phụ kiện') || prod.model)) || /(ngọn|chuôi|gậy|cơ phá|cơ nhảy|carbon|chuoi)/iu.test(src);
+  const event = Hints.isEvent(soft.filter(x => x.off === 'giai').map(x => x.p));
+  if (soft.length && named && (ask || Math.max(score.MUA, score.BAN) >= 3)) for (const x of soft) if (x.off !== 'giai' || !event) { score.OFF -= x.w; offWhy[x.off] -= x.w; if (offWhy[x.off] <= 0) delete offWhy[x.off]; }
 
   // tín hiệu phụ
   score.BAN += sellSig * 1.2 + (images >= 3 ? 1.5 : images >= 1 ? 0.5 : 0) + (specLines >= 2 ? 2 : 0) + (hasPrice && !budget ? 1.5 : 0);
   if (budget) score.MUA += 5;
+  if (ask) { score.MUA += 14; score.BAN = Math.min(score.BAN, 8); }   // "bác nào cần bán… ib em": chữ bán là của người khác
   if (images === 0) score.MUA += 1;
   if (endsQ) score.HOI_DAP += 2;
   if (hasCue && prod && prod.brand && hasPrice && !budget) score.BAN += 2;
@@ -202,8 +211,9 @@ function classify(message, images = 0, prod = null) {
   if (offWhy.giai && offWhy.giai < 9) { score.OFF -= offWhy.giai; delete offWhy.giai; } // chỉ 1 từ nhẹ ("cơ thủ") → không phải bài giải
   if (score.OFF >= 6 && (strongOff || score.OFF >= Math.max(score.MUA, score.BAN))) {
     const why = Object.entries(offWhy).sort((a, b) => b[1] - a[1])[0];
-    return { intent: 'OFF', confidence: 0.85, evidence, sold, off: why ? why[0] : 'khac' };
+    return { intent: 'OFF', confidence: 0.85, evidence, sold, off: why ? why[0] : 'khac', event };
   }
+  if (found) return { intent: 'KHAC', confidence: 0.85, evidence: ['đã mua được'], sold: true, off: '' };
   const order = ['MUA', 'BAN', 'HOI_DAP', 'KHAC'].map(k => [k, score[k]]).sort((a, b) => b[1] - a[1]);
   let [intent, best] = order[0];
   const second = order[1][1];
@@ -218,26 +228,13 @@ function classify(message, images = 0, prod = null) {
 }
 
 // ---------- Giá ----------
-function extractPrice(raw) {
-  const t = strip(raw);
-  let m = t.match(/(?<![\d.])(\d{1,3})\s*(?:tr|m|trieu|cu)\s*x+(?![a-z])/); // 4mx, 3trx → "4 triệu mấy", lấy giữa khoảng
-  if (m) return { value: Math.round((+m[1] + 0.5) * 1e6), raw: m[0], approx: true };
-  m = t.match(/(?<![\d.])(\d{1,3})\s*(?:tr|m|trieu|cu)\s*(\d)(?!\d)/); // 2tr5, 2m5
-  if (m) return { value: Math.round((+m[1] + +m[2] / 10) * 1e6), raw: m[0] };
-  m = t.match(/(?<![\d.])(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:trieu|tr|cu|m)(?![a-z])/);
-  if (m) {
-    const tail = t.slice(m.index + m[0].length, m.index + m[0].length + 8);
-    if (/^\s*(x|hon|trung|xx)/.test(tail)) return { value: null, raw: (m[0] + tail.split(/\s/)[0]).trim() };
-    return { value: Math.round(parseFloat(m[1].replace(',', '.')) * 1e6), raw: m[0] };
-  }
-  m = t.match(/(?<![\d.])(\d{1,3}(?:[.,]\d{3}){1,3})\s*(?:d|vnd|dong)?(?![\d])/);
-  if (m) {
-    const v = +m[1].replace(/[.,]/g, '');
-    if (v >= 50000) return { value: v, raw: m[0] };
-  }
-  m = t.match(/(?<![\d.])(\d{2,4})\s*k(?![a-z])/);
-  if (m) return { value: +m[1] * 1000, raw: m[0] };
-  return { value: null, raw: '' };
+const extractPrice = Money.salePrice;   // src/price-text.js
+/* Cột giá của bài MUA là tiền khách có, của bài khác là giá rao. */
+function postPrice(intent, text) {
+  const price = Money.salePrice(text);
+  if (intent !== 'MUA') return price;
+  const value = Money.budget(text);
+  return value === price.value ? price : { value, raw: value ? price.raw : '' };
 }
 
 // ---------- Chốt chặn sau AI (v1.5) ----------
@@ -449,30 +446,7 @@ function regionOf(text) {
   return reg;
 }
 // ===== v2.5: TOOLS – đọc kỹ "Nội dung" bài cần mua =====
-// Ngân sách người mua: bắt cả tiếng lóng hay gặp trong data 30 ngày: 1đ5 / 2đ (triệu), 1 củ rưỡi, 7 xị · 4 lít (×100k), 800k,
-// "tài chính 4" (số trơn sau tài chính/tc/tầm/dưới = triệu), khoảng "1tr5-2tr" → lấy số LỚN (trần ngân sách), "vài trăm" ≈ 500k.
-const BUD_CTX = /(?<![\p{L}])(tài chính|tai chinh|tchinh|tc|ngân sách|ngan sach|budget|tầm|tam|khoảng|khoang|dưới|duoi|đổ lại|do lai|đổ xuống|do xuong|quay đầu|quay dau|có|co|tầm giá)(?![\p{L}])/iu;
-function budgetOf(text) {
-  const t = lower(String(text || '').slice(0, 400)).replace(/(\d)[.,](\d{3})(?!\d)/g, '$1$2');
-  if (/(?<![\p{L}])vài trăm|vai tram(?![\p{L}])/iu.test(t)) return 500000;
-  const vals = [];
-  const re = /(?<![\p{L}\d])(\d{1,3}(?:[.,]\d)?)\s*(triệu|trieu|tr|củ|cu|mx|m|đ|d|xị|xi|lít|lit|l|k|ka|nghìn|nghin|ngàn|ngan)(\d)?(\s*(rưỡi|ruoi))?(?![\p{L}])/giu;
-  let m; while ((m = re.exec(t))) {
-    const n = parseFloat(m[1].replace(',', '.')), u = m[2], tail = m[3] ? Number(m[3]) : 0, half = m[5] ? 0.5 : 0;
-    let v = 0;
-    if (u === 'mx') { if (n > 100) continue; v = (n + 0.5) * 1e6; }
-    else if (/^(triệu|trieu|tr|củ|cu|m|đ|d)$/.test(u)) { if (n > 100) continue; v = (n + (tail ? tail / 10 : 0) + half) * 1e6; }
-    else if (/^(xị|xi|lít|lit|l)$/.test(u)) { if (n > 50) continue; v = (n + (tail ? tail / 10 : 0)) * 1e5; }
-    else { if (n < 50) continue; v = n * 1e3; }
-    if (u === 'd' || u === 'đ' || u === 'l') { const before = t.slice(Math.max(0, m.index - 20), m.index); const after = t.slice(m.index + m[0].length, m.index + m[0].length + 25);
-      if (!BUD_CTX.test(before) && !/(tìm|tim|kiếm|kiem|cần|can|mua|có|co)/.test(after) && m.index > 3) continue; }   // "2d" "3l" lẻ loi không chắc là tiền
-    if (v >= 1e5 && v <= 2e8) vals.push(v);
-  }
-  // "tài chính 4", "tc 2.5", "tầm 3" → triệu
-  const bare = /(?<![\p{L}])(tài chính|tai chinh|tchinh|tc|ngân sách|ngan sach|budget)\s*(dưới|duoi|tầm|tam|khoảng|khoang|<)?\s*(\d{1,2}(?:[.,]\d)?)(?![\d\p{L}])/iu.exec(t);
-  if (bare) { const v = parseFloat(bare[3].replace(',', '.')) * 1e6; if (v >= 3e5) vals.push(v); }
-  return vals.length ? Math.max(...vals) : null;
-}
+const budgetOf = Money.budget;   // tiền người mua có, xem src/price-text.js
 // mọi hãng được nhắc trong bài (để "chỉ bỏ khi bài nói TOÀN hàng không bán")
 function brandsIn(text, cx) {
   const t = strip(String(text || '').slice(0, 500)), out = new Set();
@@ -550,7 +524,8 @@ function cleanAuthor(author, text, groupNames = []) {
 // ---------- Đọc dữ liệu Facebook tự tải về (GraphQL / JSON trong trang) ----------
 /* Facebook gửi cho trình duyệt các gói JSON chứa bài viết: post_id, link, nội dung, người đăng, giờ đăng.
    Bộ quét chỉ ĐỌC lại những gói trình duyệt đã nhận (không gửi thêm yêu cầu nào). */
-function textKey(s) { return strip(s).replace(/[^a-z0-9]+/g, '').slice(0, 60); }
+const textKey = s => strip(s).replace(/[^a-z0-9]+/g, '').slice(0, 6000);
+class StoryIndex extends Stories.StoryIndex { constructor(max = 3000) { super(max, { key: textKey, shingles, similarity }); } }
 function findKey(root, key, maxDepth, pred) {
   const q = [[root, 0]]; let n = 0;
   while (q.length && n++ < 4000) {
@@ -600,35 +575,6 @@ function parseFbPayload(raw) {
   };
   for (const o of objs) walk(o, 0);
   return out;
-}
-/* Kho tạm các bài đọc được từ gói dữ liệu, để ghép với bài đang hiện trên màn hình theo nội dung */
-class StoryIndex {
-  constructor(max = 3000) { this.max = max; this.byKey = new Map(); this.list = []; }
-  add(stories) {
-    for (const s of stories) {
-      if (!s.text || s.key.length < 8) continue;
-      const k = s.key.slice(0, 40);
-      const old = this.byKey.get(k);
-      if (old && (old.url || !s.url) && old.groupId) continue;
-      this.byKey.set(k, s); this.list.push(s);
-      if (this.list.length > this.max) { const x = this.list.shift(); if (this.byKey.get(x.key.slice(0, 40)) === x) this.byKey.delete(x.key.slice(0, 40)); }
-    }
-  }
-  match(text) {
-    const k = textKey(text);
-    if (k.length < 8) return null;
-    const hit = this.byKey.get(k.slice(0, 40)) || (k.length < 40 ? [...this.byKey.values()].find(s => s.key === k) : null);
-    if (hit) return hit;
-    // dự phòng: so độ giống phần đầu bài (Facebook đôi khi hiện khác chữ: emoji, xuống dòng)
-    const A = shingles(String(text).slice(0, 200));
-    let best = null, bs = 0;
-    for (let i = this.list.length - 1; i >= 0 && i > this.list.length - 600; i--) {
-      const sc = similarity(A, shingles(this.list[i].text.slice(0, 200)));
-      if (sc > bs) { bs = sc; best = this.list[i]; }
-    }
-    return bs >= 0.6 ? best : null;
-  }
-  get size() { return this.byKey.size; }
 }
 function searchLink(groupId, text) {
   const q = String(text || '').replace(/\s+/g, ' ').trim().split(' ').slice(0, 7).join(' ');
@@ -696,7 +642,7 @@ function buildLink(groupId, postId) {
 }
 
 module.exports = { cueRelevant, cueScore, classifyComment,
-  lower, strip, accentRatio, classify, extractPrice, compileDict, compileTaxonomy, extractProduct, CATS, catGroup,
+  lower, strip, accentRatio, classify, extractPrice, postPrice, compileDict, compileTaxonomy, extractProduct, CATS, catGroup,
   extractRegion, regionOf, isHN, budgetOf, BRAND_GROUPS, BRAND_SPELL, groupOf, kwRe, hasKw, brandsIn, SKIP_CATS, skipCatsOf, isAnonName, aiGuard, cleanAuthor, textKey, parseFbPayload, StoryIndex, searchLink,
   shingles, similarity, hash, parseRelTime, postIdFromHref, groupIdFromHref, buildLink, RAW_RULES
 };

@@ -13,6 +13,7 @@ const path = require('path');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
 const R = require('./scan-recovery');
+const { SKIP_AFTER, skippedGroups, noteRead, blindRun, usable } = require('./scan-skip');
 
 const SPEED = { // giây chờ giữa 2 lần cuộn [min, max]
   1: [8, 14], 2: [5, 9], 3: [3, 6], 4: [2, 4], 5: [1.2, 2.5]
@@ -172,25 +173,6 @@ function inPageBlocked(arg) {
 const VISIT = new Map();   // groupId → { acc, t }
 const inHours = (h, a, b) => { a = Number(a); b = Number(b); if (!(a >= 0) || !(b >= 0) || a === b) return false; return a < b ? h >= a && h < b : h >= a || h < b; };
 const takenByOther = (gid, accId, ms = 30 * 60e3) => { const v = VISIT.get(gid); return !!(v && v.acc !== accId && Date.now() - v.t < ms); };
-
-/* v5.37.0: nhóm mà TỪNG acc vào không đọc được bài nào (thường do acc chưa vào nhóm / chờ duyệt).
-   3 lần liền đọc 0 bài → acc đó bỏ qua nhóm 7 ngày; acc khác vẫn quét bình thường. Đọc được bài là xoá. */
-const SKIP_AFTER = 3, SKIP_DAYS = 7;
-function skipTable(x) { x.exec(`CREATE TABLE IF NOT EXISTS scan_skip (acc TEXT, gid TEXT, name TEXT DEFAULT '', zeros INTEGER DEFAULT 0, until INTEGER DEFAULT 0, PRIMARY KEY (acc, gid))`); }
-function skippedGroups(db, acc, now = Date.now()) {
-  try { skipTable(db.db); return new Set(db.db.prepare('SELECT gid FROM scan_skip WHERE acc = ? AND until > ?').all(acc, now).map(r => r.gid)); }
-  catch { return new Set(); }
-}
-/* trả về true nếu vừa chuyển sang bỏ qua */
-function noteRead(db, acc, gid, name, read, now = Date.now()) {
-  const x = db.db; skipTable(x);
-  if (read > 0) { x.prepare('DELETE FROM scan_skip WHERE acc = ? AND gid = ?').run(acc, gid); return false; }
-  const row = x.prepare('SELECT zeros, until FROM scan_skip WHERE acc = ? AND gid = ?').get(acc, gid);
-  const zeros = (row && row.until <= now && row.until ? 0 : (row ? row.zeros : 0)) + 1;
-  const until = zeros >= SKIP_AFTER ? now + SKIP_DAYS * 86400e3 : 0;
-  x.prepare('INSERT INTO scan_skip (acc, gid, name, zeros, until) VALUES (?, ?, ?, ?, ?) ON CONFLICT(acc, gid) DO UPDATE SET name = excluded.name, zeros = excluded.zeros, until = excluded.until').run(acc, gid, name || '', until ? 0 : zeros, until);
-  return !!until;
-}
 
 class Scanner {
   constructor(db, acc) {
@@ -404,7 +386,7 @@ class Scanner {
   async start() {
     if (this.status.running) return;
     this.stopFlag = false;
-    this.status.alert = ''; this.status.alertChrome = false;
+    this.status.alert = ''; this.status.alertChrome = false; this.status.blind = '';
     this.reopens = [];
     this.status.running = true;
     this.status.startedAt = Date.now();
@@ -421,8 +403,10 @@ class Scanner {
       const s = this.cfg();
       let sources, skip = null;   // v5.38.1: khai báo ngoài khối chế độ nhóm (5.37.0 khai báo trong khối → lỗi "skip is not defined")
       if (s.mode === 'groups') {
-        skip = skippedGroups(this.db, this.acc && this.acc.id);
-        let list = this.db.listGroups().filter(g => g.active && !g.removed && !skip.has(g.id));
+        let list = this.db.listGroups().filter(g => g.active && !g.removed);
+        const use = usable(this.db, this.acc && this.acc.id, list); skip = use.skip;
+        if (use.retried) this.log('warn', `Cả ${use.retried} nhóm đều đang bị bỏ qua vì đọc 0 bài. Radar thử lại hết từ đầu.`);
+        list = list.filter(g => !skip.has(g.id));
         if (s.groupOrder === 'fixed') {
           // v5.11.0 Chấm điểm: phần nhóm cố định của acc này, nhóm lâu chưa vào nhất đi trước
           list = list.filter(g => shareOf(g.id, this.accTotal) === (this.onIdx ?? this.accIdx)).sort((a, b) => (a.lastScanned || 0) - (b.lastScanned || 0));
@@ -511,7 +495,7 @@ class Scanner {
     if (!this.pending.length) return;
     const keep = [];
     for (const x of this.pending) {
-      const g = this.gql.match(x.text);
+      const g = this.gql.match(x.text, { groupId: x.gid, authorId: x.authorId, author: x.author });
       const link = g ? (g.url || C.buildLink(x.gid || g.groupId, g.postId)) : '';
       if (link) { this.db.fillLink(x.id, link, 'gql', g); this.status.session.lateLink = (this.status.session.lateLink || 0) + 1; this.status.session.noLink = Math.max(0, this.status.session.noLink - 1); }
       else keep.push(x);
@@ -576,7 +560,7 @@ class Scanner {
           for (const h of p.hrefs) { const r = C.postIdFromHref(h); if (r && (!pid || r.how === 'link')) { pid = r.postId; how = r.how; url = r.url || ''; if (r.groupId) gid = gid || r.groupId; if (r.how === 'link') break; } }
           if (!gid) gid = C.groupIdFromHref(p.groupHref);
           // gói dữ liệu Facebook: link + người đăng + giờ đăng chính xác (cả bài ẩn danh, bài không có ảnh)
-          const g = this.gql.match(p.text);
+          const g = this.gql.match(p.text, { groupId: gid || src.groupId || '', authorId: p.authorId, author: p.author });
           if (g && g.ad) continue; // bài quảng cáo (được tài trợ) → bỏ
           if (g) {
             if (!pid) { pid = g.postId; how = 'gql'; url = g.url || ''; }
@@ -614,7 +598,7 @@ class Scanner {
           this.status.session[r] = (this.status.session[r] || 0) + 1;
           try { this.db.accStat(this.acc && this.acc.id, r, this.db._lastIntent); } catch { }
           if (link) { const k = { anh: 'linkAnh', link: 'linkAnh', gql: 'linkGql', react: 'linkFiber', hover: 'linkHover' }[how]; if (k) this.status.session[k] = (this.status.session[k] || 0) + 1; }
-          else if (r === 'new' || r === 'dup') { this.pending.push({ id, text: p.text, gid }); if (this.pending.length > 300) this.pending.shift(); }
+          else if (r === 'new' || r === 'dup') { this.pending.push({ id, text: p.text, gid, authorId: p.authorId, author: p.author }); if (this.pending.length > 300) this.pending.shift(); }
           if (!link) { this.status.session.noLink++; if (!(await this.ask(() => page.locator(`[data-lcr="${p.lid}"] [data-lcr-time]`).count(), 0))) this.status.session.noTime = (this.status.session.noTime || 0) + 1; }
           if (r === 'known') known++; else { known = 0; found++; }
         }
@@ -649,10 +633,16 @@ class Scanner {
       const me = this.acc && this.acc.id;
       try {
         if (!read) VISIT.delete(src.groupId);   // acc này không đọc được → acc khác vào được ngay, không phải chờ 30 phút
-        if (noteRead(this.db, me, src.groupId, src.name, read)) this.log('warn', `${src.name}: ${SKIP_AFTER} lần liền không đọc được bài nào (có thể acc chưa vào nhóm hoặc đang chờ duyệt) → acc này bỏ qua nhóm ${SKIP_DAYS} ngày, acc khác vẫn quét`);
+        const note = noteRead(this.db, me, src.groupId, src.name, read);
+        if (read) this.status.blind = '';
+        if (note === 'skip') this.log('warn', `${src.name}: ${SKIP_AFTER} lần liền không đọc được bài nào (có thể acc chưa vào nhóm hoặc đang chờ duyệt) → acc này bỏ qua nhóm 7 ngày, acc khác vẫn quét`);
+        if (note === 'blind') {
+          if (!this.status.blind) this.log('warn', `${blindRun(this.db, me)} nhóm liền không đọc được bài nào. Có thể acc bị hạn chế xem hoặc Facebook đổi giao diện. Radar không bỏ nhóm nào.`);
+          this.status.blind = `${blindRun(this.db, me)} nhóm gần nhất không đọc được bài nào`;
+        }
       } catch { }
     }
     return '';
   }
 }
-module.exports = { noteRead, skippedGroups, SKIP_AFTER, PRESETS, applyPreset, shareOf, Scanner, inPageCollect, inPageRead, inPageBlocked, MSG_SEL, VISIT, inHours };
+module.exports = { PRESETS, applyPreset, shareOf, Scanner, inPageCollect, inPageRead, inPageBlocked, MSG_SEL, VISIT, inHours };

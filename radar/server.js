@@ -105,6 +105,7 @@ const upBlock = require('./src/up-block');
 const accHealth = require('./src/acc-health');
 const groupPool = require('./src/group-pool');
 const postProbe = require('./src/post-probe');
+const postRefused = require('./src/post-refused');
 const { closeSold } = require('./src/job-close');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
 const revisions = new ViewRevisions(db.db);
@@ -796,6 +797,8 @@ const routes = {
   'POST /api/post/window': async b => { const r = poster.runner(b.acc); if (b.show) { await r.launch(true); r.lastUse = Date.now() + 30 * 60e3; } else await r.placeWindow(poster.store.settings().winMode); return { ok: true }; },
   'POST /api/post/close': async b => { const r = poster.runners[b.acc]; if (r && !r.busy) await r.close(); return { ok: true }; },
   'POST /api/post/unpause': b => { poster.store.unpause(b.acc); poster.markReplan(b.acc); return { ok: true }; },
+  'GET /api/post/refused': () => ({ items: postRefused.list(poster.store) }),
+  'POST /api/post/refused': b => { postRefused[b.fix ? 'apply' : 'resume'](poster.store, Number(b.id)); poster.markReplan(); return { ok: true, items: postRefused.list(poster.store) }; },
   'GET /api/post/health': () => postProbe.report(poster.store),
   'POST /api/post/restrict': b => {
     if (!poster.store.settings().accs.some(a => a.id === b.acc)) throw Object.assign(new Error('Không có tài khoản này'), { http: 400 });
@@ -1190,7 +1193,7 @@ function start() {
       if (remaining > 0 && meter.active()) { remaining -= 20; setTimeout(resolve,20); }
       else setImmediate(resolve);
     });
-    if (!shuttingDown) void timing.timed('db.cleanup', () => db.cleanupAsync(false,pause))
+    if (!shuttingDown) void timing.timed('db.cleanup', async () => { await require('./src/post-refresh').reread(db,pause); return db.cleanupAsync(false,pause); })
       .catch(() => { if (!shuttingDown) db.log('warn', 'Chưa dọn xong kho.'); });
     if (!shuttingDown) void driveThumbs.sweep();
   });
