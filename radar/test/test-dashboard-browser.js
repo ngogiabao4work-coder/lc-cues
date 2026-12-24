@@ -69,63 +69,66 @@ async function open(t,width=1280) {
   return page;
 }
 const action=(p,a)=>p.locator('#home [data-home="'+a+'"]').first().click();
+const refresh=p=>p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+const metric=(p,key)=>p.locator('.hm-metric[data-home="'+key+'"] strong');
+async function pricesTab(p) {
+  await p.locator('#nav [data-t=warehouse]').click();
+  await p.locator('[data-wh=prices]').click();
+}
 
-test('Năm trạng thái chung một dòng, hiện lỗi ngay cả khi đã thu gọn',async t=>{
+test('Trạng thái gộp khi chạy ổn, có lỗi hiện cách sửa trên điện thoại',async t=>{
   const page=await open(t,1366);
   const data=await (await page.request.get(base+'/api/home?period=today')).json();
   const at=Date.now();
   Object.assign(data.systems,{notion:{configured:true,at},drive:{configured:true,at},published:at});
+  data.systems.scanning=true;
+  data.posting.activity.on=true;
   await page.route('**/api/home?*',route=>route.fulfill({json:data}));
-  await action(page,'reload');
-  const sources=page.locator('#hmSources'), toggle=page.locator('.hm-system-toggle');
-  await toggle.waitFor({state:'attached'});
-  assert.equal(await toggle.isVisible(),false);
-  const tops=await sources.locator('button').evaluateAll(nodes=>nodes.map(b=>b.offsetTop));
-  assert.equal(tops.length,5);
-  assert.equal(new Set(tops).size,1);
+  await refresh(page);
+  const sources=page.locator('#hmSources');
+  await sources.filter({hasText:'Mọi thứ đang chạy'}).waitFor();
+  assert.equal(await sources.locator('a,button').count(),0);
   await page.setViewportSize({width:390,height:844});
-  assert.equal(await sources.isVisible(),false);
-  await toggle.click();
-  assert.equal(await sources.isVisible(),true);
-  await toggle.click();
   data.systems.drive.error=true;
   data.systems.notion.busy=true;
-  await action(page,'reload');
+  await refresh(page);
   await sources.locator('.hm-error').waitFor();
-  assert.match(await sources.locator('.hm-error').innerText(),/Drive\s*Có lỗi/);
-  assert.match(await sources.innerText(),/Đang đồng bộ/);
-  assert.equal(await toggle.isVisible(),false);
+  assert.match(await sources.locator('.hm-error').innerText(),/Drive lỗi · kiểm tra kết nối và đồng bộ lại/);
+  assert.match(await sources.innerText(),/Notion đang đồng bộ/);
   await sources.locator('.hm-error').click();
   await page.locator('#ctl.on').waitFor();
 });
 const numbers=p=>p.locator('.hm-posting .hm-account').evaluateAll(rows=>rows.map(r=>
   [...r.querySelectorAll('.hm-num')].map(n=>n.innerText.replace(/\s+/g,' ')).join(' · ')));
 async function showSales(p) {
-  await action(p,'layout');
-  await p.getByRole('checkbox',{name:'Doanh số'}).check();
-  await action(p,'save');
+  await action(p,'sales');
   await p.locator('.hm-sales .hm-totals').waitFor();
 }
 
 test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng, doanh số chỉ hiện khi chọn',async t=>{
   const p=await open(t);
   assert.equal(new URL(p.url()).hash,'#home');
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài','Tỷ lệ up']);
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả']);
   assert.equal(await p.isVisible('#hmPeriod'),false);
   assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
   assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
   assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
     [row.dataset.home,row.querySelector('b').textContent])),[['review','4'],['missingPrice','2']]);
   assert.equal(await p.locator('.hm-posting [data-home=review]').count(),0);
+  assert.deepEqual(await p.locator('.hm-metric strong').allTextContents(),['29 / 32','50%','0','2']);
+  assert.equal(await p.locator('.hm-account').count(),0);
+  await action(p,'posting');
   assert.deepEqual(await numbers(p),['17 / 18 lên · 0 khách hỏi','9 / 10 lên · 0 khách hỏi','3 / 4 lên · 0 khách hỏi','29 / 32 lên · 0 khách hỏi']);
   assert.match(await p.locator('.hm-posting .hm-legend').innerText(),/Đã lên 29\s*Đang chờ kết quả 3\s*Không lên 0/);
   assert.match(await p.locator('.hm-posting .hm-caption').innerText(),/^Tự đối soát: còn \d+ nhóm chờ, đang tắt tự chạy$/);
   assert.match(await p.locator('.hm-name').first().innerText(),/Mục tiêu 24\/ngày/);
   assert.doesNotMatch(await p.innerText('#hmContent'),/PRIVATE|8\.700\.000/);
+  await p.keyboard.press('Escape');
   await showSales(p);
   assert.equal(await p.isVisible('#hmPeriod'),true);
   assert.match(await p.locator('.hm-totals').innerText(),/8\.700\.000/);
   assert.match(await p.locator('.hm-task[data-home=review]').innerText(),/Lượt gửi cần đối soát\s*4/);
+  await p.keyboard.press('Escape');
   await action(p,'review');
   await p.locator('#po_reviewAll:text-is("Đối soát hết ngay (4)")').waitFor();
 });
@@ -143,6 +146,7 @@ test('Doanh số lưu mục tiêu tháng qua lần mở sau trên màn hình h�
   const value = await p.locator('.hm-goal progress').getAttribute('value');
   assert.ok(Number(value)>0);
   await p.reload();
+  await showSales(p);
   await p.locator('.hm-goal progress').waitFor();
   assert.equal(await p.locator('.hm-goal progress').getAttribute('max'),'100000000');
   await p.selectOption('#hmPeriod','lastMonth');
@@ -153,6 +157,7 @@ test('Doanh số lưu mục tiêu tháng qua lần mở sau trên màn hình h�
   await action(p,'monthSales');
   await p.locator('.hm-detail').waitFor();
   await p.keyboard.press('Escape');
+  await showSales(p);
   await action(p,'goal');
   await action(p,'clearGoal');
   assert.equal(await p.locator('.hm-goal').count(),0);
@@ -172,6 +177,7 @@ test('Lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt',asyn
   await p.keyboard.press('Alt+1');
   assert.equal(new URL(p.url()).hash,'#home');
   await p.keyboard.press('Escape');
+  await showSales(p);
   await p.selectOption('#hmPeriod','week');
   await p.waitForFunction(()=>document.querySelector('.hm-totals div:last-child strong').textContent==='8');
   await p.selectOption('#hmPeriod','custom');
@@ -179,62 +185,67 @@ test('Lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt',asyn
   await p.locator('#hmDates [name=to]').fill('2001-01-02');
   await p.locator('#hmDates button').click();
   await p.locator('.hm-empty').waitFor();
-  assert.equal((await numbers(p)).at(-1),'29 / 32 lên · 0 khách hỏi');
+  await p.keyboard.press('Escape');
+  assert.equal(await metric(p,'posting').innerText(),'29 / 32');
   await p.keyboard.press('Alt+1');
   await p.locator('#radar.on #r_body .empty').waitFor();
   await p.goBack();
   await p.locator('#home.on').waitFor();
 });
-test('Bố cục lưu riêng, về mặc định, màn hình hẹp không tràn',async t=>{
+
+test('Giới hạn năm việc, mở danh sách đầy đủ bằng bàn phím trên màn hình hẹp',async t=>{
   const p=await open(t,390);
-  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await action(p,'layout');
-  await action(p,'down');
-  await p.getByRole('checkbox',{name:'Cần xử lý'}).uncheck();
-  assert.equal(await p.locator('#hmDialog [data-home=save]').isEnabled(),true);
-  await p.getByRole('checkbox',{name:'Tỷ lệ up'}).uncheck();
-  await p.getByRole('checkbox',{name:'Đăng bài'}).uncheck();
-  assert.equal(await p.locator('#hmDialog [data-home=save]').isEnabled(),false);
-  await p.getByRole('checkbox',{name:'Đăng bài'}).check();
-  await p.getByRole('checkbox',{name:'Doanh số'}).check();
-  await action(p,'save');
-  await p.reload();
-  await p.locator('.hm-sales').waitFor();
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Đăng bài','Doanh số']);
-  assert.match(await p.locator('.hm-posting [data-home=review]').innerText(),/4 lượt cần đối soát/);
+  await p.route('**/api/needs/summary',r=>r.fulfill({json:{due:1,care:2,new:3,drop:4}}));
+  await refresh(p);
+  const all=p.locator('[data-home=allTasks]');
+  await all.waitFor();
+  assert.equal(await p.locator('#hmContent .hm-task').count(),5);
+  await all.press('Enter');
+  assert.equal(await p.locator('#hmDialog .hm-task').count(),6);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await p.keyboard.press('Escape');
+  assert.ok(await all.evaluate(el=>document.activeElement===el));
+  await action(p,'buyers');
+  assert.equal((await numbers(p)).at(-1),'29 / 32 lên · 0 khách hỏi');
+  await p.keyboard.press('Escape');
+  await showSales(p);
   await p.selectOption('#hmPeriod','days30');
   await p.locator('.hm-bar').nth(9).waitFor();
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 });
+
 test('Tỷ lệ up: mỗi acc một dòng, cộng đủ lượt, đổi kỳ chung với Đăng bài, không lộ bài hay đường dẫn',async t=>{
   const p=await open(t), card=p.locator('article.hm-up');
+  await action(p,'up');
   const rows=()=>card.locator('.hm-account').evaluateAll(list=>list.map(r=>r.innerText.replace(/\s+/g,' ')));
   assert.deepEqual(await rows(),['Tài khoản A 3 / 6 lượt 50% đã up','Tài khoản B 1 / 2 lượt 50% đã up','Tài khoản C 0 / 0 lượt – đã up','Cả 3 acc 4 / 8 lượt 50% đã up']);
   assert.match(await card.innerText(),/Lý do bỏ: Hết lượt trong ngày 2 · Acc bận 1/);
   assert.match(await card.innerText(),/Đã up 4\s*Chưa xác nhận 1\s*Bỏ lượt 3/);
   assert.equal(await card.locator('a, button').count(),0);
-  await p.locator('.hm-posting').getByRole('button',{name:'7 ngày'}).click();
-  await card.getByText('7 ngày, theo kỳ của Đăng bài').waitFor();
+  await p.keyboard.press('Escape');
+  await p.selectOption('#hmWindow','7');
+  await metric(p,'up').filter({hasText:'56%'}).waitFor();
+  await action(p,'up');
   assert.equal((await rows()).at(-1),'Cả 3 acc 5 / 9 lượt 56% đã up');
 });
-test('Bố cục cũ loại thẻ Kho, giữ thứ tự và lựa chọn còn dùng, đặt lại về mặc định',async t=>{
+
+test('Bố cục cũ vẫn mở được cả bốn chỉ số, doanh số dùng đúng kỳ chung',async t=>{
   const p=await open(t);
   await p.evaluate(()=>localStorage.setItem('lc_home_layout_v1',JSON.stringify([
     {id:'sales',visible:true},{id:'stock',visible:true},{id:'posting',visible:false},{id:'tasks',visible:true}
   ])));
   await p.reload();
-  await p.locator('.hm-sales').waitFor();
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Doanh số','Tỷ lệ up','Cần xử lý']);
-  await p.locator('.hm-up').getByRole('button',{name:'7 ngày'}).click();
-  await p.locator('.hm-up [aria-pressed=true]:text-is("7 ngày")').waitFor();
+  await p.locator('.hm-tasks').waitFor();
+  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả']);
+  assert.equal(await p.locator('.hm-metric').count(),4);
+  assert.equal(await p.locator('#hmContent [data-home=layout], #hmContent [data-home=reload]').count(),0);
+  await p.selectOption('#hmWindow','30');
+  await metric(p,'posting').filter({hasText:'29 / 33'}).waitFor();
+  await showSales(p);
+  assert.equal(await p.inputValue('#hmPeriod'),'days30');
   await p.selectOption('#hmPeriod','custom');
   await p.locator('#hmDates').waitFor();
-  await action(p,'layout');
-  assert.equal(await p.locator('#hmDialog .hm-sort').count(),4);
-  await action(p,'reset');
-  await action(p,'save');
-  await p.locator('.hm-posting').waitFor();
-  assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Đăng bài','Tỷ lệ up']);
+  await p.keyboard.press('Escape');
   assert.equal(await p.isVisible('#hmPeriod'),false);
   assert.equal(await p.isVisible('#hmDates'),false);
 });
@@ -253,7 +264,7 @@ test('Món thiếu giá mở đúng hàng nhà, giữ nháp và chuyển sang ta
     Object.assign(row,values);
     return route.fulfill({json:{...values,message:'Đã lưu giá'}});
   });
-  await action(p,'prices');
+  await pricesTab(p);
   await p.locator('#pr_idle[aria-selected=true]').waitFor();
   const draft = p.locator('[data-pr-row="k2"] [data-pr-key=dang]');
   await draft.fill('3m6');
@@ -274,7 +285,8 @@ test('Món thiếu giá mở đúng hàng nhà, giữ nháp và chuyển sang ta
   await p.locator('#pr_active[aria-selected=true]').waitFor();
   assert.equal(await shown.getAttribute('data-pr-row'),missing[0].id);
   await p.locator('#nav [data-t=home]').click();
-  await action(p,'prices');
+  await pricesTab(p);
+  await p.selectOption('#pr_filter','');
   assert.equal(await p.locator('#pr_filter').inputValue(),'');
   await p.locator('#pr_idle').click();
   assert.equal(await draft.inputValue(),'3m6');
@@ -283,28 +295,37 @@ test('Món thiếu giá mở đúng hàng nhà, giữ nháp và chuyển sang ta
 test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo, web và tin cần mua',async t=>{
   const p=await open(t);
   const back = async()=>{await p.locator('#nav [data-t=home]').click();await p.locator('#home.on').waitFor();};
+  await action(p,'posting');
   await action(p,'create');
   await p.locator('#pe_title').fill('Bài nháp');
   await back();
+  await action(p,'posting');
   await action(p,'create');
   await p.locator('#pe_title').waitFor();
   assert.equal(await p.locator('#pe_title').inputValue(),'Bài nháp');
   for(const dest of ['cal','wait','review','rep']) {
     await back();
-    await action(p,dest);
+    if (dest==='cal' || dest==='wait') {
+      await p.locator('#nav [data-t=post]').click();
+      await p.locator('#po_sub [data-p="'+dest+'"]').click();
+    } else {
+      if (dest==='rep') await action(p,'posting');
+      await action(p,dest);
+    }
     const tab=dest==='review'?'rep':dest;
     await p.locator('#post.on .popane.on[data-p="'+tab+'"]').waitFor();
     assert.equal(new URL(p.url()).hash,'#post/'+tab);
   }
   await back();
-  await action(p,'prices');
+  await pricesTab(p);
   await p.locator('#warehouse.on #prices').waitFor();
   assert.equal(new URL(p.url()).hash,'#warehouse/prices');
   await back();
-  await action(p,'web');
+  await p.locator('#nav [data-t=web]').click();
   await p.locator('#web.on').waitFor();
   await back();
-  await action(p,'match');
+  await p.locator('#nav [data-t=radar]').click();
+  await p.locator('#r_int [data-i=MUA]').click();
   await p.locator('#radar.on #r_int [data-i="MUA"].on').waitFor();
   await p.locator('#r_body .empty').waitFor();
 });
@@ -312,8 +333,9 @@ test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo
 test('Thẻ Đăng bài đổi kỳ, Chi tiết mở Lịch sử gửi đúng kỳ, acc nghỉ và bài sai chữ có trong Cần xử lý',async t=>{
   const p=await open(t,390);
   const card=p.locator('.hm-posting');
-  await card.getByRole('button',{name:'7 ngày'}).click();
-  await card.locator('[aria-pressed=true]:text-is("7 ngày")').waitFor();
+  await p.selectOption('#hmWindow','7');
+  await p.locator('[data-home=posting] strong:text-is("29 / 33")').waitFor();
+  await action(p,'posting');
   assert.equal((await numbers(p)).at(-1),'29 / 33 lên · 0 khách hỏi');
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await action(p,'rep');
@@ -321,14 +343,17 @@ test('Thẻ Đăng bài đổi kỳ, Chi tiết mở Lịch sử gửi đúng k�
   await p.getByText('33 lượt',{exact:true}).waitFor();
   assert.equal(await p.locator('#po_reportCharts, #po_linkBar, .po-report-stat').count(),0);
   await p.locator('#nav [data-t=home]').click();
-  assert.equal(await card.locator('[aria-pressed=true]').textContent(),'7 ngày');
+  assert.equal(await p.inputValue('#hmWindow'),'7');
   const data=await (await p.request.get(base+'/api/home?period=today&posting=7')).json();
   const until=new Date(); until.setDate(until.getDate()+1); until.setHours(9,40,0,0);
   data.posting.accounts[1].pausedUntil=until.getTime();
   Object.assign(data.tasks,{paused:1,fix:2});
   await p.route('**/api/home?*',route=>route.fulfill({json:data}));
-  await action(p,'reload');
+  await refresh(p);
+  await p.locator('.hm-task[data-home=fix]').waitFor();
+  await action(p,'posting');
   await card.getByText(/^Đang nghỉ tới 09:40 \d+\/\d+$/).waitFor();
+  await p.keyboard.press('Escape');
   await action(p,'fix');
   await p.getByText('0 lượt · Cần sửa chữ',{exact:true}).waitFor();
   assert.equal(await p.locator('#po_rdays [data-d="30"]').getAttribute('aria-pressed'),'true');
@@ -352,9 +377,9 @@ test('Lỗi đọc giữ kết quả cũ, thử lại được, rời trang khô
   const p=await open(t);
   let requests=0;
   await p.route('**/api/home?*',r=>++requests===1?r.fulfill({status:503,body:'{}'}):r.continue());
-  await action(p,'reload');
+  await refresh(p);
   await p.locator('#hmError').waitFor();
-  assert.equal((await numbers(p)).at(-1),'29 / 32 lên · 0 khách hỏi');
+  assert.equal(await metric(p,'posting').innerText(),'29 / 32');
   await p.locator('#hmError button').click();
   await p.locator('#hmError').waitFor({state:'hidden'});
   await p.locator('#navMoreBtn').click();
@@ -375,6 +400,7 @@ test('Tỷ lệ up tự gợi ý giảm, hỏi lại rồi chỉ lưu đúng m�
   sql.close();
   const settings=async()=>(await (await fetch(base+'/api/post/state')).json()).settings;
   const p=await open(t,390), advice=p.locator('.hm-up .hm-advice'), sent=[];
+  await action(p,'up');
   await p.route('**/api/post/settings',r=>{ sent.push(r.request().postDataJSON()); return r.continue(); });
   const before=await settings();
   assert.equal(before.upPerDay,5);
@@ -387,8 +413,12 @@ test('Tỷ lệ up tự gợi ý giảm, hỏi lại rồi chỉ lưu đúng m�
   assert.deepEqual(sent,[]);
   assert.equal((await settings()).upPerDay,5);
   p.once('dialog',d=>d.accept());
+  const refreshed=p.waitForResponse(r=>r.url().includes('/api/home?'));
   await advice.getByRole('button').click();
-  await advice.waitFor({state:'detached'});
+  await refreshed;
+  await advice.waitFor({state:'hidden'});
+  await action(p,'up');
+  assert.equal(await advice.count(),0);
   assert.deepEqual(sent,[{postUpPerDay:3}]);
   const after=await settings();
   assert.ok(after.upChangedAt>=now);

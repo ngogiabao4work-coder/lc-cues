@@ -66,12 +66,6 @@ main h2, #homeRoot h2 { font-size:21px; line-height:1.25 }
   main h2, #homeRoot h2 { font-size:19px }
 }
 
-@container (max-width:545px) {
-  .hm-tools:has(.hm-period[hidden])::after { display:none }
-  .hm-tools:has(.hm-period[hidden]) [data-home=create] { margin-left:auto }
-  #homeRoot .hm-tools button { min-height:42px }
-}
-
 /* Logo LC Cues (rồng) + nút đổi sáng/tối trên thanh menu */
 .logo .lg{height:clamp(29px, 3vw, 40px);width:auto;flex:none;display:block}
 .logo .themeBtn{margin-left:auto;flex:none;width:34px;height:34px;border-radius:var(--r-pill);border:1px solid var(--sideLine);background:transparent;color:var(--sideInk);display:grid;place-items:center;cursor:pointer;transition:background .2s,border-color .2s}

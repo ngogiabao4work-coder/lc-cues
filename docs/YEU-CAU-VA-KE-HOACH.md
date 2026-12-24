@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 24/12/2026, bản 5.63.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 24/12/2026, đợt 1 đã vào main, nhánh 5.64.0 chờ Long duyệt. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -32,7 +32,6 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 
 - [ ] Đăng bài: đợt đầu đã làm ở 5.63.0. Long nói còn chỗ muốn sửa thêm, chưa ghi cụ thể.
 - [ ] Khách hỏi giá, địa chỉ, cân nặng: app chỉ đáp "ib em nha". Muốn đáp đúng ý thì Long chốt câu mẫu và cho phép nêu giá.
-- [ ] Đơn giản hoá Radar: còn đợt 2 (Trang chủ, Điều khiển), ChatGPT đang làm theo [DON-GIAN-HOA-RADAR.md](DON-GIAN-HOA-RADAR.md). Đợt 1 và 3 đã xong. Lấy `main` mới trước khi làm tiếp.
 - [ ] Ảnh trên web: làm cho đồng bộ hơn.
 - [ ] Đồng bộ màu: hiện chỉ áp dụng cho nền tối của khung ghép, ảnh riêng từng món giữ màu gốc. Mở rộng hay không là do Long.
 
@@ -59,6 +58,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Đơn giản hoá Radar, đợt 2 | Trang chủ ưu tiên khách và việc cần xử lý, bấm số để xem chi tiết. Điều khiển gập phần chỉnh tài khoản và công cụ xử lý trục trặc. | 5.64.0 |
 | Đơn giản hoá Radar, đợt 1 | Kho có hai điểm bấm trên thẻ, Chờ lên bài đưa Ghi bán vào Thêm, Bài đăng còn bốn cột. | 5.59.0 |
 | Cảnh báo Facebook đúng thực tế hơn | So bài lên của từng acc với acc khác trong cùng nhóm, tự dừng 72 giờ, ghi được ngày Facebook hạn chế. | 5.60.0 |
 | Đơn giản hoá Radar, đợt 3 | Menu còn năm mục, kết luận lên đầu Thị trường và Chấm điểm nhóm, Cài đặt đăng bài còn ba ô. | 5.61.0 |

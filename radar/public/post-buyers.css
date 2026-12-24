@@ -24,7 +24,7 @@
   scroll-margin-block: 90px;
   overflow-wrap: anywhere;
 }
-#po_cust, #po_doneRows, #po_oldRows { margin-inline: calc(-1 * var(--s2)); }
+#po_doneRows, #po_oldRows { margin-inline: calc(-1 * var(--s2)); }
 #po_cust .buyer-line:first-child { border-top-color: transparent; }
 .buyer-line:hover { background: var(--card2); }
 .buyer-line[aria-current] { border-radius: var(--r-sm); background: var(--cur); outline: 1px solid var(--curEdge); outline-offset: -1px; }

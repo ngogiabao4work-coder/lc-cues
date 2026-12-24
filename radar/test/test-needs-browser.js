@@ -169,7 +169,8 @@ test('Vốn che khi chuyển tab và lãi đổi theo giá đang nhập',async t
 
 test('Mở Bảng giá từ Trang chủ, lọc theo mã và xem món thiếu ảnh trên màn hình hẹp',async t=>{
   const p=await open(t,'#home',390);
-  await p.locator('.hm-quick [data-home=prices]').click();
+  await p.locator('#nav [data-t=warehouse]').click();
+  await p.locator('[data-wh=prices]').click();
   await p.waitForURL('**/#warehouse/prices');
   const card=p.locator('#pr_table [data-pr-row="item"]');
   await card.waitFor();

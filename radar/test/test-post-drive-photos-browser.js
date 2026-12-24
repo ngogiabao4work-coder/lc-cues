@@ -526,6 +526,7 @@ test('tải trùng chỉ đọc một lần, giữ ô giá và con trỏ, báo l
   assert.deepEqual(await handle.evaluate(el=>[el.isConnected,el===document.activeElement,el.value,el.selectionStart,el.selectionEnd]),[true,true,'3m999',1,3]);
   await page.locator('#navMoreBtn').click();
   await page.locator('#nav [data-t="ctl"]').click();
+  await page.locator('#ctl_trouble > summary').press('Enter');
   await page.locator('#lagCapture').click();
   await page.locator('#lagDownload').waitFor();
   const report=JSON.parse(fs.readFileSync(path.join(data,'lag-last.json'),'utf8'));

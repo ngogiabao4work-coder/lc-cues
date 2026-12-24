@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.61.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.64.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -19,7 +19,9 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Muốn làm gì | Vào đâu |
 |---|---|
 | Xem hôm nay cần làm gì, trả lời khách, xem tỷ lệ up | **Trang chủ** |
-| Tìm người đang cần mua | **Radar** |
+| Xem kết quả theo tài khoản, tạo bài hoặc mở Lịch sử gửi | **Trang chủ → Hiệu quả → Đã lên / đã gửi** |
+| Xem doanh số, đặt mục tiêu tháng | **Trang chủ → Hiệu quả → Bán được · hàng nhà** |
+| Tìm người đang cần mua | **Radar → Mua** |
 | Tìm món, xem ảnh, chọn món để tạo bài | **Kho** |
 | Sửa giá, thông số web, ẩn hoặc hiện một món | **Kho → bấm vào món** |
 | Chọn loại hàng, sắp xếp, đồng bộ hoặc xem link đã tạo | **Kho → Thêm** |
@@ -40,14 +42,20 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Gom nhiều món vào một bài | **Đăng bài → Bài tổng** |
 | Xem từng lượt gửi, chọn nhóm, đổi giới hạn | **Đăng bài → Nâng cao** |
 | Hóa đơn, giao diện và nội dung web | **Quản trị web** |
-| Quét nhóm, đồng bộ Kho và Drive | **Thêm → Điều khiển** |
+| Quét hoặc dừng chung | **Quét** hoặc **Dừng** ở cuối menu |
+| Quét hoặc dừng riêng | **Thêm → Điều khiển → Tài khoản quét**, bấm nút cạnh tên |
+| Đăng nhập, đổi tên, chọn tài khoản quét chung | **Thêm → Điều khiển → bấm tên tài khoản** |
+| Đổi thông số quét chung | **Thêm → Điều khiển → Tuỳ chỉnh → Nguồn, tốc độ và giới hạn quét** |
+| Xem điểm từng tài khoản | **Thêm → Điều khiển → Chấm điểm tài khoản** |
+| Đồng bộ Kho hoặc nối thư mục mới với Kho | **Thêm → Điều khiển → Đồng bộ kho** hoặc **Drive → Notion** |
+| Kiểm tra độ trễ, báo lag, chụp mẫu trang, xem nhật ký bật/tắt | **Thêm → Điều khiển → Khi có trục trặc** |
 
 ## 3. Một ngày dùng Radar
 
 **Sáng, khoảng 5 phút**
 1. Mở Radar, xem góc dưới menu có nút **Cập nhật lên…** không.
 2. Vào Trang chủ, trả lời **Khách hỏi** trước.
-3. Làm các dòng trong **Cần xử lý**.
+3. Bấm từng dòng trong **Cần xử lý**. Nếu có hơn 5 việc, bấm **Xem cả…** để xem phần còn lại.
 4. Vào Đăng bài, xem dòng trạng thái có ghi **Tự chạy bật** không.
 
 **Khi có hàng mới**
@@ -61,10 +69,10 @@ Kho Notion (tên, giá, trạng thái) ─┐
 - Ký gửi: trong **Bài đăng**, bấm **Thêm → Bán / trả chủ**, nhập giá bán và tiền trả chủ.
 
 **Tối, khoảng 2 phút**
-- Xem lại Khách hỏi và thẻ Đăng bài ở Trang chủ. Không cần đối soát tay, Radar tự làm khi tài khoản rảnh.
+- Xem lại **Khách hỏi** ở Trang chủ. Trong **Hiệu quả**, bấm **Đã lên / đã gửi** để xem từng tài khoản. Không cần đối soát tay, Radar tự làm khi tài khoản rảnh.
 
 **Mỗi tuần một lần**
-- Xem Tỷ lệ up và kết quả đăng ở kỳ 7 ngày.
+- Ở **Trang chủ → Hiệu quả**, chọn **7 ngày qua** rồi bấm **Up thành công** để xem kết quả và lý do bỏ lượt.
 - Mở **Đăng bài → Nâng cao → Nhóm đăng bài**, xem thẻ Nhóm duyệt lâu. Nhóm nào gợi ý bỏ thì bỏ, nhóm nào gợi ý chuyển thì chuyển thử 2–3 bài.
 - Mở Radar rồi chạy lệnh khám tổng quát trong thư mục `radar`:
 

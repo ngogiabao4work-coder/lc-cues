@@ -1,0 +1,45 @@
+#ctl_backup { grid-column:1/-1 }
+#ctl .ctl-account { position:relative; border-top:1px solid var(--line) }
+#ctl .ctl-account > button { position:absolute; top:8px; right:0; min-width:78px }
+#ctl .ctl-account > button[hidden], #ctl_custom[hidden] { display:none }
+#ctl summary { font-weight:600; cursor:pointer; padding:10px 0; overflow-wrap:anywhere }
+#ctl .ctl-account summary {
+  display:grid; grid-template-columns:16px minmax(140px,28%) minmax(0,1fr);
+  align-items:center; gap:10px; padding-right:94px; list-style:none; min-height:54px;
+}
+.ctl-account summary::-webkit-details-marker { display:none }
+.ctl-account summary::before {
+  content:""; width:7px; height:7px; margin-left:3px;
+  border-right:1.5px solid var(--mut); border-bottom:1.5px solid var(--mut); transform:rotate(-45deg);
+}
+.ctl-account details[open] summary::before { transform:rotate(45deg) }
+.ctl-account summary b { font-weight:600 }
+.ctl-account summary span { font-weight:450 }
+.ctl-edit { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.ctl-edit label { min-width:0 }
+.ctl-edit label.f { flex:1 1 135px }
+.ctl-edit :is(input[type=text],select) { width:100%; min-width:0 }
+#ctl_scores, #ctl_custom, #exitHistory { border-top:1px solid var(--line); margin-top:12px }
+#ctl_scores summary, #ctl_custom summary { color:var(--acc) }
+#ctl_scores table th { top:0 }
+#ctl_trouble { padding-block:10px }
+#ctl_trouble > summary { font-size:var(--fs-lg) }
+#ctl_trouble [id^=ctl_] { overflow-wrap:anywhere }
+#ctl .scan-preset { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+.sp-opt {
+  display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line);
+  border-radius:var(--r-panel); padding:12px; cursor:pointer;
+}
+.sp-opt:has(input:checked) { border-color:var(--acc); background:var(--accbg) }
+.sp-opt span { display:flex; flex-direction:column; gap:2px }
+.sp-opt small { color:var(--mut); font-size:var(--fs-sm) }
+@media(max-width:680px) {
+  #ctl .scan-preset { grid-template-columns:1fr }
+  #ctl .ctl-account summary { grid-template-columns:14px minmax(0,1fr); gap:2px 6px; min-height:62px; padding-right:84px }
+  .ctl-account summary::before { grid-row:1/3 }
+  .ctl-account summary span { grid-column:2 }
+  #ctl .ctl-account > button { min-height:44px; min-width:70px }
+  .ctl-edit label { flex-basis:100% }
+  #ctl_custom .row > label { width:100%; min-width:0 }
+  #ctl_custom select { max-width:100% }
+}

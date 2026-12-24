@@ -32,7 +32,7 @@
   --btn-font: var(--fs-sm);
   --btn-icon: 15px;
 }
-:is(.btn-lg, #bStart, #bStop, #sr_save, #pe_changeActive, #pe_save) {
+:is(.btn-lg, #sr_save, #pe_changeActive, #pe_save) {
   --btn-size: lg;
   --btn-height: var(--btn-lg);
   --btn-pad: var(--s4);

@@ -153,6 +153,7 @@ test('Chrome cho xem nguồn, bấm Tắt app thì thoát ngay và giữ nhật 
   assert.match(dialogs[0],/đã cũ, chưa hỗ trợ/);
   assert.equal(posted.some(r => /quit|exit|restart/.test(r)),false);
   legacy = false;
+  await page.locator('#ctl_trouble > summary').click();
   await page.locator('#exitHistory summary').click();
   await page.locator('#exitLog').getByText(/Mở app/).first().waitFor();
   // v5.32.3: bấm Tắt app là tắt ngay, không chờ phiên đang chạy, không có nút huỷ

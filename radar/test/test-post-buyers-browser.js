@@ -97,7 +97,7 @@ test('Khách hỏi chuyển dòng, xóa, hoàn tác, giữ nháp, xác nhận v�
   };
   // Đang gõ mà có thêm khách và Trang chủ tự làm mới: ô soạn, con trỏ và dòng đang soạn giữ nguyên.
   for(const n of [4,5,6,7,8]) await add(n);
-  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/home?')),page.locator('[data-home="reload"]').evaluate(b=>b.click())]);
+  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/home?')),page.evaluate(()=>homePanel.open())]);
   assert.equal(await selected.getAttribute('data-buyer'),'2');
   assert.equal(await page.evaluate(()=>document.activeElement.matches('#po_cust textarea')),true);
   await page.keyboard.type('!');

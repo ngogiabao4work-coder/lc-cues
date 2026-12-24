@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.64.0 – Trang chủ và Điều khiển
+
+- **Trang chủ** tự cập nhật. Trả lời khách trước, rồi bấm từng dòng **Cần xử lý** để tới chỗ sửa. Nếu có hơn 5 việc, bấm **Xem cả…** để mở danh sách đầy đủ.
+- **Hiệu quả** cho chọn hôm nay, 7 hoặc 30 ngày. Bấm **Đã lên / đã gửi** để xem từng tài khoản, **Up thành công** để xem lượt bị bỏ, **Bán được · hàng nhà** để xem doanh số và đặt mục tiêu.
+- **Quét** và **Dừng** chung ở cuối menu. Trong **Thêm → Điều khiển**, bấm tên tài khoản để đăng nhập hoặc chỉnh riêng. Chọn **Tuỳ chỉnh → Nguồn, tốc độ và giới hạn quét** để sửa thông số chung. Mở **Khi có trục trặc** để báo lag, chụp mẫu trang hoặc xem nhật ký.
+
 ## v5.63.0 – Dọn mục Bài đăng, đăng dò khi bị hạn chế
 
 - **Bài đăng** có ảnh món và nút **Sửa** ngay trên dòng.

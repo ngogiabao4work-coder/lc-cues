@@ -197,7 +197,7 @@ for (const [width, height, scheme] of [[1366, 900, 'light'], [390, 844, 'dark']]
   });
 }
 
-test('Dừng quét cần xác nhận, hai nơi bấm chỉ gửi một lệnh, xong thì hết bận', async t => {
+test('Dừng quét ở thanh bên cần xác nhận, bấm lặp chỉ gửi một lệnh, xong thì hết bận', async t => {
   const page = await pageFor(t);
   let posts = 0;
   const gate = Promise.withResolvers();
@@ -217,8 +217,9 @@ test('Dừng quét cần xác nhận, hai nơi bấm chỉ gửi một lệnh, x
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto(base + '/#ctl');
-  const stop = page.locator('#bStop');
-  await page.waitForFunction(() => !document.querySelector('#bStop').disabled);
+  assert.equal(await page.locator('#bStart, #bStop').count(), 0);
+  const stop = page.locator('#qStop');
+  await page.locator('#qStop:enabled').waitFor();
   const events = [];
   page.on('dialog', async dialog => {
     events.push(dialog.message());
@@ -229,18 +230,152 @@ test('Dừng quét cần xác nhận, hai nơi bấm chỉ gửi một lệnh, x
   assert.equal(posts, 0);
   assert.equal(events.length, 1);
   const sent = page.waitForRequest('**/api/scan/stop', { timeout: 5000 });
-  await page.locator('#qStop').click();
+  assert.match(events[0], /Dừng quét.*tất cả/);
+  await stop.press('Enter');
   await sent;
-  const spinning = await page.evaluate(() => ['bStop','qStop'].map(id => {
-    const b = document.getElementById(id);
+  const spinning = await stop.evaluate(b => {
     b.click();
     return [b.getAttribute('aria-busy'), getComputedStyle(b, '::before').animationName];
-  }));
-  assert.deepEqual(spinning, [['true','btn-spin'],['true','btn-spin']]);
+  });
+  assert.deepEqual(spinning, ['true','btn-spin']);
   gate.resolve();
   await page.waitForFunction(() => !document.querySelector('[data-task="scan-stop"][aria-busy]'));
   assert.equal(events.length, 2);
   assert.equal(posts, 1);
+});
+
+for (const [width, colorScheme] of [[1280, 'light'], [390, 'dark']]) {
+  test('Điều khiển · quét chung, từng tài khoản và các mục gập ở ' + width + 'px', async t => {
+    const page = await navigationPage(t, {viewport:{width, height:844}, colorScheme});
+    const posts = [];
+    let running = false;
+    await page.route('**/api/status*', async route => {
+      const response = await route.fetch(), data = await response.json();
+      data.scanner.running = running;
+      data.scanner.accounts[0].running = running;
+      data.scanner.accounts[1].alert = 'Cần xác minh tài khoản';
+      await route.fulfill({response, json:data});
+    });
+    await page.route('**/api/scan/{start,stop}', async route => {
+      const request = route.request();
+      const action = new URL(request.url()).pathname.split('/').pop();
+      posts.push([action, request.postDataJSON()?.acc]);
+      running = action === 'start';
+      await route.fulfill({json:{ok:true}});
+    });
+    await page.goto(base + '/#ctl');
+    const accounts = page.locator('#accBody .ctl-account');
+    const first = page.locator('#accBody .ctl-account[data-id=a1]');
+    await first.locator('[data-a=start]').waitFor();
+    await page.locator('#sp_box input:checked').waitFor();
+    assert.equal(await accounts.count(), 4);
+    assert.equal(await accounts.locator('button:visible').count(), 4);
+    assert.equal(await page.locator('#bSnap:visible, #lagCapture:visible, #exitHistory:visible, #ctl_lag:visible, #ctl_slow:visible, #sc_days:visible').count(), 0);
+    assert.ok(await page.getByText(/Cần xác minh tài khoản/).first().isVisible());
+    assert.equal(await page.locator('#ctl input[type=number]:visible, #ctl .a_name:visible').count(), 0);
+    assert.ok(await page.locator('#stockImportBtn').isVisible());
+    const count = await page.locator('#ctl').evaluate(section =>
+      [...section.querySelectorAll('button,summary,a.btn,select,input:not([type=hidden])')]
+        .filter(el => el.checkVisibility({visibilityProperty:true}) && el.getClientRects().length).length);
+    assert.ok(count < 20, 'Điều khiển có ' + count + ' nút và ô');
+    const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await fits();
+    for (const id of ['#ctl_scores', '#ctl_trouble']) {
+      await page.locator(id + ' > summary').press('Enter');
+    }
+    await first.locator('summary').press('Enter');
+    for (const selector of ['#bSnap','#lagCapture','#exitHistory summary','#ctl_lag','#ctl_slow','#sc_days',
+      '.a_name','.a_en','.a_mode','.a_speed','[data-a=open]','[data-a=close]']) {
+      assert.ok(await page.locator('#ctl ' + selector + ':visible').count(), selector);
+    }
+    await fits();
+    await first.locator('summary').press('Enter');
+    assert.ok(await first.locator('.a_name').isHidden());
+    assert.ok(await page.locator('#qStop').isDisabled());
+    await page.locator('#qStart').press('Enter');
+    await first.locator('[data-a=stop]').waitFor();
+    assert.ok(await page.locator('#qStart').isDisabled());
+    assert.ok(await page.locator('#qStop').isEnabled());
+    assert.ok(await first.locator('[data-a=start]').isHidden());
+    let stopPrompt = '';
+    page.once('dialog', d => { stopPrompt = d.message(); return d.accept(); });
+    await first.locator('[data-a=stop]').press('Enter');
+    await first.locator('[data-a=start]').waitFor();
+    assert.match(stopPrompt, /Dừng quét/);
+    assert.ok(await page.locator('#qStop').isDisabled());
+    await first.locator('[data-a=start]').click();
+    await first.locator('[data-a=stop]').waitFor();
+    assert.deepEqual(posts, [['start',undefined], ['stop','a1'], ['start','a1']]);
+  });
+}
+
+test('Điều khiển chỉ mở ô số ở Tuỳ chỉnh, đổi chế độ giữ nguyên giá trị đã lưu', async t => {
+  const page = await navigationPage(t, {viewport:{width:390,height:844}});
+  const presets = [];
+  await page.route('**/api/scan/preset', async route => {
+    const request = route.request();
+    if (request.method() === 'POST') presets.push(request.postDataJSON().preset);
+    await route.fulfill({json:{preset:presets.at(-1) ?? 'san', yield:{read:1,new:1,pct:100,accs:[]}}});
+  });
+  await page.goto(base+'/#ctl');
+  await page.locator('#sp_box input[value=san]:checked').waitFor();
+  const days = page.locator('#c_daysBack');
+  assert.ok(await days.isHidden());
+  for (const preset of ['', 'cham', 'san', '']) {
+    const changed = page.waitForResponse(r => r.url().endsWith('/api/scan/preset') && r.request().method() === 'POST');
+    await page.locator('#sp_box input[value="' + preset + '"]').check();
+    await changed;
+    await days.waitFor({state:preset ? 'hidden' : 'visible'});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  assert.deepEqual(presets, ['', 'cham', 'san', '']);
+  assert.equal(await days.inputValue(), String((await (await fetch(base+'/api/status')).json()).settings.daysBack));
+});
+
+test('Điều khiển vẫn quét thư mục Drive khi chưa nối Notion', async t => {
+  const page = await navigationPage(t);
+  const calls = [];
+  await page.route('**/api/inventory/sync', route => route.fulfill({
+    json:{notion:{configured:false}, drive:{configured:true}}
+  }));
+  await page.route('**/api/{items/sync,drive/scan}', route => {
+    calls.push([route.request().method(),new URL(route.request().url()).pathname]);
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.goto(base+'/#ctl');
+  await page.locator('#ctl_syncNow').click();
+  await page.locator('#ctl_syncNow:enabled').waitFor();
+  assert.deepEqual(calls, [['POST','/api/drive/scan']]);
+});
+
+test('Quét chung chờ lưu thay đổi tài khoản, lỗi lưu thì không quét và thử lại được', async t => {
+  const page = await navigationPage(t);
+  const calls = [];
+  await page.route('**/api/accounts', route => {
+    calls.push(route.request().postDataJSON());
+    if (calls.length <= 2) return route.fulfill({status:500,json:{error:'Lỗi lưu thử'}});
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.route('**/api/scan/start', route => {
+    calls.push('start');
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.goto(base + '/#ctl');
+  const acc = page.locator('#accBody .ctl-account[data-id=a1]');
+  await acc.locator('summary').press('Enter');
+  const name = acc.locator('.a_name');
+  await name.fill('Tài khoản mẫu');
+  const save = page.waitForResponse('**/api/accounts');
+  await name.press('Tab');
+  await save;
+  const start = page.locator('#qStart');
+  await start.click();
+  await page.locator('#qStart:not([aria-busy])').waitFor();
+  const edit = {id:'a1',key:'name',value:'Tài khoản mẫu'};
+  assert.deepEqual(calls,[edit, edit]);
+  await start.click();
+  await page.locator('#qStart:not([aria-busy])').waitFor();
+  assert.deepEqual(calls,[edit, edit, edit, 'start']);
 });
 
 test('Thẻ khách vẽ lại khi đang xoá vẫn chặn bấm lặp, có thể thử lại sau lỗi', async t => {

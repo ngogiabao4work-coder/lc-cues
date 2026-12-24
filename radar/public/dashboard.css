@@ -17,30 +17,20 @@
 #homeRoot :disabled { opacity:.45; cursor:default }
 #homeRoot button.hm-primary { background:var(--ink); color:var(--card); border-color:var(--ink) }
 #homeRoot button.hm-primary:hover:not(:disabled) { background:var(--hm-accent); color:var(--card) }
-#homeRoot [hidden], #homeRoot .hm-period[hidden] { display:none }
-.hm-posting .hm-foot { margin-top:auto }
-.hm-posting [data-home="rep"] { margin-left:auto }
-.hm-tools,#hmDates,.hm-head,.hm-row,.hm-foot,.hm-sort,.hm-sort label {
-  display:flex; align-items:center; gap:10px;
-}
+#homeRoot [hidden] { display:none }
+.hm-tools,#hmDates,.hm-head,.hm-row,.hm-foot { display:flex; align-items:center; gap:10px }
 .hm-tools,#hmDates { flex-wrap:wrap; margin-bottom:18px }
-#homeRoot .hm-period { position:relative; display:flex }
-#homeRoot .hm-period .ico { position:absolute; top:10px; left:12px; pointer-events:none }
-#homeRoot .hm-period select { padding-left:36px; min-width:156px }
-#hmStamp { margin-right:auto }
-#homeRoot [data-home=reload], #homeRoot [data-home=close] { width:36px; padding:0 }
+#homeRoot [data-home=close] { width:36px; padding:0 }
 #hmDates label { display:flex; gap:8px; align-items:center }
 #hmError { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding:12px; margin-bottom:14px; color:var(--warn); background:var(--warnbg) }
-.hm-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:dense; gap:18px }
+.hm-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:16px }
 .hm-box { min-width:0; display:flex; flex-direction:column; padding:var(--hm-pad); background:var(--card); border:1px solid var(--line); border-radius:16px; container-type:inline-size }
-/* Cần xử lý luôn trọn hàng. Các thẻ còn lại đi từng đôi, thẻ lẻ cuối cùng cũng trọn hàng. */
-.hm-tasks, .hm-box:nth-last-child(1 of :not(.hm-tasks)):nth-child(odd of :not(.hm-tasks)) { grid-column:1/-1 }
 #homeRoot h2 { margin:0; font-size:19px; font-weight:640; line-height:1.35; letter-spacing:-.02em; color:var(--ink) }
 .hm-head,.hm-row,.hm-foot { justify-content:space-between; flex-wrap:wrap }
 .hm-head { margin-bottom:15px }
 #homeRoot button.hm-link { padding:0; gap:3px; min-height:26px; font-size:13px; color:var(--hm-accent); border:0; background:transparent }
 #homeRoot button.hm-link:hover:not(:disabled) { background:none; text-decoration:underline; text-underline-offset:4px }
-#hmStamp,.hm-caption,#homeRoot small,.hm-foot,.hm-chartTitle,.hm-empty,.hm-clear,.hm-systems span,#hmDialog p { font-size:13px; color:var(--mut); line-height:1.5 }
+.hm-caption,#homeRoot small,.hm-foot,.hm-chartTitle,.hm-empty,.hm-clear,#hmDialog p { font-size:13px; color:var(--mut); line-height:1.5 }
 .hm-totals { display:flex; flex-wrap:wrap; justify-content:space-between; gap:14px; margin:3px 0 10px }
 .hm-totals>div { display:grid; gap:3px; color:var(--mut); font-size:13px }
 .hm-totals strong { color:var(--ink); font-size:clamp(20px,4.65cqi,31px); font-weight:640; letter-spacing:-.03em; line-height:1.35 }
@@ -71,7 +61,7 @@
 #homeRoot .hm-goal button { min-height:30px }
 #homeRoot #hmGoal { display:block; margin-top:8px; width:100%; padding:12px; font-size:18px; cursor:text }
 #hmGoalForm .hm-primary { margin-left:auto }
-.hm-taskList { margin-bottom:16px; flex:1 }
+.hm-taskList { flex:1 }
 #homeRoot .hm-task { display:flex; width:100%; text-align:left; padding:10px 0; border:none; border-radius:0; background:none; gap:10px; min-height:44px }
 #homeRoot .hm-task+.hm-task { border-top:1px solid var(--line) }
 .hm-task span { flex:1 }
@@ -79,8 +69,6 @@
 .hm-task:is([data-home=review],[data-home=paused]) :is(b,.ico:first-child) { color:var(--ban) }
 .hm-task b { font-size:16px }
 .hm-clear { display:flex; gap:8px; align-items:center; padding:8px 0; font-size:14px }
-.hm-quick { display:grid; grid-template-columns:1fr 1fr; gap:8px }
-#homeRoot .hm-quick button { min-height:40px; font-size:13px; justify-content:start; padding:7px 10px; gap:9px }
 .hm-row { min-height:34px; gap:4px 10px }
 .hm-row span { color:var(--mut); overflow-wrap:anywhere }
 .hm-sep { margin-top:12px; padding-top:10px; border-top:1px solid var(--line) }
@@ -108,21 +96,25 @@
 .hm-goal progress { width:100%; height:7px; border:none; border-radius:10px; background:var(--card2); accent-color:var(--hm-accent) }
 .hm-goal progress::-webkit-progress-bar { background:var(--card2); border-radius:10px }
 .hm-goal progress::-webkit-progress-value { background:var(--hm-accent); border-radius:10px }
-.hm-systems { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; margin:12px 0 }
-#homeRoot button.hm-system-toggle { display:none }
-#homeRoot .hm-systems button { gap:6px; background:none; border:none; padding:6px; font-size:13px; text-align:left }
-#homeRoot .hm-systems button:hover { background:var(--card2) }
-.hm-systems b { font-weight:600 }
-.hm-systems span { font-size:13px; font-weight:400 }
-#homeRoot .hm-systems .hm-error, #homeRoot .hm-error span { color:var(--ban); font-weight:600 }
-#homeRoot .hm-systems .hm-error { background:var(--banbg) }
-#hmDialog { margin:auto; padding:24px; background:var(--card); color:var(--ink); border:1px solid var(--line2); border-radius:16px; width:min(485px,94vw); max-height:85dvh; box-shadow:0 14px 55px #0002; overflow:auto; scrollbar-color:var(--line2) var(--card) }
+.hm-systems { margin-top:18px; padding-top:14px; border-top:1px solid var(--line); font-size:13px; color:var(--mut); line-height:1.7 }
+.hm-systems .ico { vertical-align:middle; margin-right:5px; color:var(--ok) }
+.hm-systems a { color:inherit; text-decoration:underline; text-decoration-color:var(--line2); text-underline-offset:4px }
+.hm-systems a:hover { color:var(--acc) }
+.hm-systems .hm-error { color:var(--ban); font-weight:600 }
+.hm-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px }
+#homeRoot .hm-metric {
+  display:flex; flex-direction:column; gap:6px; align-items:start; justify-content:start;
+  padding:10px 12px; text-align:left; border-color:transparent; background:none;
+  color:var(--mut); font-size:14px; min-width:0; overflow-wrap:anywhere;
+}
+#homeRoot .hm-metric:hover { background:var(--card2) }
+.hm-metric strong { color:var(--ink); font-size:clamp(20px,3cqi,28px); line-height:1.25; font-weight:620 }
+.hm-metric > span { font-weight:500 }
+#homeRoot .hm-metric small { font-weight:400 }
+#hmWindow { width:auto; min-height:38px; font-size:14px }
+#hmDialog { margin:auto; padding:24px; background:var(--card); color:var(--ink); border:1px solid var(--line2); border-radius:16px; container-type:inline-size; width:min(660px,94vw); max-height:85dvh; box-shadow:0 14px 55px #0002; overflow:auto; scrollbar-color:var(--line2) var(--card) }
 #hmDialog::backdrop { background:var(--command-backdrop) }
 #hmDialog .hm-foot { margin-top:14px }
-.hm-sort { padding:7px 0 }
-.hm-sort label { flex:1; cursor:pointer }
-#hmDialog input[type=checkbox] { width:16px; height:16px; min-height:0; accent-color:var(--hm-accent); padding:0; margin:0 }
-#hmDialog [data-home=down] .ico { transform:rotate(180deg) }
 .hm-detail .hm-row { padding:10px 0; border-top:1px solid var(--line); flex-wrap:nowrap }
 .hm-detail .hm-row div { text-align:right; flex:none }
 .hm-detail small { display:block }
@@ -130,31 +122,13 @@
   #hmDialog[open] { animation:hm-enter .23s cubic-bezier(.16,1,.3,1) }
   @keyframes hm-enter { from { opacity:.8; transform:translateY(8px); box-shadow:0 5px 16px #0001 } }
 }
-@container (min-width:700px) {
-  .hm-tasks .hm-taskList { display:grid; grid-template-columns:1fr 1fr; gap:0 36px }
-  .hm-tasks .hm-clear { grid-column:1/-1 }
-  #homeRoot .hm-tasks .hm-task+.hm-task { border-top:0 }
-  .hm-tasks .hm-quick { grid-template-columns:repeat(4,1fr) }
-}
-@container (max-width:815px) {
-  .hm-grid { grid-template-columns:1fr; gap:14px }
-  #homeRoot button.hm-system-toggle {
-    display:flex; justify-content:space-between; width:100%; min-height:44px;
-    padding:6px 2px; margin-top:8px; color:var(--mut); background:none; border:0; font-size:13px;
-  }
-  .hm-system-toggle[aria-expanded=false] + .hm-systems { display:none }
-  .hm-system-toggle[aria-expanded=true] .ico { transform:rotate(180deg) }
+@container (max-width:650px) {
+  .hm-metrics { grid-template-columns:1fr 1fr; gap:5px }
+  #homeRoot .hm-metric { padding:10px 4px; font-size:13px }
+  #homeRoot .hm-metric small { font-size:12px }
 }
 @container (max-width:545px) {
-  #hmStamp { order:2; margin-left:auto; margin-right:0 }
-  #homeRoot [data-home=create] { order:1 }
-  .hm-tools::after { content:""; flex-basis:100%; height:0 }
-  .hm-systems { display:grid; grid-template-columns:1fr 1fr; gap:4px }
-  #homeRoot .hm-systems button { justify-content:start; flex-wrap:wrap; gap:2px 6px; min-height:40px }
-  #homeRoot .hm-systems button:last-child { grid-column:1/-1 }
   .hm-tools { gap:7px; margin-bottom:12px }
-  #homeRoot .hm-period { flex:1 }
-  #homeRoot .hm-period select { width:100% }
   #homeRoot .hm-totals { gap:12px }
   .hm-plot { flex-direction:column; gap:3px; min-height:146px }
   .hm-scale { margin:0; text-align:left; font-size:11px }
@@ -166,6 +140,5 @@
   .hm-all > b { grid-column:1 }
 }
 @container (max-width:365px) {
-  #homeRoot .hm-quick button { padding:6px; gap:5px; font-size:12px }
   .hm-bar span:last-child { font-size:10px }
 }
