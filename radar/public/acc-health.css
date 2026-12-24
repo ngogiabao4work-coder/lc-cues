@@ -1,23 +1,22 @@
-/* Sức khoẻ tài khoản trong Đăng bài → Tài khoản. */
-#ah_root { margin-top: 16px; overflow-wrap: anywhere; }
-#ah_root h3 { margin: 0 0 4px; font-size: var(--fs-lg); }
-#ah_root ul { list-style: none; margin: 0; padding: 0; }
-#ah_root p { margin: 4px 0 0; font-size: var(--fs-md); line-height: 1.5; }
-.ah-list > li { padding: 12px 0; border-top: 1px solid var(--po-hair); }
-.ah-list > li:first-child { border-top: 0; }
-.ah-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: var(--fs-sm); }
-.ah-top > b { font-size: var(--fs-md); }
-.ah-top .btn { margin-left: auto; }
-.ah-level { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+/* Đăng bài → Tài khoản: mỗi acc một khung. */
+.ah-grid { margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; }
+.ah-card { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.ah-card :is(p, ul) { margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); line-height: 1.5; }
+.ah-card p.mut { font-size: var(--fs-sm); }
+.ah-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.ah-level { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 600; }
 .ah-level svg { width: 16px; height: 16px; }
 .ah-level[data-level=stop], .ah-level[data-level=rest], .ah-fail { color: var(--ban); }
 .ah-level[data-level=watch] { color: var(--warn); }
 .ah-level[data-level=ok] { color: var(--mua); }
-.ah-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 10px; }
+.ah-health:empty { display: none; }
+.ah-do { gap: 6px; }
+.ah-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 8px; }
 .ah-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .ah-form small { flex: 1 0 100%; }
-#ah_root details { margin-top: 6px; font-size: var(--fs-sm); }
-#ah_root details li { padding: 4px 0; }
-.ah-probe { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: var(--fs-md); cursor: pointer; }
+.ah-card details { margin-top: 4px; font-size: var(--fs-sm); }
+.ah-card details li { padding: 4px 0; font-size: var(--fs-sm); }
+.ah-probe { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; font-size: var(--fs-md); cursor: pointer; }
 .ah-probe input { margin-top: 4px; flex: none; }
 .ah-probe small { display: block; }
+.ah-fail { margin: 12px 0 0; }

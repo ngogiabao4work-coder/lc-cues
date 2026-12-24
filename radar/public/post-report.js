@@ -4,7 +4,7 @@
   const el = id => document.getElementById(id);
   const review = el('po_review'), filter = el('po_repStatus'), output = el('po_rep');
   const reportData = el('po_reportData'), reportNotice = el('po_reportNotice');
-  let period = 'today', offset = 0, reportSeq = 0, reviewSeq = 0, reviewId = 0, reviewFocus = false;
+  let period = 'today', offset = 0, reportSeq = 0, reviewSeq = 0, reviewId = 0;
   let refreshAt = 0, reportKey = '', reviewKey = '', displayedPeriod = '';
 
   const number = new Intl.NumberFormat('vi-VN');
@@ -100,15 +100,25 @@
   }
 
   function revealReportTarget(target, focus = target) {
-    target.scrollIntoView({ block: 'start' });
+    target.scrollIntoView({ block: 'start', behavior: 'instant' });
     focus.focus({ preventScroll: true });
   }
 
-  function poGoReview(id = 0) {
-    reviewId = Number(id) || 0;
-    reviewFocus = !!reviewId;
+  let opened = Promise.resolve(), goSeq = 0;
+  function poReportOpen() { opened = Promise.all([poReport(), poReview()]); }
+  // Đợi cả hai bảng vẽ xong mới cuộn, vì bảng Lịch sử gửi ở trên dài ra sẽ đẩy chỗ cần xem đi.
+  async function poGoReview(id = 0) {
+    const mine = ++goSeq, wanted = reviewId = Number(id) || 0;
     poSubGo('rep');
-    if (!reviewFocus) revealReportTarget(el('po_reviewPanel'), el('po_reviewTitle'));
+    await opened;
+    if (mine !== goSeq || tab !== 'post' || poSub !== 'rep') return;
+    const node = wanted && el('po-review-' + wanted);
+    if (node) {
+      node.open = true;
+      return revealReportTarget(node, node.querySelector('summary'));
+    }
+    revealReportTarget(el('po_reviewPanel'), el('po_reviewTitle'));
+    if (wanted) flash('Lượt gửi này đã rời danh sách đối soát.');
   }
 
   /* Trang chủ mở thẳng danh sách theo kỳ và trạng thái đang xem */
@@ -158,20 +168,7 @@
         }
         reviewKey = key;
       }
-      if (reviewId) {
-        const node = el('po-review-' + reviewId);
-        if (reviewFocus) {
-          if (node) {
-            node.open = true;
-            revealReportTarget(node, node.querySelector('summary'));
-          } else {
-            revealReportTarget(el('po_reviewPanel'), el('po_reviewTitle'));
-            flash('Lượt gửi này đã rời danh sách đối soát.');
-          }
-          reviewFocus = false;
-        }
-        if (!node) reviewId = 0;
-      }
+      if (reviewId && !el('po-review-' + reviewId)) reviewId = 0;
     } catch {
       if (request === reviewSeq) { review.textContent = 'Chưa tải được lượt gửi. Bấm Làm mới để thử lại.'; reviewKey = ''; }
     }
@@ -266,5 +263,5 @@
     poReview();
     poReport();
   }, 5000);
-  Object.assign(window, { poReport, poReview, poGoReview, poGoHistory });
+  Object.assign(window, { poReport, poReportOpen, poReview, poGoReview, poGoHistory });
 })();

@@ -69,10 +69,10 @@ async function waitForCount(page, id, value) {
   await page.waitForFunction(([key,n]) => document.getElementById(key).textContent === n, [id, String(value)]);
 }
 
-for (const width of [1280, 390]) {
+for (const width of [1280, 640]) {
   test(`lọc ngày và mở đúng danh sách đối soát ở ${width}px`, async t => {
-    const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 },
-      locale: 'vi-VN', timezoneId: 'America/Los_Angeles', colorScheme: width === 390 ? 'dark' : 'light' });
+    const page = await browser.newPage({ viewport: { width, height: width === 640 ? 844 : 900 },
+      locale: 'vi-VN', timezoneId: 'America/Los_Angeles', colorScheme: width === 640 ? 'dark' : 'light' });
     page.setDefaultTimeout(10000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

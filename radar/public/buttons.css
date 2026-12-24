@@ -7,7 +7,7 @@
   --btn-danger-line: color-mix(in srgb, var(--warn) 32%, var(--card));
 }
 :root[data-theme="dark"] { --btn-primary-ink: var(--primary-ink-dark); }
-@media (max-width: 620px), (pointer: coarse) {
+@media (max-width: 620px) {
   :root { --btn-sm: 40px; --btn-md: 44px; --btn-lg: 48px; }
 }
 
@@ -148,7 +148,7 @@ button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua);
 .rnew { min-height: var(--btn-height); }
 .rnew:hover { background: var(--sideHi); }
 #pe_imgs button.ic:focus-visible { outline-offset: -3px; }
-@media (max-width: 620px), (pointer: coarse) {
+@media (max-width: 620px) {
   #pe_imgs > div > img { min-width: 90px; min-height: 90px; }
 }
 @media (max-width: 900px) {

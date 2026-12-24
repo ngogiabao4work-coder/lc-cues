@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.70.0 – Xoá bài quá 1 tháng, Bài đăng gọn lại
+
+- **Tự xoá bài quá 1 tháng:** Đăng bài → Nâng cao → Lịch sử gửi → **Bài quá 1 tháng**. Phần này **đang tắt**. Em xem trước các bài sẽ xoá rồi tự bật. Mỗi tài khoản xoá tối đa 10 bài một ngày, món đã bán trước. Bài có khách hỏi mua trong 7 ngày gần đây thì để lại. Bài đã xoá trên Facebook không lấy lại được.
+- Radar chỉ xoá khi đúng link, đúng chữ đã đăng và đúng menu bài của mình. Bài nào không chắc thì để lại, thử 3 lần không được thì đưa link cho em tự xoá. Tài khoản bị Facebook cảnh báo thì ngừng xoá 7 ngày.
+- **Bật bài chưa có ảnh** thì Radar tự gắn ảnh trong thư mục của món. Thư mục cũng trống thì hỏi trước khi bật.
+- **Món đã bật đăng nằm ở Bài đăng**, Chờ lên bài chỉ còn món chưa đăng. Dòng nào chưa có ảnh thì có nút **Gắn ảnh từ thư mục**, thiếu caption của acc nào cũng ghi ngay đó.
+- **Tài khoản:** mỗi acc một khung, gồm đang làm gì, có ổn không, vì sao dừng và các nút.
+- **Cập nhật xong Radar không tự tải lại trang** khi em còn chữ chưa lưu ở bài đang soạn, Bài tổng, đơn bán hay Cài đặt.
+- Sửa: công tắc bài trả về đúng chỗ khi lưu lỗi; tên món dài xuống dòng, không đẩy nút Sửa ra ngoài; món thiếu giá báo **Nhập giá**; nút Đối soát mở đúng chỗ ngay lần đầu.
+- Bỏ giao diện điện thoại, vì Radar chỉ mở được trên máy tính đang chạy nó. Cửa sổ thu nửa màn hình vẫn dùng bình thường.
+
 ## v5.69.0 – Web lccues.com
 
 - **Một cây bị vướng thì chỉ cây đó ở lại**, các cây khác vẫn lên web. Quản trị web → Tổng quan ghi rõ cây nào, ô nào, chữ nào, kèm nút Sửa. Radar nhận ra cả giá thu gõ tắt như "thu 4tr5".

@@ -79,7 +79,7 @@ test('Trang chủ đo mức hạn chế từng acc, bài bị từ chối có b�
   assert.equal(await card('gb').getAttribute('data-level'), 'ok');
   assert.match(await card('er').innerText(), /Chưa đủ số/);
   await shot(page, 'home-limits.png');
-  await page.setViewportSize({ width: 390, height: 900 });
+  await page.setViewportSize({ width: 640, height: 900 });
   assert.ok(await overflow(page) <= 0);
   await page.setViewportSize({ width: 1280, height: 1000 });
 

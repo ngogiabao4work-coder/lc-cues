@@ -1,4 +1,4 @@
-/* Chờ lên bài – món cần đăng và món đã có bài lên, theo trạng thái từ server.
+/* Chờ lên bài – món chưa bật đăng, theo trạng thái từ server. Món đã bật nằm ở Bài đăng.
    Mỗi món nối với 1 thư mục ảnh trong Google Drive (Kho / Đã Bán). Lệch với Notion thì tin thư mục. */
 (function () {
   let PW = null, pwFilter = 'can', pwBusy = false, pwPick = null, lastPayload = '', pwVersion;
@@ -43,7 +43,8 @@
     target='';
     if (tab!=='post' || poSub!=='wait') return;
     if (!kg && PW) {
-      const filter=['can','posted','later'].find(k=>PW.filters[k]?.includes(id));
+      if (PW.filters.posted.includes(id)) return postJobs.reveal(id);   // đã bật đăng thì nằm ở Bài đăng
+      const filter=['can','later'].find(k=>PW.filters[k].includes(id));
       $('#pw_find').value = '';
       if (filter) { pwFilter=filter; pwDraw(); }
     }
@@ -250,7 +251,7 @@
     const rows = PW.rows, counts = PW.filters;
     const can = counts.can.length;
     const unlinked = PW.unlinked || [];
-    const chips = [['can','Chưa đăng'], ['posted','Đã đăng'], ['later','Đã ẩn']];
+    const chips = [['can','Chưa đăng'], ['later','Đã ẩn']];
     if (unlinked.length) chips.push(['drive','Ảnh chưa nối kho']);
     if (CHECK.count) chips.push(['sales','Thiếu thông tin bán']);
     if (!chips.some(c => c[0] === pwFilter)) pwFilter = 'can';

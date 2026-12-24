@@ -53,7 +53,7 @@ function readPostState(poster, newBuyerCount, revision) {
     const cust = buyerRows.all(1).map(c => ({ ...c, wait: waitReason(c, { now, on: s.on, replyOn: s.replyOn,
       inWindow: minute >= s.win[0] && minute <= s.win[1], pausedUntil: Number(s.pausedUntil[c.acc] || 0),
       budget: once(budgets, c.acc, () => st.commentBudget(c.acc, s)), issue: once(issues, c.jobId, () => st.replyIssue(st.job(c.jobId))) }) }));
-    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), conflicts: st.conflicts(s), items, runs: st.runs(40), customers: cust,
+    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items, runs: st.runs(40), customers: cust,
       unverifiedCustomers: buyerRows.all(0),
       newBuyers: newBuyerCount(),
       reviewCount: st.reviewPublications(1)[0]?.total || 0, mixInfo: st.tongMix(), upInfo: st.upSummary(), hourWeights: st.hourWeights() };

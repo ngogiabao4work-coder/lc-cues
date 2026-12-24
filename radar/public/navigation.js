@@ -4,16 +4,6 @@
 const navigation = (() => {
   const menu = $('#nav');
   const links = $$('#nav button[data-t]');
-  const sales = $('#salesNav');
-  for (const name of ['warehouse','post','web']) {
-    const source = links.find(b=>b.dataset.t===name);
-    const b = document.createElement('button');
-    b.type='button';
-    b.append(source.querySelector('.i').cloneNode(true),name==='web'?'Quản trị web':PAGES[name][0]);
-    b.dataset.page=name;
-    b.onclick=()=>go(name);
-    sales.append(b);
-  }
   const shortcuts = links.filter(b => !['home','warehouse'].includes(b.dataset.t)).slice(0, 7);
   const postButtons = $$('#po_sub button[data-p]');
   const moreTabs = $('#po_moreTabs');
@@ -71,12 +61,6 @@ const navigation = (() => {
     if (hash !== location.hash) history[restoring ? 'replaceState' : 'pushState'](null, '', hash);
     navMoreSet(!!link.closest('#navMore'));
     // Bấm lại trang vẫn làm mới, nhưng không ghi thêm lịch sử.
-    const inSales = ['warehouse','post','web'].includes(next);
-    document.body.classList.toggle('in-sales',inSales);
-    for (const b of sales.children) {
-      if (b.dataset.page===next) b.setAttribute('aria-current','page');
-      else b.removeAttribute('aria-current');
-    }
     const entering = !current || tab !== next;
     if (current) scrolls.set(current, window.scrollY);
     if (current === '#warehouse/prices' && hash !== current) window.pricePanel?.mask();

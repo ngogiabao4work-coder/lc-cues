@@ -11,7 +11,7 @@ Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1,
 | 3. Khách hỏi và đọc giá | 9 đến 17 | Xong ở 5.67.0 |
 | 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Xong ở 5.68.0 |
 | 5. Web lccues.com | 27 đến 36 | Xong ở 5.69.0 |
-| 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Đang làm |
+| 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Xong ở 5.70.0 |
 
 ## Nhóm 1 · Nhóm đăng bài
 
@@ -78,16 +78,14 @@ Long chốt 24/12: chia theo hãng (riêng và chung, đăng cả hai), nhóm c�
 
 **Đã chọn:** món giữ cọc ghi "Đang giữ", vẫn xem được. Số 34 và 35 cần cập nhật máy chủ showroom mới có tác dụng.
 
-## Nhóm 6 · Bài đăng và giao diện
+## Nhóm 6 · Bài đăng và giao diện (xong, 5.70.0)
 
-- [ ] **Xoá bài đăng quá 1 tháng.** Chưa rõ xoá trên Facebook hay chỉ dọn trong Radar.
-- [ ] **37.** Bật đăng bài không có ảnh mà không hỏi. Tự gắn ảnh từ thư mục. `public/index.html`
-- [ ] **38.** Tự tải lại sau cập nhật làm mất phần đang gõ. `public/app-exit.js`
-- [ ] **39.** Bấm tới Đối soát lượt gửi vào sai chỗ lần đầu. `public/post-report.js`
-- [ ] **40.** Tên món dài đẩy nút Sửa ra ngoài màn hình. `public/index.html`
-- [ ] **41.** Món thiếu giá lại báo Giá cũ trong caption. `public/caption-prices.js`
-- [ ] **42.** Còn chữ chỉ tới Chạy thử, Đăng ngay đã bỏ. `public/index.html`
-- [ ] **43.** Công tắc bài hiện sai khi lưu lỗi. `public/index.html`
-- [ ] Gộp tab Đã đăng vào Bài đăng, mỗi acc một khung ở Tài khoản, bỏ phần giao diện điện thoại.
-
-**Cần chốt:** xoá bài ở đâu và mỗi ngày bao nhiêu bài, có bỏ phần điện thoại không.
+- [x] **Xoá bài đăng quá 1 tháng.** Xoá trên Facebook, mặc định tắt, Long tự bật. Tối đa 10 bài/ngày mỗi acc, cách nhau ít nhất 25 phút, món đã bán trước, bài có khách hỏi trong 7 ngày thì để lại, acc bị cảnh báo thì ngừng 7 ngày. Chỉ bấm khi khớp link, chữ bài, menu của mình và hộp hỏi xoá. `src/post-expire.js`. Chưa thử được trên Facebook thật.
+- [x] **37.** Bật bài chưa có ảnh thì tự gắn ảnh từ thư mục, thư mục trống thì hỏi. `src/job-photos.js`, `public/post-jobs.js`
+- [x] **38.** Còn chữ chưa lưu thì không tự tải lại sau cập nhật. `public/app-exit.js`
+- [x] **39.** Đối soát lượt gửi đợi hai bảng vẽ xong mới cuộn. `public/post-report.js`
+- [x] **40.** Tên món dài xuống dòng. `public/post-layout.css`
+- [x] **41.** Món thiếu giá báo Nhập giá. `public/caption-prices.js`
+- [x] **42.** Bỏ chữ chỉ tới Chạy thử, Đăng ngay. `public/index.html`, `docs/HUONG-DAN-TONG-THE.md`
+- [x] **43.** Lưu lỗi thì công tắc bài về chỗ cũ. `public/post-jobs.js`
+- [x] Bỏ mục Đã đăng ở Chờ lên bài, cảnh báo của nó chuyển sang Bài đăng. Mỗi acc một khung ở Tài khoản (`public/acc-health.js`). Bỏ kiểu dáng dưới 600px và thanh menu dưới đáy, vì app chỉ mở được trên máy chạy nó.

@@ -110,7 +110,7 @@ test('chia nhóm theo hãng: xem trước, dùng, đổi loại, nhập nhóm, q
   // Bài chọn danh sách bằng tay cũng có sẵn riêng và chung.
   assert.equal((await page.evaluate(() => postGroups.pick({ title: 'Mezz EX' }))).length, 2);
 
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 640, height: 844 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await page.locator('[data-pg=undo]').click();
   await page.locator('[data-pg=apply]').waitFor();

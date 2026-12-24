@@ -33,11 +33,3 @@
  #post #pw_kg .kg-product{grid-template-columns:56px minmax(0,1fr) auto;gap:10px}
  .kg-product .kg-buttons{grid-column:2/-1}
 }
-@media(max-width:600px){
- #post #pw_kg .kg-product{grid-template-columns:56px minmax(0,1fr)}
- .kg-product .kg-money,.kg-product .kg-buttons{grid-column:1/-1;justify-self:start;text-align:left}
- .kg-money small{display:inline;margin-left:10px}
- .kg-filters{width:100%}
- .kg-buttons{justify-content:start}
- .kg-panel .chips{max-width:100%;flex-wrap:wrap}
-}

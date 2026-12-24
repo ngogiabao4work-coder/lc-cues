@@ -318,7 +318,7 @@ test('Thanh dính đáy đếm và lưu cả hai tab, chỉ đúng món còn l�
   const add = sql.prepare("INSERT INTO items(id,name,price,status,stt) VALUES (?,?,2000000,'Còn hàng',?)");
   for (let n=4; n<=24; n++) add.run('trade:'+n,'Cây đổi '+n,n+1);
   sql.prepare("INSERT INTO pjob(title,itemId,kind,active,status,createdAt,updatedAt) VALUES ('Chuôi Mộc',?,'',1,'dang',1,1)").run(main);
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:640,height:844});
   await table();
   const bar = page.locator('#pr_drafts'), all = page.locator('#pr_saveAll');
   const shot = async name => { if (process.env.LCR_PRICE_SHOT) await page.screenshot({path:path.join(process.env.LCR_PRICE_SHOT,'D-'+name+'.png')}); };
@@ -334,34 +334,19 @@ test('Thanh dính đáy đếm và lưu cả hai tab, chỉ đúng món còn l�
   assert.equal(await bar.locator('b').innerText(),'5 giá chưa lưu');
   await page.locator('#pr_find').fill('');
 
-  // Ở đầu trang vẫn bấm được, nằm trên thanh menu dưới. Cuộn hết trang thì dòng cuối không bị che.
+  // Ở đầu trang vẫn bấm được. Cuộn hết trang thì dòng cuối không bị che.
   const inside = async () => {
-    const [box,menu] = await Promise.all([bar.boundingBox(),page.locator('#salesNav').boundingBox()]);
-    assert.ok(box.y>0 && box.y+box.height<=menu.y,'Thanh phải nằm trọn trên menu dưới');
+    const box = await bar.boundingBox();
+    assert.ok(box.y>0 && box.y+box.height<=844,'Thanh phải nằm trọn trong màn hình');
     return box;
   };
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
   await inside();
-  await shot('gia-chua-luu-390');
+  await shot('gia-chua-luu-640');
   await page.evaluate(()=>scrollTo({top:document.body.scrollHeight,behavior:'instant'}));
   const end = await row(last).boundingBox();
   assert.ok(end.y+end.height<=(await inside()).y,'Thanh che dòng cuối');
-  await shot('gia-cuoi-bang-390');
-
-  // Bàn phím ảo cao 330px: thanh nhích lên trên bàn phím và ô đang gõ không nằm dưới thanh.
-  await input(last,'up').focus();
-  await page.evaluate(()=>{
-    Object.defineProperty(visualViewport,'height',{value:innerHeight-330,configurable:true});
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
-  const [box,field] = await Promise.all([bar.boundingBox(),input(last,'up').boundingBox()]);
-  assert.ok(box.y+box.height<=844-330,'Thanh nằm dưới bàn phím');
-  assert.ok(field.y+field.height<=box.y,'Thanh che ô đang gõ');
-  await page.evaluate(()=>{
-    delete visualViewport.height;
-    visualViewport.dispatchEvent(new Event('resize'));
-  });
-  await inside();
+  await shot('gia-cuoi-bang-640');
 
   // Đang ở tab Chưa đăng, có bộ lọc: vẫn lưu cả món ở tab kia và món bị lọc che.
   await page.locator('#pr_find').fill('Cây đổi 6');
@@ -370,7 +355,7 @@ test('Thanh dính đáy đếm và lưu cả hai tab, chỉ đúng món còn l�
   assert.deepEqual([stored(main).price,stored(main).priceUp,stored(last).priceUp,stored('trade:6').priceUp],[2500000,2400000,1900000,1600000]);
   const chip = bar.locator('[data-pr-goto]');
   assert.equal(await chip.innerText(),'Cây đổi 5: sai giá đăng');
-  await shot('gia-con-loi-390');
+  await shot('gia-con-loi-640');
   await page.locator('#pr_active').click();
   await chip.click();
   assert.equal(await page.locator('#pr_idle').getAttribute('aria-selected'),'true');

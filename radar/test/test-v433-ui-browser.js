@@ -127,7 +127,7 @@ test('thị trường bỏ qua phản hồi đến sau khi đổi tab', async t=
   assert.deepEqual(errors,[]);
 });
 
-for (const [width, height, scheme] of [[1366, 900, 'light'], [390, 844, 'dark']]) {
+for (const [width, height, scheme] of [[1366, 900, 'light'], [640, 844, 'dark']]) {
   test(`Nút, icon và bàn phím ở ${width}px · ${scheme}`, async t => {
     const page = await pageFor(t, { viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
     const errors = [];
@@ -244,7 +244,7 @@ test('Dừng quét ở thanh bên cần xác nhận, bấm lặp chỉ gửi m�
   assert.equal(posts, 1);
 });
 
-for (const [width, colorScheme] of [[1280, 'light'], [390, 'dark']]) {
+for (const [width, colorScheme] of [[1280, 'light'], [640, 'dark']]) {
   test('Điều khiển · quét chung, từng tài khoản và các mục gập ở ' + width + 'px', async t => {
     const page = await navigationPage(t, {viewport:{width, height:844}, colorScheme});
     const posts = [];
@@ -310,7 +310,7 @@ for (const [width, colorScheme] of [[1280, 'light'], [390, 'dark']]) {
 }
 
 test('Điều khiển chỉ mở ô số ở Tuỳ chỉnh, đổi chế độ giữ nguyên giá trị đã lưu', async t => {
-  const page = await navigationPage(t, {viewport:{width:390,height:844}});
+  const page = await navigationPage(t, {viewport:{width:640,height:844}});
   const presets = [];
   await page.route('**/api/scan/preset', async route => {
     const request = route.request();
@@ -423,7 +423,7 @@ test('Thẻ khách vẽ lại khi đang xoá vẫn chặn bấm lặp, có thể
 });
 
 test('Nút lưu mục tiêu chỉ áp dụng cho tài khoản đã chọn, giữ nháp riêng khi chuyển tài khoản', async t => {
-  const page = await pageFor(t, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await pageFor(t, { viewport: { width: 640, height: 844 }, isMobile: true, hasTouch: true });
   const sent = [];
   const hold = Promise.withResolvers();
   await page.route('**/*', async route => {
@@ -640,7 +640,7 @@ test('Bảng gọn nằm trong Cài đặt và được nhớ, mức khởi đ�
 });
 
 test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã chọn trong khung', async t => {
-  const page = await navigationPage(t, {isMobile:true, hasTouch:true, viewport:{width:390,height:844}});
+  const page = await navigationPage(t, {isMobile:true, hasTouch:true, viewport:{width:640,height:844}});
   await page.goto(base + '/#post/lists');
   for (const name of ['mkt','set','ctl','tools','post/lists']) {
     await page.evaluate(name => { location.hash = name; }, name);
@@ -648,7 +648,7 @@ test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã 
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     assert.equal(await page.evaluate(() => window.scrollY), 0, 'đầu trang ' + name);
   }
-  for (const width of [320,390,700,701,900,1366]) {
+  for (const width of [640,700,701,900,1366]) {
     await page.setViewportSize({width,height:844});
     await page.keyboard.press('Alt+7');
     await expectPage(page, 'set');
@@ -678,7 +678,7 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
   await page.waitForFunction(() => !!PO);
   const more = page.locator('#po_moreTabs');
   const advanced = page.locator('#po_advanced');
-  for (const width of [1366,390,320]) {
+  for (const width of [1366,640]) {
     await page.setViewportSize({width,height:844});
     const layout = await page.evaluate(() => {
       postLayout.status({...PO, settings:{...PO.settings,on:true}, accs:PO.accs.map(a=>({...a,busy:true}))});
@@ -716,7 +716,7 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
 });
 
 test('Tạo bài giữ bản nháp và bộ lọc Chờ lên bài khi đi qua Điều khiển', async t => {
-  const page = await navigationPage(t, {viewport:{width:390,height:844}});
+  const page = await navigationPage(t, {viewport:{width:640,height:844}});
   await page.route(base + '/api/post/groups', r => r.continue());
   await page.route(base + '/api/post/preview', r => r.continue());
   await page.route(base + '/api/post/fb-preview', r => r.continue());
@@ -808,7 +808,7 @@ test('Radar xoá lịch sử lệnh cũ, giữ phím mặc định của trình 
   assert.equal(await page.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,cancelable:true,bubbles:true}))),true);
 });
 
-for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
+for (const [width,theme] of [[1366,'light'],[640,'dark']]) {
   test('Đăng bài gọn · tìm, sửa, lọc, mở công cụ và giữ cài đặt ở '+width+'px', async t => {
     const page = await navigationPage(t, {viewport:{width,height:850}, colorScheme:theme});
     await page.route(base + '/api/post/preview', r => r.continue());
@@ -1056,7 +1056,7 @@ test('chế độ Ngày: ba cột, gộp phiên bị bỏ, tiến độ tự c�
   assert.equal(await day.isVisible(),false,'Nhớ chế độ Tuần sau khi tải lại');
   await page.locator('#pc_grid .pc-hd.today').click();
   await day.locator('.pd-row.run').waitFor();
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:640,height:844});
   await page.waitForFunction(()=>document.querySelectorAll('#pc_day .pd-col').length===1);
   const starts=await day.locator('.pd-row:is(.run,.wait) .pd-h time').allTextContents();
   assert.deepEqual(starts,[...starts].sort(),'Màn hẹp trộn ba tài khoản theo giờ');
@@ -1192,7 +1192,7 @@ test('khung Facebook đổi theo caption trong một giây, máy tính và đi�
   await page.locator('.fb-expand .fb-card').waitFor();
   await page.locator('.fb-expand [data-fb=expand]').click();
   await box.locator('.fb-card').waitFor();
-  await page.setViewportSize({width:390,height:830});
+  await page.setViewportSize({width:640,height:830});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   const bad=await page.request.post(base+'/api/post/fb-preview',{data:{acc:'ba',images:['../outside.jpg']}});
   assert.equal(bad.status(),400);

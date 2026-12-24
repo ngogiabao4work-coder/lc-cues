@@ -50,7 +50,7 @@ test.after(async()=>{
 });
 
 async function open(t,route,width=1280) {
-  const p=await browser.newPage({viewport:{width,height:800},locale:'vi-VN',colorScheme:width===390?'dark':'light'});
+  const p=await browser.newPage({viewport:{width,height:800},locale:'vi-VN',colorScheme:width===640?'dark':'light'});
   p.setDefaultTimeout(9000);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -88,7 +88,7 @@ test('Radar và Khách hỏi mở cùng hồ sơ, giữ lịch sử bình luận
 });
 
 test('Màn hình hẹp, tự hẹn phụ kiện, sửa bản nháp, mở lại, hoàn thành và bỏ hẹn',async t=>{
-  const p=await open(t,'radar',390);
+  const p=await open(t,'radar',640);
   await p.click('#customerOpen');
   await p.selectOption('#customerSearch select','purchased');
   await p.fill('#customerSearch input','biet danh');

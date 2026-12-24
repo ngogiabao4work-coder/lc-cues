@@ -56,9 +56,3 @@
 @media(max-width:800px) {
   .top #askOpen span { display:none }
 }
-@media(max-width:540px) {
-  #askExamples > div { grid-template-columns:1fr }
-  #askAnswer article { grid-template-columns:1fr auto; gap:var(--s1) var(--s2) }
-  #askAnswer article > div { grid-column:1/-1 }
-  #askAnswer article strong { font-weight:560 }
-}

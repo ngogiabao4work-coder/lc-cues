@@ -476,7 +476,7 @@ test('Cần kiểm tra chỉ có loại đang có món, về lưới vẫn giữ
 });
 
 test('ảnh lưới bản 640, ô tìm một viền, khung hướng dẫn đóng thì không đổ bóng, điện thoại chọn loại trong ô', async t => {
-  const { page, mock } = await open(t, {}, { viewport: { width: 390, height: 844 }, hasTouch: true });
+  const { page, mock } = await open(t, {}, { viewport: { width: 640, height: 844 }, hasTouch: true });
   await page.waitForFunction(() => document.querySelector('#wh_grid img')?.complete);
   assert.ok(mock.photos.filter(q => !q.includes('dir=kg')).every(q => new URLSearchParams(q).get('w') === '640' && !q.includes('thumb')));
   assert.equal(await page.locator('#wh_grid img').first().getAttribute('loading'), 'lazy');
@@ -508,16 +508,16 @@ test('chưa đọc được Kho lần đầu thì có lời và Thử lại', as
   await page.locator('#wh_grid article').first().waitFor();
 });
 
-test('1280 và 390, sáng và tối: không tràn ngang, thấy cây đầu tiên ngay màn đầu', async t => {
-  for (const width of [1280, 390]) for (const theme of ['light', 'dark']) {
-    const { page } = await open(t, {}, { viewport: { width, height: width === 390 ? 844 : 900 }, hasTouch: width === 390 });
+test('1280 và 640, sáng và tối: không tràn ngang, thấy cây đầu tiên ngay màn đầu', async t => {
+  for (const width of [1280, 640]) for (const theme of ['light', 'dark']) {
+    const { page } = await open(t, {}, { viewport: { width, height: width === 640 ? 844 : 900 }, hasTouch: width === 640 });
     await page.evaluate(v => { document.documentElement.dataset.theme = v; }, theme);
     await page.waitForFunction(() => [...document.querySelectorAll('#wh_grid img')].slice(0, 2).every(i => i.complete));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const first = await page.locator('#wh_grid .wh-name').first().boundingBox();
-    assert.ok(first.y + first.height < (width === 390 ? 780 : 800), 'tên cây đầu tiên ở ' + first.y);
+    assert.ok(first.y + first.height < (width === 640 ? 780 : 800), 'tên cây đầu tiên ở ' + first.y);
     await shot(page, width + '-' + theme);
-    if (width === 390) await shot(page, '390-' + theme + '-full', { fullPage: true });
+    if (width === 640) await shot(page, '640-' + theme + '-full', { fullPage: true });
     await more(page).press('Enter');
     const panel = await page.locator('#wh_more > div').boundingBox();
     assert.ok(panel.x >= 0 && panel.x + panel.width <= width);

@@ -120,8 +120,8 @@ test('tạo bài: món thiếu ảnh bỏ một lần bấm, thiếu nhóm thì 
 });
 
 test('Kho chọn nhiều món theo thứ tự, giữ lựa chọn khi lọc và mở Bài tổng', async t => {
-  const page = await open(t, 390);
-  await page.click('#salesNav [data-page=warehouse]');
+  const page = await open(t, 640);
+  await page.click('#nav [data-t=warehouse]');
   await page.fill('#wh_query','ngon hai');
   await page.click('[data-item=m2] [data-wh=pick]');
   await page.fill('#wh_query','ngon mot');
@@ -131,7 +131,7 @@ test('Kho chọn nhiều món theo thứ tự, giữ lựa chọn khi lọc và 
   assert.deepEqual(await page.locator('#pt_members .pt-card').evaluateAll(cards=>cards.map(c=>c.dataset.ptMember)), ['m2','m1']);
   await page.click('[data-pt-jump=pt-text]');
   assert.ok(await page.locator('#pt_cap_main textarea').first().isVisible());
-  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),640);
   await page.fill('#pt_title','Bài từ kho');
   await page.click('[data-pt-draft]');
   await page.waitForSelector('#pt_dlg',{state:'hidden'});
@@ -222,7 +222,7 @@ test('chọn Cây chủ lực, cây chính, ảnh riêng: đếm đúng, xem tr�
 });
 
 test('Drive tắt, mất mạng và màn hẹp', async t => {
-  const page = await open(t, 390);
+  const page = await open(t, 640);
   await page.locator('[data-pt-new]').click();
   const url = '**/api/post/drive-photos?itemId=m1';
   await page.route(url, r => r.fulfill({ json: { dir: '', photos: [], v: [], heic: 0, state: 'offline', issue: '' } }));

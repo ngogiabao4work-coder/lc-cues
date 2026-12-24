@@ -44,7 +44,7 @@ const postLayout = (() => {
     if (running) parts.push(running + ' đang chạy');
     if (paused) parts.push(paused + ' tạm nghỉ');
     el.textContent = parts.join(' · ');
-    if (controls.open) poAccs();
+    if (controls.open) accHealth.draw();
   }
   // Chỉ dựng phần đang xem. Giữ tìm kiếm và bộ lọc khi dữ liệu nền thay đổi.
   function show(pane) {
@@ -112,7 +112,7 @@ const postLayout = (() => {
   $('#po_filter').addEventListener('change', filterJobs);
   $('#po_source').addEventListener('change', filterJobs);
   $('#pw_find').addEventListener('input', filterWaiting);
-  controls.addEventListener('toggle', () => { if (PO && controls.open) poAccs(); });
+  controls.addEventListener('toggle', () => { if (controls.open) accHealth.draw(); });
   $('#po_activity').addEventListener('toggle', e => { if (e.target.open) poMy(); });
   $('#po_history').addEventListener('toggle', e => { if (e.target.open && PO) poRuns(); });
   // Popover gốc hỗ trợ Escape, bấm ngoài để đóng và không bị bảng cắt.

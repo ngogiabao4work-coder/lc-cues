@@ -43,7 +43,7 @@ test.after(async () => {
 });
 
 async function open(t, width) {
-  const page = await browser.newPage({viewport:{width,height:810}, colorScheme:width === 390 ? 'dark' : 'light'});
+  const page = await browser.newPage({viewport:{width,height:810}, colorScheme:width === 640 ? 'dark' : 'light'});
   const errors = [], requests = [];
   page.on('pageerror', e => errors.push(e.message));
   t.after(async () => {
@@ -78,7 +78,7 @@ async function open(t, width) {
       case 'create':
         data.rows.shift();
         data.recent.push({title:candidate.title,stt:11,at:Date.now()});
-        if (width === 390) return route.abort();
+        if (width === 640) return route.abort();
         break;
     }
     return route.fulfill({json:data});
@@ -125,7 +125,7 @@ test('Duyệt trong Điều khiển, bật tự động, hoàn tác bỏ qua và
 });
 
 test('Màn hình hẹp và mất phản hồi khi tạo, đối chiếu lại mà không gửi lần hai',async t => {
-  const {page,requests} = await open(t,390);
+  const {page,requests} = await open(t,640);
   page.once('dialog',d => d.accept());
   await page.click('#stockImportList [data-action=create]');
   await page.getByText('Chưa xác nhận tạo món', {exact:false}).waitFor();

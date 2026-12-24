@@ -64,7 +64,7 @@ async function open(t,width=1240) {
 }
 
 test('Săn hàng ở Đã ghi nhớ, mở thêm khách, đánh dấu rồi xem lại trên màn hình nhỏ',async t=>{
-  const {p}=await open(t,390);
+  const {p}=await open(t,640);
   await p.click('#ndOpen');
   await p.click('[data-nd=hunt]');
   const entry=p.locator('#ndDialog .ms-entry').first();

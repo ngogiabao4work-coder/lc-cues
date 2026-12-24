@@ -19,8 +19,15 @@
   const source = e => ({control:'qQuit', page:tab, view,
     input:e.isTrusted ? (e.detail ? 'pointer' : 'key') : ''});
 
-  // Hỏi trước khi mất giá hoặc hồ sơ món đang sửa. Đang tắt app hoặc đã bấm Tải lại trang thì không hỏi thêm.
-  const unsaved = () => window.pricePanel?.unsaved() ? 'giá' : window.itemPanel?.unsaved() ? 'thay đổi' : '';
+  // Hỏi trước khi mất phần đang sửa. Đang tắt app hoặc đã bấm Tải lại trang thì không hỏi thêm.
+  const unsaved = () => window.pricePanel?.unsaved() ? 'giá' : window.itemPanel?.unsaved() ? 'thay đổi'
+    : poEd && poEd.savedState !== poDraftState() ? 'bài đang soạn' : window.ptUnsaved?.() ? 'bài tổng đang soạn'
+    : poCfgTouched || settingEdits.size ? 'cài đặt' : '';
+  // Chữ em đã gõ mà còn nằm trong ô đang hiện, như đơn bán hay hồ sơ khách. Có thì không tự tải lại trang.
+  const typed = new Map();
+  document.addEventListener('input', e => { if (e.isTrusted && e.target.matches('input,textarea')) typed.set(e.target, e.target.value); }, true);
+  const typing = () => document.activeElement?.matches('input,textarea,select,[contenteditable]') || !!document.querySelector('dialog[open]')
+    || [...typed].some(([el, value]) => value && el.isConnected && el.value === value && el.getClientRects().length);
   window.addEventListener('beforeunload', e => {
     if (!leaving && (!pending || pending.action === 'restart') && unsaved()) e.preventDefault();
   });
@@ -110,9 +117,8 @@
       const v = await res.json();
       if (seq !== revision) return;
       if (boot && v.boot !== boot) {
-        const typing = document.activeElement?.matches('input,textarea,select,[contenteditable]');
         const left = unsaved();
-        if (typing || poEd || poCfgTouched || left) return show('Đã mở Radar ' + v.version + '.' +
+        if (left || poEd || typing()) return show('Đã mở Radar ' + v.version + '.' +
           (left ? ' Còn '+left+' chưa lưu, tải lại sẽ mất.' : ''), 'Tải lại trang', reload);
         return reload();
       }

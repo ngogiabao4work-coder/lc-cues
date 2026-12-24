@@ -161,20 +161,6 @@ window.pricePanel = (() => {
     const chip = e.target.closest('[data-pr-goto]');
     if (chip) goTo(chip.dataset.prGoto);
   };
-  // Bàn phím ảo che phần dưới trang: nâng thanh lên trên bàn phím và không để thanh đè ô đang gõ.
-  const view = window.visualViewport;
-  function lift(e) {
-    const keyboard = view.scale>1.05 ? 0 : Math.round(innerHeight-view.height-view.offsetTop);
-    bar.style.bottom = keyboard>120 ? keyboard+8+'px' : '';
-    const field = document.activeElement;
-    if (e.type==='scroll' || keyboard<=120 || bar.hidden || !field?.matches('#pr_table [data-pr-key]')) return;
-    const hidden = field.getBoundingClientRect().bottom+12-bar.getBoundingClientRect().top;
-    if (hidden>0) window.scrollBy({top:hidden,behavior:'instant'});
-  }
-  if (view) {
-    for (const type of ['resize','scroll']) view.addEventListener(type,lift);
-    table.addEventListener('focusin',lift);
-  }
   // Đổi giá đăng không kéo theo giá đã đặt riêng. Nhắc lại để khỏi quên, không tự xoá.
   // Lưu xong vẫn nhắc (state.kept) đến khi bấm, đặt giá khác hoặc sang món khác.
   const automatic = {up:['Bằng giá đăng',n=>n],web:['Để tự tính',webPrice]};

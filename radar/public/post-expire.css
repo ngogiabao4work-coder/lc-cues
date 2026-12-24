@@ -1,0 +1,6 @@
+/* Bài quá 1 tháng. */
+.px-body { display: grid; gap: 14px; padding-top: 8px; line-height: 1.5; overflow-wrap: anywhere; }
+.px-body p, .px-body ul { margin: 0; }
+.px-body ul { padding: 0; list-style: none; display: grid; gap: 10px; }
+.px-body li small { display: block; color: var(--mut); }
+.px-on { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }

@@ -43,7 +43,7 @@ test.after(async()=>{
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});
 });
 async function open(t,route='#radar',width=1280) {
-  const p=await browser.newPage({viewport:{width,height:860},locale:'vi-VN',colorScheme:width===390?'dark':'light'});
+  const p=await browser.newPage({viewport:{width,height:860},locale:'vi-VN',colorScheme:width===640?'dark':'light'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.on('dialog',d=>d.accept());
@@ -97,7 +97,7 @@ test('Ghi nhớ từ bài, tự điền, hẹn, xem thống kê và mở lại',
   assert.match(await p.innerText('#ndBody tbody'),/EC9/);
 });
 test('Màn hình nhỏ, thêm thủ công, kiểm tra ngân sách, thoát, xóa, hiển thị văn bản an toàn',async t=>{
-  const p=await open(t,'#radar',390);
+  const p=await open(t,'#radar',640);
   await p.click('#ndOpen');
   await action(p,'add');
   await p.fill('#ndForm [name=name]','Khách <img src=x onerror=alert(1)>');
@@ -168,7 +168,7 @@ test('Vốn che khi chuyển tab và lãi đổi theo giá đang nhập',async t
 });
 
 test('Mở Bảng giá từ Trang chủ, lọc theo mã và xem món thiếu ảnh trên màn hình hẹp',async t=>{
-  const p=await open(t,'#home',390);
+  const p=await open(t,'#home',640);
   await p.locator('#nav [data-t=warehouse]').click();
   await p.locator('[data-wh=prices]').click();
   await p.waitForURL('**/#warehouse/prices');

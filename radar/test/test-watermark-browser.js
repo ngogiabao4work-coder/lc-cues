@@ -101,7 +101,7 @@ test('Logo trên ảnh · lưới 9 vị trí, xem bản nháp, lưu chung và g
   await open(editor);
   await shown(editor);
   assert.equal(await editor.locator('.wm-override').inputValue(),'off');
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:640,height:844});
   assert.ok(await editor.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.deepEqual(errors,[]);
 });

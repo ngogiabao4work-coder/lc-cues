@@ -400,11 +400,6 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 .r-draft > div { display:flex; align-items:center; gap:var(--s2); margin-block:var(--s1) }
 .r-draft textarea { flex:1; min-width:0; min-height:4.5em; font:inherit; padding:var(--s2); resize:vertical }
 .r-draft button { flex:none; white-space:nowrap }
-@media(max-width:580px) {
-  .r-draft > div { flex-direction:column; align-items:stretch }
-  .r-draft textarea { min-height:7em }
-  .r-draft button { align-self:flex-end }
-}
 #r_body tr.cur.fresh>td { animation:none }
 .r-matches .stock-hit { white-space:normal; text-align:left; background:var(--card2); }
 .pw-item-card[data-match-stock]:focus { outline:2px solid var(--acc); outline-offset:2px; }
@@ -463,9 +458,6 @@ main > section{scroll-margin-top:100px}
   .ctl-item h2{margin-bottom:var(--s-3px)}
 }
 @media(max-width:900px){main > section{scroll-margin-top:200px}}
-@media(max-width:540px){
-  .top{flex-wrap:wrap;gap:var(--s-6px) var(--s2)}
-}
 .po-report-table{overflow-x:auto}
 .po-report-table table{min-width:600px}
 .po-report-table td{vertical-align:top}
@@ -555,6 +547,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-groups.css">
 <link rel="stylesheet" href="/acc-health.css">
 <link rel="stylesheet" href="/post-refused.css">
+<link rel="stylesheet" href="/post-expire.css">
 <link rel="stylesheet" href="/verdict.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/assistant.css">
@@ -606,7 +599,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button type="button" class="btn appupd" id="appUpdate" hidden></button>
   </div>
 </aside>
-<div id="salesNav" role="navigation" aria-label="Bán hàng"></div>
 <main>
 <div id="rc_notice" class="rc-panel" role="region" aria-label="Phiên đang tạm dừng" hidden></div>
 <div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button></div>
@@ -825,9 +817,8 @@ tr.rsep:hover td{background:var(--warnbg)}
         <span class="mut" id="po_onTxt"></span></div>
       <div class="row" style="gap:var(--s-6px)"><button class="btn" id="po_reviewBtn" hidden onclick="poGoReview()">Đối soát lượt gửi</button><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch tự động</button></div>
     </div>
-    <div id="po_accs" class="grid" style="margin-top:var(--s3);grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))"></div>
-    <div id="ah_root" role="group" aria-label="Sức khoẻ tài khoản"></div>
-    <div id="po_conf" style="margin-top:var(--s-10px)"></div>
+    <div id="po_accs" class="grid ah-grid"></div>
+    <div id="ah_root"></div>
     <details class="help"><summary>Cách hoạt động & an toàn</summary>
       Mỗi acc có <b>một Chrome riêng</b> (đăng nhập 1 lần). Tới giờ, app vào từng nhóm, lướt một chút, bấm "Bạn viết gì đi…", gõ chữ, gắn ảnh, <b>kiểm chữ đủ – ảnh hiện – nút Đăng sáng</b> rồi mới bấm Đăng.<br>
       <b>Giờ:</b> "App tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món – cùng nhóm đăng lại sau 24–36 giờ. "Em chọn giờ" chạy đúng giờ em đặt.<br>
@@ -1063,6 +1054,10 @@ tr.rsep:hover td{background:var(--warnbg)}
       <div id="po_reportWhy"></div>
     </div>
   </div>
+  <details id="po_expire" class="card po-fold">
+    <summary>Bài quá 1 tháng</summary>
+    <div id="px_body" class="px-body"></div>
+  </details>
   <div class="card" id="po_reviewPanel">
     <div class="row" style="justify-content:space-between"><h2 id="po_reviewTitle" tabindex="-1" style="margin:0">Đối soát lượt gửi</h2>
       <div class="row">
@@ -1548,7 +1543,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.69.0';
+const UI_VERSION = '5.70.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2831,7 +2826,7 @@ function renderPostTab(p) {
   if (p === 'cal') pcLoad();
   if (p === 'wait') pwLoad();
   if (p === 'tong') window.ptList?.();
-  if (p === 'rep') { poReview(); poReport(); }
+  if (p === 'rep') poReportOpen();
   if (p === 'lists') { window.postGroups?.open(); window.postApproval?.open(); }
 }
 $('#post .popane[data-p="cfg"]').addEventListener('input', event => {
@@ -2881,7 +2876,7 @@ async function readPost() {
   PO = next;
   const s = PO.settings;
   $('#po_saveSettings').disabled = false;
-  $('#po_on').checked = s.on; $('#po_onTxt').innerHTML = s.on ? '<b class="up">Đang chạy</b> – app tự đăng, up, trả lời khách (app phải đang mở)' : 'Đang tắt. Mở Bài đăng → Thêm để chạy thử hoặc đăng ngay.';
+  $('#po_on').checked = s.on; $('#po_onTxt').innerHTML = s.on ? '<b class="up">Đang chạy</b>. App tự đăng, up, trả lời khách khi đang mở' : 'Đang tắt. Bật lên thì app đăng theo Lịch đăng.';
   const reviewButton = $('#po_reviewBtn');
   reviewButton.hidden = !PO.reviewCount;
   reviewButton.textContent = `Đối soát lượt gửi (${PO.reviewCount || 0})`;
@@ -2890,7 +2885,6 @@ async function readPost() {
   postLayout.show(poSub);
   poCust();
   window.ptList?.();
-  $('#po_conf').innerHTML = false && PO.conflicts.length ? `<div class="alert on" style="flex-direction:column;align-items:flex-start;gap:var(--s1)"><span>⚠️ Giờ em chọn bị chồng trong cùng acc (bài sau phải chờ bài trước):</span>${[...new Set(PO.conflicts.map(c => `${DAYN[c.day]} · ${accName(c.acc)}: ${c.msg}`))].map(x => `<span style="font-weight:500">• ${esc(x)}</span>`).join('')}</div>` : '';
   poBuyerBadges();
   postRenderedVersion = next.v;
   updateJobsAge();
@@ -2967,19 +2961,7 @@ async function poCfgSave() {
   if ($('#pc_notify').checked && window.Notification && Notification.permission === 'default') Notification.requestPermission();
   $('#pc_msg').innerHTML = '<span class="up">Đã lưu ✓</span>'; flash('Đã lưu cài đặt đăng bài'); poCfgTouched = false; loadPost(); if (window.pcLoad) pcLoad();
 }
-function poAccs() {
-  $('#po_accs').innerHTML = PO.accs.map(a => { const paused = a.pausedUntil > Date.now();
-    const plan = a.plan.length ? a.plan.map(p => `<span title="${esc(p.msg || '')}" style="display:inline-block;font-size:var(--fs-xs);padding:var(--s-2px) var(--s-7px);border-radius:calc(var(--r-sm) - var(--r-step));margin:var(--s-2px) var(--s-3px) 0 0;background:${p.status === 'xong' ? 'var(--muabg)' : p.status === 'dang' ? 'var(--accbg)' : p.status === 'bo' ? 'var(--khacbg)' : 'var(--card)'};border:1px solid var(--line)">${hhmm(p.at)} · ${p.status === 'xong' ? p.done : p.size} ${PLAN_ST[p.status] || ''}</span>`).join('') : '<span class="mut" style="font-size:var(--fs-sm)">Chưa có phiên tự xếp hôm nay</span>';
-    return `<div class="stat" style="display:flex;flex-direction:column;gap:var(--s-6px)"><div class="row" style="justify-content:space-between"><b>${esc(a.name)}</b><span class="mut" title="Số nhóm tối đa hôm nay (tự tăng mỗi tuần không bị cảnh báo; nền ${a.capBase})">${a.today}/${a.cap} nhóm · ${a.ups} lượt thử up · ${a.replies} lượt thử trả lời</span></div>
-      <div style="font-size:var(--fs-sm);min-height:34px">${paused ? `<span class="down">⛔ Nghỉ tới ${hm(a.pausedUntil)} (${esc(a.pauseWhy || 'Facebook cảnh báo')}) – món tự chuyển sang acc khác</span>` : a.busy ? '<i class="dot on"></i>' + postPhase(a) + (a.cur ? ` <span class="mut">(${a.cur.i}/${a.cur.n})</span>` : '') : '<span class="mut">' + postPhase(a) + '</span>'}${a.queue ? ` <span class="mut">· ${a.queue} lượt đang chờ</span>` : ''}</div>
-      ${(() => { const u = PO.upInfo?.today?.[a.id]; if (!u) return ''; const pause = a.upPausedUntil > Date.now() ? ` · <span class="down">⏸ Up nghỉ tới ${hm(a.upPausedUntil)}</span>` : ''; return `<div class="mut" style="font-size:var(--fs-xs)">Up hôm nay: ${u.done} đã làm · ${u.full} bỏ vì hết lượt · ${u.hot} bỏ vì bài tự nổi${pause}</div>`; })()}
-      <div class="row" style="gap:var(--s-6px)">${a.browser ? `${a.shown ? `<button class="btn" data-task="poWin:${a.id},0" onclick="ButtonUI.run(this, () => poWin('${a.id}',0))" title="Cất cửa sổ Chrome của acc này đi (vẫn chạy bình thường)">🙈 Ẩn cửa sổ</button>` : `<button class="btn" data-task="poWin:${a.id},1" onclick="ButtonUI.run(this, () => poWin('${a.id}',1))" title="Đưa cửa sổ Chrome của acc này ra giữa màn hình để xem máy đang làm gì">👁 Xem cửa sổ</button>`}<button class="btn" data-task="poAcc:close,${a.id}" onclick="ButtonUI.run(this, () => poAcc('close','${a.id}'))" ${a.busy ? 'disabled' : ''}>Đóng Chrome</button>` : `<button class="btn" data-task="poAcc:login,${a.id}" onclick="ButtonUI.run(this, () => poAcc('login','${a.id}'))">🔑 Mở Chrome / đăng nhập</button>`}
-      ${a.busy || a.queue ? `<button class="btn stop" data-confirm="Dừng đăng bài trên tài khoản này?" data-task="poAcc:stop,${a.id}" onclick="ButtonUI.run(this, () => poAcc('stop','${a.id}'))">■ Dừng</button>` : ''}${paused ? `<button class="btn danger" onclick="if(confirm('Bỏ tạm nghỉ? Chỉ nên làm khi em đã vào Facebook kiểm tra acc bình thường.'))ButtonUI.run(this, () => poAcc('unpause','${a.id}'))">Bỏ tạm nghỉ</button>` : ''}</div></div>`; }).join('');
-}
-async function poWin(acc, show) { try { await api('/api/post/window', 'POST', { acc, show: !!show }); flash(show ? 'Đã đưa cửa sổ Chrome ra – xem xong bấm 🙈 Ẩn cửa sổ' : 'Đã cất cửa sổ Chrome'); } catch (e) { flash('Lỗi: ' + e.message); } loadPost(); }
-async function poAcc(what, acc) { try { await api('/api/post/' + what, 'POST', { acc }); flash({ login: 'Đã mở Chrome – em đăng nhập Facebook cho acc này', stop: 'Đã dừng', close: 'Đã đóng', unpause: 'Đã bỏ tạm nghỉ' }[what]); } catch (e) { flash('Lỗi: ' + e.message); } if (what === 'unpause') accHealth.load(); loadPost(); }
 let poCustMutating = false;
-async function poActive(id, on) { await api('/api/post/job/active', 'POST', { id, on }); loadPost(); }
 async function poSold(id, sold, trigger) {
   const job = PO.jobs.find(j => j.id === id);
   if (!job) return;
@@ -3483,6 +3465,16 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   if (!editor) return;
   if (editor.pendingSave) { await editor.pendingSave; return; }
   if (!quiet && (editor.uploadingImages || poPhotoPicker?.busy)) return;
+  // Bật bài chưa có ảnh: máy chủ tự gắn ảnh trong thư mục của món. Thư mục cũng trống thì hỏi trước.
+  let photoless = false;
+  if (!quiet && active && !editor.images.length) {
+    editor.pendingSave = postJobs.folderEmpty({ id: editor.id, kind: editor.kind, itemId: $('#pe_item').value });
+    poEditorActions();
+    photoless = await editor.pendingSave;
+    editor.pendingSave = null;
+    if (poEd !== editor) return;
+    poEditorActions();
+  }
   poEd.captions[poCapAcc] = $('#pe_cap').value;
   const acc = $('#pe_acc').value;
   const captions = Object.fromEntries(Object.entries(poEd.captions).map(([account, text]) => [account, CaptionCondition.forPost(account, text)]));
@@ -3493,6 +3485,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
     if (!(b.captions[acc] || '').trim()) warn.push(`Acc chính (${accName(acc)}) chưa có caption`);
     if (b.groupMode === 'list' && !b.lists.length) warn.push('Chưa chọn list nhóm');
     if (b.timeMode === 'manual' && (!b.times.length || !b.days.length)) warn.push('Chưa chọn giờ / ngày');
+    if (photoless) warn.push(postJobs.NO_PHOTO);
     if (warn.length && !confirm((editor.active ? 'Lưu thay đổi dù còn thiếu?' : 'Bật đăng dù còn thiếu?') + '\n• ' + warn.join('\n• '))) return;
   }
   const wasActive = !!editor.active;
@@ -3512,6 +3505,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
     if (poEd === editor) poEditorActions();
   }
   editor.id = r.id; editor.itemId = b.itemId; editor.active = active ? 1 : 0;
+  if (r.photosAdded) editor.images = r.images;
   captionMaker.saved(editor, r.id, b.itemId);
   if (poEd !== editor) return;
   const unchanged = submitted === poDraftState();
@@ -3520,9 +3514,10 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   editor.prefilled = null; $('#pe_draft_hint').hidden = true;
   if ($('#pe_title').value === submittedTitle) $('#pe_title').value = b.title;
   editor.savedState = unchanged ? poDraftState() : submitted;
+  if (r.photosAdded) poImgsDraw();
   poEditorActions();
   if (!quiet) {
-    const message = active ? (wasActive ? 'Đã lưu thay đổi' : 'Đã lưu và bật đăng') : wasActive ? 'Đã lưu và tắt đăng' : 'Đã lưu, chưa bật đăng';
+    const message = (active ? (wasActive ? 'Đã lưu thay đổi' : 'Đã lưu và bật đăng') : wasActive ? 'Đã lưu và tắt đăng' : 'Đã lưu, chưa bật đăng') + (r.photosAdded ? `. Đã gắn ${r.photosAdded} ảnh từ thư mục của món` : '');
     $('#pe_msg').textContent = message;
     flash(message);
   }
@@ -3805,6 +3800,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-groups.js"></script>
 <script src="/acc-health.js"></script>
 <script src="/post-refused.js"></script>
+<script src="/post-expire.js"></script>
 <dialog id="rc_pause" aria-labelledby="rc_title">
   <form>
     <h2 id="rc_title">Tạm dừng đăng</h2>

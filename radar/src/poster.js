@@ -51,6 +51,7 @@ const upBlock = require('./up-block');
 const accHealth = require('./acc-health');
 const postProbe = require('./post-probe');
 const postRefused = require('./post-refused');
+const postExpire = require('./post-expire');
 const groupPool = require('./group-pool');
 const SLOT_MAX = 30;   // món đặt giờ cố định gửi hết nhóm trong một lượt, nên chỉ lấy tối đa 30 nhóm tốt nhất
 
@@ -229,6 +230,7 @@ class PostStore {
     accHealth.table(x);
     postProbe.table(x);
     postRefused.table(x);
+    postExpire.table(x);
     x.exec(`CREATE TABLE IF NOT EXISTS pupdate_work (acc TEXT, pos INTEGER, kind TEXT, ref TEXT, runId INTEGER, planId INTEGER, payload TEXT NOT NULL, PRIMARY KEY(acc,pos));
       CREATE TABLE IF NOT EXISTS plist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, note TEXT DEFAULT '', createdAt INTEGER);
       CREATE TABLE IF NOT EXISTS plist_groups (listId INTEGER, gid TEXT, url TEXT, name TEXT DEFAULT '', pos INTEGER DEFAULT 0, PRIMARY KEY (listId, gid));
@@ -497,6 +499,7 @@ class PostStore {
       replyOn: s.postReplyOn !== false, replyTexts: Array.isArray(s.postReplyTexts) && s.postReplyTexts.length && JSON.stringify(s.postReplyTexts) !== OLD_REPLY ? s.postReplyTexts : REPLY_DEFAULT,
       notify: s.postNotify !== false, ownAuthors: s.ownAuthors || [],
       probeOn: s.postProbe !== false,   // acc bị hạn chế: mỗi ngày đăng dò một bài
+      expireOn: s.postExpireOn === true,   // tự xoá bài quá 1 tháng, em phải tự bật
       peakFocus: s.postPeakFocus !== false,   // v4.3.22: dồn lượt vào giờ đông (Radar) – tắt thì xếp kín từ đầu khung giờ để được nhiều lượt nhất
       consignShare: 8 };
   }
@@ -741,7 +744,7 @@ class PostStore {
       for (const f of files || []) {
         if (imgs.length >= MAX_IMAGES) break;
         const ext = (String(f.name || '').match(/\.(jpe?g|png|webp|gif)$/i) || ['.jpg'])[0].toLowerCase();
-        const buf = Buffer.from(String(f.data || '').replace(/^data:[^,]+,/, ''), 'base64'); if (!buf.length) continue;
+        const buf = Buffer.isBuffer(f.data) ? f.data : Buffer.from(String(f.data || '').replace(/^data:[^,]+,/, ''), 'base64'); if (!buf.length) continue;
         const fn = Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + ext;
         fs.writeFileSync(path.join(dir, fn), buf); imgs.push(fn);
       }
@@ -1365,7 +1368,7 @@ class PostStore {
       const r = PriceSync.convertText(text, ctx);
       out.changed += r.changed;
       for (const u of r.unsure) out.unsure.push({ ...u, where: label,field });
-      if(PriceSync.fillPrices(text,ctx).missing)out.unsure.push({text:'Thiếu giá cho ô đã đặt',where:label,field});
+      if(PriceSync.fillPrices(text,ctx).missing)out.unsure.push({text:'Thiếu giá cho ô đã đặt',missing:!ctx.main,where:label,field});
       if (r.changed) out.fields.push({ field, label, text: r.text });
     };
     const accName = id => (s.accs.find(a => a.id === id) || {}).name || id;
@@ -2016,7 +2019,7 @@ class AccountRunner {
     this.savedPoint = null;
     this.busy = true;
     this.work = it;
-    try { if (it.kind === 'run') await this.execRun(it.id, it.resume); else if (it.kind === 'plan') await this.execPlan(it.id, it.resume); else if (it.kind === 'probe') await postProbe.run(this); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
+    try { if (it.kind === 'run') await this.execRun(it.id, it.resume); else if (it.kind === 'plan') await this.execPlan(it.id, it.resume); else if (it.kind === 'probe') await postProbe.run(this); else if (it.kind === 'expire') await postExpire.run(this); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
     catch (e) { if (e.blocked) this.onBlocked(e.message, e); else this.log('warn', 'Lỗi: ' + e.message); }
     finally {
       if (!this.suspended) this.eng.recovery?.forget(this.acc.id,it);
@@ -3723,6 +3726,7 @@ class PostEngine {
         const due = autoReview.nextVisit(st, a.id, s, time, r);
         if (due && due.at <= time) r.enqueue({ kind: 'review', id: due.id });
       }
+      postExpire.tick(this, r, s, time);
       // Chrome rảnh lâu → đóng cho nhẹ máy
       if (r.ctx && !r.busy && !r.queue.length && Date.now() - r.lastUse > (s.winMode === 'hien' || r.winShown ? 15 : 60) * 60e3) await r.close();   // cửa sổ ẩn thì giữ lâu hơn → ít lần mở lại (mỗi lần mở Chrome có thể giành con trỏ 1 chút)
     }
@@ -4061,4 +4065,4 @@ class PostEngine {
   }
 }
 
-module.exports = { AccountRunner, gapPlan, varyImages, FIRST_DEFAULT, PRESENCE_TXT, dayKey, PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, bannedIn, chooseComment, firstDelay, postToGroup, commentOnPost, findPostLink, gidOf, MEDIA_DIR, SHOT_DIR };
+module.exports = { AccountRunner, gapPlan, varyImages, FIRST_DEFAULT, PRESENCE_TXT, dayKey, PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, bannedIn, chooseComment, firstDelay, postToGroup, commentOnPost, findPostLink, gidOf, checkWarn, isGone, MEDIA_DIR, SHOT_DIR };

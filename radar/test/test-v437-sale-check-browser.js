@@ -75,8 +75,8 @@ after(async()=>{
 });
 
 async function pageAt(t,width) {
-  const page=await browser.newPage({viewport:{width,height:width===390?930:900},locale:'vi-VN',timezoneId:'Asia/Bangkok',
-    ...(width===390?{isMobile:true,hasTouch:true}: {})});
+  const page=await browser.newPage({viewport:{width,height:width===640?930:900},locale:'vi-VN',timezoneId:'Asia/Bangkok',
+    ...(width===640?{isMobile:true,hasTouch:true}: {})});
   t.after(()=>page.close());
   await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
   await page.goto(base+'/#post');
@@ -89,10 +89,10 @@ async function pageAt(t,width) {
 test('chip, thẻ và nhắc trên thanh Đăng bài ở 1280px và 390px',async t=>{
   const shots=process.env.LCR_437_SCREENSHOTS;
   if(shots)fs.mkdirSync(shots,{recursive:true});
-  for (const width of [1280,390]){
+  for (const width of [1280,640]){
     const p=await pageAt(t,width);
     await p.waitForFunction(()=>document.querySelectorAll('.pw-sale-card').length===3);
-    await p.evaluate(inset=>window.scrollTo(0,Math.max(0,document.querySelector('#pw_root').getBoundingClientRect().top+window.scrollY-inset)),width===390?140:78);
+    await p.evaluate(inset=>window.scrollTo(0,Math.max(0,document.querySelector('#pw_root').getBoundingClientRect().top+window.scrollY-inset)),width===640?140:78);
     const cards=p.locator('.pw-sale-card'), text=await cards.allTextContents();
     assert.equal(text.length,3);
     assert.match(text.join(' '),/Thiếu giá bán/);
@@ -119,7 +119,7 @@ test('chip, thẻ và nhắc trên thanh Đăng bài ở 1280px và 390px',async
 });
 
 test('Bỏ qua giữ đúng lý do và con trỏ của từng món khi kho làm mới', async t => {
-  const page = await pageAt(t, 390);
+  const page = await pageAt(t, 640);
   const card = page.locator('.pw-sale-card').filter({ hasText: 'Ngọn Revo 12.4' });
   const other = page.locator('.pw-sale-card').filter({ hasText: 'Chuôi Peri PS05' });
   await card.locator('[data-sale-skip]').click();

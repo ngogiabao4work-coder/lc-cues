@@ -650,6 +650,7 @@
     status();
   }
   const leave = () => !S.dirty || confirm('Đóng mà không lưu? Phần vừa sửa sẽ mất.');
+  window.ptUnsaved = () => !!S?.dirty && $('#pt_dlg').open;
 
   async function save(active) {
     if (S.saving) return;

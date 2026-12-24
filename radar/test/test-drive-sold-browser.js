@@ -41,7 +41,7 @@ test.after(async () => {
 });
 
 async function open(t, width, kind = 'review') {
-  const page = await browser.newPage({viewport:{width,height:860}, colorScheme:width === 390 ? 'dark' : 'light'});
+  const page = await browser.newPage({viewport:{width,height:860}, colorScheme:width === 640 ? 'dark' : 'light'});
   const errors = [], calls = [];
   page.on('pageerror', err => errors.push(err.message));
   t.after(async () => {
@@ -68,10 +68,10 @@ async function open(t, width, kind = 'review') {
     if (body.action === 'enable') sold.enabled = body.enabled;
     else if (body.action === 'enableReturn') sold.returnEnabled = body.enabled;
     else sold.rows = [];
-    if (width === 390 && body.action === 'approve') return route.abort();
+    if (width === 640 && body.action === 'approve') return route.abort();
     return route.fulfill({json:data});
   });
-  await page.goto(base + (width === 390 ? '/#stock' : '/#ctl'));
+  await page.goto(base + (width === 640 ? '/#stock' : '/#ctl'));
   await page.waitForURL('**/#ctl');
   await page.click('#ctl.on #driveControls #stockImportBtn');
   await page.locator('#stockSoldList article').waitFor();
@@ -150,7 +150,7 @@ test('Duyệt đúng mã, xác nhận ngày, hủy rồi chọn lại bằng bà
 });
 
 test('Màn hình hẹp, chỉ duyệt mã thứ hai, mất phản hồi thì đối chiếu lại trước khi ghi', async t => {
-  const {page, row, calls} = await open(t,390);
+  const {page, row, calls} = await open(t,640);
   await page.locator('#stockSoldList input').nth(1).check();
   page.once('dialog', d => d.accept());
   await page.click('#stockSoldList [data-action=approve]');

@@ -15,4 +15,3 @@
 #rc_pause select,#rc_time { width:100%; margin-top:8px }
 #rc_settings .rc-row { gap:18px }
 #rc_history { max-height:180px; overflow:auto; font-size:var(--fs-sm); line-height:1.8 }
-@media(max-width:560px){ .rc-panel { padding:4px 12px } .rc-row .rc-desc { flex-basis:100% } }

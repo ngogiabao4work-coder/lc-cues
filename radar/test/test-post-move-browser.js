@@ -111,6 +111,8 @@ test('nút Sửa mở đúng bài, chọn tài khoản bằng nút tên', async 
   await page.locator('#pe_accs').getByRole('button',{name:'Gia Bảo'}).click();
   assert.match(await page.locator('#pe_cap').inputValue(),/^Hai/);
   await shot(page,'editor');
+  // Bài mẫu không có ảnh nên bấm Lưu sẽ hỏi trước.
+  page.on('dialog',d=>{ assert.match(d.message(),/chưa có ảnh/); return d.accept(); });
   await page.locator('#pe_save').click();
   await page.locator('#pe_msg').getByText('Đã lưu thay đổi').waitFor();
   const job=async()=>(await (await fetch(base+'/api/post/state')).json()).jobs.find(j=>j.id===ids.b);
@@ -173,13 +175,13 @@ test('chuyển nhiều bài rồi chuyển lại một bài', async t => {
 });
 
 test('điện thoại: khung chuyển không tràn ngang', async t => {
-  const page=await open(t,{viewport:{width:375,height:740}});
+  const page=await open(t,{viewport:{width:640,height:740}});
   await page.locator('#po_jobMore').click();
   await page.locator('#po_move').click();
   const wide=await page.locator('.pm-dialog').evaluate(d=>d.scrollWidth-d.clientWidth);
-  await shot(page,'move-375');
+  await shot(page,'move-640');
   assert.ok(wide<=1,'tràn '+wide+'px');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.locator('.pm-dialog [data-pm=close]').click();
-  await shot(page,'jobs-375');
+  await shot(page,'jobs-640');
 });

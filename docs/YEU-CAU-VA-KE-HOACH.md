@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 24/12/2026, bản mới nhất 5.69.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 24/12/2026, bản mới nhất 5.70.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -10,7 +10,7 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 1 | Dùng thử bản 5.58.0 với Kho, web và Facebook thật | Long | Chờ Long | Xem mục 2 |
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
-| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, Long đã duyệt làm hết | Nhóm 1 đến 5 xong (5.65.0 đến 5.69.0), đang làm nhóm 6 | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
+| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, Long đã duyệt làm hết | Xong cả 6 nhóm (5.65.0 đến 5.70.0) | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
 ## 2. Cần Long xem sau khi cập nhật 5.58.0
@@ -62,6 +62,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 |---|---|---|
 | Đọc đúng khách mua, giá và bài đã bán | Một bộ đọc giá dùng chung, chỉ chặn người tổ chức giải, bài sửa hoặc đăng lại thì cập nhật, ghép link theo cả bài. | 5.67.0 |
 | Hoàn đơn, bán lẻ từng cây, ký gửi lên Notion | Hoàn đơn tự thử lại từng bước, thư mục nối theo STT, mỗi món ký gửi có dòng KG trên Notion | 5.68.0 |
+| Bài đăng | Tự xoá bài quá 1 tháng (Long tự bật), tự gắn ảnh khi bật bài, gộp mục Đã đăng, mỗi acc một khung, không mất chữ khi cập nhật | 5.70.0 |
 | Web lccues.com | Chỉ giữ lại cây bị vướng kèm lý do, đọc lại web thật sau khi đăng, món cọc ghi Đang giữ, Trang chủ báo lỗi web và yêu cầu của khách | 5.69.0 |
 | Mức hạn chế của Facebook | Trang chủ ước tính từng acc bị chặn bao nhiêu %. Món bị 3 nhóm từ chối thì dừng riêng món đó, có bản sửa gợi ý. | 5.66.0 |
 | Nhóm đăng bài chia theo hãng | Riêng từng hãng và chung, AI xếp tên mơ hồ, tối đa 200 nhóm. Điểm quét không còn loại nhóm khỏi chỗ đăng. Mỗi acc 140 lần một ngày. | 5.65.0 |

@@ -44,13 +44,3 @@
 .sf-bill{border-top:1px solid var(--line);padding-top:var(--s2)}
 #sf_receipt img{display:block;width:min(100%,360px);margin:var(--s2) auto}
 #sr_finance .row{flex-wrap:wrap}
-@media(max-width:520px){
-  .sales-fields{grid-template-columns:minmax(0,1fr)}
-  #sale_record .sales-actions .btn{min-height:44px}
-  .sr_steps>div{grid-template-columns:66px minmax(0,1fr)}
-  #sale_record .sr_note summary{display:flex;align-items:center;min-height:40px}
-  #sale_record .sr_note summary::before{content:'+';margin-right:var(--s2)}
-  #sale_record .sr_note[open] summary::before{content:'−'}
-  #sale_record #sr_save{flex:1}
-  #sale_record #sr_form_hint{margin-top:var(--s1);padding-top:var(--s2)}
-}

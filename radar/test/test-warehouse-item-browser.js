@@ -272,7 +272,7 @@ test('Ký gửi và cây nhận đổi không có phần web', async () => {
 });
 
 test('Điện thoại: kín màn hình, không tràn, nhảy nhanh, cả nền tối', async () => {
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:640,height:844});
   for (const theme of ['light','dark']) {
     await page.evaluate(t=>appTheme.set(t),theme);
     await page.evaluate(()=>itemPanel.close());
@@ -280,7 +280,7 @@ test('Điện thoại: kín màn hình, không tràn, nhảy nhanh, cả nền t
     await wi('[data-pr-key=dang]').waitFor();
     await wi('.wi-photo img').evaluate(img=>img.decode());
     const size = await page.locator('#wi').boundingBox();
-    assert.deepEqual([size.x,size.y,size.width,size.height],[0,0,390,844]);
+    assert.deepEqual([size.x,size.y,size.width,size.height],[0,0,640,844]);
     assert.ok(await wi('.wi-step span').isHidden());
     assert.ok(await wi('#wi_name').evaluate(el=>{
       const old = el.textContent;
@@ -289,14 +289,14 @@ test('Điện thoại: kín màn hình, không tràn, nhảy nhanh, cả nền t
       el.textContent = old;
       return lines<2.1;
     }),'Tên dài tối đa hai dòng');
-    await shot('ho-so-390-'+theme);
+    await shot('ho-so-640-'+theme);
     await wi('.wi-nav [data-id=bai]').click();
-    await shot('bai-390-'+theme);
+    await shot('bai-640-'+theme);
     await wi('.wi-nav [data-id=thongso]').click();
-    await shot('thong-so-390-'+theme);
+    await shot('thong-so-640-'+theme);
     await wi('.wi-nav [data-id=anh]').click();
     assert.equal(await wi('.wi-nav [aria-current]').innerText(),'Ảnh');
-    await shot('anh-390-'+theme);
+    await shot('anh-640-'+theme);
     assert.ok(await wi('.wi-body').evaluate(el=>el.scrollWidth<=el.clientWidth),'Tràn ngang');
   }
   await page.setViewportSize({width:1280,height:860});

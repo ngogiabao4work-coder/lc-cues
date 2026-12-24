@@ -82,6 +82,9 @@ window.captionPrices=(()=>{
   }
   function badge(j){
     if(!j.priceWarnings?.length)return '';
+    // Món chưa có giá thì sửa giá, caption không sai.
+    if(j.priceWarnings.every(w=>w.missing)&&j.itemId)
+      return '<div class="cp-warning">Món chưa có giá <button type="button" class="btn" data-price-id="'+esc(j.itemId)+'">Nhập giá</button></div>';
     return '<div class="cp-warning">Giá cũ trong caption <button type="button" class="btn" data-fix-price="'+Number(j.id)+'">Sửa caption</button></div>';
   }
   let last=0;

@@ -61,8 +61,7 @@ Kho Notion (tên, giá, trạng thái) ─┐
 **Khi có hàng mới**
 1. Thêm món vào Kho Notion, bỏ ảnh vào Drive.
 2. Vào **Kho**, bấm dấu cộng ở món rồi chọn Bài đơn hoặc Tạo bài tổng. Ký gửi thì vào **Chờ lên bài**. Xem lại ảnh, giá và caption.
-3. Bấm **Thêm → Chạy thử 1 nhóm** nếu chưa chắc. Chạy thử không bấm Đăng.
-4. Bật bài. Radar tự xếp giờ.
+3. Bật bài. Bài chưa có ảnh thì Radar tự gắn ảnh trong thư mục của món, rồi tự xếp giờ.
 
 **Khi bán được**
 - Hàng của mình: mở món trong **Kho → Ghi bán**. Từ **Chờ lên bài** hoặc **Bài đăng**, chọn **Thêm → Ghi bán** trên món.
@@ -101,7 +100,7 @@ npm run kham
 - Không nâng giới hạn đăng để bù ngày bị chặn.
 - Không dồn hết bài sang một tài khoản.
 - Mỗi tài khoản một giọng caption. App chép tạm caption khi chuyển bài thì nên sửa lại.
-- Không bấm Đăng ngay liên tục khi vừa bị cảnh báo.
+- Vừa bị cảnh báo thì để acc nghỉ hết hạn, đừng bấm Bỏ tạm nghỉ sớm.
 - Tài khoản mới phải vào nhóm trước thì mới đăng được.
 
 ## 6. Nhờ AI sửa Radar

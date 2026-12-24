@@ -40,6 +40,3 @@
 .pa-blocks li > div { display: grid; gap: 2px; min-width: 0; }
 .pa-blocks b { font-weight: 600; }
 .pa-blocks .btn { flex: none; }
-@media (max-width: 620px), (pointer: coarse) {
-  #pa_root .btn, #pa_root .chips button { min-height: 44px; }
-}

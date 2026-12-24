@@ -88,7 +88,7 @@ test('Trạng thái gộp khi chạy ổn, có lỗi hiện cách sửa trên đ
   const sources=page.locator('#hmSources');
   await sources.filter({hasText:'Mọi thứ đang chạy'}).waitFor();
   assert.equal(await sources.locator('a,button').count(),0);
-  await page.setViewportSize({width:390,height:844});
+  await page.setViewportSize({width:640,height:844});
   data.systems.drive.error=true;
   data.systems.notion.busy=true;
   await refresh(page);
@@ -151,7 +151,7 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
 });
 
 test('Doanh số lưu mục tiêu tháng qua lần mở sau trên màn hình hẹp',async t=>{
-  const p=await open(t,390);
+  const p=await open(t,640);
   await showSales(p);
   await action(p,'goal');
   await p.fill('#hmGoal','-500');
@@ -211,7 +211,7 @@ test('Lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt',asyn
 });
 
 test('Giới hạn năm việc, mở danh sách đầy đủ bằng bàn phím trên màn hình hẹp',async t=>{
-  const p=await open(t,390);
+  const p=await open(t,640);
   await p.route('**/api/needs/summary',r=>r.fulfill({json:{due:1,care:2,new:3,drop:4}}));
   await refresh(p);
   const all=p.locator('[data-home=allTasks]');
@@ -348,7 +348,7 @@ test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo
 });
 
 test('Thẻ Đăng bài đổi kỳ, Chi tiết mở Lịch sử gửi đúng kỳ, acc nghỉ và bài sai chữ có trong Cần xử lý',async t=>{
-  const p=await open(t,390);
+  const p=await open(t,640);
   const card=p.locator('.hm-posting');
   await p.selectOption('#hmWindow','7');
   await p.locator('[data-home=posting] strong:text-is("29 / 33")').waitFor();
@@ -416,7 +416,7 @@ test('Tỷ lệ up tự gợi ý giảm, hỏi lại rồi chỉ lưu đúng m�
   }
   sql.close();
   const settings=async()=>(await (await fetch(base+'/api/post/state')).json()).settings;
-  const p=await open(t,390), advice=p.locator('.hm-up .hm-advice'), sent=[];
+  const p=await open(t,640), advice=p.locator('.hm-up .hm-advice'), sent=[];
   await action(p,'up');
   await p.route('**/api/post/settings',r=>{ sent.push(r.request().postDataJSON()); return r.continue(); });
   const before=await settings();

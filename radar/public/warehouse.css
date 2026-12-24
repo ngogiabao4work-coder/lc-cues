@@ -137,6 +137,6 @@
   #wh_grid .wh-pick { width:44px; height:44px }
   .wh-name { font-size:17px }
   .wh-line { font-size:13px }
-  #wh_selection { gap:6px; padding:7px; bottom:calc(62px + env(safe-area-inset-bottom)) }
+  #wh_selection { gap:6px; padding:7px; bottom:12px }
   #wh_selection .btn { padding-inline:10px; min-height:44px; font-size:13px }
 }

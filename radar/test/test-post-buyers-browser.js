@@ -118,7 +118,7 @@ test('Khách hỏi chuyển dòng, xóa, hoàn tác, giữ nháp, xác nhận v�
   await page.locator('[data-buyer="5"] .buyer-actions [data-replied]').click();
   await page.locator('#po_doneRows [data-buyer="5"]').waitFor({state:'attached'});
   assert.equal(opens.length,1,'chỉ đánh dấu, không mở Facebook');
-  await page.setViewportSize({width:390,height:800});
+  await page.setViewportSize({width:640,height:800});
   assert.ok(await page.locator('#po_cust').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await page.locator('#po_custClear').click();
   await page.locator('#po_custEmpty').waitFor();

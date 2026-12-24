@@ -87,7 +87,7 @@ after(async () => {
 });
 
 async function pageAt(t, width) {
-  const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 }, locale: 'vi-VN', timezoneId: 'Asia/Bangkok' });
+  const page = await browser.newPage({ viewport: { width, height: width === 640 ? 844 : 900 }, locale: 'vi-VN', timezoneId: 'Asia/Bangkok' });
   t.after(() => page.close());
   await page.route('**/*', request => new URL(request.request().url()).origin === base ? request.continue() : request.abort());
   await page.addInitScript(() => localStorage.setItem('lcr_posub', 'wait'));
@@ -102,35 +102,22 @@ async function schema(missing) {
   assert.equal((await response)[0], 'schema');
 }
 
-test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', async t => {
+test('màn Đã bán hiển thị giá và link đúng ở 1280px và 640px', async t => {
   const shots = process.env.LCR_435_SCREENSHOTS;
   if (shots) fs.mkdirSync(shots, { recursive: true });
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 640]) {
     const page = await pageAt(t, width), errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const posted = page.locator('#pw_chips [data-k=posted]');
-    await posted.waitFor({ timeout: 5000 });
-    assert.match(await posted.innerText(), /Đã đăng\s+2/);
+    await page.locator('#pw_chips [data-k=can]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('#pw_chips [data-k=posted]').count(), 0, 'món đã bật đăng chỉ nằm ở Bài đăng');
     assert.equal(await page.locator('#pw_chips [data-k=caption]').count(),0);
     const waiting = await (await page.request.get(base+'/api/post/waiting')).json();
     assert.deepEqual(waiting.rows.filter(r=>r.live).map(r=>r.id),[published.id]);
-    await posted.click();
-    assert.match(await page.locator('#pw_list').innerText(), /Chuôi thử đã lên/);
-    await page.locator('#pw_chips [data-k=can]').click();
     assert.doesNotMatch(await page.locator('#pw_list').innerText(), /Chuôi thử đã lên/);
-    await posted.click();
-    const card = page.locator('.pw-card').filter({ hasText: stock.name });
-    const more = card.locator('.pw-more');
+    await page.locator('#po_sub [data-p=jobs]').click();
+    const card = page.locator('#po_jobs tr').filter({ hasText: stock.name });
+    const more = card.locator('.po-job-more');
     await more.click();
-    await page.keyboard.press('Escape');
-    assert.equal(await card.locator('[data-remove]').isVisible(),false);
-    await more.click();
-    await card.getByRole('button', { name:'Xoá', exact:true }).click();
-    await page.locator('#pw_rm').waitFor();
-    assert.equal(await page.locator('#pw_rm input[value=ban]').count(), 0);
-    await page.locator('#pw_rm').getByRole('button', { name:'Huỷ' }).click();
-    assert.equal(await more.evaluate(b=>b===document.activeElement),true);
-    await card.locator('.pw-more').click();
     const trigger = card.getByRole('button', { name:'Ghi bán', exact:true });
     await trigger.click();
     const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Lưu đơn', exact:true });
@@ -154,33 +141,25 @@ test('màn Đã bán hiển thị giá và link đúng ở 1280px và 390px', as
     await sale.locator('[name=note]').blur();
     await submit.scrollIntoViewIfNeeded();
     const box = await submit.boundingBox();
-    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= (width === 390 ? 844 : 900), JSON.stringify(box));
+    assert.ok(box.x >= 0 && box.x + box.width <= width && box.y + box.height <= (width === 640 ? 844 : 900), JSON.stringify(box));
     assert.equal(await sale.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
     assert.deepEqual(errors, []);
     if (shots) await page.screenshot({ path: path.join(shots, 'da-ban-' + width + '.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await sale.waitFor({ state:'hidden' });
-    await page.waitForFunction(() => document.activeElement?.matches('.pw-more'));
-    if (width === 1280) {
-      await page.locator('#po_sub [data-p=jobs]').click();
-      await page.locator('#po_jobs tr').filter({ hasText:stock.name }).locator('.po-job-more').click();
-      await page.locator('#po_jobs tr').filter({ hasText:stock.name }).getByRole('button', { name:'Ghi bán', exact:true }).click();
-      await sale.locator('#sr_form').waitFor();
-      assert.equal(await sale.locator('[name=price]').inputValue(), '2000000');
-      await sale.getByRole('button', { name:'Hủy', exact:true }).click();
-    }
+    await page.waitForFunction(() => document.activeElement?.matches('.po-job-more'));
   }
 });
 
 test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử riêng bước Notion', async t => {
   await schema(true);
   const page = await pageAt(t, 1280), sent = [];
-  await page.locator('#pw_chips [data-k=posted]').click();
+  await page.locator('#po_sub [data-p=jobs]').click();
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().startsWith(base + '/api/sales/record')) sent.push(request.postDataJSON());
   });
-  await page.locator('.pw-card').filter({ hasText:stock.name }).locator('.pw-more').click();
-  await page.locator('.pw-card').filter({ hasText:stock.name }).getByRole('button', { name:'Ghi bán', exact:true }).click({ timeout:5000 });
+  await page.locator('#po_jobs tr').filter({ hasText:stock.name }).locator('.po-job-more').click();
+  await page.locator('#po_jobs tr').filter({ hasText:stock.name }).getByRole('button', { name:'Ghi bán', exact:true }).click({ timeout:5000 });
   const sale = page.locator('#sale_record'), submit = sale.getByRole('button', { name:'Lưu đơn', exact:true });
   await sale.locator('[name=buyer]').fill('Quang Nguyễn');
   await sale.locator('[name=price]').fill('950k');

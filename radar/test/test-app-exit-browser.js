@@ -227,7 +227,7 @@ test('ngắt tiến trình, mở lại, giữ phiên trên Chrome rồi lưu và
   assert.equal((await get('/api/post/recovery')).rows[0].type,'manual');
   await route.fulfill({json:beforePause});
   assert.match(await held.innerText(),/Đã giữ phiên đăng/);
-  await page.setViewportSize({width:390,height:840});
+  await page.setViewportSize({width:640,height:840});
   assert.ok(await held.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   const resumed=page.waitForResponse(r=>r.url()===base+'/api/post/recovery' && r.request().method()==='POST');
   await held.locator('[data-action="resume"]').click();

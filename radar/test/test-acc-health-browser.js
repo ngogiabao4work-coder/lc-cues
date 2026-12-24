@@ -63,34 +63,35 @@ async function open(t, options={}) {
   await page.goto(base+'/#post/cal');
   await page.waitForFunction(()=>PO && !/Đang tải/.test($('#po_status').textContent));
   await page.click('#po_controlsSummary');
-  await page.waitForSelector('#ah_root .ah-list > li',{timeout:8000});
+  await page.waitForSelector('#po_accs .ah-level',{timeout:8000});
   return page;
 }
-const row=(page,acc)=>page.locator(`#ah_root li[data-acc=${acc}]`);
-const shot=async(page,name)=>{ if(process.env.LCR_SHOT) await page.locator('#ah_root').screenshot({path:path.join(process.env.LCR_SHOT,name)}); };
+const row=(page,acc)=>page.locator(`#po_accs .ah-card[data-acc=${acc}]`);
+const shot=async(page,name)=>{ if(process.env.LCR_SHOT) await page.locator('.po-controls').screenshot({path:path.join(process.env.LCR_SHOT,name)}); };
 
 test('thấy ngay acc nào nên dừng, vì sao, và acc nào đang nghỉ', async t => {
   const page=await open(t);
   assert.match(await row(page,'ba').innerText(),/Nên dừng[\s\S]*Lên 0\/15[\s\S]*acc khác lên bình thường/);
   assert.match(await row(page,'gb').innerText(),/Ổn[\s\S]*Lên 15\/15/);
   assert.match(await row(page,'er').innerText(),/Đang nghỉ tới[\s\S]*4 nhóm <img/);
-  assert.match(await page.innerText('#po_accs'),/nhiều nhóm không cho đăng/);
+  assert.equal(await page.locator('#po_accs .ah-card').count(),await page.evaluate(()=>PO.accs.length),'mỗi acc một khung');
+  assert.equal((await row(page,'er').innerText()).match(/ tới /g).length,1,'ngày nghỉ chỉ ghi một lần');
   await shot(page,'health-pc.png');
 });
 
 test('ghi ngày Facebook hạn chế rồi bỏ tạm nghỉ', async t => {
-  const page=await open(t,{viewport:{width:390,height:844}});
+  const page=await open(t,{viewport:{width:640,height:844}});
   await row(page,'ba').getByRole('button',{name:'Báo bị hạn chế'}).click();
   const day=new Date(Date.now()+9*24*H).toLocaleDateString('sv');
   await page.fill('.ah-form input',day);
   await shot(page,'health-phone.png');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'không tràn ngang');
   await page.click('.ah-form .pri');
-  await page.waitForFunction(()=>/Đang nghỉ tới/.test(document.querySelector('#ah_root li[data-acc=ba]').innerText));
+  await page.waitForFunction(()=>/Đang nghỉ tới/.test(document.querySelector('#po_accs [data-acc=ba]').innerText));
   assert.match(await row(page,'ba').innerText(),new RegExp('23:59 '+day.slice(8)+'[-/]'+day.slice(5,7)));
   page.on('dialog',d=>d.accept());
-  await page.locator('#po_accs .stat',{hasText:'Bá Long'}).getByRole('button',{name:'Bỏ tạm nghỉ'}).click();
-  await page.waitForFunction(()=>!/Đang nghỉ tới/.test(document.querySelector('#ah_root li[data-acc=ba]').innerText));
+  await row(page,'ba').getByRole('button',{name:'Bỏ tạm nghỉ'}).click();
+  await page.waitForFunction(()=>!/Đang nghỉ tới/.test(document.querySelector('#po_accs [data-acc=ba]').innerText));
   assert.match(await row(page,'ba').innerText(),/Chưa đủ số/);
 });
 
@@ -104,7 +105,7 @@ test('đăng dò: thấy lượt kế tiếp của acc đang nghỉ, tắt mở 
   assert.doesNotMatch(await row(page,'gb').innerText(),/Lượt dò/);
   await shot(page,'health-probe.png');
   await box.click();
-  await page.waitForFunction(()=>!/Lượt dò/.test(document.querySelector('#ah_root').innerText));
+  await page.waitForFunction(()=>!/Lượt dò/.test(document.querySelector('#po_accs').innerText));
   assert.equal(await box.isChecked(),false);
   assert.equal((await (await fetch(base+'/api/post/health')).json()).probeOn,false);
 });

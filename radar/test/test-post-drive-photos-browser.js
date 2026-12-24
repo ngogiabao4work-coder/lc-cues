@@ -139,7 +139,7 @@ test('Tạo bài mở đúng thư mục đã nối, thấy ảnh mới, và ch�
 });
 
 test('Trên màn hình hẹp, đổi món bỏ kết quả cũ, hiện thư mục trống và vẫn chọn được ảnh từ máy', async t => {
-  const page = await open(t, 390);
+  const page = await open(t, 640);
   await page.locator('[data-new="empty"]').click();
   const choose = page.getByRole('button', { name: 'Chọn ảnh', exact: true });
   const item = page.locator('#pe_item');
@@ -177,7 +177,7 @@ test('Trên màn hình hẹp, đổi món bỏ kết quả cũ, hiện thư mụ
 });
 
 test('Một bài ký gửi mở đúng thư mục SGC đã lưu', async t => {
-  const page = await open(t, 390);
+  const page = await open(t, 640);
   await page.locator('#pw_side [data-s="kg"]').click();
   const card = page.locator('#pw_kg .pw-card').filter({ has: page.locator('[data-kged="' + consignId + '"]') });
   assert.match(await card.innerText(), /Thiếu giá/);
@@ -196,9 +196,9 @@ test('Một bài ký gửi mở đúng thư mục SGC đã lưu', async t => {
   }
 });
 
-for (const width of [1280, 390]) {
+for (const width of [1280, 640]) {
   test(`thẻ món, Caption và Ảnh, lưu nháp và bật đăng tách biệt ở ${width}px`, async t => {
-    const page = await open(t, width), itemId = width === 390 ? 'mobile' : 'empty';
+    const page = await open(t, width), itemId = width === 640 ? 'mobile' : 'empty';
     const card = id => page.locator('#pw_list .pw-card').filter({ has: page.locator('[data-new="' + id + '"], [data-item="' + id + '"]') });
     const visible = card(itemId);
     await visible.waitFor();
@@ -211,9 +211,9 @@ for (const width of [1280, 390]) {
     await visible.getByRole('button',{name:'Hiện lại',exact:true}).click();
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=can]').click();
-    assert.match(await visible.innerText(), width === 390 ? /2m5/ : /2m3/);
+    assert.match(await visible.innerText(), width === 640 ? /2m5/ : /2m3/);
     assert.match(await visible.locator('.pw-primary').innerText(), /Sửa caption nháp|Tạo bài/);
-    if (width === 390) {
+    if (width === 640) {
       const photo = visible.locator('.pw-ph img');
       await photo.scrollIntoViewIfNeeded();
       await photo.evaluate(img => img.decode());
@@ -281,14 +281,20 @@ for (const width of [1280, 390]) {
     const id = saved.id;
 
     await cap.fill('Caption thử bật đăng');
+    // Thư mục trống thì hỏi trước, thư mục có ảnh thì tự gắn.
+    const asked = [], answer = d => { asked.push(d.message()); return d.accept(); };
+    page.on('dialog', answer);
     await editor.getByRole('button', { name: 'Bật đăng', exact: true }).click();
-    await message.getByText('Đã lưu và bật đăng', { exact: true }).waitFor();
+    await message.getByText('Đã lưu và bật đăng' + (width === 640 ? '. Đã gắn 1 ảnh từ thư mục của món' : ''), { exact: true }).waitFor();
     assert.equal((await jobs()).find(j => j.id === id).active, 1);
     await cap.fill('Caption thử lưu chỉnh sửa');
     await editor.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await message.getByText('Đã lưu thay đổi', { exact: true }).waitFor();
+    page.off('dialog', answer);
+    assert.deepEqual(asked.map(m => /chưa có ảnh/.test(m)), width === 640 ? [] : [true, true]);
     saved = (await jobs()).find(j => j.id === id);
     assert.equal(saved.active, 1);
+    assert.equal(saved.images.length, width === 640 ? 1 : 0);
     assert.match(saved.captions.ba, /Caption thử lưu chỉnh sửa/);
     const stop = editor.getByRole('button', { name: 'Lưu và tắt đăng', exact: true });
     const cancel = page.waitForEvent('dialog');
@@ -302,9 +308,10 @@ for (const width of [1280, 390]) {
     await stop.click();
     await message.getByText('Đã lưu và tắt đăng', { exact: true }).waitFor();
     assert.deepEqual((await jobs()).filter(j => j.itemId === itemId).map(j => [j.id,j.active]), [[id,0]]);
-    if (width === 390) {
+    if (width === 640) {
       await page.locator('#po_sub [data-p=wait]').click();
-      await card(itemId).getByText('Chưa gắn ảnh vào bài', { exact: true }).waitFor();
+      await card(itemId).waitFor();
+      assert.doesNotMatch(await card(itemId).innerText(), /Chưa gắn ảnh vào bài/);
     }
   });
 }
@@ -316,7 +323,7 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   const row=panel.locator('.kg-product').filter({hasText:'Mẫu mới'});
   assert.equal(await row.locator('.kg-main button').innerText(),'Mẫu mới');
   if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT});
-  await page.setViewportSize({width:390,height:820});
+  await page.setViewportSize({width:640,height:820});
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   assert.doesNotMatch(await panel.innerText(),/Đối soát|Người gửi/);
   const posted=[];
@@ -362,7 +369,7 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   await dlg.waitFor({state:'hidden'});
   await row.waitFor({state:'detached'});
   assert.equal((await jobs()).find(i=>i.id===j.id).status,'daban');
-  await page.setViewportSize({width:390,height:820});
+  await page.setViewportSize({width:640,height:820});
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
 });
 
@@ -423,7 +430,7 @@ test('Random caption cập nhật ngay, giữ cú pháp đúng tài khoản, h�
 });
 
 test('Random nhanh trên màn hẹp và ký gửi không lấy tiêu đề nội bộ', async t => {
-  const page = await open(t, 390);
+  const page = await open(t, 640);
   await page.locator('#po_sub [data-p=jobs]').click();
   await page.locator('#po_new').click();
   await page.locator('#pe_random').click();

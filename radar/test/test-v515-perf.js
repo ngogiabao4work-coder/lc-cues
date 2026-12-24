@@ -130,7 +130,7 @@ function originalState(engine,buyerCount) {
         })),item:items.find(i=>i.id===j.itemId)||null,lastAt:r.t||0,posts:r.n||0,buyers:r.b||0};
     });
     const customers=x.prepare('SELECT c.*,p.link,p.groupName,p.acc,j.title FROM pcmt c JOIN ppost p ON p.id=c.postId LEFT JOIN pjob j ON j.id=p.jobId WHERE c.buyer=1 AND c.dismissedAt=0 AND c.verified=? ORDER BY c.seenAt DESC,c.id DESC LIMIT 60');
-    return {...engine.status(),settings:{...s,ramp:undefined},jobs,lists:st.lists().map(l=>({...l})),conflicts:st.conflicts(s),items,runs:st.runs(40),customers:customers.all(1),
+    return {...engine.status(),settings:{...s,ramp:undefined},jobs,lists:st.lists().map(l=>({...l})),items,runs:st.runs(40),customers:customers.all(1),
       unverifiedCustomers:customers.all(0),newBuyers:buyerCount(),reviewCount:st.reviewPublications(1)[0]?.total||0,mixInfo:st.tongMix(),upInfo:st.upSummary(),hourWeights:st.hourWeights()};
   });
 }

@@ -4,7 +4,7 @@ Viết ngày 23/12/2026, dựa trên bản 5.58.0. Đọc `AGENTS.md` trước, 
 
 ## 1. Long muốn gì
 
-Long bán gậy bi-a một mình, dùng Radar trên máy tính và điện thoại. App đang có quá nhiều nút và chữ mà Long không xem tới.
+Long bán gậy bi-a một mình, dùng Radar trên máy tính chạy app (app chỉ mở được ngay trên máy đó). App đang có quá nhiều nút và chữ mà Long không xem tới.
 
 - **Ít nút hơn, việc làm được vẫn đủ.** Mỗi màn chỉ để lại thứ Long bấm hằng ngày.
 - **Chỉ cho xem hiệu quả:** đăng bao nhiêu, lên bao nhiêu, bao nhiêu khách hỏi, bán được bao nhiêu. Số liệu kỹ thuật thì cất đi.

@@ -32,29 +32,3 @@
   #web .wsplit:has(.w-appearance) .wpreview { order:-1 }
   #web .wsplit:has(.w-appearance) iframe { height:clamp(310px,42dvh,430px) }
 }
-
-#salesNav { display:none }
-@media(max-width:700px) {
-  .in-sales aside { position:static }
-  .in-sales .top { padding-block:6px; margin-bottom:6px }
-  .in-sales #rc_notice.rc-folded { background:transparent; border:0; padding:0; margin:0 }
-  .in-sales #rc_notice.rc-folded .rc-toggle { color:var(--copper); min-height:34px }
-  .in-sales #rc_live .rc-row { padding-block:6px }
-  .in-sales #rc_live .rc-desc span { display:inline; margin-left:6px }
-  .in-sales #rc_live .rc-row:first-child .rc-desc { flex:1 1 100px }
-  .in-sales #rc_live strong { font-size:13px }
-  .in-sales #salesNav {
-    display:flex; position:fixed; inset:auto 0 0; z-index:14;
-    background:var(--side); padding:4px 5px calc(4px + env(safe-area-inset-bottom));
-  }
-  #salesNav button {
-    display:grid; flex:1; justify-items:center; border:none; border-radius:8px;
-    color:var(--sideInk); background:none; padding:5px 0; font:550 12px/1.5 var(--f);
-  }
-  #salesNav button[aria-current] { color:var(--side); background:var(--sideInk) }
-  body.in-sales main { padding-bottom:calc(136px + env(safe-area-inset-bottom)) }
-  .in-sales #post .pe-editor-actions { bottom:calc(59px + env(safe-area-inset-bottom)) }
-  .in-sales #flash { bottom:calc(70px + env(safe-area-inset-bottom)) !important }
-  .in-sales #salesNav:has(~ main .pc-modal:not([hidden])) { display:none }
-  .in-sales:has(.hpane.on) #salesNav { display:none }
-}

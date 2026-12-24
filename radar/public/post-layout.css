@@ -176,7 +176,7 @@
 #post .po-library-bar .po-find { flex:1; min-width:140px; }
 #post #po_jobMenu label { display:grid; gap:4px; padding:8px; min-width:0; }
 #post #po_jobMenu select { max-width:100%; min-width:0; }
-#post .po-job-name { font-weight:650; color:var(--ink); text-decoration:none; }
+#post .po-job-name { white-space:normal; font-weight:650; color:var(--ink); text-decoration:none; }
 #post .po-job-name:hover, #post .po-job-name:focus-visible { color:var(--acc); text-decoration:underline; }
 #post #po_jobs small { display:block; margin-top:3px; font-size:var(--fs-sm); }
 #post .po-job-more { white-space:nowrap; }

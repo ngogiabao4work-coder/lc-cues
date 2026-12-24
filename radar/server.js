@@ -107,6 +107,8 @@ const accHealth = require('./src/acc-health');
 const groupPool = require('./src/group-pool');
 const postProbe = require('./src/post-probe');
 const postRefused = require('./src/post-refused');
+const postExpire = require('./src/post-expire');
+const jobPhotos = require('./src/job-photos');
 const { closeSold } = require('./src/job-close');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
 const revisions = new ViewRevisions(db.db);
@@ -356,6 +358,11 @@ function positiveId(value, label = 'Mã hồ sơ') {
 
 function postPhotoDir(itemId, job) {
   return job?.kind === 'kygui' ? job.srcDir || '' : drive.linkedDir(itemId);
+}
+
+function fillPhotos(id) {
+  const job = poster.store.job(id);
+  return jobPhotos.fill(poster.store, drive.root(), postPhotoDir(job?.itemId, job), id);
 }
 
 function jobCover(job) {
@@ -664,10 +671,14 @@ const routes = {
       }
     }
     const report={changed:0,details:[],unsure:[]};
-    const id=b.kind==='tong'?await st.saveTong(b,drive.root(),report):st.saveJob(b,report);
+    // Bật bài chưa có ảnh: gắn ảnh xong mới bật, để máy không kịp gửi bài trống.
+    const bare=b.kind!=='tong'&&b.active&&!old?.images.length;
+    const id=b.kind==='tong'?await st.saveTong(b,drive.root(),report):st.saveJob(bare?{...b,active:false}:b,report);
+    const photosAdded=bare?await fillPhotos(id):0;
+    if(bare)st.setJobActive(id,true);
     poster.replan();
     const saved=st.job(id);
-    return {ok:true,id,report,captions:saved.captions,extraPrices:saved.extraPrices,firstTexts:saved.firstTexts,upTexts:saved.upTexts};
+    return {ok:true,id,report,photosAdded,images:saved.images,captions:saved.captions,extraPrices:saved.extraPrices,firstTexts:saved.firstTexts,upTexts:saved.upTexts};
   },
   'POST /api/post/collage/preview': b => fbPreview.bundleFrames(b),
   'POST /api/post/collage/sizes': b => fbPreview.bundleSizes(b),
@@ -684,7 +695,13 @@ const routes = {
     return {ok:true,...r};
   },
   'POST /api/post/job/del': b => { consign.guard(b.id,'del',b); poster.store.delJob(b.id); poster.markReplan(); return { ok: true }; },
-  'POST /api/post/job/active': b => { consign.guard(b.id,'active',b); poster.store.setJobActive(b.id, !!b.on); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/job/active': async b => {
+    consign.guard(b.id, 'active', b);
+    const photosAdded = b.on ? await fillPhotos(b.id) : 0;
+    poster.store.setJobActive(b.id, !!b.on);
+    poster.markReplan();
+    return { ok: true, photosAdded };
+  },
   'POST /api/post/job/acc': b => {
     const r = require('./src/job-transfer').moveJobs(poster.store, b.ids, b.to, id => consign.guard(id, 'acc', { on: false }));
     if (r.moved.length) {
@@ -755,7 +772,7 @@ const routes = {
     const st=poster.store,s=st.settings();
     return st.jobs().filter(j=>j.active&&j.status!=='daban').flatMap(j=>{
       const warnings=st.priceTextReport(j,s).unsure;
-      return warnings.length?[{id:j.id,title:j.title,kind:j.kind,priceWarnings:warnings}]:[];
+      return warnings.length?[{id:j.id,title:j.title,kind:j.kind,itemId:j.itemId,priceWarnings:warnings}]:[];
     });
   },
   'POST /api/post/price-convert': b => poster.store.convertJobPrices(Number(b.jobId)),
@@ -808,6 +825,8 @@ const routes = {
   'POST /api/post/unpause': b => { poster.store.unpause(b.acc); poster.markReplan(b.acc); return { ok: true }; },
   'GET /api/post/refused': () => ({ items: postRefused.list(poster.store) }),
   'POST /api/post/refused': b => { postRefused[b.fix ? 'apply' : 'resume'](poster.store, Number(b.id)); poster.markReplan(); return { ok: true, items: postRefused.list(poster.store) }; },
+  'GET /api/post/expire': () => postExpire.report(poster.store),
+  'POST /api/post/expire': b => postExpire.set(poster.store, b.on),
   'GET /api/post/health': () => postProbe.report(poster.store),
   'POST /api/post/restrict': b => {
     if (!poster.store.settings().accs.some(a => a.id === b.acc)) throw Object.assign(new Error('Không có tài khoản này'), { http: 400 });

@@ -57,7 +57,7 @@ function call(body,origin=base) {
 }
 
 async function open(t,width=1280) {
-  const page = await browser.newPage({viewport:{width,height:820},locale:'vi-VN',colorScheme:width===390?'dark':'light'});
+  const page = await browser.newPage({viewport:{width,height:820},locale:'vi-VN',colorScheme:width===640?'dark':'light'});
   const errors = [], external = [], actions = [];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(8000);
@@ -130,7 +130,7 @@ test('Màn hình hẹp, mở đúng nhu cầu, thoát, chữ an toàn và chỉ 
   const customer = {name:'Khách <img src=x>',brand:'Mezz',model:'EC9',source:'Zalo',note:'PRIVATE_NOTE'};
   const saved = await call({...customer,action:'save'});
   assert.equal(saved.status,200);
-  const p = await open(t,390);
+  const p = await open(t,640);
   assert.match(await ask(p,'ai dang tim mezz ec9'),/1 khách/);
   assert.ok(await p.locator('#askDialog').evaluate(d=>d.scrollWidth<=d.clientWidth));
   assert.equal(await p.locator('#askAnswer img').count(),0);
