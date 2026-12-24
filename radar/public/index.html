@@ -169,7 +169,7 @@ main{padding:0 var(--s-28px) calc(var(--s1) * 18);width:100%;max-width:1440px;mi
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .top h1{font-size:var(--fs-xl);line-height:var(--lh-title);margin:0;font-weight:680;letter-spacing:-.025em;white-space:nowrap}
 .top .sub{color:var(--mut);font-size:var(--fs-md);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.top .sub:empty,#densBtn[hidden]{display:none}
+.top .sub:empty{display:none}
 .top .hbtn{margin-left:auto}
 section{display:none}section.on{display:block}
 
@@ -426,14 +426,6 @@ nav.more-open .mtg .mi{transform:rotate(90deg)}
 nav.more-open .navmore{display:flex}
 .navmore button{padding-left:var(--s5)}
 @media (max-width:900px){nav .mtg{margin-top:0}.navmore{flex-direction:row}.navmore button{padding-left:var(--s-10px)}}
-#densBtn{margin-left:var(--s2)}
-#densBtn .density-icon{display:none}
-@media (max-width:700px){
-  #densBtn .dl,#densBtn .dv{display:none}
-  #densBtn .density-icon{display:block;width:18px;height:18px}
-  #densBtn{min-height:36px;min-width:36px;justify-content:center}
-  #densBtn[aria-pressed=true] .density-icon{color:var(--acc)}
-}
 .xtag{display:none!important}
 .po-review-row{border-top:1px solid var(--line);padding:var(--s3) 0}
 #po_reviewBtn[hidden]{display:none}
@@ -473,7 +465,6 @@ main > section{scroll-margin-top:100px}
 @media(max-width:900px){main > section{scroll-margin-top:200px}}
 @media(max-width:540px){
   .top{flex-wrap:wrap;gap:var(--s-6px) var(--s2)}
-  #densBtn{margin-left:0}
 }
 .po-report-table{overflow-x:auto}
 .po-report-table table{min-width:600px}
@@ -561,6 +552,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-move.css">
 <link rel="stylesheet" href="/post-approval.css">
 <link rel="stylesheet" href="/acc-health.css">
+<link rel="stylesheet" href="/verdict.css">
 <link rel="stylesheet" href="/dashboard.css">
 <link rel="stylesheet" href="/assistant.css">
 <link rel="stylesheet" href="/needs.css">
@@ -587,20 +579,17 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="logo"><img class="lg" src="/logo-lc.svg" alt="LC Cues" width="240" height="185"><div>LC Radar<small>Săn mua · bán gậy bi-a</small></div><button type="button" class="themeBtn" id="themeBtn" aria-label="Đổi nền sáng / tối" title="Đổi nền sáng / tối"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
 <script>document.getElementById('themeBtn').addEventListener('click',()=>appTheme.set(document.documentElement.dataset.theme==='dark'?'light':'dark'));</script>
   <nav id="nav">
-    <div class="grp">Bán hàng</div>
     <button data-t="home"><span class="i"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg></span>Trang chủ<span class="cnt" id="poCnt" hidden>0</span></button>
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="warehouse"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-package"/></svg></span>Kho</button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span id="po_saleCnt" class="cnt" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
-    <div class="grp">Phân tích</div>
-    <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
-    <button data-t="grp"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-trophy"/></svg></span>Chấm điểm nhóm</button>
-    <div class="grp">Hệ thống</div>
-    <button data-t="ctl"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sliders-horizontal"/></svg></span>Điều khiển</button>
-    <button data-t="set"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg></span>Cài đặt</button>
-    <button type="button" class="mtg" id="navMoreBtn" aria-expanded="false" aria-controls="navMore" title="Trang ít dùng: Người đăng · Tools · Kho gốc"><span class="i mi" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>Thêm</button>
+    <button type="button" class="mtg" id="navMoreBtn" aria-expanded="false" aria-controls="navMore" title="Phân tích, Điều khiển và Cài đặt"><span class="i mi" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>Thêm</button>
     <div class="navmore" id="navMore">
+      <button data-t="mkt"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chart-column"/></svg></span>Thị trường</button>
+      <button data-t="grp"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-trophy"/></svg></span>Chấm điểm nhóm</button>
+      <button data-t="ctl"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-sliders-horizontal"/></svg></span>Điều khiển</button>
+      <button data-t="set"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-settings"/></svg></span>Cài đặt</button>
       <button data-t="who"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-users"/></svg></span>Người đăng</button>
       <button data-t="tools"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-wrench"/></svg></span>Tools</button>
       <button data-t="raw"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-database"/></svg></span>Kho gốc</button>
@@ -617,7 +606,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <div id="salesNav" role="navigation" aria-label="Bán hàng"></div>
 <main>
 <div id="rc_notice" class="rc-panel" role="region" aria-label="Phiên đang tạm dừng" hidden></div>
-<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button><button class="hbtn" id="densBtn" type="button" aria-pressed="false" title="Đổi kiểu bảng: thoáng (dễ đọc) ↔ gọn (nhiều dòng hơn trên màn hình)"><svg class="density-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 4h14M3 10h14M3 16h14"/></svg><span class="dl">Bảng: </span><span class="dv">thoáng</span></button></div>
+<div class="top"><h1 id="pgT">Radar</h1><span class="sub" id="pgS"></span><button class="hbtn" id="hbtn" aria-expanded="false" aria-controls="hpane" title="Hướng dẫn & phím tắt của trang này (phím ?)"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>Hướng dẫn</button></div>
 <div class="alert" id="verAlert"><span data-ui-icons>🔄</span><span><b>Có bản cập nhật LC Radar.</b> Khi các lượt quét và đăng đang chạy đã xong, mở lại app để dùng tính năng mới.</span></div>
 <div class="alert" id="alert"><span data-ui-icons>⚠️</span><span id="alertTxt"></span><button class="btn" style="margin-left:auto" onclick="ButtonUI.run(this, () => api('/api/alert/clear','POST').then(tick))">Đã xem</button></div>
 
@@ -1129,23 +1118,23 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="popane" data-p="cfg">
     <div class="po-settings">
     <div class="po-section-head"><h2>Cài đặt đăng bài</h2><span id="pc_msg" class="mut" role="status"></span><button class="btn pri" id="po_saveSettings" disabled onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
-    <details class="po-fold pb" name="po-settings" id="po_cfg" open>
-      <summary>Lịch đăng<small id="pc_summaryHours">Giờ hoạt động và giới hạn mỗi tài khoản</small></summary>
+    <div class="po-fold po-basic" id="po_cfg">
       <div class="settings-fields">
         <div class="settings-pair"><span>Giờ hoạt động</span>
           <span><input type="time" id="pc_w0" required aria-label="Bắt đầu đăng"> đến <input type="time" id="pc_w1" required aria-label="Kết thúc đăng"></span>
         </div>
-        <div class="settings-pair"><span>Đăng lại cùng món trong nhóm</span>
-          <span><input type="number" id="pc_r0" min="6" max="336" required aria-label="Chờ ít nhất bao nhiêu giờ"> đến <input type="number" id="pc_r1" min="6" max="336" required aria-label="Chờ tối đa bao nhiêu giờ"> giờ</span>
-        </div>
-        <label>Mức khởi đầu mỗi ngày<input type="number" id="pc_rs" min="3" max="150" required></label>
-        <label>Giới hạn mỗi ngày<input type="number" id="pc_rm" min="5" max="200" required></label>
+        <label>Tối đa mỗi ngày, mỗi tài khoản<input type="number" id="pc_rm" min="5" max="200" required></label>
       </div>
-      <p class="mut">Mỗi tài khoản tăng 30% sau một tuần an toàn, đến mức giới hạn.</p>
-    </details>
+    </div>
+    <details class="po-fold" id="po_cfgMore">
+      <summary>Nâng cao<small>Mức khởi đầu, nhóm, khách hỏi, logo, up bài và nhịp đăng</small></summary>
     <details class="po-fold pb" name="po-settings" id="po_groups">
       <summary>Nhóm và đối soát<small id="pc_summaryGroups">Tần suất và số nhóm tự chọn</small></summary>
       <div class="settings-fields">
+        <label>Mức khởi đầu mỗi ngày, tăng 30% sau mỗi tuần an toàn<input type="number" id="pc_rs" min="3" max="150" required></label>
+        <div class="settings-pair"><span>Đăng lại cùng món trong nhóm</span>
+          <span><input type="number" id="pc_r0" min="6" max="336" required aria-label="Chờ ít nhất bao nhiêu giờ"> đến <input type="number" id="pc_r1" min="6" max="336" required aria-label="Chờ tối đa bao nhiêu giờ"> giờ</span>
+        </div>
         <label>Số bài mỗi nhóm mỗi ngày, tính riêng từng tài khoản<input type="number" id="pc_gday" min="1" max="10" required></label>
         <label>Giờ nghỉ giữa hai món trong nhóm<input type="number" id="pc_gap" min="1" max="72" required></label>
         <label>Số nhóm tự chọn tối đa cho mỗi món<input type="number" id="pc_ag" min="3" max="150" required></label>
@@ -1225,6 +1214,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       </div>
       <p class="mut">Thay đổi được lưu ngay. Radar luôn lưu tiến độ. Phiên từ ngày trước hoặc quá hạn cần xác nhận. Lượt chưa rõ kết quả được giữ để đối soát.</p>
       <div class="mut" id="rc_history"></div>
+    </details>
     </details>
     </div>
 
@@ -1342,9 +1332,10 @@ tr.rsep:hover td{background:var(--warnbg)}
     <select id="mk_view" aria-label="Báo cáo trong nhóm" hidden></select>
     <span class="mut" id="mk_status" role="status"></span>
   </div>
-  <div class="mkp viz-root" data-z="khach" data-k="tq"><div id="mk_khach_tq"></div>
-    <h2 style="margin:var(--s4) 0 var(--s1)">So với kỳ trước</h2><p class="mut" style="font-size:var(--fs-sm);margin:0 0 var(--s2)">Chỉ đáng tin khi hai kỳ quét cùng một cách. Nếu ở trên có ghi chú đổi cách quét thì xem số này cho biết thôi.</p>
-  <div class="grid" id="d_kpi" style="margin-bottom:var(--s4)"></div>
+  <div class="mkp viz-root" data-z="khach" data-k="tq"><div class="card" style="margin-bottom:var(--s3)"><dl class="verdict" id="mk_verdict"></dl></div><div id="mk_khach_tq"></div>
+    <details class="card more-data"><summary>So với kỳ trước</summary>
+      <p class="mut" style="font-size:var(--fs-sm);margin:0 0 var(--s2)">Chỉ đáng tin khi hai kỳ quét cùng một cách. Nếu ở trên có ghi chú đổi cách quét thì xem số này cho biết thôi.</p>
+      <div class="grid" id="d_kpi"></div></details>
   </div>
   <div class="mkp" data-z="khach" data-k="co" hidden>
   <div class="grid2" style="display:grid;gap:var(--s4);margin-bottom:var(--s4)">
@@ -1377,20 +1368,22 @@ tr.rsep:hover td{background:var(--warnbg)}
 
 <!-- CHẤM ĐIỂM NHÓM (v2.0) -->
 <section id="grp">
-  <div class="card flt">
-    <div class="row">
+  <div class="card">
+    <dl class="verdict" id="gs_verdict"></dl>
+    <div class="row" style="margin-top:var(--s3)">
       <span id="gs_state" class="mut" style="flex:1"></span>
       <button class="btn" onclick="ButtonUI.run(this, () => grpScoreNow())">⟳ Chấm ngay</button>
       <label class="f" style="flex-direction:row;align-items:center;gap:var(--s-6px)">Loại nhóm dưới <input type="number" id="gs_min" value="15" min="0" max="100" style="width:64px"> điểm</label><button class="btn danger" onclick="ButtonUI.run(this, () => grpRemoveBelow())">🗑 Loại</button>
     </div>
-    <div class="row chips" id="gs_f" style="margin-top:var(--s2)"><button data-f="ok" class="on">Đủ dữ liệu <span class="n" data-n="ok"></span></button><button data-f="wait">Đang chấm <span class="n" data-n="wait"></span></button><button data-f="none">Chưa quét <span class="n" data-n="none"></span></button><button data-f="rm">Đã loại <span class="n" data-n="rm"></span></button></div>
     <details class="help"><summary>Cách chấm điểm</summary>
       <b>Điểm (0–100) = Giá trị × (1 − Trừ).</b> Giá trị: <b>75 điểm</b> cho số bài CẦN MUA mỗi ngày (bài lần đầu thấy ở nhóm, không tính Dealer; ~6 bài/ngày gần kịch điểm) + <b>25 điểm</b> độ sôi động (bài mua bán thật mỗi ngày – nhóm ít bài thì thấp).
       <b>Trừ</b> theo tỉ lệ trên số bài app đọc mới ở nhóm: rác không liên quan ×0,6 · spam ×1,5 · bán sỉ ×1,5 · giải đấu ×1 · cơ 3C / carom ×1 · đăng lại từ nhóm khác (share tùm lum) ×0,4 · bài Dealer chiếm phần lớn ×0,5 · <b>độc quyền</b>: 3 người đăng nhiều nhất chiếm hơn 40% bài mua bán thì trừ phần vượt. Tổng trừ tối đa 90%.
       Nhóm phải được vào ≥ 2 lần và đọc ≥ 40 bài mới tính là <b>đủ dữ liệu</b>; vào ≥ 3 lần mà không có bài mới nào là <b>nhóm chết</b> (0 điểm) (chưa đủ thì "đang chấm", nút Loại không đụng tới).
       App quét nhóm theo <b>thứ tự ngẫu nhiên</b>; cứ quét đủ 6 giờ thì tự chấm lại, cột ▲▼ so với lần chấm trước. Nhóm đã loại không quét nữa và không bị thêm lại khi nhập danh sách; bấm ↩ để đưa lại.</details>
   </div>
-  <div class="card"><table><thead><tr><th>#</th><th>Nhóm</th><th class="num">Điểm</th><th class="num">MUA / ngày</th><th class="num">Bài / ngày</th><th style="min-width:230px">Bị trừ vì</th><th class="num" style="white-space:nowrap">Đã quét</th><th></th></tr></thead><tbody id="gs_body"></tbody></table></div>
+  <details class="card more-data" id="gs_detail"><summary>Bảng điểm từng nhóm</summary>
+    <div class="row chips" id="gs_f" style="margin-top:var(--s2)"><button data-f="ok" class="on">Đủ dữ liệu <span class="n" data-n="ok"></span></button><button data-f="wait">Đang chấm <span class="n" data-n="wait"></span></button><button data-f="none">Chưa quét <span class="n" data-n="none"></span></button><button data-f="rm">Đã loại <span class="n" data-n="rm"></span></button></div>
+  <table><thead><tr><th>#</th><th>Nhóm</th><th class="num">Điểm</th><th class="num">MUA / ngày</th><th class="num">Bài / ngày</th><th style="min-width:230px">Bị trừ vì</th><th class="num" style="white-space:nowrap">Đã quét</th><th></th></tr></thead><tbody id="gs_body"></tbody></table></details>
 </section>
 
 <!-- NGƯỜI ĐĂNG -->
@@ -1443,6 +1436,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f">Thư mục Drive riêng tư trên máy<input type="text" id="s_driveBackupDir" placeholder="G:\My Drive\LC-Radar-backup"></label>
       <label class="f">Sao lưu hằng tuần lên Drive<select id="s_driveBackupOn"><option value="false">Tắt</option><option value="true">Bật</option></select></label>
     </div>
+    <label class="row"><input type="checkbox" id="denseTable"> Bảng gọn, xem được nhiều dòng hơn</label>
     <p class="mut">Khi bật sao lưu, Radar giữ 2 bản gần nhất. Chọn thư mục riêng tư vì bản sao chứa dữ liệu khách và cấu hình đăng nhập.</p>
     <details id="setAdvanced" class="set-fold">
       <summary>Nâng cao <span>Notion, trình duyệt, dọn bài và AI</span></summary>
@@ -1551,7 +1545,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.60.0';
+const UI_VERSION = '5.61.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2302,20 +2296,18 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); undoRun();
 });
 try { if (localStorage.getItem('lcr_commands_recent')!==null) localStorage.removeItem('lcr_commands_recent'); } catch {}
-/* ===== v3.9: menu "Thêm" (Người đăng · Tools · Kho gốc) + kiểu bảng gọn / thoáng ===== */
-function navMoreSet(open, save) {
-  const nav = $('#nav'), b = $('#navMoreBtn'); if (!nav || !b) return;
-  nav.classList.toggle('more-open', !!open); b.setAttribute('aria-expanded', open ? 'true' : 'false');
-  if (save) try { localStorage.setItem('lcr_more', open ? '1' : '0'); } catch { }
+/* ===== menu "Thêm" + kiểu bảng gọn / thoáng ===== */
+function navMoreSet(open) {
+  $('#nav').classList.toggle('more-open', open);
+  $('#navMoreBtn').setAttribute('aria-expanded', String(open));
 }
-{ const b = $('#navMoreBtn'); if (b) { let o = false; try { o = localStorage.getItem('lcr_more') === '1'; } catch { }
-  navMoreSet(o || ['who', 'tools', 'raw'].includes(tab)); b.onclick = () => navMoreSet(!$('#nav').classList.contains('more-open'), true); } }
-function densSet(on, save) {
-  document.body.classList.toggle('dense', !!on); const b = $('#densBtn');
-  if (b) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('aria-label', on ? 'Bảng gọn. Đổi sang bảng thoáng' : 'Bảng thoáng. Đổi sang bảng gọn'); const v = b.querySelector('.dv'); if (v) v.textContent = on ? 'gọn' : 'thoáng'; }
-  if (save) try { localStorage.setItem('lcr_dense', on ? '1' : '0'); } catch { }
+$('#navMoreBtn').onclick = () => navMoreSet(!$('#nav').classList.contains('more-open'));
+function densSet(on) {
+  document.body.classList.toggle('dense', on);
+  $('#denseTable').checked = on;
 }
-{ let d = false; try { d = localStorage.getItem('lcr_dense') === '1'; } catch { } densSet(d); const b = $('#densBtn'); if (b) b.onclick = () => densSet(!document.body.classList.contains('dense'), true); }
+{ let d = false; try { d = localStorage.getItem('lcr_dense') === '1'; } catch { } densSet(d); }
+$('#denseTable').onchange = e => { densSet(e.target.checked); try { localStorage.setItem('lcr_dense', e.target.checked ? '1' : '0'); } catch { } };
 document.addEventListener('keydown', e => {
   if (e.defaultPrevented || e.isComposing || $('dialog[open]') || !NAV[tab] || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable) return;
@@ -2416,6 +2408,7 @@ async function loadTrend(request) {
   if (request !== marketRequest || tab !== 'mkt') return;
   lastTrend = t;
   const k = t.kpi, p = t.prev, ok = t.prevComplete;
+  verdict.market(t, dDays);
   $('#d_note').textContent = ok ? `So với ${dDays} ngày trước đó` : `App mới có dữ liệu ${t.dataDays} ngày – chưa đủ để so với kỳ trước (cần ${dDays * 2} ngày).`;
   $('#d_kpi').innerHTML = kstat(k.MUA, 'bài cần mua', delta(k.MUA, p.MUA, ok)) + kstat(k.BAN, 'bài đang bán', delta(k.BAN, p.BAN, ok))
     + kstat(k.pct + '%', 'cần mua / tổng', ok && p.MUA + p.BAN ? `<span class="d ${k.pct >= p.pct ? 'up' : 'down'}">${k.pct >= p.pct ? '▲' : '▼'}${Math.abs(k.pct - p.pct)} điểm</span>` : '')
@@ -2447,6 +2440,7 @@ async function loadGrp() {
   }
   $$('#gs_f .n').forEach(e => e.textContent = grp[e.dataset.n].length);
   $('#gs_state').innerHTML = `Vòng chấm: đã quét <b>${Math.floor(d.scanMin / 60)}h${String(d.scanMin % 60).padStart(2, '0')}</b> / ${Math.round(d.every / 60)}h · đã chấm ${d.rounds} lần` + (d.lastScoreAt ? ` · lần gần nhất ${new Date(d.lastScoreAt).toLocaleString('vi-VN')}` : '') + ` · ${d.groups.filter(g => g.active && !g.removed).length} nhóm đang quét`;
+  verdict.groups(grp.ok, $('#gs_min').valueAsNumber || 0);
   const list = grp[gsF];
   $('#gs_body').innerHTML = list.map((g, i) => {
     const pen = Object.entries(g.pen).filter(([, v]) => v >= 3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="tag" title="trừ ${v}%">${PENN[k]} ${v}%</span>`).join(' ') || '<span class="mut">–</span>';
@@ -2969,7 +2963,6 @@ $('#post .popane[data-p="cfg"]').addEventListener('input', event => {
   postSettingsSummary();
 });
 function postSettingsSummary() {
-  $('#pc_summaryHours').textContent = $('#pc_w0').value + ' – ' + $('#pc_w1').value + ' · Tối đa ' + ($('#pc_rm').value || '…') + ' lượt/ngày mỗi tài khoản';
   $('#pc_summaryGroups').textContent = ($('#pc_gday').value || '…') + ' bài/nhóm/ngày mỗi tài khoản · ' + ($('#pc_rph').value || '…') + ' nhóm đối soát/giờ mỗi tài khoản';
   $('#pc_summaryReply').textContent = ($('#pc_notify').checked ? 'Bật' : 'Tắt') + ' thông báo · ' + ($('#pc_reply').checked ? 'Tự trả lời' : 'Trả lời thủ công');
 }
@@ -3062,30 +3055,32 @@ function poCfgFill() { const s = PO.settings;
   $('#pc_r0').value = s.repostMin; $('#pc_r1').value = s.repostMax; $('#pc_gap').value = s.gapHours; $('#pc_gday').value = s.groupDayMax || 3; $('#pc_rph').value = s.reviewPerHour || 6; $('#pc_ag').value = s.autoGroups; $('#pc_dead').checked = s.skipDead; $('#pc_notify').checked = s.notify;
   $('#pu_pd').value = s.upPerDay ?? 5; $('#pu_days').value = s.upDays || 3; $('#pu_w0').value = String(s.upWinTxt?.[0] || '07:00').padStart(5, '0'); $('#pu_w1').value = String(s.upWinTxt?.[1] || '23:00').padStart(5, '0'); $('#pu_pct').value = s.upPricePct ?? 20; $('#pu_share').value = Math.round((s.upShare || 0.6) * 100); $('#pc_upp').value = (s.upPriceTexts || []).join('\n');
   $('#pc_up').checked = s.upOn; $('#pc_reply').checked = s.replyOn; $('#pc_ban').value = s.banned.join(', '); $('#pc_upt').value = s.upTexts.join('\n'); $('#pc_rpt').value = s.replyTexts.join('\n'); pbDraw(); postSettingsSummary(); }
+// Mở mọi ngăn đang che ô cần sửa rồi đưa con trỏ tới đó.
+function poCfgShow(field) {
+  for (let fold = field.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
+  field.focus();
+}
 async function poCfgSave() {
   const fields = $$('.po-settings :is(#po_cfg,#po_groups,#po_first,#po_safe) input');
   for (const field of fields) {
     if (field.disabled || field.validity.valid) continue;
-    field.closest('details').open = true;
-    field.focus();
+    poCfgShow(field);
     field.reportValidity();
     return;
   }
-  for (const [start,end,message] of [
-    ['pc_rs','pc_rm','Giới hạn mỗi ngày cần bằng hoặc cao hơn mức khởi đầu.'],
-    ['pc_r0','pc_r1','Thời gian chờ tối đa cần bằng hoặc dài hơn thời gian chờ tối thiểu.']
+  for (const [start,end,fix,message] of [
+    ['pc_rs','pc_rm','pc_rs',`Mức khởi đầu đang là ${$('#pc_rs').value}, cao hơn mức tối đa ${$('#pc_rm').value}. Hạ mức khởi đầu xuống rồi lưu lại.`],
+    ['pc_r0','pc_r1','pc_r1','Thời gian chờ tối đa cần bằng hoặc dài hơn thời gian chờ tối thiểu.']
   ]) {
-    const field = $('#' + end);
-    if ($('#' + start).valueAsNumber <= field.valueAsNumber) continue;
-    field.closest('details').open = true;
-    field.focus();
+    if ($('#' + start).valueAsNumber <= $('#' + end).valueAsNumber) continue;
+    poCfgShow($('#' + fix));
     flash(message);
     return;
   }
   const firstDelay = [$('#pb_firstMin').valueAsNumber, $('#pb_firstMax').valueAsNumber];
   if (firstDelay.some(n => !Number.isInteger(n) || n < 5 || n > 120) || firstDelay[0] >= firstDelay[1]) {
     flash('Chọn khoảng chờ từ 5 đến 120 phút. Mốc đầu phải nhỏ hơn mốc cuối.');
-    $('#po_first').open = true; $('#pb_firstMin').focus(); return;
+    poCfgShow($('#pb_firstMin')); return;
   }
   try { await api('/api/post/settings', 'POST', { postUpPerDay: +$('#pu_pd').value, postUpDays: +$('#pu_days').value || 3, postUpWindow: [$('#pu_w0').value || '07:00', $('#pu_w1').value || '23:00'], postUpPricePct: +$('#pu_pct').value, postUpShare: (+$('#pu_share').value || 60) / 100, postUpPriceTexts: $('#pc_upp').value, postPace: pbPace, postPresence: pbPres, postWinMode: pbWin, postExtraSafe: $('#pb_extra').checked, postPeakFocus: $('#pb_peak').checked, postBusyOn: $('#pb_busy').checked, postBusyN: +$('#pb_busyN').value, postShuffle: $('#pb_shuffle').checked,
     ...postLogo.payload(), postImgVary: $('#pb_img').checked, postFirstOn: $('#pb_first').checked, postFirstTexts: $('#pb_firstT').value, postSpeed: +$('#pc_speed').value, postRampStart: +$('#pc_rs').value, postRampMax: +$('#pc_rm').value, postWindow: [$('#pc_w0').value, $('#pc_w1').value],
@@ -3899,6 +3894,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-tong.js"></script>
 <script src="/mini-chart.js"></script>
 <script src="/market-sourcing.js"></script>
+<script src="/verdict.js"></script>
 <script src="/market2.js"></script>
 <script>market2.init();</script>
 <dialog class="card" id="pr_dialog" aria-labelledby="pr_title">

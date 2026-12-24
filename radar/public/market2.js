@@ -77,12 +77,12 @@ const market2 = (() => {
   }
   function overview(d) {
     const z = d.zone;
-    const box = $(`#mk_${z}_tq`);
-    box.innerHTML = `<div class="grid">${kpis(d)}</div>${scanNote(d)}
+    const box = $(`#mk_${z}_tq`), open = box.querySelector('.more-data')?.open;
+    box.innerHTML = `${z === 'tong' ? `<div class="grid">${kpis(d)}</div>` : ''}${scanNote(d)}
       <div class="card" style="margin:var(--s3) 0 0"><h2>${z === 'tong' ? 'Bài bán mỗi ngày theo lớp người bán' : 'Cần mua và đang bán mỗi ngày'}</h2><div id="mk_${z}_daily"></div></div>
-      <div class="mk-two"><div class="card" style="margin:0">${funnel(d)}<p class="mut" style="font-size:var(--fs-sm);margin:var(--s2) 0 0">Radar là <b>mẫu</b>: chỉ thấy bài ở các nhóm nó vào. Bài share sang nhiều nhóm tính 1 lần. Bài người khác chép y chữ vẫn tính riêng (cây khác nhau).
+      <details class="card more-data" ${open ? 'open' : ''}><summary>Đường đi của số liệu và khu vực</summary>${z === 'khach' ? `<div class="grid">${kpis(d)}</div>` : ''}<div class="mk-two"><div style="min-width:0;overflow-x:auto">${funnel(d)}<p class="mut" style="font-size:var(--fs-sm);margin:var(--s2) 0 0">Radar là <b>mẫu</b>: chỉ thấy bài ở các nhóm nó vào. Bài share sang nhiều nhóm tính 1 lần. Bài người khác chép y chữ vẫn tính riêng (cây khác nhau).
         ${n(d.noBrand.BAN)} bài bán và ${n(d.noBrand.MUA)} bài mua chưa nhận ra hãng nên không có trong bảng hãng / model.</p></div>
-      <div class="card" style="margin:0"><h2>Khu vực</h2><div id="mk_${z}_region"></div></div></div>`;
+      <div style="min-width:0"><h2>Khu vực</h2><div id="mk_${z}_region"></div></div></div></details>`;
     const labels = d.daily.labels.map(short);
     const series = z === 'tong'
       ? ['le', 'dealer', 'em', 'black'].map(l => ({ name: d.layerName[l], values: d.daily.layers[l], slot: LAYER_SLOT[l] })).filter(s => s.values.some(v => v))

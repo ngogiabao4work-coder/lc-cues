@@ -524,6 +524,7 @@ test('tải trùng chỉ đọc một lần, giữ ô giá và con trỏ, báo l
   await page.evaluate(()=>Promise.all([pricePanel.open(),pricePanel.open()]));
   assert.equal(reads,1);
   assert.deepEqual(await handle.evaluate(el=>[el.isConnected,el===document.activeElement,el.value,el.selectionStart,el.selectionEnd]),[true,true,'3m999',1,3]);
+  await page.locator('#navMoreBtn').click();
   await page.locator('#nav [data-t="ctl"]').click();
   await page.locator('#lagCapture').click();
   await page.locator('#lagDownload').waitFor();

@@ -20,6 +20,7 @@ test('Logo trên ảnh · lưới 9 vị trí, xem bản nháp, lưu chung và g
     return url.origin===base ? route.continue() : route.abort();
   });
   await page.goto(base+'/#post/cfg');
+  await page.locator('#po_cfgMore > summary').click();
   const settings=page.locator('#po_logo'), editor=page.locator('#pe_logo');
   const open=panel=>panel.locator('summary').click();
   const set=(panel,key)=>panel.locator('[data-key="'+key+'"]');

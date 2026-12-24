@@ -373,8 +373,6 @@ const routes = {
     runSaleSync();
     return importStatus();
   },
-  'GET /api/stock': () => require('./src/stock').overview(db.db, consign.folders),
-  'POST /api/stock/share': body => require('./src/stock').confirmShare(db.db, consign.folders, body),
   'GET /api/home': (_, u) => dashboard(u.searchParams),
   'POST /api/perf/active': () => ({ ok:true }),
   'POST /api/perf/report': async body=>{

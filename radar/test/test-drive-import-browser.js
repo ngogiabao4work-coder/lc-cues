@@ -84,6 +84,7 @@ async function open(t, width) {
     return route.fulfill({json:data});
   });
   await page.goto(base + '/#home');
+  await page.click('#navMoreBtn');
   await page.click('#nav [data-t=ctl]');
   await page.locator('#ctl.on #driveControls #stockImportBtn').waitFor();
   assert.equal(await page.locator('#nav [data-t=stock]').count(), 0);

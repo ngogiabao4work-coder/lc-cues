@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 24/12/2026, bản 5.60.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 24/12/2026, bản 5.61.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -28,7 +28,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 
 - [ ] Đăng bài: Long nói còn nhiều chỗ muốn sửa, chưa ghi cụ thể.
 - [ ] Khách hỏi giá, địa chỉ, cân nặng: app chỉ đáp "ib em nha". Muốn đáp đúng ý thì Long chốt câu mẫu và cho phép nêu giá.
-- [ ] Đơn giản hoá Radar, gồm cả menu: giao ChatGPT, làm theo [DON-GIAN-HOA-RADAR.md](DON-GIAN-HOA-RADAR.md).
+- [ ] Đơn giản hoá Radar: còn đợt 2 (Trang chủ, Điều khiển), ChatGPT đang làm theo [DON-GIAN-HOA-RADAR.md](DON-GIAN-HOA-RADAR.md). Đợt 1 và 3 đã xong. Lấy `main` mới trước khi làm tiếp.
 - [ ] Ảnh trên web: làm cho đồng bộ hơn.
 - [ ] Đồng bộ màu: hiện chỉ áp dụng cho nền tối của khung ghép, ảnh riêng từng món giữ màu gốc. Mở rộng hay không là do Long.
 
@@ -57,6 +57,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 |---|---|---|
 | Đơn giản hoá Radar, đợt 1 | Kho có hai điểm bấm trên thẻ, Chờ lên bài đưa Ghi bán vào Thêm, Bài đăng còn bốn cột. | 5.59.0 |
 | Cảnh báo Facebook đúng thực tế hơn | So bài lên của từng acc với acc khác trong cùng nhóm, tự dừng 72 giờ, ghi được ngày Facebook hạn chế. | 5.60.0 |
+| Đơn giản hoá Radar, đợt 3 | Menu còn năm mục, kết luận lên đầu Thị trường và Chấm điểm nhóm, Cài đặt đăng bài còn ba ô. | 5.61.0 |
 | Bỏ nhóm Thêm lựa chọn, hẹn giờ và lịch sử giá trên web | Chỉ hiện giá hiện tại. Gỡ Hẹn thử, Giữ cây 30 phút và nhóm thao tác phụ. Chặn tạo lịch và giữ cây mới, giữ tra cứu mã cũ. | 5.57.0 |
 | Tách Kho, tinh gọn Đăng bài và Quản trị web | Chọn món từ Kho sang bài đơn hoặc bài tổng, xem ảnh cạnh caption, gom menu web và sửa lựa chọn Ô liu | 5.55.0 |
 | Kho nối với giá và sản phẩm trên web | Hồ sơ món gom ảnh, giá, web, bài đăng. Kho báo món chưa khớp web và đăng web tại chỗ | 5.58.0 |

@@ -180,6 +180,6 @@ test('Mở Bảng giá từ Trang chủ, lọc theo mã và xem món thiếu ả
   await p.fill('#pr_find','123');
   assert.match(await card.innerText(),/123/);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  const res=await fetch(base+'/api/stock/share',{method:'POST',headers:{Origin:'https://example.invalid'},body:'{}'});
+  const res=await fetch(base+'/api/stock/import',{method:'POST',headers:{Origin:'https://example.invalid'},body:'{}'});
   assert.equal(res.status,403);
 });

@@ -14,7 +14,7 @@ const navigation = (() => {
     b.onclick=()=>go(name);
     sales.append(b);
   }
-  const shortcuts = $$('#nav > button[data-t]').filter(b => !['home','warehouse'].includes(b.dataset.t)).slice(0, 8);
+  const shortcuts = links.filter(b => !['home','warehouse'].includes(b.dataset.t)).slice(0, 7);
   const postButtons = $$('#po_sub button[data-p]');
   const moreTabs = $('#po_moreTabs');
   function expandPostTabs(open) {
@@ -69,7 +69,7 @@ const navigation = (() => {
       }
     }
     if (hash !== location.hash) history[restoring ? 'replaceState' : 'pushState'](null, '', hash);
-    if (link.closest('#navMore')) navMoreSet(true);
+    navMoreSet(!!link.closest('#navMore'));
     // Bấm lại trang vẫn làm mới, nhưng không ghi thêm lịch sử.
     const inSales = ['warehouse','post','web'].includes(next);
     document.body.classList.toggle('in-sales',inSales);
@@ -94,7 +94,6 @@ const navigation = (() => {
     const [title, subtitle] = PAGES[tab];
     $('#pgT').textContent = title;
     $('#pgS').textContent = subtitle;
-    $('#densBtn').hidden = tab === 'warehouse' || tab === 'home' || (tab === 'post' && ['wait','cfg'].includes(lastPost));
     document.title = 'LC Radar · ' + title;
     if (entering) helpSync();
 

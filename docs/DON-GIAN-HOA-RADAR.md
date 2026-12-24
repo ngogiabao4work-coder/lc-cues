@@ -155,6 +155,20 @@ Mọi thứ đang chạy
 
 ### Đợt 3: Menu và phần còn lại
 
+**Đã xong ở bản 5.61.0.** Đợt 2 làm tiếp cần biết:
+
+| Trước | Giờ |
+|---|---|
+| Điều khiển, Cài đặt, Thị trường, Chấm điểm nhóm ở menu chính | Trong **Thêm**. Test phải bấm `#navMoreBtn` trước. **Thêm** tự đóng khi về màn chính |
+| Nút Bảng: thoáng ở đầu trang (`#densBtn`) | Ô **Bảng gọn** trong Cài đặt (`#denseTable`) |
+| Mức khởi đầu, giờ đăng lại và các ngăn trong Cài đặt đăng bài | Trong **Nâng cao** (`#po_cfgMore`) |
+| Bộ lọc và bảng điểm nhóm | Trong **Bảng điểm từng nhóm** (`#gs_detail`) |
+| Dãy số, đường đi số liệu, khu vực, so kỳ trước ở Thị trường | Trong hai ngăn gập bên dưới biểu đồ |
+| Nút Xuất bản và Cài đặt ở Tổng quan web | Tab **Xuất bản**. Tổng quan giữ link **Xem tất cả** |
+| `GET /api/stock`, `POST /api/stock/share` | Đã bỏ, không màn nào dùng. Bảng `stock_shared` để nguyên trong dữ liệu |
+
+Yêu cầu ban đầu:
+
 - **Menu chính:** Trang chủ, Radar, Kho, Đăng bài, Quản trị web. Các mục khác vào **Thêm**. Địa chỉ cũ vẫn phải mở đúng.
 - **Thị trường** và **Chấm điểm nhóm** đều là số liệu. Trong mỗi màn, đưa kết luận lên đầu, bảng chi tiết gập lại. Không gộp hai màn khi chưa hỏi Long.
 - **Quản trị web:** Tổng quan có thêm nút Xuất bản dù đã có tab Xuất bản, và link Xem tất cả cũng dẫn tới đó. Giữ tab, giữ một link trong Tổng quan.

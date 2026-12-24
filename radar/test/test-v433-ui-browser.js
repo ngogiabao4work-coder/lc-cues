@@ -118,6 +118,7 @@ test('thị trường bỏ qua phản hồi đến sau khi đổi tab', async t=
     return r.continue();
   });
   await page.goto(base+'/#post');
+  await page.locator('#navMoreBtn').click();
   await page.locator('#nav [data-t=mkt]').click();
   await Promise.race([request,wait(6000).then(()=>{throw new Error('Thiếu yêu cầu thống kê');})]);
   try { await page.locator('#nav [data-t=grp]').click(); } finally { release(); }
@@ -462,7 +463,7 @@ test('Alt+1…7 theo menu, đúng gợi ý phím và không đổi trang khi có
   const expected = ['radar','post/cal','web','mkt','grp','ctl','set'];
   for (const [i, path] of expected.entries()) {
     const key = 'Alt+' + (i + 1);
-    const b = page.locator('#nav > button[data-t="' + path.split('/')[0] + '"]');
+    const b = page.locator('#nav button[data-t="' + path.split('/')[0] + '"]');
     assert.equal(await b.getAttribute('aria-keyshortcuts'), key);
     assert.ok((await b.getAttribute('title')).includes(key));
     await page.keyboard.press(key);
@@ -475,17 +476,37 @@ test('Alt+1…7 theo menu, đúng gợi ý phím và không đổi trang khi có
   await expectPage(page, 'set');
 });
 
+test('menu chính còn năm mục, mục Thêm tự đóng khi về màn chính', async t => {
+  const page = await navigationPage(t);
+  await page.goto(base + '/#home');
+  assert.deepEqual(await page.locator('#nav button[data-t]:visible').evaluateAll(b => b.map(x => x.dataset.t)), ['home','radar','warehouse','post','web']);
+  await page.locator('#navMoreBtn').click();
+  await page.locator('#nav [data-t=grp]').click();
+  await expectPage(page, 'grp');
+  assert.equal(await page.locator('#navMoreBtn').getAttribute('aria-expanded'), 'true');
+  await page.locator('#nav [data-t=warehouse]').click();
+  await expectPage(page, 'warehouse');
+  assert.equal(await page.locator('#nav [data-t=grp]').isVisible(), false);
+});
+
+test('Bảng gọn nằm trong Cài đặt và được nhớ, mức khởi đầu cao hơn mức tối đa thì chỉ đúng chỗ sửa', async t => {
+  const page = await navigationPage(t);
+  await page.goto(base + '/#set');
+  await page.locator('#denseTable').check();
+  assert.equal(await page.evaluate(() => document.body.classList.contains('dense')), true);
+  await page.reload();
+  assert.equal(await page.locator('#denseTable').isChecked(), true);
+  await page.goto(base + '/#post/cfg');
+  await page.waitForFunction(() => document.querySelector('#pc_rs').value);
+  await page.fill('#pc_rm', '20');
+  await page.click('#po_saveSettings');
+  await page.locator('#pc_rs:focus').waitFor();
+  assert.match(await page.locator('#flash').innerText(), /cao hơn mức tối đa 20/);
+});
+
 test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã chọn trong khung', async t => {
   const page = await navigationPage(t, {isMobile:true, hasTouch:true, viewport:{width:390,height:844}});
   await page.goto(base + '/#post/lists');
-  const density = page.locator('#densBtn');
-  await density.waitFor({state:'visible'});
-  assert.equal(await density.locator('.dv').isVisible(),false);
-  assert.equal(await density.locator('.density-icon').isVisible(),true);
-  assert.match(await density.getAttribute('aria-label'),/Đổi sang bảng gọn/);
-  await density.click();
-  assert.equal(await density.getAttribute('aria-pressed'),'true');
-  assert.match(await density.getAttribute('aria-label'),/Đổi sang bảng thoáng/);
   for (const name of ['mkt','set','ctl','tools','post/lists']) {
     await page.evaluate(name => { location.hash = name; }, name);
     await expectPage(page, name);
@@ -729,6 +750,8 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
     await page.locator('#po_lists [title="Đổi tên"]').waitFor();
     await fits();
     await go('cfg');
+    assert.equal(await page.locator('.po-settings input:visible').count(),3,'chỉ hiện giờ bắt đầu, giờ kết thúc và mức tối đa');
+    await page.locator('#po_cfgMore > summary').click();
     await page.locator('#po_first > summary').click();
     await page.locator('#pb_firstT').fill('Mẫu chưa lưu');
     await page.locator('#po_safe > summary').click();

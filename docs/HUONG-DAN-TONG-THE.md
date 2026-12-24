@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.60.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.61.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -40,7 +40,7 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Gom nhiều món vào một bài | **Đăng bài → Bài tổng** |
 | Xem từng lượt gửi, chọn nhóm, đổi giới hạn | **Đăng bài → Nâng cao** |
 | Hóa đơn, giao diện và nội dung web | **Quản trị web** |
-| Quét nhóm, đồng bộ Kho và Drive | **Điều khiển** |
+| Quét nhóm, đồng bộ Kho và Drive | **Thêm → Điều khiển** |
 
 ## 3. Một ngày dùng Radar
 

@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.61.0 – Menu còn năm mục
+
+- **Menu chính:** Trang chủ, Radar, Kho, Đăng bài, Quản trị web. Các mục khác nằm trong **Thêm**. Phím Alt+1 đến Alt+7 giữ như cũ.
+- **Thị trường** và **Chấm điểm nhóm** ghi kết luận ở đầu. Bấm vào từng bảng để xem chi tiết.
+- **Cài đặt đăng bài** chỉ hiện giờ hoạt động và mức tối đa mỗi ngày. Phần còn lại ở **Nâng cao**, số đã lưu giữ nguyên.
+- **Bảng gọn** chuyển vào **Thêm → Cài đặt**.
+- **Quản trị web:** xuất bản ở tab **Xuất bản**.
+
 ## v5.60.0 – Tự dừng khi acc có dấu hiệu bị Facebook bóp
 
 - **Đăng bài → Tài khoản → Sức khoẻ tài khoản** cho biết mỗi acc lên được bao nhiêu bài, tính theo kết quả sau khi đối soát.

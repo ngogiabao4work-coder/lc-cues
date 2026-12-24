@@ -88,7 +88,6 @@ test('Radar · thu bộ lọc vẫn thấy điều kiện đang áp dụng và d
   const page=await open(t,'radar');
   const options=page.locator('#r_options'), more=page.locator('#r_more');
   assert.equal(await options.isVisible(),false);
-  assert.equal(await page.locator('#densBtn').isVisible(),true);
   await more.click();
   await page.locator('#r_sort [data-s=prio]').click();
   await page.locator('#r_nohn').check();
@@ -325,6 +324,7 @@ test('Cài đặt chỉ tải từng phần khi mở và nút Lưu trong nhóm c
     if (['/api/accuracy','/api/dict','/api/taxonomy/meta','/api/groups','/api/groups/suggest'].includes(path))
       seen.push(path);
   });
+  await page.locator('#navMoreBtn').click();
   await page.locator('#nav [data-t=set]').click();
   await page.waitForFunction(()=>document.querySelector('#s_matchDays').value);
   assert.deepEqual(seen,[]);

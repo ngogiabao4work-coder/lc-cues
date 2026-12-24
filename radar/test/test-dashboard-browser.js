@@ -117,7 +117,6 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
   assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
     [row.dataset.home,row.querySelector('b').textContent])),[['review','4'],['missingPrice','2']]);
   assert.equal(await p.locator('.hm-posting [data-home=review]').count(),0);
-  assert.equal(await p.locator('#densBtn').isVisible(),false);
   assert.deepEqual(await numbers(p),['17 / 18 lên · 0 khách hỏi','9 / 10 lên · 0 khách hỏi','3 / 4 lên · 0 khách hỏi','29 / 32 lên · 0 khách hỏi']);
   assert.match(await p.locator('.hm-posting .hm-legend').innerText(),/Đã lên 29\s*Đang chờ kết quả 3\s*Không lên 0/);
   assert.match(await p.locator('.hm-posting .hm-caption').innerText(),/^Tự đối soát: còn \d+ nhóm chờ, đang tắt tự chạy$/);
@@ -358,6 +357,7 @@ test('Lỗi đọc giữ kết quả cũ, thử lại được, rời trang khô
   assert.equal((await numbers(p)).at(-1),'29 / 32 lên · 0 khách hỏi');
   await p.locator('#hmError button').click();
   await p.locator('#hmError').waitFor({state:'hidden'});
+  await p.locator('#navMoreBtn').click();
   await p.locator('#nav [data-t=ctl]').click();
   await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   assert.equal(requests,2);

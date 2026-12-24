@@ -74,7 +74,7 @@ window.webPanel = (() => {
     const stat=(name,value,sub)=>`<div><span>${name}</span><strong>${value??'—'}</strong><small>${sub}</small></div>`;
     return `<div class="card wsummary">
       <div class="wbar"><div><h2>lccues.com</h2><small>${p?'Đăng lần cuối · '+stamp(p.at):'Chưa có lần đăng từ Radar'}</small></div>
-      <div class="wa"><a class="btn" href="${online}" target="_blank" rel="noopener">Mở website ↗</a>${link(4,'Xuất bản','data-primary')}</div></div>
+      <div class="wa"><a class="btn" href="${online}" target="_blank" rel="noopener">Mở website ↗</a></div></div>
       <div class="wmetrics">${stat('Đang bán',p?.count,'Lần đăng gần nhất')}${stat('Đã bán',p?.sold,'Không hiển thị giá')}
       ${stat('Ảnh sản phẩm',snap?photos:null,'Bản trên máy')}${stat('Thiếu thông tin',snap?incomplete.length:null,'Cây trong bản trên máy')}</div></div>
       <div id="wInbox" class="card"><div class="wbar">
@@ -85,7 +85,7 @@ window.webPanel = (() => {
       <div class="wdir wbar"><div><b>Thông tin sản phẩm</b><small>${!snap?'Chưa dựng bản xem trước':incomplete.length?'Còn thiếu ở '+incomplete.length+' cây trong bản trên máy':'Đã đủ thông số trong bản trên máy'}</small>
         ${incomplete.length?`<div class="wa">${incomplete.slice(0,4).map(i=>btn('item','#'+safe(i.code),`data-code="${safe(i.code)}" aria-label="Mở hồ sơ #${safe(i.code)}"`)).join('')}</div>`:''}</div>${btn('stock','Xem trong Kho')}</div>
       <div class="wdir wbar"><div><b>Kho Notion</b><small>${state.connected?'Đã kết nối':'Chưa đồng bộ Kho'}</small></div>${link(1,'Thư mục ảnh')}</div>
-      <div class="wdir wbar"><div><b>Tự đăng</b><small>${state.config.auto?'Đang bật · 10 phút khi Radar chạy':'Đang tắt'}${state.busy?' · Đang xử lý':''}</small></div>${link(4,'Cài đặt')}</div>
+      <div class="wdir wbar"><div><b>Tự đăng</b><small>${state.config.auto?'Đang bật · 10 phút khi Radar chạy':'Đang tắt'}${state.busy?' · Đang xử lý':''}</small></div></div>
       <div class="wdir wbar"><div><b>Google Analytics</b><small>${state.config.analyticsOn?'Đã bật trong cấu hình':'Đang tắt'}</small></div>${link(8,'SEO và thống kê')}</div>
       </div><div class="card"><div class="wbar"><h2>Hoạt động gần đây</h2>${link(4,'Xem tất cả')}</div>${logs(state.log.slice(0,4))}</div></div>`;
   }
