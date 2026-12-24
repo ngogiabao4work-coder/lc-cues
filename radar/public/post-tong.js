@@ -187,6 +187,7 @@
     $('#pt_groups').innerHTML = groupControl();
     drawPick();
     touched();
+    pickLists();
     for (const id of Object.keys(S.checkCap)) S.checkCap[id](true);
   }
 
@@ -469,6 +470,15 @@
       remove() { remove([m]); }
     });
   }
+  /* Bài mới tự tick nhóm riêng của các hãng trong bài và nhóm chung, tới khi Long tự tick. */
+  async function pickLists() {
+    if (!S.autoLists) return;
+    const now = S, key = S.members.map(m => m.itemId).join(), lists = await postGroups.pick({ kind: 'tong', members: payload() });
+    if (S !== now || !S.autoLists || key !== S.members.map(m => m.itemId).join()) return;
+    S.lists = lists;
+    for (const c of $$('#pt_lists input')) c.checked = lists.includes(+c.dataset.ptList);
+    touched();
+  }
   function add(ids) {
     if (S.members.length + ids.length > MAX_ITEMS) { $('#pt_pickmsg').textContent = `Mỗi bài tổng tối đa ${MAX_ITEMS} món.`; return; }
     $('#pt_pickmsg').textContent = '';
@@ -557,7 +567,7 @@
       members: (job?.members || []).map(({ itemId, photos, own, label, note, showPrice, line, keepTone }) => ({ itemId, photos: photos.slice(), own, label, note, showPrice, line, keepTone })),
       lineTemplate: job?.collage?.lineTemplate || tongCaption.standard,
       caps: job ? { ...job.captions } : { [acc]: autoCap }, ignored: [...(job?.ignoredPrices || [])],
-      lists: job ? job.lists.filter(id => PO.lists.some(l => l.id === id)) : PO.lists.length === 1 ? [PO.lists[0].id] : [],
+      lists: job ? job.lists.filter(id => PO.lists.some(l => l.id === id)) : PO.lists.length === 1 ? [PO.lists[0].id] : [], autoLists: !job && PO.lists.some(l => l.key),
       folders: {}, bad: new Set(), loads: new Set(), issues: {}, checkCap: {}, find: '', groups: null, group: '', blocked: job?.blockedMembers || [], tried: !!job?.setupIssue };
     let dlg = $('#pt_dlg');
     if (!dlg) {
@@ -777,7 +787,7 @@
       photosChanged();
     }
     else if (d.ptCap) { S.caps[d.ptCap] = t.value; captionSummary(); S.checkCap[d.ptCap](true); }
-    else if (d.ptList) S.lists = $$('#pt_lists input:checked').map(c => +c.dataset.ptList);
+    else if (d.ptList) { S.lists = $$('#pt_lists input:checked').map(c => +c.dataset.ptList); S.autoLists = false; }
     else if (t.id === 'pt_frames') setFrames(+t.value);
     else if (t.name === 'pt_style') { S.style = t.value; photosChanged(); }
     else if (t.id === 'pt_hero') { S.hero = t.value; photosChanged(); }

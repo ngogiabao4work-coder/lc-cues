@@ -50,6 +50,7 @@ const autoReview = require('./auto-review');
 const upBlock = require('./up-block');
 const accHealth = require('./acc-health');
 const postProbe = require('./post-probe');
+const groupPool = require('./group-pool');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const MAX_IMAGES = 30, TONG_IMAGES = 12;   // mức ảnh một bài: tối đa cho mọi bài, mặc định của bài tổng
@@ -385,11 +386,20 @@ class PostStore {
       db.saveSettings({captionPrice512:true});
     }
     if (!db.getSettings().postV31) { db.saveSettings({ postV31: true, postGroupGapHours: 6 }); }   // v3.0 để 20 giờ; v3.1: 6 giờ giữa 2 món khác nhau, cùng món thì 48–72 giờ
+    groupPool.table(x);
+    if (!db.getSettings().postPool565) this.raiseLimits();
     if (!x.prepare('SELECT COUNT(*) n FROM plist').get().n) {   // lần đầu: nạp 8 list gọn (03/12)
       try { for (const l of JSON.parse(fs.readFileSync(path.join(__dirname, 'post-lists-seed.json'), 'utf8'))) this.saveList(l); db.log('info', 'Đăng bài: nạp sẵn 8 list nhóm (bản gọn 03/12)'); } catch (e) { db.log('warn', 'Không nạp được list mẫu: ' + e.message); }
     }
   }
   get x() { return this.db.db; }
+  /* 24/12 Long chốt: 140 lượt mỗi ngày mỗi acc, dùng tối đa 200 nhóm. Acc đang nghỉ hoặc bị cảnh báo trong 14 ngày thì giữ mức đã hạ, tự tăng lại dần. */
+  raiseLimits(now = Date.now()) {
+    const s = this.db.getSettings(), ramp = { ...s.postRamp }, targets = { ...s.postAccTargets };
+    for (const [acc, r] of Object.entries(ramp)) if (Number(s.postPausedUntil?.[acc] || 0) < now && now - (r.lastWarn || 0) > 14 * DAY) ramp[acc] = { ...r, cap: 140 };
+    for (const [acc, n] of Object.entries(targets)) if (n > 0) targets[acc] = 140;
+    this.db.saveSettings({ postPool565: true, postRampStart: 140, postRampMax: 140, postAutoGroupsMax: 200, postRamp: ramp, postAccTargets: targets });
+  }
   statement(name, sql) { return this._stmt[name] ||= this.x.prepare(sql); }
   withPlanContext(work) {
     if (this._planCtx) return work();
@@ -468,7 +478,7 @@ class PostStore {
       watermark: {...watermark.DEFAULTS,...s.postWatermark},
       firstOn: s.postFirstOn !== false, firstTexts: Array.isArray(s.postFirstTexts) && s.postFirstTexts.length && ![OLD_FIRST, OLD13_FIRST].includes(JSON.stringify(s.postFirstTexts)) ? s.postFirstTexts : FIRST_DEFAULT,
       firstDelay: firstDelay(s.postFirstDelay),
-      upDelay: rangeOf(s.postUpDelay, 1, 48, [2, 8]), upCount: rangeOf(s.postUpCount, 0, 5, [1, 2]), upGap: rangeOf(s.postUpGap, 2, 72, [6, 20]), rampStart: Number(s.postRampStart) || 120, rampMax: Number(s.postRampMax) || 150, ramp: s.postRamp || {},
+      upDelay: rangeOf(s.postUpDelay, 1, 48, [2, 8]), upCount: rangeOf(s.postUpCount, 0, 5, [1, 2]), upGap: rangeOf(s.postUpGap, 2, 72, [6, 20]), rampStart: Number(s.postRampStart) || 140, rampMax: Number(s.postRampMax) || 140, ramp: s.postRamp || {},
       upPerDay: Math.max(0, Math.min(8, Number.isFinite(Number(s.postUpPerDay)) ? Math.round(Number(s.postUpPerDay)) : 5)), upDays: Math.max(1, Math.min(5, Math.round(Number(s.postUpDays)) || 3)),
       upPricePct: Math.max(0, Math.min(100, Number.isFinite(Number(s.postUpPricePct)) ? Number(s.postUpPricePct) : 20)), upWin: UP.windowOf(s.postUpWindow), upWinTxt: Array.isArray(s.postUpWindow) && s.postUpWindow.length === 2 ? s.postUpWindow : ['07:00', '23:00'],
       upShare: Math.max(0.1, Math.min(1, Number(s.postUpShare) || 0.6)), upChangedAt: Number(s.postUpChangedAt) || 0, upPause: s.postUpPause && typeof s.postUpPause === 'object' ? s.postUpPause : {},
@@ -476,7 +486,7 @@ class PostStore {
       reviewPerHour: Math.max(1, Math.min(autoReview.MAX_PER_HOUR, Number.isFinite(Number(s.postReviewPerHour)) ? Math.round(Number(s.postReviewPerHour)) : 6)),
       groupDayMax: Math.max(0, Math.min(10, Number.isFinite(Number(s.postGroupDayMax)) ? Math.round(Number(s.postGroupDayMax)) : 3)),   // v5.9.1: tối đa N bài / nhóm / ngày; v5.32.1: tính riêng từng acc (0 = không giới hạn)
       gapHours: Number(s.postGroupGapHours) || 6, repostMin: Number(s.postRepostMin) || 24, repostMax: Math.max(Number(s.postRepostMax) || 36, Number(s.postRepostMin) || 24),
-      autoGroups: Number(s.postAutoGroupsMax) || 30, dailyTarget: Number(s.postDailyTarget) || 0,
+      autoGroups: Number(s.postAutoGroupsMax) || 200, dailyTarget: Number(s.postDailyTarget) || 0,
       accTargets: s.postAccTargets && typeof s.postAccTargets === 'object' ? s.postAccTargets : {},   // v4.3.33: mục tiêu gửi/ngày riêng từng acc
       win: [toMin(win[0]), toMin(win[1])], winTxt: win, lateMin: Number(s.postLateMinutes) || 90,
       skipDead: s.postSkipDead !== false, banned: Array.isArray(s.postBanned) ? s.postBanned : ['hình', 'video'], pausedUntil: s.postPausedUntil || {}, channel: s.browserChannel || 'chrome',
@@ -495,7 +505,7 @@ class PostStore {
     const score = this.scores();
     const lists = this.statement('planLists', 'SELECT * FROM plist ORDER BY name').all().map(l => {
       const gs = this.statement('planListGroups', 'SELECT * FROM plist_groups WHERE listId = ? ORDER BY pos').all(l.id).map(g => ({ ...g, ...(score.get(g.gid) || { score: null, dead: false }) }));
-      return { ...l, groups: gs, n: gs.length, dead: gs.filter(g => g.dead).length };
+      return { ...l, groups: gs, n: gs.length, dead: l.key ? 0 : gs.filter(g => g.dead).length };
     });
     if (this._planCtx) this._planCtx.lists = lists;
     return lists;
@@ -566,6 +576,8 @@ class PostStore {
   /* nhóm ứng viên cho chế độ tự chọn: mọi nhóm trong các list + nhóm Radar đang quét (chưa bị loại) */
   candidates() {
     if (this._cand && Date.now() - this._candT < 10 * 60e3) return this._cand;
+    const sorted = groupPool.members(this);
+    if (sorted) { this._cand = sorted; this._candT = Date.now(); return sorted; }
     const m = new Map(), sc = this.scores();
     for (const g of this.x.prepare('SELECT gid, url, name FROM plist_groups').all()) if (!m.has(g.gid)) m.set(g.gid, { gid: g.gid, url: g.url, name: g.name, inList: true });
     try { for (const g of this.x.prepare(`SELECT id, name FROM groups WHERE COALESCE(removed, '') = '' AND active = 1`).all()) if (!m.has(g.id)) m.set(g.id, { gid: g.id, url: 'https://www.facebook.com/groups/' + g.id, name: g.name || '', inList: false }); } catch { }
@@ -588,6 +600,7 @@ class PostStore {
   /* app tự chọn nhóm theo món: nhóm cùng hãng + nhóm chung (không ghi hãng) điểm bán cao nhất */
   autoGroups(j, s = this.settings()) {
     const prof = this.itemProfile(j), ss = this.saleStats(), max = Number(j.maxGroups) || s.autoGroups;
+    const brands = prof.brands.map(b => groupPool.SAME[b] || b).concat(prof.brands);
     const out = [];
     for (const g of this.candidates()) {
       if (s.skipDead && g.dead) continue;
@@ -595,7 +608,7 @@ class PostStore {
       if (g.pha && !prof.pha) continue;                                        // nhóm chuyên cơ phá / nhảy → chỉ món phá / nhảy
       if (prof.bao ? !(g.bao || !g.brands.length) : g.bao) continue;          // bao → nhóm bao + nhóm chung; gậy → bỏ nhóm chỉ bán bao
       const multi = g.brands.length >= 3;                                      // nhóm ghi 3+ hãng = nhóm chung
-      const same = !multi && g.brands.length > 0 && prof.brands.some(b => g.brands.includes(b));
+      const same = !multi && g.brands.length > 0 && brands.some(b => g.brands.includes(b));
       if (g.brands.length && !multi && !same) continue;                        // nhóm hãng khác → bỏ
       const st = ss.get(g.gid) || { ban: 0, mua: 0, cm: 0, sale: 0 };
       const val = (st.sale || 0) + (same ? 6 : 0) + (g.inList ? 1 : 0);
@@ -605,7 +618,7 @@ class PostStore {
   }
   listGroups(j, s = this.settings()) {
     const lists = this.lists().filter(l => (j.lists || []).includes(l.id)); const seen = new Set(), out = [], ss = this.saleStats();
-    for (const l of lists) for (const g of l.groups) { if (seen.has(g.gid)) continue; seen.add(g.gid); if (s.skipDead && g.dead) continue; const st = ss.get(g.gid) || {}; out.push({ ...g, list: l.name, sale: st.sale || 0, val: st.sale || 0 }); }
+    for (const l of lists) for (const g of l.groups) { if (seen.has(g.gid)) continue; seen.add(g.gid); if (s.skipDead && g.dead && !l.key) continue; const st = ss.get(g.gid) || {}; out.push({ ...g, list: l.name, sale: st.sale || 0, val: st.sale || 0 }); }
     return out.sort((a, b) => b.val - a.val);
   }
   groupsOf(j, s = this.settings()) {
@@ -1771,7 +1784,7 @@ class PostStore {
     let f = 0.88 + hrand(key) * 0.24;                 // ngày nào cũng lệch ±12%
     if (d.getDay() === 0) f *= 0.8;                   // Chủ nhật nhẹ hơn chút
     else if (hrand('nhe' + key) < 0.12) f *= 0.7;     // thỉnh thoảng 1 ngày nhẹ
-    return { cap: Math.max(3, Math.round(r.cap * f)), base: r.cap, since: r.since, lastWarn: r.lastWarn };
+    return { cap: Math.min(s.rampMax, Math.max(3, Math.round(r.cap * f))), base: r.cap, since: r.since, lastWarn: r.lastWarn };
   }
   /* v4.3.33: mục tiêu riêng từng acc. Có mục tiêu thì xếp đủ mục tiêu trong mức an toàn tuần (base, đã tăng dần theo tuần),
      bỏ phần lệch ngẫu nhiên / Chủ nhật / ngày nhẹ. Không đặt mục tiêu thì giữ mức cũ (capFor().cap). */
@@ -2460,7 +2473,7 @@ class AccountRunner {
       await page.waitForTimeout(rnd(3000, 6000));
       await checkWarn(page);
       if (!res?.ok() || publicationLink(page.url(), p.gid) !== link) return false;
-      if (UNAVAILABLE.test(await bodyText(page))) {
+      if (await isGone(page)) {
         const st = this.st;
         st.x.prepare("UPDATE ppost SET status = 'mat', reason = 'Facebook báo nội dung hiện không hiển thị' WHERE id = ?").run(p.id);
         st._ss = null;
@@ -2863,12 +2876,20 @@ async function varyImages(ctx, files, dir, {vary,marked}={}) {
   } finally { await pg.close().catch(() => { }); }
   return out;
 }
+/* Facebook báo không xem được chính trang này, không tính chữ nằm trong một bài viết trên trang. */
+const isGone = page => page.evaluate(source => {
+  const re = new RegExp(source, 'i'), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const el = walk.currentNode.parentElement;
+    if (re.test(walk.currentNode.data) && el?.getClientRects().length && !el.closest('[role="article"], [role="feed"]')) return true;
+  }
+  return false;
+}, UNAVAILABLE.source).catch(() => false);
 async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(url), presence = 1, beforeSubmit } = {}) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForTimeout(rnd(3500, 7000));
   await checkWarn(page);
   const body0 = await bodyText(page);
-  if (UNAVAILABLE.test(body0)) return { status: 'loi', msg: 'Không xem được nhóm (có thể bị chặn khỏi nhóm / nhóm đã xoá)', group: { state: 'unavailable', hours: 24 } };
   const oldIds = dry ? [] : (await scanFeed(page, gid, text)).ids;   // bài cũ trùng chữ (đăng lần trước) – không nhận nhầm
   await browseALittle(page, presence);
   let opener = page.getByRole('button', { name: RE_COMPOSER }).first();
@@ -2878,6 +2899,8 @@ async function postToGroup(page, url, text, images, { dry = false, gid = gidOf(u
     if (await page.getByRole('button', { name: NOT_MEMBER }).first().isVisible().catch(() => false)) return { status: 'chua_vao', msg: 'Acc chưa tham gia nhóm', group: { state: 'chua_vao', hours: 72 } };
     if (PENDING_LIMIT.test(body0)) return { status: 'bo', msg: 'Nhóm đang giữ quá nhiều bài chờ duyệt của acc – thử lại sau 24 giờ', group: { state: 'pending_limit', hours: 24 } };
     if (await page.locator('div[role="button"], span').filter({ hasText: SELL_ONLY }).first().isVisible().catch(() => false)) return { status: 'bo', msg: 'Nhóm chỉ cho đăng tin "Bán gì đó" – bỏ qua 30 ngày', group: { state: 'sell_only', hours: 30 * 24 } };
+    // Chỉ xét khi không có ô viết bài: chữ này cũng hiện ở bài chia sẻ đã xoá trong nhóm vẫn bình thường.
+    if (await isGone(page)) return { status: 'loi', msg: 'Không xem được nhóm (có thể bị chặn khỏi nhóm / nhóm đã xoá)', group: { state: 'unavailable', hours: 24 } };
     return { status: 'loi', msg: 'Không thấy ô "Bạn viết gì đi…" (nhóm khoá đăng / giao diện khác)' };
   }
   await opener.scrollIntoViewIfNeeded().catch(() => { });
@@ -3078,7 +3101,7 @@ async function openOwnPost(page, gid, id, text) {
     await page.waitForTimeout(rnd(3000, 5000));
     await checkWarn(page);
     const body = await bodyText(page);
-    if (!res?.ok() || UNAVAILABLE.test(body)) return 'hidden';
+    if (!res?.ok() || await isGone(page)) return 'hidden';
     if (PENDING_TEXT.test(body) && !(await feedArticles(page, 3)).some(a => captionHit(a, text) && !PENDING_TEXT.test(a.full))) return 'pending';
     return (await feedArticles(page, 3)).some(a => captionHit(a, text)) ? 'live' : 'unknown';
   } catch (e) { if (e.blocked) throw e; return 'error'; }
@@ -3607,6 +3630,11 @@ class PostEngine {
     if (Date.now() > (this._priceSyncAt || 0)) {   // v5.32.4: giá Kho đổi → caption tự theo (10 phút / lần)
       this._priceSyncAt = Date.now() + 10 * 60e3;
       try { st.syncCaptionPrices(this.busyJobIds()); } catch (e) { this.db.log('warn', 'Đồng bộ giá caption: ' + e.message); }
+    }
+    if (Date.now() > (this._poolAt || 0)) {
+      this._poolAt = Date.now() + 6 * H;
+      groupPool.refresh(st, this.askAI || (() => Promise.reject(new Error('Chưa có AI')))).then(changed => { if (changed) this.markReplan(); })
+        .catch(e => this.db.log('warn', 'Xếp nhóm đăng bài: ' + e.message));
     }
     if (!s.on) return;
     const day = dayKey(now), m = now.getHours() * 60 + now.getMinutes();

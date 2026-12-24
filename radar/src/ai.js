@@ -70,8 +70,8 @@ function explain(e, model) {
   return e.message.slice(0, 160);
 }
 
-async function openaiLike(url, key, model, text, who, extra = {}) {
-  const body = { model, temperature: 0, max_tokens: 400, messages: [{ role: 'user', content: prompt(text) }], ...extra };
+async function openaiLike(url, key, model, message, who, maxTokens, extra = {}) {
+  const body = { model, temperature: 0, max_tokens: maxTokens, messages: [{ role: 'user', content: message }], ...extra };
   let res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'X-Title': 'LC Radar' }, body: JSON.stringify(body), signal: T(40000) });
   if (res.status === 400 && (extra.reasoning || extra.response_format)) { // model không nhận tham số phụ → gửi lại bản gọn
     const { reasoning, response_format, ...plain } = body;
@@ -80,19 +80,20 @@ async function openaiLike(url, key, model, text, who, extra = {}) {
   if (!res.ok) throw await httpErr(res, who);
   const j = await res.json();
   if (j.error) { const e = new Error(who + ': ' + (j.error.message || 'lỗi')); e.status = j.error.code; e.body = JSON.stringify(j.error); throw e; }
-  return parseOut(j.choices?.[0]?.message?.content || '');
+  return j.choices?.[0]?.message?.content || '';
 }
 
-/* Các nhà cung cấp AI miễn phí, dùng lần lượt: hết lượt bên này thì sang bên kia */
+/* Các nhà cung cấp AI miễn phí, dùng lần lượt: hết lượt bên này thì sang bên kia.
+   send: gửi nguyên một câu hỏi, trả lại chữ AI trả lời. */
 const PROVIDERS = [
   { id: 'gemini', name: 'Gemini', keyName: 'geminiKey', modelName: 'geminiModel', key: s => s.geminiKey,
-    call: async (text, s, model = s.geminiModel) => {
+    send: async (message, s, model = s.geminiModel) => {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': s.geminiKey }, signal: T(40000),
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt(text) }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) });
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: message }] }], generationConfig: { temperature: 0, responseMimeType: 'application/json' } }) });
       if (!res.ok) throw await httpErr(res, 'Gemini');
       const j = await res.json();
-      return parseOut((j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''));
+      return (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
     },
     list: async s => {
       const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': s.geminiKey }, signal: T(20000) });
@@ -104,7 +105,7 @@ const PROVIDERS = [
         .sort((a, b) => (/lite/.test(b) - /lite/.test(a)) || ver(b) - ver(a)); // bản "lite" thường có nhiều lượt free nhất
     } },
   { id: 'groq', name: 'Groq', keyName: 'groqKey', modelName: 'groqModel', key: s => s.groqKey,
-    call: (text, s, model = s.groqModel) => openaiLike('https://api.groq.com/openai/v1/chat/completions', s.groqKey, model, text, 'Groq', { response_format: { type: 'json_object' } }),
+    send: (message, s, model = s.groqModel, max = 400) => openaiLike('https://api.groq.com/openai/v1/chat/completions', s.groqKey, model, message, 'Groq', max, { response_format: { type: 'json_object' } }),
     list: async s => {
       const res = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + s.groqKey }, signal: T(20000) });
       if (!res.ok) throw await httpErr(res, 'Groq');
@@ -113,7 +114,7 @@ const PROVIDERS = [
       return [...pref.filter(p => ids.includes(p)), ...ids.filter(i => !pref.includes(i))];
     } },
   { id: 'openrouter', name: 'OpenRouter', keyName: 'openrouterKey', modelName: 'openrouterModel', key: s => s.openrouterKey,
-    call: (text, s, model = s.openrouterModel) => openaiLike('https://openrouter.ai/api/v1/chat/completions', s.openrouterKey, model, text, 'OpenRouter', { reasoning: { enabled: false } }),
+    send: (message, s, model = s.openrouterModel, max = 400) => openaiLike('https://openrouter.ai/api/v1/chat/completions', s.openrouterKey, model, message, 'OpenRouter', max, { reasoning: { enabled: false } }),
     list: async () => {
       const res = await fetch('https://openrouter.ai/api/v1/models', { signal: T(30000) });
       if (!res.ok) throw await httpErr(res, 'OpenRouter');
@@ -123,6 +124,18 @@ const PROVIDERS = [
       return ms.sort((a, b) => score(b) - score(a)).map(m => m.id);
     } }
 ];
+for (const p of PROVIDERS) p.call = async (text, s, model) => parseOut(await p.send(prompt(text), s, model));
+/* Hỏi một việc khác phân loại bài (ví dụ chia nhóm). read(chữ trả lời) ném lỗi thì thử bên kế tiếp. */
+async function ask(s, message, read, state = {}) {
+  const ready = PROVIDERS.filter(p => p.key(s));
+  if (!ready.length) throw new Error('Chưa có khoá AI trong Cài đặt');
+  let last = 'Các bên AI đang nghỉ vì hết lượt, thử lại sau';
+  for (const p of ready.filter(p => Date.now() >= (state.paused?.[p.id] || 0))) {
+    try { return read(await p.send(message, s, undefined, 4000)); }
+    catch (e) { last = p.name + ': ' + explain(e, s[p.modelName]); }
+  }
+  throw new Error(last);
+}
 async function classifyAI(text, s) { if (!s.geminiKey) throw new Error('Chưa có Gemini API key'); return PROVIDERS[0].call(text, s); }
 
 const untilMorning = () => { const n = new Date(), m = new Date(n); m.setHours(7, 0, 0, 0); if (m <= n) m.setDate(m.getDate() + 1); return Math.max(15, Math.round((m - n) / 60e3)); }; // nghỉ tới 7h sáng
@@ -198,4 +211,4 @@ function startAIWorker(db, revisions = {}, every = setInterval) {
   }), 1000);
   return state;
 }
-module.exports = { classifyAI, startAIWorker, testProviders, explain, prompt, PROVIDERS, parseOut };
+module.exports = { classifyAI, ask, startAIWorker, testProviders, explain, prompt, PROVIDERS, parseOut };

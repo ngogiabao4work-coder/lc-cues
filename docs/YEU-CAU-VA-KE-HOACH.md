@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 24/12/2026, đợt 1 đã vào main, nhánh 5.64.0 chờ Long duyệt. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 24/12/2026, bản mới nhất 5.65.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -10,7 +10,7 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 1 | Dùng thử bản 5.58.0 với Kho, web và Facebook thật | Long | Chờ Long | Xem mục 2 |
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
-| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, bàn từng nhóm với Long | Đang bàn nhóm 1 | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
+| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, bàn từng nhóm với Long | Nhóm 1 xong ở 5.65.0, bàn tiếp nhóm 2 | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
 ## 2. Cần Long xem sau khi cập nhật 5.58.0
@@ -24,6 +24,7 @@ Các phần này đã qua test bằng trang giả, chưa chạy trên Facebook t
 - **Quét tự mở lại:** thử tự đóng cửa sổ Chrome đang quét. Radar phải dừng và báo, không tự mở lại.
 
 - **Số lượng (5.62.0):** thử với một dòng ghi 2 cây: ghi bán một cây rồi xem Notion có dòng mới Đã bán và dòng gốc còn 1 không.
+- **Nhóm đăng bài (5.65.0):** bấm Dùng cách chia mới, xem mục Cần em xem và Nhóm chưa tham gia, vài ngày sau xem số nhóm đã gửi có tăng không.
 - **Đăng dò (5.63.0):** acc đang bị hạn chế thì xem dòng Đăng dò ở Sức khoẻ tài khoản có ra đúng kết quả thật trên Facebook không.
 - **Đóng bài theo Notion (5.63.0):** sau lần đồng bộ đầu, mở bộ lọc Đã đóng xem có bài nào bị đóng nhầm không.
 
@@ -59,6 +60,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Nhóm đăng bài chia theo hãng | Riêng từng hãng và chung, AI xếp tên mơ hồ, tối đa 200 nhóm. Điểm quét không còn loại nhóm khỏi chỗ đăng. Mỗi acc 140 lần một ngày. | 5.65.0 |
 | Đơn giản hoá Radar, đợt 2 | Trang chủ ưu tiên khách và việc cần xử lý, bấm số để xem chi tiết. Điều khiển gập phần chỉnh tài khoản và công cụ xử lý trục trặc. | 5.64.0 |
 | Đơn giản hoá Radar, đợt 1 | Kho có hai điểm bấm trên thẻ, Chờ lên bài đưa Ghi bán vào Thêm, Bài đăng còn bốn cột. | 5.59.0 |
 | Cảnh báo Facebook đúng thực tế hơn | So bài lên của từng acc với acc khác trong cùng nhóm, tự dừng 72 giờ, ghi được ngày Facebook hạn chế. | 5.60.0 |

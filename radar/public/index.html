@@ -552,6 +552,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-buyers.css">
 <link rel="stylesheet" href="/post-move.css">
 <link rel="stylesheet" href="/post-approval.css">
+<link rel="stylesheet" href="/post-groups.css">
 <link rel="stylesheet" href="/acc-health.css">
 <link rel="stylesheet" href="/verdict.css">
 <link rel="stylesheet" href="/dashboard.css">
@@ -1085,6 +1086,10 @@ tr.rsep:hover td{background:var(--warnbg)}
   <details class="card po-fold" id="po_history"><summary>Lịch sử đăng</summary><div id="po_runs"></div></details>
   </div>
   <div class="popane" data-p="lists">
+  <div class="card pg">
+    <div class="po-section-head"><h2>Nhóm để đăng bài</h2></div>
+    <div id="pg_top"></div>
+  </div>
   <div class="card" id="pa_root">
     <div class="po-section-head">
       <h2 id="pa_title" tabindex="-1">Nhóm duyệt lâu</h2>
@@ -1093,25 +1098,22 @@ tr.rsep:hover td{background:var(--warnbg)}
     <p id="pa_say" role="status"></p>
     <div id="pa_body"></div>
   </div>
-  <div class="card">
+  <div class="card pg">
     <div class="po-section-head">
       <h2>Danh sách nhóm</h2>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_groupFind" placeholder="Tìm nhóm hoặc danh sách" aria-label="Tìm danh sách hoặc nhóm" autocomplete="off"></label>
-      <button class="btn pri" aria-expanded="false" aria-controls="po_imp" id="po_importLists" onclick="poImpOpen()">Nhập danh sách</button>
+      <button type="button" class="btn" aria-expanded="false" aria-controls="po_imp" id="po_importLists">Nhập nhóm</button>
+    </div>
+    <div id="po_imp" class="pg-import" hidden>
+      <div><label class="f">Tên danh sách<input id="pi_name" placeholder="vd: Đa hãng 2"></label>
+        <label class="f">Dán link nhóm, mỗi dòng một link, có thể kèm tên ở dòng trên<textarea id="pi_txt"></textarea></label>
+        <div class="row"><label class="btn" role="button" tabindex="0">Chọn file .xlsx hoặc .csv<input type="file" id="pi_file" accept=".xlsx,.csv,.txt" style="display:none"></label>
+          <button type="button" class="btn" data-pg="parse">Xem trước</button></div></div>
+      <div id="pi_prev"></div>
     </div>
     <p id="po_groupEmpty" class="po-empty" role="status" hidden>Không tìm thấy danh sách hoặc nhóm phù hợp.</p>
-    <div id="po_imp" style="display:none;margin-top:var(--s3)">
-      <div class="row" style="align-items:flex-start;gap:var(--s3)">
-        <div style="flex:1;min-width:300px"><label class="f">Tên danh sách<input id="pi_name" placeholder="vd: Đa hãng 2"></label>
-          <label class="f" style="margin-top:var(--s2)">Dán link nhóm (mỗi dòng 1 link, có thể kèm tên ở dòng trên)<textarea id="pi_txt" style="min-height:140px"></textarea></label>
-          <div class="row" style="margin-top:var(--s2)"><label class="btn" role="button" tabindex="0">📄 Chọn file .xlsx / .csv<input type="file" id="pi_file" accept=".xlsx,.csv,.txt" style="display:none" onchange="poImpFile(this.files[0])"></label>
-            <button class="btn" onclick="ButtonUI.run(this, () => poImpParse())">Xem trước</button></div></div>
-        <div style="flex:1.2;min-width:300px"><div id="pi_prev" class="mut">Dán xong bấm Xem trước – app ghép điểm Radar cho từng nhóm.</div></div>
-      </div>
-    </div>
-    <div id="po_lists" style="margin-top:var(--s3)"></div>
+    <div id="po_lists"></div>
   </div>
-
   </div>
   <div class="popane" data-p="cfg">
     <div class="po-settings">
@@ -1127,7 +1129,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <details class="po-fold" id="po_cfgMore">
       <summary>Nâng cao<small>Mức khởi đầu, nhóm, khách hỏi, logo, up bài và nhịp đăng</small></summary>
     <details class="po-fold pb" name="po-settings" id="po_groups">
-      <summary>Nhóm và đối soát<small id="pc_summaryGroups">Tần suất và số nhóm tự chọn</small></summary>
+      <summary>Nhóm và đối soát<small id="pc_summaryGroups">Tần suất và số nhóm</small></summary>
       <div class="settings-fields">
         <label>Mức khởi đầu mỗi ngày, tăng 30% sau mỗi tuần an toàn<input type="number" id="pc_rs" min="3" max="150" required></label>
         <div class="settings-pair"><span>Đăng lại cùng món trong nhóm</span>
@@ -1135,7 +1137,7 @@ tr.rsep:hover td{background:var(--warnbg)}
         </div>
         <label>Số bài mỗi nhóm mỗi ngày, tính riêng từng tài khoản<input type="number" id="pc_gday" min="1" max="10" required></label>
         <label>Giờ nghỉ giữa hai món trong nhóm<input type="number" id="pc_gap" min="1" max="72" required></label>
-        <label>Số nhóm tự chọn tối đa cho mỗi món<input type="number" id="pc_ag" min="3" max="150" required></label>
+        <label>Số nhóm dùng để đăng bài<input type="number" id="pc_ag" min="3" max="300" required></label>
         <label>Số nhóm tự đối soát mỗi giờ, mỗi tài khoản<input type="number" id="pc_rph" min="1" max="6" required></label>
       </div>
       <label class="row"><input type="checkbox" id="pc_dead"> Bỏ qua nhóm ngừng hoạt động</label>
@@ -1544,7 +1546,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.64.0';
+const UI_VERSION = '5.65.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1626,7 +1628,7 @@ const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includ
 let tab = 'radar', poSub = 'cal';
 const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', ''],
-  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA – vòng tự chấm lại sau mỗi 6 giờ quét'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
+  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA. Loại nhóm ở đây chỉ ngưng quét, chỗ đăng bài xếp riêng ở Đăng bài → Nhóm đăng bài'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
 function navBadge(el, value, label) {
   const n = Math.max(0, Number(value) || 0);
@@ -2828,7 +2830,7 @@ function renderPostTab(p) {
   if (p === 'wait') pwLoad();
   if (p === 'tong') window.ptList?.();
   if (p === 'rep') { poReview(); poReport(); }
-  if (p === 'lists') window.postApproval?.open();
+  if (p === 'lists') { window.postGroups?.open(); window.postApproval?.open(); }
 }
 $('#post .popane[data-p="cfg"]').addEventListener('input', event => {
   if (event.target.closest('#rc_settings')) return;
@@ -3227,7 +3229,14 @@ function poSpinHelp() {
   const condition = CaptionCondition.labels[poCapAcc] || '- {Tình trạng|TT}: ';
   const tpl = `{🔥|✨|🎱} {Pass|Để lại|Ra đi|Cần pass} ${name}\n${condition}\n- {Giá|Giá ra đi}: \n{Ib|Inbox|Nhắn} {em|mình} {để xem thêm|xem trực tiếp|để trao đổi} {nha|ạ|nhé} {👇|📩|}`;
   if ($('#pe_cap').value.trim() && !confirm('Thay caption acc này bằng mẫu?')) return; $('#pe_cap').value = tpl; poCapInput(); }
-function poMode(k, v) { poEd[k] = v; poModeDraw(); }
+async function poMode(k, v) {
+  const editor = poEd;
+  editor[k] = v; poModeDraw();
+  if (k !== 'groupMode' || v !== 'list' || editor.lists.length || !PO.lists.some(l => l.key)) return;
+  const lists = await postGroups.pick({ id: editor.id, title: $('#pe_title').value, captions: editor.captions });   // sẵn nhóm riêng của hãng và nhóm chung
+  if (editor !== poEd || editor.groupMode !== 'list' || editor.lists.length || !lists.length) return;
+  editor.lists = lists; poModeDraw();
+}
 function poModeDraw() {
   $$('#pe_tm button').forEach(b => b.classList.toggle('on', b.dataset.v === poEd.timeMode)); $$('#pe_gm button').forEach(b => b.classList.toggle('on', b.dataset.v === poEd.groupMode));
   $('#pe_tMan').style.display = poEd.timeMode === 'manual' ? '' : 'none'; $('#pe_tAuto').style.display = poEd.timeMode === 'auto' ? '' : 'none';
@@ -3519,47 +3528,6 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   await loadPost();
   if (window.pcDirty) pcDirty();
 }
-/* ----- list nhóm ----- */
-let poOpenList = null;
-function poLists() {
-  $('#po_lists').innerHTML = PO.lists.map(l => `<div class="po-list" data-list-row="${l.id}">
-    <div class="po-list-head">
-      <button class="po-list-toggle" type="button" aria-expanded="${poOpenList===l.id}" onclick="postLayout.toggleList(${l.id})">
-        <b data-keep-text>${esc(l.name)}</b><span class="mut" data-keep-text>${l.n} nhóm${l.dead ? ` · <span class="down">${l.dead} nhóm không hoạt động</span>` : ''}${l.note ? ' · ' + esc(l.note) : ''}</span>
-      </button>
-      ${poOpenList === l.id ? `<div class="row"><button class="btn" title="Đổi tên" data-task="poListRename:${l.id}" onclick="ButtonUI.run(this, () => poListRename(${l.id}))">Đổi tên</button><button class="btn danger" title="Xoá list" data-task="poListDel:${l.id}" onclick="ButtonUI.run(this, () => poListDel(${l.id}))">Xoá danh sách</button></div>` : ''}
-    </div>
-    ${poOpenList === l.id ? `<table style="margin:0 0 var(--s-6px)"><tbody>${l.groups.map(g => `<tr><td><a href="${esc(g.url)}" target="_blank">${esc(g.name || g.gid)}</a></td><td style="width:140px">${g.score == null ? '<span class="mut">Radar chưa quét</span>' : g.dead ? poTag('chết · ' + g.score, 'ban') : poTag('điểm ' + g.score, g.score >= 3 ? 'mua' : 'khac')}</td><td style="width:40px"><button class="ic del" title="Bỏ khỏi list" data-confirm="Bỏ nhóm này khỏi danh sách đăng bài?" data-task="poGroupRm:${l.id},${g.gid}" onclick="ButtonUI.run(this, () => poGroupRm(${l.id},'${g.gid}'))">✕</button></td></tr>`).join('')}</tbody></table>` : ''}</div>`).join('') || '<div class="mut">Chưa có danh sách nhóm.</div>';
-  postLayout.filterLists();
-}
-const poListOf = id => PO.lists.find(l => l.id === id);
-async function poListRename(id) { const l = poListOf(id); const n = prompt('Tên mới cho list', l.name); if (!n) return; await api('/api/post/list', 'POST', { id, name: n, note: l.note }); loadPost(); }
-async function poListDel(id) { const l = poListOf(id); const used = PO.jobs.filter(j => j.lists.includes(id)).length; if (!confirm(`Xoá list "${l.name}" (${l.n} nhóm)?${used ? `\n${used} món đang dùng list này sẽ mất list đó.` : ''}`)) return; await api('/api/post/list/del', 'POST', { id }); loadPost(); }
-async function poGroupRm(id, gid) { const l = poListOf(id); await api('/api/post/list', 'POST', { id, name: l.name, note: l.note, groups: l.groups.filter(g => g.gid !== gid) }); loadPost(); }
-let poImpData = null;
-function poImpOpen() {
-  const el = $('#po_imp'), open = el.style.display === 'none';
-  el.style.display = open ? '' : 'none';
-  $('#po_importLists').setAttribute('aria-expanded', String(open));
-  if (open) $('#pi_name').focus();
-}
-function poImpFile(f) { if (!f) return; const rd = new FileReader();
-  if (/\.xlsx$/i.test(f.name)) { rd.onload = () => poImpParse({ xlsx: rd.result }); rd.readAsDataURL(f); } else { rd.onload = () => { $('#pi_txt').value = rd.result; poImpParse(); }; rd.readAsText(f); }
-  if (!$('#pi_name').value) $('#pi_name').value = f.name.replace(/\.\w+$/, '').replace(/^\d+[_ -]*/, '').replace(/[-_]/g, ' '); }
-async function poImpParse(o) {
-  const r = await api('/api/post/list/parse', 'POST', o || { text: $('#pi_txt').value }); poImpData = r.groups;
-  const dead = r.groups.filter(g => g.dead).length, nos = r.groups.filter(g => g.score == null).length;
-  $('#pi_prev').innerHTML = `<div class="row" style="justify-content:space-between"><b>${r.groups.length} nhóm</b><span class="mut">${dead ? `<span class="down">${dead} chết</span> · ` : ''}${nos} Radar chưa quét</span></div>
-    <div style="max-height:260px;overflow:auto;margin:var(--s-6px) 0"><table><tbody>${r.groups.map((g, i) => `<tr><td><label class="row" style="gap:var(--s-6px)"><input type="checkbox" class="pi_ck" data-i="${i}" ${g.dead ? '' : 'checked'}>${esc(g.name || g.gid)}</label></td><td style="width:150px">${g.score == null ? '<span class="mut">—</span>' : g.dead ? poTag('chết', 'ban') : poTag('điểm bán ' + (g.sale ?? '–'), (g.sale || 0) >= 5 ? 'mua' : 'khac')}</td></tr>`).join('')}</tbody></table></div>
-    <div class="row"><select id="pi_to"><option value="">→ Tạo list mới</option>${PO.lists.map(l => `<option value="${l.id}">→ Thay list "${esc(l.name)}"</option>`).join('')}</select><button class="btn pri" onclick="ButtonUI.run(this, () => poImpSave())">Lưu nhóm đã tick</button></div>
-    <div class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)">Nhóm Radar chấm chết đã bỏ tick sẵn.</div>`;
-}
-async function poImpSave() {
-  const groups = $$('.pi_ck').filter(c => c.checked).map(c => poImpData[+c.dataset.i]); const to = +$('#pi_to').value || 0;
-  const name = to ? poListOf(to).name : $('#pi_name').value.trim(); if (!name) return flash('Đặt tên list trước');
-  await api('/api/post/list', 'POST', { id: to || undefined, name, note: to ? poListOf(to).note : 'Nhập ' + new Date().toLocaleDateString('vi-VN'), groups });
-  flash(`Đã lưu ${groups.length} nhóm vào "${name}"`); $('#po_imp').style.display = 'none'; $('#pi_txt').value = ''; $('#pi_prev').innerHTML = ''; loadPost();
-}
 /* ----- lịch sử ----- */
 let poOpenRun = null;
 async function poRuns() {
@@ -3832,6 +3800,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-layout.js"></script>
 <script src="/post-move.js"></script>
 <script src="/post-approval.js"></script>
+<script src="/post-groups.js"></script>
 <script src="/acc-health.js"></script>
 <dialog id="rc_pause" aria-labelledby="rc_title">
   <form>

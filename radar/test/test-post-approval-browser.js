@@ -106,7 +106,7 @@ test('chỉ tải khi mở Nhóm đăng bài, hiện nhóm cần để ý theo t
   assert.equal(await card.locator('img').count(),0);
   assert.match(await card.locator('.pa-group[data-gid="2"] h3').innerText(),/<img src=x onerror=boom\(\)> B & bạn/);
   assert.equal(await card.locator('a[href^="javascript"]').count(),0);
-  assert.equal(await page.locator('.popane[data-p="lists"] h2').first().innerText(),'Nhóm duyệt lâu');
+  assert.deepEqual(await page.locator('.popane[data-p="lists"] h2').allInnerTexts(),['Nhóm để đăng bài','Nhóm duyệt lâu','Danh sách nhóm']);
   await shot(page,'rong-sang');
 });
 

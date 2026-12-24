@@ -56,12 +56,13 @@ const DEFAULT_SETTINGS = {
   postAccounts: [{ id: 'ba', name: 'Bá Long' }, { id: 'gb', name: 'Gia Bảo' }, { id: 'er', name: 'Eric Ngô' }],
   postSpeed: 25,           // phút cho mỗi 5 nhóm (trung bình, giãn ngẫu nhiên ±35%)
   postDailyCap: 60,        // tối đa bài/ngày/acc
-  postRampStart: 120,       // v3.1: số nhóm/ngày/acc lúc bắt đầu, mỗi tuần không bị cảnh báo +30%
-  postRampMax: 150,        // trần số nhóm/ngày/acc
+  postRampStart: 140,       // v3.1: số nhóm/ngày/acc lúc bắt đầu, mỗi tuần không bị cảnh báo +30%
+  postRampMax: 140,        // trần số nhóm/ngày/acc
   postRamp: {},            // acc → { cap, since, lastWarn }
   postRepostMin: 24,       // cùng món, cùng nhóm: đăng lại sau 48–72 giờ (ngẫu nhiên)
   postRepostMax: 36,
-  postAutoGroupsMax: 30,   // chế độ "app tự chọn nhóm": tối đa bao nhiêu nhóm mỗi món
+  postAutoGroupsMax: 200,  // số nhóm dùng để đăng bài, xem src/group-pool.js
+  postPool565: false,      // đã đổi sang mức 140 lượt, 200 nhóm (chỉ đổi một lần)
   postDailyTarget: 0,
   postAccTargets: {},      // v4.3.33: mục tiêu gửi/ngày riêng từng acc { ba: 150, ... }
   postWindow: ['06:00', '23:59'],   // khung giờ được đăng / up / trả lời

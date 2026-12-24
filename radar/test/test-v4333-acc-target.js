@@ -13,7 +13,7 @@ test('mục tiêu riêng từng acc: giới hạn theo acc, không cắt acc kh�
   const db = new DB(path.join(dir, 'r.db'));
   t.after(() => db.db.close());
   const st = new PostStore(db);
-  db.saveSettings({ postRamp: { ba: { cap: 150, since: Date.now(), lastWarn: 0 }, gb: { cap: 120, since: Date.now(), lastWarn: 0 } }, postAccTargets: { ba: 150, gb: 300 }, postDailyTarget: 0 });
+  db.saveSettings({ postRampMax: 150, postRamp: { ba: { cap: 150, since: Date.now(), lastWarn: 0 }, gb: { cap: 120, since: Date.now(), lastWarn: 0 } }, postAccTargets: { ba: 150, gb: 300 }, postDailyTarget: 0 });
   const s = st.settings();
   assert.equal(st.targetOf('ba', s), 150);
   assert.equal(st.limitFor('ba', s), 150);          // mục tiêu = mức an toàn → đủ 150, không lệch ngẫu nhiên

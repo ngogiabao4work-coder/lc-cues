@@ -15,7 +15,7 @@ const db = new DB(path.join(tmp, 'radar.db'));
 const eng = new PostEngine(db); clearInterval(eng.timer); const st = eng.store, x = st.x;
 const s0 = st.settings();
 console.log('Cài đặt v4.3');
-ok(s0.rampStart === 120 && s0.rampMax === 150 && s0.repostMin === 24 && s0.repostMax === 36 && s0.winTxt[0] === '06:00' && s0.winTxt[1] === '23:59', 'mặc định: 120→150/acc, đăng lại 24–36h, 06:00–24:00');
+ok(s0.rampStart === 140 && s0.rampMax === 140 && s0.repostMin === 24 && s0.repostMax === 36 && s0.winTxt[0] === '06:00' && s0.winTxt[1] === '23:59', 'mặc định: 140/acc, đăng lại 24–36h, 06:00–24:00');
 st.capFor('gb');
 ok(st.settings().ramp.gb && st.settings().ramp.gb.since > 0, 'mức tăng dần được lưu mốc (trước đây không lưu → kẹt ở mức đầu)');
 // 80 nhóm, 3 acc: ba 4 món, gb 2 món, er 1 món

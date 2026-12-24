@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.65.0 – Nhóm đăng bài chia theo hãng
+
+- **Đăng bài → Nâng cao → Nhóm đăng bài** cho biết Radar biết bao nhiêu nhóm, bao nhiêu nhóm dùng để đăng, các bài đang bật sẽ gửi vào bao nhiêu nhóm, và 7 ngày qua đã gửi vào bao nhiêu nhóm.
+- **Dùng cách chia mới:** Radar xếp nhóm thành riêng từng hãng, chung nhiều hãng, chợ gậy, phá nhảy, bao, líp. Em xem trước rồi bấm. Mỗi món tự lấy nhóm riêng của hãng và mọi nhóm chung. Danh sách cũ được cất lại, bấm **Quay lại danh sách cũ** là về như trước.
+- **Nhờ AI xếp** các nhóm có tên mơ hồ. Cần khoá AI trong Cài đặt, Radar chỉ gửi tên nhóm và số bài mua bán đã đếm. Nhóm AI cũng chưa rõ thì em chọn ở mục **Cần em xem**. Nhóm em tự chọn thì Radar không đổi lại.
+- **Chấm điểm nhóm tách khỏi đăng bài.** Điểm thấp chỉ làm Radar ngưng quét nhóm đó. Nhóm chỉ ngưng đăng khi em tắt, không liên quan tới gậy, hoặc từ 2 acc trở lên đã gửi mà chưa bài nào lên.
+- **Tối đa 200 nhóm.** Nhóm dư nằm ở **Dự phòng**, có nhóm nghỉ thì tự vào thay. Đổi số này ở Cài đặt đăng bài → Nhóm và đối soát.
+- **Mức đăng 140 lần mỗi ngày cho mỗi acc.** Acc đang nghỉ hoặc bị cảnh báo trong 14 ngày thì giữ mức đã hạ, rồi tăng 30% sau mỗi tuần an toàn.
+- **Nhóm chưa tham gia** liệt kê theo từng acc, em mở link và tự bấm tham gia.
+- **Sửa lỗi** nhóm vẫn tốt bị bỏ 7 ngày chỉ vì trong nhóm có một bài chia sẻ đã xoá.
+
 ## v5.64.0 – Trang chủ và Điều khiển
 
 - **Trang chủ** tự cập nhật. Trả lời khách trước, rồi bấm từng dòng **Cần xử lý** để tới chỗ sửa. Nếu có hơn 5 việc, bấm **Xem cả…** để mở danh sách đầy đủ.

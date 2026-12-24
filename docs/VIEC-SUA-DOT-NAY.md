@@ -1,13 +1,13 @@
 # LC Radar · Việc đã duyệt, bàn từng nhóm rồi mới làm
 
-Lập 24/12/2026, sau đợt soát bản 5.63.0. Đã xem lại với `main` 5.64.0, chưa lỗi nào dưới đây được sửa.
+Lập 24/12/2026, sau đợt soát bản 5.63.0. Tới 5.65.0 đã sửa xong nhóm 1, các nhóm còn lại chưa sửa.
 **Luật của đợt này:** Long bàn và chốt xong nhóm nào thì mới sửa code nhóm đó. Mỗi nhóm ra bản riêng, test xanh mới gộp.
 Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1, 2, 7, 8.** Đường dẫn tính từ `radar/`.
 
 | Nhóm | Gồm | Trạng thái |
 |---|---|---|
-| 1. Nhóm đăng bài | 5, kho 200 nhóm, mức đăng mỗi ngày | Đang bàn |
-| 2. Tình trạng acc Facebook | 3, 4 | Chờ bàn |
+| 1. Nhóm đăng bài | 5, kho 200 nhóm, mức đăng mỗi ngày | Xong ở 5.65.0 |
+| 2. Tình trạng acc Facebook | 3, 4 | Bàn tiếp theo |
 | 3. Khách hỏi và đọc giá | 9 đến 17 | Chờ bàn |
 | 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Chờ bàn |
 | 5. Web lccues.com | 27 đến 36 | Chờ bàn |
@@ -15,11 +15,14 @@ Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1,
 
 ## Nhóm 1 · Nhóm đăng bài
 
-- [ ] **Kho nhóm, tối đa 200:** gom nhóm trong danh sách và nhóm đang quét. AI chia nhóm nhỏ (chợ chung, từng hãng, phá nhảy, bao và phụ kiện, khu vực), Long duyệt. Món tự lấy đúng nhóm nhỏ, mỗi ngày đăng một phần rồi xoay vòng. `src/poster.js` `autoGroups`, `candidates`; `src/ai.js`
-- [ ] **Mức đăng mỗi ngày:** đề nghị bắt đầu 20, tối đa 40 cho mỗi acc. `src/poster.js` `capFor`
-- [ ] **5.** Nhóm vẫn tốt bị bỏ 24 giờ rồi 7 ngày vì trong trang có bài chia sẻ đã xoá. Chỉ coi là mất nhóm khi không có ô viết bài. `src/poster.js` `UNAVAILABLE`
+Long chốt 24/12: chia theo hãng (riêng và chung, đăng cả hai), nhóm các tỉnh đăng bình thường, thay 8 danh sách cũ, mỗi acc 140 lần một ngày rồi giảm khi bị Facebook cảnh báo.
 
-**Cần chốt:** cách chia nhóm, mức đăng mỗi ngày, có đăng nhóm các tỉnh không, giữ hay thay 8 danh sách cũ.
+- [x] **Kho nhóm, tối đa 200:** gom mọi nhóm Radar biết, xếp theo tên, tên mơ hồ thì hỏi AI, còn lại Long tự chọn. `src/group-pool.js`, `public/post-groups.js`
+- [x] **Tách điểm quét khỏi chỗ đăng:** nhóm chỉ ngưng đăng khi Long tắt, không liên quan gậy, hoặc từ 2 acc đã gửi mà chưa bài nào lên. `src/group-pool.js` `read`
+- [x] **Mức đăng mỗi ngày:** 140 cho mỗi acc, đổi một lần khi lên 5.65.0. Acc bị cảnh báo trong 14 ngày giữ mức đã hạ. `src/poster.js` `raiseLimits`
+- [x] **5.** Nhóm vẫn tốt bị bỏ vì trong trang có bài chia sẻ đã xoá. `src/poster.js` `isGone`
+
+**Chờ Long thử trên máy:** bấm **Dùng cách chia mới**, xem lại mục Cần em xem, cho từng acc tham gia các nhóm còn thiếu.
 
 ## Nhóm 2 · Tình trạng acc Facebook
 

@@ -7,7 +7,7 @@ const { DB, DATA_DIR } = require('./src/db');
 const watermark = require('./src/watermark');
 const { ScannerPool, cleanAccounts } = require('./src/pool');
 const { Viewer } = require('./src/viewer');
-const { startAIWorker, testProviders } = require('./src/ai');
+const { startAIWorker, testProviders, ask } = require('./src/ai');
 
 const PORT = Number(process.env.PORT || 5177);
 const server = http.createServer();
@@ -103,6 +103,7 @@ const autoReview = require('./src/auto-review');
 const { loadChanged } = require('./src/up-advice');
 const upBlock = require('./src/up-block');
 const accHealth = require('./src/acc-health');
+const groupPool = require('./src/group-pool');
 const postProbe = require('./src/post-probe');
 const { closeSold } = require('./src/job-close');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
@@ -223,6 +224,8 @@ function countsCached() {
 }
 const viewer = new Viewer(db);
 const ai = startAIWorker(db, revisions);
+poster.askAI = (message, read) => ask(db.getSettings(), message, read, ai);
+const poolReport = () => ({ ...groupPool.report(poster.store), ai: { ready: ['geminiKey', 'groqKey', 'openrouterKey'].some(k => db.getSettings()[k]) } });
 const { backup, lastBackup, scheduleBackup, BACKUP_DIR } = require('./src/backup');
 const { weeklyBackup, folder } = require('./src/weekly-backup');
 const copyWeekly = weeklyBackup(db);
@@ -618,7 +621,7 @@ const routes = {
       'postUpOn', 'postUpTexts', 'postUpPerDay', 'postUpDays', 'postUpPricePct', 'postUpWindow', 'postUpShare', 'postUpPriceTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
       'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour', 'postProbe']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
-    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, autoReview.MAX_PER_HOUR); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150);
+    clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, autoReview.MAX_PER_HOUR); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 300);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
     if (b.postWatermark !== undefined) o.postWatermark = watermark.validated(b.postWatermark);
     if (o.postPace !== undefined && !['nhanh', 'vua', 'cham', 'tuy'].includes(o.postPace)) delete o.postPace;
@@ -749,8 +752,14 @@ const routes = {
   'POST /api/post/groups': b => { const st = poster.store, s = st.settings(); const j = { id: b.id || 0, title: b.title || '', captions: b.captions || {}, groupMode: b.groupMode, lists: b.lists || [], maxGroups: b.maxGroups };
     const acc = b.acc || 'ba'; const prof = st.itemProfile(j);
     return { brands: prof.brands, bao: prof.bao, groups: st.groupsOf(j, s).map(g => ({ gid: g.gid, name: g.name, url: g.url, sale: g.sale, ban: g.ban, mua: g.mua, cm: g.cm, same: g.same, list: g.list, blocked: (st.gstate(acc, g.gid) || {}).note || '' })) }; },
-  'POST /api/post/list': b => ({ ok: true, id: poster.store.saveList(b) }),
-  'POST /api/post/list/del': b => { poster.store.delList(b.id); return { ok: true }; },
+  'POST /api/post/list': b => { const id = groupPool.editList(poster.store, b); poster.markReplan(); return { ok: true, id }; },
+  'POST /api/post/list/del': b => { groupPool.editList(poster.store, { id: b.id, del: true }); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/pool/pick': b => ({ lists: groupPool.listsFor(poster.store, { id: b.id, kind: b.kind, title: b.title || '', captions: b.captions || {}, members: b.members }) }),
+  'GET /api/post/pool': () => poolReport(),
+  'POST /api/post/pool/sort': async () => { const r = await groupPool.sort(poster.store, poster.askAI, { again: true }); if (groupPool.managed(poster.store) && groupPool.rebuild(poster.store)) poster.markReplan(); const out = poolReport(); return { ...out, ai: { ...out.ai, ...r } }; },
+  'POST /api/post/pool/group': b => { groupPool.setGroup(poster.store, b.gid, b.kind); if (groupPool.managed(poster.store)) poster.markReplan(); return poolReport(); },
+  'POST /api/post/pool/apply': () => { groupPool.apply(poster.store); poster.markReplan(); db.log('info', 'Nhóm đăng bài: dùng cách chia theo hãng'); return poolReport(); },
+  'POST /api/post/pool/undo': () => { groupPool.undo(poster.store); poster.markReplan(); db.log('info', 'Nhóm đăng bài: quay lại danh sách cũ'); return poolReport(); },
   'POST /api/post/list/parse': b => { let groups;
     if (b.xlsx) groups = PostStore.parseGroups(readXlsx(Buffer.from(String(b.xlsx).replace(/^data:[^,]+,/, ''), 'base64')).map(r => r.filter(Boolean).join(',')).join('\n'));
     else groups = PostStore.parseGroups(b.text); const sc = poster.store.scores(), ss = poster.store.saleStats(); const { gidOf } = require('./src/poster');

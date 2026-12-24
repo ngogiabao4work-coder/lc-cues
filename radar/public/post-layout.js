@@ -32,7 +32,7 @@ const postLayout = (() => {
     } else poEdit();
   });
   let backTo = null;
-  let jobIndex = new Map(), groupIndex = new Map();
+  let jobIndex = new Map();
   function status(data) {
     create.disabled = false;
     const running = data.accs.filter(a => a.busy).length;
@@ -54,11 +54,7 @@ const postLayout = (() => {
       jobIndex = new Map(PO.jobs.map(j => [String(j.id), {item:j.itemId, text:normalize([j.title, j.item?.name, codeOf(j.srcDir)].join(' '))}]));
       postJobs.draw();
     }
-    if (pane === 'lists') {
-      groupIndex = new Map(PO.lists.map(l => [String(l.id),
-        normalize([l.name, ...(l.groups || []).map(g => g.name || g.gid)].join(' '))]));
-      poLists();
-    }
+    if (pane === 'lists') window.postGroups?.draw();
     if (pane === 'rep' && $('#po_history').open) poRuns();
   }
   function edit(open) {
@@ -105,11 +101,6 @@ const postLayout = (() => {
       return !query || job?.text.includes(query) || (numeric && codes.get(job?.item)?.includes(query));
     }, '#po_empty');
   }
-  function filterLists() {
-    const query = normalize($('#po_groupFind').value);
-    filter($$('#po_lists [data-list-row]'), row =>
-      !query || groupIndex.get(row.dataset.listRow)?.includes(query), '#po_groupEmpty');
-  }
   function filterWaiting(rows) {
     if (Array.isArray(rows)) rememberCodes(rows);
     const query = normalize($('#pw_find').value);
@@ -117,15 +108,9 @@ const postLayout = (() => {
       normalize(row.querySelector('.pw-h b')?.textContent || row.textContent).includes(query) ||
       codes.get(row.querySelector('[data-record-sale]')?.dataset.recordSale)?.includes(query), '#pw_empty');
   }
-  function toggleList(id) {
-    poOpenList = poOpenList === id ? null : id;
-    poLists();
-    $('#po_lists [data-list-row="' + id + '"] .po-list-toggle')?.focus({preventScroll:true});
-  }
   $('#po_find').addEventListener('input', filterJobs);
   $('#po_filter').addEventListener('change', filterJobs);
   $('#po_source').addEventListener('change', filterJobs);
-  $('#po_groupFind').addEventListener('input', filterLists);
   $('#pw_find').addEventListener('input', filterWaiting);
   controls.addEventListener('toggle', () => { if (PO && controls.open) poAccs(); });
   $('#po_activity').addEventListener('toggle', e => { if (e.target.open) poMy(); });
@@ -153,5 +138,5 @@ const postLayout = (() => {
   post.addEventListener('click', e => { if (e.target.closest('.po-menu button')) closeMenu(); });
   window.addEventListener('scroll', positionMenu, {passive:true});
   window.addEventListener('resize', positionMenu);
-  return {show, edit, status, filterJobs, filterWaiting, filterLists, toggleList};
+  return {show, edit, status, filterJobs, filterWaiting};
 })();
