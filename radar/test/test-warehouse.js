@@ -3,7 +3,7 @@ const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const sharp = require('sharp');
-const temp = fs.mkdtempSync(path.join(os.tmpdir(),'warehouse-'));
+const temp = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'warehouse-')));
 process.env.LCR_DATA_DIR = path.join(temp,'data');
 process.env.LCR_TEST = '1';
 const { DB } = require('../src/db');

@@ -15,7 +15,7 @@ const { privacy } = require('../src/web/privacy');
 const COST = 4500000, waits = [0,0];
 const image = (color, width = 60, height = 80) => sharp({create:{width,height,channels:3,background:color}}).png().toBuffer();
 async function fixture(t, count = 3) {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(),'web-publish-'));
+  const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'web-publish-')));
   const driveRoot = path.join(dir,'drive'), dataDir = path.join(dir,'private');
   const sql = new DatabaseSync(':memory:');
   t.after(async () => { sql.close(); await fs.rm(dir,{recursive:true,force:true}); });
