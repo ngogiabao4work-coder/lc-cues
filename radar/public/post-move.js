@@ -64,7 +64,7 @@ const postMove = (() => {
     const job = id && PO.jobs.find(j => j.id === id);
     if (id && !job) return;
     only = id; query = '';
-    from = job ? job.acc : document.querySelector('#po_account').value || accs[0].id;
+    from = job ? job.acc : postJobs.account() || accs[0].id;
     to = accs.find(a => a.id !== from).id;
     picked = new Set(id ? [id] : []);
     draw();

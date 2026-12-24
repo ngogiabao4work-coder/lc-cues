@@ -49,6 +49,7 @@ const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCapti
 const autoReview = require('./auto-review');
 const upBlock = require('./up-block');
 const accHealth = require('./acc-health');
+const postProbe = require('./post-probe');
 
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const MAX_IMAGES = 30, TONG_IMAGES = 12;   // mức ảnh một bài: tối đa cho mọi bài, mặc định của bài tổng
@@ -223,6 +224,7 @@ class PostStore {
     this.db = db; this._stmt = Object.create(null); const x = db.db;
     upBlock.table(x);
     accHealth.table(x);
+    postProbe.table(x);
     x.exec(`CREATE TABLE IF NOT EXISTS pupdate_work (acc TEXT, pos INTEGER, kind TEXT, ref TEXT, runId INTEGER, planId INTEGER, payload TEXT NOT NULL, PRIMARY KEY(acc,pos));
       CREATE TABLE IF NOT EXISTS plist (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, note TEXT DEFAULT '', createdAt INTEGER);
       CREATE TABLE IF NOT EXISTS plist_groups (listId INTEGER, gid TEXT, url TEXT, name TEXT DEFAULT '', pos INTEGER DEFAULT 0, PRIMARY KEY (listId, gid));
@@ -481,6 +483,7 @@ class PostStore {
       upOn: s.postUpOn !== false, upTexts: Array.isArray(s.postUpTexts) && s.postUpTexts.length && ![OLD_UP, OLD13_UP].includes(JSON.stringify(s.postUpTexts)) ? s.postUpTexts : UP_DEFAULT,
       replyOn: s.postReplyOn !== false, replyTexts: Array.isArray(s.postReplyTexts) && s.postReplyTexts.length && JSON.stringify(s.postReplyTexts) !== OLD_REPLY ? s.postReplyTexts : REPLY_DEFAULT,
       notify: s.postNotify !== false, ownAuthors: s.ownAuthors || [],
+      probeOn: s.postProbe !== false,   // acc bị hạn chế: mỗi ngày đăng dò một bài
       peakFocus: s.postPeakFocus !== false,   // v4.3.22: dồn lượt vào giờ đông (Radar) – tắt thì xếp kín từ đầu khung giờ để được nhiều lượt nhất
       consignShare: 8 };
   }
@@ -1971,7 +1974,7 @@ class AccountRunner {
     this.pump();
   }
   /* phiên theo lịch chạy sát phiên trước vẫn phải nghỉ như giữa hai nhóm (đăng dồn dễ bị Facebook cảnh báo).
-     Đăng ngay / chạy thử là Long tự bấm; phiên khôi phục đã có mốc nghỉ riêng. */
+     Phiên khôi phục đã có mốc nghỉ riêng. */
   restBefore(q) {
     if (!q || q.resume || !(q.kind === 'plan' || (q.kind === 'run' && this.st.x.prepare('SELECT kind FROM prun WHERE id = ?').get(q.id)?.kind === 'lich'))) return 0;
     const last = this.st.x.prepare("SELECT MAX(t) t FROM pact WHERE acc = ? AND kind = 'post'").get(this.acc.id).t || 0;
@@ -1992,7 +1995,7 @@ class AccountRunner {
     this.savedPoint = null;
     this.busy = true;
     this.work = it;
-    try { if (it.kind === 'run') await this.execRun(it.id, it.resume); else if (it.kind === 'plan') await this.execPlan(it.id, it.resume); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
+    try { if (it.kind === 'run') await this.execRun(it.id, it.resume); else if (it.kind === 'plan') await this.execPlan(it.id, it.resume); else if (it.kind === 'probe') await postProbe.run(this); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
     catch (e) { if (e.blocked) this.onBlocked(e.message, e); else this.log('warn', 'Lỗi: ' + e.message); }
     finally {
       if (!this.suspended) this.eng.recovery?.forget(this.acc.id,it);
@@ -2009,11 +2012,11 @@ class AccountRunner {
     toast(login ? 'LC Radar – acc cần đăng nhập lại hoặc xác minh' : 'LC Radar – acc bị Facebook cảnh báo', `${this.acc.name}: "${msg}". Acc nghỉ ${Math.round(h)} giờ.`);
   }
 
-  postingIssue(job, { dry = false, scheduled = false } = {}) {
+  postingIssue(job, { dry = false, scheduled = false, probe = false } = {}) {
     if (this.stopFlag) return 'Em đã dừng lượt';
     const s = this.st.settings();
     if (scheduled && !s.on) return 'Đã tắt tự chạy';
-    if (this.st.paused(this.acc.id, s)) return 'Tài khoản đang tạm nghỉ';
+    if (!probe && this.st.paused(this.acc.id, s)) return 'Tài khoản đang tạm nghỉ';
     if (dry) return job ? '' : 'Cấu hình đăng đã bị xóa';
     const issue = this.st.stockIssue(job, !scheduled);
     if (issue === SOLD_IN_STOCK || issue === SOLD_ON_DRIVE) this.st.setSold(job.id, true);
@@ -2064,11 +2067,11 @@ class AccountRunner {
   }
 
   /* đăng 1 nhóm (dùng chung cho lượt theo giờ Long chọn + phiên tự xếp) */
-  async postOne(j, g, { runId = 0, dry = false, scheduled = false } = {}) {
+  async postOne(j, g, { runId = 0, dry = false, scheduled = false, probe = false } = {}) {
     const st = this.st, s = st.settings(), acc = this.acc.id;
     const base = { runId, jobId: j.id, acc, gid: g.gid, url: g.url, name: g.name };
     if (!dry) await this.eng.freshItems?.(st.jobItems(st.job(j.id) || j));
-    const issue = this.postingIssue(st.job(j.id), { dry, scheduled });
+    const issue = this.postingIssue(st.job(j.id), { dry, scheduled, probe });
     if (issue) { st.log({ ...base, status: 'dung', msg: issue }); return { status: 'dung', msg: issue }; }
     const filled = st.captionFor(j, acc), caption = filled.text, priceUsed = st.rawPrice(j);   // v5.1.0: {giá} điền lúc đăng theo Kho Notion
     if (!caption.trim()) { st.log({ ...base, status: 'loi', msg: `Món chưa có caption cho acc ${this.acc.name}` }); return { status: 'loi' }; }
@@ -2090,7 +2093,7 @@ class AccountRunner {
     let res, publicationId = 0;
     const beforeSubmit = () => {
       const current = st.job(j.id);
-      const stop = this.postingIssue(current, { scheduled });
+      const stop = this.postingIssue(current, { scheduled, probe });
       if (stop) return { status: 'dung', msg: stop };
       if (this.eng.recovery?.gate(this,this.work)) return {status:'giu'};
       st.priceWarning(current,text);
@@ -2117,7 +2120,7 @@ class AccountRunner {
     try {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (this.hold && !this.stopFlag) return {status:'giu'};
-        const stop = this.postingIssue(st.job(j.id), { dry, scheduled });
+        const stop = this.postingIssue(st.job(j.id), { dry, scheduled, probe });
         if (stop) { res = { status: 'dung', msg: stop }; break; }
         try {
           await this.launch();   // v5.32.2: Chrome bị đóng giữa phiên thì mở lại trước nhóm kế tiếp
@@ -2138,7 +2141,7 @@ class AccountRunner {
             this.phase = `Lỗi tải nhóm ${g.name || g.gid} – đang chờ thử lại`;
             await closeComposer(this.page);
             const until = Date.now() + rnd(30, 90) * 1000;
-            while (!this.hold && !this.postingIssue(st.job(j.id), { dry, scheduled }) && Date.now() < until) {
+            while (!this.hold && !this.postingIssue(st.job(j.id), { dry, scheduled, probe }) && Date.now() < until) {
               await sleep(Math.min(1000, until - Date.now()));
             }
           }
@@ -2574,7 +2577,7 @@ class AccountRunner {
   async reviewGroup(gid, { manual = false } = {}) {
     const st = this.st, x = st.x, acc = this.acc.id, now = Date.now();
     const done = r => this.eng.bulkStep(acc, gid, r);
-    if (this.stopFlag || this.paused()) return done({ skipped: true });
+    if (this.stopFlag || (this.paused() && !postProbe.waiting(x, acc, gid))) return done({ skipped: true });
     try { if (st.matchRadar()) this.eng.markReplan(undefined, { radar: true }); } catch { }   // Radar đã thấy thì khỏi mở Facebook
     const posts = x.prepare(`SELECT * FROM ppost WHERE acc = ? AND gid = ? AND postedAt > ?
       AND (status IN ('cho_duyet', 'khong_ro') OR (status = 'ok' AND COALESCE(link, '') = '')) ORDER BY postedAt`).all(acc, gid, now - (manual ? 14 : 7) * DAY);
@@ -3667,6 +3670,8 @@ class PostEngine {
       const r = this.runner(a.id);
       if (r.hold) continue;
       const time = Date.now();
+      const freed = postProbe.tick(this, r, s, time);
+      if (freed) toast(`LC Radar – ${a.name} chạy lại`, freed);
       if (!r.busy && !r.queue.length && time >= r.nextMaint) {
         r.nextMaint = time + rnd(12, 30) * 60e3;
         r.enqueue({ kind: 'maint', id: 0 });
@@ -3964,11 +3969,6 @@ class PostEngine {
     if (id) { r.queue.push({kind:"run",id,dry:kind==="thu"}); r.pump(); }
     return id;
   }
-  postNow(jobId, dry = false) {
-    const j = this.store.job(jobId); if (!j) throw new Error('Không có bài');
-    const acc = dry ? j.acc : this.store.accFor(j); if (!acc) throw new Error('Không có acc nào đăng được (acc bị chặn hoặc chưa có caption)');
-    return this.enqueueRun(j, acc, dry ? 'thu' : 'ngay', new Date().toISOString());
-  }
   stop(accId) {
     const x = this.store.x, now = Date.now();
     const stopRun = x.prepare("UPDATE prun SET status = 'dung', msg = 'Em đã hủy lượt đang chờ', endedAt = ? WHERE id = ? AND status = 'cho'");
@@ -3994,7 +3994,7 @@ class PostEngine {
   }
   activity() {
     const s = this.store.settings(), now = Date.now();
-    const isPost = work => !!work && (work.kind === 'run' || work.kind === 'plan') && !work.dry;
+    const isPost = work => !!work && ['run', 'plan', 'probe'].includes(work.kind) && !work.dry;
     const counts = { active: 0, stopping: 0, dry: 0, queued: 0, paused: 0 };
     for (const a of s.accs) {
       const r = this.runners[a.id];

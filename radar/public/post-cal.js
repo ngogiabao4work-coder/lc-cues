@@ -1,13 +1,13 @@
 /* =====================================================================
    LC Radar v3.4 – 🗓 LỊCH ĐĂNG (tab con đầu tiên của Đăng bài)
    Hai chế độ: Ngày (danh sách từng tài khoản) và Tuần (lưới giờ, kéo để đổi giờ). Phần dựng hình ở post-day.js.
-   nhưng nối thẳng với máy đăng: mỗi khối là 1 lượt THẬT – giờ em chọn, phiên máy tự xếp (đã chốt món → nhóm), đăng ngay / chạy thử –
+   nhưng nối thẳng với máy đăng: mỗi khối là 1 lượt THẬT – giờ em chọn, phiên máy tự xếp (đã chốt món → nhóm), lượt đăng dò –
    kèm tình trạng: đang chờ, đang đăng (nhóm mấy / tên nhóm), xong, lỡ giờ, lỗi.
-   Dùng chung hàm của trang chính: $, $$, esc, api, flash, PO, loadPost, poEdit, poNow, poSubGo, POST_ST, poTag, tab, poSub.
+   Dùng chung hàm của trang chính: $, $$, esc, api, flash, PO, loadPost, poEdit, poSubGo, POST_ST, poTag, tab, poSub.
    ===================================================================== */
 (() => {
   const DAY = 86400e3, DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DL = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-  const KIND = { lich: 'Giờ em chọn', phien: 'Máy tự xếp', ngay: 'Đăng ngay', thu: 'Chạy thử' };
+  const KIND = { lich: 'Giờ em chọn', phien: 'Máy tự xếp', ngay: 'Đăng ngay', thu: 'Chạy thử', do: 'Đăng dò' };
   const pad = n => String(n).padStart(2, '0');
   const fmt = m => { m = Math.round(m); return pad(Math.floor(((m % 1440) + 1440) % 1440 / 60)) + ':' + pad(((m % 60) + 60) % 60); };
   const minOf = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -396,7 +396,7 @@
     }
     if (e.type === 'lich' && j) {
       h += '<div id="pc_fb"></div>';
-      h += `<div class="pc-btns"><button class="btn" data-op="edit">✏️ Sửa món</button>${!e.run || e.run.status !== 'dang' ? `<button class="btn ok" data-op="now">🚀 Đăng ngay</button><button class="btn" data-op="dry">🧪 Chạy thử</button><button class="btn danger" data-op="deleteJob">Xóa cấu hình món</button>` : ''}<button class="btn" data-op="copy">📋 Copy 1 bản caption</button></div>`;
+      h += `<div class="pc-btns"><button class="btn" data-op="edit">✏️ Sửa món</button>${!e.run || e.run.status !== 'dang' ? `<button class="btn danger" data-op="deleteJob">Xóa cấu hình món</button>` : ''}<button class="btn" data-op="copy">📋 Copy 1 bản caption</button></div>`;
     }
     if (logRows && logRows.length) h += `<div><b style="font-size:var(--fs-md)">Từng nhóm</b><table style="margin-top:var(--s-6px)"><tbody>${logRows.map(x => { const shot = (String(x.msg).match(/ảnh: (\S+\.png)/) || [])[1];
       const status = x.publicationStatus || x.status;
@@ -434,7 +434,6 @@
     body.querySelectorAll('[data-op]').forEach(b => b.onclick = ButtonUI.action(async () => { const op = b.dataset.op;
       if (op === 'close') return pcClose();
       if (op === 'edit') { pcClose(); return poEdit(e.jobId); }
-      if (op === 'now' || op === 'dry') { pcClose(); await poNow(e.jobId, op === 'dry'); return pcLoad(); }
       if (op === 'copy') { const t = $('#pc_fb')?.dataset.caption || ''; try { await navigator.clipboard.writeText(t); flash('📋 Đã copy 1 bản caption'); } catch { prompt('Copy caption:', t); } return; }
       try {
         if (op === 'deleteJob') { if (await poDel(e.jobId)) { pcClose(); await pcLoad(); } return; }

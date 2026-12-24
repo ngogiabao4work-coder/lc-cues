@@ -239,7 +239,7 @@ async function runLayoutSuite(port) {
   ok(st.job(jid).captions.gb === capGb, 'lưu caption riêng cho từng acc');
 
   console.log('Chạy thử (không bấm Đăng)');
-  const dr = eng.postNow(jid, true); await waitFor(() => x.prepare('SELECT status FROM prun WHERE id = ?').get(dr).status === 'xong', 90e3, 'chạy thử');
+  const dr = eng.enqueueRun(st.job(jid), 'ba', 'thu'); await waitFor(() => x.prepare('SELECT status FROM prun WHERE id = ?').get(dr).status === 'xong', 90e3, 'chạy thử');
   ok(FB.posted.length === 0 && st.runLog(dr)[0].status === 'thu', 'chạy thử: gõ + gắn ảnh, không đăng');
 
   console.log('Giờ em chọn: tới giờ → 1 lượt');
@@ -386,7 +386,7 @@ async function runLayoutSuite(port) {
   const nPosted = FB.posted.length;
   const jBad = st.saveJob({ title: 'Test chữ cấm', acc: 'ba', captions: { ba: 'bán cây đẹp, xem hình nha' }, lists: [L], groupMode: 'list', timeMode: 'manual' });
   x.prepare(`DELETE FROM pgstate`).run();
-  const rb = eng.postNow(jBad); await waitFor(() => !['cho', 'dang'].includes(x.prepare('SELECT status FROM prun WHERE id = ?').get(rb).status), 60e3, 'lượt chữ cấm');
+  const rb = eng.enqueueRun(st.job(jBad), 'ba', 'ngay'); await waitFor(() => !['cho', 'dang'].includes(x.prepare('SELECT status FROM prun WHERE id = ?').get(rb).status), 60e3, 'lượt chữ cấm');
   ok(FB.posted.length === nPosted && st.runLog(rb).every(l => l.status === 'loi' && /chữ cấm/.test(l.msg)) && st.runLog(rb).length >= 1, 'không đăng, báo lỗi chữ cấm');
   st.delJob(jBad);
 
@@ -430,7 +430,7 @@ async function runLayoutSuite(port) {
   console.log('Acc bị chặn → nghỉ, chuyển món sang acc khác');
   const L3 = st.saveList({ name: 'Block', groups: ['g7', 'block1', 'g8'].map(g => ({ url: 'https://www.facebook.com/groups/' + g })) });
   const jB = st.saveJob({ title: 'Test chặn', acc: 'ba', captions: { ba: 'bán cây test chặn nha', gb: 'gia bảo bán test' }, lists: [L3], groupMode: 'list', timeMode: 'manual' });
-  const br = eng.postNow(jB); await waitFor(() => !['cho', 'dang'].includes(x.prepare('SELECT status FROM prun WHERE id = ?').get(br).status), 150e3, 'lượt bị chặn');
+  const br = eng.enqueueRun(st.job(jB), 'ba', 'ngay'); await waitFor(() => !['cho', 'dang'].includes(x.prepare('SELECT status FROM prun WHERE id = ?').get(br).status), 150e3, 'lượt bị chặn');
   const s2 = st.settings();
   const bl = st.runLog(br); ok(x.prepare('SELECT status FROM prun WHERE id = ?').get(br).status === 'chan' && bl[bl.length - 1].gid === 'block1', 'dừng ngay ở nhóm bị chặn, không đi tiếp');
   ok(st.paused('ba', s2) && s2.pausedUntil.ba > Date.now() + 23 * H && s2.ramp.ba.cap === Math.max(10, Math.round(39 * 0.4)), `acc nghỉ ≥24 giờ, số nhóm/ngày còn ${s2.ramp.ba.cap} (40%)`);

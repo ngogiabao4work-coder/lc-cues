@@ -97,7 +97,7 @@ test('mở lần hai, lệnh cũ, cờ cập nhật và huỷ đều giữ ba ph
   // v5.32.3: tắt app thì tắt ngay (bài riêng bên dưới). Chỉ khởi động lại để cập nhật mới chờ và huỷ được.
   const result = await (await post('/api/app/restart')).json();
   assert.equal(result.pending.action,'restart');
-  assert.equal((await post('/api/post/now')).status,409);
+  assert.equal((await post('/api/post/review/check')).status,409);
   assert.equal((await post('/api/post/review/all')).status,409);
   await cancel();
   fs.writeFileSync(path.join(dir,'khoi-dong-lai.flag'),'test');
@@ -189,7 +189,7 @@ test('ngắt tiến trình, mở lại, giữ phiên trên Chrome rồi lưu và
         this.db.upsertItems([{id:'stock',name:'Test',price:8000000,status:'Còn hàng'}],{replace:true});
         const list=st.saveList({name:'Test',groups:['demo-a','demo-b','demo-c'].map(gid=>({gid,name:gid,url:'https://www.facebook.com/groups/'+gid}))});
         const id=st.saveJob({itemId:'stock',title:'Test',acc:'ba',captions:{ba:'Test'},lists:[list],groupMode:'list',timeMode:'auto'});
-        this.postNow(id);
+        this.enqueueRun(st.job(id),'ba','ngay');
       });
     };
     const {server}=require('./server');

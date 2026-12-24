@@ -103,6 +103,8 @@ const autoReview = require('./src/auto-review');
 const { loadChanged } = require('./src/up-advice');
 const upBlock = require('./src/up-block');
 const accHealth = require('./src/acc-health');
+const postProbe = require('./src/post-probe');
+const { closeSold } = require('./src/job-close');
 const { ViewRevisions, serverTiming, whenQuiet } = require('./src/perf');
 const revisions = new ViewRevisions(db.db);
 const meter = require('./src/lag').lagMeter();
@@ -121,6 +123,7 @@ const inventory = new InventorySync(db, drive, { sales, afterUndo(order) {
   if (order.recordKey) inventory.refreshDrive(false);
   poster.markReplan();
 }, afterNotion() {
+  if (closeSold(poster.store, db).length) poster.markReplan();
   queueSaleCheck();
 }, afterDrive(fromWatcher) {
   revisions.observeDrive();
@@ -262,7 +265,7 @@ function logLauncher() {
   });
 }
 const exits = createAppExit({ poster, db, shutdown, version: APP_VERSION });
-const startWork = new Set(['/api/post/now', '/api/post/login', '/api/post/window',
+const startWork = new Set(['/api/post/login', '/api/post/window',
   '/api/post/review/check', '/api/post/review/all']);
 function handleExit(body, url, headers) {
   const source = sourceOf(url.pathname, headers, body);
@@ -613,7 +616,7 @@ const routes = {
   },
   'POST /api/post/settings': b => { const k = ['postAuto', 'postSpeed', 'postRampStart', 'postRampMax', 'postGroupGapHours', 'postRepostMin', 'postRepostMax', 'postAutoGroupsMax', 'postWindow', 'postSkipDead', 'postBanned', 'postAccounts',
       'postUpOn', 'postUpTexts', 'postUpPerDay', 'postUpDays', 'postUpPricePct', 'postUpWindow', 'postUpShare', 'postUpPriceTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
-      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
+      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour', 'postProbe']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
     clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, autoReview.MAX_PER_HOUR); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 150);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
@@ -753,7 +756,6 @@ const routes = {
     else groups = PostStore.parseGroups(b.text); const sc = poster.store.scores(), ss = poster.store.saleStats(); const { gidOf } = require('./src/poster');
     const known = new Map(db.db.prepare('SELECT id, name FROM groups').all().map(g => [g.id, g.name]));
     return { groups: groups.map(g => { const gid = gidOf(g.url); return { ...g, name: g.name || known.get(gid) || '', gid, sale: (ss.get(gid) || {}).sale ?? null, ...(sc.get(gid) || { score: null, dead: false }) }; }) }; },
-  'POST /api/post/now': b => ({ ok: true, runId: poster.postNow(b.id, !!b.dry) }),
   'POST /api/post/stop': b => { poster.stop(b.acc); return { ok: true }; },
   'GET /api/post/recovery': () => ({prefs:poster.recovery.prefs(),history:poster.recovery.history(),rows:poster.recovery.view()}),
   'POST /api/post/recovery': b => {
@@ -784,7 +786,7 @@ const routes = {
   'POST /api/post/window': async b => { const r = poster.runner(b.acc); if (b.show) { await r.launch(true); r.lastUse = Date.now() + 30 * 60e3; } else await r.placeWindow(poster.store.settings().winMode); return { ok: true }; },
   'POST /api/post/close': async b => { const r = poster.runners[b.acc]; if (r && !r.busy) await r.close(); return { ok: true }; },
   'POST /api/post/unpause': b => { poster.store.unpause(b.acc); poster.markReplan(b.acc); return { ok: true }; },
-  'GET /api/post/health': () => accHealth.report(poster.store),
+  'GET /api/post/health': () => postProbe.report(poster.store),
   'POST /api/post/restrict': b => {
     if (!poster.store.settings().accs.some(a => a.id === b.acc)) throw Object.assign(new Error('Không có tài khoản này'), { http: 400 });
     poster.store.onWarn(b.acc, { kind: 'manual', text: 'Em ghi theo Trạng thái tài khoản trên Facebook', until: accHealth.restrictUntil(b.until) });

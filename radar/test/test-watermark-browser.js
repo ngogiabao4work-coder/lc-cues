@@ -89,7 +89,7 @@ test('Logo trên ảnh · lưới 9 vị trí, xem bản nháp, lưu chung và g
   assert.equal(await editor.locator('.wm-muted').count(),1);
   assert.equal((await job()).wm.mode,'inherit');
   await page.locator('#pe_save').click();
-  await page.locator('#pe_msg').getByText('Đã lưu nháp',{exact:false}).waitFor();
+  await page.locator('#pe_msg').getByText('Đã lưu, chưa bật đăng',{exact:false}).waitFor();
   const result=await job();
   assert.equal(result.wm.pos,'br');
   assert.equal(result.wm.crisp,false);

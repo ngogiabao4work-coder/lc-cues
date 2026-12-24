@@ -28,7 +28,7 @@ function record(x, acc, { kind, text = '', shot = '', until = 0 }, now = Date.no
   x.prepare('INSERT INTO acc_event (acc, t, kind, text, shot, until) VALUES (?, ?, ?, ?, ?, ?)').run(acc, now, kind, String(text).slice(0, 400), shot, until);
 }
 /* Lần dừng hoặc cho chạy lại gần nhất. Sau mốc until của nó thì đếm lại từ đầu, kẻo bài cũ làm acc bị dừng hoài. */
-const lastStop = (x, acc) => x.prepare("SELECT kind, text, shot, t, until FROM acc_event WHERE acc = ? AND kind != 'up' ORDER BY id DESC LIMIT 1").get(acc);
+const lastStop = (x, acc) => x.prepare("SELECT kind, text, shot, t, until FROM acc_event WHERE acc = ? AND kind NOT IN ('up','probe') ORDER BY id DESC LIMIT 1").get(acc);
 const pauseWhy = (x, acc) => WHY[lastStop(x, acc)?.kind] || WHY.facebook;
 
 /* 1 = đã lên, 0 = chưa lên, null = chưa biết. Lượt app chưa kiểm được thì không tính là xấu. */
@@ -104,4 +104,4 @@ function report(store, now = Date.now()) {
       events: x.prepare("SELECT t, kind, text, until FROM acc_event WHERE acc = ? AND kind != 'resume' AND t > ? ORDER BY id DESC LIMIT 5").all(a.id, now - 60 * DAY) };
   }) };
 }
-module.exports = { table, record, judge, refusedText, upRest, restrictUntil, report, pauseWhy, REST, WHY };
+module.exports = { table, record, lastStop, judge, refusedText, upRest, restrictUntil, report, pauseWhy, RESULT, REFUSED, REST, WHY };

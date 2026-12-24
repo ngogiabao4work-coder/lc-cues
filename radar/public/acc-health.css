@@ -18,3 +18,6 @@
 .ah-form small { flex: 1 0 100%; }
 #ah_root details { margin-top: 6px; font-size: var(--fs-sm); }
 #ah_root details li { padding: 4px 0; }
+.ah-probe { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0; font-size: var(--fs-md); cursor: pointer; }
+.ah-probe input { margin-top: 4px; flex: none; }
+.ah-probe small { display: block; }

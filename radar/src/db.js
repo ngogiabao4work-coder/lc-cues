@@ -74,7 +74,7 @@ const DEFAULT_SETTINGS = {
   postExtraSafe: true, postBusyOn: true, postBusyN: 20, postShuffle: true, postPresence: 2, postImgVary: true, postWatermark: require('./watermark').DEFAULTS, postTong: { captions: {}, look: {} },
   postFirstOn: true, postFirstTexts: [], postFirstDelay: [15, 60], postUpDelay: [2, 8], postUpCount: [1, 2], postUpGap: [6, 20], postWinMode: 'an',
   postBuyerV1: false, postCmtV3: false, postV43: false, postV431: false,
-  postWaitDays: 5, postDeadGroups: 80, postWaitHide: [], postWaitLater: null, postGroupDayMax: 3, postReviewPerHour: 6,   // v3.7: Chờ lên bài – lâu chưa đăng (ngày) / đăng N nhóm chưa ra khách / món em ẩn
+  postWaitDays: 5, postDeadGroups: 80, postWaitHide: [], postWaitLater: null, postGroupDayMax: 3, postReviewPerHour: 6, postProbe: true,   // v3.7: Chờ lên bài – lâu chưa đăng (ngày) / đăng N nhóm chưa ra khách / món em ẩn
   driveRoot: 'G:\\My Drive\\Long\\03_Gay-co', driveScanAt: 0,   // v3.7: thư mục ảnh gậy (Google Drive trên máy) – Kho / Đã Bán
   driveSnapshotRoot: null, // Gốc của lần quét thành công, có thể khác thư mục vừa chọn.
   postV31: false,

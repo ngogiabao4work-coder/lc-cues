@@ -135,8 +135,9 @@ test('Kho chọn nhiều món theo thứ tự, giữ lựa chọn khi lọc và 
   await page.fill('#pt_title','Bài từ kho');
   await page.click('[data-pt-draft]');
   await page.waitForSelector('#pt_dlg',{state:'hidden'});
-  await page.click('#po_drafts');
-  await page.getByRole('button',{name:/Bài từ kho/}).click();
+  assert.equal(await page.locator('#po_drafts').count(),0);
+  await page.click('#po_sub [data-p=tong]');
+  await page.locator('.pt-row').filter({hasText:'Bài từ kho'}).getByRole('button',{name:'Sửa',exact:true}).click();
   await page.waitForSelector('#pt_dlg[open]');
   assert.equal(await page.inputValue('#pt_title'),'Bài từ kho');
 });

@@ -207,6 +207,9 @@ test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử r
   await page.reload();
   await page.locator('#po_sub [data-p=jobs]').click();
   const job = page.locator('#po_jobs tr').filter({ hasText:stock.name });
+  await job.waitFor({ state:'attached' });
+  assert.equal(await job.isVisible(), false, 'món đã bán không còn nằm trong danh sách đang bán');
+  await page.locator('#po_filter').selectOption('sold');
   await job.locator('.po-job-more').click();
   await job.getByRole('button', { name:'Xem đơn bán' }).click();
   await retry.waitFor();

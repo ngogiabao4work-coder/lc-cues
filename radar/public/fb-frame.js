@@ -160,7 +160,7 @@
   function editorOpen(){editor=init($('#pe_fb'),editSource);}
   function edit(acc){editor?.edit(acc);}
   document.addEventListener('input',e=>{
-    if(e.target.closest('#pe_logo,#pe_lists,#pe_title,#pe_item,#pe_acc'))edit();
+    if(e.target.closest('#pe_logo,#pe_lists,#pe_title,#pe_item'))edit();
   });
   document.addEventListener('click',e=>{if(e.target.closest('#pe_logo button'))edit();});
   root.fbFrame={init,editorOpen,edit};

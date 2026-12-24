@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.63.0 – Dọn mục Bài đăng, đăng dò khi bị hạn chế
+
+- **Bài đăng** có ảnh món và nút **Sửa** ngay trên dòng.
+- **Chọn tài khoản** bằng nút tên, ở danh sách, lúc soạn bài và Bài tổng.
+- **Bỏ** Đăng ngay, Chạy thử 1 nhóm và nút Bản nháp. Bài chưa bật đăng nằm ở bộ lọc **Đang tắt**.
+- **Bài đã đóng** không còn nằm lẫn trong danh sách. Muốn xem lại thì chọn bộ lọc **Đã đóng**.
+- **Tự đóng bài theo Notion:** món trong Kho ghi Đã bán thì bài tự đóng sau lần đồng bộ kế tiếp. Cây ký gửi đã bán hoặc trả chủ trong mục Ký gửi cũng vậy.
+- **Đóng ký gửi thẳng trên Notion:** tên dòng phải bắt đầu bằng mã ký gửi, ví dụ `KG012 · tên cây`. Radar chỉ ngưng bài, tiền với chủ vẫn ghi ở **Ký gửi → Bán / trả chủ**.
+- **Đăng dò:** acc đang bị hạn chế thì mỗi ngày gửi đúng một bài. Bài lên thì acc tự chạy lại với mức đã hạ. Chưa lên thì nghỉ tiếp, mai thử lại. Acc cần đăng nhập lại thì không dò.
+- Tắt đăng dò ở **Đăng bài → Tài khoản → Sức khoẻ tài khoản**. Gửi bài trong lúc bị hạn chế có thể làm Facebook giữ hạn chế lâu hơn, nên nếu Facebook ghi rõ ngày hết hạn thì tắt đi và chờ.
+
 ## v5.62.0 – Trừ số lượng khi ghi bán
 
 - **Cột Số lượng trong Kho Notion:** có mấy cây giống hệt nhau thì ghi số cây vào một dòng. Để trống nghĩa là 1 cây. **Giá Thu** ghi giá của một cây.

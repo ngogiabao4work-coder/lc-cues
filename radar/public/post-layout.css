@@ -180,6 +180,14 @@
 #post .po-job-name:hover, #post .po-job-name:focus-visible { color:var(--acc); text-decoration:underline; }
 #post #po_jobs small { display:block; margin-top:3px; font-size:var(--fs-sm); }
 #post .po-job-more { white-space:nowrap; }
+#post .po-job-item { display:flex; align-items:center; gap:12px; }
+#post .po-job-item > div { min-width:0; }
+#post .po-job-item > :is(img,.po-job-nopic) { flex:none; width:56px; height:56px; border-radius:var(--r-sm); background:var(--card2); }
+#post .po-job-item > img { object-fit:cover; }
+#post .po-job-nopic { display:grid; place-items:center; text-align:center; font-size:var(--fs-xs); color:var(--mut); }
+#post .po-job-do { display:flex; gap:6px; justify-content:flex-end; white-space:nowrap; }
+#post #po_account { margin-bottom:8px; }
+#post .chips small { opacity:.75; }
 #post :is(#po_jobs, #po_runs, #po_review, .po-list) { overflow-x: auto; }
 #post #po_jobs th { position: static; white-space: nowrap; }
 #post #po_jobs :is(td,th) { padding: 12px 8px; vertical-align: middle; }

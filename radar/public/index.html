@@ -205,7 +205,7 @@ textarea{width:100%;min-height:120px;font-family:ui-monospace,"Cascadia Mono",Co
 input[type=checkbox],input[type=radio]{width:16px;height:16px;min-height:0;accent-color:var(--acc);margin:0;vertical-align:-3px;cursor:pointer}
 input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none;box-shadow:none;min-height:0}
 input[type=file]{min-height:0}
-label.f{display:flex;flex-direction:column;gap:var(--s-5px);font-size:var(--fs-sm);font-weight:500;color:var(--mut)}
+:is(label,div).f{display:flex;flex-direction:column;gap:var(--s-5px);font-size:var(--fs-sm);font-weight:500;color:var(--mut)}
 label.f input,label.f select,label.f textarea{color:var(--ink);font-weight:400}
 #set .set-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 20px }
 #set .set-fields :is(input,select) { width:100%; max-width:100%; margin-top:auto }
@@ -247,7 +247,7 @@ label.f input,label.f select,label.f textarea{color:var(--ink);font-weight:400}
 .pe-editor-head{justify-content:space-between;gap:var(--s2)}
 #po_edT{margin:0;overflow-wrap:anywhere}
 .pe-editor-state{font-size:var(--fs-sm);font-weight:550}
-.pe-basics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(120px,.6fr);gap:var(--s-10px);margin-top:var(--s3)}
+.pe-basics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:var(--s-10px);margin-top:var(--s3)}
 .pe-basics input,.pe-basics select{width:100%;min-width:0}
 .pe-basics .f[hidden],.pe-editor-actions button[hidden]{display:none}
 #pe_srcDir,#pe_prev>div{overflow-wrap:anywhere}
@@ -811,7 +811,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div class="po-shortcuts">
       <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Lịch sử gửi, nhóm, cài đặt và sắp xếp thư mục">Nâng cao</button>
-      <button type="button" class="btn" id="po_drafts" aria-haspopup="dialog">Bản nháp</button>
       <button type="button" class="btn pri" id="po_quickCreate" disabled>➕ <span>Tạo bài</span></button>
     </div>
     <details id="po_controlsDetails">
@@ -906,13 +905,12 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="po-library-bar">
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_find" placeholder="Tìm tên hoặc mã kho" aria-label="Tìm tên món hoặc mã kho" autocomplete="off"></label>
       <select id="po_filter" aria-label="Trạng thái bài đăng">
-        <option value="">Mọi trạng thái</option><option value="on">Đang bật</option>
-        <option value="off">Đang tắt</option><option value="sold">Đã bán</option>
+        <option value="">Đang bán</option><option value="on">Đang bật</option>
+        <option value="off">Đang tắt</option><option value="sold">Đã đóng</option>
       </select>
       <button type="button" class="btn pri" id="po_new" onclick="poEdit()">➕ Tạo bài</button>
       <button type="button" class="btn po-disclosure" id="po_jobMore" popovertarget="po_jobMenu">Thêm</button>
       <div popover id="po_jobMenu" class="po-menu" role="group" aria-label="Tuỳ chọn danh sách bài đăng">
-        <label>Tài khoản đăng bài<select id="po_account"></select></label>
         <label>Nguồn hàng<select id="po_source">
           <option value="">Mọi nguồn</option><option value="own">Hàng của em</option><option value="kg">Ký gửi</option>
         </select></label>
@@ -921,6 +919,7 @@ tr.rsep:hover td{background:var(--warnbg)}
         <input type="file" id="po_backup" accept=".json" hidden onchange="poImportLc(this.files[0]);this.value=''">
       </div>
     </div>
+    <div class="chips" id="po_account" role="group" aria-label="Lọc theo tài khoản đăng bài"></div>
     <small class="mut" id="po_age" hidden></small>
     <div id="po_jobs"></div>
     <p class="po-empty" id="po_empty" role="status" hidden>Không có bài phù hợp. Thử đổi tên, tài khoản hoặc trạng thái.</p>
@@ -935,7 +934,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="f">Tên món (chỉ em thấy)<input id="pe_title" placeholder="vd: Ngọn Revo 12.9"></label>
       <label class="f" id="pe_itemRow">Món trong kho Notion<select id="pe_item" onchange="poItemPick()"><option value="">— không gắn —</option></select></label>
       <div class="mut" id="pe_priceRow" hidden><span id="pe_srcDir"></span></div>
-      <label class="f">Tài khoản chính<select id="pe_acc" onchange="poCapTab(this.value)"></select></label>
+      <div class="f">Tài khoản đăng bài<input type="hidden" id="pe_acc"><div class="chips" id="pe_accs" role="group" aria-label="Tài khoản đăng bài"></div></div>
     </div>
     <div id="pe_prices"></div>
     <div><div id="pe_extra_rows"></div><button id="pe_extra_add" class="btn" type="button">＋ Thêm giá phụ</button>
@@ -954,8 +953,8 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div class="caption-note" id="pe_note" hidden>
       <div class="row" style="justify-content:space-between;gap:var(--s2)">
-        <strong>Bản nháp từ Drive</strong>
-        <button type="button" class="btn" id="pe_note_close" onclick="poResetCaptionNote(true)">Đóng bản nháp</button>
+        <strong>Caption từ Drive</strong>
+        <button type="button" class="btn" id="pe_note_close" onclick="poResetCaptionNote(true)">Đóng</button>
       </div>
       <div id="pe_note_status" class="mut" role="status"></div>
       <div id="pe_note_list" class="caption-note-list" hidden></div>
@@ -1021,7 +1020,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       </div>
     </div>
     <div class="row pe-editor-actions">
-      <button class="btn" type="button" id="pe_save" onclick="ButtonUI.run(this, () => poSave())">Lưu nháp</button>
+      <button class="btn" type="button" id="pe_save" onclick="ButtonUI.run(this, () => poSave())">Lưu</button>
       <button class="btn pri" type="button" id="pe_changeActive" onclick="ButtonUI.run(this, () => poSave(false, !poEd.active))">Bật đăng</button>
       <span class="mut" id="pe_msg" role="status"></span>
     </div>
@@ -1545,7 +1544,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.62.0';
+const UI_VERSION = '5.63.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -3125,9 +3124,6 @@ async function poDel(id) {
   flash('Đã xóa cấu hình món');
   return true;
 }
-async function poNow(id, dry) { const j = PO.jobs.find(x => x.id === id);
-  if (!dry && !confirm(`Đăng ngay "${j.title}" bằng acc ${accName(j.accNow || j.acc)} vào ${j.due} nhóm tới hạn?${j.itemId ? '' : '\nMón chưa gắn kho. Hãy kiểm tra còn hàng và giá trước khi gửi.'}`)) return;
-  try { await api('/api/post/now', 'POST', { id, dry }); flash(dry ? 'Chạy thử: Chrome mở nhóm đầu tiên, gõ chữ + gắn ảnh rồi đóng, không đăng' : 'Đã xếp lượt đăng'); } catch (e) { } loadPost(); }
 async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nList không có trong app: ${r.missLists.join(', ')} – nhập list đó ở mục List nhóm hoặc chuyển món sang "App tự chọn".` : '')); } catch (e) { } loadPost(); }
 /* ----- trình sửa món ----- */
 // Chỉ so sánh khi đổi bài hoặc lưu. Ảnh được lưu riêng ngay khi chọn.
@@ -3177,12 +3173,13 @@ function poEdit(id, preset) {
   const hint = $('#pe_draft_hint');
   hint.hidden = !addedCount;
   hint.className = draft?.warnings.length ? 'warnline' : 'mut';
-  hint.textContent = addedCount ? `${addedCount} caption nháp ${draft.source === 'drive' ? 'từ note Drive' : 'theo thông tin kho'} đã điền sẵn. ${draft.warnings.join(' ') || 'Em có thể chỉnh lại trước khi lưu.'}` : '';
+  hint.textContent = addedCount ? `${addedCount} caption ${draft.source === 'drive' ? 'từ note Drive' : 'theo thông tin kho'} đã điền sẵn. ${draft.warnings.join(' ') || 'Em có thể chỉnh lại trước khi lưu.'}` : '';
   $('#po_ed').style.display = ''; $('#po_edT').textContent = id ? 'Sửa: ' + (j.title || '') : 'Tạo bài';
   $('#pe_title').value = j.title; $('#pe_max').value = j.maxGroups || '';
   const items = item?.id === j.itemId && !PO.items.some(i => i.id === item.id) ? [...PO.items, item] : PO.items;
   $('#pe_item').innerHTML = '<option value="">— không gắn —</option>' + items.map(i => `<option value="${esc(i.id)}" ${i.id === j.itemId ? 'selected' : ''}>${esc(i.name)}${i.price ? ' · ' + formatPrice(i.price) : ''}</option>`).join('');
-  $('#pe_acc').innerHTML = PO.settings.accs.map(a => `<option value="${a.id}" ${a.id === j.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+  $('#pe_acc').value = j.acc;
+  accChips('#pe_accs', PO.settings.accs, j.acc, acc => { $('#pe_acc').value = acc; poCapTab(acc); });
   $('#pe_days').innerHTML = DAYO.map(d => `<label class="row" style="gap:var(--s1)"><input type="checkbox" value="${d}" ${j.days.includes(d) ? 'checked' : ''} onchange="poEd.days=$$('#pe_days input:checked').map(i=>+i.value)">${DAYN[d]}</label>`).join('');
   captionPrices.init(j);
   poCmtFill(j);
@@ -3585,13 +3582,13 @@ function poEditorActions() {
   const save = $('#pe_save'), toggle = $('#pe_changeActive');
   const sold = poEd.status === 'daban', active = !!poEd.active;
   const busy = !!(poEd.pendingSave || poEd.uploadingImages || poPhotoPicker?.busy);
-  $('#pe_editorState').textContent = sold ? 'Đã bán' : active ? 'Đã bật đăng' : poEd.id ? 'Đang tắt đăng' : 'Bản nháp chưa lưu';
-  save.textContent = active || sold ? 'Lưu thay đổi' : 'Lưu nháp';
+  $('#pe_editorState').textContent = sold ? 'Đã bán' : active ? 'Đã bật đăng' : poEd.id ? 'Đang tắt đăng' : 'Chưa lưu';
+  save.textContent = active || sold ? 'Lưu thay đổi' : 'Lưu';
   save.classList.toggle('pri', active || sold);
-  toggle.textContent = active ? 'Lưu nháp và tắt đăng' : 'Bật đăng';
+  toggle.textContent = active ? 'Lưu và tắt đăng' : 'Bật đăng';
   toggle.classList.toggle('pri', !active);
   toggle.classList.toggle('danger', active);
-  if (active) toggle.dataset.confirm = 'Lưu nháp và tắt đăng món này?';
+  if (active) toggle.dataset.confirm = 'Lưu và tắt đăng món này?';
   else delete toggle.dataset.confirm;
   toggle.hidden = sold;
   save.disabled = toggle.disabled = busy;
@@ -3640,7 +3637,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   editor.savedState = unchanged ? poDraftState() : submitted;
   poEditorActions();
   if (!quiet) {
-    const message = active ? (wasActive ? 'Đã lưu thay đổi' : 'Đã lưu và bật đăng') : wasActive ? 'Đã lưu nháp và tắt đăng' : 'Đã lưu nháp';
+    const message = active ? (wasActive ? 'Đã lưu thay đổi' : 'Đã lưu và bật đăng') : wasActive ? 'Đã lưu và tắt đăng' : 'Đã lưu, chưa bật đăng';
     $('#pe_msg').textContent = message;
     flash(message);
   }
@@ -3695,7 +3692,7 @@ async function poRuns() {
   const rs = PO.runs; if (!rs.length) { $('#po_runs').innerHTML = '<div class="mut">Chưa đăng lần nào.</div>'; return; }
   let det = ''; if (poOpenRun) { const r = await api('/api/post/log?run=' + poOpenRun);
     det = `<tr><td colspan="6" style="background:var(--card2)"><table><tbody>${r.rows.map(x => { const shot = (x.msg.match(/ảnh: (\S+\.png)/) || [])[1]; return `<tr><td style="width:150px">${hm(x.t)}</td><td><a href="${esc(x.url)}" target="_blank">${esc(x.name || x.gid)}</a></td><td style="width:120px">${poTag(...(POST_ST[x.status] || [x.status, 'khac']))}</td><td class="mut" style="font-size:var(--fs-sm)">${esc(x.msg.replace(/ · ảnh: \S+/, ''))}${shot ? ` · <a href="/post-shots/${esc(shot)}" target="_blank">ảnh chụp lỗi</a>` : ''}${x.text ? `<details><summary>Chữ đã đăng</summary><div style="white-space:pre-wrap">${esc(x.text)}</div></details>` : ''}</td></tr>`; }).join('') || '<tr><td class="mut">Chưa có nhóm nào</td></tr>'}</tbody></table></td></tr>`; }
-  $('#po_runs').innerHTML = `<table><thead><tr><th>Lúc</th><th>Món</th><th>Acc</th><th>Kiểu</th><th>Kết quả</th><th></th></tr></thead><tbody>${rs.map(r => `<tr style="cursor:pointer" onclick="poOpenRun=poOpenRun===${r.id}?null:${r.id};poRuns()"><td>${hm(r.startedAt || r.createdAt)}</td><td>${esc(r.kind === 'tu' ? 'Phiên tự xếp' : r.title || '(đã xoá)')}</td><td>${esc(accName(r.acc))}</td><td>${{ lich: 'Giờ em chọn ' + (r.slot.split(' ')[1] || ''), ngay: 'Đăng ngay', thu: 'Chạy thử', tu: esc(r.slot) }[r.kind] || r.kind}</td>
+  $('#po_runs').innerHTML = `<table><thead><tr><th>Lúc</th><th>Món</th><th>Acc</th><th>Kiểu</th><th>Kết quả</th><th></th></tr></thead><tbody>${rs.map(r => `<tr style="cursor:pointer" onclick="poOpenRun=poOpenRun===${r.id}?null:${r.id};poRuns()"><td>${hm(r.startedAt || r.createdAt)}</td><td>${esc(r.kind === 'tu' ? 'Phiên tự xếp' : r.title || '(đã xoá)')}</td><td>${esc(accName(r.acc))}</td><td>${{ lich: 'Giờ em chọn ' + (r.slot.split(' ')[1] || ''), ngay: 'Đăng ngay', thu: 'Chạy thử', do: 'Đăng dò', tu: esc(r.slot) }[r.kind] || r.kind}</td>
     <td><b>${RUN_ST[r.status] || r.status}</b> ${r.total ? `<span class="mut">· ${r.ok} ${r.kind === 'thu' ? 'chạy thử' : 'đã xác nhận'} · ${r.pending} chờ duyệt${r.uncertain ? ' · ' + r.uncertain + ' cần đối soát' : ''} · ${r.fail} lỗi/bỏ qua / ${r.total}</span>` : ''}${r.msg ? `<div class="mut" style="font-size:var(--fs-sm)">${esc(r.msg)}</div>` : ''}${(() => { let w = []; try { w = JSON.parse(r.warn || '[]'); } catch { } return w.length ? `<div style="font-size:var(--fs-sm);color:var(--warn)" title="${esc(w.join('\n'))}">⚠ ${w.length} cảnh báo trước lượt: ${esc(w[0])}${w.length > 1 ? '…' : ''}</div>` : ''; })()}</td><td>${poOpenRun === r.id ? '▴' : '▾'}</td></tr>${poOpenRun === r.id ? det : ''}`).join('')}</tbody></table>`;
 }
 async function refreshPostBadges(partial) {
@@ -3889,6 +3886,7 @@ document.addEventListener('keydown', e => {
 <script src="/post-kygui.js"></script>
 <script src="/price-labels.js"></script>
 <script src="/tong-caption.js"></script>
+<script src="/acc-chips.js"></script>
 <script src="/post-tong-pick.js"></script>
 <script src="/post-tong-kit.js"></script>
 <script src="/post-tong.js"></script>

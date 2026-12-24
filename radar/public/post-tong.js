@@ -76,7 +76,7 @@
     if (!m.photos.length) return { text: 'Chưa tick ảnh nào.' };
     return null;
   }
-  /* Những thứ còn thiếu, xếp theo thứ tự trên màn hình. Lưu nháp chỉ cần món và ảnh. */
+  /* Những thứ còn thiếu, xếp theo thứ tự trên màn hình. Lưu mà chưa đăng thì chỉ cần món và ảnh. */
   function missing(active) {
     const out = [], stuck = S.members.map((m, i) => [m, i, trouble(m)]).filter(x => x[2]);
     if (!S.members.length) out.push({ text: 'Chưa chọn món', el: $('#pt_find') });
@@ -604,7 +604,7 @@
             <div class="pt-drop" id="pt_drop" hidden></div><div id="pt_members" data-empty="Bấm món ở mục 1 để thêm vào bài."></div></div>
         </div>
         <div class="pt-col-post">
-          <div class="pt-part pt-text"><h3><span>4</span>Caption</h3><label class="f pt-acc"><span>Tài khoản chính</span><select id="pt_acc">${accs.map(a => `<option value="${esc(a.id)}" ${a.id === S.acc ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></label>
+          <div class="pt-part pt-text"><h3><span>4</span>Caption</h3><div class="f pt-acc"><span>Tài khoản đăng bài</span><div class="chips" id="pt_acc" role="group" aria-label="Tài khoản đăng bài"></div></div>
             <div class="pt-kit"><button type="button" class="btn btn-sm" data-pt-use></button><button type="button" class="btn btn-sm" data-pt-keep></button><button type="button" class="btn btn-sm" data-pt-forget data-confirm="Bỏ mẫu đã lưu, dùng lại mẫu có sẵn?">Bỏ mẫu đã lưu</button></div>
             <div id="pt_cap_main"></div>
             <details id="pt_lines_box" open><summary>Sửa từng dòng trong {ds}</summary><div class="mut">Sửa chữ nào cũng được. {số} và {giá mx} để app tự điền số và giá trong Kho.</div><div id="pt_lines"></div></details>
@@ -617,7 +617,8 @@
         </div>
       </div>
       <div class="pt-foot"><div class="pt-state"><b id="pt_count"></b><div id="pt_msg" role="status"></div></div>
-        <button type="button" class="btn" data-pt-draft>${S.active ? 'Lưu nháp và tắt đăng' : 'Lưu nháp'}</button><button type="button" class="btn pri" data-pt-save>${main}</button></div>`;
+        <button type="button" class="btn" data-pt-draft>${S.active ? 'Lưu và tắt đăng' : 'Lưu, chưa đăng'}</button><button type="button" class="btn pri" data-pt-save>${main}</button></div>`;
+    accChips('#pt_acc', accs, S.acc, setAccount);
     for (const a of accs) S.checkCap[a.id] = captionChecker(a.id);
     placeCaptions();
     drawType();
@@ -670,7 +671,7 @@
       // Bài mới sau này mở ra đúng kiểu ảnh này. Sửa bài cũ thì không đụng tới.
       if (!current.id) await tongKit.keepLook(look()).catch(() => {});
       if (current === S) { S.dirty = false; $('#pt_dlg').close(); }
-      flash((active ? 'Đã lưu bài tổng' : 'Đã lưu nháp') + (result.report?.changed ? ' · Đã đổi ' + result.report.changed + ' chỗ giá' : '')
+      flash((active ? 'Đã lưu bài tổng' : 'Đã lưu, chưa bật đăng') + (result.report?.changed ? ' · Đã đổi ' + result.report.changed + ' chỗ giá' : '')
         + (active && !PO.settings.on ? ' · Bật tự chạy để bài lên lịch' : ''), 3500);
       await loadPost();
       list();
@@ -777,7 +778,6 @@
     }
     else if (d.ptCap) { S.caps[d.ptCap] = t.value; captionSummary(); S.checkCap[d.ptCap](true); }
     else if (d.ptList) S.lists = $$('#pt_lists input:checked').map(c => +c.dataset.ptList);
-    else if (t.id === 'pt_acc') setAccount(t.value);
     else if (t.id === 'pt_frames') setFrames(+t.value);
     else if (t.name === 'pt_style') { S.style = t.value; photosChanged(); }
     else if (t.id === 'pt_hero') { S.hero = t.value; photosChanged(); }

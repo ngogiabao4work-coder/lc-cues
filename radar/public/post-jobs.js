@@ -1,27 +1,22 @@
 // Bài đơn và ký gửi. Bài tổng có danh sách và bộ lọc riêng.
 const postJobs = (() => {
-  const account = $('#po_account');
   const list = $('#po_jobs');
   let selected = '';
   try { selected = localStorage.getItem('lcr_jobacc') || ''; } catch {}
 
+  const closed = j => j.status === 'daban' || !!j.saleOrderId;
   function accounts(jobs) {
     const accs = [{ id: '', name: 'Tất cả' }, ...PO.settings.accs];
     if (!accs.some(a => a.id === selected)) selected = '';
-    const options = accs.map(a => {
-      const rows = a.id ? jobs.filter(j => j.acc === a.id) : jobs;
-      const active = rows.filter(j => j.active && j.status !== 'daban' && !j.saleOrderId).length;
-      return `<option value="${esc(a.id)}">${esc(a.name)} · ${active}/${rows.length} bật</option>`;
-    }).join('');
-    setH('#po_account', options);
-    account.value = selected;
+    accChips('#po_account', accs.map(a => {
+      const rows = jobs.filter(j => !closed(j) && (!a.id || j.acc === a.id));
+      return { id: a.id, name: a.name, note: rows.filter(j => j.active).length + '/' + rows.length };
+    }), selected, id => {
+      selected = id;
+      try { localStorage.setItem('lcr_jobacc', selected); } catch {}
+      postLayout.filterJobs();
+    });
   }
-
-  account.addEventListener('change', () => {
-    selected = account.value;
-    try { localStorage.setItem('lcr_jobacc', selected); } catch {}
-    postLayout.filterJobs();
-  });
 
   function issue(j) {
     if (j.autoIssue && j.active && j.itemId) return j.autoIssue;
@@ -64,33 +59,34 @@ const postJobs = (() => {
         ${sale(j, sold, consign)}
         ${sold ? '' : `<button class="btn" onclick="postMove.open(${j.id})">Chuyển tài khoản</button>`}
         ${j.priceWarnings?.length ? `<button class="btn" data-fix-price="${j.id}">Sửa caption</button>` : ''}
-        <button class="btn" title="Mở khung, gõ chữ, gắn ảnh, không bấm Đăng" data-task="poNow:${j.id},true" onclick="ButtonUI.run(this, () => poNow(${j.id},true))">Chạy thử 1 nhóm</button>
-        <button class="btn ok" title="Đăng ngay các nhóm tới hạn" data-task="poNow:${j.id},false" onclick="ButtonUI.run(this, () => poNow(${j.id},false))" ${sold || j.manualIssue || !j.due ? 'disabled' : ''}>Đăng ngay</button>
         ${consign ? '' : `<button class="btn" data-task="poCopy:${j.id}" onclick="ButtonUI.run(this, () => poCopy(${j.id}))">Sao chép</button>
         <button class="btn del" data-task="poDel:${j.id}" onclick="ButtonUI.run(this, () => poDel(${j.id}))">Xoá bài</button>`}
       </div>`;
   }
 
   function row(j) {
-    const sold = j.status === 'daban' || !!j.saleOrderId;
+    const sold = closed(j);
     const kg = j.kind === 'kygui', consign = kg && !!j.srcDir;
-    const closed = consign && sold;
+    const locked = consign && sold;
     const noPrice = consign && !j.price && !j.active;
     const title = esc(j.title || j.item?.name || 'Chưa đặt tên');
     const price = kg ? j.price : j.item?.price;
     const accountName = j.accNow && j.accNow !== j.acc && !sold
       ? 'Đang dùng ' + esc(accName(j.accNow)) : esc(accName(j.acc));
     const warn = sold ? '' : issue(j);
+    const photo = j.images?.[0]
+      ? `<img src="/drive-thumb?${esc(new URLSearchParams({ w: 160, job: j.id, f: j.images[0] }))}" alt="" width="56" height="56" loading="lazy">`
+      : '<span class="po-job-nopic">Chưa có ảnh</span>';
     return `<tr data-job-row="${j.id}" data-state="${sold ? 'sold' : j.active ? 'on' : 'off'}" data-source="${kg ? 'kg' : 'own'}" data-account="${esc(j.acc)}">
       <td><input type="checkbox" title="${noPrice ? 'Cần nhập giá bán trước' : 'Bật/tắt'}" aria-label="Bật đăng ${title}" ${j.active ? 'checked' : ''} ${sold || noPrice ? 'disabled' : ''} onchange="poActive(${j.id},this.checked)"></td>
-      <td>
-        ${closed ? `<b>${title}</b>` : `<a href="#post/jobs/${j.id}" title="Sửa" class="po-job-name">${title}</a>`}
-        ${kg ? poTag('Ký gửi', 'khac') : ''} ${sold ? poTag(closed ? 'Đã đóng' : 'Đã bán', 'mua') : ''}
+      <td><div class="po-job-item">${photo}<div>
+        ${locked ? `<b>${title}</b>` : `<a href="#post/jobs/${j.id}" title="Sửa" class="po-job-name">${title}</a>`}
+        ${kg ? poTag('Ký gửi', 'khac') : ''} ${sold ? poTag(locked ? 'Đã đóng' : 'Đã bán', 'mua') : ''}
         <small class="mut">${accountName}${price > 0 ? ' · ' + Number(price).toLocaleString('vi-VN') + ' ₫' : ''}</small>
         ${warn ? `<small class="down">${esc(warn)}</small>` : ''}
-      </td>
+      </div></div></td>
       <td>${results(j)}</td>
-      <td>${closed ? '' : menu(j, sold, consign)}</td>
+      <td>${locked ? '' : `<div class="po-job-do"><button type="button" class="btn" aria-label="Sửa bài ${title}" onclick="poEdit(${j.id})">Sửa</button>${menu(j, sold, consign)}</div>`}</td>
     </tr>`;
   }
 
@@ -101,7 +97,7 @@ const postJobs = (() => {
       list.innerHTML = '<p class="mut">Chưa có bài đăng. Chọn Tạo bài để bắt đầu.</p>';
     } else {
       if (!list.querySelector('tbody')) list.innerHTML = `<table aria-label="Bài đăng">
-        <thead><tr><th>Bật</th><th>Món</th><th>Hiệu quả</th><th>Thêm</th></tr></thead><tbody></tbody></table>`;
+        <thead><tr><th>Bật</th><th>Món</th><th>Hiệu quả</th><th>Thao tác</th></tr></thead><tbody></tbody></table>`;
       syncRows(list.querySelector('tbody'), jobs, j => j.id, row, (_, html) => html, 'jobRow');
     }
     postLayout.filterJobs();
@@ -145,5 +141,5 @@ const postJobs = (() => {
     $('#pe_next').textContent = next ? '· Tới ' + hm(next) : '';
     $('#pe_due').textContent = j.id ? `· ${j.due} nhóm tới hạn` : '';
   }
-  return { draw, open, editorStats };
+  return { draw, open, editorStats, account: () => selected };
 })();

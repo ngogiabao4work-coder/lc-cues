@@ -31,7 +31,7 @@ function ready(engine) {
 
 const idOK = id => Number.isSafeInteger(id) && id > 0;
 function valid(q) {
-  if (q.kind === 'maint') return q.id === 0;
+  if (q.kind === 'maint' || q.kind === 'probe') return q.id === 0;
   if (q.kind === 'reviewGroup') return typeof q.id === 'string' && q.id.length > 0;
   return ['run','plan','review'].includes(q.kind) && idOK(q.id);
 }

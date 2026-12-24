@@ -274,8 +274,8 @@ for (const width of [1280, 390]) {
     await warning.dismiss();
     await enable;
     assert.equal((await jobs()).some(j => j.itemId === itemId), false);
-    await editor.getByRole('button', { name: 'Lưu nháp', exact: true }).click();
-    await message.getByText('Đã lưu nháp', { exact: true }).waitFor();
+    await editor.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await message.getByText('Đã lưu, chưa bật đăng', { exact: true }).waitFor();
     let saved = (await jobs()).find(j => j.itemId === itemId);
     assert.equal(saved.active, 0);
     const id = saved.id;
@@ -290,7 +290,7 @@ for (const width of [1280, 390]) {
     saved = (await jobs()).find(j => j.id === id);
     assert.equal(saved.active, 1);
     assert.match(saved.captions.ba, /Caption thử lưu chỉnh sửa/);
-    const stop = editor.getByRole('button', { name: 'Lưu nháp và tắt đăng', exact: true });
+    const stop = editor.getByRole('button', { name: 'Lưu và tắt đăng', exact: true });
     const cancel = page.waitForEvent('dialog');
     const cancelled = stop.click();
     const confirmation = await cancel;
@@ -300,7 +300,7 @@ for (const width of [1280, 390]) {
     assert.equal((await jobs()).find(j => j.id === id).active, 1, 'Huỷ thì món vẫn đang bật đăng');
     page.once('dialog', dialog => dialog.accept());
     await stop.click();
-    await message.getByText('Đã lưu nháp và tắt đăng', { exact: true }).waitFor();
+    await message.getByText('Đã lưu và tắt đăng', { exact: true }).waitFor();
     assert.deepEqual((await jobs()).filter(j => j.itemId === itemId).map(j => [j.id,j.active]), [[id,0]]);
     if (width === 390) {
       await page.locator('#po_sub [data-p=wait]').click();
@@ -407,7 +407,7 @@ test('Random caption cập nhật ngay, giữ cú pháp đúng tài khoản, h�
   await page.locator('#pe_capTabs button').first().click();
   assert.equal(await cap.inputValue(), 'Nội dung tự viết');
   await page.locator('#pe_save').click();
-  await page.locator('#pe_msg').getByText(/Đã lưu nháp/).waitFor();
+  await page.locator('#pe_msg').getByText(/Đã lưu, chưa bật đăng/).waitFor();
   const job = (await jobs()).find(j => j.itemId === 'rc-item');
   assert.equal(job.active, 0);
   assert.equal(job.captions.gb, written);

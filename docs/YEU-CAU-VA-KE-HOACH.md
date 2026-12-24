@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 24/12/2026, bản 5.62.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 24/12/2026, bản 5.63.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -23,12 +23,14 @@ Các phần này đã qua test bằng trang giả, chưa chạy trên Facebook t
 - **Quét tự mở lại:** thử tự đóng cửa sổ Chrome đang quét. Radar phải dừng và báo, không tự mở lại.
 
 - **Số lượng (5.62.0):** thử với một dòng ghi 2 cây: ghi bán một cây rồi xem Notion có dòng mới Đã bán và dòng gốc còn 1 không.
+- **Đăng dò (5.63.0):** acc đang bị hạn chế thì xem dòng Đăng dò ở Sức khoẻ tài khoản có ra đúng kết quả thật trên Facebook không.
+- **Đóng bài theo Notion (5.63.0):** sau lần đồng bộ đầu, mở bộ lọc Đã đóng xem có bài nào bị đóng nhầm không.
 
 ## 3. Ý tưởng chờ Long chọn
 
 Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung một bản để giao diện khỏi đổi nhiều lần.
 
-- [ ] Đăng bài: Long nói còn nhiều chỗ muốn sửa, chưa ghi cụ thể.
+- [ ] Đăng bài: đợt đầu đã làm ở 5.63.0. Long nói còn chỗ muốn sửa thêm, chưa ghi cụ thể.
 - [ ] Khách hỏi giá, địa chỉ, cân nặng: app chỉ đáp "ib em nha". Muốn đáp đúng ý thì Long chốt câu mẫu và cho phép nêu giá.
 - [ ] Đơn giản hoá Radar: còn đợt 2 (Trang chủ, Điều khiển), ChatGPT đang làm theo [DON-GIAN-HOA-RADAR.md](DON-GIAN-HOA-RADAR.md). Đợt 1 và 3 đã xong. Lấy `main` mới trước khi làm tiếp.
 - [ ] Ảnh trên web: làm cho đồng bộ hơn.
@@ -69,6 +71,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Đăng bài và tài khoản
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Dọn mục Bài đăng | Có ảnh món, nút Sửa, chọn acc bằng nút tên. Bỏ Đăng ngay, Chạy thử, Bản nháp. Bài đóng trên Notion hoặc trong Ký gửi thì tự đóng và ẩn đi. | 5.63.0 |
+| Đăng dò khi acc bị hạn chế | Mỗi ngày acc đang nghỉ gửi đúng một bài. Bài lên thì chạy lại, chưa lên thì nghỉ tiếp. Tắt được. | 5.63.0 |
 | Phần đăng bài khó nhìn | Lịch có chế độ Ngày, khối Tuần dễ đọc hơn | 5.40.0 |
 | Chuyển bài từ tài khoản này sang tài khoản khác | Chuyển một hoặc nhiều bài, gồm bài tổng và ký gửi | 5.54.0 |
 | Bài đăng phải hiện cả ký gửi | Hiện chung danh sách, có nhãn và ô lọc | 5.54.0 |

@@ -93,3 +93,18 @@ test('ghi ngày Facebook hạn chế rồi bỏ tạm nghỉ', async t => {
   await page.waitForFunction(()=>!/Đang nghỉ tới/.test(document.querySelector('#ah_root li[data-acc=ba]').innerText));
   assert.match(await row(page,'ba').innerText(),/Chưa đủ số/);
 });
+
+test('đăng dò: thấy lượt kế tiếp của acc đang nghỉ, tắt mở được', async t => {
+  const set=o=>fetch(base+'/api/post/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
+  await set({postAuto:true});
+  t.after(()=>set({postAuto:false,postProbe:true}));
+  const page=await open(t), box=page.locator('[data-ah-probe]');
+  assert.equal(await box.isChecked(),true);
+  assert.match(await row(page,'er').innerText(),/Lượt dò kế tiếp khoảng/);
+  assert.doesNotMatch(await row(page,'gb').innerText(),/Lượt dò/);
+  await shot(page,'health-probe.png');
+  await box.click();
+  await page.waitForFunction(()=>!/Lượt dò/.test(document.querySelector('#ah_root').innerText));
+  assert.equal(await box.isChecked(),false);
+  assert.equal((await (await fetch(base+'/api/post/health')).json()).probeOn,false);
+});
