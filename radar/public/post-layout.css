@@ -127,7 +127,7 @@
 #post #pc_items:not(:empty) { margin-top: 12px; }
 
 /* Kho, danh sách bài, trình soạn thảo */
-.po-section-head, .po-library-bar, .po-list-head, .po-row-tools {
+.po-section-head, .po-library-bar, .po-list-head {
   display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
 }
 #post .po-section-head > :is(h2,h3) { margin: 0 auto 0 0; font-stretch: 100%; color: var(--ink); }
@@ -147,7 +147,7 @@
 #post #pw_root > .card { background: transparent; border: 0; padding: 0; }
 #post #pw_root.pw-kgmode :is(.po-find, #pw_empty) { display: none; }
 #post #pw_meta { display: block; margin: 8px 0; overflow-wrap: anywhere; }
-#post :is(#pw_chips,#po_jobTabs,#pw_side) { width: fit-content; }
+#post :is(#pw_chips,#pw_side) { width: fit-content; }
 #post #pw_chips { border: 0; padding: 0; background: transparent; gap: 4px; }
 #post #pw_chips button { border: 0; padding-inline: 12px; white-space: normal; }
 #post #pw_chips button.on { background: var(--card); box-shadow: var(--po-lift); }
@@ -168,17 +168,26 @@
 #post .pw-item-card [data-remove]:hover { background: var(--banbg); }
 #post .pw-why { flex-wrap: wrap; }
 #post .pw-why:empty { display:none; }
-#post .po-library-bar { justify-content: space-between; margin: 16px 0 12px; }
+#post .pw-item-card { position:relative; }
+#post .pw-item-card .pw-primary { position:static; }
+#post .pw-primary::after { content:""; position:absolute; inset:0; border-radius:var(--po-radius); }
+#post .pw-item-card :is(.pw-more,.pw-missing,.pw-pick) { position:relative; z-index:1; }
+#post .po-library-bar { margin-bottom:12px; }
+#post .po-library-bar .po-find { flex:1; min-width:140px; }
+#post #po_jobMenu label { display:grid; gap:4px; padding:8px; min-width:0; }
+#post #po_jobMenu select { max-width:100%; min-width:0; }
+#post .po-job-name { font-weight:650; color:var(--ink); text-decoration:none; }
+#post .po-job-name:hover, #post .po-job-name:focus-visible { color:var(--acc); text-decoration:underline; }
+#post #po_jobs small { display:block; margin-top:3px; font-size:var(--fs-sm); }
+#post .po-job-more { white-space:nowrap; }
 #post :is(#po_jobs, #po_runs, #po_review, .po-list) { overflow-x: auto; }
 #post #po_jobs th { position: static; white-space: nowrap; }
 #post #po_jobs :is(td,th) { padding: 12px 8px; vertical-align: middle; }
 #post #po_jobs td { overflow-wrap: anywhere; }
 #post #po_jobs td:nth-child(2) { min-width: 180px; }
-#post #po_jobs td :is(img, [data-ui-icons]) { flex: none; }
 #post #po_jobs td:first-child { width: 52px; }
 #post #po_jobs td:last-child { width: 1%; }
 #post #po_jobs td:nth-child(3) { min-width: 88px; }
-#post #po_jobs td:nth-child(5) { min-width: 104px; }
 #post #po_jobs input[type=checkbox] {
   appearance: none; width: 34px; height: 21px; border: 0; border-radius: 12px; margin: 0;
   padding: 2px; display: block; background: color-mix(in srgb, var(--ink) 28%, var(--card)); cursor: pointer;
@@ -190,9 +199,6 @@
 #post #po_jobs input:checked { background: var(--mua); }
 #post #po_jobs input:checked::after { transform: translateX(13px); }
 #post #po_jobs input:disabled { opacity: .55; cursor: default; }
-#post .po-row-tools { flex-wrap: nowrap; gap: 4px; }
-#post .po-row-tools > button { font-size: var(--fs-sm); padding-inline: 9px; white-space: nowrap; }
-#post .po-row-tools > button:not(:hover) { background: var(--card2); border-color: transparent; }
 #post .po-menu {
   position: fixed; inset: auto; padding: 6px; margin: 0; width: 200px; border-radius: 14px;
   background: var(--card); border: 1px solid var(--po-hair); box-shadow: 0 8px 28px rgba(var(--shadow-ink-rgb),.16);
@@ -292,22 +298,6 @@
   #post .pc-stat:first-child { border: 0; padding-left: 0; }
   #post #pc_add { margin-left: auto; }
 }
-@media (max-width: 1120px) {
-  #post #po_jobs table, #post #po_jobs tbody { display: block; }
-  #post #po_jobs thead { position: absolute; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden; }
-  #post #po_jobs tr {
-    display: grid; grid-template-columns: 48px minmax(0,1.4fr) minmax(0,1fr);
-    align-items: center; gap: 8px; padding-block: 16px; border-top: 1px solid var(--po-hair);
-  }
-  #post #po_jobs tr td:nth-child(n) { background: transparent; border: 0; padding: 0; min-width: 0; width: auto; max-width: none !important; }
-  #post #po_jobs tr td:nth-child(4) { grid-column: 2; }
-  #post #po_jobs tr td:nth-child(6) { grid-column: 2; }
-  #post #po_jobs td:is(:nth-child(3),:nth-child(4),:nth-child(5))::before {
-    content: "Tài khoản"; display: block; font-size: var(--fs-xs); color: var(--mut);
-  }
-  #post #po_jobs td:nth-child(4)::before { content: "Nhóm"; }
-  #post #po_jobs td:nth-child(5)::before { content: "Lịch"; }
-}
 @media (max-width: 900px) {
   #post .po-settings .po-section-head { top: calc(var(--nav-height) + 59px); }
 }
@@ -317,7 +307,10 @@
   #po_sub.po-expanded #po_advanced { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @media (max-width: 740px) {
-  #post #po_jobTabs { width:100%; display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #post .po-library-bar { gap:8px; }
+  #post .po-library-bar .po-find { flex-basis:100%; }
+  #post #po_filter { flex:1; min-width:0; width:0; padding-inline:8px 24px; font-size:13px; }
+  #post .po-library-bar .btn { padding-inline:9px; }
   #post .po-section-head { gap: 8px 12px; }
   #post .po-section-head .po-find { order: 3; flex: 1 0 100%; }
   #post .po-find input { width: 100%; }
@@ -338,14 +331,13 @@
   #post .po-settings .po-section-head { top: var(--nav-height); }
   #post .pe-caption-layout, #post .pe-basics { grid-template-columns: minmax(0,1fr); }
   #post .pe-editor-actions { justify-content: flex-start; }
-  #post #po_jobs tr { grid-template-columns: minmax(0,1fr) minmax(0,1fr) 42px; }
-  #post #po_jobs tr td:first-child { grid-column: 3; grid-row: 1; }
-  #post #po_jobs tr td:nth-child(2) { grid-column: 1/3; grid-row: 1; }
-  #post #po_jobs tr td:nth-child(3) { grid-column: 1; }
-  #post #po_jobs tr td:nth-child(4) { grid-column: 2/-1; }
-  #post #po_jobs tr td:nth-child(n+5) { grid-column: 1/-1; }
-  #post .po-row-tools { flex-wrap: wrap; gap: 8px; }
-  #post .po-row-tools > button { flex: 1 0 auto; }
+  #post #po_jobs table, #post #po_jobs tbody { display:block; }
+  #post #po_jobs thead { position:absolute; clip-path:inset(100%); width:1px; height:1px; overflow:hidden; }
+  #post #po_jobs tr { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; padding-block:16px; border-top:1px solid var(--po-hair); }
+  #post #po_jobs tr td:nth-child(n) { background:transparent; border:0; padding:0; min-width:0; width:auto; }
+  #post #po_jobs tr td:first-child { grid-column:2; grid-row:1; justify-self:end; }
+  #post #po_jobs tr td:nth-child(2) { grid-column:1; grid-row:1; }
+  #post #po_jobs tr td:nth-child(3) { font-size:var(--fs-sm); }
   #post #po_safe .pb-row { flex-wrap: wrap; }
   #post .po-controls .stat { min-width: 0; }
   #post .po-settings #pc_msg { font-size: var(--fs-sm); }

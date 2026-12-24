@@ -72,24 +72,41 @@ test('Bài đăng hiện cả ký gửi, lọc theo nguồn, không cho xoá hay
   assert.equal(await page.locator('#po_jobs tr[data-job-row]').count(),4);
   assert.match(await row(page,ids.kg).innerText(),/Ký gửi/);
   await shot(page,'jobs');
+  assert.deepEqual(await page.locator('#po_jobs th').allTextContents(), ['Bật','Món','Hiệu quả','Thêm']);
+  await page.locator('#po_jobMore').press('Enter');
+  await page.locator('#po_account').selectOption('gb');
+  assert.equal(await page.locator('#po_jobs tr[data-job-row]:visible').count(),0);
+  await page.locator('#po_account').selectOption('');
   await page.locator('#po_source').selectOption('kg');
   assert.equal(await page.locator('#po_jobs tr[data-job-row]:visible').count(),2);
   await page.locator('#po_source').selectOption('own');
   assert.equal(await row(page,ids.kg).isVisible(),false);
   await page.locator('#po_source').selectOption('');
+  await page.keyboard.press('Escape');
   assert.equal(await row(page,ids.noPrice).locator('input[type=checkbox]').isDisabled(),true);
   await row(page,ids.kg).getByRole('button',{name:'Thêm',exact:true}).click();
   const menu=page.locator('#po_more_'+ids.kg);
   assert.equal(await menu.getByRole('button',{name:'Chuyển tài khoản'}).isVisible(),true);
   assert.equal(await menu.getByRole('button',{name:/Xoá bài|Sao chép/}).count(),0);
   await page.keyboard.press('Escape');
+  await row(page,ids.kg).locator('.po-job-more').press('Enter');
   await row(page,ids.kg).getByRole('button',{name:'Bán / trả chủ'}).click();
   await page.locator('#kg_title').waitFor();
   assert.equal(await page.locator('.kg-dialog input[name=name]').inputValue(),'Cơ ký gửi C');
 });
 
+test('liên kết tên món mở đúng bài khi mở ở trang mới', async t=>{
+  const page=await open(t);
+  const href=await row(page,ids.b).locator('.po-job-name').getAttribute('href');
+  await page.goto('about:blank');
+  await page.goto(base+'/'+href);
+  await page.locator('#po_ed').waitFor();
+  assert.equal(await page.locator('#pe_title').inputValue(),'Cán thử B');
+});
+
 test('chuyển nhiều bài rồi chuyển lại một bài', async t => {
   const page=await open(t), dlg=page.locator('.pm-dialog');
+  await page.locator('#po_jobMore').click();
   await page.locator('#po_move').click();
   assert.equal(await dlg.locator('[type=submit]').isDisabled(),true);
   await dlg.locator('[data-pm=find]').fill('thu');
@@ -119,6 +136,7 @@ test('chuyển nhiều bài rồi chuyển lại một bài', async t => {
 
 test('điện thoại: khung chuyển không tràn ngang', async t => {
   const page=await open(t,{viewport:{width:375,height:740}});
+  await page.locator('#po_jobMore').click();
   await page.locator('#po_move').click();
   const wide=await page.locator('.pm-dialog').evaluate(d=>d.scrollWidth-d.clientWidth);
   await shot(page,'move-375');

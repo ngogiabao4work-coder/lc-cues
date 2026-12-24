@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.58.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.59.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -22,13 +22,21 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Tìm người đang cần mua | **Radar** |
 | Tìm món, xem ảnh, chọn món để tạo bài | **Kho** |
 | Sửa giá, thông số web, ẩn hoặc hiện một món | **Kho → bấm vào món** |
+| Chọn loại hàng, sắp xếp, đồng bộ hoặc xem link đã tạo | **Kho → Thêm** |
 | Sửa giá nhiều món | **Kho → Bảng giá** |
 | Xem món nào thiếu ảnh, thiếu giá, sai loại | **Kho → Cần kiểm tra** |
 | Đưa thay đổi lên lccues.com | **Kho → Đăng web** |
 | Mở lại bài đang soạn dở hoặc đang tắt | **Đăng bài → Bản nháp** |
 | Xem giờ đăng, dời phiên | **Đăng bài → Lịch đăng** |
 | Tạo bài cho món mới hoặc ký gửi mới | **Đăng bài → Chờ lên bài** |
-| Sửa, bật tắt, chuyển tài khoản | **Đăng bài → Bài đăng** |
+| Điền giá còn thiếu, sửa giá đã có | **Chờ lên bài → Thiếu giá** hoặc **Thêm → Sửa giá** |
+| Xem chi tiết ký gửi, bật hoặc tạm dừng đăng, bỏ món | **Chờ lên bài → Ký gửi**. Bấm tên để xem chi tiết, bấm **Thêm** để thao tác. |
+| Sắp xếp thư mục Drive | **Đăng bài → Nâng cao → Sắp xếp thư mục** |
+| Sửa bài, xem nhóm và lịch | **Bài đăng → bấm tên món** |
+| Bật tắt, xem hiệu quả | **Bài đăng → công tắc và cột Hiệu quả** |
+| Tạo caption ngẫu nhiên | **Bài đăng → Tạo bài → Random caption** |
+| Lọc tài khoản, lọc nguồn, chuyển nhiều bài | **Bài đăng → Thêm cạnh Tạo bài** |
+| Chuyển một bài | **Bài đăng → Thêm trên dòng → Chuyển tài khoản** |
 | Gom nhiều món vào một bài | **Đăng bài → Bài tổng** |
 | Xem từng lượt gửi, chọn nhóm, đổi giới hạn | **Đăng bài → Nâng cao** |
 | Hóa đơn, giao diện và nội dung web | **Quản trị web** |
@@ -49,8 +57,8 @@ Kho Notion (tên, giá, trạng thái) ─┐
 4. Bật bài. Radar tự xếp giờ.
 
 **Khi bán được**
-- Hàng của mình: mở món trong Kho hoặc vào Bài đăng, bấm **Ghi bán**.
-- Ký gửi: bấm **Bán / trả chủ**, nhập giá bán và tiền trả chủ.
+- Hàng của mình: mở món trong **Kho → Ghi bán**. Từ **Chờ lên bài** hoặc **Bài đăng**, chọn **Thêm → Ghi bán** trên món.
+- Ký gửi: trong **Bài đăng**, bấm **Thêm → Bán / trả chủ**, nhập giá bán và tiền trả chủ.
 
 **Tối, khoảng 2 phút**
 - Xem lại Khách hỏi và thẻ Đăng bài ở Trang chủ. Không cần đối soát tay, Radar tự làm khi tài khoản rảnh.

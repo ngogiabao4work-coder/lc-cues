@@ -73,7 +73,7 @@ const postLayout = (() => {
     create.hidden = pane === 'tong' && !poEd;
     if (pane === 'jobs' && !poEd) {
       jobIndex = new Map(PO.jobs.map(j => [String(j.id), {item:j.itemId, text:normalize([j.title, j.item?.name, codeOf(j.srcDir)].join(' '))}]));
-      poJobs();
+      postJobs.draw();
     }
     if (pane === 'lists') {
       groupIndex = new Map(PO.lists.map(l => [String(l.id),
@@ -86,6 +86,7 @@ const postLayout = (() => {
     const library = $('#po_library');
     create.querySelector('span').textContent = open ? 'Soạn tiếp' : 'Tạo bài';
     if (open) {
+      postJobs.editorStats(poEd);
       if (library.contains(document.activeElement)) {
         backTo = document.activeElement.closest('[data-job-row]')?.dataset.jobRow || 'new';
       } else backTo = null;
@@ -113,11 +114,15 @@ const postLayout = (() => {
   }
   function filterJobs() {
     const query = normalize($('#po_find').value), state = $('#po_filter').value, source = $('#po_source').value;
+    const account = $('#po_account').value;
+    const filters = Number(!!account) + Number(!!source);
+    $('#po_jobMore').textContent = filters ? 'Thêm · ' + filters : 'Thêm';
     const numeric = /^k?\d{1,4}$/.test(query);
     if (numeric) loadCodes();
     filter($$('#po_jobs [data-job-row]'), row => {
       const job = jobIndex.get(row.dataset.jobRow);
       if (state && state !== row.dataset.state) return false;
+      if (account && account !== row.dataset.account) return false;
       if (source && source !== row.dataset.source) return false;
       return !query || job?.text.includes(query) || (numeric && codes.get(job?.item)?.includes(query));
     }, '#po_empty');
@@ -131,7 +136,7 @@ const postLayout = (() => {
     if (Array.isArray(rows)) rememberCodes(rows);
     const query = normalize($('#pw_find').value);
     filter($$('#pw_list .pw-card'), row => !query ||
-      normalize(row.querySelector('.pw-h .pr-name, .pw-h b')?.textContent || row.textContent).includes(query) ||
+      normalize(row.querySelector('.pw-h b')?.textContent || row.textContent).includes(query) ||
       codes.get(row.querySelector('[data-record-sale]')?.dataset.recordSale)?.includes(query), '#pw_empty');
   }
   function toggleList(id) {

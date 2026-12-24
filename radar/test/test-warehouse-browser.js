@@ -96,36 +96,52 @@ async function open(t, state = {}, options = {}) {
   if (!state.status) await page.locator('#wh_grid article').first().waitFor();
   return { page, mock };
 }
-const names = page => page.locator('#wh_grid h3').allInnerTexts();
+const more = page => page.locator('#wh_more summary');
 const codes = page => page.locator('#wh_grid article').evaluateAll(list => list.map(el => el.dataset.item));
 const card = (page, id) => page.locator(`[data-item="${id}"]`);
 const oneLine = async locator => (await locator.innerText()).replace(/\s+/g, ' ').trim();
 const shot = (page, name, options) => process.env.LCR_SHOTS ? page.screenshot({ path: path.join(process.env.LCR_SHOTS, 'B-' + name + '.png'), ...options }) : null;
 
-test('thẻ nói rõ việc cần làm, thẻ ổn gọn một dòng, bấm từng phần mở đúng chỗ trong hồ sơ', async t => {
+test('mỗi thẻ chỉ mở hồ sơ và chọn món, tối đa một việc theo thứ tự ưu tiên', async t => {
   const { page } = await open(t);
   assert.deepEqual(await codes(page), ['m045', 'm012', 'm013', 'm031', 'm007', 'm008', 'm020', 'm050', 'kg:12']);
-  assert.equal(await oneLine(card(page, 'm045').locator('.wh-body')), '#045 · Chuôi Chuôi Mẫu Đen 6.800.000 ₫ Web 7.050.000 Trên web · 2 bài đang bật');
-  assert.equal(await card(page, 'm045').locator('.is-todo').count(), 0);
-  assert.equal(await oneLine(card(page, 'm012').locator('.is-todo')), 'Web khác Kho Giá 3.650.000 → 3.300.000');
-  assert.deepEqual(await card(page, 'm013').locator('.is-todo').allInnerTexts(), ['Chưa lên web', 'Chưa đăng bài']);
-  assert.match(await oneLine(card(page, 'm031')), /Bao Thử <img src=x onerror=boom\(\)>.+Web riêng 1\.000\.000/);
-  assert.equal(await card(page, 'm007').locator('.is-todo').count(), 0);
-  assert.equal(await card(page, 'm008').locator('.is-todo').innerText(), 'Đã ẩn, web còn hiện');
-  assert.match(await oneLine(card(page, 'm050')), /Chưa có ảnh.+Hỏi giá.+Chưa lên web được Thiếu ảnh/);
-  assert.match(await oneLine(card(page, 'm020')), /Đang giữ cọc.+Trên web$/);
+  assert.deepEqual(await page.locator('#wh_grid article').evaluateAll(cards => cards.map(c => c.querySelectorAll('button').length)), [2, 2, 2, 2, 2, 2, 2, 2, 1]);
+  assert.equal(await oneLine(card(page, 'm045').locator('.wh-body')), '#045 · Chuôi Chuôi Mẫu Đen 6.800.000 ₫');
+  assert.equal(await oneLine(card(page, 'm012').locator('.wh-line')), 'Web khác Kho: 3.650.000 → 3.300.000');
+  assert.deepEqual(await card(page, 'm013').locator('.wh-line').allInnerTexts(), ['Chưa lên web']);
+  assert.match(await oneLine(card(page, 'm031')), /Bao Thử <img src=x onerror=boom\(\)>.+950\.000 ₫ Chưa đăng bài$/);
+  assert.equal(await card(page, 'm007').locator('.wh-line').count(), 0);
+  assert.equal(await card(page, 'm008').locator('.wh-line').innerText(), 'Đã ẩn, web còn hiện');
+  assert.match(await oneLine(card(page, 'm050')), /Thiếu ảnh và giá$/);
+  assert.match(await oneLine(card(page, 'm020')), /Đang giữ cọc Phá Giữ Cọc$/);
   // Ký gửi không lên web nên không có dấu cộng và không có dòng web.
   assert.equal(await card(page, 'kg:12').locator('.wh-pick').count(), 0);
-  assert.equal(await card(page, 'kg:12').locator('.wh-line').innerText(), '1 bài đang bật');
+  assert.equal(await card(page, 'kg:12').locator('.wh-line').count(), 0);
   assert.match(await card(page, 'kg:12').locator('img').getAttribute('src'), /dir=kg/);
 
   await card(page, 'm012').locator('.wh-photo').click();
-  await card(page, 'm012').locator('h3 button').click();
+  await card(page, 'm012').locator('.wh-name').click();
   await card(page, 'm012').locator('.wh-price').click();
-  await card(page, 'm012').locator('.is-todo').click();
-  await card(page, 'm013').getByText('Chưa đăng bài').click();
-  await card(page, 'kg:12').locator('.wh-line').press('Enter');
-  assert.deepEqual(await page.evaluate(() => opened.map(a => a.filter(Boolean))), [['m012'], ['m012'], ['m012', 'gia'], ['m012', 'web'], ['m013', 'bai'], ['kg:12', 'bai']]);
+  await card(page, 'm012').locator('.wh-line').click();
+  await card(page, 'm031').getByText('Chưa đăng bài').click();
+  await card(page, 'kg:12').getByRole('button').press('Enter');
+  await card(page, 'm045').locator('[data-wh=detail]').press('Space');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  assert.equal(await card(page, 'm045').locator('.wh-pick').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await page.evaluate(() => opened), [['m012'], ['m012'], ['m012'], ['m012'], ['m031'], ['kg:12'], ['m045']]);
+});
+
+test('thiếu ảnh hoặc giá trước web khác Kho, web khác Kho trước chưa đăng bài', async t => {
+  const data = DATA();
+  const changed = data.rows[1].web;
+  data.rows.push(item('101', 'Chuôi thiếu giá', 'Chuôi', null, changed, {}));
+  data.rows.push(item('102', 'Chuôi thiếu ảnh', 'Chuôi', 6500000, changed, {}, { photos: [] }));
+  data.rows.push(item('103', 'Chuôi đổi', 'Chuôi', 6500000, changed, {}));
+  const { page } = await open(t, { data });
+  assert.equal(await card(page, 'm101').locator('.wh-line').innerText(), 'Thiếu giá');
+  assert.equal(await card(page, 'm102').locator('.wh-line').innerText(), 'Thiếu ảnh');
+  assert.match(await card(page, 'm103').locator('.wh-line').innerText(), /^Web khác Kho/);
 });
 
 test('tìm không dấu theo mã, tên, hãng, loại; sắp xếp; bộ lọc và chỗ cuộn còn nguyên khi quay lại', async t => {
@@ -146,6 +162,7 @@ test('tìm không dấu theo mã, tên, hãng, loại; sắp xếp; bộ lọc v
   await page.selectOption('#wh_state', 'new');
   assert.deepEqual(await codes(page), ['m013', 'm050']);
   await page.selectOption('#wh_state', '');
+  await more(page).click();
   await page.selectOption('#wh_sort', 'new');
   assert.deepEqual((await codes(page)).slice(0, 3), ['m050', 'm045', 'm031']);
   await page.selectOption('#wh_sort', 'low');
@@ -157,14 +174,16 @@ test('tìm không dấu theo mã, tên, hãng, loại; sắp xếp; bộ lọc v
   // Sang trang khác rồi về: cùng bộ lọc, cùng chỗ cuộn, cùng thẻ và ảnh.
   mock.data.rows.push(...Array.from({ length: 30 }, (_, i) => item(String(100 + i), 'Ngọn thêm ' + i, 'Ngọn', 1000000 + i, live(1100000), on())));
   await page.evaluate(() => warehouse.reload());
-  await page.locator('[data-wh=type][data-key="Ngọn"]').click();
+  await page.selectOption('#wh_type', 'Ngọn');
+  await more(page).click();
   const loaded = mock.photos.length;
   const top = await page.evaluate(() => { window.oldImage = document.querySelector('#wh_grid img'); scrollTo(0, 600); return scrollY; });
   assert.equal(top, 600);
   await page.evaluate(() => show('post', 'jobs'));
   await page.evaluate(() => show('warehouse'));
   assert.equal(await page.evaluate(() => scrollY), top);
-  assert.equal(await page.locator('[data-wh=type][aria-pressed=true]').innerText(), 'Ngọn');
+  assert.match(await more(page).innerText(), /Ngọn/);
+  assert.equal(await page.inputValue('#wh_type'), 'Ngọn');
   assert.equal(await page.inputValue('#wh_sort'), 'high');
   assert.equal(await page.evaluate(() => oldImage.isConnected), true);
   await page.reload();
@@ -183,16 +202,16 @@ test('tải lại không chớp ảnh, không mất món đang chọn, chữ đa
   mock.data.rows[0].posts = on(3);
   mock.data.rows[1].web = live(3300000);
   await page.evaluate(() => warehouse.reload());
-  await card(page, 'm045').getByText('3 bài đang bật').waitFor();
-  assert.equal(await card(page, 'm012').locator('.is-todo').count(), 0);
+  assert.equal(await page.evaluate(() => warehouse.find('m045').posts.active), 3);
+  assert.equal(await card(page, 'm012').locator('.wh-line').count(), 0);
   assert.equal(await page.evaluate(() => kept.every(i => i.isConnected)), true);
   assert.equal(mock.photos.length, asked, 'không tải lại ảnh nào');
   assert.equal(await card(page, 'm045').locator('.wh-pick').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await page.evaluate(() => [document.activeElement.id, document.activeElement.value]), ['wh_query', 'mau']);
-  await card(page, 'm012').locator('.wh-price').focus();
+  await card(page, 'm012').locator('[data-wh=detail]').focus();
   mock.data.rows[1].price = 3100000;
   await page.evaluate(() => warehouse.reload());
-  assert.match(await page.evaluate(() => document.activeElement.innerText), /3\.100\.000/, 'con trỏ còn ở nút giá sau khi chữ đổi');
+  assert.match(await page.evaluate(() => document.activeElement.innerText), /3\.100\.000/, 'con trỏ còn ở thẻ sau khi giá đổi');
   // Mất kết nối thì vẫn xem được dữ liệu cũ.
   mock.status = 500;
   await page.evaluate(() => warehouse.reload());
@@ -221,7 +240,7 @@ test('lưu giá: thẻ và thanh web đổi ngay, nhiều lần lưu chỉ tải
   const save = (id, dang, web = null) => page.evaluate(d => dispatchEvent(new CustomEvent('pricesaved', { detail: d })), { id, dang, up: null, web, kg: id.startsWith('kg:') });
   let reads = mock.reads;
   await save('m045', 6000000);
-  assert.match(await oneLine(card(page, 'm045')), /6\.000\.000 ₫ Web khác Kho Giá 7\.050\.000 → 6\.200\.000/);
+  assert.match(await oneLine(card(page, 'm045')), /6\.000\.000 ₫ Web khác Kho: 7\.050\.000 → 6\.200\.000/);
   assert.match(await page.locator('#wh_web b').innerText(), /^5 món đổi/);
   assert.equal(mock.reads, reads);
   await save('m031', 900000, 1200000);
@@ -301,6 +320,7 @@ test('thanh web khi tự đăng, web bận, chưa rõ web có gì và chỉ còn
   const link = { token: 'a'.repeat(32), items: [{ id: 'm045', code: '045' }, { id: 'm012', code: '012' }], createdAt: Date.now(), published: false };
   assert.match(await set({}, { comparisons: [link] }), /^1 link so sánh, chưa lên web/);
   assert.match(await set({}, { comparisons: [], rows: quiet.map(r => ({ ...r, web: { ...r.web, state: r.kg ? 'none' : 'unknown' } })) }), /^Chưa biết web đang có gì Đăng một lần để Kho theo dõi\. Đăng web$/);
+  assert.doesNotMatch(await page.locator('#wh_grid').innerText(), /Chưa rõ trên web/);
   const unread = { state: 'unknown', why: 'Chưa đọc được thư mục ảnh' };
   for (const pending of [0, 2]) {
     const text = await set({ error: 'Không đọc được thư mục ảnh.', pending }, { rows: quiet.map(r => ({ ...r, web: r.kg ? r.web : { ...r.web, ...unread } })) });
@@ -308,7 +328,7 @@ test('thanh web khi tự đăng, web bận, chưa rõ web có gì và chỉ còn
     assert.doesNotMatch(text, /Chưa biết web|Đăng một lần/);
   }
   assert.match(await set({ error: 'Không đọc được thư mục ảnh.', pending: 0 }, { rows: quiet }), /^Web cần xem lại Không đọc được thư mục ảnh\./);
-  assert.match(await set({ error: '', connected: false }), /^Kho chưa đồng bộ Notion Bấm Đồng bộ/);
+  assert.match(await set({ error: '', connected: false }), /^Kho chưa đồng bộ Notion Bấm Thêm → Đồng bộ/);
 });
 
 test('đang kiểm ảnh ở nền: tự xem lại sau 5 giây tới khi xong, không vẽ lại khi không đổi, dừng khi rời Kho', async t => {
@@ -395,7 +415,12 @@ test('link so sánh: tạo từ món đã chọn, chép khi đã lên web, xem t
   await sent.getByText('Chờ đăng web để thu hồi').waitFor();
   assert.equal(await sent.locator('button').count(), 0);
   await box.getByRole('button', { name: 'Đóng' }).click();
+  await more(page).press('Enter');
   assert.equal(await page.locator('#wh_linkCount').innerText(), '2');
+  await page.locator('[data-wh=links]').press('Enter');
+  await box.waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#wh_more summary:focus').count(), 1);
 });
 
 test('Cần kiểm tra, Đồng bộ và Bài đơn', async t => {
@@ -413,12 +438,15 @@ test('Cần kiểm tra, Đồng bộ và Bài đơn', async t => {
   assert.equal((await codes(page)).length, 9);
 
   let reads = mock.reads;
+  assert.equal(await page.locator('.wh-tools [data-wh=sync]').isVisible(), false);
+  await more(page).click();
   await page.locator('.wh-tools [data-wh=sync]').click();
   await page.locator('#flash', { hasText: 'Đã đồng bộ Kho' }).waitFor();
   assert.ok(mock.reads > reads);
   mock.offline = true; reads = mock.reads;
   let scans = 0;
   await page.route('**/api/drive/scan', r => { scans++; return r.fulfill({ json: {} }); });
+  await more(page).click();
   await page.locator('.wh-tools [data-wh=sync]').click();
   await page.locator('#flash', { hasText: 'Chưa đồng bộ được Notion. Mất mạng' }).waitFor();
   assert.equal(mock.reads, reads + 1, 'Notion lỗi thì vẫn đọc lại ảnh trên Drive');
@@ -434,8 +462,9 @@ test('Cần kiểm tra chỉ có loại đang có món, về lưới vẫn giữ
   const data = DATA();
   Object.assign(data.rows[0], { photos: [], missing: ['Ảnh'] });
   const { page } = await open(t, { data });
-  const kinds = () => page.locator('#wh_types button').allInnerTexts();
-  await page.locator('[data-wh=type][data-key="Bao"]').click();
+  const kinds = () => page.locator('#wh_type option').allTextContents();
+  await more(page).click();
+  await page.selectOption('#wh_type', 'Bao');
   await page.locator('[data-wh=issues]').click();
   assert.deepEqual(await kinds(), ['Mọi loại', 'Chuôi', 'Ngọn']);
   assert.deepEqual(await codes(page), ['m045', 'm050']);
@@ -459,8 +488,11 @@ test('ảnh lưới bản 640, ô tìm một viền, khung hướng dẫn đóng
   await page.evaluate(() => helpOpen(true));
   assert.notEqual(await style('#hpane', 'boxShadow'), 'none');
   await page.evaluate(() => helpOpen(false));
-  assert.equal(await page.locator('#wh_types').isVisible(), false);
+  assert.equal(await page.locator('#wh_type').isVisible(), false);
+  await more(page).tap();
   await page.selectOption('#wh_type', 'Bao');
+  await page.locator('#wh_query').tap();
+  assert.equal(await page.locator('#wh_type').isVisible(), false);
   assert.deepEqual(await codes(page), ['m031']);
   assert.equal(await page.locator('#wh_count').innerText(), '1 / 9 món');
   const bar = await page.locator('#wh_web').boundingBox(), grid = await page.locator('#wh_grid').boundingBox();
@@ -482,10 +514,18 @@ test('1280 và 390, sáng và tối: không tràn ngang, thấy cây đầu tiê
     await page.evaluate(v => { document.documentElement.dataset.theme = v; }, theme);
     await page.waitForFunction(() => [...document.querySelectorAll('#wh_grid img')].slice(0, 2).every(i => i.complete));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    const first = await page.locator('#wh_grid h3').first().boundingBox();
+    const first = await page.locator('#wh_grid .wh-name').first().boundingBox();
     assert.ok(first.y + first.height < (width === 390 ? 780 : 800), 'tên cây đầu tiên ở ' + first.y);
     await shot(page, width + '-' + theme);
     if (width === 390) await shot(page, '390-' + theme + '-full', { fullPage: true });
+    await more(page).press('Enter');
+    const panel = await page.locator('#wh_more > div').boundingBox();
+    assert.ok(panel.x >= 0 && panel.x + panel.width <= width);
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'wh_type');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('#wh_more summary:focus').count(), 1);
+    assert.equal(await page.locator('#wh_more [data-wh=links]').isVisible(), false);
     for (const id of ['m045', 'm012', 'm013']) await card(page, id).locator('.wh-pick').click();
     await page.locator('#wh_selection summary').click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

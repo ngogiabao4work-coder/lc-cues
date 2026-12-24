@@ -212,12 +212,16 @@ for (const width of [1280, 390]) {
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=can]').click();
     assert.match(await visible.innerText(), width === 390 ? /2m5/ : /2m3/);
-    assert.match(await visible.getByRole('list', { name: 'Việc còn thiếu' }).innerText(), /Thiếu \d+ caption/);
+    assert.match(await visible.locator('.pw-primary').innerText(), /Sửa caption nháp|Tạo bài/);
     if (width === 390) {
       const photo = visible.locator('.pw-ph img');
       await photo.scrollIntoViewIfNeeded();
       await photo.evaluate(img => img.decode());
     } else assert.match(await visible.innerText(), /Thư mục chưa có ảnh/);
+    assert.doesNotMatch(await visible.innerText(), /Thiếu \d+ caption|Ghi bán/);
+    await visible.locator('.pw-more').press('Enter');
+    await visible.getByRole('button',{name:'Ghi bán'}).waitFor();
+    await page.keyboard.press('Escape');
     const noPrice = await card('no-price').innerText();
     assert.match(noPrice, /Thiếu giá/);
     // Bấm Thiếu giá là điền được ngay, đồng bộ và quét thư mục nằm ở Kho.
@@ -245,7 +249,10 @@ for (const width of [1280, 390]) {
       fs.mkdirSync(shots, { recursive: true });
       await visible.screenshot({ path: path.join(shots, 'waiting-' + width + '.png'), animations: 'disabled' });
     }
-    await visible.locator('[data-new]').click();
+    // Bấm vùng tên trên thẻ, bên ngoài nút soạn.
+    await visible.scrollIntoViewIfNeeded();
+    const title = await visible.locator('.pw-h b').boundingBox();
+    await page.mouse.click(title.x + 5, title.y + 6);
     const editor = page.locator('#po_ed'), cap = editor.locator('#pe_cap'), message = editor.locator('#pe_msg');
     await cap.fill('');
     assert.equal(await editor.locator('#pe_priceRow').isVisible(), false);
@@ -307,7 +314,7 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   await page.locator('#pw_side [data-s=kg]').click();
   const panel=page.locator('#pw_kg');
   const row=panel.locator('.kg-product').filter({hasText:'Mẫu mới'});
-  assert.equal(await row.locator('.kg-main b').innerText(),'Mẫu mới');
+  assert.equal(await row.locator('.kg-main button').innerText(),'Mẫu mới');
   if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT});
   await page.setViewportSize({width:390,height:820});
   assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
@@ -316,12 +323,14 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   page.on('request',req=>{
     if (req.method()==='POST' && req.url().endsWith('/api/consign/remove')) posted.push(req.postDataJSON());
   });
+  await row.locator('.pw-more').click();
   await row.getByText('Bỏ món').click();
   const dlg=page.locator('.kg-dialog');
   assert.match(await dlg.locator('.kg-folder').innerText(), /Mẫu mới/);
   assert.ok(await dlg.evaluate(el=>el.scrollWidth<=el.clientWidth+2));
   await dlg.getByText('Hủy').click();
   assert.equal(posted.length,0);
+  await row.locator('.pw-more').click();
   await row.getByText('Bỏ món').click();
   await dlg.getByText('Chuyển vào Thùng rác',{exact:true}).click();
   await dlg.locator('[role=alert]').waitFor();
@@ -334,7 +343,7 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   assert.equal(await row.count(),0);
   await panel.locator('[data-id=wait]').click();
   await page.setViewportSize({width:1280,height:900});
-  await row.getByText('Chi tiết').click();
+  await row.locator('.kg-main button').click();
   await dlg.locator('[name=price]').fill('2tr5');
   await dlg.locator('[data-kg=suggest]').click();
   assert.equal(await dlg.locator('[name=due]').inputValue(),'2000000');
@@ -347,7 +356,7 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   assert.equal(j.images.length,1);
   assert.ok(!j.active);
   await page.locator('#po_sub [data-p=wait]').click();
-  await row.getByText('Chi tiết').click();
+  await row.locator('.kg-main button').click();
   page.on('dialog',d=>d.type()==='prompt'?d.accept('2tr4'):d.accept());
   await dlg.locator('[data-kg=sell]').click();
   await dlg.waitFor({state:'hidden'});
@@ -416,7 +425,8 @@ test('Random caption cập nhật ngay, giữ cú pháp đúng tài khoản, h�
 test('Random nhanh trên màn hẹp và ký gửi không lấy tiêu đề nội bộ', async t => {
   const page = await open(t, 390);
   await page.locator('#po_sub [data-p=jobs]').click();
-  await page.locator('#po_random').click();
+  await page.locator('#po_new').click();
+  await page.locator('#pe_random').click();
   assert.ok(await page.locator('#rc_use').isDisabled());
   await page.locator('#rc_name').fill('Gậy thử');
   await page.locator('#rc_manual').fill('2m5');
@@ -540,7 +550,7 @@ test('ảnh Drive đổi cùng tên được đọc lại',async t=>{
 test('đóng ngay sau khi gõ không chạy lại xem trước caption của bài đã đóng',async t=>{
   const page=await open(t);
   await page.locator('#po_sub [data-p="jobs"]').click();
-  await page.locator('[data-job-row] button[title="Sửa"]').first().click();
+  await page.locator('[data-job-row] .po-job-name').first().click();
   await page.evaluate(()=>{
     document.querySelector('#pe_cap').value='bản thử {giá}';
     poCapInput();

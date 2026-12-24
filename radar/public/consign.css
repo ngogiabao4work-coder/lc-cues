@@ -1,4 +1,4 @@
-#post #pw_root.pw-kgmode :is(#pw_chips,#pw_saleWarn,#pw_warn,#pw_list,#pw_meta,#pw_reorg,#pw_saleScan){display:none!important}
+#post #pw_root.pw-kgmode :is(#pw_chips,#pw_saleWarn,#pw_warn,#pw_list,#pw_meta,#pw_saleScan){display:none!important}
 .pw-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 #pw_root .pw-card.hid{opacity:1}
 .kg-panel,:is(.kg-dialog,.pm-dialog) form{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
@@ -14,7 +14,10 @@
 .kg-product img,.kg-nophoto{display:block;width:56px;height:68px;object-fit:cover;border-radius:9px}
 .kg-nophoto{background:var(--bg);display:grid;place-content:center;font-size:12px;text-align:center;color:var(--mut)}
 .kg-main{flex:1;min-width:0;overflow-wrap:anywhere}
-.kg-main b{display:block;margin-bottom:3px}
+.kg-main button{display:block;margin-bottom:3px;text-align:left;background:transparent;border:0;color:inherit;font:inherit;font-weight:650;padding:0;cursor:pointer;overflow-wrap:anywhere;position:static}
+.kg-main button::after{content:"";position:absolute;inset:0}
+.kg-main button:hover{text-decoration:underline}
+.kg-buttons{position:relative}
 .kg-money{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kg-buttons{gap:6px;justify-content:flex-end;justify-self:end}
 .kg-foot{border-top:1px solid var(--po-hair);padding-top:12px}

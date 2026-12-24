@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.59.0 – Dọn Kho, Chờ lên bài và Bài đăng
+
+- **Kho** chỉ báo việc ưu tiên nhất trên mỗi thẻ. Bấm thẻ để mở hồ sơ, bấm **+** để chọn. **Thêm** chứa loại hàng, sắp xếp, Đồng bộ và Link gửi khách.
+- **Chờ lên bài** mở soạn khi bấm thẻ. Bấm **Thiếu giá** để điền ngay. **Thêm** chứa Sửa giá và Ghi bán. Với ký gửi, bấm tên xem chi tiết, bấm **Thêm** để bật, tạm dừng hoặc bỏ món. Sắp xếp thư mục ở **Đăng bài → Nâng cao**.
+- **Bài đăng** có bốn cột Bật, Món, Hiệu quả và Thêm. Bấm tên để sửa. Dùng **Thêm** trên dòng để bán hoặc chuyển một bài. **Thêm** cạnh Tạo bài cho phép lọc nguồn, lọc tài khoản và chuyển nhiều bài. Random caption ở trong khung soạn.
+
 ## v5.58.0 – Kho nối với giá, web và bài đăng
 
 - **Một món, một chỗ:** bấm ảnh hoặc tên món trong **Kho** để mở Hồ sơ món. Trong đó có ảnh, giá đăng, giá up, giá web, thông số trên web, các bài đang đăng, nút Ghi bán, Chép link và Ẩn trên web.

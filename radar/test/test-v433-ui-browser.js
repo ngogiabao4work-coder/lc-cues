@@ -543,7 +543,7 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
     }
     assert.equal(await advanced.locator('button:visible').count(),0);
     await more.press('Enter');
-    assert.deepEqual(await advanced.locator('button:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.p)),['rep','lists','cfg']);
+    assert.deepEqual(await advanced.locator('button:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.p || b.id)),['rep','lists','cfg','pw_reorg']);
     assert.equal(await page.evaluate(()=>document.activeElement.id),'po_tab_rep');
     await page.keyboard.press('Escape');
     assert.equal(await more.getAttribute('aria-expanded'),'false');
@@ -698,7 +698,7 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
     assert.ok(rect.x>=0 && rect.x+rect.width<=width && rect.y>=0 && rect.y+rect.height<=850, JSON.stringify(rect));
     await page.keyboard.press('Escape');
     await pop.waitFor({state:'hidden'});
-    await job.getByRole('button',{name:'Sửa',exact:true}).click();
+    await job.locator('.po-job-name').press('Enter');
     await page.locator('#po_ed').waitFor();
     assert.equal(await page.locator('#po_library').isVisible(),false);
     await fits();
@@ -711,7 +711,13 @@ for (const [width,theme] of [[1366,'light'],[390,'dark']]) {
     await page.locator('#pw_empty').waitFor();
     await page.locator('#pw_find').fill('mon thu');
     await page.locator('#pw_list .pw-card').first().waitFor();
-    await page.locator('#pw_reorg').waitFor();
+    assert.equal(await page.locator('#pw_reorg').isVisible(), false);
+    await page.locator('#po_moreTabs').click();
+    await page.locator('#po_advanced #pw_reorg').press('Enter');
+    await page.locator('#pw_dBody [data-x]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#pw_reorg:focus').waitFor();
+    await page.locator('#po_moreTabs').click();
     await fits();
     await go('lists');
     const list = page.locator('.po-list-toggle').first();

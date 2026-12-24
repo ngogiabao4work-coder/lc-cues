@@ -435,7 +435,10 @@ async function checkPrices(page,url,snap){
   assert.deepEqual([radar.dang,radar.up,radar.web],[1100000,null,null]);
   assert.ok(radar.at>0);
   await page.goto(url+'/#post/wait');
-  await page.locator('#pw_list [data-price-id]').first().click();
+  const price = page.locator('#pw_list [data-price-id]').first();
+  await price.waitFor({state:'attached'});
+  if (!await price.isVisible()) await page.locator('#pw_list .pw-more').first().click();
+  await price.click();
   await dialog.locator('[data-pr-key=dang]').waitFor();
   await dialog.locator('#pr_close').click();
   await page.goto(url+'/#post/wait/kg');

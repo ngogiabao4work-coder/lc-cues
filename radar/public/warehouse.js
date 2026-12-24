@@ -53,13 +53,17 @@ const warehouse = (() => {
       <div class="wh-tools">
         <label>${svgIco('search')}<input id="wh_query" type="search" placeholder="Tìm mã, tên, hãng" aria-label="Tìm trong kho" autocomplete="off"><small id="wh_count" role="status"></small></label>
         <select id="wh_state" aria-label="Lọc theo trạng thái"></select>
-        <select id="wh_type" aria-label="Loại hàng"></select>
-        <select id="wh_sort" aria-label="Sắp xếp">${sorts.map(([key,title])=>`<option value="${key}">${title}</option>`).join('')}</select>
-        <button data-wh="sync" class="btn" title="Đồng bộ Notion và đọc lại ảnh trên Drive" aria-label="Đồng bộ">${svgIco('refresh-cw')}<span>Đồng bộ</span></button>
-        <button data-wh="links" class="btn" title="Link so sánh gửi khách" aria-label="Link gửi khách">${svgIco('external-link')}<span>Link gửi khách</span><b id="wh_linkCount"></b></button>
+        <details id="wh_more">
+          <summary class="btn">Thêm<span id="wh_kind"></span>${svgIco('chevron-down')}</summary>
+          <div>
+            <select id="wh_type" aria-label="Loại hàng"></select>
+            <select id="wh_sort" aria-label="Sắp xếp">${sorts.map(([key,title])=>`<option value="${key}">${title}</option>`).join('')}</select>
+            <button data-wh="sync" title="Đồng bộ Notion và đọc lại ảnh trên Drive">${svgIco('refresh-cw')}Đồng bộ</button>
+            <button data-wh="links" title="Link so sánh gửi khách">${svgIco('external-link')}Link gửi khách<b id="wh_linkCount"></b></button>
+          </div>
+        </details>
       </div>
       <div class="wh-chips" id="wh_checks" role="group" aria-label="Việc cần bổ sung"></div>
-      <div class="wh-chips" id="wh_types" role="group" aria-label="Loại hàng"></div>
       <div id="wh_msg"></div>
       <div id="wh_grid"></div>
       <div id="wh_selection" hidden></div>
@@ -94,46 +98,32 @@ const warehouse = (() => {
     const file = r.photos.includes(r.prefs?.gridCover) ? r.prefs.gridCover : r.photos[0];
     return file ? '/api/web/photo?'+new URLSearchParams({dir:r.dir,f:file,w:'640'}) : '';
   }
-  // Mỗi bên trả [chữ, ghi chú, có việc cần làm hay không].
-  function webNote(r) {
-    const {state:now,why} = r.web;
-    if (now==='live') return ['Trên web'];
-    if (now==='changed') return ['Web khác Kho',why,true];
-    if (now==='new') return ['Chưa lên web','',true];
-    if (now==='blocked') return ['Chưa lên web được',why,true];
-    if (now==='hidden') return waiting(r) ? ['Đã ẩn, web còn hiện','',true] : ['Đang ẩn trên web'];
-    if (now==='unknown') return ['Chưa rõ trên web'];
-    return null;
-  }
-  function postNote(r) {
-    const {active,jobs,groups} = r.posts;
-    if (active) return [active+' bài đang bật'];
-    if (jobs.some(j=>j.active && j.blocked)) return ['Bài tổng dừng','có món đã bán',true];
-    if (jobs.length || groups) return ['Bài đang tắt'];
-    return r.held ? null : ['Chưa đăng bài','',true];
-  }
+  // Chỉ một việc trên thẻ. Hồ sơ giữ đầy đủ thông tin web và bài đăng.
   function status(r) {
-    const notes = [['web','globe',webNote(r)],['bai','send',postNote(r)]].filter(([,,note])=>note);
-    const line = (section,icon,note) => `<button class="wh-line${note[2]?' is-todo':''}" data-wh="detail" data-section="${section}">${note[2]?svgIco(icon):''}<span>${esc(note[0])}${note[1]?` <small>${esc(note[1])}</small>`:''}</span></button>`;
-    const calm = notes.filter(([,,note])=>!note[2]);
-    return notes.filter(([,,note])=>note[2]).map(item=>line(...item)).join('')+
-      (calm.length?line(calm[0][0],'',[calm.map(([,,note])=>note[0]).join(' · ')]):'');
+    if (mode==='issues') return 'Cần bổ sung '+lacks(r).join(', ');
+    const noPhoto = !r.photos.length && !r.cover && (offWeb(r) || r.missing.includes('Ảnh') || !web.error);
+    const noPrice = !r.price && !r.held;
+    if (noPhoto) return noPrice ? 'Thiếu ảnh và giá' : 'Thiếu ảnh';
+    if (noPrice) return 'Thiếu giá';
+    const {state:now,why} = r.web;
+    if (now==='changed') return 'Web khác Kho'+(why ? ': '+why.replace(/^Giá /,'') : '');
+    if (now==='hidden' && waiting(r)) return 'Đã ẩn, web còn hiện';
+    if (now==='new' || now==='blocked') return 'Chưa lên web'+(why ? ': '+why : '');
+    if (r.held || r.posts.active) return '';
+    if (r.posts.jobs.some(j=>j.active && j.blocked)) return 'Bài tổng dừng';
+    return r.posts.jobs.length || r.posts.groups ? '' : 'Chưa đăng bài';
   }
   function body(r) {
-    const lack = mode==='issues' ? lacks(r) : [];
     const tag = r.kg ? 'Ký gửi' : r.held ? 'Đang giữ cọc' : r.trade ? 'Nhận đổi' : '';
-    const webPriceText = offWeb(r) || r.prefs.hidden || !r.displayPrice || r.web.state==='changed' && /^Giá /.test(r.web.why) ? '' : (r.priceWeb?'Web riêng ':'Web ')+r.displayPrice.toLocaleString('vi-VN');
+    const note = status(r);
     return `<small>${[r.code?'#'+esc(r.code):'',type(r)===tag?'':esc(type(r)),tag?'<b>'+tag+'</b>':''].filter(Boolean).join(' · ')}</small>
-      <h3><button data-wh="detail" data-section="">${esc(r.name)}</button></h3>
-      <div class="wh-cost"><button class="wh-price${r.price || r.held?'':' is-empty'}" data-wh="detail" data-section="gia" aria-label="Chỉnh giá ${esc(r.name)}, ${money(r.price)}">${money(r.price)} ${svgIco('pencil')}</button>
-        ${webPriceText?'<small>'+webPriceText+'</small>':''}</div>
-      ${lack.length?'<p class="wh-issue">Cần bổ sung '+esc(lack.join(', '))+'</p>':''}
-      ${status(r)}`;
+      <span class="wh-name">${esc(r.name)}</span>
+      ${r.price?`<span class="wh-price">${money(r.price)}</span>`:''}
+      ${note?`<span class="wh-line">${esc(note)}</span>`:''}`;
   }
   const shell = r => `<article data-item="${esc(r.id)}">
-      <button class="wh-photo" data-wh="detail" data-section="" tabindex="-1"></button>
-      ${offWeb(r)?'':'<button class="wh-pick" data-wh="pick"></button>'}
-      <div class="wh-body"></div></article>`;
+      <button data-wh="detail" aria-haspopup="dialog"><span class="wh-photo"></span><span class="wh-body"></span></button>
+      ${offWeb(r)?'':'<button class="wh-pick" data-wh="pick"></button>'}</article>`;
   function markPick(node, r) {
     const button = node.querySelector('.wh-pick');
     if (!button) return;
@@ -145,20 +135,10 @@ const warehouse = (() => {
   // Thẻ được giữ nguyên, chỉ phần chữ thay. Ảnh máy chủ không cho lưu tạm nên vẽ lại thẻ là chớp.
   function patch(node, r) {
     const photo = node.querySelector('.wh-photo'), src = cover(r);
-    photo.setAttribute('aria-label','Xem '+r.name);
     if (photo.dataset.src!==src) {
       photo.dataset.src = src;
-      photo.innerHTML = src ? `<img loading="lazy" src="${esc(src)}" alt="">` : '<span class="mut">Chưa có ảnh</span>';
+      photo.innerHTML = src ? `<img loading="lazy" src="${esc(src)}" alt="">` : svgIco('image');
     }
-    let count = photo.querySelector('.wh-n');
-    if (src && r.photos.length>1) {
-      if (!count) {
-        count = document.createElement('span');
-        count.className = 'wh-n';
-        photo.append(count);
-      }
-      setText(count,r.photos.length+' ảnh');
-    } else count?.remove();
     put(node.querySelector('.wh-body'),body(r));
     markPick(node,r);
   }
@@ -199,9 +179,8 @@ const warehouse = (() => {
     if (!issues && !types.includes(category)) category = '';
     const kind = types.includes(category) ? category : '';   // loại đang lọc ở lưới không có món cần kiểm tra thì tạm bỏ
     const pool = rows.filter(r=>!kind || type(r)===kind);
-    // Máy tính bấm chip, điện thoại chọn trong ô cho đỡ một hàng.
     const kinds = types.length>1 ? ['',...types] : [];
-    put($('#wh_types'),kinds.map(t=>chip('type',t,t||'Mọi loại',t===kind)).join(''));
+    setText($('#wh_kind'),kind?' · '+kind:'');
     put($('#wh_type'),kinds.map(t=>`<option value="${esc(t)}">${esc(t||'Mọi loại')}</option>`).join(''));
     $('#wh_type').hidden = !kinds.length;
     $('#wh_type').value = kind;
@@ -236,7 +215,7 @@ const warehouse = (() => {
     else {
       if (mode==='issues' && folders) html.push(`<button class="btn" data-wh="folders">${svgIco('image-plus')} ${folders} thư mục ảnh chưa thành món</button>`);
       if (!shown) {
-        const text = !rows.length ? 'Kho chưa có món còn hàng. Bấm Đồng bộ để lấy danh sách từ Notion.' :
+        const text = !rows.length ? 'Kho chưa có món còn hàng. Bấm Thêm → Đồng bộ để lấy danh sách từ Notion.' :
           typed && filtered && elsewhere ? 'Không có ở mục này, còn '+elsewhere+' món khớp ở mục khác.' :
           typed ? 'Không tìm thấy món khớp.' :
           mode==='issues' ? 'Không có món nào cần kiểm tra.' : 'Không còn món nào ở mục này.';
@@ -274,7 +253,7 @@ const warehouse = (() => {
         (what?'Chưa biết web đang có gì. ':'')+'Đăng một lần để Kho theo dõi.');
       if (web.busy) notes.push('Đợi việc web đang chạy xong rồi đăng tiếp.');
       if (web.checking) notes.push('Đang kiểm ảnh.');
-      if (!web.connected) notes.push('Bấm Đồng bộ để nối lại Kho Notion.');
+      if (!web.connected) notes.push('Bấm '+(mode==='prices'?'':'Thêm → ')+'Đồng bộ để nối lại Kho Notion.');
     }
     const calm = web.auto && !error.length && !unknown;
     put(box,`<div class="wh-web${calm?' is-calm':''}">
@@ -473,12 +452,16 @@ const warehouse = (() => {
   root.addEventListener('click',e=>{
     const b = e.target.closest('[data-wh]');
     if (!b) return;
+    if (b.closest('#wh_more')) {
+      $('#wh_more').open = false;
+      $('#wh_more summary').focus();
+    }
     const item = find(b.closest('article')?.dataset.item);
     const run = task => ButtonUI.run(b,()=>task().catch(err=>flash(err.message || 'Chưa thực hiện được. Thử lại sau.',6000,true)));
     switch(b.dataset.wh) {
       case 'prices': return show('warehouse','prices');
       case 'kg': return show('post','wait','kg');
-      case 'detail': return item && window.itemPanel.open(item.id,b.dataset.section || undefined);
+      case 'detail': return item && window.itemPanel.open(item.id);
       case 'links': return openLinks();
       case 'again': return run(load);
       case 'sync': return run(async()=>{
@@ -537,7 +520,6 @@ const warehouse = (() => {
         clearFilter();
         break;
       case 'issues': return show('warehouse','issues');
-      case 'type': category = b.dataset.key; break;
       case 'check': check = b.dataset.key; break;
       case 'clearFilter': clearFilter(); break;
       default: return;
@@ -554,12 +536,15 @@ const warehouse = (() => {
     photo.classList.add('is-broken');   // lần tải sau thử lại
     e.target.outerHTML = '<span class="mut">Chưa tải được ảnh</span>';
   },true);
-  document.addEventListener('click',e=>{
-    const menu = $('#wh_selection details[open]');
-    if (menu && !menu.contains(e.target)) menu.open = false;
-  });
+  function closeOutside(e) {
+    for (const menu of root.querySelectorAll('#wh_more[open], #wh_selection details[open]')) {
+      if (!menu.contains(e.target)) menu.open = false;
+    }
+  }
+  document.addEventListener('click',closeOutside);
+  document.addEventListener('focusin',closeOutside);
   root.addEventListener('keydown',e=>{
-    const menu = e.key==='Escape' && e.target.closest('#wh_selection details[open]');
+    const menu = e.key==='Escape' && e.target.closest('#wh_more[open], #wh_selection details[open]');
     if (!menu) return;
     menu.open = false;
     menu.querySelector('summary').focus();

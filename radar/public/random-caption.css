@@ -45,7 +45,7 @@
 #rc_results:not(:empty) { display:block;margin-top:6px;line-height:1.5 }
 #rc_dialog #rc_undo { margin-right: auto; }
 #rc_dialog :is(#rc_random, #rc_use) { min-width: 120px; border-radius: 10px; }
-#post :is(#pe_random, #po_random) { color: var(--acc); }
+#post #pe_random { color: var(--acc); }
 @media(max-width: 710px) {
   #rc_dialog { width: 96vw; max-height: 95dvh; }
   .rc-body { grid-template-columns: minmax(0,1fr); gap: 16px; }
