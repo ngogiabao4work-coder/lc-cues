@@ -46,9 +46,8 @@ window.stockPanel = (() => {
       if (action === 'order') return window.saleRecord.view(row.orderId,button);
       const item = row.items[0];
       if (action === 'approve') {
-        const date = row.clearDate ? 'Gỡ ngày bán Radar đã thêm nếu còn khớp.' : 'Giữ ngày bán đã nhập.';
-        const local = row.local ? '\nLưu bản ghi bán cũ trên máy và loại lần bán này khỏi doanh thu hiện tại. Kiểm tra hoàn tiền trước khi duyệt.' : '';
-        if (!confirm(`Trả ${itemLabel(item)} về Còn hàng trên Notion và cập nhật Web theo lịch?\n\n${date} Giữ giá chốt và liên kết khách trên Notion.${local}`)) return;
+        const local = row.local ? '\nLần bán này không còn tính vào doanh thu. Kiểm tra hoàn tiền trước khi duyệt.' : '';
+        if (!confirm(`Trả ${itemLabel(item)} về Còn hàng trên Notion và cập nhật Web theo lịch?\n\nGiá bán, ngày bán và khách của lần bán này sẽ được gỡ khỏi Notion để lần bán sau không mang số cũ. Radar giữ bản ghi trên máy.${local}`)) return;
       }
       if (action === 'ignore' && !confirm(`Giữ trạng thái Đã bán cho ${itemLabel(item)} dù ảnh đã về Kho?`)) return;
       void send({action, direction:'return', dir:row.dir, revision:row.revision, itemId:item.id, confirm:action==='approve'});

@@ -11,6 +11,7 @@ const {chromium}=require('playwright-core');
 const temp=fs.realpathSync(os.tmpdir()), dir=fs.mkdtempSync(path.join(temp,'lc437-ui-'));
 process.env.LCR_DATA_DIR=dir;
 const {DB}=require('../src/db');
+const {DriveLink}=require('../src/drive');
 const {ITEM,INVENTORY,CSKH}=require('./notion-sale-fixture');
 const {SALES_CUTOFF}=require('../src/sale-check');
 const second='a'.repeat(31)+'2', buyer='b'.repeat(32), third='a'.repeat(31)+'3';
@@ -36,6 +37,8 @@ before(async()=>{
   x.saveSettings({driveRoot:root,saleCheckBaselineAt:SALES_CUTOFF+1,notionToken:'secret_test',
     notionDb:'1'.repeat(32), notionSource:INVENTORY,notionSyncedKey:'1'.repeat(32)+':'+INVENTORY,
     notionSyncedSource:INVENTORY,notionCustomerSource:CSKH,postAuto:false,commentBg:false,aiOn:false});
+  const drive=new DriveLink(x);drive.sync();
+  drive.setLink(stock[0].id,'Kho/Ngọn/Ngọn Revo 12.4');drive.setLink(stock[1].id,'Đã Bán/Chuôi/Chuôi Peri PS05');
   x.db.close();
   const socket=net.createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');
   const port=socket.address().port;await new Promise(r=>socket.close(r));base='http://127.0.0.1:'+port;

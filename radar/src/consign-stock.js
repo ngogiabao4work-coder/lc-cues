@@ -1,5 +1,12 @@
 'use strict';
 
+// Dòng Kho "KG012 · tên" là món ký gửi số 12. Trả về 0 nếu tên không mang mã của món nào trong sổ.
+const CODE = /^\s*KG0*(\d+)(?!\d)/i;
+function consignRow(x, name) {
+  const id = Number(CODE.exec(name)?.[1]) || 0;
+  return id && x.prepare('SELECT id FROM kg_item WHERE id=?').get(id)?.id || 0;
+}
+
 function consignCode(id) {
   return 'KG' + String(id).padStart(3,'0');
 }
@@ -14,4 +21,4 @@ function openConsignJobs(x) {
     ${hasLedger ? "AND (k.id IS NULL OR k.state='open')" : ''}`;
 }
 
-module.exports = { consignCode, openConsignJobs };
+module.exports = { consignCode, consignRow, openConsignJobs };

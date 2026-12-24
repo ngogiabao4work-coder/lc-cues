@@ -35,7 +35,8 @@ function mockNotionSale() {
       return {id:CSKH,properties:structuredClone(customers)};
     }
     if (path==='/v1/data_sources/'+CSKH+'/query' && method==='POST') {
-      const results=Object.values(pages).filter(p=>p.parent.data_source_id===CSKH&&p.properties.Facebook?.url===body.filter.url.equals);
+      const results=Object.values(pages).filter(p=>p.parent.data_source_id===CSKH&&(body.filter.url.contains ?
+        p.properties.Facebook?.url?.toLowerCase().includes(body.filter.url.contains.toLowerCase()) : p.properties.Facebook?.url===body.filter.url.equals));
       results.sort((a,b)=>Date.parse(a.created_time)-Date.parse(b.created_time));
       return {results:structuredClone(other.emptyQuery?[]:results.slice(0,body.page_size)),has_more:!other.emptyQuery&&results.length>body.page_size};
     }

@@ -63,6 +63,6 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
   console.log('An toàn');
   await rm.remove({ itemId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1', reason: 'x', confirm: true }).then(() => ok(false, 'lý do sai'), e => ok(/lý do/.test(e.message), 'thiếu lý do → từ chối'));
   await rm.remove({ itemId: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2', reason: 'tra' }).then(() => ok(false, 'thiếu xác nhận'), e => ok(/xác nhận/.test(e.message), 'thiếu xác nhận → từ chối'));
-  let threw = false; try { rm.folderPath('Kho/../../x'); } catch { threw = true; } ok(threw, 'chặn đường dẫn thoát khỏi thư mục gốc');
+  let threw = false; try { rm.photos.folderPath('Kho/../../x'); } catch { threw = true; } ok(threw, 'chặn đường dẫn thoát khỏi thư mục gốc');
   console.log(`\n${pass}/${pass + fail} đạt`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

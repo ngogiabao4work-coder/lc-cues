@@ -1448,6 +1448,7 @@ tr.rsep:hover td{background:var(--warnbg)}
           <label class="f">ID hoặc link database kho<input id="s_notionDb"></label>
           <label class="f">ID data source (nếu database có nhiều nguồn)<input id="s_notionSource"></label>
           <label class="f">Khớp với bài trong (ngày)<input type="number" min="1" max="30" id="s_matchDays"></label>
+          <label class="f">Tự tạo dòng ký gửi (KG) trong Kho<select id="s_kgNotion"><option value="true">Bật</option><option value="false">Tắt</option></select></label>
         </div>
         <button class="btn" data-task="settings" onclick="ButtonUI.run(this, async () => { if (await saveSet(this)) await mhSync(); })">Lưu và đồng bộ kho</button>
         <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ Kho với tích hợp Notion. Radar đọc Kho mỗi 90 giây khi chạy. Cấp quyền cập nhật để ghi bán. Bật tự ghi bán từ ảnh ở Điều khiển → Drive → Notion.</p>
@@ -1547,7 +1548,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.67.0';
+const UI_VERSION = '5.68.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -2594,7 +2595,7 @@ $('#aiTest').onclick = ButtonUI.action(async () => {
 });
 
 // ===== CÀI ĐẶT =====
-const SET = ['driveBackupOn','driveBackupDir','ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
+const SET = ['driveBackupOn','driveBackupDir','ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'kgNotion', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
 const settingEdits = new Set();
 let settingRequest = 0, settingTimer;
 for (const key of SET) {

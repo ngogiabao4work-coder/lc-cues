@@ -7,15 +7,18 @@ process.env.LCR_TEST = '1';
 const { DB } = require('../src/db');
 const { PostEngine } = require('../src/poster');
 const { Consign } = require('../src/consign');
+const { SalesStore } = require('../src/sales');
 const { closeSold } = require('../src/job-close');
+const { ownItems } = require('../src/consign-notion');
 after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
 
 function fixture(t) {
   const db = new DB(':memory:'), eng = new PostEngine(db, { recover: false }), st = eng.store, x = st.x;
   clearInterval(eng.timer);
+  new SalesStore(db);
   t.after(() => x.close());
   new Consign({ poster: eng, drive: { root: () => '' }, mediaDir: path.join(dir, 'media') });
-  const kho = rows => db.upsertItems(rows.map(([id, name, status]) => ({ id, name, status, price: 2000000 })), { replace: true });
+  const kho = rows => db.upsertItems(ownItems(x, rows.map(([id, name, status]) => ({ id, name, status, price: 2000000 }))), { replace: true });
   const job = o => st.saveJob({ acc: 'ba', captions: { ba: 'Bán món thử' }, lists: [], times: [], days: [0], groupMode: 'auto', timeMode: 'auto', ...o });
   const consign = (name, state = 'open') => {
     const id = job({ title: name, kind: 'kygui', srcDir: 'Ký Gửi/Chủ/' + name, price: 3000000 });
@@ -65,8 +68,8 @@ test('đơn đã ghi trong app thì phần đơn hàng tự lo bài', t => {
   const f = fixture(t);
   f.kho([['a', 'Món A', 'Đã bán']]);
   const a = f.job({ title: 'Món A', itemId: 'a' });
-  f.x.exec('CREATE TABLE IF NOT EXISTS sales_order (itemId TEXT, cancelledAt INTEGER, recordKey TEXT)');
-  f.x.prepare("INSERT INTO sales_order (itemId, cancelledAt, recordKey) VALUES ('a', 0, 'don-1')").run();
+  f.x.prepare("INSERT INTO sales_lead (id, name, stage, itemId, createdAt, updatedAt) VALUES (1, 'A', 'sold', 'a', 1, 1)").run();
+  f.x.prepare("INSERT INTO sales_order (leadId, itemId, itemName, amount, deposit, at, cancelledAt, recordKey) VALUES (1, 'a', 'Món A', 2000000, 0, 1, 0, 'don-1')").run();
   assert.deepEqual(f.sweep(), []);
   assert.deepEqual(f.status(a), ['dang', 1]);
 });

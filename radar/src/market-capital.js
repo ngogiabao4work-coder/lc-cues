@@ -28,7 +28,7 @@ const salesQuery=String.raw`
       AND NOT EXISTS (SELECT 1 FROM item_sold_local l WHERE l.itemId=i.id)
       AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id)
   )
-  SELECT s.orderId,s.amount,s.soldOn,COALESCE(NULLIF(s.itemName,''),i.name) name,i.cost,i.stt,e.entered
+  SELECT s.orderId,s.amount,s.soldOn,COALESCE(NULLIF(s.itemName,''),i.name) name,i.cost*i.qty cost,i.qty,i.stt,e.entered
   FROM sold s LEFT JOIN items i ON i.id=s.itemId LEFT JOIN item_entry e ON e.ref='i:'||s.itemId
   WHERE s.amount>0 ORDER BY s.soldOn DESC,s.orderId DESC`;
 
@@ -43,7 +43,7 @@ function sales(x,dict,ptype,now) {
     const days=date && validSaleDate(sale.entered) && sale.entered<=date ?
       Math.round((Date.parse(date)-Date.parse(sale.entered))/DAY) : null;
     const cost=Number.isSafeInteger(sale.cost) && sale.cost>0?sale.cost:null;
-    rows.push({item,cost,days,price:sale.amount,date,orderId:sale.orderId,
+    rows.push({item,cost,days,price:sale.amount,each:sale.amount/(sale.qty || 1),date,orderId:sale.orderId,
       name:clean(sale.name),code:sale.stt?String(sale.stt).padStart(3,'0'):''});
   }
   return rows;
@@ -85,7 +85,7 @@ function valuations(offers,sold,needs) {
     const label=[item.brand+' '+item.model,item.variant,item.type].filter(Boolean).join(' · ');
     rows.push({label,customers:buyers.size,transactions:sales.length,...duration(sales),
       listings:offers.length,priced:priced.length,asking:median(priced.map(o=>o.price))||null,
-      closed:median(sales.map(s=>s.price))||null,
+      closed:median(sales.map(s=>s.each))||null,
       sales:sales.slice(0,5).map(saleProof),
       posts:priced.filter(o=>o.url).slice(0,5).map(o=>({price:o.price,url:o.url}))});
   }
@@ -122,7 +122,7 @@ function capital(offers,sold,needs,dimension) {
   }
   let missing=0;
   for(const row of sold) {
-    const g=group(row.item,row.price);
+    const g=group(row.item,row.each);
     if(g)g.sales.push(row);
     else missing++;
   }

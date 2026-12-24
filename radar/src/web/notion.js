@@ -2,6 +2,7 @@
 const M = require('../match');
 const { labels, specs } = require('./validate');
 const { facebookProfile } = require('../../public/sale-input');
+const { findCustomers } = require('../customer-match');
 
 const aliases = {
   type:['Loại gậy'], brand:['Thương hiệu'], joint:['Loại ren'], condition:['Tình trạng (%)'],
@@ -184,11 +185,10 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       if (!key) throw Error('CSKH thiếu cột giá kiểu số. Bấm Tạo cột Web trước.');
       const link = facebookProfile(sale.facebookLink)?.url;
       if (!link) throw Error('Nhập link Facebook khách để ghi CSKH');
-      const query = await call(url+'/query','POST',{filter:{property:'Facebook',url:{equals:link}},page_size:2});
-      if (query.results.length > 1 || query.has_more) throw Error('Trùng link Facebook trong CSKH, kiểm tra lại khách');
-      const page = query.results[0], properties = { [key]:{number:sale.price} };
-      if (page && (page.archived || page.in_trash || M.notionId(page.parent?.data_source_id) !== M.notionId(cfg.notionCustomerSource) ||
-          page.properties.Facebook.url !== link)) throw Error('Kiểm tra lại nguồn CSKH');
+      // Trùng khách thì lấy dòng tạo trước, giống lúc ghi bán trong Kho.
+      const [page] = (await findCustomers(body => call(url+'/query','POST',body),link)).filter(p => !p.archived && !p.in_trash);
+      const properties = { [key]:{number:sale.price} };
+      if (page && M.notionId(page.parent?.data_source_id) !== M.notionId(cfg.notionCustomerSource)) throw Error('Kiểm tra lại nguồn CSKH');
       if (!page?.properties['Khách Hàng']?.title?.length) properties['Khách Hàng'] = {title:rich(sale.buyer)};
       if (db.getSettings().notionCustomerSource !== cfg.notionCustomerSource) throw Error('Nguồn CSKH vừa đổi. Kiểm tra lại khách.');
       beforeWrite?.(link);
@@ -213,14 +213,18 @@ function connection(db, inventory, request = M.notionRequestPaced) {
       }
       return status.type;
     },
-    async soldConsignment(line, statusType, beforeCreate) {
+    async soldConsignment(line, statusType, beforeCreate, linked = '') {
       // Mỗi lần bán có mã riêng. Đọc lại cùng mã sau khi mất phản hồi tạo trang.
       const query = await call(api+'/query','POST',{filter:{property:'Tên',title:{equals:line.title}},page_size:2});
       if (query.has_more || query.results.length>1) throw Error('Trùng dòng ký gửi. Kiểm tra Kho Notion.');
       let page = query.results[0];
       if (!page) {
         beforeCreate();
-        page = await call('/v1/pages','POST',{parent:parent(source),properties:{
+        // Món đã có dòng KG đang Còn hàng thì ghi vào dòng đó, không tạo dòng thứ hai.
+        const open = linked && await call('/v1/pages/'+linked);
+        const reuse = open && !open.archived && !open.in_trash && M.notionId(open.parent?.data_source_id)===source;
+        const target = reuse ? ['/v1/pages/'+linked,'PATCH',{}] : ['/v1/pages','POST',{parent:parent(source)}];
+        page = await call(target[0],target[1],{...target[2],properties:{
           'Tên':{title:rich(line.title)}, 'Trạng Thái':{[statusType]:{name:'Đã bán'}},
           'Giá Thu':{number:line.due}, 'Giá Bán':{number:line.price}, 'Ngày Bán':{date:{start:line.date}},
           'Khách Hàng.':{relation:[{id:line.customerId}]}

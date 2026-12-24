@@ -4,6 +4,7 @@
    So khớp trên chữ đã bỏ dấu, viết thường, nối mã ("PS-05", "ps 05" → "ps05"; "12.4" → "124"), có ranh giới chữ (jf2 không khớp jf24). */
 const https = require('https');
 const C = require('./core');
+const { samePerson, findCustomers } = require('./customer-match');
 
 const TYPES = { ngon: /^ngon/, chuoi: /^chuoi/, pha: /^pha(?! nhay)/, nhay: /nhay/, bao: /^bao/ };
 const STOP = new Set(['ngon', 'chuoi', 'pha', 'nhay', 'bao', 'cay', 'moi', 'new', 'cu', 'dep', 'keng', 'xau', 'tay', 'tam', 'ren', 'uniloc', 'uni', 'loc', 'radial', 'zin', 'thay', 'phip', 'mem', 'cung',
@@ -208,18 +209,23 @@ async function changeNotionStock(token, itemId, expectedSource, from, to, canWri
     throw Object.assign(new Error('Món đã chuyển khỏi nguồn kho đã xác nhận'), { status: 409 });
   }
   const prop = 'Trạng Thái', field = page.properties?.[prop], current = pv(page, prop);
+  const properties = {};
   if (expectedSale) {
-    const conflict = () => Object.assign(new Error('Thông tin bán trên Notion khác với đơn cần hoàn tác. Kiểm tra lại giá, ngày bán và khách hàng.'), { status: 409 });
-    if (!saleDetailsMatch(page, expectedSale) || (expectedSale.facebookLink && !expectedSale.notionCustomerId)) throw conflict();
-    if (expectedSale.notionCustomerId) {
-      const property = page.properties[SALE_RELATION];
+    const conflict = () => Object.assign(new Error('Thông tin bán trên Notion khác với đơn cần hoàn tác. Kiểm tra lại giá, ngày bán và khách hàng, hoặc sửa món về Còn hàng trên Notion rồi bấm Thử lại.'), { status: 409 });
+    const customer = expectedSale.notionCustomerId && notionId(expectedSale.notionCustomerId);
+    const property = page.properties[SALE_RELATION];
+    let relations = new Map();
+    if (customer) {
       if (property?.type !== 'relation' || !Array.isArray(property.relation)) throw conflict();
-      const relations = await readSaleRelations(token, pagePath, property, request);
-      if (!relations.has(notionId(expectedSale.notionCustomerId))) throw conflict();
+      relations = await readSaleRelations(token, pagePath, property, request);
     }
+    // Món đã về Còn hàng thì chỉ dọn phần còn sót của đúng lần bán này. Lần trước có thể đã ghi xong mà mất phản hồi.
+    if (current !== to && (!saleDetailsMatch(page, expectedSale) || (expectedSale.facebookLink && !customer) ||
+        (customer && !relations.has(customer)))) throw conflict();
+    Object.assign(properties, clearSale(page, expectedSale, relations, customer));
   }
-  if (current === to) return;
-  if (current !== from || !['status', 'select'].includes(field?.type)) {
+  if (current === to && !Object.keys(properties).length) return;
+  if (![from, to].includes(current) || !['status', 'select'].includes(field?.type)) {
     throw Object.assign(new Error('Trạng thái Notion đã đổi. Kiểm tra món trước khi ghi ' + to + '.'), { status: 409 });
   }
   const source = schema || await request(token, sourcePath);
@@ -227,8 +233,19 @@ async function changeNotionStock(token, itemId, expectedSource, from, to, canWri
     throw Object.assign(new Error('Kho Notion thiếu tùy chọn ' + to + ' trong cột Trạng Thái'), { status: 400 });
   }
   if (!canWrite()) throw Object.assign(new Error('Cấu hình Notion vừa đổi. Kiểm tra kết nối rồi thử lại.'), { status: 409 });
-  const updated = await request(token, pagePath, 'PATCH', { properties: { [prop]: { [field.type]: { name: to } } } });
+  const updated = await request(token, pagePath, 'PATCH', { properties: { ...properties, [prop]: { [field.type]: { name: to } } } });
   if (pv(updated, prop) !== to) throw new Error('Notion chưa xác nhận trạng thái vừa ghi');
+}
+
+// Giá, ngày và khách của lần bán đã hoàn không được ở lại, nếu không lần bán sau sẽ mang số cũ.
+function clearSale(page, sale, relations, customer) {
+  const cleared = {};
+  if (pv(page, SALE_PRICE) === sale.price) cleared[SALE_PRICE] = { number:null };
+  if (page.properties?.[SALE_DATE]?.date?.start === sale.date) cleared[SALE_DATE] = { date:null };
+  if (customer && relations.has(customer)) {
+    cleared[SALE_RELATION] = { relation:[...relations].filter(([id]) => id !== customer).map(([, id]) => ({ id })) };
+  }
+  return cleared;
 }
 
 function notionMarkSold(token, itemId, expectedSource, canWrite = () => true, request = notionRequest) {
@@ -333,7 +350,7 @@ async function notionDriveSold(token, itemId, expectedSource, date, canWrite, re
   if (!confirmed.sold || confirmed.date !== (item.date || date)) {
     throw conflict('Đọc lại Notion chưa xác nhận được trạng thái và ngày bán.');
   }
-  return { date:confirmed.date, changed:true, addedDate:!item.date };
+  return { date:confirmed.date, changed:true };
 }
 
 // Lấy lại trang ngay trước khi trả kho. Chỉ so sánh giá chốt, không dùng giá niêm yết.
@@ -355,7 +372,7 @@ async function notionDriveReturn(token, itemId, expectedSource, expected, canWri
   const customers = await request(token, '/v1/data_sources/' + id(expected.customerSource));
   if (id(customers?.id) !== id(expected.customerSource) || customers.archived || customers.in_trash) throw invalid();
 
-  async function read() {
+  async function read(sale = expected) {
     const page = await request(token, path);
     if (!pageInNotionSource(page, source) || id(page.id) !== item) throw invalid();
     const p = page.properties, status = p?.[SALE_STATUS], price = p?.[SALE_PRICE];
@@ -368,9 +385,9 @@ async function notionDriveReturn(token, itemId, expectedSource, expected, canWri
         (p.STT && p.STT.unique_id?.number !== expected.stt)) throw invalid();
     const ids = relation.has_more ? [...(await readSaleRelations(token,path,relation,request)).keys()] :
       relation.relation.map(ref=>id(ref.id));
-    if (price.number !== expected.price || JSON.stringify(ids.sort()) !== JSON.stringify(expected.customerIds) ||
+    if (price.number !== sale.price || JSON.stringify(ids.sort()) !== JSON.stringify(sale.customerIds) ||
         (!expected.approved && (price.number !== null || ids.length))) throw changed();
-    return { current, date:day.date?.start || '', range:!!(day.date?.end || day.date?.time_zone), ...pagePrices(page) };
+    return { current, date:day.date?.start || '', ...pagePrices(page) };
   }
   const before = await read();
   if (before.current === 'Còn hàng') {
@@ -379,14 +396,16 @@ async function notionDriveReturn(token, itemId, expectedSource, expected, canWri
   }
   if (before.date !== expected.date || expected.status !== 'Đã bán') throw changed();
   const properties = { [SALE_STATUS]:{ [type]:{ name:'Còn hàng' } } };
-  const clear = !!expected.autoDate && expected.autoDate === before.date && !before.range;
-  if (clear) properties[SALE_DATE] = {date:null};
+  // Lần bán đã kết thúc. Giữ lại giá, ngày hay khách cũ thì lần bán sau sẽ mang nhầm số.
+  if (before.date) properties[SALE_DATE] = {date:null};
+  if (expected.price !== null) properties[SALE_PRICE] = {number:null};
+  if (expected.customerIds.length) properties[SALE_RELATION] = {relation:[]};
   const send = request === notionRequestPaced ? notionRequest : request;
   if (request === notionRequestPaced) await waitForNotionSlot();
   if (await canWrite() !== true) throw changed();
   await send(token,path,'PATCH',{properties});
-  const after = await read();
-  if (after.current !== 'Còn hàng' || after.date !== (clear ? '' : before.date)) throw invalid();
+  const after = await read({price:null, customerIds:[]});
+  if (after.current !== 'Còn hàng' || after.date) throw invalid();
   return after;
 }
 
@@ -425,17 +444,13 @@ async function readSaleRelations(token, pagePath, property, request) {
 }
 
 async function findSaleCustomer(token, sourceId, link, cachedId, request) {
-  const matches = page => pageInNotionSource(page, sourceId) && page.properties?.[CUSTOMER_URL]?.url === link;
-  let result;
+  const matches = page => pageInNotionSource(page, sourceId) && samePerson(page.properties?.[CUSTOMER_URL]?.url, link);
+  let pages;
   try {
-    result = await request(token, '/v1/data_sources/' + sourceId + '/query', 'POST', {
-      filter: { property: CUSTOMER_URL, url: { equals: link } },
-      sorts: [{ timestamp: 'created_time', direction: 'ascending' }], page_size: 2
-    });
+    pages = await findCustomers(body => request(token, '/v1/data_sources/' + sourceId + '/query', 'POST', body), link, CUSTOMER_URL);
   } catch (error) { throw Object.assign(new Error(CSKH_UNAVAILABLE), { status: error.status, retryAfter: error.retryAfter }); }
-  if (!Array.isArray(result.results)) throw new Error(CSKH_UNAVAILABLE);
-  const pages = result.results.filter(matches).sort((a,b) => (a.created_time || '9999').localeCompare(b.created_time || '9999'));
-  if (pages.length) return { customer: pages[0], duplicate: pages.length > 1 || result.has_more === true };
+  pages = pages.filter(matches);
+  if (pages.length) return { customer: pages[0], duplicate: pages.length > 1 };
   if (cachedId) {
     try {
       const cached = await request(token, '/v1/pages/' + notionId(cachedId));
@@ -532,20 +547,20 @@ async function notionSellItem(token, itemId, expectedSource, sale, request = not
   saveCustomer(id);
   const needsDate = !customer.properties?.[CUSTOMER_DATE]?.date?.start;
   const needsName = (complete || protectExisting) && !(pv(customer, CUSTOMER_NAME) || '').trim();
-  const needsLink = selectedCustomerId && customer.properties?.[CUSTOMER_URL]?.url !== facebookLink;
+  const needsLink = selectedCustomerId && !samePerson(customer.properties?.[CUSTOMER_URL]?.url, facebookLink);
   if (needsDate || needsName || needsLink) {
     const customerPath = '/v1/pages/' + id;
     const current = await request(token, customerPath);
     customerRecord = current;
     const currentUrl = current.properties?.[CUSTOMER_URL]?.url;
     const parsed = require('../public/sale-input').facebookProfile(currentUrl);
-    if (!pageInNotionSource(current, customerSource) || (selectedCustomerId ? parsed && parsed.url !== facebookLink : currentUrl !== facebookLink)) {
+    if (!pageInNotionSource(current, customerSource) || (selectedCustomerId ? parsed && parsed.url !== facebookLink : parsed?.url !== facebookLink)) {
       throw new Error('Trang khách CSKH vừa thay đổi, bấm Thử lại để tìm lại');
     }
     const updates = {};
     if (!current.properties?.[CUSTOMER_DATE]?.date?.start) updates[CUSTOMER_DATE] = { date:{start:date} };
     if ((complete || protectExisting) && !(pv(current,CUSTOMER_NAME) || '').trim()) updates[CUSTOMER_NAME] = { title:[{ type:'text',text:{content:buyer} }] };
-    if (selectedCustomerId && currentUrl !== facebookLink) updates[CUSTOMER_URL] = { url:facebookLink };
+    if (selectedCustomerId && !parsed) updates[CUSTOMER_URL] = { url:facebookLink };
     if (Object.keys(updates).length) {
       const updated = await write(customerPath, 'PATCH', { properties: updates });
       customerRecord = updated;

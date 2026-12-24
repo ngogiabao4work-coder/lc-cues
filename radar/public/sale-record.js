@@ -92,14 +92,15 @@
       undo_blocked: ['Cần xử lý hoàn tác', 'warning'], cancelled: ['Đã hoàn tác', 'done']
     };
     const driveLabels = {
-      none: ['Chưa yêu cầu chuyển ảnh'], queued: ['Chờ chuyển ảnh', 'waiting'], moving: ['Đang chuyển ảnh', 'waiting'],
+      none: ['Chưa yêu cầu chuyển ảnh'], queued: order.driveError ? ['Chờ thử lại', 'warning', 'Radar tự thử lại'] : ['Chờ chuyển ảnh', 'waiting'], moving: ['Đang chuyển ảnh', 'waiting'],
       blocked: ['Cần xử lý', 'warning'], sent: ['Đã chuyển sang Đã Bán', 'done', 'Thư mục trên máy'],
       skipped: ['Không cần chuyển', '', order.left === undefined ? 'Món đã được đánh dấu không có thư mục ảnh' : 'Ảnh giữ ở dòng gốc trong Kho']
     };
     const notion = notionLabels[order.notionState] || ['Chưa ghi'];
-    const drive = cancelled ? (order.driveState === 'sent' ? ['Đã trả ảnh về Kho', 'done'] : ['Đã dừng xử lý'])
+    const drive = cancelled ? (order.photoReturn ? ['Chờ trả ảnh về Kho', order.photoReturn.error ? 'warning' : 'waiting', order.photoReturn.error && 'Radar tự thử lại']
+      : order.driveState === 'sent' ? ['Đã trả ảnh về Kho', 'done'] : ['Đã dừng xử lý'])
       : driveLabels[order.driveState] || ['Chưa chuyển ảnh'];
-    const issues = { notion: order.notionError, drive: order.driveError };
+    const issues = { notion: order.notionError, drive: order.photoReturn?.error || order.driveError };
     const uncertain = order.notionWriteUncertain && ['queued', 'blocked', 'writing'].includes(order.notionState);
     if (!element.firstElementChild) {
       element.innerHTML = Object.entries(stepNames).map(([key, name]) => `<div data-step="${key}"><dt>${name}</dt>
@@ -116,7 +117,7 @@
     }
   }
 
-  const pending = order => !order.cancelledAt && (
+  const pending = order => order.photoReturn || !order.cancelledAt && (
     !['none', 'sent', 'cancelled'].includes(order.notionState) || ['queued', 'moving'].includes(order.driveState)
   );
   function showOrder(state, order) {

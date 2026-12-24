@@ -8,6 +8,7 @@ const path = require('node:path');
 const M = require('./match');
 const { leadFacebook } = require('./sales');
 const { reviseLocalPrice } = require('./order-finance');
+const { SalePhotos } = require('./sale-photos');
 const { priceVnd, facebookProfile, validSaleDate } = require('../public/sale-input');
 const safeError = error => String(error.message || error).replace(/(?:ntn_|secret_)[A-Za-z0-9_-]+/g, '••••').slice(0, 240);
 const conflict = message => Object.assign(new Error(message), { http: 409, status: 409 });
@@ -19,28 +20,14 @@ const today = () => saleDay.format(new Date());
 class ItemRemover {
   constructor({ db, drive, poster, inventory, sales, saleCheck, split, saleSchema = M.notionSaleSchema, sell = M.notionSellItem, trash = M.notionTrashItem }) {
     Object.assign(this, { db, drive, poster, inventory, sales, saleCheck, split, saleSchema, sell, trash });
+    this.photos = new SalePhotos({ db, drive, sales, inventory });
     this.notionQueue = Promise.resolve();
     this.removing = new Set();
   }
-  item(itemId) { return this.db.db.prepare('SELECT id, name, status, price, qty FROM items WHERE id = ?').get(itemId); }
+  item(itemId) { return this.db.db.prepare('SELECT id, name, status, notionSaleStatus, price, qty FROM items WHERE id = ?').get(itemId); }
   folderOf(itemId) {
     this.drive.requireCurrentRoot?.();
     return this.db.db.prepare(`SELECT i.dir, i.shared, d.place, d.catName, d.name FROM itemdir i LEFT JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ? AND i.dir != ''`).get(itemId) || null;
-  }
-  sharedOwners(dir, itemId) {
-    return this.db.db.prepare(`SELECT COALESCE(NULLIF(it.name, ''), link.itemId) AS name
-      FROM itemdir link LEFT JOIN items it ON it.id = link.itemId
-      WHERE link.dir = ? COLLATE NOCASE AND link.itemId != ? ORDER BY name`).all(dir, itemId).map(row => row.name);
-  }
-  /* thư mục trên máy: chỉ chấp nhận <gốc>/<Kho|Đã Bán>/<loại>/<tên món> */
-  folderPath(rel) {
-    this.drive.requireCurrentRoot?.();
-    const root = this.drive.root(); if (!root) throw new Error('Chưa đặt thư mục ảnh gậy');
-    const parts = String(rel).split('/');
-    if (parts.length !== 3 || parts.some(p => !p || p === '.' || p === '..' || /[\\/]/.test(p)) || !['Kho', 'Đã Bán'].includes(parts[0])) throw new Error('Đường dẫn thư mục không hợp lệ');
-    const abs = path.resolve(root, ...parts);
-    if (!abs.startsWith(path.resolve(root) + path.sep)) throw new Error('Đường dẫn thư mục không hợp lệ');
-    return { abs, parts, root };
   }
   async preview(itemId, { complete = false } = {}) {
     const it = this.item(itemId); if (!it) throw Object.assign(new Error('Không còn món này trong kho'), { http: 404 });
@@ -56,8 +43,9 @@ class ItemRemover {
       catch (error) { notionIssue = safeError(error); }
     }
     return { id: it.id, name: it.name, price: correction?.price || it.price || 0, today: correction?.date || today(), notion, notionIssue,
+      ...(correction && it.qty > 1 && { qty:it.qty, oneIssue:this.oneIssue(it) }),
       complete: !!correction, facebookLink:correction?.facebookLink || '', buyer:correction?.buyer || '', customers:correction?.customers || [],
-      folder: f ? { dir: f.dir, where: f.place, shared: this.sharedOwners(f.dir, itemId).length > 0 } : null,
+      folder: f ? { dir: f.dir, where: f.place, shared: this.photos.sharedOwners(f.dir, itemId).length > 0 } : null,
       jobs: this.poster.store.jobs().filter(j => j.itemId === itemId && !j.archivedAt).map(j => ({ id: j.id, title: j.title, active: !!j.active })) };
   }
 
@@ -69,10 +57,31 @@ class ItemRemover {
     const order = this.sales?.activeOrder(itemId);
     if (order && (order.recordKey || reason !== 'ban')) throw conflict('Món đã ghi bán. Vào Bài đăng → Xem đơn bán để kiểm tra.');
     if (this.sales?.deposit?.(itemId)) throw conflict('Món đang được giữ cọc. Kiểm tra hồ sơ khách trước khi xử lý.');
+    // Kéo thư mục của dòng nhiều cây sang Đã Bán thì chưa biết bán một hay bán hết, phải hỏi.
+    const lot = b.complete === true && reason === 'ban' && !b.only?.length && it.qty > 1;
+    if (lot && !['one', 'all'].includes(b.count)) throw Object.assign(new Error(`Dòng này có ${it.qty} cây. Chọn bán 1 cây hay cả ${it.qty} cây.`), { http: 400 });
+    if (lot && b.count === 'one') return this.sellOne(b, it);
     if (this.removing.has(itemId)) throw Object.assign(new Error('Món này đang được xử lý'), { http: 409 });
     this.removing.add(itemId);
     try { return await this.removeSteps(b, it, reason); }
     finally { this.removing.delete(itemId); }
+  }
+
+  oneIssue(it) {
+    return it.notionSaleStatus === 'Đã bán' ? 'Notion đang ghi cả dòng là Đã bán. Muốn bán 1 cây thì sửa dòng đó về Còn hàng trên Notion trước.' : '';
+  }
+
+  // Chỉ bán một cây trong dòng nhiều cây: trả thư mục về Kho, bật lại bài rồi ghi bán như bình thường.
+  async sellOne(b, it) {
+    const itemId = it.id, issue = this.oneIssue(it), store = this.poster.store;
+    if (issue) throw conflict(issue);
+    const { price, date, facebookLink, buyer, note } = this.saleDetails(b, itemId, false, true);
+    this.photos.putBack(itemId);
+    this.saleCheck.forget(itemId);
+    for (const job of store.jobs()) if (job.itemId === itemId && job.status === 'daban') store.setSold(job.id, false);
+    this.inventory.refreshDrive(false);
+    const input = { itemId, price, date, facebookLink, buyer, note, recordKey:b.recordKey, confirm:true };
+    return { ok:true, recordOrderId:this.record(await this.takeOne(input)).id };
   }
 
   recordPreview(itemId, leadId) {
@@ -91,7 +100,7 @@ class ItemRemover {
       price: lead?.quote || it.price || '', deposit: lead?.deposit || 0,
       date: today(), facebookLink: leadFacebook(lead?.personId),
       notionReady: !!this.inventory.writableScope(),
-      photoReady: !!this.drive.root() && !!folder && !this.sharedOwners(folder.dir, itemId).length,
+      photoReady: !!this.drive.root() && !!folder && !this.photos.sharedOwners(folder.dir, itemId).length,
     };
   }
 
@@ -169,105 +178,10 @@ class ItemRemover {
     this.saleCheck?.confirmNotion(order.itemId, sale, result);
   }
 
-  photoEntry(dir, createParents = false) {
-    const { abs, parts, root } = this.folderPath(dir);
-    const realRoot = fs.realpathSync(root);
-    let current = realRoot;
-    for (const [index, part] of parts.entries()) {
-      current = path.join(current, part);
-      let stat = fs.lstatSync(current, { bigint: true, throwIfNoEntry: false });
-      if (!stat && createParents && index < parts.length - 1) {
-        fs.mkdirSync(current);
-        stat = fs.lstatSync(current, { bigint: true });
-      }
-      if (!stat) return { abs, identity: '' };
-      if (!stat.isDirectory() || stat.isSymbolicLink() || path.relative(current, fs.realpathSync(current))) {
-        throw conflict('Đường dẫn ảnh có liên kết thư mục hoặc không phải thư mục thường. Kiểm tra lại trên Drive.');
-      }
-      if (index === parts.length - 1) {
-        const identity = stat.ino ? `${stat.dev}:${stat.ino}` : `created:${stat.birthtimeNs}`;
-        return { abs, identity };
-      }
-    }
-  }
-
-  checkPhotoRoot(root) {
-    const current = this.drive.root();
-    if (!current) throw conflict('Chưa đặt thư mục ảnh trên Drive. Chọn thư mục trong Cài đặt rồi thử lại.');
-    if (root && path.relative(root, path.resolve(current))) throw conflict('Thư mục gốc Drive đã đổi. Chọn lại thư mục lúc ghi bán để tiếp tục.');
-    return path.resolve(current);
-  }
-
-  planPhotos(order, root) {
-    const itemId = order.itemId, x = this.db.db;
-    const link = x.prepare('SELECT dir,manual FROM itemdir WHERE itemId=?').get(itemId);
-    if (link?.manual && !link.dir) return { root, skipped: true };
-    if (!link?.dir) throw conflict('Chưa nối thư mục ảnh của món. Nối ảnh trên Drive rồi thử lại.');
-    const { parts } = this.folderPath(link.dir);
-    if (parts[0] !== 'Kho') throw conflict('Ảnh không còn trong Kho. Kiểm tra liên kết trước khi thử lại.');
-    const owners = this.sharedOwners(link.dir, itemId);
-    if (owners.length) throw conflict('Ảnh dùng chung với ' + owners.join(', ') + '. Tách và nối thư mục riêng rồi thử lại.');
-    const source = this.photoEntry(link.dir);
-    if (!source.identity) throw conflict('Thư mục ảnh trong Kho chưa đọc được. Kiểm tra Google Drive rồi thử lại.');
-    const base = ['Đã Bán', parts[1], parts[2]].join('/');
-    const occupied = rel => this.photoEntry(rel).identity || this.sharedOwners(rel, itemId).length;
-    let to = base;
-    for (let suffix = 2; occupied(to); suffix++) to = `${base} (${suffix})`;
-    return { root, from: link.dir, to, identity: source.identity };
-  }
-
-  moveRecordedPhotos(order, plan, undo = false) {
-    this.checkPhotoRoot(plan.root);
-    const from = undo ? plan.to : plan.from, to = undo ? plan.from : plan.to;
-    const x = this.db.db, itemId = order.itemId;
-    const link = x.prepare('SELECT dir FROM itemdir WHERE itemId=?').get(itemId);
-    if (![from, to].includes(link?.dir) || this.sharedOwners(from, itemId).length || this.sharedOwners(to, itemId).length) {
-      throw conflict('Liên kết thư mục ảnh đã đổi hoặc đang dùng chung. Kiểm tra lại trước khi tiếp tục.');
-    }
-    const source = this.photoEntry(from);
-    const target = this.photoEntry(to, source.identity === plan.identity);
-    if (source.identity === plan.identity && !target.identity) fs.renameSync(source.abs, target.abs);
-    else if (source.identity || target.identity !== plan.identity) {
-      throw conflict('Không xác định được thư mục ảnh ban đầu. Kiểm tra cả Kho và Đã Bán trước khi thử lại.');
-    }
-    x.prepare('UPDATE itemdir SET dir=?,manual=1,t=? WHERE itemId=?').run(to, Date.now(), itemId);
-  }
-
-  pushDriveOrder() {
-    const x = this.db.db;
-    const order = x.prepare(`SELECT * FROM sales_order WHERE cancelledAt=0 AND driveState IN ('queued','moving')
-      AND notionState NOT LIKE 'undo_%' ORDER BY id LIMIT 1`).get();
-    if (!order) return;
-    try {
-      let plan = JSON.parse(order.driveData);
-      if (!plan.to) {
-        // Ghi đường dẫn dự kiến trước khi chuyển. Sau khi mở lại app, nhận biết đúng thư mục đã chuyển.
-        plan = this.planPhotos(order, this.checkPhotoRoot(plan.root));
-        this.sales.transaction(() => {
-          x.prepare("UPDATE sales_order SET driveData=?,driveState='moving' WHERE id=?").run(JSON.stringify(plan), order.id);
-          if (!plan.skipped) x.prepare('UPDATE itemdir SET manual=1 WHERE itemId=?').run(order.itemId);
-        });
-      }
-      this.sales.transaction(() => {
-        if (!plan.skipped) this.moveRecordedPhotos(order, plan);
-        x.prepare('UPDATE sales_order SET driveState=?,driveError=? WHERE id=?').run(plan.skipped ? 'skipped' : 'sent', '', order.id);
-      });
-      if (!plan.skipped) this.inventory.refreshDrive(false);
-    } catch (error) {
-      const message = safeError(error);
-      x.prepare("UPDATE sales_order SET driveState='blocked',driveError=? WHERE id=?").run(message, order.id);
-    }
-  }
-
-  restorePhotos(order) {
-    const plan = JSON.parse(order.driveData);
-    if (plan.to) this.moveRecordedPhotos(order, plan, true);
-  }
-
   retryRecord(orderId) {
     const order = this.sales.orderSync(orderId);
     if (!order.unified || order.cancelledAt || order.notionState.startsWith('undo_')) throw conflict('Đơn này không còn chờ ghi bán');
-    if (order.driveState === 'blocked') this.db.db.prepare("UPDATE sales_order SET driveState='queued',driveError='' WHERE id=?").run(orderId);
+    this.photos.retry(orderId);
     if (['queued', 'blocked'].includes(order.notionState)) this.inventory.retryOrder(orderId, { waitForConnection: true });
     return this.sales.orderSync(orderId);
   }
@@ -276,8 +190,8 @@ class ItemRemover {
     const order = this.sales.orderSync(orderId);
     if (order.itemId !== itemId || !order.canLinkPhotos) throw conflict('Đơn đang xử lý ảnh hoặc đã có ghi nhận chuyển thư mục');
     const data = this.db.db.prepare('SELECT driveData FROM sales_order WHERE id=?').get(orderId).driveData;
-    this.checkPhotoRoot(JSON.parse(data).root);
-    if (dir !== '' && (this.folderPath(dir).parts[0] !== 'Kho' || this.sharedOwners(dir, itemId).length)) {
+    this.photos.checkRoot(JSON.parse(data).root);
+    if (dir !== '' && (this.photos.folderPath(dir).parts[0] !== 'Kho' || this.photos.sharedOwners(dir, itemId).length)) {
       throw conflict('Chọn thư mục trong Kho dành riêng cho món này');
     }
     this.drive.setLink(itemId, dir);
@@ -359,9 +273,9 @@ class ItemRemover {
     if (movePhotos && want('drive')) step('drive', sold ? 'Drive: chuyển thư mục sang Đã Bán' : 'Drive: xoá thư mục ảnh', () => {
       const f = this.folderOf(itemId);
       if (!f) return 'Món không có thư mục ảnh – bỏ qua';
-      const shared = this.sharedOwners(f.dir, itemId);
+      const shared = this.photos.sharedOwners(f.dir, itemId);
       if (shared.length) throw new Error(`Thư mục dùng chung với: ${shared.join(', ')} – tách ảnh trước`);
-      const { abs, parts, root } = this.folderPath(f.dir);
+      const { abs, parts, root } = this.photos.folderPath(f.dir);
       if (!fs.existsSync(abs)) throw new Error('Không thấy thư mục ' + f.dir + ' – Drive đã đồng bộ chưa? Bấm Quét lại rồi thử lại');
       if (sold) {
         if (parts[0] === 'Đã Bán') return 'Thư mục đã ở Đã Bán';

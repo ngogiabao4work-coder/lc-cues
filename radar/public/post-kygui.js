@@ -80,6 +80,7 @@
       </div>
     </div>
     ${data.err ? `<p class="warnline" role="status">${esc(data.err)}</p>` : ''}
+    ${data.notionErr ? `<p class="warnline" role="status">${esc(data.notionErr)}</p>` : ''}
     <div class="kg-content"></div>
     <div class="kg-line kg-foot">
       <small id="kg_per">Hôm nay có <b>${data.today}/${data.total}</b> lượt ký gửi · Mục tiêu 1/8</small>

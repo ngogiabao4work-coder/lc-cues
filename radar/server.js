@@ -95,6 +95,7 @@ const { SalesStore } = require('./src/sales');
 const orderFinance = require('./src/order-finance');
 const { InventorySync } = require('./src/inventory-sync');
 const { SaleCheck } = require('./src/sale-check');
+const { Reopened } = require('./src/reopened');
 const { notionId } = require('./src/match');
 const sales = new SalesStore(db, drive);
 const { calendarDays } = require('./src/calendar-days');
@@ -196,7 +197,9 @@ const { StockSplit } = require('./src/stock-split');
 const { ItemRemover } = require('./src/item-remove');   // v4.3: xoá món ở Chờ lên bài (đã bán → Notion + Drive)
 const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck, split: new StockSplit({ db, sales, inventory }) });
 inventory.saleWorkflow = remover;
+const reopened = saleCheck.reopened = new Reopened({ db, sales, inventory, poster });
 const consign = new (require('./src/consign').Consign)({poster,drive,mediaDir:MEDIA_DIR,dataDir:DATA_DIR});
+const consignPages = consign.pages = inventory.consignPages = new (require('./src/consign-notion').ConsignPages)({ db, inventory, consign });
 const consignRemover = new (require('./src/consign-remove').ConsignRemover)(consign);
 for (const table of ['kg_item','item_entry','item_price_log','item_sold_local']) {
   for (const op of ['INSERT','UPDATE','DELETE']) db.db.exec(`CREATE TEMP TRIGGER insight_${table}_${op}
@@ -444,7 +447,8 @@ const routes = {
       sales.requestNotionUndo(lead.id,lead.revision,b.reason,inventory.writableScope());
       runSaleSync();
     } else {
-      sales.cancelOrder(lead.id,lead.revision,b.reason,entry=>remover.restorePhotos(entry));
+      sales.cancelOrder(lead.id,lead.revision,b.reason,entry=>remover.photos.giveBack(entry));
+      remover.photos.pushReturns();
       inventory.refreshDrive(false);
       poster.markReplan();
     }
@@ -454,6 +458,11 @@ const routes = {
     ...(u.searchParams.get('connect') === '1' ? { choices:saleCheck.availableItems() } : {}) }),
   'POST /api/sales/check/refresh': () => { queueSaleCheck(true); return { ok:true }; },
   'POST /api/sales/check/skip': b => saleCheck.skip(b),
+  'POST /api/sales/reopened': async b => {
+    const result = await reopened.answer(b);
+    if (b.action === 'return') runSaleSync();
+    return result;
+  },
   'POST /api/sales/undo-notion': b => {
     if (b.confirm !== true) throw Object.assign(new Error('Xác nhận hoàn tác đơn trên Notion'), { http: 400 });
     return sales.requestNotionUndo(positiveId(b.id), positiveId(b.revision), b.reason, inventory.writableScope());

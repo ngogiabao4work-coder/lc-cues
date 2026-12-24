@@ -30,13 +30,15 @@ function checkout({db,cart,notion,remover,consign,runSaleSync}) {
     try {
       const remote=notion();
       const statusType=await remote.consignmentSchema();
+      const pages=consign.pages;
       for (const line of lines) {
+        const id=Number(line.ref.split(':')[1]);
         const check=()=>{
           const cfg=db.getSettings();
           if (cfg.notionSyncedSource!==line.source || cfg.notionCustomerSource!==line.customerSource) {
             throw Error('Nguồn Notion đã đổi. Kiểm tra lại trước khi đồng bộ ký gửi.');
           }
-          const item=consign.get(Number(line.ref.split(':')[1]));
+          const item=consign.get(id);
           if (item.state!=='sold' || line.ref!=='k:'+item.id+':'+item.closedAt || item.final!==line.price || item.due!==line.due) {
             throw Error('Món ký gửi đã thay đổi. Kiểm tra giao dịch trước khi ghi Notion.');
           }
@@ -48,8 +50,9 @@ function checkout({db,cart,notion,remover,consign,runSaleSync}) {
             throw Error('Đang chờ Notion xác nhận dòng vừa tạo. Thử lại sau một phút.');
           }
           x.prepare('UPDATE invoice_consigned SET attempted=? WHERE ref=?').run(Date.now(),line.ref);
-        });
+        },pages?.pageOf(id));
         x.prepare('UPDATE invoice_consigned SET page=? WHERE ref=?').run(page,line.ref);
+        pages?.link(id,page,'sold');
       }
     } catch (error) {
       result.pending=waiting.all(key).length;

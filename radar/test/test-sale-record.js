@@ -102,7 +102,7 @@ test('một lần chốt khóa tồn, lưu hồ sơ và ghi đủ dữ liệu �
   assert.throws(() => f.remover.record({ ...body, price:4000000 }), /đã có giao dịch/);
   assert.equal(f.remover.recordPreview(ITEM).order.id, order.id);
   await assert.rejects(f.remover.remove({ itemId:ITEM, reason:'nham', confirm:true, drive:true, notion:true }), /đã ghi bán/);
-  f.remover.pushDriveOrder();
+  f.remover.photos.push();
   await f.inventory.pushOne();
   const result = f.sales.orderSync(order.id);
   const record = f.sales.recordedSale(result);
@@ -184,10 +184,11 @@ test('khôi phục sau khi đổi tên thư mục và Notion đã ghi nhưng m�
     if (args[1] === '/v1/pages/' + ITEM && args[2] === 'PATCH') throw new Error('mất kết nối sau khi Notion ghi');
     return response;
   };
-  f.remover.pushDriveOrder();
+  f.remover.photos.push();
   await f.inventory.pushOne();
   const partial = f.sales.orderSync(order.id);
-  assert.equal(partial.driveState, 'blocked');
+  assert.equal(partial.driveState, 'queued');
+  assert.match(partial.driveError, /lỗi lưu liên kết giả/);
   assert.equal(partial.notionState, 'queued');
   assert.equal(partial.canCancel, false);
   assert.equal(f.patches().length, 1);
@@ -198,7 +199,7 @@ test('khôi phục sau khi đổi tên thư mục và Notion đã ghi nhưng m�
   f.db.db.exec('DROP TRIGGER fail_relink');
   f.fail = null;
   f.remover.retryRecord(order.id);
-  f.remover.pushDriveOrder();
+  f.remover.photos.push();
   await f.inventory.pushOne();
   const complete = f.sales.orderSync(order.id);
   assert.equal(complete.driveState, 'sent');
@@ -214,7 +215,7 @@ test('Drive dùng chung chặn riêng bước ảnh, thử lại tránh thư m�
   const f = fixture(t);
   f.drive.setLink(otherId, sourceDir);
   const order = f.remover.record(f.body);
-  f.remover.pushDriveOrder();
+  f.remover.photos.push();
   await f.inventory.pushOne();
   assert.match(f.sales.orderSync(order.id).driveError, /dùng chung/);
   assert.throws(() => f.remover.linkRecordPhotos(order.id, ITEM, sourceDir), /dành riêng/);
@@ -225,7 +226,7 @@ test('Drive dùng chung chặn riêng bước ảnh, thử lại tránh thư m�
   fs.writeFileSync(path.join(f.dest, 'test.jpg'), 'Tệp từ trước');
   const calls = f.mock.calls.length;
   f.remover.retryRecord(order.id);
-  f.remover.pushDriveOrder();
+  f.remover.photos.push();
   await f.inventory.pushOne();
   const complete = f.sales.orderSync(order.id);
   assert.equal(complete.driveState, 'sent', complete.driveError);
@@ -240,7 +241,7 @@ test('chưa kết nối Notion vẫn khóa tồn và xử lý Drive, đổi sang
   f.db.saveSettings({ notionToken:'' });
   f.drive.setLink(ITEM, '');
   const order = f.remover.record(f.body);
-  f.remover.pushDriveOrder();
+  f.remover.photos.push();
   await f.inventory.pushOne();
   assert.equal(f.sales.orderSync(order.id).driveState, 'skipped');
   assert.deepEqual(f.mock.calls, []);
@@ -336,7 +337,7 @@ test('hoàn tác dừng trước khi trả tồn và ảnh nếu giá, ngày ho�
   ]) {
     const f = fixture(t);
     const order = f.remover.record({ ...f.body, channel, contact:'zalo-mau', price:'4m' });
-    f.remover.pushDriveOrder();
+    f.remover.photos.push();
     await f.inventory.pushOne();
     const lead = f.sales.lead(order.leadId);
     f.sales.requestNotionUndo(lead.id, lead.revision, 'Trả hàng', f.inventory.writableScope());
@@ -356,8 +357,8 @@ test('hoàn tác dừng trước khi trả tồn và ảnh nếu giá, ngày ho�
 test('hoàn tác trước khi gửi Notion và sau khi Notion xác nhận đều khôi phục giá tồn và ảnh', async t => {
   for (const written of [false, true]) {
     const f = fixture(t), order = f.remover.record(f.body);
-    const restore = row => f.remover.restorePhotos(row);
-    f.remover.pushDriveOrder();
+    const restore = row => f.remover.photos.giveBack(row);
+    f.remover.photos.push();
     const moved = f.sales.orderSync(order.id);
     assert.equal(moved.driveState, 'sent', moved.driveError);
     const lead = f.sales.lead(order.leadId);
@@ -368,6 +369,7 @@ test('hoàn tác trước khi gửi Notion và sau khi Notion xác nhận đều
       assert.equal(f.mock.pages[ITEM].properties['Trạng Thái'].select.name, 'Còn hàng');
     } else {
       f.sales.cancelOrder(lead.id, lead.revision, 'Khách đổi ý', restore);
+      f.remover.photos.push();
       await f.inventory.pushOne();
       assert.equal(f.mock.calls.length, 0);
     }
@@ -380,4 +382,123 @@ test('hoàn tác trước khi gửi Notion và sau khi Notion xác nhận đều
     assert.equal(f.st.stockIssue(f.st.job(f.job)), '');
     assert.throws(() => f.remover.record(f.body), /đã được hoàn tác/);
   }
+});
+
+test('hoàn đơn khi thư mục ảnh đang bị khoá: tiền và kho xong ngay, ảnh tự trả sau', async t => {
+  const f = fixture(t), order = f.remover.record(f.body), { photos } = f.remover;
+  photos.push();
+  await f.inventory.pushOne();
+  const lead = f.sales.lead(order.leadId);
+  f.sales.requestNotionUndo(lead.id, lead.revision, 'Khách trả', f.inventory.writableScope());
+  const rename = fs.renameSync;
+  fs.renameSync = () => { throw Object.assign(new Error('EBUSY: thư mục đang mở'), { code:'EBUSY' }); };
+  try { await f.inventory.pushOne(); } finally { fs.renameSync = rename; }
+
+  f.inventory.refreshDrive();
+  const undone = f.sales.orderSync(order.id);
+  assert.ok(undone.cancelledAt);
+  assert.match(undone.photoReturn.error, /EBUSY/);
+  assert.deepEqual({ ...f.local() }, { status:'Còn hàng', price:item.price });
+  assert.equal(f.drive.dirSold(ITEM), false);
+  assert.equal(f.sales.stockIssue(ITEM), '');
+  assert.ok(fs.existsSync(f.dest));
+
+  photos.pushReturns();
+  assert.ok(fs.existsSync(f.dest), 'chưa tới giờ thử lại');
+  photos.now = () => Date.now() + 700000;
+  photos.pushReturns();
+  assert.ok(fs.existsSync(path.join(f.source, 'test.jpg')));
+  assert.equal(f.sales.orderSync(order.id).photoReturn, undefined);
+  assert.equal(f.drive.dirSold(ITEM), false);
+});
+
+test('Drive cấp số mới cho thư mục sau khi bán vẫn hoàn đơn và trả ảnh về Kho', async t => {
+  const f = fixture(t), order = f.remover.record(f.body);
+  f.remover.photos.push();
+  await f.inventory.pushOne();
+  fs.cpSync(f.dest, f.dest + '.moi', { recursive:true });
+  fs.rmSync(f.dest, { recursive:true });
+  fs.renameSync(f.dest + '.moi', f.dest);
+  const lead = f.sales.lead(order.leadId);
+  f.sales.requestNotionUndo(lead.id, lead.revision, 'Khách trả', f.inventory.writableScope());
+  await f.inventory.pushOne();
+  assert.ok(f.sales.orderSync(order.id).cancelledAt);
+  assert.ok(fs.existsSync(path.join(f.source, 'test.jpg')));
+  assert.equal(fs.existsSync(f.dest), false);
+});
+
+test('thư mục bị khoá lúc bán thì đợi lâu dần, quá số lần mới nhờ xử lý', async t => {
+  const f = fixture(t), order = f.remover.record(f.body), { photos } = f.remover;
+  let now = Date.now(), tries = 0;
+  photos.now = () => now;
+  const rename = fs.renameSync;
+  fs.renameSync = () => { tries++; throw Object.assign(new Error('EPERM'), { code:'EPERM' }); };
+  try {
+    photos.push(); photos.push();
+    assert.equal(tries, 1);
+    assert.equal(f.sales.orderSync(order.id).driveState, 'queued');
+    while (f.sales.orderSync(order.id).driveState === 'queued' && tries < 20) { now += 600000; photos.push(); }
+  } finally { fs.renameSync = rename; }
+  assert.equal(tries, 8);
+  assert.equal(f.sales.orderSync(order.id).driveState, 'blocked');
+  f.remover.retryRecord(order.id);
+  photos.push();
+  assert.equal(f.sales.orderSync(order.id).driveState, 'sent');
+});
+
+// Notion sửa tay về Còn hàng sau khi Radar đã ghi bán xong.
+async function reopenedFixture(t) {
+  const f = fixture(t), { Reopened } = require('../src/reopened'), { SaleCheck } = require('../src/sale-check');
+  f.db.saveSettings({ saleCheckBaselineAt:1 });
+  const check = f.remover.saleCheck = new SaleCheck({ db:f.db, inventory:f.inventory });
+  const reopened = check.reopened = new Reopened({ db:f.db, sales:f.sales, inventory:f.inventory, poster:{ store:f.st } });
+  const order = f.remover.record(f.body);
+  f.remover.photos.push();
+  await f.inventory.pushOne();
+  assert.equal(f.sales.orderSync(order.id).notionState, 'sent');
+  const sync = status => f.db.upsertItems([{ ...item, status, qty:1 }], { replace:true, notion:true });
+  sync('Đã bán');
+  assert.equal(check.count(), 0);
+  sync('Còn hàng');
+  return { ...f, f, check, reopened, order, sync };
+}
+
+test('Notion về Còn hàng sau khi bán: khách trả thì bỏ lần bán, dọn Notion và trả ảnh', async t => {
+  const { f, check, reopened, order } = await reopenedFixture(t);
+  assert.equal(check.count(), 1);
+  assert.deepEqual(check.list().reopened.map(r => [r.itemId, r.buyer, r.price]), [[ITEM, customer.buyer, 3800000]]);
+  await assert.rejects(reopened.answer({ itemId:ITEM, action:'return' }), { http:400 });
+  f.mock.pages[ITEM].properties['Trạng Thái'].select.name = 'Còn hàng';
+  await reopened.answer({ itemId:ITEM, action:'return', confirm:true });
+  await f.inventory.pushOne();
+  assert.ok(f.sales.orderSync(order.id).cancelledAt);
+  const page = f.mock.pages[ITEM].properties;
+  assert.deepEqual([page['Giá Bán'].number, page['Ngày Bán'].date, page[RELATION].relation], [null, null, []]);
+  assert.deepEqual({ ...f.local() }, { status:'Còn hàng', price:item.price });
+  assert.ok(fs.existsSync(f.source));
+  assert.equal(check.count(), 0);
+});
+
+test('Notion về Còn hàng sau khi bán: nhập thêm thì giữ doanh thu cũ, món mở lại như cây mới', async t => {
+  const { f, check, reopened, order, sync } = await reopenedFixture(t);
+  const revenue = () => f.db.db.prepare('SELECT SUM(amount) n FROM sales_order WHERE cancelledAt=0').get().n;
+  await reopened.answer({ itemId:ITEM, action:'restock', confirm:true });
+  assert.equal(check.count(), 0);
+  assert.equal(revenue(), 3800000);
+  const old = f.sales.orderSync(order.id);
+  assert.equal(old.itemId, 'trade:cu' + order.id);
+  assert.equal(old.buyer, customer.buyer);
+  sync('Còn hàng');
+  f.inventory.refreshDrive();
+  assert.deepEqual({ ...f.local() }, { status:'Còn hàng', price:item.price });
+  assert.equal(f.drive.dirSold(ITEM), false);
+  assert.equal(f.drive.linkedDir(ITEM), '');
+  assert.equal(f.st.job(f.job).active, 0);
+  assert.equal(f.sales.stockIssue(ITEM), '');
+
+  // Bán cây mới ở cùng dòng: hai lần bán đứng riêng.
+  const next = f.remover.record({ ...f.body, price:'4m', recordKey:randomUUID() });
+  assert.notEqual(next.id, order.id);
+  assert.equal(revenue(), 7800000);
+  await assert.rejects(reopened.answer({ itemId:ITEM, action:'restock', confirm:true }), /đã được xử lý/);
 });

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const M = require('./match');
 const { readFolders } = require('./drive');
+const { ownItems } = require('./consign-notion');
 
 const NOTION_INTERVAL = 90000;
 const DRIVE_INTERVAL = 60000;
@@ -165,7 +166,7 @@ class InventorySync {
           throw Object.assign(new Error('Cấu hình Notion vừa đổi, app sẽ đồng bộ lại'), { changed: true });
         }
         this.driveImport?.rememberLinks();
-        const n = this.db.upsertItems(result.items, { replace: true, notion: true });
+        const n = this.db.upsertItems(ownItems(this.db.db, result.items), { replace: true, notion: true });
         this.db.saveSettings({ notionSyncAt: Date.now(), notionSyncedKey: config.key, notionSyncedSource: result.sourceId,
           notionCustomerSource: result.customerSource || '', notionCustomerDb: result.customerDb || '', notionIncomplete: result.incomplete || 0 });
         this.notions = { error: '', nextAt: Date.now() + NOTION_INTERVAL, backoff: false, failures: 0 };
@@ -259,7 +260,9 @@ class InventorySync {
       if (this.closed) return;
       if (undo || !recorded) this.notionWrites++;
       if (undo) {
-        this.sales.finishNotionUndo(order.id, this.saleWorkflow && (entry => this.saleWorkflow.restorePhotos(entry)));
+        const photos = this.saleWorkflow?.photos;
+        this.sales.finishNotionUndo(order.id, photos && (entry => photos.giveBack(entry)));
+        photos?.pushReturns();
         this.afterUndo?.(order);
       } else {
         x.prepare("UPDATE sales_order SET notionState='sent', notionError='', notionNextAt=0, notionWriteUncertain=0 WHERE id=?").run(order.id);
@@ -299,7 +302,7 @@ class InventorySync {
   pulse() { return timedJob(this.db, 'inventory.pulse', () => this.runPulse()); }
   async runPulse() {
     if (this.closed) return;
-    this.saleWorkflow?.pushDriveOrder();
+    this.saleWorkflow?.photos.push();
     if (this.running) return;
     this.running = true;
     try {
@@ -311,6 +314,7 @@ class InventorySync {
       }
       if (!this.closed) await this.pushOne();
       if (!this.closed) await this.driveSold?.pushOne();
+      if (!this.closed) await this.consignPages?.push();
     } finally { this.running = false; }
   }
 

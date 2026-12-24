@@ -3,6 +3,7 @@
 const { createHash, randomUUID } = require('node:crypto');
 const { postFolderPhotos } = require('./drive');
 const { notionDriveReturn } = require('./match');
+const { dropLocalSale } = require('./reopened');
 
 const stock = dir => dir.replace(/^Đã Bán\//,'Kho/');
 const SETTLE = 60000;
@@ -22,7 +23,7 @@ class DriveReturn {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS drive_return_config (id INTEGER PRIMARY KEY, scope TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS drive_return (
         scope TEXT NOT NULL, dir TEXT NOT NULL, itemId TEXT NOT NULL, members TEXT NOT NULL,
-        state TEXT NOT NULL, revision TEXT NOT NULL, guarded INTEGER NOT NULL, autoDate TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL, revision TEXT NOT NULL, guarded INTEGER NOT NULL,
         sending INTEGER NOT NULL DEFAULT 0, stamp TEXT NOT NULL DEFAULT '', approved INTEGER NOT NULL DEFAULT 0,
         attempts INTEGER NOT NULL DEFAULT 0, nextAt INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(scope,dir,itemId)
       );
@@ -56,10 +57,8 @@ class DriveReturn {
       .run(scope,dir,id);
   }
 
-  confirmSale(scope,dir,id,result) {
-    // Ngày đã có sẵn, kể cả trùng hôm nay, vẫn là ngày người dùng nhập.
-    this.sql.prepare('UPDATE drive_return SET sending=0,autoDate=? WHERE scope=? AND dir=? AND itemId=?')
-      .run(result.addedDate ? result.date : '',scope,dir,id);
+  confirmSale(scope,dir,id) {
+    this.sql.prepare('UPDATE drive_return SET sending=0 WHERE scope=? AND dir=? AND itemId=?').run(scope,dir,id);
   }
 
   change(row,state,{stamp=row.stamp,approved=false,attempts=0,nextAt=0}={}) {
@@ -99,7 +98,7 @@ class DriveReturn {
   observe(scope,groups,present,hasSold) {
     const now = this.now();
     const arm = this.sql.prepare(`INSERT OR REPLACE INTO drive_return
-      (scope,dir,itemId,members,state,revision,guarded,autoDate,sending) VALUES(?,?,?,?,'watch',?,?,?,?)`);
+      (scope,dir,itemId,members,state,revision,guarded,sending) VALUES(?,?,?,?,'watch',?,?,?)`);
     for (const [dir,members] of groups) {
       if (!present.has(dir) || this.sold.writing===dir) continue;
       const signature = this.signatureOf(members);
@@ -108,9 +107,8 @@ class DriveReturn {
         const old = this.find.get(scope,dir,member.id);
         const both = present.has(stock(dir));
         if (both && !old) continue;
-        const autoDate = member.sold && old?.autoDate === member.date ? member.date : '';
-        if (old?.state==='watch' && old.members===signature && !!old.guarded===both && !old.nextAt && old.autoDate===autoDate) continue;
-        arm.run(scope,dir,member.id,signature,randomUUID(),Number(both),autoDate,old?.sending || 0);
+        if (old?.state==='watch' && old.members===signature && !!old.guarded===both && !old.nextAt) continue;
+        arm.run(scope,dir,member.id,signature,randomUUID(),Number(both),old?.sending || 0);
       }
     }
 
@@ -167,7 +165,7 @@ class DriveReturn {
       };
       return {direction:'return',dir:stock(row.dir),revision:row.revision,kind:row.state,reason:reason[row.state],
         items:[{id:row.itemId,code,name}],orderId:info?.orderId,blocked:!info || info.blocked || info.stamp!==row.stamp,
-        local:!!info?.local,clearDate:!!row.autoDate && row.autoDate===info?.item.saleDate};
+        local:!!info?.local};
     });
   }
 
@@ -203,17 +201,16 @@ class DriveReturn {
   finish(row,info,result) {
     this.sold.importer.write(()=>{
       const id = row.itemId;
-      const sale = info.local ? JSON.stringify({sale:info.local,completion:info.completion,payment:info.payment}) : '';
+      // Notion không còn giữ giá, ngày và khách của lần bán này. Bản ghi trên máy là chỗ xem lại.
+      const {price,date,customerIds} = info.expected;
+      const {local,completion,payment} = info;
       this.sql.prepare('INSERT INTO drive_return_log VALUES(?,?,?,?,?,?,?)')
-        .run(row.revision,row.scope,id,this.now(),row.approved,result.date ? '' : row.autoDate,sale);
+        .run(row.revision,row.scope,id,this.now(),row.approved,date,
+          JSON.stringify({...(local && {sale:local,completion,payment}),notion:{price,date,customerIds}}));
       if (info.local) {
-        // Tách khoản thu và chi cũ khỏi lần bán kế tiếp cùng mã.
-        for (const table of ['sales_payment','sales_expense']) {
-          this.sql.prepare('UPDATE '+table+' SET ref=? WHERE ref=?').run('r:'+row.revision,'l:'+id);
-        }
-        this.sql.prepare('DELETE FROM item_sold_local WHERE itemId=? AND orderId=0').run(id);
+        dropLocalSale(this.sql,id,'r:'+row.revision);
       }
-      this.sql.prepare(`UPDATE items SET status='Còn hàng',notionSaleStatus='Còn hàng',saleDate=?,
+      this.sql.prepare(`UPDATE items SET status='Còn hàng',notionSaleStatus='Còn hàng',saleDate=?,soldPrice=NULL,customerIds='[]',
         price=CASE WHEN ? THEN ? ELSE price END,updatedAt=? WHERE id=?`)
         .run(result.date,Number(!!info.local || result.price!==undefined),result.price ?? null,this.now(),id);
       this.drop.run(row.revision);
@@ -252,7 +249,7 @@ class DriveReturn {
     try {
       if (await sync.backgroundDrive()===null || !verified()) return;
       const info = this.inspect(row);
-      const expected = {...info.expected,autoDate:row.autoDate,approved:!!row.approved};
+      const expected = {...info.expected,approved:!!row.approved};
       const result = await this.restore(settings.notionToken,id,settings.notionSyncedSource,expected,canWrite);
       sync.notionWrites++;
       sync.notions.nextAt = 0;

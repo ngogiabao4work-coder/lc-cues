@@ -23,7 +23,7 @@ for (const type of ['select','status']) {
       guards++;
       return true;
     };
-    assert.deepEqual(await run(mock, guard), {date:day, changed:true, addedDate:true});
+    assert.deepEqual(await run(mock, guard), {date:day, changed:true});
     assert.deepEqual(await run(mock, guard), {date:day, changed:false});
     assert.equal(guards, 1);
     assert.deepEqual(patches(mock), [{
@@ -40,7 +40,7 @@ test('Drive → Notion · giữ nguyên ngày đã nhập, kể cả giờ và m
   const mock = mockNotionSale();
   const old = '2026-12-18T22:30:00.000+07:00';
   mock.pages[ITEM].properties['Ngày Bán'].date = {start:old};
-  assert.deepEqual(await run(mock), {date:old, changed:true, addedDate:false});
+  assert.deepEqual(await run(mock), {date:old, changed:true});
   assert.deepEqual(patches(mock)[0].body.properties, {'Trạng Thái':{select:{name:'Đã bán'}}});
 });
 
@@ -50,7 +50,7 @@ test('Drive → Notion · đã bán nhưng thiếu ngày thì chỉ thêm ngày,
   mock.other.denied = true;
   delete mock.stock[RELATION];
   delete mock.stock['Giá Bán'];
-  assert.deepEqual(await run(mock), {date:day, changed:true, addedDate:true});
+  assert.deepEqual(await run(mock), {date:day, changed:true});
   assert.deepEqual(patches(mock)[0].body.properties, {'Ngày Bán':{date:{start:day}}});
 });
 

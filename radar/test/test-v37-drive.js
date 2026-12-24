@@ -43,7 +43,22 @@ ok(by['Phá nhảy Khỉ Trắng'].cat === 'pha nhay', 'loại phá nhảy');
 let err = ''; try { D.scan(path.join(tmp, 'khongco')); } catch (e) { err = e.message; } ok(/Google Drive/.test(err), 'thư mục không có → báo dễ hiểu');
 
 console.log('Nối tên');
-const L = D.link(items, fl);
+const fresh = D.link(items, fl);
+ok(![...fresh.values()].some(l => l.dir), 'thư mục không mang STT: chỉ giống tên thì không tự nối');
+{
+  const twin = [{ id: 'x', name: 'Ngọn Mẫu', stt: 12, status: 'Còn hàng' }, { id: 'y', name: 'Ngọn Mẫu', stt: 30, status: 'Còn hàng' }];
+  const dir = (name, where = 'kho') => ({ dir: `Kho/1. Ngọn/${name}`, name, catName: '1. Ngọn', cat: 'ngon', where, photos: ['a.jpg'], heic: 0, videos: 0 });
+  const both = [dir('030 Ngọn Mẫu'), dir('012 Ngọn Mẫu')], links = D.link(twin, both);
+  ok(links.get('x').dir.includes('012') && links.get('y').dir.includes('030'), 'hai cây trùng tên: đúng STT nào thư mục nấy');
+  ok(!D.link(twin, [both[0]]).get('x').dir, 'thư mục mang số cây khác thì không lấy');
+  const plain = [dir('Ngọn Mẫu')], none = D.link([twin[0]], plain);
+  ok(!none.get('x').dir && D.report([twin[0]], plain, none).warns.some(w => w.kind === 'nodir' && w.suggest === plain[0].dir), 'trùng tên không số: gợi ý, không tự nối');
+}
+// Bản cũ đã tự nối theo tên thì giữ nguyên các món đang chạy.
+const before = new Map(Object.entries({ a1: 'Kho/1. Ngọn/Ngọn Revo 12.4 Radial', a2: 'Kho/1. Ngọn/Ngọn Dvlm CLS cũ', a3: 'Kho/1. Ngọn/Ngọn DVLM CLS mới',
+  a4: 'Kho/1. Ngọn/Ngọn P20s', a5: 'Kho/2. Chuôi/Peri PS05 (1) + (2)', a6: 'Kho/2. Chuôi/Peri PS05 (1) + (2)', a7: 'Kho/6. Bao/Bao Peri',
+  a8: 'Kho/5. Phá nhảy/Phá nhảy Khỉ Trắng', a9: 'Kho/1. Ngọn/Ngọn Kbeta', b2: 'Đã Bán/2. Chuôi/Chuôi PD05', b3: 'Kho/2. Chuôi/Peri PS05 (1) + (2)' }));
+const L = D.link(items, fl, new Map(), before);
 const dirOf = id => (L.get(id).dir || '').split('/').pop();
 ok(dirOf('a1') === 'Ngọn Revo 12.4 Radial', 'trùng tên');
 ok(dirOf('a2') === 'Ngọn Dvlm CLS cũ' && dirOf('a3') === 'Ngọn DVLM CLS mới', 'cũ / mới không bị tráo');
@@ -74,6 +89,7 @@ const db = new DB(path.join(tmp, 't.db'));
 db.saveSettings({ driveRoot: root });
 db.upsertItems(items.map(i => ({ cost: null, price: null, url: '', ...i })), { replace: true });
 const dl = new D.DriveLink(db);
+for (const [id, dir] of before) db.db.prepare('INSERT INTO itemdir(itemId,dir,manual) VALUES(?,?,0)').run(id, dir);
 ok(dl.sync() === 11 && db.getSettings().driveScanAt > 0, 'quét + lưu');
 ok(dl.photosOf('a1').photos.length === 5, 'ảnh của món');
 ok(dl.dirSold('a9') && !dl.dirSold('a1'), 'dirSold theo thư mục');
@@ -81,7 +97,7 @@ dl.setLink('b1', 'Kho/1. Ngọn/Ngọn Cyn 12.5 Radial cũ tẩy zan'); dl.sync(
 let st = dl.state(); ok(st.rows.find(r => r.id === 'b1').manual && st.rows.find(r => r.id === 'b1').dir.endsWith('tẩy zan'), 'chọn tay được nhớ sau khi quét lại');
 ok(!st.warns.some(w => w.itemId === 'b1' && w.kind === 'nodir'), 'hết cảnh báo chưa có thư mục');
 dl.setLink('a7', ''); st = dl.state(); ok(st.rows.find(r => r.id === 'a7').dir === '' && !st.warns.some(w => w.itemId === 'a7' && w.kind === 'nodir'), '"không có thư mục" chọn tay: không cảnh báo');
-dl.setLink('a7', null); st = dl.state(); ok(st.rows.find(r => r.id === 'a7').dir.endsWith('Bao Peri') && !st.rows.find(r => r.id === 'a7').manual, 'bỏ chọn tay → app tự dò lại');
+dl.setLink('a7', null); st = dl.state(); ok(!st.rows.find(r => r.id === 'a7').dir && st.warns.some(w => w.itemId === 'a7' && w.suggest === 'Kho/6. Bao/Bao Peri'), 'bỏ chọn tay → app gợi ý thư mục giống tên');
 let e2 = ''; try { dl.setLink('a1', 'Kho/khong-co'); } catch (e) { e2 = e.message; } ok(/Quét lại/.test(e2), 'chọn thư mục không có → báo lỗi');
 fs.renameSync(path.join(root, 'Kho/1. Ngọn/Ngọn Cyn 12.5 Radial cũ tẩy zan'), path.join(root, 'Kho/1. Ngọn/Ngọn Cyn 12.5 đổi tên')); dl.sync();
 st = dl.state(); ok(st.warns.some(w => w.kind === 'lost' && w.itemId === 'b1'), 'thư mục chọn tay bị đổi tên → nhắc chọn lại');

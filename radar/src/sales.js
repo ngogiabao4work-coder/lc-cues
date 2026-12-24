@@ -3,6 +3,7 @@
 const M = require('./match');
 const finance = require('./order-finance');
 const split = require('./stock-split');
+const photos = require('./sale-photos');
 const { facebookProfile, priceVnd, validSaleDate } = require('../public/sale-input');
 
 const DAY = 86400000;
@@ -100,9 +101,13 @@ class SalesStore {
     for (const [name, value] of [['recordKey', ''], ['driveState', 'none'], ['driveData', ''], ['driveError', '']]) {
       if (!columns.has(name)) this.x.exec(`ALTER TABLE sales_order ADD COLUMN ${name} TEXT NOT NULL DEFAULT '${value}'`);
     }
+    for (const name of ['driveTries', 'driveNextAt']) {
+      if (!columns.has(name)) this.x.exec(`ALTER TABLE sales_order ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+    }
     this.x.exec("CREATE UNIQUE INDEX IF NOT EXISTS sales_order_record_key ON sales_order(recordKey) WHERE recordKey != ''");
     finance.schema(this.x);
     split.schema(this.x);
+    photos.schema(this.x);
   }
 
   transaction(work) {
@@ -247,7 +252,8 @@ class SalesStore {
     // Đơn của cây tách từ dòng nhiều cây: sourceId là dòng gốc giữ ảnh và bài đăng, left là số cây dòng đó còn.
     const source = this.x.prepare(`SELECT i.id sourceId,CASE WHEN i.status='Còn hàng' THEN i.qty ELSE 0 END "left"
       FROM stock_split s JOIN items i ON i.id=s.itemId WHERE s.newId=?`).get(order.itemId);
-    return { ...status, ...source, unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos, payment,
+    const photoReturn = this.x.prepare('SELECT error FROM photo_return WHERE orderId=?').get(id);
+    return { ...status, ...source, ...(photoReturn && { photoReturn }), unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos, payment,
       canCancel: !order.cancelledAt && canCancelOrder(order) };
   }
 
@@ -454,9 +460,9 @@ class SalesStore {
     finance.finishUndo(this.x,order.id);
     if (sale) {
       this.x.prepare('DELETE FROM item_sold_local WHERE itemId=? AND orderId=?').run(order.itemId, order.id);
-      this.x.prepare(`UPDATE items SET status='Còn hàng',price=?,updatedAt=?,
-        notionSaleStatus=CASE WHEN ?=1 THEN 'Còn hàng' ELSE notionSaleStatus END WHERE id=?`)
-        .run(sale.previousPrice, now, restored ? 1 : 0, order.itemId);
+      this.x.prepare("UPDATE items SET status='Còn hàng',price=?,updatedAt=? WHERE id=?").run(sale.previousPrice, now, order.itemId);
+      // Notion vừa được gỡ giá, ngày và khách của lần bán này.
+      if (restored) this.x.prepare("UPDATE items SET notionSaleStatus='Còn hàng',soldPrice=NULL,saleDate='',customerIds='[]' WHERE id=?").run(order.itemId);
     }
     this.x.prepare(`UPDATE sales_order SET cancelledAt=?,notionState='cancelled',notionNextAt=0,notionError='',notionWriteUncertain=0,
       driveError='',notionUndoNote=? WHERE id=?`).run(now, note, order.id);
@@ -466,7 +472,7 @@ class SalesStore {
     return { id: order.id };
   }
 
-  cancelOrder(id, revision, reason, restorePhotos) {
+  cancelOrder(id, revision, reason, returnPhotos) {
     const note = clean(reason, 500);
     if (!note) throw invalid('Ghi lý do hủy đơn');
     return this.transaction(() => {
@@ -476,8 +482,8 @@ class SalesStore {
       if (!canCancelOrder(order)) throw invalid('Đơn có yêu cầu ghi Notion đang thực hiện, chưa xác nhận được hoặc đã ghi. Kiểm tra đồng bộ trước khi điều chỉnh.', 409);
       finance.reserveUndo(this.x,order.id);
       if (order.recordKey) {
-        if (!restorePhotos) throw invalid('Chưa thể hoàn tác ảnh của đơn này', 409);
-        restorePhotos(order);
+        if (!returnPhotos) throw invalid('Chưa thể hoàn tác ảnh của đơn này', 409);
+        returnPhotos(order);
       }
       return this.finishCancellation(order, note);
     });
@@ -504,13 +510,13 @@ class SalesStore {
     });
   }
 
-  finishNotionUndo(orderId, restorePhotos) {
+  finishNotionUndo(orderId, returnPhotos) {
     return this.transaction(() => {
       const order = this.x.prepare("SELECT * FROM sales_order WHERE id=? AND cancelledAt=0 AND notionState='undo_writing'").get(orderId);
       if (!order) throw invalid('Yêu cầu hoàn tác đã thay đổi', 409);
       if (order.recordKey) {
-        if (!restorePhotos) throw invalid('Chưa thể hoàn tác ảnh của đơn này', 409);
-        restorePhotos(order);
+        if (!returnPhotos) throw invalid('Chưa thể hoàn tác ảnh của đơn này', 409);
+        returnPhotos(order);
       }
       this.x.prepare("UPDATE items SET status='Còn hàng', updatedAt=? WHERE id=? AND status='Đã bán' AND NOT EXISTS (SELECT 1 FROM item_sold_local WHERE itemId=?)")
         .run(Date.now(), order.itemId, order.itemId);

@@ -85,7 +85,7 @@ test('Bật trả kho, duyệt đúng một mã và phân biệt đơn cần x�
   const {page,row,sold,calls} = await open(t,1024);
   assert.ok(await page.isDisabled('#stockReturnAuto'));
   sold.enabled = true;
-  const back = {direction:'return',kind:'review',items:[row.items[0]],reason:'Đã có giá chốt',clearDate:true,
+  const back = {direction:'return',kind:'review',items:[row.items[0]],reason:'Đã có giá chốt',
     dir:'Kho/6. Bao/012 Mẫu',revision:'return1'};
   sold.rows = [back,{...back,items:[row.items[1]],revision:'return2',orderId:7,blocked:true}];
   await page.click('#stockImportRefresh');
@@ -103,7 +103,7 @@ test('Bật trả kho, duyệt đúng một mã và phân biệt đơn cần x�
   page.once('dialog',d=>{message=d.message(); return d.dismiss();});
   await approve.click();
   assert.match(message,/#012/);
-  assert.match(message,/Gỡ ngày bán/);
+  assert.match(message,/Giá bán, ngày bán và khách của lần bán này sẽ được gỡ/);
   assert.doesNotMatch(message,/#013/);
   assert.equal(calls.length,1);
   page.once('dialog',d=>d.accept());

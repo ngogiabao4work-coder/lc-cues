@@ -2,6 +2,7 @@
 const { createHash } = require('node:crypto');
 const { facebookProfile } = require('../public/sale-input');
 const { fetchNotionCustomer } = require('./match');
+const { consignRow } = require('./consign-stock');
 
 const SALES_CUTOFF = 1796758800000; // 09/12/2026 02:40 (Việt Nam)
 const CUSTOMER_AGE = 10 * 60000;
@@ -75,11 +76,13 @@ class SaleCheck {
         for (const id of asArray(r.customerIds)) this.expire.run(id);
       }
       const cache = this.customers(now, scope);
+      const hasConsign = this.x.prepare("SELECT 1 FROM sqlite_schema WHERE name='kg_item'").get();
       for (const r of rows) {
-        if (r.id.startsWith('trade:')) continue;
+        if (r.id.startsWith('trade:') || (hasConsign && consignRow(this.x, r.name))) continue;   // ký gửi chốt tiền ở sổ riêng
         const localCustomer = ['store','zalo'].includes(r.channel);
         const notion = r.notionSaleStatus || (r.soldAt ? '' : r.status);
-        const sold = !!r.soldAt || r.place === 'ban' || notion === 'Đã bán';
+        const inSoldFolder = r.place === 'ban' && !this.inventory.drive?.returning?.(r.id);
+        const sold = !!r.soldAt || inSoldFolder || notion === 'Đã bán';
         if (!sold) {
           if (r.firstSoldAt && notion === 'Còn hàng') this.remove.run(r.id);
           continue;
@@ -159,6 +162,8 @@ class SaleCheck {
     this.x.prepare('UPDATE sale_check SET completion=? WHERE itemId=?').run(JSON.stringify(data), itemId);
   }
 
+  forget(itemId) { this.remove.run(itemId); }
+
   completion(itemId) {
     const record = this.x.prepare('SELECT completion FROM sale_check WHERE itemId=?').get(itemId);
     return record?.completion ? JSON.parse(record.completion) : null;
@@ -201,10 +206,11 @@ class SaleCheck {
     const cache = this.customers(this.now(), this.credentials().scope);
     const items = this.summary.all().map(r => this.describe(r, cache));
     const folders = this.folderRows.all(SALES_CUTOFF).map(r => ({ dir:r.dir, name:r.name, photo:asArray(r.photos)[0] || '', mtime:r.mtime }));
-    return { items, folders, count:items.length + folders.length, warn:this.warn };
+    const reopened = this.reopened?.list() || [];
+    return { items, folders, reopened, count:items.length + folders.length + reopened.length, warn:this.warn };
   }
 
-  count() { return this.countRows.get().n + this.countFolders.get(SALES_CUTOFF).n; }
+  count() { return this.countRows.get().n + this.countFolders.get(SALES_CUTOFF).n + (this.reopened?.count() || 0); }
 
   forItem(itemId) {
     const r = this.summary.all().find(row => row.itemId === itemId);

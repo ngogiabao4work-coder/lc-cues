@@ -222,6 +222,7 @@ test('Drive nhận thay đổi đã đồng bộ xuống máy và giữ ảnh c�
   fs.writeFileSync(path.join(folder,'a.jpg'),'ảnh giả');
   db.upsertItems([{id:item,name:'Ngọn Revo',status:'Còn hàng'}],{replace:true});
   sync.refreshDrive();
+  drive.setLink(item,'Kho/1. Ngọn/Ngọn Revo');
   assert.deepEqual(drive.photosOf(item).photos,['a.jpg']);
   fs.writeFileSync(path.join(folder,'b.jpg'),'ảnh giả khác');
   sync.watcher.emit('change','rename',path.join('Kho','1. Ngọn','Ngọn Revo','b.jpg'));

@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.68.0 – Bán, hoàn đơn và ký gửi
+
+- **Khách trả hàng:** Radar mang thư mục ảnh về lại Kho, xoá giá bán, ngày bán và khách của lần bán cũ trên Notion. Sổ của lần đó vẫn còn trong máy. Drive đang khoá hay đang mở ảnh thì Radar tự thử lại, bước nào xong rồi không làm lại.
+- **Dòng có số lượng từ 2 trở lên:** lúc bán ngoài app, chọn **Bán 1 cây** hoặc **Cả N cây**. Bán 1 cây thì phần còn lại giữ nguyên bài đăng. Giá vốn trong báo cáo nhân đúng số cây.
+- **Món đã bán mà Notion lại ghi Còn hàng:** Radar hỏi em là **khách trả hàng** hay **nhập thêm cây mới**. Nhập thêm thì đơn cũ vẫn giữ, bài cũ tạm dừng cho tới khi có ảnh mới.
+- **Thư mục ảnh** chỉ tự nối khi trùng số STT. Tên giống mà thiếu số thì Radar gợi ý, em bấm **Nối thư mục này**. Các thư mục đã nối từ trước giữ nguyên.
+- **Ký gửi lên Notion:** mỗi món có một dòng **KG012 · tên** trong Kho, tự tạo sau khi thấy thư mục khoảng 3 phút. Em đã tự tạo dòng KG thì Radar dùng dòng đó. Bán, trả chủ, khách trả hàng trên Radar thì dòng đó đổi theo. Các dòng này không tính vào hàng của em và không lên web. Tắt ở Cài đặt → Nâng cao → Kết nối kho Notion.
+- **Dùng lại tên thư mục cho cây ký gửi khác** thì cây mới có mã KG riêng, sổ của cây cũ còn nguyên.
+- **Nhận đúng khách cũ** dù link Facebook dán kiểu khác: có m., thiếu www, chữ hoa hay kèm mã theo dõi.
+
 ## v5.67.0 – Đọc đúng khách mua, đúng giá, đúng bài
 
 - **Khách mua không còn bị chặn nhầm** vì viết "em đánh hạng H", "rank I". Radar chỉ tự chặn bài tổ chức giải. Lần mở đầu tiên Radar tự đọc lại bài 30 ngày và gỡ những người bị chặn oan, xem kết quả ở **Nhật ký**.

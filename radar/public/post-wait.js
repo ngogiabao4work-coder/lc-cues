@@ -3,7 +3,7 @@
 (function () {
   let PW = null, pwFilter = 'can', pwBusy = false, pwPick = null, lastPayload = '', pwVersion;
   let openSales = false;
-  let CHECK = { items:[], folders:[], count:0 }, checkBusy = false, checkStatus = '';
+  let CHECK = { items:[], folders:[], reopened:[], count:0 }, checkBusy = false, checkStatus = '';
   let reloadRequested = false;
   const dm = t => t ? new Date(t).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : '';
   const { formatPrice } = saleInput;
@@ -119,6 +119,22 @@
     return /^[\da-f]{32}$/i.test(row.itemId) ? 'https://www.notion.so/' + row.itemId : '';
   }
 
+  function pwReopenedCard(r) {
+    const day = r.date.split('-').reverse().join('/');
+    return `<article class="pw-card pw-sale-card" data-reopened="${esc(r.itemId)}"><div class="pw-bd">
+      <div class="pw-h"><b>${esc(r.name)}</b></div>
+      <p>Radar đã ghi bán ${esc(day)} giá ${formatPrice(r.price)}${r.buyer ? ' cho ' + esc(r.buyer) : ''}, nhưng Kho Notion lại ghi Còn hàng. Khách trả hay nhập thêm?</p>
+      <div class="row pw-act"><button class="btn" data-answer="return">Khách trả</button>
+        <button class="btn" data-answer="restock">Nhập thêm cây khác</button></div></div></article>`;
+  }
+  async function pwReopened(b) {
+    const itemId = b.closest('[data-reopened]').dataset.reopened, back = b.dataset.answer === 'return';
+    if (!confirm(back ? 'Khách trả hàng: bỏ lần bán này khỏi doanh thu, trả ảnh về Kho và bán lại. Kiểm tra hoàn tiền trước khi duyệt.'
+      : 'Nhập thêm: giữ nguyên lần bán cũ. Dòng này thành cây mới, bài cũ để tắt cho tới khi thêm ảnh cây mới.')) return;
+    await api('/api/sales/reopened', 'POST', { itemId, action:b.dataset.answer, confirm:true });
+    flash(back ? 'Đang hoàn lần bán' : 'Đã giữ lần bán cũ và mở lại món');
+    await pwLoad();
+  }
   function pwSaleCard(row, folder = false) {
     const href = !folder && pwNotionHref(row);
     const date = row.date ? row.date.split('-').reverse().join('/') : '';
@@ -251,14 +267,14 @@
     // lệch thư mục ↔ Notion
     const W = PW.warns.filter(w => w.kind !== 'orphan'), imp = W.filter(w => ['notion', 'move', 'nodir', 'lost', 'sharedlive'].includes(w.kind)), np = W.filter(w => w.kind === 'nophoto');
     const icon = { notion: '<i class="dot" style="background:var(--ban)"></i>', move: '<i class="dot paused"></i>', nodir: '<svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>', lost: '<svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>', orphan: '<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>', nophoto: '<svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>', sharedlive: '<svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>' };   // v4.3.28: chấm màu + icon thay emoji
-    const wl = list => list.map(w => `<li>${icon[w.kind] || '•'} ${esc(w.text)}${w.itemId && ['nodir', 'lost', 'nophoto'].includes(w.kind) ? ` <button class="btn pw-sm" data-pick="${esc(w.itemId)}">Chọn thư mục</button>` : ''}${w.itemId && w.kind === 'nodir' ? ` <button class="btn pw-sm" data-mkdir="${esc(w.itemId)}">📁 Tạo thư mục</button>` : ''}</li>`).join('');
+    const wl = list => list.map(w => `<li>${icon[w.kind] || '•'} ${esc(w.text)}${w.suggest ? ` <button class="btn pw-sm" data-use="${esc(w.itemId)}" data-dir="${esc(w.suggest)}">Nối thư mục này</button>` : ''}${w.itemId && ['nodir', 'lost', 'nophoto'].includes(w.kind) ? ` <button class="btn pw-sm" data-pick="${esc(w.itemId)}">Chọn thư mục</button>` : ''}${w.itemId && w.kind === 'nodir' ? ` <button class="btn pw-sm" data-mkdir="${esc(w.itemId)}">📁 Tạo thư mục</button>` : ''}</li>`).join('');
     $('#pw_warn').innerHTML = !W.length ? '' : `<details class="pw-warn" ${imp.some(w => ['notion', 'move', 'sharedlive'].includes(w.kind)) ? 'open' : ''}><summary>${imp.length ? `<b>Thư mục ${svgIco('arrow-left-right')} Notion: ${imp.length} chỗ lệch</b>` : ''}${np.length ? `${imp.length ? ' · ' : ''}${np.length} món chưa có ảnh` : ''}</summary>
       ${imp.length ? `<ul>${wl(imp)}</ul>` : ''}${np.length ? `<details><summary>Món có thư mục nhưng chưa có ảnh JPG (${np.length})</summary><ul>${wl(np)}</ul></details>` : ''}
       <p class="mut" style="margin:var(--s-6px) 0 0">Thư mục nằm trong <b>Đã Bán</b> thì app ngừng đăng món đó ngay, kể cả khi Notion chưa sửa.</p></details>`;
     // danh sách
     const selected = new Set(PW.filters[pwFilter] || []);
     const show = rows.filter(r => selected.has(r.id));
-    const cards = pwFilter === 'sales' ? [...CHECK.items.map(r=>pwSaleCard(r)), ...CHECK.folders.map(r=>pwSaleCard(r,true))]
+    const cards = pwFilter === 'sales' ? [...(CHECK.reopened || []).map(pwReopenedCard), ...CHECK.items.map(r=>pwSaleCard(r)), ...CHECK.folders.map(r=>pwSaleCard(r,true))]
       : pwFilter === 'drive' ? unlinked.map(pwDriveCard) : show.map(pwCard);
     $('#pw_warn').hidden = pwFilter === 'sales';
     $('#pw_list').classList.toggle('pw-review-grid', pwFilter === 'sales');
@@ -266,8 +282,14 @@
     postLayout.filterWaiting(rows);
     if (pwFilter === 'sales') pwBindSale();
     $$('#pw_root [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick, {trigger:pwTrigger(b)})));
+    $$('#pw_root [data-use]').forEach(b => b.onclick = ButtonUI.action(async () => {
+      await api('/api/drive/link', 'POST', { itemId: b.dataset.use, dir: b.dataset.dir });
+      flash('Đã nối thư mục');
+      await pwLoad();
+    }));
     $$('#pw_root [data-mkdir]').forEach(b => b.onclick = ButtonUI.action(() => pwMkdir(b.dataset.mkdir, b)));
     $$('#pw_list [data-later]').forEach(b => b.onclick = ButtonUI.action(() => pwLater(b.dataset.later, b.dataset.back === '1')));
+    $$('#pw_list [data-answer]').forEach(b => b.onclick = ButtonUI.action(() => pwReopened(b)));
     $$('#pw_list [data-remove]').forEach(b => b.onclick = () => pwOpenRemove(b));
     $$('#pw_list [data-record-sale]').forEach(b => b.onclick = () => saleRecord.open(b.dataset.recordSale, { trigger: pwTrigger(b), saved: () => pwLoad() }));
     $$('#pw_list [data-new]').forEach(b => b.onclick = ButtonUI.action(() => pwEdit(PW.rows.find(r => r.id === b.dataset.new))));
@@ -366,7 +388,8 @@
     }
 
     const fold = pv.folder;
-    const values = { price: pv.price || '', date: pv.today, facebookLink: pv.facebookLink || '', buyer: pv.buyer || '', note: '', customerId: '' };
+    const lot = pv.qty > 1, recordKey = crypto.randomUUID();
+    const values = { count: '', price: lot ? '' : pv.price || '', date: pv.today, facebookLink: pv.facebookLink || '', buyer: pv.buyer || '', note: '', customerId: '' };
     let last;
     const remember = form => {
       for (const name of Object.keys(values)) {
@@ -377,8 +400,13 @@
     const draw = (reason = complete ? 'ban' : 'nham', result = null) => {
       const sold = reason === 'ban';
       const stepRows = result ? `<ul class="pw-steps">${result.steps.map(x => `<li class="${x.ok ? 'y' : 'n'}">${x.ok ? '✓' : '✗'} <b>${esc(x.label)}</b> – ${esc(x.msg)}</li>`).join('')}</ul>` : '';
-      const saleFields = `<div class="pw-sold">
-        <div class="pw-sale-field"><label for="pw_price">Giá bán <span>(bắt buộc)</span></label>
+      const one = values.count === 'one';
+      const count = lot ? `<fieldset class="pw-reason pw-count"><legend>Dòng này có ${pv.qty} cây. Lần này bán mấy cây?</legend>
+        <label><input type="radio" name="count" value="one" ${one ? 'checked' : ''} ${pv.oneIssue ? 'disabled' : ''}> 1 cây, còn ${pv.qty - 1} cây bán tiếp</label>
+        <label><input type="radio" name="count" value="all" ${values.count === 'all' ? 'checked' : ''}> Cả ${pv.qty} cây</label>
+        ${pv.oneIssue ? `<p class="pw-field-help">${esc(pv.oneIssue)}</p>` : ''}</fieldset>` : '';
+      const saleFields = `${count}<div class="pw-sold">
+        <div class="pw-sale-field"><label for="pw_price">${lot && !one ? `Tổng tiền ${pv.qty} cây` : 'Giá bán'} <span>(bắt buộc)</span></label>
           <input id="pw_price" name="price" type="text" value="${esc(values.price)}" placeholder="Ví dụ 1m8" required maxlength="18" autocomplete="off" aria-describedby="pw_price_help">
           <p id="pw_price_help" class="pw-field-help" aria-live="polite"></p></div>
         <div class="pw-sale-field"><label for="pw_date">Ngày bán</label>
@@ -408,7 +436,8 @@
             ${[['tra', 'Trả lại chủ'], ['nham', 'Nhập nhầm / trùng'], ['khac', 'Khác']].map(([k, t]) => `<label><input type="radio" name="reason" value="${k}" ${k === reason ? 'checked' : ''}> ${t}</label>`).join(' ')}
           </fieldset>`}
           ${sold ? saleFields : `<label>Ghi chú <input name="note" maxlength="200" value="${esc(values.note)}"></label>`}
-          <fieldset class="pw-choices"><legend>Làm gì</legend>
+          ${one ? `<p class="pw-field-help">Radar trả thư mục ảnh về Kho, bật lại bài, tách 1 cây ra dòng riêng trên Notion rồi ghi bán cây đó.</p>` : ''}
+          <fieldset class="pw-choices" ${one ? 'hidden' : ''}><legend>Làm gì</legend>
             <label><input type="checkbox" checked disabled> <span>Ngừng đăng món (${pv.jobs.length ? pv.jobs.length + ' bài' : 'chưa có bài'})</span></label>
             <label><input type="checkbox" name="notion" ${notion ? 'checked' : ''} ${pv.notion && !complete ? '' : 'disabled'}> <span>${sold ? 'Notion: ghi giá, ngày bán và nối khách trong CSKH' : 'Notion: xoá món (vào Thùng rác Notion, khôi phục được 30 ngày)'}${pv.notion ? '' : ' – Notion chưa kết nối'}</span></label>
             ${sold && !result && pv.notionIssue ? `<p id="pw_notion_issue" class="pw-field-help is-error" role="status">${esc(pv.notionIssue)}</p>` : ''}
@@ -439,7 +468,7 @@
           price ? '= ' + formatPrice(price) : 'Ví dụ 1m8 hoặc 950k');
         fieldHelp(fields.facebookLink, '#pw_facebook_help', fbError, fbError ? 'Không phải link Facebook' :
           fb ? fb.url : 'Dán link trang cá nhân hoặc link Messenger có mã số.');
-        if (!result) submit.disabled = pick.busy || !price || !fb || !saleInput.validSaleDate(saleDate());
+        if (!result) submit.disabled = pick.busy || (lot && !fields.count.value) || !price || !fb || !saleInput.validSaleDate(saleDate());
       };
 
       for (const radio of form.querySelectorAll('input[name=reason]')) radio.onchange = () => {
@@ -447,6 +476,12 @@
         remember(form);
         draw(radio.value);
         $('#pw_rm input[name=reason]:checked').focus();
+      };
+      if (lot && sold && !result) for (const radio of fields.count) radio.onchange = () => {
+        if (pick.busy) return;
+        remember(form);
+        draw(reason);
+        $('#pw_rm input[name=count]:checked').focus();
       };
       if (sold) {
         updateSale();
@@ -474,13 +509,13 @@
           remember(form);
           if (sold && (!amount() || !customer() || !saleInput.validSaleDate(saleDate()))) { updateSale(); return; }
           body = {
-            itemId, reason, complete, confirm: true, notion: fields.notion.checked, drive: fields.drive.checked, customerId: values.customerId,
+            itemId, reason, complete, confirm: true, ...(lot && { count: values.count, recordKey }), notion: fields.notion.checked, drive: fields.drive.checked, customerId: values.customerId,
             price: sold ? amount() : 0, date: sold ? saleDate() : '',
             facebookLink: sold ? customer().url : '', buyer: sold ? values.buyer.trim() : '', note: values.note
           };
           const what = [body.notion && (sold ? 'ghi giao dịch và nối khách trên Notion' : 'XOÁ món trên Notion'),
             body.drive && (sold ? 'chuyển thư mục sang Đã Bán' : 'XOÁ thư mục ảnh trên Drive')].filter(Boolean);
-          if (!confirm(`${complete ? 'Lưu bổ sung cho' : sold ? 'Ghi đã bán' : 'Xoá'} “${pv.name}”?${complete ? '' : '\n– Ngừng đăng món'}${what.map(w => '\n– ' + w).join('')}${sold ? '' : '\n(Notion và Drive giữ trong Thùng rác 30 ngày)'}`)) return;
+          if (!confirm(one ? `Ghi bán 1 cây “${pv.name}”? ${pv.qty - 1} cây còn lại bán tiếp.` : `${complete ? 'Lưu bổ sung cho' : sold ? 'Ghi đã bán' : 'Xoá'} “${pv.name}”?${complete ? '' : '\n– Ngừng đăng món'}${what.map(w => '\n– ' + w).join('')}${sold ? '' : '\n(Notion và Drive giữ trong Thùng rác 30 ngày)'}`)) return;
           if (sold) values.date = body.date;
           last = body;
         }
@@ -493,6 +528,13 @@
         submit.textContent = sold ? 'Đang ghi…' : 'Đang xoá…';
         try {
           const r = await api('/api/post/waiting/remove', 'POST', body);
+          if (r.recordOrderId) {
+            pick.busy = false;
+            pick.refresh = true;
+            pwClose();
+            saleRecord.view(r.recordOrderId, pick.trigger);
+            return;
+          }
           const steps = retry ? result.steps.map(x => r.steps.find(y => y.key === x.key) || x) : r.steps;
           const ok = steps.every(x => x.ok);
           pick.busy = false;

@@ -216,7 +216,9 @@ function undoConsignedSale(x,row,reason,at) {
   // Khách trả hàng cho cửa hàng. Giữ lại sổ lần bán cũ và để chủ shop tự bật đăng lại.
   x.prepare('INSERT INTO sales_kg_return(ref,name,owner,price,at,cancelledAt,reason) VALUES(?,?,?,?,?,?,?)')
     .run(row.ref,item.name,item.owner,item.final,item.closedAt || 0,at,reason);
-  x.prepare("UPDATE kg_item SET state='open',closedAt=NULL,final=NULL,rev=rev+1 WHERE id=?").run(id);
+  x.prepare("UPDATE kg_item SET state='open',closedAt=NULL,final=NULL,lastPhotos='[]',goneAt=0,rev=rev+1 WHERE id=?").run(id);
+  // Dòng ký gửi chưa kịp ghi Đã bán lên Notion thì khỏi ghi nữa.
+  if (x.prepare("SELECT 1 FROM sqlite_schema WHERE name='invoice_consigned'").get()) x.prepare("DELETE FROM invoice_consigned WHERE ref=? AND page=''").run(row.ref);
   if (item.job) x.prepare(`UPDATE pjob SET status='dang',active=0,soldAt=0,note='',updatedAt=?
     WHERE id=? AND kind='kygui'`).run(at,item.job);
   x.prepare("INSERT INTO kg_event(item,action,amount,at) VALUES(?,'buyer_return',?,?)").run(id,item.final,at);

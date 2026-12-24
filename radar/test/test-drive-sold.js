@@ -191,23 +191,24 @@ test('Chuyển lần nữa trong lúc trả kho tạo lượt duyệt bán mới
   assert.equal(row.kind,'review');
 });
 
-test('Trả kho giữ ngày tự nhập kể cả trùng hôm nay, ngày đã sửa và khoảng ngày',async t=>{
+test('Trả kho gỡ ngày bán cũ kể cả ngày tự nhập, ngày đã sửa và khoảng ngày, máy giữ bản ghi',async t=>{
   for (const type of ['existing','edited','range']) {
     const f = await sale(t,{date:type==='existing'?'2026-12-20':''});
     if (type==='edited') f.page['Ngày Bán'].date.start='2026-12-15';
     if (type==='range') f.page['Ngày Bán'].date.end='2026-12-23';
-    const day = structuredClone(f.page['Ngày Bán'].date);
+    const day = f.page['Ngày Bán'].date.start;
     await f.sync.refreshNotion();
     f.undo();
     await f.sync.backgroundDrive();
     f.io.now+=61000;
     await f.sold.pushOne();
-    assert.deepEqual(f.writes()[1].body.properties,{'Trạng Thái':{select:{name:'Còn hàng'}}});
-    assert.deepEqual(f.page['Ngày Bán'].date,day);
+    assert.deepEqual(f.writes()[1].body.properties,{'Trạng Thái':{select:{name:'Còn hàng'}},'Ngày Bán':{date:null}});
+    assert.equal(f.page['Ngày Bán'].date,null);
+    assert.equal(f.db.db.prepare('SELECT clearedDate FROM drive_return_log').get().clearedDate,day);
   }
 });
 
-test('Trả kho chỉ sau duyệt theo mã khi đã có giá chốt (kể cả 0) hoặc khách, giữ các dữ liệu đó',async t=>{
+test('Trả kho chỉ sau duyệt theo mã khi đã có giá chốt (kể cả 0) hoặc khách, rồi gỡ khỏi Notion và lưu trên máy',async t=>{
   for (const price of [500000,0,null]) {
     const f = await sale(t);
     if (price===null) f.page['Khách Hàng.'].relation.push({id:OTHER});
@@ -228,8 +229,10 @@ test('Trả kho chỉ sau duyệt theo mã khi đã có giá chốt (kể cả 0
     await assert.rejects(f.sold.act(approve(row)),{http:409});
     await f.sold.pushOne();
     assert.equal(f.page['Trạng Thái'].select.name,'Còn hàng');
-    assert.equal(f.page['Giá Bán'].number,price);
-    assert.deepEqual(f.page['Khách Hàng.'].relation,price===null ? [{id:OTHER}] : []);
+    assert.equal(f.page['Giá Bán'].number,null);
+    assert.deepEqual(f.page['Khách Hàng.'].relation,[]);
+    const {notion} = JSON.parse(f.db.db.prepare('SELECT localSale FROM drive_return_log').get().localSale);
+    assert.deepEqual([notion.price,notion.customerIds],[price,price===null ? [OTHER] : []]);
     assert.equal(f.sold.view().rows.length,0);
   }
 });

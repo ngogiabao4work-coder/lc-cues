@@ -80,7 +80,7 @@ class DriveSold {
         const strong = current && (!custom || soldDir(custom) === dir) && (r.manual || r.score === 1)
           && (!prefix || prefix.n === r.stt);
         const linked = current && r.stt > 0 && !prefix?.k && !r.id.startsWith('trade:');
-        const eligible = linked && !r.booked
+        const eligible = linked && !r.booked && !this.drive.returning?.(r.id)
           && r.status === 'Còn hàng' && r.notionSaleStatus === 'Còn hàng';
         if (!groups.has(dir)) groups.set(dir,[]);
         groups.get(dir).push({id:r.id, name:r.name, code:String(r.stt).padStart(3,'0'), strong:!!strong, eligible, qty:r.qty,
@@ -272,7 +272,7 @@ class DriveSold {
       this.importer.write(()=>{
         this.sql.prepare(`UPDATE items SET status='Đã bán',notionSaleStatus='Đã bán',saleDate=? WHERE id=?`)
           .run(result.date,id);
-        this.returns.confirmSale(scope,row.dir,id,result);
+        this.returns.confirmSale(scope,row.dir,id);
         this.save(row,remaining.length ? 'waiting' : 'done',remaining);
       });
       sync.db.invalidateItemCache();

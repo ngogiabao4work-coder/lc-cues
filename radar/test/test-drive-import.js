@@ -298,7 +298,7 @@ test('Mất liên kết tự động sau khi xóa trang không làm Radar tạo 
   const {imp,records,sync,io,writes}=await setup(t);
   records.push({id:itemId,name:'Bao Omega Alpha',status:'Còn hàng',stt:44});
   await imp.act({action:'toggle',enabled:true});
-  assert.equal(imp.view().rows.length,0);
+  assert.equal(imp.view().rows[0].kind,'blocked');   // trùng tên thì chờ nối tay, không tạo thêm
   records.length=0;
   await sync.refreshNotion();
   await imp.auto();

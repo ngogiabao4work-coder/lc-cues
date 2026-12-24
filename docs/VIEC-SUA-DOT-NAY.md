@@ -9,8 +9,8 @@ Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1,
 | 1. Nhóm đăng bài | 5, kho 200 nhóm, mức đăng mỗi ngày | Xong ở 5.65.0 |
 | 2. Tình trạng acc Facebook | 3, 4, 6 | Xong ở 5.66.0 |
 | 3. Khách hỏi và đọc giá | 9 đến 17 | Xong ở 5.67.0 |
-| 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Đang làm |
-| 5. Web lccues.com | 27 đến 36 | Chờ làm |
+| 4. Bán, hoàn đơn, ký gửi | 18 đến 26 | Xong ở 5.68.0 |
+| 5. Web lccues.com | 27 đến 36 | Đang làm |
 | 6. Bài đăng và giao diện | 6, 37 đến 43, xoá bài quá 1 tháng | Chờ làm |
 
 ## Nhóm 1 · Nhóm đăng bài
@@ -48,20 +48,19 @@ Long chốt 24/12: chia theo hãng (riêng và chung, đăng cả hai), nhóm c�
 
 **Chưa làm:** tự quét lại sau khi mở app, vì Long chưa chọn.
 
-## Nhóm 4 · Bán, hoàn đơn, ký gửi
+## Nhóm 4 · Bán, hoàn đơn, ký gửi (xong, 5.68.0)
 
-- [ ] **18.** Dòng nhiều cây bị đóng như một lần bán khi kéo thư mục. `src/item-remove.js`
-- [ ] **19.** Cây khách trả, bán lại thì mất doanh thu lần sau. `src/match.js`
-- [ ] **20.** Hoàn đơn kẹt khi Drive cấp lại số thư mục. `src/item-remove.js`, `src/inventory-sync.js`
-- [ ] **21.** Ký gửi khách trả mà Notion vẫn ghi Đã bán. `src/order-finance.js`, `src/web/invoice-checkout.js`
-- [ ] **22.** Món trùng tên lấy nhầm thư mục ảnh. `src/drive.js`
-- [ ] **23.** Sửa Notion về Còn hàng mà Radar vẫn Đã bán. `src/db.js`
-- [ ] **24.** Một khách thành nhiều trang khách. `src/match.js`
-- [ ] **25.** Cây ký gửi dùng lại tên thư mục cũ không hiện. `src/consign.js`
-- [ ] **26.** Tự tạo dòng ký gửi có mã KG trên Notion. `src/job-close.js`
-- [ ] Làm lại hoàn đơn thành từng bước có lưu. Nối thư mục ảnh chỉ theo STT.
+- [x] **18.** Dòng nhiều cây: bán ngoài app hỏi 1 cây hay cả dòng, giá vốn nhân đúng số cây. `src/item-remove.js`, `src/market-capital.js`
+- [x] **19.** Cây khách trả, bán lại thì mất doanh thu lần sau. Giờ hoàn đơn xoá giá, ngày, khách của lần cũ trên Notion, sổ hoàn vẫn giữ trong máy. `src/match.js`, `src/sales.js`
+- [x] **20.** Hoàn đơn kẹt khi Drive cấp lại số thư mục hoặc đang khoá ảnh. Từng bước được lưu và tự thử lại. `src/sale-photos.js`
+- [x] **21.** Khách trả món ký gửi thì dòng Notion về Còn hàng. `src/consign-notion.js`
+- [x] **22.** Thư mục ảnh chỉ tự nối theo STT, tên giống thì gợi ý. `src/drive.js`
+- [x] **23.** Notion về Còn hàng mà Radar vẫn Đã bán: hỏi là khách trả hay nhập thêm. `src/reopened.js`
+- [x] **24.** So khách theo tài khoản Facebook, kiểu link nào cũng nhận. `src/customer-match.js`
+- [x] **25.** Dùng lại tên thư mục ký gửi thì cây mới có mã KG riêng. `src/consign.js`
+- [x] **26.** Tự tạo dòng "KG012 · tên" trên Notion, đổi theo khi bán, trả chủ, khách trả. `src/consign-notion.js`
 
-**Cần chốt:** cho Radar tự tạo dòng ký gửi trên Notion không, cây khách trả thì gộp lại dòng gốc hay để dòng riêng.
+**Claude chọn khi Long chưa chốt:** tự tạo dòng KG (tắt được trong Cài đặt), cây khách trả giữ lại dòng gốc, bán 1 cây thì phần còn lại vẫn đăng, nhập thêm thì bài cũ dừng tới khi có ảnh mới.
 
 ## Nhóm 5 · Web lccues.com
 

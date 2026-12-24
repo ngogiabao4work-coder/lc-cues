@@ -79,6 +79,9 @@ class DriveImport {
       SELECT ?,m.dir,i.name,'linked',m.itemId,?
       FROM itemdir m JOIN items i ON m.itemId=i.id JOIN drivedirs d ON m.dir=d.dir
       WHERE d.place='kho' AND m.dir<>''`).run(scope,this.now());
+    // Thư mục trùng tên món đang có nhưng chờ em xem ảnh rồi nối. Sau này xoá món thì cũng không tự tạo lại.
+    const keep = this.sql.prepare("INSERT OR IGNORE INTO drive_import(scope,dir,title,state,itemId,at) VALUES(?,?,?,'linked',?,?)");
+    for (const row of this.folders()) if (row.kind === 'blocked' && row.matches[0]) keep.run(scope,row.dir,row.title,row.matches[0].id,this.now());
   }
 
   folders() {
@@ -163,8 +166,9 @@ class DriveImport {
   // Chỉ theo tên mới khi gốc cũ đã mất và có đúng một thư mục phù hợp.
   confirmedFolder(row, link, stt) {
     if (this.sql.prepare("SELECT 1 FROM drivedirs WHERE dir=? AND place='kho'").get(row.dir)) {
-      if ((!row.itemId || link?.manual) && link?.dir !== row.dir) return '';
-      return row.dir;
+      // Món chưa nối đâu cả thì nhận, vì chính Radar vừa gửi tạo món này từ thư mục đó.
+      const elsewhere = link && link.dir !== row.dir && (link.manual || (link.dir && !row.itemId));
+      return elsewhere ? '' : row.dir;
     }
     if (!link?.manual || !link.dir) return '';
     const folders = this.sql.prepare("SELECT dir,name,catName FROM drivedirs WHERE place='kho'").all();

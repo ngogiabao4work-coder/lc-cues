@@ -32,11 +32,16 @@ const items = [
   { id: 'mystery', stt: 91, name: 'Peri gì đó', status: 'Còn hàng' }];
 db.upsertItems(items.map(i => ({ cost: null, price: null, url: '', ...i })), { replace: true });
 ok(db.db.prepare("SELECT stt FROM items WHERE id='darius'").get().stt === 87, 'lưu STT từ Notion vào kho của app');
-const dl = new D.DriveLink(db); dl.sync();
+const dl = new D.DriveLink(db);
+// Liên kết theo tên mà bản cũ đã tự nối.
+for (const [id, dir] of Object.entries({ m6: 'Kho/2. Chuôi/How M6', ani: 'Kho/6. Bao/Roadline 2x4 30 Ani', bkr: 'Kho/3. Phá/Ngọn Phá BKR thay phíp', pd05: 'Đã Bán/2. Chuôi/Chuôi PD05' })) {
+  db.db.prepare('INSERT INTO itemdir(itemId,dir,manual) VALUES(?,?,0)').run(id, dir);
+}
+dl.sync();
 dl.setLink('ps05', 'Kho/2. Chuôi/Peri PS05 (1) + (2)'); dl.setLink('cps05', 'Kho/2. Chuôi/Peri PS05 (1) + (2)');
 dl.setLink('kbeta', 'Kho/1. Ngọn/Ngọn Kbeta');   // nối tay
 const linkOf = id => db.db.prepare('SELECT dir FROM itemdir WHERE itemId = ?').get(id)?.dir;
-ok(linkOf('m6') === 'Kho/2. Chuôi/How M6' && linkOf('ani') === 'Kho/6. Bao/Roadline 2x4 30 Ani', 'trước khi xếp: app tự nối món ↔ thư mục tên lệch');
+ok(linkOf('m6') === 'Kho/2. Chuôi/How M6' && linkOf('ani') === 'Kho/6. Bao/Roadline 2x4 30 Ani', 'trước khi xếp: giữ món ↔ thư mục tên lệch đã nối');
 
 ok(D.catOf('Ngọn Darius Phan uni phá') === 'pha' && D.catOf('Chuôi phá bk4 SW') === 'pha' && D.catOf('Ngọn Phá BKR') === 'pha', 'ngọn phá / chuôi phá → Phá (Long chốt)');
 ok(D.catOf('Phá nhảy Khỉ Trắng') === 'pha nhay' && D.catOf('The Crack 2025 Bạc') === 'pha' && D.catOf('Nguyên bộ Peri') === 'nguyen bo' && D.catOf('Peri gì đó') === '', 'Phá nhảy / tên hãng phá / Nguyên bộ / không đoán bừa');

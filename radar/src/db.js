@@ -88,7 +88,7 @@ const DEFAULT_SETTINGS = {
   postPausedUntil: {},     // acc → thời điểm hết tạm dừng (do FB cảnh báo)
   notionDb: '55b60619a61d4b0d881bc6dc157c05a2',   // v2.2: database "Kho gậy billiards của Long"
   notionSource: '', notionSyncedKey: '', notionSyncedSource: '', notionIncomplete: 0,
-  notionCustomerSource: '', notionCustomerDb: '', saleCheckBaselineAt: 0, driveAutoCreate: true, driveAutoInit: 0, postPeakFocus: true, captionCleanV1: 0, captionCleanBackup: {},
+  notionCustomerSource: '', notionCustomerDb: '', saleCheckBaselineAt: 0, driveAutoCreate: true, kgNotion: true, driveAutoInit: 0, postPeakFocus: true, captionCleanV1: 0, captionCleanBackup: {},
   matchDays: 7,
   skipModels: [],          // v2.4: Hàng không bán – [{ brand, model, label }] (model '' = cả hãng)
   skipBudgetOn: false, skipBudgetMax: 1500000, skipCats: [], skipWords: [],   // v2.6: từ khoá né [{ kw }] (Radar → K)

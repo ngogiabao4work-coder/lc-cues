@@ -57,6 +57,17 @@ function schema(x) {
   x.exec("CREATE TABLE IF NOT EXISTS kg_owner (name TEXT PRIMARY KEY, alias TEXT DEFAULT '', contact TEXT DEFAULT '', note TEXT DEFAULT '', rev INTEGER DEFAULT 0);" +
     "CREATE TABLE IF NOT EXISTS kg_item (id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, dir TEXT NOT NULL UNIQUE, identity TEXT DEFAULT '', name TEXT NOT NULL, job INTEGER UNIQUE, asking INTEGER, due INTEGER, note TEXT DEFAULT '', state TEXT DEFAULT 'open', final INTEGER, closedAt INTEGER, paidAt INTEGER, rev INTEGER DEFAULT 0);" +
     "CREATE TABLE IF NOT EXISTS kg_event (id INTEGER PRIMARY KEY, item INTEGER, action TEXT, amount INTEGER, at INTEGER);");
+  const columns=new Set(x.prepare('PRAGMA table_info(kg_item)').all().map(c=>c.name));
+  if(!columns.has('lastPhotos'))x.exec("ALTER TABLE kg_item ADD COLUMN lastPhotos TEXT NOT NULL DEFAULT '[]'");
+  if(!columns.has('goneAt'))x.exec('ALTER TABLE kg_item ADD COLUMN goneAt INTEGER NOT NULL DEFAULT 0');
+}
+const closed=row=>['sold','returned'].includes(row.state);
+// Cùng đường dẫn nhưng là cây khác: thư mục khác, ảnh khác, và từng mất khỏi Drive hoặc không còn tấm ảnh cũ nào.
+function reused(row,f) {
+  if(!closed(row) || !f.photos.length || row.identity && f.identity && row.identity===f.identity)return false;
+  const before=JSON.parse(row.lastPhotos), kept=before.filter(name=>f.photos.includes(name)).length;
+  if(before.length && kept===before.length && kept===f.photos.length)return false;
+  return before.length>0 && !kept || row.goneAt>0 && !!row.identity && !!f.identity;
 }
 class Consign {
   constructor({poster,drive,mediaDir,dataDir}) {
@@ -110,8 +121,20 @@ class Consign {
             } else {
               x.prepare('INSERT INTO kg_item(owner,dir,name,identity) VALUES(?,?,?,?)').run(f.owner,f.dir,f.name,f.identity);
             }
-          } else if(!row.identity && f.identity) x.prepare('UPDATE kg_item SET identity=? WHERE id=?').run(f.identity,row.id);
+          } else if(reused(row,f)) {
+            // Thư mục của món đã đóng được dùng lại cho cây khác: món cũ giữ sổ, cây mới có mã KG riêng.
+            const old=row.dir+'#'+row.id;
+            x.prepare('UPDATE kg_item SET dir=?,rev=rev+1 WHERE id=?').run(old,row.id);
+            if(row.job)x.prepare("UPDATE pjob SET srcDir=? WHERE id=? AND kind='kygui'").run(old,row.job);
+            x.prepare('INSERT INTO kg_item(owner,dir,name,identity) VALUES(?,?,?,?)').run(f.owner,f.dir,f.name,f.identity);
+          } else {
+            if(!row.identity && f.identity) x.prepare('UPDATE kg_item SET identity=? WHERE id=?').run(f.identity,row.id);
+            if(closed(row)) x.prepare('UPDATE kg_item SET lastPhotos=?,goneAt=0 WHERE id=?')
+              .run(f.photos.length?JSON.stringify(f.photos):row.lastPhotos,row.id);
+          }
         }
+        for(const row of x.prepare("SELECT id,dir FROM kg_item WHERE state IN ('sold','returned') AND goneAt=0").all())
+          if(!current.has(row.dir)) x.prepare('UPDATE kg_item SET goneAt=? WHERE id=?').run(Date.now(),row.id);
       });
       this.folders=new Map(items.map(f=>[f.dir,f]));
       this.error=partners.length?'':'Chưa tìm thấy thư mục hàng ký gửi. Kiểm tra Drive rồi đồng bộ lại.';
@@ -133,7 +156,7 @@ class Consign {
         missing:!f,today:stats.byJob.get(i.job)?.n||0,last:stats.byJob.get(i.job)?.last||0};
     });
     return {rows,owners:this.x.prepare('SELECT * FROM kg_owner ORDER BY name').all(),
-      err:this.error,at:this.scanned,today:stats.kg,total:stats.total,backup:this.backup};
+      err:this.error,notionErr:this.pages?.problem()||'',at:this.scanned,today:stats.kg,total:stats.total,backup:this.backup};
   }
   get(id) {
     const row=this.x.prepare('SELECT * FROM kg_item WHERE id=?').get(id);

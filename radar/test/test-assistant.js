@@ -77,7 +77,7 @@ test('hủy đơn rồi ghi bán riêng trong Kho, doanh số chỉ tính lần 
   t.mock.timers.tick(30000);
   const {ItemRemover}=require('../src/item-remove');
   const remover=new ItemRemover({
-    db,sales,poster:{store:new PostStore(db)},inventory:{refreshDrive(){}}
+    db,sales,drive:{},poster:{store:new PostStore(db)},inventory:{refreshDrive(){}}
   });
   const result=await remover.remove({
     itemId:'sample1',reason:'ban',confirm:true,only:['post'],date:'2026-01-15',

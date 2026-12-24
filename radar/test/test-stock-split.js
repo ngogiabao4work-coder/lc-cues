@@ -111,7 +111,7 @@ test('ghi bán một trong ba cây: tách dòng riêng, dòng gốc còn hai và
 
   assert.equal((await f.sell(body)).id, order.id);
   assert.equal(f.posts().length, 1);
-  f.remover.pushDriveOrder();
+  f.remover.photos.push();
   await f.inventory.pushOne();
   const done = f.sales.orderSync(order.id);
   assert.deepEqual([done.notionState, done.driveState], ['sent', 'skipped']);
@@ -285,11 +285,11 @@ test('hoàn đơn trả cây về dòng riêng, dòng gốc giữ nguyên số',
   for (const written of [false, true]) {
     const f = fixture(t), order = await f.sell(f.body()), scope = f.inventory.writableScope();
     const lead = f.sales.lead(f.x.prepare('SELECT leadId FROM sales_order WHERE id=?').get(order.id).leadId);
-    f.remover.pushDriveOrder();
+    f.remover.photos.push();
     if (written) {
       await f.inventory.pushOne();
       f.sales.requestNotionUndo(lead.id, lead.revision, 'Khách trả lại', scope);
-    } else f.sales.cancelOrder(lead.id, lead.revision, 'Khách trả lại', row => f.remover.restorePhotos(row));
+    } else f.sales.cancelOrder(lead.id, lead.revision, 'Khách trả lại', row => f.remover.photos.giveBack(row));
     await f.inventory.pushOne();
     assert.ok(f.sales.orderSync(order.id).cancelledAt);
     assert.deepEqual([f.row(order.itemId).status, f.row(ITEM).qty, f.left()], ['Còn hàng', 2, 2]);
@@ -330,4 +330,50 @@ test('hoá đơn một món và nhiều món đều chỉ trừ một cây, mã 
   assert.equal(options.length, 0);   // ngày chốt trước lúc đăng bài nên chưa nhận
   f.x.prepare('UPDATE ppost SET postedAt=? WHERE id=?').run(Date.parse('2026-12-09T03:00:00Z'), post);
   assert.deepEqual(outcomes['GET /api/post/order-options'](null, new URL('http://local/?id=' + single.orderId)).map(p => p.id), [post]);
+});
+
+test('kéo thư mục dòng ba cây sang Đã Bán: phải chọn bán 1 cây hay cả 3', async t => {
+  for (const count of ['one', 'all']) {
+    const f = fixture(t), soldDir = path.join(f.root, 'Đã Bán/Ngọn/Ngọn Mẫu');
+    const { SaleCheck } = require('../src/sale-check');
+    f.db.saveSettings({ saleCheckBaselineAt:1 });
+    f.remover.saleCheck = new SaleCheck({ db:f.db, inventory:f.inventory, now:() => Date.parse('2026-12-20T05:00:00Z') });
+    const job = f.st.saveJob({ itemId:ITEM, title:'Ngọn Mẫu', acc:'ba', active:true, captions:{ ba:'Bán ngọn' } });
+    fs.mkdirSync(path.dirname(soldDir), { recursive:true });
+    fs.renameSync(path.join(f.root, sourceDir), soldDir);
+    f.drive.sync();
+    f.st.setSold(job, true);   // server làm việc này khi thấy thư mục đổi chỗ
+    f.x.prepare("UPDATE items SET notionSaleStatus='Còn hàng'").run();
+    f.remover.saleCheck.scan();
+    assert.equal((await f.remover.preview(ITEM, { complete:true })).qty, 3);
+
+    const form = { ...f.body(), reason:'ban', complete:true, notion:true, drive:true };
+    await assert.rejects(f.remover.remove(form), /bán 1 cây hay cả 3 cây/);
+    assert.equal(f.row(ITEM).status, 'Còn hàng');
+    const result = await f.remover.remove({ ...form, count });
+    const saved = f.st.job(job);
+    if (count === 'one') {
+      const order = f.sales.orderSync(result.recordOrderId);
+      assert.notEqual(order.itemId, ITEM);
+      assert.deepEqual([f.row(ITEM).status, f.row(ITEM).qty, f.left()], ['Còn hàng', 2, 2]);
+      assert.deepEqual([saved.status, saved.active, f.st.stockIssue(saved)], ['dang', 1, '']);
+      assert.ok(fs.existsSync(path.join(f.root, sourceDir, 'test.jpg')));
+      assert.equal(f.remover.saleCheck.count(), 0);
+      assert.equal(finance.report(f.x, 'capital').totals.capital, 2000000);
+      assert.deepEqual((await f.remover.remove({ ...form, count })).recordOrderId, order.id);   // bấm lại không bán thêm
+      assert.equal(f.left(), 2);
+    } else {
+      assert.equal(result.ok, true, JSON.stringify(result.steps));
+      assert.equal(f.row(ITEM).status, 'Đã bán');
+      const { sales } = require('../src/market-capital');
+      const [row] = sales(f.x, f.db.cdict(), '', Date.parse('2026-12-20T05:00:00Z'));
+      assert.deepEqual([row.price, row.cost], [3800000, 3000000]);
+    }
+  }
+});
+
+test('Notion đã ghi cả dòng là Đã bán thì không tách 1 cây được, báo cách sửa', async t => {
+  const f = fixture(t);
+  f.x.prepare("UPDATE items SET notionSaleStatus='Đã bán',status='Đã bán'").run();
+  await assert.rejects(f.remover.remove({ ...f.body(), reason:'ban', complete:true, count:'one' }), /sửa dòng đó về Còn hàng/);
 });

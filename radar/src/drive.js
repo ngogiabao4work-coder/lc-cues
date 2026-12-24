@@ -118,20 +118,38 @@ function score(itemName, f, stt = 0) {
   return Math.min(0.99, Math.round((0.5 * s + 0.5 * dice) * 100) / 100);   // trùng tên y hệt mới được 1
 }
 
+const placeless = dir => dir.split('/').slice(1).join('/');
 /* Nối món ↔ thư mục. manual: Map(itemId → dir | '') em đã chọn tay ('' = món này không có thư mục).
-   Ưu tiên: tay → trùng tên → điểm cao nhất (mỗi thư mục 1 món; món còn lại được dùng chung thư mục nếu rất giống, vd "Peri PS05 (1) + (2)") */
-function link(items, folders, manual = new Map()) {
+   Ưu tiên: tay → thư mục mang đúng STT. Chỉ giống tên thì không tự nối, để em chọn, vì hai cây trùng tên sẽ lấy nhầm ảnh của nhau.
+   previous: Map(itemId → dir) app đã tự nối theo tên từ trước thì giữ, khi thư mục vẫn tên đó. */
+function link(items, folders, manual = new Map(), previous = new Map()) {
   const res = new Map(), used = new Map();
   const byDir = new Map(folders.map(f => [f.dir, f]));
   for (const it of items) if (manual.has(it.id)) { const d = manual.get(it.id); const f = d && byDir.get(d); res.set(it.id, { dir: f ? f.dir : '', score: f ? 1 : 0, manual: true, lost: !!d && !f }); if (f) used.set(f.dir, (used.get(f.dir) || 0) + 1); }
   const rest = items.filter(it => !res.has(it.id));
   const pairs = [];
-  for (const it of rest) for (const f of folders) { const s = score(it.name, f, it.stt || 0); if (s >= 0.6) pairs.push({ it, f, s: s + (f.where === (it.status === 'Đã bán' ? 'ban' : 'kho') ? 0.001 : 0) }); }
+  for (const it of rest) for (const f of folders) {
+    const n = folderNum(f.name), own = !!it.stt && !!n && !n.k && n.n === it.stt, before = previous.get(it.id);
+    if (!own && !(before && placeless(before) === placeless(f.dir))) continue;
+    const s = score(it.name, f, it.stt || 0);
+    if (s >= 0.6) pairs.push({ it, f, s: s + (f.where === (it.status === 'Đã bán' ? 'ban' : 'kho') ? 0.001 : 0) });
+  }
   pairs.sort((x, y) => y.s - x.s);
   for (const p of pairs) { if (res.has(p.it.id) || used.has(p.f.dir)) continue; res.set(p.it.id, { dir: p.f.dir, score: Math.min(1, p.s), manual: false }); used.set(p.f.dir, 1); }
   for (const p of pairs) { if (res.has(p.it.id) || p.s < 0.7) continue; res.set(p.it.id, { dir: p.f.dir, score: Math.min(1, p.s), manual: false, shared: true }); used.set(p.f.dir, (used.get(p.f.dir) || 0) + 1); }
   for (const it of items) if (!res.has(it.id)) res.set(it.id, { dir: '', score: 0, manual: false });
   return res;
+}
+
+// Thư mục chưa mang số, chưa nối món nào mà tên giống món này nhất. Chỉ để gợi ý.
+function similar(it, folders, used) {
+  let best = null, top = 0.6;
+  for (const f of folders) {
+    if (f.where !== 'kho' || used.has(f.dir) || folderNum(f.name)) continue;
+    const s = score(it.name, f, it.stt || 0);
+    if (s >= top && (!best || s > top)) { best = f; top = s; }
+  }
+  return best;
 }
 
 /* Tổng hợp cho giao diện + cảnh báo lệch. Tin thư mục: món ở "Đã Bán" = đã bán dù Notion chưa sửa */
@@ -145,6 +163,7 @@ function typeMismatch(name, type) {
 }
 function report(items, folders, links) {
   const byDir = new Map(folders.map(f => [f.dir, f]));
+  const allUsed = new Set([...links.values()].map(l => l.dir).filter(Boolean));
   const usedDirs = new Set(); const warns = []; const rows = [];
   // thư mục dùng chung với một món còn hàng (vd "Peri PS05 (1) + (2)") → không báo "chuyển sang Đã Bán"
   const sharedLive = new Set(items.filter(it => it.status !== 'Đã bán').map(it => (links.get(it.id) || {}).dir).filter(Boolean));
@@ -161,7 +180,11 @@ function report(items, folders, links) {
     if (!sold && typeMismatch(nm, type)) warns.push({kind:'type',itemId:it.id,text:'Loại không khớp tên · ' + nm + ' (' + type + ')'});
     if (!nSold && f && f.where === 'ban') warns.push({ kind: 'notion', itemId: it.id, dir: f.dir, text: `"${nm}": thư mục đã ở Đã Bán nhưng Notion vẫn "Còn hàng" → app ngừng đăng, em sửa Notion thành Đã bán` });
     if (nSold && f && f.where === 'kho' && !sharedLive.has(f.dir)) warns.push({ kind: 'move', itemId: it.id, dir: f.dir, text: `"${nm}": Notion ghi Đã bán nhưng thư mục còn trong Kho → chuyển thư mục sang Đã Bán (nếu chưa bán thì sửa Notion)` });
-    if (!nSold && !f && !l.manual) warns.push({ kind: 'nodir', itemId: it.id, text: `"${nm}": chưa tìm thấy thư mục ảnh → bấm "Chọn thư mục" hoặc tạo thư mục trong Kho` });
+    if (!nSold && !f && !l.manual) {
+      const guess = similar(it, folders, allUsed);
+      warns.push({ kind: 'nodir', itemId: it.id, ...(guess && { suggest: guess.dir }), text: guess ? `"${nm}": thư mục "${guess.name}" (${guess.catName}) tên giống món này, xem ảnh rồi nối nếu đúng`
+        : `"${nm}": chưa tìm thấy thư mục ảnh → bấm "Chọn thư mục" hoặc tạo thư mục trong Kho` });
+    }
     if (!nSold && f && f.where === 'kho' && !f.photos.length) warns.push({ kind: 'nophoto', itemId: it.id, dir: f.dir, text: `"${nm}": thư mục chưa có ảnh JPG${f.heic ? ` (có ${f.heic} ảnh HEIC – xuất sang JPG giúp chị)` : ' (hoặc Drive chưa tải ảnh về máy)'}` });
     if (l.lost) warns.push({ kind: 'lost', itemId: it.id, text: `"${nm}": thư mục em chọn trước đây không còn (đổi tên / chuyển?) → chọn lại` });
   }
@@ -336,14 +359,17 @@ class DriveLink {
       manual.set(id, other);
     }
     for (const dir of manual.values()) linked.add(dir);
-    // v4.3.17: thư mục được đổi tên (thêm số thứ tự / chuyển loại) → nối theo tên đã bỏ số, chỉ khi có đúng 1 thư mục khớp
-    const byName = new Map();
-    for (const f of folders) { const k = exactKey(stripNum(f.name)); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(f.dir); }
+    // Thư mục đổi tên hoặc chuyển loại: đi theo đúng STT. Thư mục không mang số thì chỉ theo tên khi có đúng một thư mục khớp
+    // và cũng không mang số, để không lấy nhầm thư mục của cây khác trùng tên.
+    const stt = new Map(this.items().map(it => [it.id, it.stt]));
+    const only = list => list.length === 1 ? list[0].dir : '';
     for (const [id, dir] of manual) {
       if (!dir || present.has(dir)) continue;
-      const cand = (byName.get(exactKey(stripNum(dir.split('/').pop()))) || []).filter(d => !linked.has(d) || d === dir);
-      if (cand.length !== 1) continue;
-      update.run(cand[0], Date.now(), id, dir); manual.set(id, cand[0]); linked.add(cand[0]);
+      const free = folders.filter(f => !linked.has(f.dir)), name = dir.split('/').pop();
+      const next = (stt.get(id) && only(free.filter(f => { const n = folderNum(f.name); return n && !n.k && n.n === stt.get(id); }))) ||
+        (!folderNum(name) && only(free.filter(f => !folderNum(f.name) && exactKey(f.name) === exactKey(name))));
+      if (!next) continue;
+      update.run(next, Date.now(), id, dir); manual.set(id, next); linked.add(next);
     }
     return manual;
   }
@@ -365,7 +391,8 @@ class DriveLink {
         x.exec('DELETE FROM drivedirs');
         const ins = x.prepare('INSERT INTO drivedirs(dir, name, cat, catName, place, photos, heic, videos, mtime) VALUES(?,?,?,?,?,?,?,?,?)');
         for (const f of fl) ins.run(f.dir, f.name, f.cat, f.catName, f.where, JSON.stringify(f.photos), f.heic, f.videos, Math.round(f.mtime));
-        const L = link(this.items(), fl, manual);
+        const previous = new Map(x.prepare("SELECT itemId,dir FROM itemdir WHERE manual=0 AND dir!=''").all().map(r => [r.itemId, r.dir]));
+        const L = link(this.items(), fl, manual, previous);
         x.exec('DELETE FROM itemdir WHERE manual = 0');
         const up = x.prepare('INSERT OR IGNORE INTO itemdir(itemId, dir, manual, score, shared, t) VALUES(?,?,0,?,?,?)');
         for (const [id, l] of L) if (!l.manual) up.run(id, l.dir, l.score, l.shared ? 1 : 0, Date.now());
@@ -445,6 +472,7 @@ class DriveLink {
       return 0;
     }
     const linked = new Set(x.prepare("SELECT itemId FROM itemdir WHERE dir != '' OR manual = 1").all().map(r => r.itemId));
+    const folders = this.folders(), used = new Set(x.prepare("SELECT DISTINCT dir FROM itemdir WHERE dir!=''").all().map(r => r.dir));
     let made = 0;
     for (const it of items) {
       const r = rows.get(it.id);
@@ -453,6 +481,7 @@ class DriveLink {
       if (linked.has(it.id)) { put.run(it.id, it.name, 'linked', '', now, ''); continue; }
       if (!r || r.name !== it.name) { put.run(it.id, it.name, 'pending', '', now, ''); continue; }   // mới thấy / vừa đổi tên → chờ tên đứng yên
       if (now - r.t < AUTO_SETTLE) continue;
+      if (similar(it, folders, used)) continue;   // đã có thư mục tên giống, chờ em xem ảnh rồi nối
       try {
         const res = this.createFor(it.id);
         if (res.needCat) { put.run(it.id, it.name, 'need_cat', '', now, 'Không đoán được loại từ tên'); this.db.log('warn', `📁 Món mới "${it.name}": không đoán được loại → vào Chờ lên bài bấm "Tạo thư mục" chọn loại`); }
@@ -598,7 +627,7 @@ class DriveLink {
 
   /* món đã bán theo thư mục (thư mục nằm trong Đã Bán) */
   dirSold(itemId) {
-    if (!this.currentRoot()) return false;
+    if (!this.currentRoot() || this.returning?.(itemId)) return false;
     return !!this.x.prepare(`SELECT 1 FROM itemdir m JOIN drivedirs d ON d.dir=m.dir
       JOIN items i ON i.id=m.itemId WHERE m.itemId=? AND
       (d.place='ban' OR (d.place='review' AND i.status='Đã bán'))`).get(itemId);
