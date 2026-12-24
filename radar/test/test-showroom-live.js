@@ -10,9 +10,10 @@ const { liveCatalog } = require('../src/showroom/live-catalog');
 const { waitingCount } = require('../src/showroom-inbox');
 
 const catalog = (...codes) => JSON.stringify({products:codes.map(code => ({code,status:'ban'})),sold:[]});
-const temp = t => {
+// Đóng máy chủ thử rồi mới xoá thư mục: Windows không cho xoá file SQLite đang mở.
+const temp = (t, close = () => {}) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'showroom-live-'));
-  t.after(() => fs.rmSync(dir,{recursive:true,force:true}));
+  t.after(async () => { await close(); fs.rmSync(dir,{recursive:true,force:true}); });
   return dir;
 };
 const codes = snapshot => [...snapshot.available.keys()];
@@ -44,11 +45,11 @@ test('Kho đọc từ web, không đổi thì không tải lại, lỗi mạng h
 });
 
 async function server(t, options = {}) {
-  const dir = temp(t), publicDir = path.join(dir,'public');
+  let service;
+  const dir = temp(t,() => service.close()), publicDir = path.join(dir,'public');
   fs.mkdirSync(publicDir);
   fs.writeFileSync(path.join(publicDir,'catalog.json'),catalog('009'));
-  const service = createShowroom({publicDir,dataDir:path.join(dir,'private'),adminToken:'a'.repeat(40),...options});
-  t.after(() => service.close());
+  service = createShowroom({publicDir,dataDir:path.join(dir,'private'),adminToken:'a'.repeat(40),...options});
   service.server.listen(0,'127.0.0.1');
   await once(service.server,'listening');
   const base = 'http://127.0.0.1:' + service.server.address().port + '/api/showroom';
