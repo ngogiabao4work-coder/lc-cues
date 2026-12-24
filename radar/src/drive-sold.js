@@ -62,7 +62,7 @@ class DriveSold {
   // Chỉ những trang Kho đang còn hàng, chưa có giao dịch, mới được chọn.
   groups() {
     const groups = new Map();
-    const rows = this.sql.prepare(`SELECT i.id,i.name,i.stt,i.status,i.notionSaleStatus,i.saleDate,m.dir,m.manual,m.score,
+    const rows = this.sql.prepare(`SELECT i.id,i.name,i.stt,i.status,i.notionSaleStatus,i.saleDate,i.qty,m.dir,m.manual,m.score,
         w.v AS webLink, l.itemId IS NOT NULL OR o.itemId IS NOT NULL AS booked
       FROM items i LEFT JOIN itemdir m ON m.itemId=i.id
       LEFT JOIN web_settings w ON w.k='folder:'||i.id
@@ -83,7 +83,7 @@ class DriveSold {
         const eligible = linked && !r.booked
           && r.status === 'Còn hàng' && r.notionSaleStatus === 'Còn hàng';
         if (!groups.has(dir)) groups.set(dir,[]);
-        groups.get(dir).push({id:r.id, name:r.name, code:String(r.stt).padStart(3,'0'), strong:!!strong, eligible,
+        groups.get(dir).push({id:r.id, name:r.name, code:String(r.stt).padStart(3,'0'), strong:!!strong, eligible, qty:r.qty,
           folder:linked ? r.dir : '', sold:!!r.booked || r.notionSaleStatus==='Đã bán', date:r.saleDate});
       }
     }
@@ -147,7 +147,8 @@ class DriveSold {
       }
       if (old.state === 'watch' || changed) {
         const late = old.state === 'watch' && old.nextAt && now > old.nextAt;
-        const review = old.guarded || !hasStock || changed || members.length !== 1 || !members[0].strong || !!late;
+        // Dòng nhiều cây: chuyển thư mục có thể chỉ vì bán một cây, nên phải hỏi.
+        const review = old.guarded || !hasStock || changed || members.length !== 1 || !members[0].strong || members[0].qty > 1 || !!late;
         if (review) protect.run(dir);
         this.save({...old,members:signature},review ? 'review' : 'waiting',targets,
           {guarded:review,detected:old.detected || now,nextAt:now + SETTLE});
@@ -165,11 +166,14 @@ class DriveSold {
     if (!enabled || !this.drive.currentRoot()) return result;
     const rows = this.sql.prepare(`SELECT * FROM drive_sold WHERE scope=? AND state IN ('review','waiting','error')
       ORDER BY detected,dir`).all(scope);
+    const qty = this.sql.prepare('SELECT name,qty FROM items WHERE id=? AND qty>1');
     for (const row of rows) {
       const ids = JSON.parse(row.targets);
+      const many = ids.map(id=>qty.get(id)).filter(Boolean);
       const items = JSON.parse(row.members).filter(([id])=>ids.includes(id)).map(([id,code,name])=>({id,code,name}));
       const reasons = {
-        review:'Ảnh dùng chung hoặc liên kết cần kiểm tra. Chọn đúng mã đã bán.',
+        review:many.length ? many.map(i=>`${i.name} còn ${i.qty} cây`).join(', ')+'. Duyệt là bán hết. Chỉ bán một cây thì trả thư mục về Kho rồi bấm Ghi bán trong Kho.' :
+          'Ảnh dùng chung hoặc liên kết cần kiểm tra. Chọn đúng mã đã bán.',
         waiting:row.attempts ? 'Đang chờ kết nối lại để đối chiếu Notion.' : 'Đang chờ xác nhận thư mục và đồng bộ Notion.',
         error:'Chưa xác nhận được trạng thái và ngày bán. Kiểm tra quyền và cột trong Kho Notion rồi thử lại.'
       };

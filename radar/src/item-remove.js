@@ -17,12 +17,12 @@ const saleDay = new Intl.DateTimeFormat('sv-SE', { dateStyle:'short', timeZone:'
 const today = () => saleDay.format(new Date());
 
 class ItemRemover {
-  constructor({ db, drive, poster, inventory, sales, saleCheck, saleSchema = M.notionSaleSchema, sell = M.notionSellItem, trash = M.notionTrashItem }) {
-    Object.assign(this, { db, drive, poster, inventory, sales, saleCheck, saleSchema, sell, trash });
+  constructor({ db, drive, poster, inventory, sales, saleCheck, split, saleSchema = M.notionSaleSchema, sell = M.notionSellItem, trash = M.notionTrashItem }) {
+    Object.assign(this, { db, drive, poster, inventory, sales, saleCheck, split, saleSchema, sell, trash });
     this.notionQueue = Promise.resolve();
     this.removing = new Set();
   }
-  item(itemId) { return this.db.db.prepare('SELECT id, name, status, price FROM items WHERE id = ?').get(itemId); }
+  item(itemId) { return this.db.db.prepare('SELECT id, name, status, price, qty FROM items WHERE id = ?').get(itemId); }
   folderOf(itemId) {
     this.drive.requireCurrentRoot?.();
     return this.db.db.prepare(`SELECT i.dir, i.shared, d.place, d.catName, d.name FROM itemdir i LEFT JOIN drivedirs d ON d.dir = i.dir WHERE i.itemId = ? AND i.dir != ''`).get(itemId) || null;
@@ -68,7 +68,7 @@ class ItemRemover {
     const it = this.item(itemId); if (!it) throw Object.assign(new Error('Không còn món này trong kho'), { http: 404 });
     const order = this.sales?.activeOrder(itemId);
     if (order && (order.recordKey || reason !== 'ban')) throw conflict('Món đã ghi bán. Vào Bài đăng → Xem đơn bán để kiểm tra.');
-    if (this.sales?.hold?.(itemId)) throw conflict('Món đang được giữ cọc. Kiểm tra hồ sơ khách trước khi xử lý.');
+    if (this.sales?.deposit?.(itemId)) throw conflict('Món đang được giữ cọc. Kiểm tra hồ sơ khách trước khi xử lý.');
     if (this.removing.has(itemId)) throw Object.assign(new Error('Món này đang được xử lý'), { http: 409 });
     this.removing.add(itemId);
     try { return await this.removeSteps(b, it, reason); }
@@ -87,12 +87,22 @@ class ItemRemover {
     if (issue && (lead || issue !== 'Món đang được giữ cọc cho khách khác')) throw conflict(issue);
     const folder = this.folderOf(itemId);
     return {
-      itemId, itemName: it.name, leadId, revision: lead?.revision, buyer: lead?.name === 'Khách chưa rõ tên' ? '' : lead?.name || '',
+      itemId, itemName: it.name, qty: it.qty, leadId, revision: lead?.revision, buyer: lead?.name === 'Khách chưa rõ tên' ? '' : lead?.name || '',
       price: lead?.quote || it.price || '', deposit: lead?.deposit || 0,
       date: today(), facebookLink: leadFacebook(lead?.personId),
       notionReady: !!this.inventory.writableScope(),
       photoReady: !!this.drive.root() && !!folder && !this.sharedOwners(folder.dir, itemId).length,
     };
+  }
+
+  // Dòng nhiều cây thì tách một cây ra trước, record() sau đó ghi bán như món một cây.
+  async takeOne(input) {
+    const { itemId } = input;
+    if (!this.split) return input;
+    if (this.removing.has(itemId)) throw conflict('Món này đang được xử lý. Chờ vài giây rồi thử lại.');
+    this.removing.add(itemId);
+    try { return await this.split.take(input); }
+    finally { this.removing.delete(itemId); }
   }
 
   record(input) {

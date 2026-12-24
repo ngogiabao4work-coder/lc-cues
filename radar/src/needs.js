@@ -5,7 +5,7 @@ const {DAY,clean,fold,code,invalid,safeLink,active,product,wanted,rank,guess,val
 const stockQuery=`SELECT i.id,i.name,i.price FROM items i WHERE i.status='Còn hàng'
   AND NOT EXISTS (SELECT 1 FROM item_sold_local l WHERE l.itemId=i.id)
   AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id AND o.cancelledAt=0)
-  AND NOT EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')
+  AND (i.qty>1 OR NOT EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit'))
   AND NOT EXISTS (SELECT 1 FROM itemdir f JOIN drivedirs d ON f.dir=d.dir WHERE f.itemId=i.id AND d.place='ban')
   UNION ALL SELECT 'kg:'||j.id,j.title,j.price FROM pjob j
   WHERE j.kind='kygui' AND j.archivedAt=0 AND j.active=1 AND j.status='dang'

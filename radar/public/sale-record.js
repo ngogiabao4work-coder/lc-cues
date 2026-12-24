@@ -43,7 +43,8 @@
       showFieldError(key, fields[key].value ? fieldError(key) : '');
     }
     if (!fields.price.value) at('price_hint').textContent = 'Ví dụ 1m8 hoặc 950k';
-    at('item').textContent = preview.itemName + (preview.deposit ? ' · Đã cọc ' + formatPrice(preview.deposit) : '');
+    at('item').textContent = preview.itemName + (preview.deposit ? ' · Đã cọc ' + formatPrice(preview.deposit) : '') +
+      (preview.qty > 1 ? ' · Còn ' + preview.qty + ' cây, ghi bán 1 cây' : '');
     if (fields.deposit) {
       fields.deposit.value=preview.deposit || '';
       fields.deposit.readOnly=!!preview.deposit;
@@ -64,6 +65,7 @@
     at('contact').hidden=facebook;
     at('contact_label').textContent=channel==='store' ? 'Liên hệ trên hóa đơn (tùy chọn)' : 'Số hoặc tài khoản Zalo';
     at('form_hint').textContent = preview.itemId.startsWith('trade:') ? 'Ghi bán cây nhận đổi và ngừng đăng trên máy.' :
+      preview.qty > 1 ? 'Kho còn '+(preview.qty-1)+' cây, bài vẫn đăng và ảnh giữ nguyên. Cây vừa bán có dòng riêng trên Notion.' :
       'Ngừng đăng món, đồng bộ kho và chuyển ảnh sang Đã Bán.' + (facebook ? '' : ' Thông tin khách lưu trên máy.');
     const value = key => saleInput.priceVnd(fields[key]?.value) || 0;
     const price = value('price'), trade = value('tradeValue');
@@ -77,8 +79,8 @@
   const stepNames = { stock: 'Tồn kho', notion: 'Notion', drive: 'Drive' };
   function paintSteps(element, order) {
     const cancelled = !!order.cancelledAt;
-    const stock = cancelled ? ['Đã trả món về Còn hàng', 'done'] : order.unified
-      ? ['Đã bán', 'done', 'Đã ngừng đăng món'] : ['Đã khóa tồn cho đơn', 'done'];
+    const stock = cancelled ? ['Đã trả món về Còn hàng', 'done', order.left === undefined ? '' : 'Cây này nằm ở dòng riêng trong Kho'] : order.unified
+      ? ['Đã bán', 'done', order.left > 0 ? 'Còn ' + order.left + ' cây, bài vẫn đăng' : 'Đã ngừng đăng món'] : ['Đã khóa tồn cho đơn', 'done'];
     const notionLabels = {
       none: ['Chưa yêu cầu ghi'],
       queued: order.notionError ? ['Chờ thử lại', 'warning']
@@ -92,7 +94,7 @@
     const driveLabels = {
       none: ['Chưa yêu cầu chuyển ảnh'], queued: ['Chờ chuyển ảnh', 'waiting'], moving: ['Đang chuyển ảnh', 'waiting'],
       blocked: ['Cần xử lý', 'warning'], sent: ['Đã chuyển sang Đã Bán', 'done', 'Thư mục trên máy'],
-      skipped: ['Không cần chuyển', '', 'Món đã được đánh dấu không có thư mục ảnh']
+      skipped: ['Không cần chuyển', '', order.left === undefined ? 'Món đã được đánh dấu không có thư mục ảnh' : 'Ảnh giữ ở dòng gốc trong Kho']
     };
     const notion = notionLabels[order.notionState] || ['Chưa ghi'];
     const drive = cancelled ? (order.driveState === 'sent' ? ['Đã trả ảnh về Kho', 'done'] : ['Đã dừng xử lý'])

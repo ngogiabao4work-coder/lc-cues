@@ -2,6 +2,7 @@
 
 const M = require('./match');
 const finance = require('./order-finance');
+const split = require('./stock-split');
 const { facebookProfile, priceVnd, validSaleDate } = require('../public/sale-input');
 
 const DAY = 86400000;
@@ -101,6 +102,7 @@ class SalesStore {
     }
     this.x.exec("CREATE UNIQUE INDEX IF NOT EXISTS sales_order_record_key ON sales_order(recordKey) WHERE recordKey != ''");
     finance.schema(this.x);
+    split.schema(this.x);
   }
 
   transaction(work) {
@@ -242,7 +244,10 @@ class SalesStore {
     const sale = this.recordedSale(order);
     const canLinkPhotos = !!sale && order.driveState === 'blocked' && !order.notionState.startsWith('undo_') && !JSON.parse(driveData).to;
     const payment = finance.details(this.x, order);
-    return { ...status, unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos, payment,
+    // Đơn của cây tách từ dòng nhiều cây: sourceId là dòng gốc giữ ảnh và bài đăng, left là số cây dòng đó còn.
+    const source = this.x.prepare(`SELECT i.id sourceId,CASE WHEN i.status='Còn hàng' THEN i.qty ELSE 0 END "left"
+      FROM stock_split s JOIN items i ON i.id=s.itemId WHERE s.newId=?`).get(order.itemId);
+    return { ...status, ...source, unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos, payment,
       canCancel: !order.cancelledAt && canCancelOrder(order) };
   }
 
@@ -341,7 +346,28 @@ class SalesStore {
     });
   }
 
+  // Thử đủ điều kiện ghi bán rồi bỏ hết, để phiếu còn sai thì chưa tách cây trên Notion. Trả về mã hồ sơ khách.
+  rehearse(input) {
+    const undo = new Error('rehearse');
+    let leadId = 0;
+    try {
+      this.transaction(() => {
+        leadId = this.recordSale(input).leadId;
+        throw undo;
+      });
+    } catch (error) { if (error !== undo) throw error; }
+    this.db.invalidateItemCache();
+    // Hồ sơ vừa tạo lúc thử đã bị bỏ, chỉ trả về hồ sơ có sẵn.
+    return this.x.prepare('SELECT id FROM sales_lead WHERE id=?').get(leadId)?.id || 0;
+  }
+
+  // Dòng còn từ 2 cây thì một khách giữ cọc không chặn những cây còn lại.
   hold(itemId, leadId = 0) {
+    const row = this.deposit(itemId, leadId);
+    return row && !(this.x.prepare('SELECT qty FROM items WHERE id=?').get(itemId)?.qty > 1) ? row : undefined;
+  }
+
+  deposit(itemId, leadId = 0) {
     return this.x.prepare("SELECT id FROM sales_lead WHERE itemId=? AND stage='deposit' AND id!=?").get(itemId, leadId);
   }
 
@@ -358,7 +384,7 @@ class SalesStore {
   inventory(leadId) {
     return this.x.prepare(`SELECT i.id,i.name,i.price FROM items i WHERE i.status='Còn hàng'
       AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id AND o.cancelledAt=0)
-      AND NOT EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit' AND l.id!=?)
+      AND (i.qty>1 OR NOT EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit' AND l.id!=?))
       ORDER BY i.name`).all(leadId).filter(i => !this.drive?.dirSold(i.id));
   }
 
@@ -379,6 +405,7 @@ class SalesStore {
       if (!Number.isSafeInteger(nextAt) || nextAt < 0 || nextAt > Date.now() + 5 * 365 * DAY) throw invalid('Mốc nhắc lại không hợp lệ');
       if (['quoted','deposit'].includes(stage) && (!itemId || !quote)) throw invalid('Chọn món và nhập giá báo trước khi lưu');
       if (stage === 'deposit' && (!deposit || deposit > quote)) throw invalid('Tiền cọc phải lớn hơn 0 và không vượt giá báo');
+      if (stage === 'deposit' && this.deposit(itemId, id)) throw invalid('Món đang được giữ cọc cho khách khác', 409);
       if (itemId && (prev.itemId !== itemId || (['quoted','deposit'].includes(stage) && (prev.stage !== stage || prev.quote !== quote || prev.deposit !== deposit)))) {
         const issue = this.stockIssue(itemId, id);
         if (issue) throw invalid(issue, 409);

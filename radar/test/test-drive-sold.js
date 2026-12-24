@@ -125,6 +125,20 @@ test('Trả kho sau mở lại: gỡ đúng ngày tự ghi, hiện ảnh và gi�
   assert.equal(f.writes().length,3);
 });
 
+test('Chuyển thư mục của dòng còn nhiều cây thì chờ duyệt, không tự ghi bán hết',async t=>{
+  const f = await setup(t);
+  f.mock.pages[ITEM].properties['Số lượng'] = {type:'number',number:3};
+  f.db.db.prepare('UPDATE items SET qty=3 WHERE id=?').run(ITEM);
+  f.move();
+  await f.sync.backgroundDrive();
+  f.io.now+=61000;
+  await f.sold.pushOne();
+  assert.equal(f.writes().length,0);
+  const [row] = f.sold.view().rows;
+  assert.equal(row.kind,'review');
+  assert.match(row.reason,/còn 3 cây/);
+});
+
 test('Đổi ý trước hạn không ghi, kéo về ngay trong lúc Notion nhận lệnh bán vẫn trả đúng',async t=>{
   const f = await setup(t);
   await f.sold.act({action:'enableReturn',enabled:true});

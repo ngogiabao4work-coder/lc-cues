@@ -110,7 +110,7 @@ window.itemPanel = (() => {
   function head() {
     const i = ids.indexOf(row.id), n = ids.length;
     put(q('.wi-head'),`<div class="wi-title"><h2 id="wi_name" tabindex="-1" title="${esc(row.name)}">${esc(row.name)}</h2>
-        <small>${[row.kg?'Ký gửi':row.trade?'Nhận đổi':'',row.code?'#'+row.code:'',row.kg?'':row.specs.type,row.specs.brand,row.held?'Đang giữ cọc':''].filter(Boolean).map(esc).join(' · ')}</small></div>
+        <small>${[row.kg?'Ký gửi':row.trade?'Nhận đổi':'',row.code?'#'+row.code:'',row.kg?'':row.specs.type,row.specs.brand,row.held?'Đang giữ cọc':'',row.qty?'Còn '+row.qty+' cây':''].filter(Boolean).map(esc).join(' · ')}</small></div>
       ${i>=0 && n>1?`<div class="wi-step">${btn('step',svgIco('chevron-left'),`data-id="-1" aria-label="Món trước" ${i?'':'disabled'}`)}
         <span>${i+1} / ${n}</span>${btn('step',svgIco('chevron-right'),`data-id="1" aria-label="Món sau" ${i<n-1?'':'disabled'}`)}</div>`:''}
       ${btn('close',svgIco('x'),'aria-label="Đóng hồ sơ"')}`);

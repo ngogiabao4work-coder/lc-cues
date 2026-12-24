@@ -242,7 +242,7 @@ test('Hóa đơn PNG có QR, xem trước không ghi khách, ghi bán cần ch�
   assert.equal((await sharp(Buffer.from(result.image.split(',')[1],'base64')).metadata()).format,'png');
   assert.match(result.message,/3\.234\.000/);
   let sold=0, customers=0;
-  const {routes} = createWeb({...env,runSaleSync(){},remover:{sales:{newSaleTerms(){}},record(){sold++;return {id:2};}},
+  const {routes} = createWeb({...env,runSaleSync(){},remover:{sales:{newSaleTerms(){}},takeOne:async b=>b,record(){sold++;return {id:2};}},
     request:async(_,url)=>{
       if(url.endsWith('/query'))return {results:[]};
       if(url==='/v1/pages')customers++;
@@ -258,7 +258,7 @@ test('Hóa đơn kiểm tra cọc trước khi ghi CSKH và giữ cọc khi đã
   const recorded = [];
   let customers = 0;
   const {routes} = createWeb({...env, runSaleSync(){}, remover:{
-    sales:{newSaleTerms(){}},
+    sales:{newSaleTerms(){}}, takeOne:async b=>b,
     record(data) { recorded.push(data); return {id:2}; }
   }, request:async (_,url) => {
     if (url.endsWith('/query')) return {results:[]};
@@ -281,7 +281,7 @@ test('Hóa đơn ghi bán COD trừ khoản đã cọc trong hồ sơ khách',as
   const order = {id:2,unified:true,itemId:id,itemName:'Cây mẫu',buyer:sale.buyer,
     amount:4000000,deposit:500000,notionState:'queued',date:'2026-12-19',
     payment:{method:'cod',revision:1,left:3500000,ship:0}};
-  const remover={db:env.db,drive:{root:()=>env.driveRoot},record:()=>order,
+  const remover={db:env.db,drive:{root:()=>env.driveRoot},takeOne:async b=>b,record:()=>order,
     sales:{newSaleTerms(){},orderSync:()=>order,recordedSale:()=>sale}};
   const {routes} = createWeb({...env,remover,runSaleSync(){},request:async(_,url)=>
     url.endsWith('/query')?{results:[]}:{properties:{'Giá chốt LC':{type:'number'}}}});

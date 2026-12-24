@@ -107,6 +107,14 @@ function pagePrices(page) {
   };
   return { price:read('Giá bán đề xuất'), priceUp:read('Giá up'), priceWeb:read('Giá web') };
 }
+// v5.62.0: cột "Số lượng". Thiếu cột hoặc để trống nghĩa là 1 cây.
+const qtyColumn = page => Object.keys(page.properties || {}).find(k => k.normalize('NFC').trim().toLowerCase() === 'số lượng');
+function stockQty(page) {
+  const n = page.properties?.[qtyColumn(page)]?.number;
+  return Number.isFinite(n) ? Math.max(0, Math.trunc(n)) : 1;
+}
+// Trạng thái dùng để đăng và bán. Dòng thiếu tên, thiếu trạng thái hoặc ghi còn hàng mà số lượng 0 thì chưa chắc còn cây.
+const stockStatus = (name, status, qty) => !status || (status === 'Còn hàng' && (!name || !qty)) ? 'Chưa xác nhận' : status;
 /* v3.7: ghi 1 cột ngày (vd "Ngày đăng") cho 1 món */
 function notionSetDate(token, pageId, prop, day) {
   return notionRequest(token, `/v1/pages/${encodeURIComponent(pageId)}`, 'PATCH', { properties: { [prop]: { date: { start: day } } } });
@@ -155,7 +163,7 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
         const stt = p.properties?.STT?.unique_id?.number ?? pv(p, 'STT');
         if (incompleteRows.length < 10) incompleteRows.push({ stt: stt ?? '', url: p.url || '', missing: !name ? 'Tên' : 'Trạng Thái' });
       }
-      const id = notionId(p.id), relation = p.properties?.['Khách Hàng.'];
+      const id = notionId(p.id), relation = p.properties?.['Khách Hàng.'], qty = stockQty(p);
       let customerIds = (relation?.relation || []).map(ref => notionId(ref.id));
       let customerPending = !customerSource || !Array.isArray(relation?.relation) || !!relation.has_more;
       if (relation?.has_more) {
@@ -175,7 +183,7 @@ async function fetchNotionInventory(token, dbId, selectedSource = '', request = 
         }
       }
       out.push({ id, name: name || 'Món chưa đặt tên trên Notion',
-        status: (!name && status === 'Còn hàng') || !status ? 'Chưa xác nhận' : status, cost: pv(p, 'Giá Thu'),
+        status: stockStatus(name, status, qty), qty, cost: pv(p, 'Giá Thu'),
         ...pagePrices(p), ...(p.properties?.['Giá phụ Radar']?.type==='rich_text' ?
           {radarExtras:require('./job-prices').parsePage(p.properties['Giá phụ Radar'])}:{}), url: p.url, notionSaleStatus: status,
         webSpec: require('./web/notion').readSpecs(p), soldPrice: pv(p, 'Giá Bán'), stt: Number(p.properties?.STT?.unique_id?.number) || 0, saleDate: p.properties?.['Ngày Bán']?.date?.start || '', customerIds, customerPending });
@@ -578,4 +586,4 @@ async function notionTrashItem(token, itemId, expectedSource, request = notionRe
   if (!updated.in_trash && !updated.archived) throw new Error('Notion chưa xác nhận đã xoá');
   return {};
 }
-module.exports = { pagePrices, fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionDriveSold, notionDriveReturn, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };
+module.exports = { pagePrices, qtyColumn, stockQty, stockStatus, fetchNotionCustomer, notionSaleSchema, notionSellItem, notionTrashItem, matchItem, typesIn, norm, autoKeys, typeOf, keyRe, priceLong, offerText, fetchNotionInventory, notionMarkSold, notionDriveSold, notionDriveReturn, notionRestoreStock, notionId, notionSetDate, notionRequestPaced, requireNotionColumns };

@@ -163,11 +163,11 @@ async function orderInvoice(remover, input, config, opts = {}) {
   }
   if (p.method==='unknown' && p.left>0) throw Error('Cần xác nhận đã thu tiền hoặc chọn chờ COD.');
   const sale = remover.sales.recordedSale(order);
-  const item = remover.db.db.prepare('SELECT stt,webSpec FROM items WHERE id=?').get(order.itemId);
+  const item = remover.db.db.prepare('SELECT stt,webSpec FROM items WHERE id=?').get(order.sourceId || order.itemId);
   const code = item?.stt ? String(item.stt).padStart(3,'0') : 'D'+order.id;
   const row = { id:order.itemId, name:order.itemName, code, specs:JSON.parse(item?.webSpec || '{}') };
   const template = Object.hasOwn(H.TEMPLATES,input.template) ? input.template : 'bien-nhan';
-  if (template!=='chuan') Object.assign(row,remover.drive.photosOf?.(order.itemId));
+  if (template!=='chuan') Object.assign(row,remover.drive.photosOf?.(order.sourceId || order.itemId));
   const payMode = p.left ? (order.deposit ? 'coc' : 'cod') :
     p.method==='cod' && order.deposit<p.received ? 'settled' : ['ck','tm'].includes(p.method) ? p.method : 'received';
   const bill = { template, hidePrice:input.hidePrice===true, buyer:order.buyer, date:order.date,

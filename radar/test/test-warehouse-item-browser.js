@@ -522,8 +522,8 @@ test('Sửa ảnh chỉ bằng bàn phím: tiêu điểm ở lại, Esc nhiều 
   await page.waitForFunction(()=>document.activeElement.name==='accessories');
   await wi('[name=accessories]').fill('Khăn lau');
   await press('.wi-foot [type=submit]');
-  await said('Đã lưu');
-  assert.equal(await now(),'wi_name ');
+  // Chữ "Đã lưu" của lần trước còn đó nên phải chờ tiêu điểm, lưu xong mới về tên món.
+  await page.waitForFunction(()=>document.activeElement.id==='wi_name');
 });
 
 test('Quá 12 video thì báo và giữ nguyên, không cắt lặng lẽ', async () => {

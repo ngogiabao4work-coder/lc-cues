@@ -1,5 +1,16 @@
 # LC Radar – Hướng dẫn
 
+## v5.62.0 – Trừ số lượng khi ghi bán
+
+- **Cột Số lượng trong Kho Notion:** có mấy cây giống hệt nhau thì ghi số cây vào một dòng. Để trống nghĩa là 1 cây. **Giá Thu** ghi giá của một cây.
+- **Ghi bán** một cây thì dòng gốc trừ 1. Cây vừa bán có dòng riêng trên Notion, giữ giá bán, khách và ngày bán của nó. Bài đăng và ảnh ở lại dòng gốc. Bán tới cây cuối thì dòng gốc chuyển sang Đã bán như trước.
+- Bán hai cây thì ghi bán hai lần. Dòng còn từ 2 cây cần có mạng và Notion để ghi bán. Mất mạng giữa chừng thì chờ một phút rồi ghi lại, Radar làm tiếp chứ không trừ hai lần.
+- **Khách giữ cọc** một cây thì các cây còn lại vẫn đăng và bán được.
+- **Số lượng 0** mà vẫn ghi Còn hàng thì Radar không đăng và không cho ghi bán.
+- **Hoàn đơn:** cây trả lại nằm ở dòng riêng, chưa có ảnh. Muốn gộp về thì tăng Số lượng ở dòng gốc rồi xoá dòng đó trên Notion.
+- **Chuyển thư mục sang Đã Bán trên Drive:** dòng còn nhiều cây thì Radar hỏi lại, vì duyệt nghĩa là đã bán hết.
+- Vốn tồn nhân theo số cây.
+
 ## v5.61.0 – Menu còn năm mục
 
 - **Menu chính:** Trang chủ, Radar, Kho, Đăng bài, Quản trị web. Các mục khác nằm trong **Thêm**. Phím Alt+1 đến Alt+7 giữ như cũ.

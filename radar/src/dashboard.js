@@ -77,16 +77,16 @@ function sales(sql, range) {
 
 function operations({db,poster,inventory,scanner,saleCheck}, today, now, postingPeriod) {
   const sql = db.db;
-  const stock = sql.prepare(`SELECT COUNT(*) available, COALESCE(SUM(i.cost) FILTER (WHERE i.cost>0),0) capital,
+  const stock = sql.prepare(`SELECT COUNT(*) available, COALESCE(SUM(i.cost*i.qty) FILTER (WHERE i.cost>0),0) capital,
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')) held,
     COUNT(*) FILTER (WHERE COALESCE(i.cost,0)<=0) missingCost,
     COUNT(*) FILTER (WHERE COALESCE(i.price,0)<=0) missingPrice,
-    COALESCE(SUM(i.price) FILTER (WHERE i.price>0),0) listed,
+    COALESCE(SUM(i.price*i.qty) FILTER (WHERE i.price>0),0) listed,
     COUNT(*) FILTER (WHERE e.entered IS NULL) undated,
     COUNT(*) FILTER (WHERE e.entered<?) older30,
-    COALESCE(SUM(i.cost) FILTER (WHERE e.entered<? AND i.cost>0),0) capital30,
+    COALESCE(SUM(i.cost*i.qty) FILTER (WHERE e.entered<? AND i.cost>0),0) capital30,
     COUNT(*) FILTER (WHERE e.entered<?) older60,
-    COALESCE(SUM(i.cost) FILTER (WHERE e.entered<? AND i.cost>0),0) capital60
+    COALESCE(SUM(i.cost*i.qty) FILTER (WHERE e.entered<? AND i.cost>0),0) capital60
     FROM items i LEFT JOIN item_entry e ON e.ref='i:'||i.id WHERE i.status='Còn hàng'
     AND NOT EXISTS (SELECT 1 FROM itemdir m JOIN drivedirs d ON d.dir=m.dir WHERE m.itemId=i.id AND d.place='ban')
     AND NOT EXISTS (SELECT 1 FROM item_sold_local l WHERE l.itemId=i.id)

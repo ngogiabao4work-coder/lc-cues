@@ -64,6 +64,16 @@ async function fixture(t, count = 2) {
   return {db,x,sql,settings,driveRoot,dataDir,folder,add,hosting,web,glance,open,publish,states};
 }
 
+test('dòng nhiều cây ghi số cây, một khách giữ cọc không khoá giá; còn một cây thì như cũ', async t => {
+  const {open,sql} = await fixture(t);
+  sql("UPDATE items SET qty=3 WHERE id='m1'");
+  for (const id of ['m1','m2']) sql(`INSERT INTO sales_lead(name,stage,itemId,quote,deposit,createdAt,updatedAt)
+    VALUES('Khách thử','deposit',?,1,1,1,1)`,id);
+  const rows = Object.fromEntries((await open()).rows.map(r => [r.id,r]));
+  assert.deepEqual([rows.m1.qty,rows.m1.held],[3,undefined]);
+  assert.deepEqual([rows.m2.qty,rows.m2.held],[undefined,true]);
+});
+
 test('chưa có dấu thì ghi chưa rõ, đăng xong thì khớp, xem trước không ghi dấu', async t => {
   const {open,publish,web,settings,hosting,dataDir,states} = await fixture(t);
   // Máy đã đăng bằng bản Radar cũ, chưa có dấu từng món.

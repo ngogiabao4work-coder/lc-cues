@@ -96,6 +96,32 @@ test('Ghi bán báo lỗi theo từng ô và không gửi đơn sai', async () =
   assert.equal(el('sr_save').disabled, false);
 });
 
+test('đơn của dòng nhiều cây báo số còn lại, đơn một cây báo ngừng đăng', () => {
+  const texts = left => {
+    const strong = [], rows = new Map(), window = {};
+    const box = { firstElementChild:true, querySelector:key => {
+      if (!rows.has(key)) {
+        const parts = { strong:new Element(), small:new Element() };
+        strong.push(parts);
+        rows.set(key, Object.assign(new Element(), { querySelector:name => parts[name] }));
+      }
+      return rows.get(key);
+    } };
+    vm.runInNewContext(source('sale-record.js'), { document:{ getElementById:() => {
+      const el = new Element();
+      el.elements = {};
+      return el;
+    } }, window, saleInput:require('../public/sale-input') });
+    window.saleRecord.paintSteps(box, { unified:true, notionState:'queued', driveState:'skipped', left });
+    return strong.map(p => p.small.textContent);
+  };
+  const many = texts(2), last = texts(undefined);
+  assert.match(many[0], /Còn 2 cây, bài vẫn đăng/);
+  assert.match(many[2], /Ảnh giữ ở dòng gốc/);
+  assert.match(last[0], /Đã ngừng đăng món/);
+  assert.match(last[2], /không có thư mục ảnh/);
+});
+
 test('các ô Ghi bán trỏ tới thông báo lỗi cùng tên trong HTML', () => {
   const html = source('index.html').split('<dialog class="card pc-sheet" id="sale_record"')[1].split('</dialog>')[0];
   assert.match(html, /id="sr_form" hidden novalidate/);

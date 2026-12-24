@@ -198,12 +198,12 @@ function report(x, filter = 'all', offset = 0) {
     COUNT(*) FILTER (WHERE ${filters.unknown}) unknown,
     COALESCE(SUM(owed),0) owed,COALESCE(SUM(paidOwner),0) paidOwner,
     (SELECT COALESCE(SUM(amount),0) FROM sales_expense) expense,
-    (SELECT COALESCE(SUM(i.cost) FILTER (WHERE i.cost>0),0) ${CAPITAL}) capital,
+    (SELECT COALESCE(SUM(i.cost*i.qty) FILTER (WHERE i.cost>0),0) ${CAPITAL}) capital,
     (SELECT COUNT(*) ${CAPITAL} AND COALESCE(i.cost,0)<=0) missingCost
     FROM entries`).get();
   totals.net = totals.received - totals.paidOwner - totals.expense;
   let sql = FLOW + 'SELECT * FROM entries WHERE ' + filters[filter] + ' ORDER BY at DESC,ref';
-  if (filter==='capital') sql = 'SELECT i.id itemId,i.stt,i.name,i.cost '+CAPITAL+' ORDER BY i.cost DESC,i.id';
+  if (filter==='capital') sql = "SELECT i.id itemId,i.stt,i.name||CASE WHEN i.qty>1 THEN ' ×'||i.qty ELSE '' END name,i.cost*i.qty cost "+CAPITAL+' ORDER BY cost DESC,i.id';
   if (filter==='expense') sql = 'SELECT * FROM sales_expense ORDER BY id DESC';
   const rows = x.prepare(sql + ' LIMIT 41 OFFSET ?').all(offset);
   return { totals, rows:rows.slice(0,40), more:rows.length>40 };

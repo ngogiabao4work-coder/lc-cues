@@ -248,7 +248,7 @@ function createWeb({db, inventory, dataDir, remover, consign, runSaleSync, reque
         });
         if (record) {
           try {
-            order = checkout.recordOrder(record,pay.price,pay.ship);
+            order = checkout.recordOrder(await remover.takeOne(record),pay.price,pay.ship);
             runSaleSync();
           } catch (e) { throw Error('Đã ghi CSKH, chưa ghi bán. '+safeMessage(e)); }
         }

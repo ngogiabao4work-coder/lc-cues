@@ -116,7 +116,7 @@ const warehouse = (() => {
   function body(r) {
     const tag = r.kg ? 'Ký gửi' : r.held ? 'Đang giữ cọc' : r.trade ? 'Nhận đổi' : '';
     const note = status(r);
-    return `<small>${[r.code?'#'+esc(r.code):'',type(r)===tag?'':esc(type(r)),tag?'<b>'+tag+'</b>':''].filter(Boolean).join(' · ')}</small>
+    return `<small>${[r.code?'#'+esc(r.code):'',type(r)===tag?'':esc(type(r)),tag?'<b>'+tag+'</b>':'',r.qty?'<b>Còn '+r.qty+' cây</b>':''].filter(Boolean).join(' · ')}</small>
       <span class="wh-name">${esc(r.name)}</span>
       ${r.price?`<span class="wh-price">${money(r.price)}</span>`:''}
       ${note?`<span class="wh-line">${esc(note)}</span>`:''}`;

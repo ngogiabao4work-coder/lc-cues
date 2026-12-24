@@ -262,7 +262,7 @@ class DB {
     if (!logColumns.has('by')) this.db.exec("ALTER TABLE item_price_log ADD COLUMN [by] TEXT NOT NULL DEFAULT 'notion'");
     const itemColumns = new Set(this.db.prepare('PRAGMA table_info(items)').all().map(c => c.name));
     for (const [name, type] of [['priceUp','INTEGER'], ['priceWeb','INTEGER'], ['notionSaleStatus',"TEXT NOT NULL DEFAULT ''"], ['soldPrice','REAL'], ['saleDate',"TEXT NOT NULL DEFAULT ''"],
-      ['customerIds',"TEXT NOT NULL DEFAULT '[]'"], ['customerPending','INTEGER NOT NULL DEFAULT 0'], ['stt','INTEGER NOT NULL DEFAULT 0'], ['webSpec',"TEXT NOT NULL DEFAULT '{}'"]]) {
+      ['customerIds',"TEXT NOT NULL DEFAULT '[]'"], ['customerPending','INTEGER NOT NULL DEFAULT 0'], ['stt','INTEGER NOT NULL DEFAULT 0'], ['webSpec',"TEXT NOT NULL DEFAULT '{}'"], ['qty','INTEGER NOT NULL DEFAULT 1']]) {
       if (!itemColumns.has(name)) this.db.exec(`ALTER TABLE items ADD COLUMN ${name} ${type}`);
     }
     const saleColumns = new Set(this.db.prepare('PRAGMA table_info(item_sold_local)').all().map(c => c.name));
@@ -944,7 +944,7 @@ class DB {
     const localSales = new Map(this.db.prepare('SELECT itemId, price FROM item_sold_local').all().map(r => [r.itemId, r]));
     const st = this.db.prepare(`INSERT INTO items(id, name, status, cost, price, url, keys, keysMine, updatedAt) VALUES(?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET name = excluded.name, status = excluded.status, cost = excluded.cost, price = excluded.price, url = excluded.url, keys = excluded.keys, updatedAt = excluded.updatedAt`);
-    const meta = notion ? this.db.prepare('UPDATE items SET notionSaleStatus=?, soldPrice=?, saleDate=?, customerIds=?, customerPending=? WHERE id=?') : null;
+    const meta = notion ? this.db.prepare('UPDATE items SET notionSaleStatus=?, soldPrice=?, saleDate=?, customerIds=?, customerPending=?, qty=? WHERE id=?') : null;
     const extras = this.db.prepare('UPDATE items SET priceUp=?, priceWeb=? WHERE id=?');
     const { priceLogger } = require('./item-prices');
     const log = priceLogger(this.db);
@@ -970,7 +970,7 @@ class DB {
           if (require('./job-prices').pull(this.db,it.id,it.radarExtras)===false) this.log('warn','Sai định dạng cột Giá phụ Radar, giữ giá phụ trên máy.');
         }
         if (meta) meta.run(String(it.notionSaleStatus ?? it.status ?? '').trim(), it.soldPrice ?? null, it.saleDate || '',
-          JSON.stringify(it.customerIds || []), it.customerPending ? 1 : 0, it.id);
+          JSON.stringify(it.customerIds || []), it.customerPending ? 1 : 0, it.qty ?? 1, it.id);
         if (notion) this.db.prepare('UPDATE items SET webSpec=? WHERE id=?').run(JSON.stringify(it.webSpec || {}), it.id);
         if (Number(it.stt) > 0) this.db.prepare('UPDATE items SET stt = ? WHERE id = ?').run(Number(it.stt), it.id);   // v4.3.17: STT (Unique ID) trên Notion
       }

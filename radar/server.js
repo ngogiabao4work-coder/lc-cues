@@ -187,8 +187,9 @@ async function notionPostedSync() {
 setInterval(() => notionPostedSync().catch(() => { }), 15 * 60e3).unref();
 // v1.7.2: số liệu tổng (đếm cả kho) tính lại tối đa 10 giây/lần thay vì mỗi 2,5 giây → giao diện đỡ lag khi đang quét
 let _cnt = null, _cntT = 0;
+const { StockSplit } = require('./src/stock-split');
 const { ItemRemover } = require('./src/item-remove');   // v4.3: xoá món ở Chờ lên bài (đã bán → Notion + Drive)
-const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck });
+const remover = new ItemRemover({ db, drive, poster, inventory, sales, saleCheck, split: new StockSplit({ db, sales, inventory }) });
 inventory.saleWorkflow = remover;
 const consign = new (require('./src/consign').Consign)({poster,drive,mediaDir:MEDIA_DIR,dataDir:DATA_DIR});
 const consignRemover = new (require('./src/consign-remove').ConsignRemover)(consign);
@@ -454,9 +455,9 @@ const routes = {
   'GET /api/sales/record': (_, u) => remover.recordPreview(
     u.searchParams.get('itemId') || '', u.searchParams.has('leadId') ? positiveId(u.searchParams.get('leadId')) : 0
   ),
-  'POST /api/sales/record': b => {
+  'POST /api/sales/record': async b => {
     const leadId = b?.leadId ? positiveId(b.leadId) : 0;
-    const order = remover.record({ ...b, itemId: String(b?.itemId || '').trim(), leadId, revision: leadId ? positiveId(b.revision) : 0 });
+    const order = remover.record(await remover.takeOne({ ...b, itemId: String(b?.itemId || '').trim(), leadId, revision: leadId ? positiveId(b.revision) : 0 }));
     runSaleSync();
     return order;
   },

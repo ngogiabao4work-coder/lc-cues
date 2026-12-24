@@ -142,6 +142,7 @@ function checkout({db,cart,notion,remover,consign,runSaleSync}) {
       if (hasConsigned && !customerId) throw Error('Chưa xác nhận mã khách trên Notion.');
       await cart.current(key);
       const parts=plan(draft,dues);
+      for (const part of parts) if (part.item.kind==='home') part.data=await remover.takeOne(part.data);
       const ids=[];
       remover.sales.transaction(()=>{
         const now=Date.now();

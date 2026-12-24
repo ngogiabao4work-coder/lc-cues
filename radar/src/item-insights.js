@@ -27,7 +27,7 @@ function inventory(x,now) {
   }
   const owned=x.prepare(`SELECT i.id,i.stt,i.name,i.price,i.status,i.saleDate,
     l.saleDate localDate,l.soldAt,o.at,COALESCE(l.price,o.amount,i.soldPrice) soldPrice,
-    EXISTS(SELECT 1 FROM sales_lead s WHERE s.itemId=i.id AND s.stage='deposit') held,
+    i.qty<2 AND EXISTS(SELECT 1 FROM sales_lead s WHERE s.itemId=i.id AND s.stage='deposit') held,
     EXISTS(SELECT 1 FROM itemdir m JOIN drivedirs d ON m.dir=d.dir WHERE m.itemId=i.id AND d.place='ban') moved
     FROM items i LEFT JOIN item_sold_local l ON l.itemId=i.id
     LEFT JOIN sales_order o ON o.itemId=i.id AND o.cancelledAt=0`).all();
@@ -152,7 +152,7 @@ function bundleOptions(x,dict) {
   };
   const rows=x.prepare(`SELECT i.id,i.name,i.price,i.webSpec FROM items i WHERE i.status='Còn hàng'
     AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=i.id AND o.cancelledAt=0)
-    AND NOT EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')
+    AND (i.qty>1 OR NOT EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit'))
     AND NOT EXISTS (SELECT 1 FROM itemdir m JOIN drivedirs d ON d.dir=m.dir WHERE m.itemId=i.id AND d.place='ban')
     ORDER BY i.price,i.name`);
   for(const r of rows.iterate()) {

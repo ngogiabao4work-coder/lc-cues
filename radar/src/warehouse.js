@@ -90,12 +90,12 @@ async function warehouse({db, settings, prices, marks, comparisons, busy, connec
   const priced = new Map(prices.list().map(r => [r.id,r]));
   const jobs = posts(sql,priced);
   const held = new Set(sql.prepare("SELECT itemId FROM sales_lead WHERE stage='deposit' AND itemId!=''").all().map(r => r.itemId));
-  const priceUp = sql.prepare('SELECT priceUp FROM items WHERE id=?');
+  const extra = sql.prepare('SELECT priceUp,qty FROM items WHERE id=?');
   const own = [...list.filter(r => !r.sold), ...traded(sql,folders).filter(r => priced.has(r.id) || held.has(r.id))];
   const rows = own.map(r => {
-    const price = priced.get(r.id); // Món giữ cọc trong dữ liệu cũ không có trong bảng giá.
+    const more = extra.get(r.id), price = priced.get(r.id); // Món giữ cọc trong dữ liệu cũ không có trong bảng giá.
     return {...r, kg:false, category:price?.category || categoryOf(r.name,r.specs), at:price?.at || 0,
-      priceUp:price ? price.up : priceUp.get(r.id)?.priceUp || null, ...(held.has(r.id) && {held:true}),
+      priceUp:price ? price.up : more?.priceUp || null, ...(held.has(r.id) && !(more?.qty>1) && {held:true}), ...(more?.qty>1 && {qty:more.qty}),
       web:web.states.get(r.id) || NO_WEB, posts:jobs.get(r.id) || noPosts()};
   });
   for (const r of priced.values()) {

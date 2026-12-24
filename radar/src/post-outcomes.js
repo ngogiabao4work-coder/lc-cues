@@ -5,9 +5,9 @@ const dimensions = 'p.id,p.gid,p.groupName,p.acc,p.text,p.coverInfo,p.priceAt,p.
 const reject = (message, http=400) => { throw Object.assign(Error(message), {http}); };
 
 // Báo cáo theo ngày chốt. Đơn nhập bù chỉ biết ngày nên lấy hết ngày đó,
-// nhưng không nhận nguồn mới hơn thời điểm tạo đơn.
+// nhưng không nhận nguồn mới hơn thời điểm tạo đơn. Cây tách từ dòng nhiều cây tính cho bài của dòng gốc.
 const sales = `WITH sold AS (
-  SELECT o.id,o.itemId,o.leadId,o.itemName,
+  SELECT o.id,COALESCE((SELECT itemId FROM stock_split WHERE newId=o.itemId),o.itemId) itemId,o.leadId,o.itemName,
     MIN(o.at,COALESCE(unixepoch(l.saleDate,'+1 day','utc')*1000-1,o.at)) at
   FROM sales_order o LEFT JOIN item_sold_local l ON l.orderId=o.id AND l.itemId=o.itemId
   WHERE o.cancelledAt=0 AND o.notionState NOT LIKE 'undo_%'

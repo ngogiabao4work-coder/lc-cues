@@ -3,7 +3,7 @@
    - Hỏi Notion trang của món (1 lần / món / 5 phút), cập nhật trạng thái và giá vào bảng items trên máy.
    - Notion lỗi / chậm quá 5 giây / chưa cấu hình → dùng dữ liệu trên máy, không chặn đăng.
    Không bao giờ đọc hay ghi giá thu. */
-const { notionRequestPaced, pagePrices, notionId } = require('./match');
+const { notionRequestPaced, pagePrices, stockQty, stockStatus, notionId } = require('./match');
 const { priceLogger } = require('./item-prices');
 
 const TTL = 5 * 60e3, TIMEOUT = 5000;
@@ -30,11 +30,12 @@ function createFreshCheck({ db, settings = () => db.getSettings(), request = not
       checked.set(id, now() - ttl + 60e3);   // lỗi thì 1 phút sau mới hỏi lại món này
       return { id, error: error.message };
     }
-    const old = sql.prepare('SELECT id, name, status, price, priceUp, priceWeb FROM items WHERE id = ?').get(id);
+    const old = sql.prepare('SELECT id, name, status, qty, price, priceUp, priceWeb FROM items WHERE id = ?').get(id);
     if (!old) return null;
     const soldHere = sql.prepare('SELECT 1 FROM item_sold_local WHERE itemId = ?').get(id);
     const name = title(page, 'Tên'), raw = title(page, 'Trạng Thái');
-    let status = (!name && raw === 'Còn hàng') || !raw ? 'Chưa xác nhận' : raw;
+    const qty = stockQty(page);
+    let status = stockStatus(name, raw, qty);
     if (page.archived || page.in_trash) status = 'Chưa xác nhận';
     if (soldHere) status = 'Đã bán';
     const prices = pagePrices(page);
@@ -43,15 +44,15 @@ function createFreshCheck({ db, settings = () => db.getSettings(), request = not
       priceUp: prices.priceUp === undefined ? old.priceUp : prices.priceUp || null,
       priceWeb: prices.priceWeb === undefined ? old.priceWeb : prices.priceWeb || null,
     };
-    const changed = status !== old.status || ['price', 'priceUp', 'priceWeb'].some(k => (next[k] ?? null) !== (old[k] ?? null));
-    if (!changed) return { id, changed: false };
-    sql.prepare('UPDATE items SET status = ?, notionSaleStatus = ?, price = ?, priceUp = ?, priceWeb = ?, updatedAt = ? WHERE id = ?')
-      .run(status, raw, next.price, next.priceUp, next.priceWeb, now(), id);
+    const repriced = ['price', 'priceUp', 'priceWeb'].some(k => (next[k] ?? null) !== (old[k] ?? null));
+    if (!repriced && status === old.status && qty === old.qty) return { id, changed: false };
+    sql.prepare('UPDATE items SET status = ?, notionSaleStatus = ?, qty = ?, price = ?, priceUp = ?, priceWeb = ?, updatedAt = ? WHERE id = ?')
+      .run(status, raw, qty, next.price, next.priceUp, next.priceWeb, now(), id);
     if (status !== 'Đã bán') priceLogger(sql)(id, old, next, 'notion');
     db.invalidateItemCache?.();
     db.stockIndex?.sync?.();
     if (status !== old.status) db.log('info', `Kiểm tra trước khi đăng: "${old.name}" trên Kho Notion là "${status}" (trên máy ghi "${old.status}") → đã cập nhật`);
-    else db.log('info', `Kiểm tra trước khi đăng: "${old.name}" đổi giá trên Kho Notion → đăng giá mới`);
+    else if (repriced) db.log('info', `Kiểm tra trước khi đăng: "${old.name}" đổi giá trên Kho Notion → đăng giá mới`);
     return { id, changed: true, status };
   }
   return async ids => {
