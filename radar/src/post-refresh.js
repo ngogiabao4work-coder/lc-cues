@@ -2,6 +2,7 @@
 /* Bài trong kho phải theo kịp bài trên Facebook: chủ bài sửa thành "đã bán", đổi giá, hay đăng lại bài cũ.
    Ngày thấy lần đầu nằm riêng ở cột firstPosted, còn link và ngày đăng luôn là của bài mới nhất. */
 const C = require('./core');
+const Topic = require('./group-topic');
 const DAY = 86400e3, RULES = 1;   // tăng số này khi đổi luật đọc bài để đọc lại bài 30 ngày gần đây
 const BLACK_WHY = 'Đăng giải đấu';
 const real = akey => !!akey && akey !== 'name:' && !akey.startsWith('anon:');
@@ -15,7 +16,7 @@ function changed(old, text, cut) {
 function reading(db, r, text, groupName) {
   const prod = C.extractProduct(text, db.cdict());
   let c = C.classify(text, Number(r.images) || 0, prod);
-  if (!['OFF', 'SKIP'].includes(c.intent) && !(r.groupId && db.groupName(r.groupId)) && !C.cueRelevant(text, prod))
+  if (!['OFF', 'SKIP'].includes(c.intent) && !Topic.trusted(db, r.groupId) && !C.cueRelevant(text, prod))
     c = { intent: 'OFF', confidence: 0.8, evidence: ['trang cá nhân: không nói về gậy bi-a'], sold: false, off: 'ngoai' };
   return { c, prod, price: C.postPrice(c.intent, text), region: C.extractRegion(text, groupName || '') };
 }

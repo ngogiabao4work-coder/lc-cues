@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 24/12/2026, bản mới nhất 5.70.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 25/12/2026, bản mới nhất 5.71.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -60,6 +60,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Radar kéo về bài không phải gậy | App từng tự thêm nhầm một nhóm bán đồ khác. Giờ chỉ tự thêm nhóm có bài nhắc tới gậy, tự loại nhóm lạc đề và ẩn bài nó kéo về. | 5.71.0 |
 | Đọc đúng khách mua, giá và bài đã bán | Một bộ đọc giá dùng chung, chỉ chặn người tổ chức giải, bài sửa hoặc đăng lại thì cập nhật, ghép link theo cả bài. | 5.67.0 |
 | Hoàn đơn, bán lẻ từng cây, ký gửi lên Notion | Hoàn đơn tự thử lại từng bước, thư mục nối theo STT, mỗi món ký gửi có dòng KG trên Notion | 5.68.0 |
 | Bài đăng | Tự xoá bài quá 1 tháng (Long tự bật), tự gắn ảnh khi bật bài, gộp mục Đã đăng, mỗi acc một khung, không mất chữ khi cập nhật | 5.70.0 |

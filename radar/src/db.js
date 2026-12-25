@@ -11,6 +11,7 @@ const C = require('./core');
 const M = require('./match');
 const { StockIndex } = require('./radar-stock');
 const Refresh = require('./post-refresh');
+const Topic = require('./group-topic');
 
 const DATA_DIR = require('./data-dir').resolveDataDir();
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -349,6 +350,7 @@ class DB {
       this.saveSettings({ schema: 30, scanPreset: this.getSettings().scanPreset || '' });
       this.log('info', `v5.11.0 · đưa lại ${back} nhóm bị loại oan (vẫn có ≥ ${Math.round(REL_MIN * 100)}% bài mua bán gậy)`);
     }
+    if (this.getSettings().schema < 31) { Topic.sweep(this); this.saveSettings({ schema: 31 }); }   // v5.71.0: loại nhóm lạc đề app từng tự thêm
     this.db.exec('PRAGMA busy_timeout = ' + previousTimeout);
   }
   /* v5.11.0: tỉ lệ hữu ích hôm nay = bài mới (lần đầu thấy, liên quan) / lượt đọc, cả acc và từng acc */
@@ -380,11 +382,10 @@ class DB {
   }
   /* nhóm Acc lướt Trang chủ thấy có bài mua bán gậy mà chưa có trong danh sách → tự thêm để quét (không tham gia nhóm hộ em) */
   autoAddGroups(days = 7, minPosts = 3) {
-    const rows = this.db.prepare(`SELECT groupId id, MAX(groupName) name, COUNT(*) n FROM posts WHERE groupId != '' AND dupOf IS NULL AND intent IN ('MUA','BAN')
-      AND capturedAt > ? AND groupId NOT IN (SELECT id FROM groups) GROUP BY groupId HAVING n >= ?`).all(Date.now() - days * 86400e3, minPosts);
+    const rows = Topic.candidates(this, days, minPosts);
     if (!rows.length) return 0;
     const n = this.importGroups(rows.map(r => ({ id: r.id, name: r.name || ('Nhóm ' + r.id) })));
-    this.log('info', `Tự thêm ${n} nhóm mới từ Trang chủ (mỗi nhóm ≥ ${minPosts} bài mua bán gậy trong ${days} ngày)`);
+    this.log('info', `Tự thêm ${n} nhóm mới từ Trang chủ (mỗi nhóm ≥ ${minPosts} bài mua bán nhắc tới gậy trong ${days} ngày)`);
     return n;
   }
   reclassifyComments(days=14,now=Date.now()) {
@@ -1061,6 +1062,7 @@ class DB {
     return out.sort((a, b) => (b.enough - a.enough) || (b.score - a.score));
   }
   scoreSnapshot(why = 'tự động') {
+    if (this.getSettings().autoRemoveGroups !== false) Topic.sweep(this);
     const result = this.writeBatch(() => {
       const sc = this.groupScores().filter(g => !g.removed);
       const settings = this.getSettings();
@@ -1366,7 +1368,7 @@ class DB {
     const black = this.authorList('black').has(akey);
     // v1.9.1: bài TRANG CÁ NHÂN rác (70% bảng tin) → loại ngay, bỏ qua các bước nặng (phân loại, so trùng, khu vực) → app bớt khựng khi quét
     // (bài nhóm KHÔNG có trong danh sách – vd. bảng tin nhóm hiện bài nhóm ăn uống, ký túc xá – cũng xét như vậy)
-    const homeFree = !black && !(p.groupId && this.groupName(p.groupId));
+    const homeFree = !black && !Topic.trusted(this, p.groupId);
     if (homeFree) {
       const q = C.cueScore(p.text, null);
       const junk = !q.ok && (q.J || !C.cueRelevant(p.text, C.extractProduct(p.text, this.cdict())));
@@ -1383,7 +1385,7 @@ class DB {
     const region = C.extractRegion(p.text, gName);
     let cls = black ? { intent: 'OFF', confidence: 1, evidence: [], sold: false, off: 'blacklist' } : C.classify(p.text, p.images, prod);
     // v1.7.1: bài từ TRANG CÁ NHÂN mà không thuộc nhóm trong danh sách và không có dấu hiệu gậy bi-a → ẩn (OFF 'ngoai'), không tốn lượt AI
-    if (!['OFF', 'SKIP'].includes(cls.intent) && !(p.groupId && this.groupName(p.groupId)) && !C.cueRelevant(p.text, prod))
+    if (homeFree && !['OFF', 'SKIP'].includes(cls.intent) && !C.cueRelevant(p.text, prod))
       cls = { intent: 'OFF', confidence: 0.8, evidence: ['trang cá nhân: không nói về gậy bi-a'], sold: false, off: 'ngoai' };
     const price = C.postPrice(cls.intent, p.text);
     const own = settings.ownAuthors.some(a => a && C.strip(a) === C.strip(p.author));
@@ -1891,7 +1893,8 @@ class DB {
   }
   reclassifyAll({ keepAI = false, compiled, beforeCommit } = {}) { // chạy lại luật + cây sản phẩm + khu vực + sửa tên người đăng; giữ nhãn em tự sửa (và nhãn AI nếu keepAI); người đăng giải đấu → black list
     const rows = this.db.prepare(`SELECT id, text, images, source, author, authorId, own, groupId, groupName, anon, origin FROM posts`).all();
-    const gids = new Set(this.db.prepare('SELECT id FROM groups').all().map(r => r.id));
+    const lost = new Set(this.db.prepare('SELECT id FROM groups WHERE removed = ?').all(Topic.REASON).map(r => r.id));
+    const gids = new Set(this.db.prepare('SELECT id FROM groups').all().map(r => r.id).filter(id => !lost.has(id)));
     const up = this.db.prepare('UPDATE posts SET intent = ?, confidence = ?, evidence = ?, off = ?, product = ?, ptype = ?, brand = ?, model = ?, region = ?, author = ?, anon = ?, source = \'rule\', aiTried = 0 WHERE id = ?');
     const upP = this.db.prepare('UPDATE posts SET product = ?, ptype = ?, brand = ?, model = ?, region = ?, author = ?, anon = ? WHERE id = ?');
     this._gn = null;
@@ -1906,7 +1909,7 @@ class DB {
         const region = C.extractRegion(r.text, r.groupName);
         if (r.source === 'em_sua' || (keepAI && r.source === 'ai')) { upP.run(pr.name, pr.type, pr.brand, pr.model, region, author, anon, r.id); continue; }
         let c = C.classify(r.text, r.images, pr);
-        if (r.origin === 'canhan' && !['OFF', 'SKIP'].includes(c.intent) && !(r.groupId && gids.has(r.groupId)) && !C.cueRelevant(r.text, pr))
+        if ((r.origin === 'canhan' || lost.has(r.groupId)) && !['OFF', 'SKIP'].includes(c.intent) && !(r.groupId && gids.has(r.groupId)) && !C.cueRelevant(r.text, pr))
           c = { intent: 'OFF', confidence: 0.8, evidence: ['trang cá nhân: không nói về gậy bi-a'], sold: false, off: 'ngoai' };
         up.run(c.intent, c.confidence, JSON.stringify(c.evidence), c.off || '', pr.name, pr.type, pr.brand, pr.model, region, author, anon, r.id);
         Refresh.blockOrganizer(this, c, akeyOf({ id: r.id, authorId: r.authorId, author }), author, r.own);

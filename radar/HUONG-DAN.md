@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.71.0 – Radar không còn kéo nhóm lạc đề
+
+- **Tự thêm nhóm** giờ đọc chữ trong bài: phải có ít nhất 3 bài mua bán nhắc tới gậy, và số đó chiếm từ 25% bài đọc được. Trước đây "pass đôi giày size 44" cũng được đếm là bài bán nên nhóm bán giày lọt vào.
+- **Tự loại nhóm lạc đề:** nhóm mới thêm trong 30 ngày mà dưới 15% bài nói về gậy thì Radar bỏ khỏi danh sách quét, không dùng để đăng bài, và ẩn các bài nó đã kéo về. Lần mở đầu tiên sau khi cập nhật Radar tự dọn một lượt, xem ở **Nhật ký**.
+- Bài em đã nhắn khách hoặc tự sửa nhãn thì giữ nguyên. Bài ẩn nằm trong Kho gốc, phần bài không liên quan, quá 3 ngày thì tự xoá như bài rác khác.
+
 ## v5.70.0 – Xoá bài quá 1 tháng, Bài đăng gọn lại
 
 - **Tự xoá bài quá 1 tháng:** Đăng bài → Nâng cao → Lịch sử gửi → **Bài quá 1 tháng**. Phần này **đang tắt**. Em xem trước các bài sẽ xoá rồi tự bật. Mỗi tài khoản xoá tối đa 10 bài một ngày, món đã bán trước. Bài có khách hỏi mua trong 7 ngày gần đây thì để lại. Bài đã xoá trên Facebook không lấy lại được.

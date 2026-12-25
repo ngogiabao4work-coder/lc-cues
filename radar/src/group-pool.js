@@ -7,6 +7,7 @@
    Radar viết các danh sách nhóm (plist có key) từ nhãn, nên phần chọn nhóm và xếp lịch cũ dùng tiếp như thường. */
 const C = require('./core');
 const { groupApproval } = require('./group-approval');
+const Topic = require('./group-topic');
 
 const DAY = 86400e3, BATCH = 40;
 const NAMES = { chung: 'Chung · nhiều hãng', cho: 'Chung · chợ gậy', phanhay: 'Phá và nhảy', bao: 'Bao và phụ kiện', lip: 'Líp và carom' };
@@ -74,6 +75,7 @@ function read(store, now = Date.now()) {
       rank: (mine ? 1000 : 0) + (trusted ? 3 : 0) + (sale.get(g.gid)?.sale || 0) + store.livePenalty(g.gid, rates) };
     const stop = (status, why) => { row.status = status; row.why = why; };
     if (own?.off) stop('off', 'Em đã tắt');
+    else if (!mine && !trusted && g.removed === Topic.REASON) stop('off', 'Không nói về gậy bi-a');
     else if (keys.includes('khac')) stop('off', 'Không liên quan mua bán gậy');
     else if (!keys.length) stop('ask', own?.by === 'ai' ? 'AI cũng chưa rõ loại' : 'Chưa rõ loại');
     else if (!mine && p?.advice === 'never' && p.accs.length > 1) stop('off', `${p.accs.length} acc gửi ${p.sent} bài, chưa lên bài nào`);
