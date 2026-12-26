@@ -122,9 +122,21 @@ function readComment(text) {
 /* Một phần năm hạn mức bình luận trong ngày để dành cho khách, trừ số câu đã trả lời. Không tăng tổng. */
 const reserve = (dayLimit, repliedToday) => Math.max(0, Math.max(1, Math.round(dayLimit * 0.2)) - repliedToday);
 
-/* Bài mới đáng ngó hơn: đa số khách hỏi trong ngày đầu. Số bài mở mỗi vòng giữ nguyên. */
-const CHECK_ORDER = `(? - p.nextCheckAt + 600000) * CASE WHEN p.postedAt > ? THEN 6 WHEN p.postedAt > ? THEN 3 ELSE 1 END DESC`;
-const checkOrderArgs = now => [now, now - 6 * HOUR, now - DAY];
+/* Chọn bài mở đọc bình luận trong một vòng. Số bài mở giữ nguyên, chỉ đổi thứ tự. Bốn hàng, trên trước:
+   0 bài có khách đang chờ · 1 bài chưa đọc lần nào, đăng từ 1 đến 24 giờ, mới trước · 2 bài dưới 24 giờ tới hạn đọc lại · 3 bài cũ hơn.
+   Xếp thẳng theo hàng thì hàng trên đông (câu "có thể là khách" không ai đáp, hàng trăm bài mới chưa đọc) sẽ chiếm hết lượt mãi.
+   Nên mỗi hàng được một bài trước, còn dư lượt mới lấy tiếp theo thứ tự hàng. Trong một hàng, bài quá hạn lâu nhất trước. */
+const CHECK_SQL = `SELECT * FROM (
+  SELECT q.*, ROW_NUMBER() OVER (PARTITION BY q.tier ORDER BY CASE WHEN q.tier = 1 THEN -q.postedAt ELSE q.nextCheckAt END, q.id) turn FROM (
+    SELECT p.*, CASE
+      WHEN EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer > 0 AND c.replied = 0 AND c.dismissedAt = 0) THEN 0
+      WHEN p.postedAt <= ? THEN 3
+      WHEN p.lastCheckAt = 0 AND p.postedAt <= ? THEN 1
+      ELSE 2 END tier
+    FROM ppost p JOIN pjob j ON j.id = p.jobId
+    WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.nextCheckAt <= ? AND p.postedAt > ?) q)
+  ORDER BY turn > 1, tier, turn LIMIT ?`;
+const dueChecks = (x, acc, now, limit) => x.prepare(CHECK_SQL).all(now - DAY, now - HOUR, acc, now, now - 4 * DAY, limit);
 
 /* Món một cây còn trong kho thì đáp thẳng "còn". Bài tổng không biết khách hỏi mã nào nên chỉ mời ib. */
 const STILL_TEXTS = ['còn nha, ib {em|e} {nha|nhé}', 'còn ạ, ib em {nha|nhé}', 'dạ còn, ib em {coi thêm|gửi thêm ảnh} nha', 'vẫn còn nha, {ib|inbox} em'];
@@ -158,4 +170,4 @@ function relabel(x, since) {
   }
   return posts;
 }
-module.exports = { SURE, MAYBE, readComment, reserve, CHECK_ORDER, checkOrderArgs, STILL_TEXTS, waitReason, relabel };
+module.exports = { SURE, MAYBE, readComment, reserve, dueChecks, STILL_TEXTS, waitReason, relabel };
