@@ -129,7 +129,7 @@ const reserve = (dayLimit, repliedToday) => Math.max(0, Math.max(1, Math.round(d
 const CHECK_SQL = `SELECT * FROM (
   SELECT q.*, ROW_NUMBER() OVER (PARTITION BY q.tier ORDER BY CASE WHEN q.tier = 1 THEN -q.postedAt ELSE q.nextCheckAt END, q.id) turn FROM (
     SELECT p.*, CASE
-      WHEN EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer > 0 AND c.replied = 0 AND c.dismissedAt = 0) THEN 0
+      WHEN EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer > 0 AND c.replied = 0 AND c.dismissedAt = 0 AND c.closedAt = 0) THEN 0
       WHEN p.postedAt <= ? THEN 3
       WHEN p.lastCheckAt = 0 AND p.postedAt <= ? THEN 1
       ELSE 2 END tier

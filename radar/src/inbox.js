@@ -20,7 +20,7 @@ const fail = (message, http = 400) => { throw Object.assign(new Error(message), 
 const UNDO = {
   pcmt: { pk: ['id'], cols: ['replied', 'handled', 'replyText', 'buyer', 'closedAt', 'dismissedAt', 'repliedAt'] },
   inbox_msg: { pk: ['id'], cols: ['acc', 'box', 'name', 'personId', 'link', 'text', 'itemId', 'at', 'answeredAt', 'closedAt'] },
-  inbox_person: { pk: ['key'], cols: ['itemId', 'nextAt', 'note', 'leadId', 'updatedAt'] },
+  inbox_person: { pk: ['key'], cols: ['itemId', 'nextAt', 'note', 'leadId', 'snoozedAt', 'updatedAt'] },
   inbox_link: { pk: ['a', 'b'], cols: ['kind', 'at'] },
   inbox_check: { pk: ['acc'], cols: ['at'] }
 };
@@ -50,6 +50,7 @@ function messageEvent(r) {
     reply: '', maybe: false, doneAt: r.closedAt || r.answeredAt, row: r };
 }
 const isOpen = e => e.state === 'open' || e.state === 'unsure';
+const arrived = e => e.row.seenAt || e.at;   // lúc app biết câu này, không phải giờ ước lượng khách hỏi
 
 /* Tách khối chữ chủ app dán: link Facebook / Zalo, số di động, dòng đầu ngắn là tên, còn lại là tin. */
 const LINK = /(?:\bhttps?:\/\/|(?<![\w@./-])(?:(?:www|m|web|mbasic|chat)\.)?(?:facebook\.com|fb\.com|fb\.me|messenger\.com|m\.me|zalo\.me)\/)[^\s<>"']+/gi;
@@ -147,8 +148,10 @@ function createInbox({ db, poster, sales, webWaiting, clock = Date.now }) {
       if (groups.has(root)) groups.get(root).states.push(s);
     }
     const checks = new Map(x.prepare('SELECT acc, at FROM inbox_check').all().map(r => [r.acc, r.at]));
+    const won = new Map(x.prepare(`SELECT id, updatedAt FROM sales_lead WHERE stage = 'won'
+      AND id IN (SELECT leadId FROM inbox_person WHERE leadId > 0)`).all().map(r => [r.id, r.updatedAt]));
     const people = [];
-    for (const p of groups.values()) if (describe(p, checks, now)) people.push(p);
+    for (const p of groups.values()) if (describe(p, checks, won, now)) people.push(p);
     return { people, checks, graph: g };
   }
 
@@ -156,13 +159,18 @@ function createInbox({ db, poster, sales, webWaiting, clock = Date.now }) {
   function merged(states) {
     const rows = [...states].sort((a, b) => b.updatedAt - a.updatedAt);
     const pick = (field, empty) => rows.find(r => r[field])?.[field] || empty;
-    return { itemId: pick('itemId', ''), nextAt: pick('nextAt', 0), note: pick('note', ''), leadId: pick('leadId', null) };
+    return { itemId: pick('itemId', ''), nextAt: pick('nextAt', 0), note: pick('note', ''), leadId: pick('leadId', null),
+      snoozedAt: rows.find(r => r.nextAt)?.snoozedAt || 0 };
   }
 
-  function describe(p, checks, now) {
+  /* Đã hẹn thì các câu cũ chờ tới giờ hẹn; khách nhắn tiếp thì lên lại Cần đáp. Ghi bán xong thì các câu trước lúc bán coi như xong. */
+  function describe(p, checks, won, now) {
     p.events.sort((a, b) => b.at - a.at || (a.ref < b.ref ? 1 : -1));
     Object.assign(p, merged(p.states));
-    p.open = p.events.filter(isOpen);
+    const soldAt = won.get(p.leadId) || 0;
+    if (p.nextAt && p.snoozedAt <= soldAt) p.nextAt = 0;
+    const seen = Math.max(soldAt, p.nextAt > now ? p.snoozedAt : 0);
+    p.open = p.events.filter(e => isOpen(e) && arrived(e) > seen);
     p.due = p.nextAt > 0 && p.nextAt <= now;
     const invited = p.events.filter(e => e.source === 'comment' && e.state === 'answered' && e.doneAt > now - 2 * DAY && !(checks.get(e.acc) > e.doneAt));
     const live = p.events.filter(e => e.state !== 'closed');
@@ -457,7 +465,7 @@ function createInbox({ db, poster, sales, webWaiting, clock = Date.now }) {
     snooze: b => sales.transaction(() => {
       const p = resolve(b.key), at = Number(b.at), now = clock();
       if (!Number.isSafeInteger(at) || at < 0 || (at && (at <= now || at > now + 5 * 365 * DAY))) fail('Chọn giờ hẹn sau lúc này.');
-      const values = { nextAt: at, ...(typeof b.note === 'string' && { note: b.note.trim().slice(0, 1000) }) };
+      const values = { nextAt: at, snoozedAt: at ? now : 0, ...(typeof b.note === 'string' && { note: b.note.trim().slice(0, 1000) }) };
       return { undo: tracked(stateRefs(p), () => saveState(p, values)) };
     }),
     item: b => sales.transaction(() => {

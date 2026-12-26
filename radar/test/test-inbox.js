@@ -145,6 +145,23 @@ test('bốn trạng thái: cần đáp, đã mời ib, hẹn, xong; đã xem tin
   refused(() => post({ action: 'snooze', key: 'fb:1001', at: clock.now - 1 }), 400);
 });
 
+test('đã hẹn thì câu chưa đáp chờ tới giờ, khách hỏi tiếp thì lên lại Cần đáp', t => {
+  const { clock, comment, post, row } = fixture(t);
+  comment();
+  const at = clock.now + DAY;
+  post({ action: 'snooze', key: 'fb:1001', at });
+  assert.equal(row('can', 'fb:1001'), undefined);
+  assert.equal(row('hen', 'fb:1001').events[0].state, 'open', 'câu vẫn là chưa đáp');
+  clock.now += HOUR;
+  comment({ text: 'còn không shop', ago: 0 });
+  assert.equal(row('can', 'fb:1001').nextAt, at, 'khách hỏi tiếp');
+  post({ action: 'snooze', key: 'fb:1001', at });
+  clock.now += DAY;
+  assert.equal(row('can', 'fb:1001').due, true);
+  post({ action: 'snooze', key: 'fb:1001', at: 0 });
+  assert.equal(row('can', 'fb:1001').due, false, 'bỏ hẹn thì câu chưa đáp vẫn còn');
+});
+
 test('dán tin: link, chỉ chữ, số điện thoại; link hộp thoại không thành mã người', t => {
   assert.deepEqual(parsePaste('Anh Thử\nhttps://www.facebook.com/messages/t/123456\ncho mình xem cây này', '', ''),
     { name: 'Anh Thử', personId: '', link: 'https://www.facebook.com/messages/t/123456', text: 'cho mình xem cây này' });
@@ -278,7 +295,7 @@ test('gợi ý gộp, gộp, tách, khác người', t => {
   assert.equal(get().rows.length, 3);
 
   post({ action: 'merge', a: 'fb:1001', b: chat });
-  post({ action: 'snooze', key: chat, at: f.clock.now + DAY, note: 'ghi chú' });
+  post({ action: 'snooze', key: chat, at: 0, note: 'ghi chú' });
   assert.equal(row('can', 'fb:1001').note, 'ghi chú');
   const apart = post({ action: 'split', key: 'fb:1001' });
   assert.equal(get().rows.length, 3);
@@ -333,6 +350,12 @@ test('ghi bán: hồ sơ từ bình luận và từ tin dán, bấm hai lần kh
     channel: 'facebook', facebookLink: 'https://www.facebook.com/profile.php?id=1001', date: day, recordKey: 'khoa-thu-0000000001', confirm: true });
   const choices = postOutcomes.routes(db.db)['GET /api/post/order-options'](null, new URL('http://x/?id=' + order.id));
   assert.ok(choices.some(p => p.id === postId));
+  f.clock.now = Date.now() + 1000;
+  assert.equal(row('can', 'fb:1001'), undefined, 'ghi bán xong thì rời Cần đáp');
+  assert.ok(row('xong', 'fb:1001'));
+  f.clock.now += HOUR;
+  comment({ text: 'còn cây khác không', ago: 0 });
+  assert.ok(row('can', 'fb:1001'), 'mua rồi hỏi tiếp thì lại là khách cần đáp');
   post({ action: 'close', key: 'fb:1001' });
   assert.ok(postOutcomes.routes(db.db)['GET /api/post/order-options'](null, new URL('http://x/?id=' + order.id)).some(p => p.id === postId));
 });
