@@ -369,7 +369,7 @@ function jobCover(job) {
   return job.images?.[0] ? `/media/${job.id}/${encodeURIComponent(job.images[0])}` : '';
 }
 
-const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer > 0 AND replied != 1 AND dismissedAt = 0 AND verified = 1`).get().n;
+const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer > 0 AND replied != 1 AND dismissedAt = 0 AND closedAt = 0 AND verified = 1`).get().n;
 
 const driveThumbs = require('./src/drive-thumbs').createThumbs({dataDir:DATA_DIR,mediaDir:MEDIA_DIR});
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive,thumbs:driveThumbs});
@@ -857,7 +857,7 @@ const routes = {
   'POST /api/post/job/move': b => ({ ok: true, job: poster.jobMove(b) }),
   'POST /api/post/replan': b => { const report = poster.replan(b && b.acc, { fresh: true }); return { ok: true, report: report || poster.planReport() }; },
   'POST /api/post/cmt/handled': b => {
-    db.db.prepare('UPDATE pcmt SET handled = 1, replyAt = 0 WHERE buyer > 0 AND verified = 1 AND dismissedAt = 0 AND (id = ? OR ? = 1)').run(b.id || 0, b.all ? 1 : 0);
+    db.db.prepare('UPDATE pcmt SET handled = 1, replyAt = 0 WHERE buyer > 0 AND verified = 1 AND dismissedAt = 0 AND closedAt = 0 AND (id = ? OR ? = 1)').run(b.id || 0, b.all ? 1 : 0);
     return { ok: true };
   },
   'POST /api/post/cmt/dismiss': b => {
@@ -890,6 +890,8 @@ const routes = {
   'GET /api/post/report': (_, u) => publicationReport(poster.store, u.searchParams),
   'GET /api/post/group-approval': (_, u) => require('./src/group-approval').groupApproval(poster.store, u.searchParams.get('days')),
   ...require('./src/post-outcomes').routes(db.db),
+  // Tab Khách. Số yêu cầu web chỉ lấy bản đã hỏi ở nền, chưa kết nối thì null.
+  ...require('./src/inbox').createInbox({ db, poster, sales, webWaiting: () => { const n = inbox.waiting(); return inbox.waiting.connected() ? n : null; } }).routes,
   'GET /api/post/insights': (_,u) => {
     const days=Number(u.searchParams.get('days')??30), key=u.searchParams.get('key')||'';
     if (![0,7,14,30,90].includes(days)||key.length>150) throw Object.assign(Error('Bộ lọc không hợp lệ'),{http:400});

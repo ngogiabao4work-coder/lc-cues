@@ -143,7 +143,7 @@ const STILL_TEXTS = ['còn nha, ib {em|e} {nha|nhé}', 'còn ạ, ib em {nha|nh�
 
 /* Câu hiện dưới mỗi khách chưa được trả lời. */
 function waitReason(c, { now, on, replyOn, inWindow, pausedUntil, budget, issue }) {
-  if (c.replied || c.dismissedAt) return '';
+  if (c.replied || c.dismissedAt || c.closedAt) return '';
   if (c.buyer === MAYBE) return 'App không tự trả lời';
   if (c.handled) return 'Em đã nhận trả lời câu này';
   if (!replyOn) return 'Đang tắt tự trả lời';
