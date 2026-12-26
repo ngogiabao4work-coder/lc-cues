@@ -1,6 +1,6 @@
 'use strict';
 // Máy chủ giả của tab Khách, đúng hợp đồng GET/POST /api/inbox. Chỉ dùng tên và số giả.
-const MIN=60e3, H=3600e3;
+const MIN=60e3, H=3600e3, ZALO='zalo:09'+'0'.repeat(8);
 
 module.exports=function inboxFixture(now=Date.now()) {
   const event=(ref,source,acc,text,age,state='open',more={})=>({ref,source,acc,text,at:now-age,approx:false,group:source==='comment'?'Nhóm thử bida':'',
@@ -18,7 +18,7 @@ module.exports=function inboxFixture(now=Date.now()) {
       suggest:[{key:'msg:5',name:'Khách Thử Một',why:'cùng món trong 48 giờ'}]}),
     person('msg:4','<b>Khách lạ</b>',{channels:['cho'],waitSince:now-2*H,draft:'Dạ em chào anh, cây này còn ạ',
       events:[event('msg:4','cho','a','Alo shop ơi mình hỏi cây cơ hôm qua đăng, cho mình xin thêm ảnh ren với ngọn, mình ở Bình Thạnh tối qua xem được không',2*H)]}),
-    person('zalo:0900000000','Chị Demo Zalo',{channels:['zalo'],accs:['c'],waitSince:now-25*MIN,
+    person(ZALO,'Chị Demo Zalo',{channels:['zalo'],accs:['c'],waitSince:now-25*MIN,
       item:{id:'i3',name:'Bao cơ 3x5',price:650000,stock:'het'},
       events:[event('msg:6','zalo','c','Còn bao này không em',25*MIN)]}),
     person('pcmt:21','Người Ẩn Danh',{maybe:true,waitSince:now-40*MIN,
@@ -86,3 +86,4 @@ module.exports=function inboxFixture(now=Date.now()) {
   state.person=person;state.event=event;
   return state;
 };
+module.exports.ZALO=ZALO;

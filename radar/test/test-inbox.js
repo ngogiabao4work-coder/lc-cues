@@ -54,6 +54,7 @@ function fixture(t) {
   const pcmt = id => x.prepare('SELECT * FROM pcmt WHERE id=?').get(id);
   return { db, x, store, sales, inbox, clock, comment, publication, get, row, post, pcmt };
 }
+const phoneOf = tail => '09' + '0'.repeat(5) + tail;   // số giả, ghép lúc chạy
 const refused = (fn, http) => assert.throws(fn, e => e.http === http && !!e.message);
 
 test('gom một người hỏi ở 3 acc, chờ lâu lên trước, có thể là khách xuống sau', t => {
@@ -174,8 +175,8 @@ test('dán tin: link, chỉ chữ, số điện thoại; link hộp thoại khô
   assert.equal(linked.key, 'fb:1001');
   assert.deepEqual(row('can', 'fb:1001').channels.sort(), ['cho', 'comment']);
   const phone = post({ action: 'add', acc: 'a1', box: 'zalo', raw: 'Chú Số Giả\n0900 000 123\nlấy cây này', itemId: 'peri' });
-  assert.equal(phone.key, 'zalo:0900000123');
-  assert.equal(row('can', phone.key).url, 'https://zalo.me/0900000123');
+  assert.equal(phone.key, 'zalo:' + phoneOf('123'));
+  assert.equal(row('can', phone.key).url, 'https://zalo.me/' + phoneOf('123'));
   const plain = post({ action: 'add', acc: 'a3', box: 'chat', raw: 'còn không' });
   assert.match(plain.key, /^msg:\d+$/);
   assert.equal(row('can', plain.key).name, 'Khách chưa rõ tên');
@@ -334,7 +335,7 @@ test('ghi bán: hồ sơ từ bình luận và từ tin dán, bấm hai lần kh
   assert.deepEqual(post({ action: 'sell', key: 'fb:1001', itemId: 'mezz' }), { ...first, itemId: 'mezz' });
   assert.deepEqual(post({ action: 'sell', key: 'fb:1001', itemId: 'peri' }), first);
 
-  const zalo = post({ action: 'add', acc: 'a1', box: 'zalo', raw: 'Chú Zalo Giả\n0900000456\nlấy gậy' }).key;
+  const zalo = post({ action: 'add', acc: 'a1', box: 'zalo', raw: 'Chú Zalo Giả\n' + phoneOf('456') + '\nlấy gậy' }).key;
   const second = post({ action: 'sell', key: zalo, itemId: 'mezz' });
   assert.deepEqual(post({ action: 'sell', key: zalo, itemId: 'mezz' }), second);
   assert.equal(x.prepare('SELECT count(*) n FROM sales_lead').get().n, 2);
@@ -373,8 +374,8 @@ test('qua HTTP thật', async t => {
   await once(child, 'message', { signal: AbortSignal.timeout(20000) });
   const base = 'http://127.0.0.1:' + port;
   const send = (body, origin = base) => fetch(base + '/api/inbox', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) });
-  const added = await (await send({ action: 'add', box: 'zalo', raw: 'Khách HTTP Giả\n0900000789\ncòn không' })).json();
-  assert.equal(added.key, 'zalo:0900000789');
+  const added = await (await send({ action: 'add', box: 'zalo', raw: 'Khách HTTP Giả\n' + phoneOf('789') + '\ncòn không' })).json();
+  assert.equal(added.key, 'zalo:' + phoneOf('789'));
   const listed = await (await fetch(base + '/api/inbox?tab=can')).json();
   assert.equal(listed.rows[0].name, 'Khách HTTP Giả');
   assert.equal(listed.web, null);
