@@ -542,6 +542,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/post-layout.css">
 <link rel="stylesheet" href="/post-tong.css">
 <link rel="stylesheet" href="/post-buyers.css">
+<link rel="stylesheet" href="/inbox.css">
 <link rel="stylesheet" href="/post-move.css">
 <link rel="stylesheet" href="/post-approval.css">
 <link rel="stylesheet" href="/post-groups.css">
@@ -575,7 +576,8 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="logo"><img class="lg" src="/logo-lc.svg" alt="LC Cues" width="240" height="185"><div>LC Radar<small>Săn mua · bán gậy bi-a</small></div><button type="button" class="themeBtn" id="themeBtn" aria-label="Đổi nền sáng / tối" title="Đổi nền sáng / tối"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
 <script>document.getElementById('themeBtn').addEventListener('click',()=>appTheme.set(document.documentElement.dataset.theme==='dark'?'light':'dark'));</script>
   <nav id="nav">
-    <button data-t="home"><span class="i"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg></span>Trang chủ<span class="cnt" id="poCnt" hidden>0</span></button>
+    <button data-t="home"><span class="i"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/></svg></span>Trang chủ</button>
+    <button data-t="inbox"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-message-circle"/></svg></span>Khách<span class="cnt" id="poCnt" hidden>0</span></button>
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="warehouse"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-package"/></svg></span>Kho</button>
     <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span id="po_saleCnt" class="cnt" hidden></span></button>
@@ -697,6 +699,8 @@ tr.rsep:hover td{background:var(--warnbg)}
   <div class="card"><h2>Nhật ký</h2><div class="log" id="log"></div></div>
 </section>
 
+<section id="inbox"></section>
+
 <!-- RADAR -->
 <section id="home">
   <details class="help"><summary>Đọc số liệu trên Trang chủ</summary>
@@ -706,29 +710,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <p>Doanh số tính theo giá bán đã ghi. Lãi gộp tạm tính chỉ gồm đơn đủ giá bán và giá vốn. Với hàng ký gửi, chênh lệch là giá bán trừ tiền trả chủ.</p>
   </details>
   <div id="homeRoot"></div>
-  <article class="hm-box" id="po_custCard" role="region" aria-labelledby="po_custTitle">
-    <div class="hm-head">
-      <h2 id="po_custTitle">Khách hỏi <span id="po_custN" aria-live="polite" hidden></span></h2>
-      <button type="button" class="hm-link" id="po_custClear" title="Xóa tất cả câu hỏi trong Radar, giữ bình luận gốc trên Facebook" hidden>Xóa hết</button>
-    </div>
-    <div id="po_cust" role="list" aria-label="Khách chưa được trả lời"></div>
-    <p class="hm-clear" id="po_custEmpty">Đang tải câu hỏi…</p>
-    <div class="buyer-foot">
-      <button type="button" class="hm-link" id="po_custAll" aria-controls="po_cust" hidden></button>
-      <div id="po_custKeys" hidden>
-        <span><kbd>↑</kbd> <kbd>↓</kbd> chọn</span><span><kbd>T</kbd> mở bình luận</span>
-        <span><kbd>E</kbd> trả lời</span><span><kbd>R</kbd> xóa</span><span><kbd>Z</kbd> hoàn tác</span>
-      </div>
-    </div>
-    <details class="buyer-fold" id="po_doneCustomers" hidden>
-      <summary id="po_doneSummary"></summary>
-      <div id="po_doneRows" role="list" aria-label="Khách đã trả lời gần đây"></div>
-    </details>
-    <details class="buyer-fold" id="po_oldCustomers" hidden>
-      <summary id="po_oldSummary">Câu hỏi cũ chưa xác minh</summary>
-      <div id="po_oldRows" role="list" aria-label="Câu hỏi cũ chưa xác minh"></div>
-    </details>
-  </article>
+  <div class="hm-box ib-home" id="ib_home" hidden></div>
 </section>
 <section id="radar">
   <div class="card flt">
@@ -1623,7 +1605,7 @@ function refreshRestMinutes() {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], inbox: ['Khách', ''], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', ''],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA. Loại nhóm ở đây chỉ ngưng quét, chỗ đăng bài xếp riêng ở Đăng bài → Nhóm đăng bài'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
@@ -1764,7 +1746,7 @@ document.addEventListener('visibilitychange', () => {
 // v3.7.2: chỉ vẽ lại khi nội dung thật sự đổi → đang bôi đen chữ trong Nhật ký không bị mất
 function setH(sel, html) { const el = $(sel); if (el && el._h !== html) { el.innerHTML = html; el._h = html; } }
 // v3.7.2: "5 phút", "2 giờ"… tự tính lại mỗi 30 giây (trước đây chỉ đúng lúc vẽ dòng)
-function agoTick() { for (const el of document.querySelectorAll('section.on [data-ago]')) { const t = Number(el.dataset.ago); if (!t) continue; const s = (el.dataset.pre || '') + ago(t); if (el.textContent !== s) el.textContent = s; } }
+function agoTick() { for (const el of document.querySelectorAll('section.on [data-ago]')) { const t = Number(el.dataset.ago); if (!t) continue; const s = (el.dataset.pre || '') + ago(t) + (el.dataset.post || ''); if (el.textContent !== s) el.textContent = s; } }
 setInterval(() => { if (!document.hidden) agoTick(); }, 30000);
 
 // ===== bảng bài =====
@@ -2883,7 +2865,6 @@ async function readPost() {
   if (!poCfgTouched) poCfgFill();
   postLayout.status(PO);
   postLayout.show(poSub);
-  poCust();
   window.ptList?.();
   poBuyerBadges();
   postRenderedVersion = next.v;
@@ -2896,7 +2877,8 @@ function updateJobsAge() {
 }
 function poBuyerBadges(nb = PO.newBuyers, busy = PO.accs.some(a => a.busy)) {
   if (!(tab === 'post' && poSub === 'cal')) $('#nav button[data-t="post"]').classList.toggle('pc-live', busy);
-  navBadge($('#poCnt'), nb, 'khách mới hỏi dưới bài đăng');
+  // Số trên menu Khách là số người cần đáp (inbox.js); số câu mới chỉ dùng để báo và gọi đọc lại.
+  if (poLastBuyers != null && nb !== poLastBuyers) void window.inboxPanel?.badge();
   if (poLastBuyers != null && nb > poLastBuyers) poBeep(nb - poLastBuyers); poLastBuyers = nb;
 }
 function poBeep(n) {
@@ -2961,7 +2943,6 @@ async function poCfgSave() {
   if ($('#pc_notify').checked && window.Notification && Notification.permission === 'default') Notification.requestPermission();
   $('#pc_msg').innerHTML = '<span class="up">Đã lưu ✓</span>'; flash('Đã lưu cài đặt đăng bài'); poCfgTouched = false; loadPost(); if (window.pcLoad) pcLoad();
 }
-let poCustMutating = false;
 async function poSold(id, sold, trigger) {
   const job = PO.jobs.find(j => j.id === id);
   if (!job) return;
@@ -3545,10 +3526,10 @@ async function refreshPostBadges(partial) {
     if (!partial) return poBuyerBadges(r.newBuyers, r.busy);
     if (r.same) return;
     PO = r;
-    postLayout.status(PO); poCust(); poBuyerBadges();
+    postLayout.status(PO); poBuyerBadges();
   } finally { badgesLoading = false; }
 }
-setInterval(() => { if (poCustMutating || postLoading || badgesLoading) return;
+setInterval(() => { if (postLoading || badgesLoading) return;
   if (!document.hidden && tab === 'post' && poSub === 'jobs') updateJobsAge();
   const home = tab === 'home' && !document.hidden;   // Trang chủ có Khách hỏi nên cần cả danh sách
   if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : home ? 20000 : 60000)) refreshPostBadges(home).catch(() => {}); return; }
@@ -3823,6 +3804,7 @@ document.addEventListener('keydown', e => {
 <script src="/app-exit.js"></script>
 <script src="/needs.js"></script>
 <script src="/customers.js"></script>
+<script src="/inbox.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/assistant.js"></script>
 <script src="/stock.js"></script>

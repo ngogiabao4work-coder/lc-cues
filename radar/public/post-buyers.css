@@ -1,73 +1,16 @@
-#homeRoot #po_custCard { margin-bottom: 18px; }
-.buyer-foot, #po_custKeys, .buyer-actions, .buyer-edit {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-#po_custN { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; margin-left: 4px; border-radius: 12px; font-size: 13px; letter-spacing: 0; color: var(--white); background: light-dark(#B3352A, #C44C3D); vertical-align: 2px; }
-.buyer-foot { justify-content: space-between; margin-top: var(--s2); }
-.buyer-foot:not(:has(> :not([hidden]))) { display: none; }
-#po_custKeys { gap: var(--s1) var(--s4); color: var(--mut); font-size: var(--fs-sm); margin-left: auto; }
-#po_custKeys kbd { padding: 1px 5px; font: inherit; font-weight: 600; color: var(--ink); background: var(--card2); border: 1px solid var(--line2); border-radius: var(--r-xs); }
-#homeRoot #po_custClear, #homeRoot .buyer-remove { color: var(--ban); }
-#po_custEmpty { margin: 0; }
-.buyer-fold { margin-top: var(--s3); font-size: 13px; }
-.buyer-fold summary { color: var(--mut); cursor: pointer; }
-.buyer-line, .buyer-log {
+#po_my { max-height: min(60vh, 500px); overflow-y: auto; margin-top: var(--s2); }
+.buyer-log {
   display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
+  grid-template-columns: minmax(16ch, auto) minmax(0, 1fr) auto;
   gap: var(--s2) var(--s4);
   align-items: center;
-  padding: 10px var(--s2);
+  padding: 10px 0;
   border-top: 1px solid var(--line);
-  scroll-margin-block: 90px;
   overflow-wrap: anywhere;
 }
-#po_doneRows, #po_oldRows { margin-inline: calc(-1 * var(--s2)); }
-#po_cust .buyer-line:first-child { border-top-color: transparent; }
-.buyer-line:hover { background: var(--card2); }
-.buyer-line[aria-current] { border-radius: var(--r-sm); background: var(--cur); outline: 1px solid var(--curEdge); outline-offset: -1px; }
-.buyer-line[aria-current], .buyer-line[aria-current] + .buyer-line { border-color: transparent; }
-.buyer-copy { min-width: 0; }
-.buyer-copy b { margin-right: var(--s-6px); }
-#homeRoot .buyer-name { display: inline; min-height: 0; line-height: inherit; padding: 0; border: 0; background: transparent; color: var(--ink); font-weight: 650; cursor: pointer; margin-right: var(--s-6px); white-space: normal; text-align: left; }
-#homeRoot .buyer-name:hover { background: transparent; text-decoration: underline; }
-.buyer-copy small, .buyer-log small { display: block; color: var(--mut); margin-top: 3px; font-size: var(--fs-sm); }
-#homeRoot .buyer-copy .buyer-wait { color: var(--ink); }
-.buyer-wait i { font-style: normal; font-weight: 600; padding: 1px 7px; border-radius: 6px; background: var(--card2); }
-.buyer-wait i.uncertain { color: var(--ban); }
-.buyer-text, .buyer-sent { white-space: pre-wrap; }
-.buyer-sent { color: var(--mua); margin-top: var(--s1); }
-.buyer-actions { gap: var(--s1); }
-#homeRoot .buyer-line:has(.buyer-edit) .buyer-actions [data-replied] { display: none; }
-#homeRoot .buyer-actions .btn { min-height: 34px; font-size: 13px; }
-.buyer-actions a, #homeRoot .buyer-actions .buyer-remove {
-  width: 34px;
-  min-height: 34px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-}
-.buyer-actions a { color: var(--mut); }
-.buyer-actions a:hover { color: var(--acc); background: var(--accbg); }
-#homeRoot .buyer-actions .buyer-remove:hover { background: var(--banbg); }
-.buyer-edit { grid-column: 1 / -1; }
-.buyer-edit textarea, .buyer-edit p { margin: 0; flex: 1 1 100%; }
-#homeRoot .buyer-edit textarea { min-height: 64px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line2); border-radius: 9px; padding: 9px 11px; resize: vertical; box-sizing: border-box; }
-#po_my { max-height: min(60vh, 500px); overflow-y: auto; margin-top: var(--s2); }
-.buyer-log { grid-template-columns: minmax(16ch, auto) minmax(0, 1fr) auto; padding-inline: 0; }
+.buyer-log small { display: block; color: var(--mut); margin-top: 3px; font-size: var(--fs-sm); }
 
 @media (max-width: 960px) {
   .buyer-log { grid-template-columns: minmax(0, 1fr) auto; gap: var(--s1); }
   .buyer-log > span { grid-column: 1 / -1; grid-row: 2; }
-}
-@container (max-width: 640px) {
-  .buyer-line { grid-template-columns: minmax(0, 1fr); }
-  .buyer-edit { align-items: stretch; flex-direction: column; }
-  .buyer-edit textarea, .buyer-edit p { flex: auto; }
 }
