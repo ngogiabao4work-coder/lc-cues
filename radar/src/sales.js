@@ -31,6 +31,16 @@ const SOURCES = {
       LEFT JOIN items i ON i.id = COALESCE(NULLIF(p.itemId,''),j.itemId)`,
     live: 'c.buyer = 1 AND c.verified = 1 AND c.dismissedAt = 0',
     key: 'CAST(c.id AS TEXT)'
+  },
+  // Tin dán tay ở tab Khách. Chỉ để tạo hồ sơ khi ghi bán, không liệt kê trong danh sách khách mới.
+  inbox: {
+    listed: false,
+    select: `SELECT 'inbox' source, CAST(m.id AS TEXT) sourceId, m.name,
+      CASE WHEN m.personId LIKE 'fb:%' THEN substr(m.personId,4) ELSE '' END personId, m.text, '' context, m.link,
+      '' groupName, m.at seenAt, m.itemId, COALESCE(i.name,'') product, m.answeredAt > 0 contacted
+      FROM inbox_msg m LEFT JOIN items i ON i.id = m.itemId`,
+    live: 'm.closedAt = 0',
+    key: 'CAST(m.id AS TEXT)'
   }
 };
 const invalid = (message, http = 400) => Object.assign(new Error(message), { http });
@@ -108,6 +118,7 @@ class SalesStore {
     finance.schema(this.x);
     split.schema(this.x);
     photos.schema(this.x);
+    require('./inbox-schema').tables(this.x);
   }
 
   transaction(work) {
@@ -128,7 +139,7 @@ class SalesStore {
   }
 
   inbox(source, offset = 0) {
-    const chosen = Object.hasOwn(SOURCES, source) ? [SOURCES[source]] : Object.values(SOURCES);
+    const chosen = Object.hasOwn(SOURCES, source) ? [SOURCES[source]] : Object.values(SOURCES).filter(s => s.listed !== false);
     const start = Date.now() - 14 * DAY, limit = 50;
     const sql = chosen.map(s => `${s.select} WHERE ${s.live}`).join(' UNION ALL ');
     const rows = this.x.prepare(`SELECT i.* FROM (${sql}) i WHERE i.seenAt >= ?
