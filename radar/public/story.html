@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
   <title>Soạn tin · LC Radar</title>
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/theme-lccues.css">
@@ -77,7 +77,7 @@
         <div class="row">
           <div class="stepper">
             <button data-step="-4" aria-label="Giảm cỡ chữ">−</button>
-            <input type="number" min="24" max="220" data-field="size" aria-label="Cỡ chữ">
+            <input type="number" inputmode="numeric" min="24" max="220" data-field="size" aria-label="Cỡ chữ">
             <button data-step="4" aria-label="Tăng cỡ chữ">+</button>
           </div>
           <button id="bold" aria-label="Chữ đậm" title="Chữ đậm">B</button>
@@ -95,6 +95,7 @@
         <div class="segments">
           <button data-fit="cover">Lấp đầy</button><button data-fit="contain">Giữ trọn</button>
         </div>
+        <p id="crop" hidden></p>
         <label class="slider">Thu phóng <output></output><input type="range" min="0.5" max="3" step=".01" data-field="zoom"></label>
         <label class="switch">Nền mờ<input type="checkbox" role="switch" id="blur"></label>
       </div>
@@ -111,11 +112,13 @@
         </div>
         <label class="slider">Xoay <output></output><input type="range" min="-180" max="180" data-field="angle"></label>
         <button id="center">Đưa về giữa</button>
+        <button id="resetPhoto" hidden><svg><use href="#rotate"/></svg>Đặt lại góc ảnh</button>
       </div>
     </section>
     <section id="workspace" aria-label="Khung Story">
       <div id="stage" tabindex="0" aria-label="Di chuyển bằng phím mũi tên. Giữ Shift để đi 10 px.">
         <canvas id="art" width="1080" height="1920" aria-label="Ảnh Story đang chỉnh"></canvas>
+        <p id="missing" role="alert" hidden></p>
         <div class="safe"></div>
         <div id="selection" hidden>
           <i data-handle="scale"></i><i data-handle="scale"></i><i data-handle="scale"></i><i data-handle="scale"></i>
@@ -130,7 +133,11 @@
       <h2 id="previewTitle">Xem trước</h2>
       <button class="icon" data-close aria-label="Đóng xem trước"><svg><use href="#close"/></svg></button>
     </div>
-    <img alt="Ảnh Story xuất ra">
+    <div class="proof">
+      <img alt="Ảnh Story xuất ra">
+      <div class="cover-zone" aria-hidden="true"></div>
+    </div>
+    <label class="switch">Vùng có thể bị che<input id="showZones" type="checkbox" role="switch"></label>
     <div class="row"><span>JPEG · 1080 × 1920</span><a id="download" class="primary" download><svg><use href="#downloadIcon"/></svg>Tải ảnh</a></div>
   </dialog>
   <dialog id="saveDialog" aria-labelledby="saveTitle">

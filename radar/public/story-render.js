@@ -57,7 +57,9 @@ window.StoryRender = (() => {
     ctx.rotate(radians(photo.angle));
     ctx.drawImage(image, -iw * scale / 2, -ih * scale / 2, iw * scale, ih * scale);
     ctx.restore();
-    return { id: 'photo' + index, x, y, w, h, angle: 0, offsetX, offsetY };
+    const cropped = rotated.w * scale + 2 * Math.abs(offsetX) > w + 1 ||
+      rotated.h * scale + 2 * Math.abs(offsetY) > h + 1;
+    return { id: 'photo' + index, x, y, w, h, angle: 0, offsetX, offsetY, cropped };
   }
 
   function shade(ctx) {

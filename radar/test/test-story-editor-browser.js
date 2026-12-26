@@ -40,7 +40,7 @@ async function localRadar(t) {
   return 'http://127.0.0.1:' + port;
 }
 
-test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
+async function editorFixture(t) {
   const base = await localRadar(t);
   const browser = await chromium.launch({ headless: true, executablePath: process.env.LCR_CHROME });
   t.after(() => browser.close());
@@ -54,6 +54,11 @@ test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải 
     if (url.pathname === '/api/app/update') return route.fulfill({ json: {} });
     return route.continue();
   });
+  return {context, base, errors};
+}
+
+test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
+  const {context, base, errors} = await editorFixture(t);
   const radar = await context.newPage();
   await radar.goto(base + '/#post/cal');
   const [page] = await Promise.all([
@@ -102,6 +107,9 @@ test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải 
   await page.click('#preview');
   const picture = page.locator('#viewer img');
   await picture.evaluate(img => img.decode());
+  const original = await picture.getAttribute('src');
+  await page.click('#showZones');
+  assert.equal(await picture.getAttribute('src'), original, 'lớp gợi ý vùng che chỉ nằm trên giao diện');
   assert.equal(await picture.getAttribute('src'), await page.getAttribute('#viewer a', 'href'));
   const [download] = await Promise.all([page.waitForEvent('download'), page.click('#viewer a')]);
   const jpg = await sharp(await download.path()).metadata();
@@ -135,5 +143,95 @@ test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải 
   await page.selectOption('#product', 'ebony');
   await page.selectOption('#field', 'custom');
   assert.equal(await page.inputValue('textarea'), '', 'chữ riêng không đi theo món mới');
+  assert.deepEqual(errors, []);
+});
+
+test('Story · giữ cỡ chữ, khung trên điện thoại, góc đã chỉnh và phím tắt khi đổi món', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  const page = await context.newPage();
+  const read = async () => (await (await page.request.get(base + '/api/post/story')).json()).draft.doc;
+  const saved = () => page.locator('#status').filter({hasText:'Đã lưu nháp'}).waitFor({state:'attached'});
+  await page.goto(base + '/story.html');
+  await page.waitForSelector('#preview:enabled');
+  await page.fill('input[type=number]', '123');
+  await page.locator('#stage').click({position:{x:50, y:260}});
+  await saved();
+  assert.equal((await read()).price.size, 123);
+
+  await page.setViewportSize({width:390, height:844});
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', {enabled:true, maxTouchPoints:2});
+  const art = await page.locator('#stage').boundingBox();
+  const touch = (type, offsets) => cdp.send('Input.dispatchTouchEvent', {
+    type,
+    touchPoints: offsets.map((offset,id) => ({id, x:art.x + art.width/2 + offset, y:art.y + art.height/2})),
+  });
+  await touch('touchStart', [-25,25]);
+  await touch('touchMove', [-50,50]);
+  await touch('touchEnd', []);
+  await saved();
+  const [photo] = (await read()).photos;
+  assert.ok(Math.abs(photo.zoom - 2) < .05);
+  assert.equal(photo.x, 0);
+  await page.click('#undo');
+  await saved();
+  assert.equal((await read()).photos[0].zoom, 1);
+  await page.click('[data-photo-index="2"]');
+  await saved();
+  assert.equal((await read()).photos[0].fit, 'contain');
+  await page.click('[data-fit=cover]');
+  assert.equal(await page.isVisible('#crop'), true);
+  await page.click('#resetPhoto');
+  assert.equal(await page.isVisible('#crop'), false);
+  await page.click('[data-tool=layout]');
+  await page.click('[data-layout=collage]');
+  await page.click('[data-tool=photo]');
+  await page.selectOption('#slot','photo1');
+  await page.locator('[data-field=angle]').press('ArrowRight');
+  await page.locator('#center').scrollIntoViewIfNeeded();
+  const frame = await page.locator('#stage').boundingBox();
+  assert.ok(frame.y >= 0 && frame.y + frame.height < 844);
+  await page.click('[data-photo-index="1"]');
+  await saved();
+  assert.deepEqual((await read()).photos.map(p => [p.index,p.angle]), [[2,1],[1,0],[3,0]]);
+  await page.selectOption('#product', 'maple');
+  await page.locator('#product').press('Control+z');
+  assert.equal(await page.inputValue('#product'), 'ebony');
+  await saved();
+  assert.equal((await read()).photos[0].angle, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('Story · lỗi ảnh riêng, mất phản hồi lúc lưu và hai cửa sổ cùng sửa', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  const page = await context.newPage();
+  const api = base + '/api/post/story';
+  await page.route('**/story-media/maple-2.webp', route => route.abort());
+  await page.goto(base + '/story.html');
+  await page.waitForSelector('#preview:enabled');
+  await page.selectOption('#product','maple');
+  assert.equal(await page.isDisabled('#preview'), true);
+  await page.click('[data-photo-index="0"]');
+  assert.equal(await page.isEnabled('#preview'), true);
+  await page.locator('#status').filter({hasText:'Đã lưu nháp'}).waitFor();
+
+  const stale = await context.newPage();
+  await stale.goto(base + '/story.html');
+  await stale.waitForSelector('#preview:enabled');
+  await page.route(api, async route => {
+    await route.fetch();
+    await route.abort();
+  }, {times:1});
+  await page.click('[data-tool=text]');
+  await page.click('#bold');
+  await page.click('#problem button');
+  await page.locator('#status').filter({hasText:'Đã lưu nháp'}).waitFor();
+  const state = await (await page.request.get(api)).json();
+  assert.equal(state.draft.doc.price.bold, true);
+  await stale.click('[data-step="4"]');
+  await stale.waitForSelector('#problem:visible');
+  assert.equal(await stale.isDisabled('#save'), true);
+  assert.equal(await stale.isEnabled('#preview'), true);
+  assert.equal((await (await page.request.get(api)).json()).version, state.version);
   assert.deepEqual(errors, []);
 });

@@ -18,9 +18,9 @@ const StoryModel = (() => {
       layout, background:collage ? '#fff3db' : '#142e21', blur:false,
       photos:indices.map(photo),
       name:text(layout !== 'clean', 216, 138, 'Spectral'),
-      price:text(layout === 'price', collage ? 1460 : 402, 76),
+      price:{...text(layout === 'price', collage ? 1480 : 402, 76), background:collage},
       code:text(collage, collage ? 409 : 1580, 72),
-      custom:{...text(false, 1400, 62), text:''},
+      custom:{...text(false, collage ? 1270 : 1400, 62), background:collage, text:''},
       logo:{visible:layout !== 'clean', x:collage ? 540 : 160, y:1750, size:162, angle:0, color},
     };
   }
@@ -64,7 +64,7 @@ const StoryModel = (() => {
     return check(doc, {
       layout:v => ['clean','price','collage'].includes(v), background:color, blur:bool,
       photos:arr => Array.isArray(arr) && arr.length === (doc.layout === 'collage' ? 3 : 1) &&
-        arr.every(p => check(p, photoRules)),
+        arr.every(p => check(p, photoRules)) && new Set(arr.map(p => p.index)).size === arr.length,
       name:v => check(v,text), price:v => check(v,text), code:v => check(v,text),
       custom:v => check(v,{...text, text:s => typeof s === 'string' && s.length <= 120}),
       logo:v => check(v,{...layer, size:between(64,440)}),

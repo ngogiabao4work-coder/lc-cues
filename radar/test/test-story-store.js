@@ -46,10 +46,12 @@ test('Story từ chối dữ liệu hỏng, chữ riêng của tin trong mẫu v
   save(sql, { ...saved, version: 0 });
   const annotated = structuredClone(template);
   annotated.doc.custom.text = 'Chi tiết của riêng món này';
+  const duplicate = structuredClone(template);
+  duplicate.doc.photos[1].index = duplicate.doc.photos[0].index;
   for (const invalid of [
     { version: '1' }, { version: -1 }, { draft: { ...draft, productId: 'other' } },
     { draft: { productId: 'maple', doc: create('collage', 4) } },
-    { draft: { ...draft, doc: {} } }, { templates: [null] }, { templates: [annotated] },
+    { draft: { ...draft, doc: {} } }, { templates: [null] }, { templates: [annotated] }, { templates: [duplicate] },
     { templates: [{ ...template, name: '  ' }] }, { templates: Array(25).fill(template) },
   ]) {
     assert.throws(() => save(sql, { ...saved, ...invalid }), { http: 400 });

@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.72.1 – Chỉnh Story trên máy tính và điện thoại
+
+- Khung Story luôn hiện khi cuộn công cụ. Dùng hai ngón để thu phóng ảnh, kéo chữ hoặc logo đến khi thấy đường căn giữa. Chọn chữ trong **Nội dung** để kéo đúng dòng khi hai dòng chồng lên nhau.
+- Ảnh ngang mới chọn trong bố cục một ảnh sẽ nằm trọn khung với nền mờ. **Giữ trọn** giúp xem đủ ảnh. **Đặt lại góc ảnh** đưa riêng ảnh đang chọn về vị trí và cỡ ban đầu. Khi ghép, đổi chỗ hai ảnh vẫn giữ góc xoay và mức phóng.
+- Mẫu đã lưu có ảnh thu nhỏ theo món đang chọn. Bật **Xem trước → Vùng có thể bị che** để kiểm tra chữ ở hai mép. Các đường gợi ý chỉ hiện trên màn hình.
+- Sửa lỗi mất cỡ chữ khi đổi lớp và báo nhầm xung đột khi mất kết nối. Nếu cửa sổ khác đã lưu trước, em vẫn có thể tải JPEG hiện tại trước khi tải lại.
+
 ## v5.72.0 – Soạn Story ảnh với hai sản phẩm mẫu
 
 - Vào **Đăng bài → Story**. Trong thẻ mới, chọn **Bố cục** để thử ảnh sạch, tên và giá hoặc ghép chi tiết. Chọn một ô rồi bấm ảnh bên dưới để thay góc chụp.
