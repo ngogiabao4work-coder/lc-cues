@@ -23,7 +23,7 @@
 .ib-add-opts #ib_name { flex: 1 1 150px; max-width: 220px; min-width: 0; }
 .ib-add-opts #ib_addSave { margin-left: auto; }
 /* Chỉ hiện chọn acc và loại khi đang dán, để danh sách khách lên sát đầu trang. */
-.ib-add:not(:focus-within, .filled) .ib-add-opts { display: none; }
+.ib-add:not(.open, .filled) .ib-add-opts { display: none; }
 
 .ib-bar { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s2); }
 .ib-bar input { flex: 1 1 180px; min-width: 0; }

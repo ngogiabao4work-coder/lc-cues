@@ -424,6 +424,7 @@ window.inboxPanel = (() => {
 
   async function sell(key, itemId, button) {
     const result = await change({action:'sell', key, itemId}, '');
+    undoDrop();   // ghi bán không hoàn tác được, đừng để thanh của thao tác trước
     await saleRecord.open(result.itemId, {leadId:result.leadId, trigger:button, saved:() => load()});
   }
   async function picker(p, anchor, mode) {
@@ -544,6 +545,11 @@ window.inboxPanel = (() => {
     if (raw.value) raw.style.height = Math.min(raw.scrollHeight + 2, 180) + 'px';
   }
   raw.addEventListener('input', grow);
+  // Ô chọn acc thu lại sau khi bấm chỗ khác, không theo blur: thu lúc nhấn chuột thì danh sách nhảy lên và cú bấm bị trượt.
+  const fold = () => at('add').classList.remove('open');
+  at('add').addEventListener('focusin', () => at('add').classList.add('open'));
+  // Bắt ở pha capture: chip được vẽ lại ngay khi bấm nên tới pha bubble nó không còn nằm trong form.
+  document.addEventListener('click', e => { if (!at('add').contains(e.target)) fold(); }, true);
   raw.addEventListener('keydown', e => {
     if (e.key === 'Escape') raw.blur();
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -558,11 +564,13 @@ window.inboxPanel = (() => {
       const result = await api('/api/inbox', 'POST', {action:'add', acc:addAcc, box:addBox, raw:text, ...(name && {name})});
       raw.value = at('name').value = '';
       grow();
+      document.activeElement?.blur();
+      fold();
       at('q').value = at('acc').value = '';
       await setView('can');
       select(result.key, true);
-      flash('Đã thêm khách', 2000);
-      if (result.undo) undoOffer('Đã thêm khách nhắn', [], async () => {
+      if (!result.undo) flash('Đã thêm khách', 2000);
+      else undoOffer('Đã thêm khách nhắn', [], async () => {
         await api('/api/inbox', 'POST', {action:'undo', token:result.undo}, true);
         await load();
       });
