@@ -6,7 +6,10 @@ const STRONG = ['tạm thời bị chặn', 'bạn tạm thời không', 'bạn 
 // Cụm mà nội quy hay phần giới thiệu nhóm cũng hay viết: chỉ tính khi nằm trong khung báo, hoặc vừa hiện ra sau khi app bấm gửi.
 const WEAK = ['bạn tạm thời', 'giới hạn số lần', 'xác nhận danh tính', 'xác minh danh tính', 'đi ngược lại tiêu chuẩn cộng đồng', 'không thể sử dụng tính năng này', 'không thể dùng tính năng này', 'đã hạn chế tài khoản', "can't use this feature", 'restricted your account', 'goes against our community standards'];
 
-function inPage() {
+// Khung chat bật lên cũng là hộp thoại, nhưng chữ trong đó là của khách. Truyền vào hàm chạy trong trang.
+const CHAT = { label: 'messenger|đoạn chat|\\bchats?\\b', body: ':has(a[href*="/messages/"]):has([role="textbox"]):not(:has([role="article"]))' };
+
+function inPage(chat) {
   const POST = '[role="article"],div[aria-posinset],[data-ad-preview="message"],[data-ad-comet-preview="message"],[data-ad-rendering-role="story_message"]';
   const DRAFT = '[role="textbox"]', USER = POST + ',' + DRAFT + ',[role="log"],[role="grid"]';
   // Khung báo của Facebook nằm trong một bài vẫn được đọc: tính theo khung gần chữ nhất.
@@ -19,9 +22,7 @@ function inPage() {
     if (item && !posts.has(item)) posts.set(item, item.matches(POST) || !!item.querySelector(POST));
     return !!item && posts.get(item);
   };
-  // Khung chat bật lên cũng là hộp thoại, nhưng chữ trong đó là của khách.
-  const chats = [...document.querySelectorAll('[role="dialog"]')].filter(d => /messenger|đoạn chat|\bchats?\b/i.test(d.getAttribute('aria-label') || '') ||
-    (d.querySelector('a[href*="/messages/"]') && d.querySelector('[role="textbox"]') && !d.querySelector('[role="article"]')));
+  const chats = [...document.querySelectorAll('[role="dialog"]')].filter(d => new RegExp(chat.label, 'i').test(d.getAttribute('aria-label') || '') || d.matches(chat.body));
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let node; page.all.length < 200000 && (node = walk.nextNode());) {
     const el = node.parentElement;
@@ -40,7 +41,7 @@ function inPage() {
 const clean = text => text.normalize('NFC').replace(/\s+/g, ' '),
   // Giữ nguyên độ dài. "Các bạn tạm thời…" là lời admin, còn mã lỗi 1390008 không được khớp giữa số điện thoại.
   lower = text => text.toLowerCase().replace(/’/g, "'").replace(/các bạn/g, 'các b_n').replace(/\d{8,}/g, d => '_'.repeat(d.length));
-const read = async page => { const {notice = '', box = '', all = ''} = await page.evaluate(inPage).catch(() => null) || {}; return {notice: clean(notice), box: clean(box), all: clean(all)}; };
+const read = async page => { const {notice = '', box = '', all = ''} = await page.evaluate(inPage, CHAT).catch(() => null) || {}; return {notice: clean(notice), box: clean(box), all: clean(all)}; };
 const around = (text, at, word) => text.slice(Math.max(0, at - 80), at + word.length + 160).trim();
 
 /* Trả về {word, around} hoặc null. before = pageText() ngay trước khi app bấm gửi: câu của Facebook mới hiện thêm sau đó
@@ -59,4 +60,4 @@ async function findWarning(page, {before = null, mine = ''} = {}) {
   }
   return null;
 }
-module.exports = { findWarning, pageText: read };
+module.exports = { findWarning, pageText: read, CHAT };

@@ -43,6 +43,7 @@ const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const listText = require('./list-text');
 const commentReplies = require('./comment-replies');
+const replyBox = require('./reply-box');
 const buyerReply = require('./buyer-reply');
 const { findWarning, pageText } = require('./fb-warning');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, REVIEW_WAIT, reviewDelay } = require('./publication-review');
@@ -2533,7 +2534,8 @@ class AccountRunner {
         this.log('warn', `Trả lời khách chưa gửi (${p.groupName || p.gid}): ${why}`);
         try { const f = path.join(SHOT_DIR, `${p.acc}-${p.gid}-${Date.now()}-reply`); fs.mkdirSync(SHOT_DIR, { recursive: true });
           await this.page.screenshot({ path: f + '.png' }).catch(() => { });
-          fs.writeFileSync(f + '.json', JSON.stringify({ at: new Date().toISOString(), why, url: this.page.url(), target: { id: target.id, author: target.author, text: String(target.text || '').slice(0, 80), target: target.target } }, null, 1));
+          const boxes = await replyBox.describeBoxes(this.page, target.target, target.author).catch(() => []);   // cấu trúc các ô nhập, không lấy chữ
+          fs.writeFileSync(f + '.json', JSON.stringify({ at: new Date().toISOString(), why, url: this.page.url(), target: { id: target.id, author: target.author, text: String(target.text || '').slice(0, 80), target: target.target }, boxes }, null, 1));
         } catch { }
       }
       return { attempted: false, confirmed: false, why, stop };
@@ -2654,7 +2656,7 @@ class AccountRunner {
     const inWin = (() => { const m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= s.win[0] && m <= s.win[1]; })();
     const budget = st.commentBudget(acc, s), open = st.openBudget(acc, s);
     const firsts = s.firstOn && inWin && open > 0 ? st.dueFirst(acc, now, firstOnly ? 1 : 3) : [];
-    const check = firstOnly ? [] : x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.nextCheckAt <= ? AND p.postedAt > ? ORDER BY ${buyerReply.CHECK_ORDER} LIMIT ?`).all(acc, now, now - 4 * DAY, ...buyerReply.checkOrderArgs(now), rint(2, 4));
+    const check = firstOnly ? [] : buyerReply.dueChecks(x, acc, now, rint(2, 4));
     // 3) trả lời tới hạn
     const replies = s.replyOn && inWin && budget > 0 && (!firstOnly || budget === 1) ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
       WHERE p.acc = ? AND p.status = 'ok' AND p.link != '' AND j.active = 1 AND j.status != 'daban'
@@ -3134,7 +3136,7 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
   const no = (why, code = '') => { note.why = why; note.code = code; return false; };
   await checkWarn(page);
   if (!beforeSend()) return null;
-  let box = null, sameComment;
+  let box = null, sameComment, found = false;
   const EDIT = 'div[role="textbox"][contenteditable="true"]';
   if (target) {
     if (/[\r\n]/.test(text)) return no('câu trả lời có xuống dòng');
@@ -3156,19 +3158,26 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
     const own = art.locator(`:scope :not(${selector} [role="article"] *)`);
     const rep = art.getByRole('button', { name: /^(Phản hồi|Trả lời|Reply)$/i }).and(own).filter({ visible:true });
     if (await rep.count() !== 1) return no('không thấy nút Phản hồi dưới bình luận (thấy ' + await rep.count().catch(() => '?') + ')');
+    await replyBox.markBoxes(page);
     await rep.click(); await page.waitForTimeout(rnd(900, 1800));
     box = art.locator(EDIT).and(own).filter({ visible: true });
     // Có bố cục đặt ô ở cạnh bình luận. Chỉ theo liên kết aria-controls của đúng nút vừa bấm.
     if (!await box.count()) {
-      const control = await rep.getAttribute('aria-controls', {timeout:1000});
-      if (!/^[\w:-]+$/.test(control || '')) return no('bấm Phản hồi nhưng không mở ra ô trả lời');
-      const linked = `[id="${control}"]`;
-      box = page.locator(`${EDIT}${linked}, ${linked} ${EDIT}`).filter({ visible:true });
-      if (await box.count() !== 1 || !await box.evaluate((el, selector) => {
-        const owner = document.querySelector(selector), scope = '[role="dialog"], main, [role="main"]';
-        return owner && !el.hasAttribute('data-lcr-comment-box') &&
-          el.closest(scope) === owner.closest(scope) && /^(trả lời|phản hồi|reply)/i.test(el.getAttribute('aria-label') || '');
-      }, selector)) return no('ô trả lời mở ra không thuộc bình luận của khách');
+      const control = await rep.getAttribute('aria-controls', {timeout:1000}).catch(() => '');
+      if (/^[\w:-]+$/.test(control || '')) {
+        const linked = `[id="${control}"]`;
+        box = page.locator(`${EDIT}${linked}, ${linked} ${EDIT}`).filter({ visible:true });
+        if (await box.count() !== 1 || !await box.evaluate((el, selector) => {
+          const owner = document.querySelector(selector), scope = '[role="dialog"], main, [role="main"]';
+          return owner && !el.hasAttribute('data-lcr-comment-box') &&
+            el.closest(scope) === owner.closest(scope) && /^(trả lời|phản hồi|reply)/i.test(el.getAttribute('aria-label') || '');
+        }, selector)) return no('ô trả lời mở ra không thuộc bình luận của khách');
+      } else {
+        // Facebook đặt ô ngay dưới bình luận nhưng ngoài khung của nó (v5.72.0).
+        box = await replyBox.findReplyBox(page, art, target.author);
+        if (!box) return no('bấm Phản hồi nhưng không mở ra ô trả lời');
+        found = true;
+      }
     }
   } else if (publication) {
     if (!(await page.evaluate(inPageComments, publication)).confirmed) return no('chưa nhận ra đúng khung bài trên trang');
@@ -3193,11 +3202,14 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
   const normalize = value => C.lower(value).replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' ').trim();
   const prefix = normalize(await box.innerText());
   // Facebook có thể chèn sẵn thẻ tên khách. Giữ nguyên thẻ, tuyệt đối không ghi đè một bản nháp.
+  // Ô do lần bấm này mở ra mà chỉ có đúng tên khách thì đó là thẻ tên, dù không mang dấu hiệu của thẻ.
   if (prefix && (!target || prefix !== normalize(target.author) ||
-      !await box.locator('[contenteditable="false"],a[href]').count())) return no('ô nhập đang có sẵn chữ khác (bản nháp) – không ghi đè');
+      !(found || await replyBox.isFresh(box) || await box.locator('[contenteditable="false"],a[href]').count()))) return no('ô nhập đang có sẵn chữ khác (bản nháp) – không ghi đè');
   if (prefix) {
     await box.focus();
     await box.press('End');
+    // Tên đang bị bôi chọn mà gõ tiếp là mất tên.
+    if (!await box.evaluate(() => getSelection().isCollapsed)) return no('không bỏ chọn được thẻ tên khách');
   } else await box.click();
   await page.waitForTimeout(rnd(500, 1200));
   if (target && !await box.evaluate(el => el === document.activeElement || el.contains(document.activeElement))) return no('không đặt được con trỏ vào ô trả lời');
