@@ -856,21 +856,6 @@ const routes = {
   },
   'POST /api/post/job/move': b => ({ ok: true, job: poster.jobMove(b) }),
   'POST /api/post/replan': b => { const report = poster.replan(b && b.acc, { fresh: true }); return { ok: true, report: report || poster.planReport() }; },
-  'POST /api/post/cmt/handled': b => {
-    db.db.prepare('UPDATE pcmt SET handled = 1, replyAt = 0 WHERE buyer > 0 AND verified = 1 AND dismissedAt = 0 AND closedAt = 0 AND (id = ? OR ? = 1)').run(b.id || 0, b.all ? 1 : 0);
-    return { ok: true };
-  },
-  'POST /api/post/cmt/dismiss': b => {
-    const unverified = b.unverified === true;
-    const through = b.through;
-    const valid = id => Number.isSafeInteger(id) && id > 0;
-    if (Number(unverified) + Number(valid(b.id)) + Number(valid(through)) !== 1) {
-      throw Object.assign(new Error('Chọn mục cần xóa.'), { http: 400 });
-    }
-    const removed = poster.store.dismissCustomers(valid(b.id) ? b.id : 0, unverified, valid(through) ? through : 0);
-    return { ok: true, removed, undo: removed ? poster.store.lastBuyerRemoval.token : null };
-  },
-  'POST /api/post/cmt/restore': b => ({ ok: true, restored: poster.store.restoreCustomers(b.token) }),
   'POST /api/post/cmt/manual': b => {
     if (b.undo === true) { poster.store.reopenReply(positiveId(b.id, 'Mã bình luận')); return { ok: true }; }
     if (typeof b.confirm !== 'boolean') throw Object.assign(new Error('Chọn cách trả lời.'), { http: 400 });
