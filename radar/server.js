@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { DB, DATA_DIR } = require('./src/db');
 const watermark = require('./src/watermark');
+const storyStore = require('./src/story-store');
 const { ScannerPool, cleanAccounts } = require('./src/pool');
 const { Viewer } = require('./src/viewer');
 const { startAIWorker, testProviders, ask } = require('./src/ai');
@@ -604,6 +605,8 @@ const routes = {
     return drive.state();
   },
   /* ---------- v3.1 📤 Đăng bài ---------- */
+  'GET /api/post/story': () => storyStore.read(db.db),
+  'POST /api/post/story': b => storyStore.save(db.db, b),
   'GET /api/post/watermark': async () => ({
     config:poster.store.settings().watermark, logos:await watermark.available()
   }),
@@ -1113,7 +1116,7 @@ server.on('request', async (req, res) => {
         ['/api/warehouse','/api/web/visibility'].includes(u.pathname)) && ((req.method==='POST' && !sameOrigin) ||
         (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
       return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
-    if (logoRoute && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
+    if ((logoRoute || u.pathname==='/api/post/story') && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
         req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
     if(req.method==='GET'&&u.pathname==='/api/post/insight-cover'){
       const data=await require('./src/insight-cover').preview(db.db,MEDIA_DIR,Number(u.searchParams.get('id')));
@@ -1187,7 +1190,7 @@ server.on('request', async (req, res) => {
     const f = path.join(root, u.pathname === '/' ? 'index.html' : u.pathname);
     const relPub = path.relative(root, f);
     if (relPub.startsWith('..') || path.isAbsolute(relPub) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return send(res, 404, 'Không có', 'text/plain; charset=utf-8');
-    const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' }[path.extname(f)] || 'application/octet-stream';
+    const type = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp' }[path.extname(f)] || 'application/octet-stream';
     send(res, 200, await fs.promises.readFile(f), type);
   } catch (e) {
     // v3.7.1: lỗi do dữ liệu gửi lên có mã riêng (413/400); lỗi khác vẫn trả 400 như cũ để giao diện hiện chữ, nhưng ghi chi tiết ra cửa sổ đen để dễ tìm bug

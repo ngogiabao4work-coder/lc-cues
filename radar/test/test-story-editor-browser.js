@@ -1,0 +1,139 @@
+'use strict';
+if (!require('./has-browser')()) return;
+
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { once } = require('node:events');
+const fs = require('node:fs');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const test = require('node:test');
+const { chromium } = require('playwright-core');
+const sharp = require('sharp');
+
+async function localRadar(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lcr-story-'));
+  const socket = net.createServer().listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = socket.address().port;
+  await new Promise(resolve => socket.close(resolve));
+  const boot = `
+    require('./src/db').DEFAULT_SETTINGS.driveRoot = '';
+    const { db, server } = require('./server');
+    db.saveSettings({driveRoot:process.env.LCR_DATA_DIR, notionToken:'', aiKey:'', postAuto:false, autoStart:false, commentBg:false});
+    server.once('listening', () => process.send('ready'));
+  `;
+  const child = spawn(process.execPath, ['-e', boot], {
+    cwd: path.join(__dirname, '..'), windowsHide: true, stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+    env: { ...process.env, PORT: String(port), LCR_DATA_DIR: dir, LCR_DB: '', LCR_TEST: '1', LCR_HEADLESS: '1', LCR_NO_OPEN: '1' },
+  });
+  t.after(async () => {
+    if (child.exitCode === null && !child.signalCode) {
+      const done = once(child, 'exit');
+      child.kill();
+      await done;
+    }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 4 });
+  });
+  await once(child, 'message', { signal: AbortSignal.timeout(15000) });
+  return 'http://127.0.0.1:' + port;
+}
+
+test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
+  const base = await localRadar(t);
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.LCR_CHROME });
+  t.after(() => browser.close());
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
+  context.setDefaultTimeout(8000);
+  const errors = [];
+  context.on('weberror', e => errors.push(e.error().message));
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== base) return route.abort();
+    if (url.pathname === '/api/app/update') return route.fulfill({ json: {} });
+    return route.continue();
+  });
+  const radar = await context.newPage();
+  await radar.goto(base + '/#post/cal');
+  const [page] = await Promise.all([
+    context.waitForEvent('page'),
+    radar.locator('.po-shortcuts a[href="/story.html"]').click(),
+  ]);
+  const ready = async () => {
+    await page.locator('#preview:enabled, #problem:visible').waitFor();
+    assert.equal(await page.locator('#problem').isVisible(), false, await page.textContent('#problem'));
+  };
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  const price = page.locator('#selection');
+  const top = async () => (await price.boundingBox()).y;
+  await ready();
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
+  assert.equal(await overflow(), 0);
+  assert.equal(await page.inputValue('#field'), 'price');
+  assert.equal(await page.inputValue('#bound'), '6.800.000 đ');
+  const { x, y, width, height } = await price.boundingBox();
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2, y + height / 2 + 50, { steps: 5 });
+  await page.mouse.up();
+  const dragged = await top();
+  assert.ok(Math.abs(dragged - y - 50) < 2);
+  await page.click('#undo');
+  assert.ok(Math.abs(await top() - y) < 1);
+  await page.click('#redo');
+  assert.ok(Math.abs(await top() - dragged) < 1);
+
+  await page.click('#save');
+  await page.fill('#templateName', 'Giá phía dưới');
+  await page.click('#saveDialog button[type=submit]');
+  await page.click('[data-tool=text]');
+  await page.click('#bold');
+  await page.selectOption('#product', 'maple');
+  await page.click('[data-tool=layout]');
+  await page.click('[data-layout=collage]');
+  await page.locator('#templates button').first().click();
+  await page.click('[data-tool=text]');
+  assert.equal(await page.inputValue('#bound'), '4.200.000 đ');
+  assert.equal(await page.getAttribute('#bold', 'aria-pressed'), 'false', 'sửa riêng không làm thay đổi mẫu');
+  assert.ok(Math.abs(await top() - dragged) < 1);
+  await page.locator('#status').filter({ hasText: 'Đã lưu nháp' }).waitFor({ state: 'attached' });
+
+  await page.click('#preview');
+  const picture = page.locator('#viewer img');
+  await picture.evaluate(img => img.decode());
+  assert.equal(await picture.getAttribute('src'), await page.getAttribute('#viewer a', 'href'));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.click('#viewer a')]);
+  const jpg = await sharp(await download.path()).metadata();
+  assert.deepEqual([jpg.format, jpg.width, jpg.height], ['jpeg', 1080, 1920]);
+  await page.keyboard.press('Escape');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.reload();
+  await ready();
+  assert.equal(await page.getAttribute('html', 'data-theme'), 'dark');
+  assert.equal(await page.inputValue('#product'), 'maple');
+  assert.equal(await page.inputValue('#bound'), '4.200.000 đ');
+  assert.equal(await overflow(), 0);
+  await page.click('[data-tool=layout]');
+  assert.equal(await page.locator('#templates button').first().innerText(), 'Giá phía dưới');
+  assert.equal(await overflow(), 0);
+  await page.click('[data-tool=text]');
+  await page.selectOption('#field', 'custom');
+  const note = 'Cận cảnh vân gỗ';
+  await page.fill('textarea', note);
+  await page.locator('#status').filter({ hasText: 'Đã lưu nháp' }).waitFor({ state: 'attached' });
+  await page.reload();
+  await ready();
+  await page.click('[data-tool=layout]');
+  await page.click('[data-layout=collage]');
+  await page.click('[data-tool=text]');
+  assert.equal(await page.inputValue('#field'), 'name');
+  await page.selectOption('#field', 'custom');
+  assert.equal(await page.inputValue('textarea'), note);
+  await page.selectOption('#product', 'ebony');
+  await page.selectOption('#field', 'custom');
+  assert.equal(await page.inputValue('textarea'), '', 'chữ riêng không đi theo món mới');
+  assert.deepEqual(errors, []);
+});

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Soạn tin · LC Radar</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/theme-lccues.css">
+  <link rel="stylesheet" href="/story.css">
+  <script defer src="/story-products.js"></script>
+  <script defer src="/story-model.js"></script>
+  <script defer src="/story-render.js"></script>
+  <script defer src="/story-canvas.js"></script>
+  <script defer src="/story-storage.js"></script>
+  <script defer src="/story.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+      <symbol id="undoIcon" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M3 10h11a6 6 0 0 1 0 12h-2" transform="translate(0 -1)"/></symbol>
+      <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+      <symbol id="bookmark" viewBox="0 0 24 24"><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16l-7-5Z"/></symbol>
+      <symbol id="photoIcon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m4 18 4-4 3 2 5-6 5 5"/></symbol>
+      <symbol id="layoutIcon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="8" rx="1.7"/><rect x="3" y="14" width="7.5" height="7" rx="1.7"/><rect x="13.5" y="14" width="7.5" height="7" rx="1.7"/></symbol>
+      <symbol id="labelIcon" viewBox="0 0 24 24"><path d="M21 13v-5a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v8a5 5 0 0 0 5 5h5c3 0 8-5 8-8ZM13 21v-4a4 4 0 0 1 4-4h4"/></symbol>
+      <symbol id="rotate" viewBox="0 0 24 24"><path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/></symbol>
+      <symbol id="downloadIcon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+      <symbol id="bin" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7"/></symbol>
+    </defs>
+  </svg>
+  <header>
+    <a href="/#post/cal" id="return" class="icon" aria-label="Về Đăng bài" title="Về Đăng bài"><svg><use href="#back"/></svg></a>
+    <h1>Soạn tin</h1>
+    <label class="product">Sản phẩm mẫu<select id="product" aria-label="Sản phẩm mẫu"></select></label>
+    <span id="status" role="status"></span>
+    <div class="history">
+      <button id="undo" class="icon" disabled aria-label="Hoàn tác" title="Hoàn tác (Ctrl+Z)"><svg><use href="#undoIcon"/></svg></button>
+      <button id="redo" class="icon" disabled aria-label="Làm lại" title="Làm lại (Ctrl+Y)"><svg><use href="#undoIcon"/></svg></button>
+    </div>
+    <button id="preview" disabled><svg><use href="#eye"/></svg>Xem trước</button>
+    <button id="save" class="primary" disabled><svg><use href="#bookmark"/></svg>Lưu mẫu</button>
+  </header>
+  <div id="problem" role="alert" hidden><span></span><button>Thử lại</button></div>
+  <main inert>
+    <nav aria-label="Công cụ">
+      <button data-tool="photo"><svg><use href="#photoIcon"/></svg>Ảnh</button>
+      <button data-tool="layout"><svg><use href="#layoutIcon"/></svg>Bố cục</button>
+      <button data-tool="text"><span>Aa</span>Chữ</button>
+      <button data-tool="logo"><svg><use href="#labelIcon"/></svg>Logo</button>
+    </nav>
+    <section class="controls" aria-labelledby="title">
+      <div class="heading">
+        <h2 id="title">Chữ</h2>
+        <label id="visibility">Hiện <input type="checkbox" role="switch" data-field="visible" aria-label="Hiện lớp"></label>
+      </div>
+      <div id="layoutTools" hidden>
+        <div id="layouts"></div>
+        <h3>Mẫu đã lưu</h3>
+        <div id="templates"></div>
+      </div>
+      <div id="textTools">
+        <label>Nội dung
+          <select id="field">
+            <option value="name">Tên sản phẩm</option>
+            <option value="price">Giá đăng</option>
+            <option value="code">Mã sản phẩm</option>
+            <option value="custom">Chữ tự do</option>
+          </select>
+        </label>
+        <input id="bound" aria-label="Giá trị từ sản phẩm mẫu" readonly>
+        <textarea aria-label="Chữ tự do" maxlength="120" rows="2" data-field="text" placeholder="Nhập chữ cho riêng tin này" hidden></textarea>
+        <label>Phông chữ
+          <select data-field="font"><option>Inter</option><option>Spectral</option><option>Arial</option></select>
+        </label>
+        <div class="row">
+          <div class="stepper">
+            <button data-step="-4" aria-label="Giảm cỡ chữ">−</button>
+            <input type="number" min="24" max="220" data-field="size" aria-label="Cỡ chữ">
+            <button data-step="4" aria-label="Tăng cỡ chữ">+</button>
+          </div>
+          <button id="bold" aria-label="Chữ đậm" title="Chữ đậm">B</button>
+        </div>
+        <div class="segments">
+          <button data-align="left" aria-label="Căn trái" title="Căn trái"><svg viewBox="0 0 24 24"><path d="M3 5h18M3 10h11M3 15h18M3 20h11"/></svg></button>
+          <button data-align="center" aria-label="Căn giữa" title="Căn giữa"><svg viewBox="0 0 24 24"><path d="M3 5h18M6 10h12M3 15h18M6 20h12"/></svg></button>
+          <button data-align="right" aria-label="Căn phải" title="Căn phải"><svg viewBox="0 0 24 24"><path d="M3 5h18M10 10h11M3 15h18M10 20h11"/></svg></button>
+        </div>
+      </div>
+      <div id="photoTools" hidden>
+        <label id="slotLabel">Ô đang chỉnh
+          <select id="slot"><option value="photo0">Ảnh lớn</option><option value="photo1">Góc dưới trái</option><option value="photo2">Góc dưới phải</option></select>
+        </label>
+        <div class="segments">
+          <button data-fit="cover">Lấp đầy</button><button data-fit="contain">Giữ trọn</button>
+        </div>
+        <label class="slider">Thu phóng <output></output><input type="range" min="0.5" max="3" step=".01" data-field="zoom"></label>
+        <label class="switch">Nền mờ<input type="checkbox" role="switch" id="blur"></label>
+      </div>
+      <div id="logoTools" hidden>
+        <div class="brand"><img src="/logo-lc.svg" alt="">LC Cues</div>
+        <label class="slider">Kích thước <output></output><input type="range" min="64" max="440" data-field="size"></label>
+      </div>
+      <div id="styles">
+        <h3 id="paletteTitle">Màu chữ</h3>
+        <div id="palette"><label title="Chọn màu khác"><input type="color" id="color" aria-label="Chọn màu khác"></label></div>
+        <div id="effects">
+          <label class="switch">Nền chữ<input type="checkbox" role="switch" data-field="background"></label>
+          <label class="switch">Viền chữ<input type="checkbox" role="switch" data-field="outline"></label>
+        </div>
+        <label class="slider">Xoay <output></output><input type="range" min="-180" max="180" data-field="angle"></label>
+        <button id="center">Đưa về giữa</button>
+      </div>
+    </section>
+    <section id="workspace" aria-label="Khung Story">
+      <div id="stage" tabindex="0" aria-label="Di chuyển bằng phím mũi tên. Giữ Shift để đi 10 px.">
+        <canvas id="art" width="1080" height="1920" aria-label="Ảnh Story đang chỉnh"></canvas>
+        <div class="safe"></div>
+        <div id="selection" hidden>
+          <i data-handle="scale"></i><i data-handle="scale"></i><i data-handle="scale"></i><i data-handle="scale"></i>
+          <span data-handle="rotate" title="Kéo để xoay"><svg><use href="#rotate"/></svg></span>
+        </div>
+      </div>
+      <div id="photos" aria-label="Đổi góc chụp"></div>
+    </section>
+  </main>
+  <dialog id="viewer" aria-labelledby="previewTitle">
+    <div class="heading">
+      <h2 id="previewTitle">Xem trước</h2>
+      <button class="icon" data-close aria-label="Đóng xem trước"><svg><use href="#close"/></svg></button>
+    </div>
+    <img alt="Ảnh Story xuất ra">
+    <div class="row"><span>JPEG · 1080 × 1920</span><a id="download" class="primary" download><svg><use href="#downloadIcon"/></svg>Tải ảnh</a></div>
+  </dialog>
+  <dialog id="saveDialog" aria-labelledby="saveTitle">
+    <form>
+      <div class="heading">
+        <h2 id="saveTitle">Lưu mẫu</h2>
+        <button type="button" class="icon" data-close aria-label="Đóng lưu mẫu"><svg><use href="#close"/></svg></button>
+      </div>
+      <label>Tên mẫu<input id="templateName" required maxlength="48" placeholder="Ví dụ, Gậy mới về"></label>
+      <p>Ảnh, tên, mã và giá sẽ theo sản phẩm. Chữ tự do chỉ lưu trong bản nháp của tin này.</p>
+      <button class="primary" type="submit">Lưu mẫu</button>
+    </form>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

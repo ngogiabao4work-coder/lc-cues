@@ -804,6 +804,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     </div>
     <div class="po-shortcuts">
       <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Lịch sử gửi, nhóm, cài đặt và sắp xếp thư mục">Nâng cao</button>
+      <a class="btn" href="/story.html" target="_blank" rel="noopener" title="Soạn tin bằng ảnh mẫu trong thẻ mới">Story</a>
       <button type="button" class="btn pri" id="po_quickCreate" disabled>➕ <span>Tạo bài</span></button>
     </div>
     <details id="po_controlsDetails">
@@ -1543,7 +1544,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-report.js"></script>
 <script>
-const UI_VERSION = '5.71.0';
+const UI_VERSION = '5.72.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

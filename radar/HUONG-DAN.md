@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.72.0 – Soạn Story ảnh với hai sản phẩm mẫu
+
+- Vào **Đăng bài → Story**. Trong thẻ mới, chọn **Bố cục** để thử ảnh sạch, tên và giá hoặc ghép chi tiết. Chọn một ô rồi bấm ảnh bên dưới để thay góc chụp.
+- Kéo ảnh, chữ và logo trên khung. Kéo góc chữ để đổi cỡ, kéo nút tròn để xoay. Dùng phím mũi tên để chỉnh từng chút, **Ctrl+Z** để hoàn tác và **Ctrl+Y** để làm lại.
+- Radar tự lưu bản nháp trên máy. **Lưu mẫu** giữ bố cục trong mục **Bố cục**. Khi đổi sản phẩm, ảnh, tên, mã và giá đổi theo. Chữ tự do chỉ dành cho tin đang soạn.
+- **Xem trước → Tải ảnh** lưu JPEG dọc 1080 × 1920. Đợt 1 chỉ dùng ảnh và giá minh họa, dừng ở bước tải tệp.
+
 ## v5.71.0 – Radar không còn kéo nhóm lạc đề
 
 - **Tự thêm nhóm** giờ đọc chữ trong bài: phải có ít nhất 3 bài mua bán nhắc tới gậy, và số đó chiếm từ 25% bài đọc được. Trước đây "pass đôi giày size 44" cũng được đếm là bài bán nên nhóm bán giày lọt vào.
