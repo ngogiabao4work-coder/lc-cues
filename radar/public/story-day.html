@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Story hôm nay · LC Radar</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/theme-lccues.css">
+  <link rel="stylesheet" href="/story.css">
+  <link rel="stylesheet" href="/story-day.css">
+  <script defer src="/story-model.js"></script>
+  <script defer src="/story-render.js"></script>
+  <script defer src="/story-day.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M6 5q0-2 2-1l12 8-12 8q-2 1-2-1Z"/></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
+      <symbol id="adjust" viewBox="0 0 24 24"><path d="M4 7h4m5 0h7M4 17h9m5 0h2"/><circle cx="10" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+      <symbol id="refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-7L3 8m0-5v5h5"/></symbol>
+    </defs>
+  </svg>
+  <header>
+    <a class="icon" href="/#post/cal" title="Về Đăng bài" aria-label="Về Đăng bài"><svg><use href="#back"/></svg></a>
+    <h1>Story hôm nay</h1>
+    <span id="date"></span>
+    <select id="source" aria-label="Nguồn sản phẩm"><option value="demo">Sản phẩm mẫu</option><option value="stock">Kho của em</option></select>
+    <a class="compose" href="/story.html">＋ Soạn tin</a>
+  </header>
+  <section id="board" aria-label="Lịch thử ngoại tuyến">
+    <div class="toolbar">
+      <div id="filters" role="group" aria-label="Hồ sơ">
+        <button data-filter="all" aria-pressed="true">Tất cả</button>
+        <button data-filter="long">Bá Long</button>
+        <button data-filter="eric">Eric</button>
+      </div>
+      <button id="reload" title="Cập nhật nguồn và lịch" aria-label="Cập nhật nguồn và lịch" class="icon"><svg><use href="#refresh"/></svg></button>
+      <div class="actions">
+        <button id="watch" disabled><svg><use href="#play"/></svg>Xem liền</button>
+        <button id="zip" disabled><svg><use href="#arrow"/></svg>Tải ZIP</button>
+        <button id="review" class="primary" disabled><svg><use href="#check"/></svg><span>Duyệt tin</span></button>
+      </div>
+    </div>
+    <div id="summary"><span id="progress" role="status">Đang tải lịch…</span>
+      <details id="issues" hidden><summary></summary><ul></ul></details>
+    </div>
+    <div id="profiles"></div>
+    <footer>
+      <span id="note">Lịch thử ngoại tuyến · Giờ Việt Nam</span>
+      <label><input type="checkbox" id="strict"> Yêu cầu duyệt cả ngày trước khi tải</label>
+    </footer>
+  </section>
+  <dialog id="settings">
+    <form>
+      <div class="heading"><h2></h2><button class="icon" type="button" data-close aria-label="Đóng">×</button></div>
+      <div class="pair">
+        <label>Tối thiểu<input name="min" required type="number" min="0" max="12"></label>
+        <label>Tối đa<input name="max" required type="number" min="0" max="12"></label>
+      </div>
+      <div class="pair">
+        <label>Người xem<select name="audience"><option value="friends">Bạn bè</option><option value="public">Công khai</option></select></label>
+        <label id="repeat">Tránh lặp (ngày)<input name="repeatDays" type="number" min="1" max="7" required></label>
+      </div>
+      <h3>Giờ Việt Nam</h3>
+      <div id="times"></div>
+      <p id="delta"></p>
+      <button class="primary">Lưu lịch</button>
+    </form>
+  </dialog>
+  <dialog id="detail">
+    <div class="heading"><h2></h2><button class="icon" data-close aria-label="Đóng">×</button></div>
+    <div class="split">
+      <div class="preview"><img alt="Ảnh của tin đang chọn"></div>
+      <div class="tools">
+        <label>Sản phẩm<select id="pick"></select></label>
+        <div class="pair">
+          <label>Giờ<input id="time" type="time" required></label>
+          <label>Đổi chỗ với<select id="move"></select></label>
+        </div>
+        <button id="edit">Chỉnh ảnh và bố cục</button>
+        <label><input id="lock" type="checkbox"> Khóa bố cục</label>
+        <label><input id="skip" type="checkbox"> Bỏ qua tin này</label>
+        <p id="hint"></p>
+        <div class="pair">
+          <button id="single">Tải ảnh</button>
+          <button class="primary" id="apply">Lưu tin</button>
+        </div>
+        <details id="demoTest">
+          <summary>Thử đổi giá mẫu</summary>
+          <form class="pair"><input aria-label="Giá mẫu" required type="number" min="1" max="9999999999" id="price"><button>Đổi giá</button></form>
+        </details>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="player">
+    <div class="heading"><span></span><button class="icon" data-close aria-label="Đóng">×</button></div>
+    <img alt="Story xem lần lượt">
+    <div class="row"><button id="prev" aria-label="Tin trước">←</button><button id="pause">Tạm dừng</button><button id="next" aria-label="Tin sau">→</button></div>
+  </dialog>
+  <dialog id="confirm">
+    <div class="heading"><h2></h2><button class="icon" data-close aria-label="Đóng">×</button></div>
+    <p></p>
+    <div id="proofs"></div>
+    <button class="primary" id="yes"></button>
+  </dialog>
+  <dialog id="editor"><iframe title="Sửa ảnh Story"></iframe></dialog>
+  <div id="alert" role="alert" hidden></div>
+</body>
+</html>

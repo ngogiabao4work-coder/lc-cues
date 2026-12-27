@@ -1,6 +1,6 @@
 # LC Radar – Hướng dẫn
 
-## v5.74.0 – Tin Messenger của cả 3 acc tự vào tab Khách
+## v5.75.0 – Tin Messenger của cả 3 acc tự vào tab Khách
 
 - **Một danh sách cho mọi tin:** tin nhắn thường và tin nhắn chờ của từng acc tự hiện trong tab Khách, cạnh bình luận dưới bài. Khoảng 10 giây đọc một lần.
 - **Nối một lần cho mỗi acc:** vào tab Khách, bấm **Nối Messenger** và làm theo 3 bước. Mỗi acc cần một trình duyệt hoặc hồ sơ Chrome riêng, để yên hai tab Tin nhắn và Tin chờ. Không dùng cửa sổ Radar đang đăng bài.
@@ -9,6 +9,13 @@
 - Mỗi acc có dòng báo đang đọc, tab đang ngủ hay chưa mở tab. Acc nào không đọc được thì tô vàng, em xem tay như cũ.
 - **Giới hạn:** Radar chỉ thấy câu cuối của mỗi cuộc chat. Khách gửi liền mấy câu thì mở chat để xem đủ. Lần nối đầu chỉ lấy tin chưa đọc và tin chờ trong 14 ngày.
 - Tiện ích chỉ đọc danh sách chat đang hiện trên màn hình. Nó không bấm, không gửi, không tải lại trang Facebook và không đọc mật khẩu hay cookie. Mới thử với trang giả, chưa chạy trên Messenger thật.
+
+## v5.74.0 – Lịch thử Story trong ngày
+
+- Vào **Đăng bài → Story** để xem 5 tin của Bá Long và 5 tin của Eric. **Soạn tin** mở lại nháp riêng. Bấm một ảnh để sửa đúng tin đó, khóa bố cục, bỏ qua hoặc đổi chỗ. **Chỉnh lịch** đặt số tin, giờ Việt Nam và người xem dự kiến.
+- **Xem liền** phát lần lượt các ảnh. Lọc theo hồ sơ để duyệt hoặc tải riêng. **Tải ZIP** chứa JPEG 1080 × 1920 của các tin đủ điều kiện. Bật **Yêu cầu duyệt cả ngày trước khi tải** để chờ duyệt đủ hai hàng.
+- Thử duyệt 10 tin rồi mở một tin có giá, chọn **Thử đổi giá mẫu**. Tin đổi giá cần duyệt lại. Lịch mẫu dùng lại ảnh minh họa cho nhiều mã, tách khỏi Kho.
+- **Kho của em** dùng giá đăng, hàng nhà còn bán và ảnh khớp bản web đã công khai. Cần đồng bộ Kho và Drive trong 5 phút qua. Bấm cập nhật để kiểm tra lại các món thiếu. Đây là lịch ngoại tuyến, chỉ lưu trên máy và xuất ảnh.
 
 ## v5.73.0 – Tab Khách: khách của cả 3 acc về một chỗ
 

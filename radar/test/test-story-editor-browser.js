@@ -63,8 +63,9 @@ test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải 
   await radar.goto(base + '/#post/cal');
   const [page] = await Promise.all([
     context.waitForEvent('page'),
-    radar.locator('.po-shortcuts a[href="/story.html"]').click(),
+    radar.locator('.po-shortcuts a[href="/story-day.html"]').click(),
   ]);
+  await page.click('a[href="/story.html"]');
   const ready = async () => {
     await page.locator('#preview:enabled, #problem:visible').waitFor();
     assert.equal(await page.locator('#problem').isVisible(), false, await page.textContent('#problem'));
@@ -234,5 +235,98 @@ test('Story · lỗi ảnh riêng, mất phản hồi lúc lưu và hai cửa s�
   assert.equal(await stale.isDisabled('#save'), true);
   assert.equal(await stale.isEnabled('#preview'), true);
   assert.equal((await (await page.request.get(api)).json()).version, state.version);
+  assert.deepEqual(errors, []);
+});
+
+test('Story ngày · duyệt cả ngày, đổi giá một món và chặn ZIP đã cũ ở cửa sổ khác', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  const openDay = async () => {
+    const page = await context.newPage();
+    await page.goto(base + '/story-day.html');
+    await page.waitForSelector('body:not(.busy) .tile img', {timeout: 30000});
+    return page;
+  };
+  const page = await openDay();
+  assert.equal(await page.locator('.profile').count(), 2);
+  assert.equal(await page.locator('.tile img').count(), 10);
+  await page.check('#strict');
+  assert.equal(await page.isDisabled('#zip'), true);
+  await page.click('#review');
+  assert.equal(await page.locator('#proofs img').count(), 10);
+  await page.click('#yes');
+  await page.waitForSelector('#zip:enabled');
+  const stale = await openDay();
+  await page.click('[data-id="long-2"]');
+  await page.click('#demoTest summary');
+  await page.fill('#price', '7654321');
+  await page.click('#demoTest button');
+  await page.waitForSelector('body:not(.busy) #review:enabled');
+  assert.equal(await page.locator('.tile .ok').count(), 9);
+  assert.equal(await page.locator('[data-id="long-2"] .warn').count(), 1);
+  assert.equal(await page.isDisabled('#zip'), true);
+  const downloads = [];
+  stale.on('download', file => downloads.push(file));
+  await stale.click('#zip');
+  await stale.waitForSelector('body:not(.busy) #zip:disabled');
+  assert.equal(await stale.locator('.tile .ok').count(), 9);
+  assert.deepEqual(downloads, []);
+  await page.click('#review');
+  assert.equal(await page.locator('#proofs img').count(), 1);
+  await page.click('#yes');
+  const [file] = await Promise.all([page.waitForEvent('download'), page.click('#zip')]);
+  assert.match(file.suggestedFilename(), /\.zip$/);
+  const zip = fs.readFileSync(await file.path());
+  assert.equal(zip.readUInt32LE(), 0x04034b50);
+  const end = zip.lastIndexOf(Buffer.from('504b0506', 'hex'));
+  assert.ok(end > 0);
+  assert.equal(zip.readUInt16LE(end + 10), 10, 'ZIP có đủ 10 ảnh đã duyệt');
+  const updated = await page.locator('[data-id="long-2"] img').evaluate(async img =>
+    Array.from(new Uint8Array(await (await fetch(img.src)).arrayBuffer())));
+  assert.ok(zip.includes(Buffer.from(updated)), 'ảnh trong ZIP phải đúng từng byte với ảnh có giá mới');
+  assert.deepEqual(errors, []);
+});
+
+test('Story ngày · chỉnh ảnh riêng không ghi đè nháp, thay giờ và tăng số tin cho một hồ sơ', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  const page = await context.newPage();
+  const draft = async () => (await page.request.get(base + '/api/post/story')).json();
+  await page.goto(base + '/story.html');
+  await page.waitForSelector('#preview:enabled');
+  await page.selectOption('#product', 'maple');
+  await page.locator('#status').filter({hasText:'Đã lưu nháp'}).waitFor();
+  const before = await draft();
+  await page.click('#today');
+  await page.waitForSelector('body:not(.busy) .tile img', {timeout: 30000});
+  await page.click('[data-id="long-1"]');
+  await page.click('#edit');
+  const editor = page.frameLocator('#editor iframe');
+  await editor.locator('#save:enabled').waitFor();
+  assert.equal(await editor.locator('#product').isDisabled(), true);
+  await editor.locator('[data-tool=layout]').click();
+  await editor.locator('[data-layout=price]').click();
+  await editor.locator('#preview').click();
+  assert.equal(await editor.locator('#download').isVisible(), false);
+  await editor.locator('#viewer [data-close]').click();
+  await editor.locator('#save').click();
+  await page.click('#apply');
+  await page.locator('[data-id="long-1"]').filter({hasText:'Tên và giá'}).waitFor();
+  assert.deepEqual(await draft(), before);
+  await page.locator('.info button').first().click();
+  await page.fill('#settings [name=max]', '12');
+  const times = await page.locator('#times input').evaluateAll(inputs => inputs.map(i => i.value));
+  assert.equal(times.length, 12);
+  assert.ok(times.every((t, i) => t && (!i || t > times[i-1])));
+  await page.fill('#settings [name=max]', '7');
+  await page.locator('#times input').first().fill('06:30');
+  await page.click('#settings .primary');
+  await page.waitForSelector('[data-id="long-7"] img');
+  await page.setViewportSize({width:390, height:844});
+  await page.emulateMedia({colorScheme:'dark'});
+  await page.reload();
+  await page.waitForSelector('body:not(.busy) .tile img', {timeout: 30000});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+  assert.equal(await page.locator('.tile img').count(), 12);
+  assert.match(await page.textContent('[data-id="long-1"]'), /06:30.*Tên và giá/);
+  assert.equal(await page.locator('[data-id="eric-6"]').count(), 0);
   assert.deepEqual(errors, []);
 });

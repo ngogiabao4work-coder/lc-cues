@@ -2,6 +2,9 @@
   'use strict';
 
   const $ = selector => document.querySelector(selector);
+  const editingSlot = window.parent !== window && new URLSearchParams(location.search).get('slot') === '1';
+  const products = editingSlot ? [] : StoryProducts;
+  let editor;
   const all = selector => document.querySelectorAll(selector);
   const layouts = {clean:'Ảnh sạch', price:'Tên và giá', collage:'Ghép chi tiết'};
   const palette = {'#fff3db':'Kem', '#171716':'Đen', '#d9ad59':'Vàng', '#a1b96d':'Cốm', '#142e21':'Xanh đậm'};
@@ -21,7 +24,7 @@
     commit, cancel:() => restore(saved),
   });
 
-  const product = () => StoryProducts.find(item => item.id === draft.productId);
+  const product = () => products.find(item => item.id === draft.productId);
   const layer = () => tool === 'photo' ? draft.doc.photos[slot] : draft.doc[selected];
 
   function toast(message) {
@@ -54,7 +57,7 @@
   };
 
   function persist() {
-    StoryStorage.save({draft, templates});
+    if (!editingSlot) StoryStorage.save({draft, templates});
   }
 
   function commit() {
@@ -287,13 +290,18 @@
     list.replaceChildren();
     if (!templates.length) {
       const empty = document.createElement('p');
-      empty.textContent = 'Chọn “Lưu mẫu” để dùng lại bố cục của em.';
+      empty.textContent = editingSlot ? 'Chưa có mẫu đã lưu.' : 'Chọn “Lưu mẫu” để dùng lại bố cục của em.';
       list.append(empty);
     }
     for (const template of templates) {
       const row = document.createElement('div');
       row.className = 'row';
       const use = layoutButton(template.name, template.doc);
+      if (editingSlot) {
+        row.append(use);
+        list.append(row);
+        continue;
+      }
       const remove = document.createElement('button');
       remove.className = 'icon';
       remove.disabled = StoryStorage.conflict;
@@ -329,7 +337,7 @@
       event.preventDefault();
       event.returnValue = true;
     });
-    $('#return').onclick = event => {
+    if (!editingSlot) $('#return').onclick = event => {
       // Thẻ do Radar mở có thể đóng để về đúng bộ lọc và bài đang soạn.
       if (history.length === 1 && document.referrer.startsWith(location.origin + '/')) {
         event.preventDefault();
@@ -422,6 +430,10 @@
         $('#preview').disabled = !$('#missing').hidden;
       }
     };
+    if (editingSlot) {
+      $('#save').onclick = () => editor.apply(structuredClone(draft.doc));
+      return;
+    }
     $('#save').onclick = () => {
       if (templates.length >= 24) return toast('Đã có 24 mẫu. Xoá bớt một mẫu trong Bố cục để lưu thêm.');
       $('#templateName').setCustomValidity('');
@@ -453,8 +465,24 @@
     document.documentElement.dataset.theme = theme;
     $('#status').textContent = 'Đang mở…';
     $('#product').disabled = true;
+    if (editingSlot) {
+      editor = window.parent.storySlot;
+      $('#today').hidden = $('#status').hidden = $('#download').hidden = true;
+      $('#save').textContent = 'Áp dụng';
+      const back = $('#return');
+      back.ariaLabel = back.title = 'Hủy chỉnh sửa';
+      back.href = '#';
+      back.onclick = event => {
+        event.preventDefault();
+        editor.cancel();
+      };
+      $('.product').firstChild.textContent = 'Sản phẩm';
+      $('#product').ariaLabel = 'Sản phẩm';
+      $('#product').title = editor.product.name;
+      products.push(editor.product);
+    }
     const loads = [];
-    for (const item of StoryProducts) {
+    for (const item of products) {
       $('#product').add(new Option(item.name, item.id));
       const photos = item.photos.map(url => {
         const image = new Image();
@@ -469,8 +497,9 @@
     const sample = 'Sản phẩm có mã ĐỎ đ 123';
     loads.push(logo.decode(), document.fonts.load('500 72px Spectral',sample), document.fonts.load('500 72px Inter',sample));
     const [state] = await Promise.all([StoryStorage.load(), ...loads]);
-    const item = StoryProducts[0];
-    draft = state.draft || {productId:item.id, doc:StoryModel.create('price', item.photos.length)};
+    const item = products[0];
+    draft = editingSlot ? {productId:item.id, doc:structuredClone(editor.doc)}
+      : state.draft || {productId:item.id, doc:StoryModel.create('price', item.photos.length)};
     templates = state.templates;
     saved = JSON.stringify(draft);
     saveLabel = state.draft ? 'Đã lưu nháp' : '';
@@ -480,7 +509,7 @@
     populatePhotos();
     refresh();
     $('main').inert = false;
-    $('#product').disabled = false;
+    $('#product').disabled = editingSlot;
   }
 
   start().catch(error => {
