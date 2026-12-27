@@ -59,7 +59,7 @@ function readPostState(poster, newBuyerCount, revision) {
       LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer > 0 AND c.dismissedAt = 0 AND c.closedAt = 0 AND c.verified = ? ORDER BY c.replied = 1, CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
     const wait = waitContext(st, s, Date.now());
     const cust = buyerRows.all(1).map(c => ({ ...c, wait: wait(c) }));
-    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items, runs: st.runs(40), customers: cust,
+    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items, customers: cust,
       unverifiedCustomers: buyerRows.all(0),
       newBuyers: newBuyerCount(),
       reviewCount: st.reviewPublications(1)[0]?.total || 0, mixInfo: st.tongMix(), upInfo: st.upSummary(), hourWeights: st.hourWeights() };

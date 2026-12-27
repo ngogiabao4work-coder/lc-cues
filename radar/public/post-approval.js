@@ -1,6 +1,6 @@
 'use strict';
 
-// Đăng bài → Nhóm đăng bài: nhóm nào duyệt lâu, theo từng tài khoản, và chỗ đang ngưng up.
+// Kênh Facebook → Nhóm đăng bài: nhóm nào duyệt lâu, theo từng tài khoản, và chỗ đang ngưng up.
 window.postApproval = (() => {
   const root = $('#pa_root');
   const LIMIT = 8;

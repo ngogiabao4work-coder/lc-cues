@@ -88,6 +88,16 @@ function upRest(x, acc, now = Date.now()) {
   return hours;
 }
 
+/* Chữ chụp từ trang Facebook dính cả nút bấm xung quanh. Nói lại bằng một câu dễ hiểu, câu lạ thì giữ nguyên. */
+const MEANING = [
+  [/giới hạn (tần suất|số lần)|limit how often|tạm thời|temporarily blocked/i, 'Facebook giới hạn tần suất: acc đăng bài, bình luận quá nhiều trong thời gian ngắn.'],
+  [/danh tính|confirm your identity/i, 'Facebook đòi xác minh danh tính.'],
+  [/đi ngược lại|goes against/i, 'Facebook báo bài trái Tiêu chuẩn cộng đồng.'],
+  [/lạm dụng|misusing/i, 'Facebook cho là acc dùng tính năng này quá mức.'],
+  [/hạn chế|restricted/i, 'Facebook đã hạn chế tài khoản này.']
+];
+const plain = (kind, text) => ['facebook', 'login'].includes(kind) && MEANING.find(([re]) => re.test(text))?.[1] || text;
+
 /* Em xem Trạng thái tài khoản rồi ghi lại: acc nghỉ hết ngày đó. */
 function restrictUntil(day, now = Date.now()) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || '')), d = m && new Date(+m[1], m[2] - 1, +m[3], 23, 59);
@@ -101,8 +111,8 @@ function report(store, now = Date.now()) {
   const x = store.x, s = store.settings();
   return { accounts: s.accs.map(a => {
     const until = Number(s.pausedUntil[a.id] || 0), stop = until > now ? lastStop(x, a.id) : null;
-    return { acc: a.id, name: a.name, ...judge(x, a.id, now), pausedUntil: until > now ? until : 0, pauseText: stop?.text || '',
-      events: x.prepare("SELECT t, kind, text, until FROM acc_event WHERE acc = ? AND kind != 'resume' AND t > ? ORDER BY id DESC LIMIT 5").all(a.id, now - 60 * DAY) };
+    return { acc: a.id, name: a.name, ...judge(x, a.id, now), pausedUntil: until > now ? until : 0, pauseText: stop ? plain(stop.kind, stop.text) : '',
+      events: x.prepare("SELECT t, kind, text, until FROM acc_event WHERE acc = ? AND kind != 'resume' AND t > ? ORDER BY id DESC LIMIT 5").all(a.id, now - 60 * DAY).map(e => ({ ...e, text: plain(e.kind, e.text) })) };
   }) };
 }
 module.exports = { table, record, lastStop, judge, refusedText, upRest, restrictUntil, report, pauseWhy, RESULT, REFUSED, REST, WHY };

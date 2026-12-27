@@ -269,7 +269,7 @@ test('xếp nhóm cần xử lý lên trước, trong cùng loại thì nhiều 
   assert.deepEqual(f.read().groups.map(g => g.gid), ['nev1', 'one1', 'all1', 'few2', 'few1', 'ok1']);
 });
 
-test('khoảng 20 nghìn dòng vẫn nhanh và tổng khớp Lịch sử gửi', t => {
+test('khoảng 20 nghìn dòng vẫn nhanh và tổng khớp danh sách lượt gửi', t => {
   const f = fixture(t);
   const kinds = ['ok', 'cho_duyet', 'khong_ro', 'tu_choi', 'khong_thay', 'het_han', 'da_go', 'mat'];
   f.x.exec('BEGIN');

@@ -1,6 +1,6 @@
 'use strict';
 
-/* Đăng bài → Tài khoản: mỗi acc một khung, gồm máy đang làm gì, bài có lên thật không, vì sao app dừng,
+/* Kênh Facebook → Tài khoản: mỗi acc một khung, gồm máy đang làm gì, bài có lên thật không, vì sao app dừng,
    và chỗ ghi ngày Facebook hạn chế. */
 window.accHealth = (() => {
   const cards = $('#po_accs'), root = $('#ah_root'), panel = $('#po_controlsDetails');
@@ -20,8 +20,10 @@ window.accHealth = (() => {
     const up = PO.upInfo?.today?.[a.id];
     const now = restUntil(a) ? 'Món tự chuyển sang acc khác.'
       : (a.busy ? '<i class="dot on"></i>' : '') + postPhase(a) + (a.busy && a.cur ? ` (${a.cur.i}/${a.cur.n})` : '');
+    const ease = a.ease && (restUntil(a) ? `Hết nghỉ sẽ chạy nhẹ ${a.ease.days} ngày đầu, tối đa ${a.ease.limit} nhóm ngày đầu.` : `Đang chạy nhẹ lại, ngày ${a.ease.day}/${a.ease.days}: tối đa ${a.ease.limit} nhóm, chưa up và chưa bình luận đầu.`);
     return `<p class="mut" title="Số nhóm tối đa hôm nay tự tăng mỗi tuần không bị cảnh báo, nền ${a.capBase}">${a.today}/${a.cap} nhóm · ${a.ups} lượt thử up · ${a.replies} lượt thử trả lời</p>
       <p>${now}${a.queue ? ` <span class="mut">· ${a.queue} lượt đang chờ</span>` : ''}</p>
+      ${ease ? `<p>${ease}</p>` : ''}
       ${up && (up.done || up.full || up.hot || a.upPausedUntil > Date.now()) ? `<p class="mut">Up hôm nay: ${up.done} đã làm · ${up.full} bỏ vì hết lượt · ${up.hot} bỏ vì bài tự nổi${a.upPausedUntil > Date.now() ? ` · <span class="down">Up nghỉ tới ${hm(a.upPausedUntil)}</span>` : ''}</p>` : ''}`;
   }
   const form = a => `<form class="ah-form" data-acc="${esc(a.id)}"><label>Hạn chế đến hết ngày
@@ -46,7 +48,7 @@ window.accHealth = (() => {
     const task = (what, label, more = '') => `<button type="button" class="btn" data-ah="${what}" data-task="poAcc:${what},${esc(a.id)}" ${more}>${label}</button>`;
     return (a.browser ? task(a.shown ? 'hide' : 'show', a.shown ? 'Ẩn cửa sổ' : 'Xem cửa sổ') + task('close', 'Đóng Chrome', a.busy ? 'disabled' : '') : task('login', 'Mở Chrome / đăng nhập')) +
       (a.busy || a.queue ? task('stop', 'Dừng', 'data-confirm="Dừng đăng bài trên tài khoản này?"') : '') +
-      (restUntil(a) ? task('unpause', 'Bỏ tạm nghỉ', 'data-confirm="Bỏ tạm nghỉ? Chỉ nên làm khi em đã vào Facebook kiểm tra acc bình thường."') : '') +
+      (restUntil(a) ? task('unpause', 'Bỏ tạm nghỉ', 'data-confirm="Bỏ tạm nghỉ? Facebook còn đang giới hạn mà đăng lại thì thường bị chặn tiếp và phải nghỉ lâu hơn. Chỉ bỏ khi em đã vào Facebook, tự đăng thử được một bài."') : '') +
       (h && editing !== a.id ? `<button type="button" class="btn" data-ah="edit">${restUntil(a) ? 'Sửa ngày hết hạn chế' : 'Báo bị hạn chế'}</button>` : '');
   }
 

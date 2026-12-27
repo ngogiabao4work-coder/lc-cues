@@ -50,6 +50,8 @@ const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCapti
 const autoReview = require('./auto-review');
 const upBlock = require('./up-block');
 const accHealth = require('./acc-health');
+const accEase = require('./acc-ease');
+const postLevels = require('./post-levels');
 const postProbe = require('./post-probe');
 const postRefused = require('./post-refused');
 const postExpire = require('./post-expire');
@@ -500,6 +502,7 @@ class PostStore {
       upOn: s.postUpOn !== false, upTexts: Array.isArray(s.postUpTexts) && s.postUpTexts.length && ![OLD_UP, OLD13_UP].includes(JSON.stringify(s.postUpTexts)) ? s.postUpTexts : UP_DEFAULT,
       replyOn: s.postReplyOn !== false, replyTexts: Array.isArray(s.postReplyTexts) && s.postReplyTexts.length && JSON.stringify(s.postReplyTexts) !== OLD_REPLY ? s.postReplyTexts : REPLY_DEFAULT,
       notify: s.postNotify !== false, ownAuthors: s.ownAuthors || [],
+      easeOn: s.postEase !== false,     // acc vừa hết nghỉ thì chạy nhẹ 3 ngày (acc-ease.js)
       probeOn: s.postProbe !== false,   // acc bị hạn chế: mỗi ngày đăng dò một bài
       expireOn: s.postExpireOn === true,   // tự xoá bài quá 1 tháng, em phải tự bật
       peakFocus: s.postPeakFocus !== false,   // v4.3.22: dồn lượt vào giờ đông (Radar) – tắt thì xếp kín từ đầu khung giờ để được nhiều lượt nhất
@@ -1508,11 +1511,22 @@ class PostStore {
     if (!slot) { this.x.prepare('UPDATE ppost SET nextUpAt = ? WHERE id = ? AND nextUpAt > 0 AND nextUpAt <= ?').run(now + ms, postId, now); return; }
     this.x.prepare('UPDATE pup SET at = ? WHERE id = ?').run(now + ms, slot.id); this.syncUp(postId);
   }
-  upBudget(acc, s = this.settings()) { return Math.round(this.limitFor(acc, s) * s.upShare * 2) - this.countToday(acc, 'up'); }
+  /* Lượt bình luận trong ngày chia cho up và bình luận đầu theo tỷ lệ Long chỉnh trên đầu trang. Tắt một bên thì bên kia dùng hết phần.
+     Trả lời khách luôn được giữ chỗ riêng trong openBudget. */
+  upBudget(acc, s = this.settings()) { return Math.round(this.commentCap(acc, s) * (s.firstOn ? s.upShare : 1)) - this.countToday(acc, 'up'); }
+  firstBudget(acc, s = this.settings()) {
+    const cap = this.commentCap(acc, s);
+    return cap - (upEnabled(s) ? Math.round(cap * s.upShare) : 0) - this.countToday(acc, 'first');
+  }
+  /* Bình luận đầu tới hạn mà giờ này được gửi: còn lượt, đã cách câu trước vài phút, acc không trong mấy ngày chạy nhẹ. */
+  readyFirst(acc, s, now) {
+    if (!s.firstOn || this.openBudget(acc, s) <= 0 || this.firstBudget(acc, s) <= 0 || accEase.ownWait(this.x, acc, now) || accEase.step(this.x, acc, s, now)) return [];
+    return this.dueFirst(acc, now, 1);
+  }
   upPausedUntil(acc, s = this.settings()) { return Number(s.upPause[acc] || 0); }
   upAllowedNow(acc, s, now) {
     const time = new Date(now), minute = time.getHours() * 60 + time.getMinutes();
-    return upEnabled(s) && this.upPausedUntil(acc, s) <= now && minute >= s.upWin[0] && minute <= s.upWin[1];
+    return upEnabled(s) && this.upPausedUntil(acc, s) <= now && !accEase.step(this.x, acc, s, now) && minute >= s.upWin[0] && minute <= s.upWin[1];
   }
   setUpPause(acc, ms, now = Date.now()) { const s = this.settings(); this.db.saveSettings({ postUpPause: { ...s.upPause, [acc]: now + ms } }); }
   /* up tới hạn của 1 acc: chọn những lần được gửi, ghi lý do cho những lần bỏ */
@@ -1767,8 +1781,6 @@ class PostStore {
     return w;
   }
   log(r) { this.x.prepare('INSERT INTO plog (runId, jobId, acc, gid, url, name, status, msg, text, t, publicationId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(r.runId || 0, r.jobId, r.acc, r.gid, r.url || '', r.name || '', r.status, r.msg || '', String(r.text || '').slice(0, 2000), Date.now(), r.publicationId || 0); }
-  runs(limit = 60) { return this.x.prepare(`SELECT r.*, j.title FROM prun r LEFT JOIN pjob j ON j.id = r.jobId
-    WHERE r.hiddenAt = 0 OR r.startedAt > 0 ORDER BY r.id DESC LIMIT ?`).all(limit); }
   runLog(runId) {
     return this.x.prepare(`SELECT l.*, p.link, p.confirmedAt, COALESCE(p.status,l.status) publicationStatus,
       COALESCE(NULLIF(p.reason,''),l.msg) reason FROM plog l LEFT JOIN ppost p ON p.id = l.publicationId WHERE l.runId = ? ORDER BY l.id`).all(runId);
@@ -1800,7 +1812,7 @@ class PostStore {
   targetOf(acc, s = this.settings()) { return Math.max(0, Number((s.accTargets || {})[acc]) || 0); }
   limitFor(acc, s = this.settings(), now = Date.now()) {
     const c = this.capFor(acc, s, now), t = this.targetOf(acc, s);
-    return t ? Math.min(t, c.base) : c.cap;
+    return Math.min(t ? Math.min(t, c.base) : c.cap, accEase.step(this.x, acc, s, now)?.limit ?? Infinity);
   }
   /* Cho acc nghỉ và hạ mức đăng còn 40%. until: mốc chính xác em ghi theo Facebook; không có thì nghỉ hours giờ và không rút ngắn lần nghỉ đang chạy. */
   onWarn(acc, { kind = 'facebook', text = '', shot = '', hours = rnd(24, 72), until = 0 } = {}) {
@@ -2656,7 +2668,9 @@ class AccountRunner {
     if (!s.on || this.stopFlag || this.paused()) return;
     const inWin = (() => { const m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= s.win[0] && m <= s.win[1]; })();
     const budget = st.commentBudget(acc, s), open = st.openBudget(acc, s);
-    const firsts = s.firstOn && inWin && open > 0 ? st.dueFirst(acc, now, firstOnly ? 1 : 3) : [];
+    // Mỗi vòng chỉ tự bình luận một câu, và cách câu trước vài phút. Trước đây một vòng gửi tới 3 bình luận đầu và 2 lượt up liền nhau.
+    const mayComment = inWin && open > 0 && !accEase.ownWait(x, acc, now);
+    const firsts = inWin ? st.readyFirst(acc, s, now) : [];
     const check = firstOnly ? [] : buyerReply.dueChecks(x, acc, now, rint(2, 4));
     // 3) trả lời tới hạn
     const replies = s.replyOn && inWin && budget > 0 && (!firstOnly || budget === 1) ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
@@ -2667,14 +2681,14 @@ class AccountRunner {
         ORDER BY p.lastCheckAt, p.id LIMIT 3`).all(acc, now - 4 * DAY, now) : [];
     if (firstOnly && replies.length) return; // Để lượt cuối cho khách trong vòng kiểm tra định kỳ.
     // 4) up tới hạn (chỉ bài chưa ai bình luận)
-    const allowUp = !firstOnly && inWin && open > 0 && st.upAllowedNow(acc, s, now);
-    const ups = allowUp ? st.selectUps(acc, s, now, 2) : [];
-    if (allowUp) {
+    const allowUp = !firstOnly && mayComment && !firsts.length && st.upAllowedNow(acc, s, now);
+    const ups = allowUp ? st.selectUps(acc, s, now, 1) : [];
+    if (allowUp && !ups.length) {
       const legacy = x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
         WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.ups < p.upsMax AND p.nextUpAt <= ?
           AND p.cmts = 0 AND j.status != 'daban' AND j.active = 1 AND p.postedAt > ?
           AND NOT EXISTS (SELECT 1 FROM pup WHERE postId = p.id)
-        ORDER BY p.nextUpAt LIMIT 2`).all(acc, now, now - 3 * DAY);
+        ORDER BY p.nextUpAt LIMIT 1`).all(acc, now, now - 3 * DAY);
       ups.push(...legacy.filter(p => !upBlock.skipDue(st, p, now)));
     }
     if (!check.length && !replies.length && !ups.length && !firsts.length) return;
@@ -2749,7 +2763,7 @@ class AccountRunner {
       // up bài theo lịch (v5.9.2): bình luận của người khác chỉ làm bỏ lần up nếu mới trong 2 giờ
       if (this.eng.updating) break;
       if (st.stockIssue(j)) continue;
-      if (allowUp && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now() && !upBlock.skipDue(st, pp)) {
+      if (allowUp && !accEase.ownWait(x, acc) && pp.ups < pp.upsMax && pp.nextUpAt > 0 && pp.nextUpAt <= Date.now() && !upBlock.skipDue(st, pp)) {
         const slot = st.dueSlot(pp.id), planned = !!x.prepare('SELECT 1 FROM pup WHERE postId = ? LIMIT 1').get(pp.id);
         const left = Math.min(planned ? st.upBudget(acc, st.settings()) : 1, st.openBudget(acc, st.settings()));
         const why = !planned && (otherCount || pp.cmts) ? 'Đã có người khác bình luận → không cần up' : unread ? 'Chưa đọc chắc được bình luận dưới bài – thử lại sau'
@@ -3629,7 +3643,7 @@ class PostEngine {
       const n = (planned.get(a.id) || 0) + (manual.get(a.id) || 0) + (today ? st.doneToday(a.id) : 0);
       const cap = st.limitFor(a.id, s, noon), target = st.targetOf(a.id, s);
       const left = st.dueTasks(a.id, s, end, sim).length;
-      const why = s.pausedUntil[a.id] >= end ? 'đang tạm nghỉ' : n >= cap ? (target && cap >= target ? `đủ mục tiêu ${target} nhóm/ngày` : `đủ mức an toàn ${cap} nhóm/ngày`) : !left ? 'hết nhóm tới hạn (món + nhóm vừa đăng chưa đủ 24–36 giờ, hoặc acc không có món)' : 'hết chỗ trong khung giờ còn lại';
+      const why = s.pausedUntil[a.id] >= end ? 'đang tạm nghỉ' : n >= cap && accEase.step(st.x, a.id, s, noon)?.limit === cap ? `vừa hết nghỉ nên chạy nhẹ, tối đa ${cap} nhóm` : n >= cap ? (target && cap >= target ? `đủ mục tiêu ${target} nhóm/ngày` : `đủ mức an toàn ${cap} nhóm/ngày`) : !left ? 'hết nhóm tới hạn (món + nhóm vừa đăng chưa đủ 24–36 giờ, hoặc acc không có món)' : 'hết chỗ trong khung giờ còn lại';
       out.accs.push({ acc: a.id, name: a.name, planned: n, cap, target, dueLeft: left, why });
     }
     if (s.dailyTarget && total < s.dailyTarget) {
@@ -3731,7 +3745,7 @@ class PostEngine {
         r.nextMaint = time + rnd(12, 30) * 60e3;
         r.enqueue({ kind: 'maint', id: 0 });
       } else if (!r.busy && !r.queue.length && s.firstOn && time >= r.nextFirstCheck && m >= s.win[0] && m <= s.win[1]
-        && !r.paused() && st.dueFirst(a.id, time, 1).length && st.openBudget(a.id, s) > 0) {
+        && !r.paused() && st.readyFirst(a.id, s, time).length) {
         r.nextFirstCheck = time + 60e3;
         r.enqueue({ kind: 'maint', id: 0, firstOnly: true });
       }
@@ -4071,9 +4085,9 @@ class PostEngine {
   }
   status() {
     const st = this.store, s = st.settings(), day = dayKey(Date.now());
-    return { on: s.on, accs: s.accs.map(a => { const r = this.runners[a.id]; const c = st.capFor(a.id, s);
+    return { on: s.on, level: postLevels.current(s), levels: postLevels.list(), accs: s.accs.map(a => { const r = this.runners[a.id]; const c = st.capFor(a.id, s);
       return { ...a, browser: !!(r && r.ctx), shown: !!(r && r.ctx && r.winShown), busy: !!(r && r.busy), phase: r ? r.phase : 'Rảnh', restUntil: r?.restUntil || undefined, cur: r && r.cur, queue: r ? r.queue.filter(q => q.kind !== 'maint').length : 0,
-        today: st.doneToday(a.id), ups: st.countToday(a.id, 'up'), upPausedUntil: st.upPausedUntil(a.id, s), replies: st.countToday(a.id, 'reply'), cap: st.limitFor(a.id, s), target: st.targetOf(a.id, s), capBase: c.base, pausedUntil: Number(s.pausedUntil[a.id] || 0), pauseWhy: st.paused(a.id, s) ? accHealth.pauseWhy(st.x, a.id) : '',
+        today: st.doneToday(a.id), ups: st.countToday(a.id, 'up'), upPausedUntil: st.upPausedUntil(a.id, s), firsts: st.countToday(a.id, 'first'), replies: st.countToday(a.id, 'reply'), cap: st.limitFor(a.id, s), ease: accEase.step(st.x, a.id, s), target: st.targetOf(a.id, s), capBase: c.base, pausedUntil: Number(s.pausedUntil[a.id] || 0), pauseWhy: st.paused(a.id, s) ? accHealth.pauseWhy(st.x, a.id) : '',
         plan: st.x.prepare(`SELECT id, at, size, status, done, msg FROM pplan WHERE acc = ? AND day = ? AND hiddenAt = 0 ORDER BY at`).all(a.id, day) }; }) };
   }
 }

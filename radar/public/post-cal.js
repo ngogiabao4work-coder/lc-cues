@@ -1,5 +1,5 @@
 /* =====================================================================
-   LC Radar v3.4 – 🗓 LỊCH ĐĂNG (tab con đầu tiên của Đăng bài)
+   LC Radar v3.4 – 🗓 LỊCH ĐĂNG (tab con đầu tiên của Kênh Facebook)
    Hai chế độ: Ngày (danh sách từng tài khoản) và Tuần (lưới giờ, kéo để đổi giờ). Phần dựng hình ở post-day.js.
    nhưng nối thẳng với máy đăng: mỗi khối là 1 lượt THẬT – giờ em chọn, phiên máy tự xếp (đã chốt món → nhóm), lượt đăng dò –
    kèm tình trạng: đang chờ, đang đăng (nhóm mấy / tên nhóm), xong, lỡ giờ, lỗi.
@@ -441,7 +441,7 @@
           const request = e.planId ? { kind: 'plan', id: e.planId }
             : e.run?.id ? { kind: 'run', id: e.run.id } : { kind: 'slot', id: e.jobId, slot: e.slot };
           const pending = e.status === 'cho' || e.run?.status === 'cho' || (!e.run?.id && !e.planId && e.start > now);
-          if (!confirm(pending ? 'Xóa mục này khỏi lịch và hủy lượt gửi đã hẹn? Các ngày lặp khác vẫn giữ.' : 'Xóa mục này khỏi Lịch đăng? Lịch sử gửi và link bài vẫn xem được trong Báo cáo.')) return;
+          if (!confirm(pending ? 'Xóa mục này khỏi lịch và hủy lượt gửi đã hẹn? Các ngày lặp khác vẫn giữ.' : 'Xóa mục này khỏi Lịch đăng? Bài đã lên trên Facebook thì vẫn còn đó.')) return;
           b.disabled = true;
           try { await api('/api/post/calendar/remove', 'POST', request, true); }
           catch (err) { b.disabled = false; throw err; }
