@@ -72,7 +72,9 @@ test('tiện ích đưa tin của 1 acc vào tab Khách, mở đúng chat, trả
   await mess.goto('https://www.facebook.com/messages/');await cho.goto('https://www.facebook.com/messages/requests/');
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto(base+'/#inbox');
-  await p.locator('#ib_link').click();await p.getByText('Tải tiện ích đã giải nén').waitFor();await p.keyboard.press('Escape');
+  await p.locator('#ib_link').click();await p.getByText('Tải tiện ích đã giải nén').waitFor();
+  assert.ok(await p.locator('#ib_pop').evaluate(e=>e.scrollWidth<=e.clientWidth),'bảng hướng dẫn không được cắt chữ bên phải');
+  await p.keyboard.press('Escape');
   await sw.evaluate(radar=>chrome.storage.local.set({radar,acc:'ba'}),base);
 
   const row=n=>p.locator(`#ib_list [data-key="mess:ba:${id(n)}"]`);
