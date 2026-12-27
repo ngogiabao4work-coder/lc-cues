@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/theme-lccues.css">
   <link rel="stylesheet" href="/story.css">
   <link rel="stylesheet" href="/story-studio.css">
+  <script defer src="/sale-input.js"></script>
   <script defer src="/story-library.js"></script>
   <script defer src="/story-video.js"></script>
   <script defer src="/story-media.js"></script>
@@ -106,7 +107,8 @@
             <option value="custom">Chữ tự do</option>
           </select>
         </label>
-        <input id="bound" type="text" maxlength="100" aria-label="Giá trị từ sản phẩm mẫu" readonly>
+        <input id="bound" type="text" maxlength="100" aria-label="Giá trị từ sản phẩm mẫu" aria-describedby="priceError" readonly>
+        <small id="priceError" role="alert" hidden>Nhập giá như 4tr5, 900k hoặc 4.500.000 đ.</small>
         <textarea aria-label="Chữ tự do" maxlength="120" rows="2" data-field="text" placeholder="Nhập chữ cho riêng tin này" hidden></textarea>
         <label>Phông chữ
           <select data-field="font"><option>Inter</option><option>Spectral</option><option>Arial</option></select>

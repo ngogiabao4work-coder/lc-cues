@@ -13,7 +13,8 @@
   const logo = new Image();
   let draft, templates, saved, toastTimer, inputTimer;
   let exporting = false;
-  let saveLabel = '';
+  let sampleStatus = {label:''};
+  let localStatus = {label:'Đã lưu trên máy'};
   let tool = 'text', selected = 'price', slot = 0;
   const canvas = storyCanvas({
     select, current:() => tool === 'layout' ? null : selected,
@@ -26,9 +27,14 @@
 
   let sampleDraft;
   const media = storyMedia({
-    draft:() => draft, activate, commit, toast, showProblem, update:refresh,
+    draft:() => draft, activate, commit, toast, update:refresh,
+    onStatus(label, message, retry) {
+      localStatus = {label, message, retry};
+      showSaveStatus();
+    },
     render:(target, doc = draft.doc) => StoryRender.draw(target, doc, product(), images.get(draft.productId), logo),
-    pauseMusic:() => music.stop(), release:id => images.delete(id),
+    playMusic:() => music.play(true), pauseMusic:() => music.stop(),
+    release:id => images.delete(id),
   });
   const music = storyMusic({
     draft:() => draft, media, commit, toast,
@@ -50,8 +56,7 @@
     before.length = after.length = slot = 0;
     saved = JSON.stringify(draft);
     try { localStorage.setItem('story_source', next ? 'local' : 'sample'); } catch {}
-    saveLabel = next ? 'Đã lưu trên máy' : 'Bản mẫu';
-    $('#status').textContent = saveLabel;
+    showSaveStatus();
     populatePhotos();
     select('photo0');
   }
@@ -72,17 +77,30 @@
     button.onclick = retry || (() => location.reload());
   }
 
+  // Nháp trên máy và mẫu trên Radar lưu độc lập, có thể trả kết quả sau khi đổi tệp.
+  function showSaveStatus() {
+    const local = media.track();
+    const active = local ? localStatus : sampleStatus;
+    $('#status').textContent = inputTimer && !active.message ? 'Đang sửa…' : active.label;
+    const other = local ? sampleStatus : localStatus;
+    const problem = active.message ? active : other;
+    if (problem.message) showProblem(problem.message, problem.retry);
+    else $('#problem').hidden = true;
+  }
+
   StoryStorage.onStatus = (state, message, lastTemplates) => {
-    $('#problem').hidden = true;
-    saveLabel = {saved:'Đã lưu nháp', saving:'Đang lưu…'}[state] || 'Chưa lưu nháp';
-    $('#status').textContent = inputTimer ? 'Đang sửa…' : saveLabel;
-    if (state === 'error') showProblem(message, StoryStorage.retry);
+    const label = {saved:'Đã lưu nháp', saving:'Đang lưu…'}[state] || 'Chưa lưu nháp';
+    sampleStatus = {label};
+    if (state === 'error' || state === 'conflict') {
+      sampleStatus.message = message;
+      if (state === 'error') sampleStatus.retry = StoryStorage.retry;
+    }
+    showSaveStatus();
     if (state === 'conflict') {
       $('#saveDialog').close();
       templates = lastTemplates;
       showTemplates();
       refresh();
-      showProblem(message);
     }
   };
 
@@ -100,7 +118,7 @@
   function commit(resetHistory = false) {
     clearTimeout(inputTimer);
     inputTimer = null;
-    $('#status').textContent = saveLabel;
+    showSaveStatus();
     const next = JSON.stringify(draft);
     if (saved === next && resetHistory !== true) return;
     if (resetHistory === true) before.length = 0;
@@ -113,6 +131,7 @@
   }
 
   function restore(snapshot) {
+    music.stop();
     const previous = draft.productId;
     draft = JSON.parse(snapshot);
     saved = snapshot;
@@ -197,8 +216,11 @@
       $('#bound').readOnly = !media.track();
       $('#bound').placeholder = {name:'Nhập tên', price:'Giá bán (đ)', code:'Nhập mã'}[selected] || '';
       $('#bound').ariaLabel = $('#field').selectedOptions[0].text;
+      const invalid = selected === 'price' && !!draft.invalidPrice;
+      $('#priceError').hidden = !invalid;
+      $('#bound').setAttribute('aria-invalid', invalid);
       if (document.activeElement !== $('#bound')) {
-        $('#bound').value = StoryRender.textValue(doc, product(), selected);
+        $('#bound').value = invalid ? draft.invalidPrice : StoryRender.textValue(doc, product(), selected);
       }
       $('textarea').hidden = selected !== 'custom';
       $('#bold').setAttribute('aria-pressed', target.bold);
@@ -411,6 +433,11 @@
 
   async function output(preview) {
     if (exporting || !$('#missing').hidden) return;
+    if (draft.invalidPrice && draft.doc.price.visible) {
+      select('price');
+      $('#bound').focus();
+      return toast('Sửa giá đăng trước khi xuất tin.');
+    }
     exporting = true;
     $('#preview').disabled = $('#export').disabled = true;
     const video = media.video || draft.music;
@@ -495,13 +522,22 @@
       $('#guides').setAttribute('aria-pressed', !$('.safe').hidden);
     };
     $('#bound').onfocus = () => {
-      if (media.track()) $('#bound').value = draft[selected === 'name' ? 'title' : selected] || '';
+      if (!media.track() || selected !== 'price') return;
+      $('#bound').value = draft.invalidPrice || draft.price || '';
+      $('#bound').select();
     };
     $('#bound').oninput = event => {
       if (!media.track()) return;
       const value = event.target.value;
-      draft[selected === 'name' ? 'title' : selected] = selected === 'price'
-        ? Number(value.replace(/\D/g,'').slice(0,12)) : value;
+      if (selected === 'price') {
+        const amount = value.trim().replace(/\s*(?:đ|₫|vnd)$/i, '')
+          .replace(/^(\d+)[,.](\d{1,6})\s*(?:tr|m)$/i, '$1tr$2');
+        draft.price = saleInput.priceVnd(amount) || 0;
+        if (value.trim() && !draft.price) draft.invalidPrice = value;
+        else delete draft.invalidPrice;
+      } else {
+        draft[selected === 'name' ? 'title' : selected] = value;
+      }
       layer().visible = true;
       refresh();
     };
@@ -568,9 +604,9 @@
         else if (input.type === 'range' || input.type === 'number') layer()[key] = input.valueAsNumber;
         else layer()[key] = input.value;
         if (key === 'text' || input.type === 'number') {
-          $('#status').textContent = 'Đang sửa…';
           clearTimeout(inputTimer);
           inputTimer = setTimeout(commit, 350);
+          showSaveStatus();
         }
         refresh();
       };
@@ -684,11 +720,12 @@
     const item = products[0];
     draft = editingSlot ? {productId:item.id, doc:structuredClone(editor.doc)}
       : state.draft || {productId:item.id, doc:StoryModel.create('price', item.photos.length)};
+    if (editingSlot) editor.dirty = () => JSON.stringify(draft.doc) !== JSON.stringify(editor.doc);
     templates = state.templates;
     sampleDraft = structuredClone(draft);
     saved = JSON.stringify(draft);
-    saveLabel = state.draft ? 'Đã lưu nháp' : '';
-    $('#status').textContent = saveLabel;
+    sampleStatus.label = state.draft ? 'Đã lưu nháp' : '';
+    showSaveStatus();
     if (draft.doc.layout !== 'price') tool = 'layout';
     listen();
     if (!editingSlot) await media.init();

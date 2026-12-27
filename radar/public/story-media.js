@@ -1,6 +1,6 @@
 'use strict';
 
-function storyMedia({draft, activate, update, commit, toast, render, showProblem, pauseMusic, release}) {
+function storyMedia({draft, activate, update, commit, toast, render, onStatus, playMusic, pauseMusic, release}) {
   const $ = selector => document.querySelector(selector);
   const sources = new Map();
   const project = {version:0, tracks:[], activeId:null};
@@ -16,21 +16,17 @@ function storyMedia({draft, activate, update, commit, toast, render, showProblem
     pending = true;
     if (saving || conflict) return;
     saving = true;
-    $('#status').textContent = 'Đang lưu…';
+    onStatus('Đang lưu…');
     try {
       while (pending) {
         pending = false;
         project.version = await StoryLibrary.save(project);
       }
-      if (track()) $('#status').textContent = 'Đã lưu trên máy';
+      onStatus('Đã lưu trên máy');
     } catch (error) {
       pending = true;
       conflict = error.http === 409;
-      $('#status').textContent = 'Chưa lưu';
-      showProblem(error.message, conflict ? null : () => {
-        $('#problem').hidden = true;
-        persist();
-      });
+      onStatus('Chưa lưu', 'Tệp trên máy · ' + error.message, conflict ? null : persist);
     } finally {
       saving = false;
     }
@@ -40,6 +36,7 @@ function storyMedia({draft, activate, update, commit, toast, render, showProblem
     const item = track();
     if (!item) return;
     const { productId, ...values } = draft();
+    if (!values.invalidPrice) delete item.invalidPrice;
     if (!values.music) {
       delete item.music;
       delete item.musicFile;
@@ -311,7 +308,7 @@ function storyMedia({draft, activate, update, commit, toast, render, showProblem
     });
     $('#playClip').onclick = () => {
       if (!video.paused) return video.pause();
-      if (draft().music) return $('#audition').click();
+      if (draft().music) return playMusic();
       if (video.currentTime >= draft().end - .02) video.currentTime = draft().start;
       video.play().catch(() => toast('Chưa phát được video.'));
     };

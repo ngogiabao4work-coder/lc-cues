@@ -7,6 +7,39 @@ const test = require('node:test');
 const sharp = require('sharp');
 const { editorFixture } = require('./story-fixture');
 
+test('Story · đọc đúng giá viết tắt và chặn xuất khi giá chưa hợp lệ', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  const page = await context.newPage();
+  await page.goto(base + '/story.html');
+  await page.waitForSelector('main:not([inert])');
+  const buffer = await sharp({create:{width:90, height:160, channels:3, background:'green'}}).png().toBuffer();
+  await page.setInputFiles('#mediaFiles', {name:'Test.png', mimeType:'image/png', buffer});
+  await page.waitForSelector('#tracks button');
+  await page.click('[data-layer=price]');
+  const price = page.locator('#bound');
+  for (const [text, expected] of [
+    ['4tr5', '4.500.000 đ'], ['4,5tr', '4.500.000 đ'], ['4m5', '4.500.000 đ'],
+    ['900k', '900.000 đ'], ['4.650.000 đ', '4.650.000 đ'],
+  ]) {
+    await price.fill(text);
+    await price.press('Tab');
+    assert.equal(await price.inputValue(), expected);
+  }
+  await price.fill('4tr?');
+  await page.click('#preview');
+  assert.equal(await page.isVisible('#priceError'), true);
+  assert.equal(await page.isVisible('#viewer'), false);
+  assert.equal(await price.inputValue(), '4tr?');
+  await price.fill('4tr5');
+  await price.press('Tab');
+  assert.equal(await page.isVisible('#priceError'), false);
+  await page.setViewportSize({width:360,height:415});
+  for (const button of await page.locator('nav button:visible').all()) {
+    assert.ok((await button.boundingBox()).width >= 44);
+  }
+  assert.deepEqual(errors, []);
+});
+
 test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
   const {context, base, errors} = await editorFixture(t);
   const radar = await context.newPage();

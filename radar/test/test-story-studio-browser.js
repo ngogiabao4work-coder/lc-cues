@@ -30,6 +30,65 @@ async function studio(t) {
   return { page, add, download, sample, saved, errors };
 }
 
+test('Nhạc · tua rồi phát tiếp đúng vòng nhạc và dừng khi hoàn tác', async t => {
+  const ffmpeg = await ffmpegPath();
+  if (!ffmpeg) return t.skip('Cần FFmpeg để tạo tệp thử.');
+  const {page, add, errors} = await studio(t);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'lcr-studio-mix-'));
+  t.after(() => fs.rmSync(dir,{recursive:true, force:true, maxRetries:3}));
+  const clip = path.join(dir,'clip.mp4');
+  execFileSync(ffmpeg, [
+    '-v','error','-f','lavfi','-i','testsrc2=size=180x320:rate=25:duration=6',
+    '-c:v','libx264','-pix_fmt','yuv420p','-movflags','+faststart',clip,
+  ], {windowsHide:true,timeout:20000});
+  const buffer = execFileSync(ffmpeg, ['-v','error','-f','lavfi','-i','sine=frequency=440:duration=2',
+    '-f','wav','pipe:1'], {windowsHide:true});
+  await add(clip);
+  await page.waitForSelector('#clip:visible');
+  await page.fill('#inPoint', '1');
+  await page.fill('#outPoint', '5');
+  await page.press('#outPoint','Tab');
+  await page.click('#sound');
+  await page.setInputFiles('#musicFile',{name:'Âm thử.wav',mimeType:'audio/wav',buffer});
+  await page.waitForSelector('#audition:enabled');
+  await page.evaluate(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function(when, offset, length) {
+      window.lastMix = {offset, length};
+      return start.call(this,when,offset,length);
+    };
+    for (const [id,value] of [['offset',.5], ['seek',3.25]]) {
+      const input = document.getElementById(id);
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('change'));
+    }
+  });
+  const playing = () => page.locator('#audition').filter({hasText:'Dừng nghe'}).waitFor();
+  await page.click('#playClip');
+  await playing();
+  const mix = await page.evaluate(() => window.lastMix);
+  // 2,25 giây sau đầu tin, đã lặp một vòng 1,5 giây kể từ mốc nhạc 0,5.
+  assert.ok(Math.abs(mix.offset - 1.25) < .15);
+  assert.ok(Math.abs(mix.length - 1.75) < .15);
+  await page.click('#playClip');
+  await page.locator('#audition').filter({hasText:'Nghe thử'}).waitFor();
+  const paused = +await page.inputValue('#seek');
+  assert.ok(paused >= 3.25);
+  await page.click('#playClip');
+  await playing();
+  assert.ok(+await page.inputValue('#seek') >= paused);
+  await page.click('#undo');
+  await page.locator('#audition').filter({hasText:'Nghe thử'}).waitFor();
+  assert.equal(await page.inputValue('#offset'),'0');
+  await page.click('#audition');
+  await playing();
+  assert.ok(await page.evaluate(() => window.lastMix.offset < .15));
+  await page.click('#removeMusic');
+  await page.waitForSelector('#mix',{state:'hidden'});
+  assert.deepEqual(errors,[]);
+});
+
 test('Nhạc · giữ lớp chữ trên ảnh, mở lại nháp MP4 rồi gỡ nhạc và xuất JPEG', async t => {
   const {page, saved, errors} = await studio(t);
   const ffmpeg = await ffmpegPath();

@@ -2,9 +2,12 @@
 if (!require('./has-browser')()) return;
 
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const path = require('node:path');
 const test = require('node:test');
 const { chromium } = require('playwright-core');
+const { editorFixture } = require('./story-fixture');
+const { ffmpegPath } = require('../src/web/video');
 
 async function fixture(t) {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.LCR_CHROME });
@@ -68,9 +71,55 @@ test('Story · nháp giữ tệp gốc, thứ tự và thay đổi của đúng 
   assert.deepEqual(await page.evaluate(() => StoryLibrary.open()), { version: 4, tracks: [], activeId: null });
 });
 
+test('Story · đổi tệp rồi chuyển giữa mẫu và máy vẫn báo xung đột ở cửa sổ cũ', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  async function openEditor() {
+    const page = await context.newPage();
+    await page.goto(base + '/story.html');
+    await page.waitForSelector('main:not([inert])');
+    return page;
+  }
+  async function write(page, text) {
+    await page.click('[data-layer=custom]');
+    await page.fill('textarea', text);
+    await page.press('textarea', 'Tab');
+  }
+  const first = await openEditor();
+  await first.setInputFiles('#mediaFiles', ['ebony-1.webp', 'maple-1.webp'].map(name =>
+    path.join(__dirname, '../public/story-media', name)));
+  await first.locator('#status').filter({hasText:'Đã lưu trên máy'}).waitFor();
+  const second = await openEditor();
+  await write(first, 'Bản mới');
+  await first.locator('#status').filter({hasText:'Đã lưu trên máy'}).waitFor();
+  await write(second, 'Bản cũ');
+  await second.waitForSelector('#problem:visible');
+  const conflict = async () => {
+    assert.equal(await second.textContent('#status'), 'Chưa lưu');
+    assert.ok(await second.isVisible('#problem'));
+    assert.match(await second.textContent('#problem span'), /cửa sổ khác/);
+  };
+  await conflict();
+  await second.locator('[data-track]').nth(1).click();
+  await conflict();
+  await second.selectOption('#product', 'maple');
+  await second.locator('#status').filter({hasText:'Đã lưu nháp'}).waitFor();
+  await second.locator('[data-track]').first().click();
+  await write(second, 'Thử sửa tiếp');
+  await conflict();
+  const text = await first.evaluate(async () => (await StoryLibrary.open()).tracks[0].doc.custom.text);
+  assert.equal(text, 'Bản mới');
+  assert.deepEqual(errors, []);
+});
+
 test('Story · mở được ảnh và khung video dọc, giải phóng URL tệp hỏng', async t => {
+  const ffmpeg = await ffmpegPath();
+  if (!ffmpeg) return t.skip('Cần FFmpeg để tạo video thử.');
+  const clip = execFileSync(ffmpeg, [
+    '-v', 'error', '-f', 'lavfi', '-i', 'color=red:s=90x160:d=1',
+    '-c:v', 'libvpx', '-f', 'webm', 'pipe:1',
+  ], {windowsHide:true, timeout:20000});
   const page = await fixture(t);
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async bytes => {
     const canvas = document.createElement('canvas');
     canvas.width = 90;
     canvas.height = 160;
@@ -79,26 +128,12 @@ test('Story · mở được ảnh và khung video dọc, giải phóng URL tệ
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const blob = await new Promise(resolve => canvas.toBlob(resolve));
     const image = await StoryLibrary.decode(new File([blob], 'ảnh.png', { type: 'image/png' }));
-    const stream = canvas.captureStream(10);
-    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
-    const recorded = new Promise((resolve, reject) => {
-      recorder.ondataavailable = event => resolve(event.data);
-      recorder.onerror = reject;
-    });
-    recorder.start();
-    for (let i = 0; i < 8; i++) {
-      ctx.fillRect(i, i, 2, 2);
-      stream.getVideoTracks()[0].requestFrame();
-      await new Promise(resolve => setTimeout(resolve, 70));
-    }
-    recorder.stop();
-    const file = new File([await recorded], 'đoạn.webm', { type: 'video/webm' });
-    stream.getTracks().forEach(track => track.stop());
+    const file = new File([new Uint8Array(bytes)], 'đoạn.webm', { type: 'video/webm' });
     const video = await StoryLibrary.decode(file);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(video, 0, 0);
-    const red = ctx.getImageData(40, 80, 1, 1).data[0];
-    const info = [image.naturalWidth, video.videoHeight, video.paused, video.playsInline, red > 240];
+    const pixel = [...ctx.getImageData(40, 80, 1, 1).data];
+    const info = [image.naturalWidth, video.videoHeight, video.paused, video.playsInline];
     URL.revokeObjectURL(image.src);
     URL.revokeObjectURL(video.src);
     const revoke = URL.revokeObjectURL;
@@ -109,9 +144,11 @@ test('Story · mở được ảnh và khung video dọc, giải phóng URL tệ
       try { await StoryLibrary.decode(new File(['hỏng'], name)); }
       catch (error) { errors.push(error.message); }
     }
-    return { info, cleaned, errors };
-  });
-  assert.deepEqual(result.info, [90, 160, true, true, true]);
+    return { info, pixel, cleaned, errors };
+  }, [...clip]);
+  assert.deepEqual(result.info, [90, 160, true, true]);
+  const [r,g,b,a] = result.pixel;
+  assert.ok(r > 220 && g < 25 && b < 25 && a === 255, 'Màu khung đầu ' + result.pixel.join(','));
   assert.equal(result.cleaned, 2);
   assert.match(result.errors[0], /ảnh/);
   assert.match(result.errors[1], /video/);

@@ -2,16 +2,19 @@
 
 function storyMusic({draft, media, commit, toast, switchPanel}) {
   const $ = selector => document.querySelector(selector);
-  let context, playing, gain, current, decoded, loading;
+  let context, playing, gain, fade, current, decoded, loading;
+  let playback = 0;
   const panel = $('#musicPanel');
   const duration = () => media.video ? draft().end - draft().start : draft().music.duration;
 
   function stop() {
+    playback++;
     if (!playing) return;
     playing.onended = null;
     playing.stop();
     playing.disconnect();
     gain.disconnect();
+    fade.disconnect();
     playing = null;
     $('#audition').textContent = 'Nghe thử';
     media.video?.pause();
@@ -147,33 +150,47 @@ function storyMusic({draft, media, commit, toast, switchPanel}) {
     $(selector).onchange = () => commit();
   }
 
-  $('#audition').onclick = async () => {
+  async function play(resume = false) {
     if (playing) return stop();
-    const id = current;
-    const config = await settings();
-    await context.resume();
-    if (!config || current !== id || playing) return;
+    if (!decoded) return toast('Chờ tải nhạc hoặc chọn lại tệp âm thanh.');
+    const request = ++playback;
+    try { await context.resume(); }
+    catch { return toast('Chưa phát được âm thanh.'); }
+    if (request !== playback) return;
     const video = media.video;
     if (video) {
-      video.currentTime = draft().start;
-      try { await video.play(); } catch { return toast('Chưa phát được video.'); }
-      if (current !== id) return;
+      const {start, end} = draft();
+      if (!resume || video.currentTime < start || video.currentTime >= end - .02) video.currentTime = start;
+      try { await video.play(); } catch {
+        if (request === playback) toast('Chưa phát được video.');
+        return;
+      }
+      if (request !== playback || video.paused) return;
     }
+    const config = draft().music;
+    const elapsed = video ? Math.max(0,video.currentTime - draft().start) : 0;
+    const remaining = duration() - elapsed;
+    if (remaining <= 0) return;
     playing = context.createBufferSource();
     playing.buffer = decoded;
     playing.loop = true;
     playing.loopStart = config.offset;
     gain = context.createGain();
-    playing.connect(gain).connect(context.destination);
+    // Mức âm lượng có thể đổi trong lúc nghe, độc lập với giảm âm ở cuối tin.
+    fade = context.createGain();
+    playing.connect(gain).connect(fade).connect(context.destination);
     const now = context.currentTime;
     gain.gain.setValueAtTime(config.volume,now);
-    gain.gain.setValueAtTime(config.volume,now + Math.max(0,duration()-.25));
-    gain.gain.linearRampToValueAtTime(0,now + duration());
+    fade.gain.setValueAtTime(Math.min(1,remaining / .25),now + Math.max(0,remaining-.25));
+    fade.gain.linearRampToValueAtTime(0,now + remaining);
     playing.onended = stop;
-    playing.start(now, config.offset, duration());
+    // Nhạc chỉ lặp từ điểm đã chọn đến cuối tệp, kể cả sau khi tua video.
+    const offset = config.offset + elapsed % (decoded.duration - config.offset);
+    playing.start(now, offset, remaining);
     $('#audition').textContent = 'Dừng nghe';
-  };
+  }
 
+  $('#audition').onclick = () => play();
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  return {sync,settings,stop};
+  return {sync,settings,stop,play};
 }

@@ -134,6 +134,8 @@ body:not(.slot-mode) #save:hover { background:var(--card2); }
   #workspace { gap:8px; }
   #status:not(:empty) { z-index:1; pointer-events:none; }
 }
+#priceError { color:var(--danger, #b83c27); }
+#bound[aria-invalid=true] { border-color:var(--danger, #b83c27); }
 @media(max-width:365px) {
   header button.primary,header #preview { padding-inline:5px; font-size:11px; }
   .history .icon { width:30px; }
@@ -143,4 +145,10 @@ body:not(.slot-mode) #save:hover { background:var(--card2); }
   body { --preview-height:38dvh; }
   #stage, .has-video #stage { width:calc((var(--preview-height) - 10px)*.5625); }
   #photos,#clip { display:none; }
+}
+@media(max-width:520px) and (max-height:540px) {
+  main { grid-template-rows:46px minmax(0,1fr); }
+  nav { grid-column:1/-1; padding:2px 4px; }
+  nav button { height:42px; min-height:40px; }
+  #workspace { grid-row:2; }
 }

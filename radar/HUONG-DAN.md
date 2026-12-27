@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.76.1 – Sửa lỗi khi soạn Story
+
+- Giá đăng nhận 4tr5, 4,5tr, 900k và số đầy đủ. Nếu nhập sai, sửa giá trước khi xuất tin.
+- Nút phát tiếp tục từ vị trí đã dừng. Hoàn tác khi nghe thử sẽ dừng âm thanh.
+- Khi hai cửa sổ sửa cùng nháp, Radar giữ cảnh báo chưa lưu. Trong lịch, Radar hỏi trước khi bỏ thay đổi và nút quay lại hoạt động sau khi chỉnh ảnh.
+
 ## v5.76.0 – Tin Messenger của cả 3 acc tự vào tab Khách
 
 - **Một danh sách cho mọi tin:** tin nhắn thường và tin nhắn chờ của từng acc tự hiện trong tab Khách, cạnh bình luận dưới bài. Khoảng 10 giây đọc một lần.

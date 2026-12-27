@@ -76,6 +76,31 @@
     for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
   }
 
+  const dirty = new Map();
+  function confirmClose(dialog) {
+    return !dirty.get(dialog)?.() || confirm('Bỏ các thay đổi chưa lưu?');
+  }
+
+  for (const dialog of [editor, detail, $('#settings')]) {
+    // Chrome có thể phát thêm một cancel không hủy được khi Esc mở hộp xác nhận.
+    dialog.onkeydown = event => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+      event.preventDefault();
+      if (!event.repeat && confirmClose(dialog)) dialog.close();
+    };
+    dialog.oncancel = event => {
+      if (!confirmClose(dialog)) event.preventDefault();
+    };
+  }
+  window.addEventListener('beforeunload', event => {
+    for (const [dialog, changed] of dirty) {
+      if (!dialog.open || !changed()) continue;
+      event.preventDefault();
+      event.returnValue = true;
+      break;
+    }
+  });
+
   async function fresh() {
     const next = await request();
     if (['day','version','revision'].every(key => next[key] === state[key])) return true;
@@ -297,6 +322,9 @@
       rebuild();
     };
     rebuild();
+    const values = () => JSON.stringify(Array.from(fields, field => field.value));
+    const initial = values();
+    dirty.set(dialog, () => values() !== initial);
     form.onsubmit = e => {
       e.preventDefault();
       const profiles = structuredClone(state.profiles);
@@ -389,14 +417,23 @@
       const item = product(draft.productId);
       window.storySlot = {
         product:item, doc:StoryModel.apply(draft.doc, item.photos.length),
-        cancel:() => editor.close(),
+        cancel:() => { if (confirmClose(editor)) editor.close(); },
         apply:doc => {
           draft.doc = doc;
           editor.close();
           preview();
         },
       };
-      $('#editor iframe').src = '/story.html?slot=1';
+      // Tạo khung đúng lúc mở để Back không quay vào một trình soạn đã đóng.
+      const frame = node('iframe');
+      frame.title = 'Sửa ảnh Story';
+      frame.src = '/story.html?slot=1';
+      frame.onload = () => {
+        frame.contentDocument.onkeydown = event => {
+          if (!frame.contentDocument.querySelector('dialog[open]')) editor.onkeydown(event);
+        };
+      };
+      editor.append(frame);
       editor.showModal();
     };
     $('#single').onclick = () => run(async () => {
@@ -414,6 +451,8 @@
       run(() => save({ profiles }));
     };
     $('#price').value = product(original.productId)?.price || '';
+    const initialPrice = $('#price').value;
+    dirty.set(detail, () => !$('#apply').disabled || $('#price').value !== initialPrice);
     $('#demoTest form').onsubmit = e => {
       e.preventDefault();
       run(() => save({priceChange:{ id:original.productId, price:Number($('#price').value) }}));
@@ -424,8 +463,9 @@
     detail.showModal();
   }
 
+  dirty.set(editor, () => window.storySlot?.dirty?.());
   editor.onclose = () => {
-    $('#editor iframe').removeAttribute('src');
+    editor.replaceChildren();
     delete window.storySlot;
   };
 
@@ -506,7 +546,8 @@
   };
 
   for (const button of document.querySelectorAll('[data-close]')) {
-    button.onclick = () => button.closest('dialog').close();
+    const dialog = button.closest('dialog');
+    button.onclick = () => { if (confirmClose(dialog)) dialog.close(); };
   }
   for (const button of document.querySelectorAll('[data-filter]')) {
     button.onclick = () => {
