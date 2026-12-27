@@ -216,6 +216,7 @@ const { DriveSold } = require('./src/drive-sold');
 inventory.driveSold = new DriveSold(inventory);
 const importStatus = () => ({...inventory.driveImport.view(), sold:inventory.driveSold.view()});
 const web = require('./src/web/routes').createWeb({ db, inventory, dataDir:DATA_DIR, remover, consign, runSaleSync });
+const storyPlanner = require('./src/story-planner')(db, inventory, DATA_DIR);
 function runSaleSync() {
   setImmediate(() => { if (!shuttingDown) void inventory.pulse().catch(() => db.log('warn', 'Chưa đồng bộ được đơn bán. Kiểm tra lại trong Điều khiển.')); });
 }
@@ -607,6 +608,8 @@ const routes = {
   /* ---------- v3.1 📤 Đăng bài ---------- */
   'GET /api/post/story': () => storyStore.read(db.db),
   'POST /api/post/story': b => storyStore.save(db.db, b),
+  'GET /api/post/story/day': (_, u) => storyPlanner.schedule(u),
+  'POST /api/post/story/day': (b, u) => storyPlanner.schedule(u, b),
   'GET /api/post/watermark': async () => ({
     config:poster.store.settings().watermark, logos:await watermark.available()
   }),
@@ -1116,8 +1119,14 @@ server.on('request', async (req, res) => {
         ['/api/warehouse','/api/web/visibility'].includes(u.pathname)) && ((req.method==='POST' && !sameOrigin) ||
         (req.headers.origin && !sameOrigin) || req.headers['sec-fetch-site']==='cross-site'))
       return send(res,403,{error:'Hãy thao tác trực tiếp trong Radar'});
-    if ((logoRoute || u.pathname==='/api/post/story') && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
+    if ((logoRoute || u.pathname==='/api/post/story' || u.pathname.startsWith('/api/post/story/')) && ((req.method==='POST' && !sameOrigin) || (req.headers.origin && !sameOrigin) ||
         req.headers['sec-fetch-site']==='cross-site')) return send(res,403,{error:'Hãy thao tác trong Radar'});
+    if (req.method === 'GET' && u.pathname === '/api/post/story/photo') {
+      return send(res, 200, await storyPlanner.photo(u.searchParams), 'image/jpeg', {'Cross-Origin-Resource-Policy':'same-origin'});
+    }
+    if (req.method === 'GET' && u.pathname === '/client-zip.js') {
+      return send(res, 200, await fs.promises.readFile(require.resolve('client-zip')), 'text/javascript; charset=utf-8');
+    }
     if(req.method==='GET'&&u.pathname==='/api/post/insight-cover'){
       const data=await require('./src/insight-cover').preview(db.db,MEDIA_DIR,Number(u.searchParams.get('id')));
       return send(res,data?200:404,data||'','image/jpeg',{'Cross-Origin-Resource-Policy':'same-origin'});

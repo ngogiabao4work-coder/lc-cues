@@ -125,14 +125,17 @@ async function limitVideos(products, cache, limit) {
   }
   return {files,bytes,removed:[...removed]};
 }
-async function hashTree(dir) {
+async function hashTree(dir, onFile) {
   const hash = createHash('sha256');
   const names = (await fs.readdir(dir, {recursive:true})).sort();
   for (const name of names) {
     const file = path.join(dir,name), stat = await fs.lstat(file);
     if (stat.isDirectory()) continue;
     if (!stat.isFile()) throw Error('Tệp web không hợp lệ');
-    hash.update(name.replaceAll('\\','/')).update('\0').update(createHash('sha256').update(await fs.readFile(file)).digest());
+    const relative = name.replaceAll('\\','/');
+    const fingerprint = createHash('sha256').update(await fs.readFile(file)).digest();
+    hash.update(relative).update('\0').update(fingerprint);
+    onFile?.(relative, fingerprint.toString('hex'), stat);
   }
   return hash.digest('hex');
 }

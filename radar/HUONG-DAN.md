@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.73.0 – Lịch thử Story trong ngày
+
+- Vào **Đăng bài → Story** để xem 5 tin của Bá Long và 5 tin của Eric. **Soạn tin** mở lại nháp riêng. Bấm một ảnh để sửa đúng tin đó, khóa bố cục, bỏ qua hoặc đổi chỗ. **Chỉnh lịch** đặt số tin, giờ Việt Nam và người xem dự kiến.
+- **Xem liền** phát lần lượt các ảnh. Lọc theo hồ sơ để duyệt hoặc tải riêng. **Tải ZIP** chứa JPEG 1080 × 1920 của các tin đủ điều kiện. Bật **Yêu cầu duyệt cả ngày trước khi tải** để chờ duyệt đủ hai hàng.
+- Thử duyệt 10 tin rồi mở một tin có giá, chọn **Thử đổi giá mẫu**. Tin đổi giá cần duyệt lại. Lịch mẫu dùng lại ảnh minh họa cho nhiều mã, tách khỏi Kho.
+- **Kho của em** dùng giá đăng, hàng nhà còn bán và ảnh khớp bản web đã công khai. Cần đồng bộ Kho và Drive trong 5 phút qua. Bấm cập nhật để kiểm tra lại các món thiếu. Đây là lịch ngoại tuyến, chỉ lưu trên máy và xuất ảnh.
+
 ## v5.72.1 – Chỉnh Story trên máy tính và điện thoại
 
 - Khung Story luôn hiện khi cuộn công cụ. Dùng hai ngón để thu phóng ảnh, kéo chữ hoặc logo đến khi thấy đường căn giữa. Chọn chữ trong **Nội dung** để kéo đúng dòng khi hai dòng chồng lên nhau.
