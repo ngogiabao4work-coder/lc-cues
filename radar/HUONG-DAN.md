@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.74.0 – Tin Messenger của cả 3 acc tự vào tab Khách
+
+- **Một danh sách cho mọi tin:** tin nhắn thường và tin nhắn chờ của từng acc tự hiện trong tab Khách, cạnh bình luận dưới bài. Khoảng 10 giây đọc một lần.
+- **Nối một lần cho mỗi acc:** vào tab Khách, bấm **Nối Messenger** và làm theo 3 bước. Mỗi acc cần một trình duyệt hoặc hồ sơ Chrome riêng, để yên hai tab Tin nhắn và Tin chờ. Không dùng cửa sổ Radar đang đăng bài.
+- **Chép câu & mở chat** mở đúng cuộc chat ở đúng trình duyệt của acc đó. Em dán và tự bấm gửi. Gửi xong Radar tự chuyển người đó khỏi Cần đáp.
+- **Bỏ qua** là không phải khách, tin sau của người đó cũng không hiện. Bấm nhầm thì Hoàn tác, hoặc mở **Người đã bỏ qua** ở cuối danh sách.
+- Mỗi acc có dòng báo đang đọc, tab đang ngủ hay chưa mở tab. Acc nào không đọc được thì tô vàng, em xem tay như cũ.
+- **Giới hạn:** Radar chỉ thấy câu cuối của mỗi cuộc chat. Khách gửi liền mấy câu thì mở chat để xem đủ. Lần nối đầu chỉ lấy tin chưa đọc và tin chờ trong 14 ngày.
+- Tiện ích chỉ đọc danh sách chat đang hiện trên màn hình. Nó không bấm, không gửi, không tải lại trang Facebook và không đọc mật khẩu hay cookie. Mới thử với trang giả, chưa chạy trên Messenger thật.
+
 ## v5.73.0 – Tab Khách: khách của cả 3 acc về một chỗ
 
 - **Tab Khách mới** nằm ngay dưới Trang chủ. Một người hỏi ở nhiều bài, nhiều acc chỉ còn một dòng, ai chờ lâu nằm trên. Trang chủ chỉ còn một dòng cho biết mấy khách cần đáp.

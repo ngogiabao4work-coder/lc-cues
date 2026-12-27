@@ -16,7 +16,7 @@ window.inboxPanel = (() => {
   root.innerHTML = `
     <div class="ib-accs" id="ib_accs" hidden></div>
     <div class="ib-notes">
-      <p class="ib-hint" id="ib_hint" hidden>Xem cả Tin nhắn chờ trong Messenger rồi mới bấm Đã xem tin.</p>
+      <p class="ib-hint" id="ib_hint" hidden><span id="ib_hintText"></span> <button type="button" class="btn btn-sm" id="ib_link">Nối Messenger</button></p>
       <p class="ib-web" id="ib_web" hidden></p>
     </div>
     <form class="ib-add" id="ib_add" autocomplete="off">
@@ -40,6 +40,7 @@ window.inboxPanel = (() => {
     <div class="ib-empty" id="ib_empty">Đang tải khách…</div>
     <div class="ib-foot">
       <small id="ib_more" hidden>Chỉ hiện 100 người đầu. Tìm tên để thấy người khác.</small>
+      <button type="button" class="btn btn-sm" id="ib_skipped" hidden>Người đã bỏ qua</button>
       <button type="button" class="btn btn-sm" id="ib_clear" hidden>Cất hết</button>
     </div>
     <div popover id="ib_pop" class="ib-pop" role="dialog" aria-label="Thao tác với khách"></div>`;
@@ -71,6 +72,12 @@ window.inboxPanel = (() => {
   }
   const waiting = p => p.events.filter(e => e.state === 'open' || e.state === 'unsure');
   const lead = p => waiting(p)[0] || p.events[0];
+  // Câu mới nhất cần đáp đến từ Messenger thì mở thẳng cuộc chat đó.
+  const chatOf = p => p.chat && lead(p)?.source !== 'comment' ? p.chat : '';
+  // Người lạ nhắn, chưa biết hỏi món nào: nút Bỏ qua ra ngoài, Ghi bán nằm trong Thêm.
+  const skippable = p => view === 'can' && !!p.chat && !p.item && !commentOf(p);
+  const READING = {ok:'đang đọc', trong:'đang đọc, chưa có tin', khongthay:'chưa thấy danh sách', ngu:'tab đang ngủ', chuamo:'chưa mở tab', mat:'mất kết nối'};
+  const reading = m => !!m && [m.chat, m.cho].every(s => s === 'ok' || s === 'trong');
   const commentOf = p => [...waiting(p), ...p.events].find(e => e.source === 'comment' && fbLink(e.link));
 
   function nameMarkup(p) {
@@ -92,6 +99,7 @@ window.inboxPanel = (() => {
     return e ? `<span class="ib-ago">${since(e.at, 'hỏi ', ' trước')}</span>` : '';
   }
   function copyLabel(p) {
+    if (chatOf(p)) return (drafts.get(p.key) ?? p.draft) ? 'Chép câu & mở chat' : 'Mở chat';
     const comment = commentOf(p);
     if (comment?.state === 'unsure') return 'Kiểm tra trên Facebook';
     const text = drafts.get(p.key) ?? p.draft;
@@ -102,10 +110,11 @@ window.inboxPanel = (() => {
     // data-task giữ trạng thái đang chạy khi dòng được vẽ lại, không bấm lặp được.
     const button = (act, label, extra = '') => `<button type="button" class="btn btn-sm" data-act="${act}" data-task="ib:${act}:${esc(p.key)}" ${extra}>${label}</button>`;
     const copy = view === 'xong' ? '' : copyLabel(p);
-    return (copy ? button('copy', svgIco(commentOf(p) ? 'external-link' : 'copy') + copy, 'data-copy-btn') : '') +
+    return (copy ? button('copy', svgIco(chatOf(p) || commentOf(p) ? 'external-link' : 'copy') + copy, 'data-copy-btn') : '') +
       (waiting(p).length || p.due ? button('answered', svgIco('check') + 'Đã đáp', 'title="Em đã trả lời khách. Chỉ đánh dấu trong app (phím D)"') : '') +
       (view === 'xong' ? '' : button('snooze', svgIco('clock') + 'Hẹn', 'aria-haspopup="dialog"')) +
-      button('sell', svgIco('tag') + 'Ghi bán') +
+      (skippable(p) ? button('skip', svgIco('ban') + 'Bỏ qua', 'title="Không phải khách. Tin sau của người này cũng không hiện"')
+        : button('sell', svgIco('tag') + 'Ghi bán')) +
       button('menu', 'Thêm ' + svgIco('chevron-down'), 'aria-haspopup="dialog"');
   }
   function eventMarkup(e) {
@@ -189,11 +198,19 @@ window.inboxPanel = (() => {
   function drawAccs() {
     const accs = data.accs;
     at('accs').hidden = at('hint').hidden = !accs.length;
-    setH('#ib_accs', accs.map(a => `<div class="ib-account${a.ib ? ' need' : ''}" data-acc-id="${esc(a.id)}">
+    const unread = accs.filter(a => !reading(a.mess));
+    at('hintText').textContent = !unread.length ? 'Tin mới của cả các acc tự vào danh sách. Radar chỉ thấy câu cuối của mỗi cuộc chat.'
+      : 'Acc nào Radar chưa tự đọc thì xem cả Tin nhắn chờ rồi bấm Đã xem tin.';
+    setH('#ib_accs', accs.map(a => {
+      const m = a.mess, on = reading(m);
+      return `<div class="ib-account${!on && (a.ib || m) ? ' need' : ''}" data-acc-id="${esc(a.id)}">
       <div><b>${esc(a.name)}</b> <span>${a.ib ? a.ib + ' đã mời ib' : ''}</span>
-        <small>${a.checkedAt ? since(a.checkedAt, 'xem tin lần cuối ', ' trước') : 'chưa bấm xem tin lần nào'}</small></div>
-      <button type="button" class="btn btn-sm" data-check="${esc(a.id)}" title="Bấm sau khi đã xem tin nhắn và tin nhắn chờ của ${esc(a.name)}">Đã xem tin</button>
-    </div>`).join(''));
+        ${m ? `<small>Tin nhắn: ${READING[m.chat]}</small><small>Tin chờ: ${READING[m.cho]}</small>`
+          : `<small>${a.checkedAt ? since(a.checkedAt, 'xem tin lần cuối ', ' trước') : 'chưa bấm xem tin lần nào'}</small>`}</div>
+      ${on ? '' : `<button type="button" class="btn btn-sm" data-check="${esc(a.id)}" title="Bấm sau khi đã xem tin nhắn và tin nhắn chờ của ${esc(a.name)}">Đã xem tin</button>`}
+    </div>`;
+    }).join(''));
+    at('skipped').hidden = !accs.some(a => a.mess);
     const filter = at('acc'), value = filter.value;
     setH('#ib_acc', '<option value="">Tất cả acc</option>' + accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''));
     filter.value = value;
@@ -309,11 +326,14 @@ window.inboxPanel = (() => {
   }
   // Phím T: bình luận mở ở cửa sổ xem bài, khách nhắn riêng thì mở trang cá nhân.
   async function openFacebook(p) {
+    if (chatOf(p)) return openChat(p).catch(() => {});   // api() đã báo lỗi
     const comment = commentOf(p);
     if (comment) return openLink(fbLink(comment.link));
     if (/^https:\/\//i.test(p.url || '') && !/\/messages\//i.test(p.url)) return void window.open(p.url, '_blank', 'noopener,noreferrer');
     flash('Khách này chưa có đường dẫn Facebook.', 2500);
   }
+
+  const openChat = p => api('/api/mess/open', 'POST', {key:chatOf(p)});
 
   function expand(key, open = !expanded.has(key)) {
     if (open) expanded.add(key); else expanded.delete(key);
@@ -330,7 +350,7 @@ window.inboxPanel = (() => {
   }
 
   async function copy(p) {
-    const comment = commentOf(p);
+    const chat = chatOf(p), comment = !chat && commentOf(p);
     if (comment?.state === 'unsure') return openLink(fbLink(comment.link));
     if (!await claim(p)) return;
     const text = (drafts.get(p.key) ?? p.draft ?? '').trim();
@@ -341,6 +361,10 @@ window.inboxPanel = (() => {
         node(p.key)?.querySelector('[data-draft]')?.select();
         return flash('Nhấn Ctrl+C để chép, rồi mở bình luận.', 3500);
       }
+    }
+    if (chat) {
+      await openChat(p);
+      return flash(text ? 'Đã chép câu. Dán vào khung chat vừa mở, gửi xong Radar tự ghi Đã đáp.' : 'Đang mở khung chat.', 4000);
     }
     if (comment) await openLink(fbLink(comment.link));
     flash(text ? 'Đã chép câu. Gửi xong thì bấm Đã đáp.' : 'Gửi xong thì bấm Đã đáp.', 3500);
@@ -364,14 +388,14 @@ window.inboxPanel = (() => {
 
   function menu(p, anchor) {
     const item = (act, icon, label) => `<button type="button" class="btn btn-sm" data-do="${act}">${svgIco(icon)}${label}</button>`;
-    popup(anchor, `<div class="ib-menu">${item('close', 'package', 'Cất')}${item('notbuyer', 'ban', 'Không phải khách')}${item('item', 'arrow-left-right', 'Đổi món')}${
+    popup(anchor, `<div class="ib-menu">${skippable(p) ? item('sell', 'tag', 'Ghi bán') : ''}${item('close', 'package', 'Cất')}${item('notbuyer', 'ban', 'Không phải khách')}${item('item', 'arrow-left-right', 'Đổi món')}${
       p.nextAt ? item('unsnooze', 'x', 'Bỏ hẹn') : ''}${p.merged.length ? item('split', 'list-tree', 'Tách ra') : ''}</div>`);
     pop.querySelector('button').focus();
     pop.onclick = e => {
       let b = e.target.closest('[data-do]');
       if (!b) return;
       const act = b.dataset.do;
-      if (act === 'item') return void picker(p, anchor, 'item');
+      if (act === 'item' || act === 'sell') return void picker(p, anchor, act);
       closePop();
       b = node(p.key)?.querySelector('[data-act="menu"]') || anchor;
       if (act === 'close') run(b, () => change({action:'close', key:p.key}, 'Đã cất ' + p.name));
@@ -462,6 +486,24 @@ window.inboxPanel = (() => {
     };
   }
 
+  function connect(anchor) {
+    popup(anchor, `<div class="ib-connect"><b>Nối Messenger vào Radar</b>
+      <p>Làm một lần cho mỗi nick. Mỗi nick nằm ở một trình duyệt hoặc một hồ sơ Chrome riêng, không dùng cửa sổ Radar đang đăng bài.</p>
+      <ol><li>Mở <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>), bật <b>Chế độ dành cho nhà phát triển</b>.</li>
+        <li>Bấm <b>Tải tiện ích đã giải nén</b>, chọn thư mục <code>radar\\tien-ich-messenger</code>.</li>
+        <li>Bấm biểu tượng tiện ích, chọn nick, rồi bấm <b>Mở Tin nhắn và Tin chờ</b>.</li></ol>
+      <p>Để yên hai tab đó. Tiện ích chỉ đọc danh sách chat đang hiện, không bấm và không gửi gì trên Facebook.</p></div>`);
+  }
+  async function skipped(anchor) {
+    const {rows} = await api('/api/mess/skip');
+    popup(anchor, `<div class="ib-picker"><b>Người đã bỏ qua</b><div class="ib-items">${rows.map(r =>
+      `<button type="button" data-unskip="${esc(r.key)}"><span>${esc(r.name)}</span><small>${esc(r.acc)} · Hiện lại</small></button>`).join('') || '<small>Chưa bỏ qua ai.</small>'}</div></div>`);
+    pop.onclick = e => {
+      const b = e.target.closest('[data-unskip]');
+      if (b) run(b, async () => { await api('/api/mess/unskip', 'POST', {key:b.dataset.unskip}); closePop(); flash('Tin sau của người này sẽ hiện lại.', 3000); });
+    };
+  }
+
   function act(button, p) {
     const what = button.dataset.act;
     if (what === 'toggle') return expand(p.key);
@@ -470,6 +512,7 @@ window.inboxPanel = (() => {
       await change({action:'answered', key:p.key}, 'Đã đáp ' + p.name);
       drafts.delete(p.key);
     });
+    if (what === 'skip') return run(button, () => change({action:'notbuyer', key:p.key}, 'Đã bỏ qua ' + p.name));
     if (what === 'snooze') return snooze(p, button);
     if (what === 'menu') return menu(p, button);
     if (what === 'sell') return p.item ? run(button, () => sell(p.key, p.item.id, button)) : void picker(p, button, 'sell');
@@ -530,6 +573,8 @@ window.inboxPanel = (() => {
   let typing;
   at('q').oninput = () => { clearTimeout(typing); typing = setTimeout(load, 200); };
   at('acc').onchange = () => void load();
+  at('link').onclick = e => connect(e.currentTarget);
+  at('skipped').onclick = ButtonUI.action(e => skipped(e.currentTarget || at('skipped')));
   at('retry').onclick = ButtonUI.action(load);
   at('empty').onclick = e => {
     if (!e.target.closest('[data-reset]')) return;

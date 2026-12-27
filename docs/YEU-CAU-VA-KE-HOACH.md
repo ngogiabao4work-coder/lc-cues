@@ -12,6 +12,7 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
 | 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, Long đã duyệt làm hết | Xong cả 6 nhóm (5.65.0 đến 5.70.0) | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
 | 3b | Xem câu tự trả lời đầu tiên của bản 5.73.0 trên Facebook thật | Long | Chờ Long | Tự trả lời vẫn báo không mở được ô thì chụp gửi Claude |
+| 3c | Tin Messenger của 3 acc tự vào tab Khách (5.74.0) | Claude làm, Long thử | Đã làm, chờ Long thử với 1 acc | Mới qua test trang giả. Nối tiện ích ở `radar/tien-ich-messenger`, so số tin một buổi. Thiếu tin thì bấm Gửi khuôn trang |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
 ## 2. Cần Long xem sau khi cập nhật 5.58.0

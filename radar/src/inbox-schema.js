@@ -12,7 +12,9 @@ function tables(x) {
     CREATE TABLE IF NOT EXISTS inbox_person (key TEXT PRIMARY KEY, itemId TEXT NOT NULL DEFAULT '', nextAt INTEGER NOT NULL DEFAULT 0,
       note TEXT NOT NULL DEFAULT '', leadId INTEGER NOT NULL DEFAULT 0, snoozedAt INTEGER NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS inbox_link (a TEXT NOT NULL, b TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b));
-    CREATE TABLE IF NOT EXISTS inbox_check (acc TEXT PRIMARY KEY, at INTEGER NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS inbox_check (acc TEXT PRIMARY KEY, at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS mess_chat (acc TEXT NOT NULL, tid TEXT NOT NULL, box TEXT NOT NULL, name TEXT NOT NULL, link TEXT NOT NULL,
+      text TEXT NOT NULL, unread INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, skip INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (acc, tid));`);
 }
 
 /* pcmt.closedAt: đã xong, cất khỏi danh sách nhưng vẫn là khách. dismissedAt chỉ còn nghĩa "không phải khách".

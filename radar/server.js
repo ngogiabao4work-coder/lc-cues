@@ -230,6 +230,7 @@ function countsCached() {
   return _cnt;
 }
 const viewer = new Viewer(db);
+const messFeed = require('./src/mess-feed').createFeed({ db, poster, dataDir: DATA_DIR });
 const ai = startAIWorker(db, revisions);
 poster.askAI = (message, read) => ask(db.getSettings(), message, read, ai);
 const poolReport = () => ({ ...groupPool.report(poster.store), ai: { ready: ['geminiKey', 'groqKey', 'openrouterKey'].some(k => db.getSettings()[k]) } });
@@ -879,7 +880,8 @@ const routes = {
   'GET /api/post/group-approval': (_, u) => require('./src/group-approval').groupApproval(poster.store, u.searchParams.get('days')),
   ...require('./src/post-outcomes').routes(db.db),
   // Tab Khách. Số yêu cầu web chỉ lấy bản đã hỏi ở nền, chưa kết nối thì null.
-  ...require('./src/inbox').createInbox({ db, poster, sales, webWaiting: () => { const n = inbox.waiting(); return inbox.waiting.connected() ? n : null; } }).routes,
+  ...messFeed.routes,
+  ...require('./src/inbox').createInbox({ db, poster, sales, feed: messFeed, webWaiting: () => { const n = inbox.waiting(); return inbox.waiting.connected() ? n : null; } }).routes,
   'GET /api/post/insights': (_,u) => {
     const days=Number(u.searchParams.get('days')??30), key=u.searchParams.get('key')||'';
     if (![0,7,14,30,90].includes(days)||key.length>150) throw Object.assign(Error('Bộ lọc không hợp lệ'),{http:400});
@@ -1084,8 +1086,9 @@ server.on('request', async (req, res) => {
   const u = new URL(req.url, 'http://localhost');
   // v3.7.1: chặn DNS rebinding (Host lạ) và CSRF (POST không đến từ giao diện app)
   if (!hostOk(req)) return send(res, 403, 'Host không hợp lệ', 'text/plain; charset=utf-8');
-  if (req.method !== 'GET' && req.method !== 'HEAD' && u.pathname.startsWith('/api/') && !originOk(req)) return send(res, 403, { error: 'Request không đến từ giao diện LC Radar' });
+  if (req.method !== 'GET' && req.method !== 'HEAD' && u.pathname.startsWith('/api/') && u.pathname !== '/api/mess/feed' && !originOk(req)) return send(res, 403, { error: 'Request không đến từ giao diện LC Radar' });
   try {
+    if (u.pathname === '/api/mess/feed') return await messFeed.handle(req, res, send, readBody);   // tiện ích trình duyệt, tự kiểm nguồn gửi
     const logoRoute=u.pathname.startsWith('/api/post/watermark') || u.pathname==='/api/post/job/wm';
     const sameOrigin=req.headers.origin==='http://'+req.headers.host;
     if (u.pathname==='/api/consign/remove' && (shuttingDown || (req.method==='POST' && !sameOrigin) ||

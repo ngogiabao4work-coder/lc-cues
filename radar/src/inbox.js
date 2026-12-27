@@ -1,5 +1,6 @@
 'use strict';
-/* Tab Khách: gom mọi khách của các acc theo NGƯỜI, từ bình luận dưới bài (pcmt) và tin chủ app dán tay (inbox_msg).
+/* Tab Khách: gom mọi khách của các acc theo NGƯỜI, từ bình luận dưới bài (pcmt) và tin nhắn (inbox_msg): chủ app dán tay
+   hoặc tiện ích trình duyệt đưa về (mess-feed.js, khoá mess:acc:mã chat).
    Không đụng tới Facebook. Gộp người chỉ là dòng nối trong inbox_link, dữ liệu gốc giữ nguyên. */
 const { randomUUID } = require('node:crypto');
 const { isAnonName } = require('./core');
@@ -13,7 +14,7 @@ const { tables } = require('./inbox-schema');
 const HOUR = 3600e3, DAY = 24 * HOUR;
 const TABS = ['can', 'ib', 'hen', 'xong'], BOXES = ['chat', 'cho', 'zalo'];
 const NO_NAME = 'Khách chưa rõ tên';
-const KEY = /^(?:fb:[a-z\d][a-z\d._-]{0,119}|zalo:0\d{9}|pcmt:\d{1,15}|msg:\d{1,15})$/i;
+const KEY = /^(?:fb:[a-z\d][a-z\d._-]{0,119}|zalo:0\d{9}|pcmt:\d{1,15}|msg:\d{1,15}|mess:[\w-]{1,40}:\d{5,30})$/i;
 const fail = (message, http = 400) => { throw Object.assign(new Error(message), { http }); };
 
 /* Cột được trả lại khi Hoàn tác. Không có replyAt: lịch tự đáp đã huỷ thì không phát lại. */
@@ -22,7 +23,8 @@ const UNDO = {
   inbox_msg: { pk: ['id'], cols: ['acc', 'box', 'name', 'personId', 'link', 'text', 'itemId', 'at', 'answeredAt', 'closedAt'] },
   inbox_person: { pk: ['key'], cols: ['itemId', 'nextAt', 'note', 'leadId', 'snoozedAt', 'updatedAt'] },
   inbox_link: { pk: ['a', 'b'], cols: ['kind', 'at'] },
-  inbox_check: { pk: ['acc'], cols: ['at'] }
+  inbox_check: { pk: ['acc'], cols: ['at'] },
+  mess_chat: { pk: ['acc', 'tid'], cols: ['skip'] }
 };
 
 const COMMENT = `SELECT c.id, c.postId, c.author, c.authorId, c.text, c.buyer, c.replied, c.replyText, c.handled, c.replyAt, c.replyNote,
@@ -45,7 +47,7 @@ function commentEvent(r) {
     reply: r.replyText || '', maybe: r.buyer === MAYBE, doneAt: r.closedAt || (r.replied === 1 ? r.repliedAt || r.seenAt : 0), row: r };
 }
 function messageEvent(r) {
-  return { ref: 'msg:' + r.id, key: messageKey(r), source: r.box, acc: r.acc, name: r.name, text: r.text, at: r.at, approx: false,
+  return { ref: 'msg:' + r.id, key: messageKey(r), source: r.box, acc: r.acc, name: r.name, text: r.text, at: r.at, approx: r.personId.startsWith('mess:'),
     group: '', link: r.link, itemId: r.itemId, state: r.closedAt ? 'closed' : r.answeredAt ? 'answered' : 'open',
     reply: '', maybe: false, doneAt: r.closedAt || r.answeredAt, row: r };
 }
@@ -91,7 +93,7 @@ function draftFor(item) {
   return `Dạ ${item.name} còn ạ. Để em báo giá cho mình nha.`;
 }
 
-function createInbox({ db, poster, sales, webWaiting, clock = Date.now }) {
+function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) {
   const x = db.db, st = poster.store;
   tables(x);
   let last = null; // thao tác gần nhất, chỉ giữ trong bộ nhớ để Hoàn tác
@@ -248,7 +250,7 @@ function createInbox({ db, poster, sales, webWaiting, clock = Date.now }) {
           : phone ? 'https://zalo.me/' + phone.slice(5) : p.events.find(e => e.source !== 'comment' && e.link)?.link || '';
         return { key: p.key, name: p.name, url, accs: p.accs, channels: [...new Set(p.events.map(e => e.source))], status: p.status, maybe: p.maybe,
           due: p.due, waitSince: p.waitSince, item, nextAt: p.nextAt, note: p.note, leadId: p.leadId, draft: draftFor(item),
-          merged: ids.slice(1), suggest: suggest.get(p.key) || [],
+          chat: p.events.find(e => e.key.startsWith('mess:'))?.key || '', merged: ids.slice(1), suggest: suggest.get(p.key) || [],
           events: p.events.slice(0, 20).map(({ ref, source, acc, text, at, approx, group, link, state, reply, row }) => ({
             ref, source, acc, text, at, approx, group, link, state, reply,
             wait: source === 'comment' && state === 'open' ? wait(row) : '' })) };
@@ -271,7 +273,7 @@ function createInbox({ db, poster, sales, webWaiting, clock = Date.now }) {
       now, tabs: Object.fromEntries(TABS.map(t => [t, match.filter(p => p.status === t).length])),
       accs: accounts().map(a => ({ id: a.id, name: a.name,
         can: people.filter(p => p.status === 'can' && p.accs.includes(a.id)).length,
-        ib: people.filter(p => p.status === 'ib' && p.accs.includes(a.id)).length, checkedAt: checks.get(a.id) || 0 })),
+        ib: people.filter(p => p.status === 'ib' && p.accs.includes(a.id)).length, checkedAt: checks.get(a.id) || 0, mess: feed?.status(a.id) || null })),
       web, rows: present(chosen.slice(0, 100), people, g, items, now), more: chosen.length > 100
     };
   }
@@ -381,7 +383,10 @@ function createInbox({ db, poster, sales, webWaiting, clock = Date.now }) {
     });
   }
   function notBuyer(p, now) {
-    return tracked([...eventRefs(p.events), ...stateRefs(p)], () => {
+    // Cuộc chat Messenger: bỏ qua luôn các tin sau.
+    const chats = p.members.filter(k => k.startsWith('mess:')).map(k => k.split(':').slice(1));
+    return tracked([...eventRefs(p.events), ...stateRefs(p), ...chats.map(id => ['mess_chat', id])], () => {
+      for (const id of chats) x.prepare('UPDATE mess_chat SET skip = ? WHERE acc = ? AND tid = ?').run(now, ...id);
       // Không đè mã hoàn tác của nút Xóa bên Bài đăng.
       const keep = st.lastBuyerRemoval;
       for (const e of p.events) {

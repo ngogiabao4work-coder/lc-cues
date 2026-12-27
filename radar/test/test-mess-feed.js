@@ -1,0 +1,124 @@
+'use strict';
+/* Nhận tin từ tiện ích trình duyệt. Tên và mã đều là giả. */
+const assert=require('node:assert/strict'),test=require('node:test');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{createHash}=require('node:crypto');
+const dir=process.env.LCR_DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'lcr-mess-'));
+test.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:5}));
+const {DB}=require('../src/db'),{PostStore}=require('../src/poster'),{SalesStore}=require('../src/sales');
+const {createInbox}=require('../src/inbox'),{createFeed,ORIGIN}=require('../src/mess-feed');
+const HOUR=3600e3,DAY=24*HOUR;
+
+function fixture(t) {
+  const db=new DB(':memory:');t.after(()=>db.db.close());
+  const sales=new SalesStore(db),store=new PostStore(db),clock={now:Date.now()},now=()=>clock.now;
+  db.saveSettings({postAccounts:[{id:'a1',name:'Acc Một'},{id:'a2',name:'Acc Hai'}]});
+  db.upsertItems([{id:'peri',name:'Ngọn Peri',status:'Còn hàng',price:1800000}]);
+  const feed=createFeed({db,poster:{store},dataDir:dir,clock:now,hold:20});
+  const inbox=createInbox({db,poster:{store},sales,feed,clock:now});
+  const get=(tab='can')=>inbox.get(new URLSearchParams({tab}));
+  const send=(rows,view='chat',acc='a1')=>feed.take(acc,[{view,state:'ok',rows}]);
+  return {db,x:db.db,feed,inbox,clock,get,send};
+}
+const chat=(id,text,more={})=>({id:'10000'+id,name:'Khách '+id,text,unread:true,mine:false,ago:0,link:`https://www.facebook.com/messages/t/10000${id}/`,...more});
+const key=(id,acc='a1')=>`mess:${acc}:10000${id}`;
+
+test('lần đầu chỉ lấy tin chưa đọc và tin chờ gần đây, đọc lại không nhân đôi',t=>{
+  const {send,get}=fixture(t);
+  const first=[chat(1,'Còn không shop',{ago:2*HOUR}),chat(2,'Đã nói chuyện xong',{unread:false}),chat(3,'Quá cũ',{ago:20*DAY})];
+  assert.equal(send(first),1);
+  assert.equal(send(first),0);
+  assert.equal(send([chat(4,'Mình hỏi cây Peri',{unread:false,ago:DAY}),chat(5,'Cũ lắm',{ago:300*DAY})],'cho'),1);
+  const rows=get().rows;
+  assert.deepEqual(rows.map(p=>[p.key,p.channels[0]]),[[key(4),'cho'],[key(1),'chat']]);
+  assert.equal(rows[1].chat,key(1));
+  assert.match(rows[1].events[0].link,/\/messages\/t\/100001\/$/);
+});
+
+test('tin mới vào cùng một người, em trả lời trong Messenger thì tự qua Xong',t=>{
+  const {send,get,clock,x}=fixture(t);
+  send([chat(1,'Alo')]);clock.now+=60e3;
+  assert.equal(send([chat(1,'Cây này còn không')]),1);
+  assert.equal(get().rows.length,1);
+  assert.equal(get().rows[0].events.length,2);
+  clock.now+=60e3;
+  assert.equal(send([chat(1,'Cây này còn không',{unread:false})]),0);
+  assert.equal(get().tabs.can,1,'đọc rồi mà chưa trả lời thì vẫn chờ');
+  send([chat(1,'Bạn: còn nha',{unread:false,mine:true})]);
+  assert.deepEqual([get().tabs.can,get().tabs.xong],[0,1]);
+  clock.now+=60e3;
+  assert.equal(send([chat(1,'ok')]),1);
+  send([chat(1,'Bạn: dạ',{mine:true,unread:false})]);
+  assert.equal(send([chat(1,'ok')]),1,'khách lặp lại câu cũ sau khi em trả lời vẫn là tin mới');
+  assert.equal(get().tabs.can,1);
+  assert.equal(x.prepare('SELECT COUNT(*) n FROM mess_chat').get().n,1);
+});
+
+test('một cuộc chat hiện ở cả hai tab không tạo tin lặp, kể cả sau khi bấm Đã đáp',t=>{
+  const {feed,get,inbox}=fixture(t);
+  const both=()=>feed.take('a1',[{view:'cho',state:'ok',rows:[chat(1,'Hi',{unread:false})]},{view:'chat',state:'ok',rows:[chat(1,'Hi')]}]);
+  assert.equal(both(),1);assert.equal(both(),0);
+  inbox.post({action:'answered',key:key(1)});
+  assert.equal(both(),0);assert.equal(get().tabs.can,0);
+});
+
+test('bỏ qua thì tin sau không hiện, hoàn tác và hiện lại đều được; cùng mã ở acc khác là chat khác',t=>{
+  const {send,get,inbox,feed}=fixture(t);
+  send([chat(1,'Đi ăn không')]);send([chat(1,'Còn hàng không')],'chat','a2');
+  assert.equal(get().tabs.can,2);
+  const {undo}=inbox.post({action:'notbuyer',key:key(1)});
+  assert.equal(send([chat(1,'Ê')]),0);assert.equal(get().tabs.can,1);
+  assert.deepEqual(feed.routes['GET /api/mess/skip']().rows,[{key:key(1),name:'Khách 1',acc:'Acc Một'}]);
+  inbox.post({action:'undo',token:undo});
+  assert.equal(get().tabs.can,2);
+  inbox.post({action:'notbuyer',key:key(1)});
+  feed.routes['POST /api/mess/unskip']({key:key(1)});
+  assert.equal(send([chat(1,'Mua cây Peri')]),1);
+});
+
+test('gộp với khách khác, đổi món và ghi bán dùng được như khách thường',t=>{
+  const {send,get,inbox}=fixture(t);
+  send([chat(1,'Lấy cây Peri')]);send([chat(2,'Mình nick phụ')]);
+  inbox.post({action:'merge',a:key(1),b:key(2)});
+  assert.equal(get().rows.length,1);
+  inbox.post({action:'item',key:key(1),itemId:'peri'});
+  assert.ok(inbox.post({action:'sell',key:key(1)}).leadId>0);
+});
+
+test('dữ liệu lạ bị bỏ, một dòng hỏng không chặn các dòng khác',t=>{
+  const {send,x,feed}=fixture(t);
+  assert.equal(send([null,{},chat(1,'x',{link:'https://evil.test/messages/t/100001/'}),chat(2,'x',{link:'javascript:alert(1)//t/100002'}),
+    chat(3,'x',{id:'100009'}),chat(4,'   '),chat(5,'Hợp lệ',{ago:NaN})]),1);
+  assert.equal(x.prepare('SELECT COUNT(*) n FROM inbox_msg').get().n,1);
+  assert.throws(()=>feed.routes['POST /api/mess/open']({key:'mess:a1:../x'}),e=>e.http===404);
+});
+
+test('trạng thái đọc và lệnh mở chat',async t=>{
+  const {feed,clock,get,send}=fixture(t);
+  assert.equal(get().accs[0].mess,null);
+  send([chat(1,'Hi')]);
+  assert.deepEqual([get().accs[0].mess.chat,get().accs[0].mess.cho],['ok','chuamo']);
+  const req={method:'POST',headers:{origin:ORIGIN}};
+  const call=(body,r=req)=>new Promise(done=>void feed.handle(r,null,(_,code,json)=>done({code,...json}),async()=>body));
+  const held=call({acc:'a1',tabs:[]});
+  await new Promise(r=>setImmediate(r));
+  feed.routes['POST /api/mess/open']({key:key(1)});
+  assert.deepEqual((await held).open,{url:'https://www.facebook.com/messages/t/100001/',view:'chat'});
+  assert.equal((await call({acc:'a1',tabs:[]})).open,null,'mỗi lệnh chỉ chạy một lần');
+  assert.deepEqual((await call({acc:''})).accs.map(a=>a.id),['a1','a2']);
+  assert.equal((await call({acc:'zz',tabs:[]})).code,400);
+  for(const origin of [undefined,'https://www.facebook.com','http://localhost:5177','chrome-extension://aaaa'])
+    assert.equal((await call({acc:'a1'},{method:'POST',headers:{origin}})).code,403);
+  clock.now+=2*60e3;
+  assert.equal(get().accs[0].mess.chat,'mat');
+  assert.throws(()=>feed.routes['POST /api/mess/open']({key:key(1)}),e=>e.http===409&&/Acc Một/.test(e.message));
+});
+
+test('mã tiện ích khớp với khoá trong manifest, và tiện ích không bấm hay gửi gì trên Facebook',()=>{
+  const root=path.join(__dirname,'../tien-ich-messenger'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
+  const m=JSON.parse(read('manifest.json'));
+  const id=[...createHash('sha256').update(Buffer.from(m.key,'base64')).digest('hex').slice(0,32)].map(h=>String.fromCharCode(97+parseInt(h,16))).join('');
+  assert.equal(ORIGIN,'chrome-extension://'+id);
+  assert.deepEqual(m.permissions,['alarms','scripting','storage'],'không xin quyền đọc cookie');
+  for(const f of ['doc.js','khuon.js'])assert.doesNotMatch(read(f),/\.click\(|dispatchEvent|fetch\(|XMLHttpRequest|cookie|localStorage|scroll|\.submit\(|\.focus\(/,f);
+  assert.doesNotMatch(read('nen.js'),/\.reload\(|cookies/);
+});

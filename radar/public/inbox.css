@@ -14,7 +14,7 @@
 .ib-account small { display: block; }
 .ib-account.need { background: var(--cur); box-shadow: inset 3px 0 var(--curEdge); }
 .ib-notes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s1) var(--s4); margin: var(--s-6px) 0 var(--s-10px); }
-#inbox .ib-hint { font-size: var(--fs-sm); color: var(--mut); }
+#inbox .ib-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); max-width: none; font-size: var(--fs-sm); color: var(--mut); }
 #inbox .ib-web { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 
 .ib-add { display: grid; gap: var(--s2); margin-bottom: var(--s-14px); }
@@ -116,3 +116,7 @@ b.ib-name { font-weight: 650; }
   .ib-bar input { flex-basis: 60%; }
   .ib-bar select { flex: 1 1 130px; }
 }
+
+.ib-connect { max-width: 420px; padding: var(--s2); display: grid; gap: var(--s2); }
+.ib-connect p, .ib-connect ol { margin: 0; }
+.ib-connect ol { padding-left: 20px; display: grid; gap: var(--s1); }

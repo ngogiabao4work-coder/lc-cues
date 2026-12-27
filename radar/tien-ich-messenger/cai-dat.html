@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><title>LC Radar – Tin nhắn</title>
+<style>
+  body { width: 290px; margin: 0; padding: 14px; font: 14px/1.5 system-ui, sans-serif; color-scheme: light dark; }
+  h1 { font-size: 15px; margin: 0 0 8px; } p { margin: 8px 0; } label { display: block; font-weight: 600; }
+  select, button { font: inherit; width: 100%; padding: 7px 9px; margin-top: 6px; box-sizing: border-box; }
+  small { opacity: .75; display: block; } #note { font-weight: 600; }
+</style>
+<h1>LC Radar – Tin nhắn</h1>
+<label>Trình duyệt này đang đăng nhập nick nào?<select id="acc"><option value="">Chưa chọn</option></select></label>
+<button id="open">Mở Tin nhắn và Tin chờ</button>
+<small>Để yên hai tab đó, đừng đóng. Tiện ích chỉ đọc danh sách chat đang hiện, không bấm và không gửi gì.</small>
+<p id="note" role="status"></p>
+<button id="khuon">Gửi khuôn trang để Claude sửa</button>
+<small>Chỉ dùng khi Radar không thấy tin. Mọi chữ và số đều bị che.</small>
+<script src="cai-dat.js"></script>
+</html>
