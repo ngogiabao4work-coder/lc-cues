@@ -21,6 +21,7 @@ function demo(sql) {
 }
 
 function planner(db, inventory, dataDir) {
+  const stock = () => catalog.read(db, inventory.status(), dataDir);
   async function schedule(url, body) {
     const source = url.searchParams.get('source');
     if (!['demo', 'stock'].includes(source) || (body?.priceChange && source !== 'demo')) {
@@ -28,7 +29,7 @@ function planner(db, inventory, dataDir) {
     }
     const sql = db.db;
     const { products, issues } = source === 'stock'
-      ? await catalog.read(db, inventory.status(), dataDir) : demo(sql);
+      ? await stock() : demo(sql);
     let state;
     if (body?.priceChange) {
       const { id, price } = body.priceChange;
@@ -51,6 +52,12 @@ function planner(db, inventory, dataDir) {
 
   return {
     schedule,
+    routes: {
+      'GET /api/post/story/catalog': stock,
+      'GET /api/post/story/trends': () => require('./story-trends').read(),
+      'GET /api/post/story/day': (_, url) => schedule(url),
+      'POST /api/post/story/day': (body, url) => schedule(url, body),
+    },
     photo: params => catalog.photo(db, params, inventory.status(), dataDir),
   };
 }

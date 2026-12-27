@@ -1,0 +1,33 @@
+#trends {
+  margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line);
+  font-size: 13px; color: var(--mut);
+}
+#trends h3 { color: var(--ink); font-size: 16px; margin: 0 0 3px; }
+#trends > div { font-size: 12px; line-height: 1.55; }
+#trends > div a { text-decoration: underline; text-underline-offset: 3px; }
+#trends ol { margin: 10px 0 0; padding: 0; list-style: none; }
+#trends li {
+  display: grid; grid-template-columns: 22px minmax(0,1fr) 34px 34px; align-items: center;
+  padding: 8px 0; gap: 2px; border-bottom: 1px solid var(--line);
+}
+#trends li:last-child { border-bottom: 0; }
+#trends li span { font-variant-numeric: tabular-nums; font-size: 12px; }
+#trends li strong, #trends li small {
+  display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+}
+#trends li strong { color: var(--ink); font-weight: 600; }
+#trends li small { margin-top: 2px; font-size: 12px; }
+#trends li a, #trends li button {
+  width: 34px; min-height: 38px; border: none; border-radius: 9px; padding: 0; color: var(--acc);
+}
+#trends li a:hover, #trends li button:hover { background: var(--accbg); }
+#trends li button.copied { background: var(--accbg); }
+#trends .copied svg { display: none; }
+#trends .copied::after { content: "✓"; font-size: 17px; }
+#trends li svg { width: 17px; height: 17px; }
+#trends > button { margin-top: 8px; }
+@media (pointer: coarse) {
+  #trends li { grid-template-columns: 20px minmax(0,1fr) 42px 42px; }
+  #trends li a, #trends li button { width: 42px; min-height: 44px; }
+}

@@ -609,8 +609,7 @@ const routes = {
   /* ---------- v3.1 📤 Đăng bài ---------- */
   'GET /api/post/story': () => storyStore.read(db.db),
   'POST /api/post/story': b => storyStore.save(db.db, b),
-  'GET /api/post/story/day': (_, u) => storyPlanner.schedule(u),
-  'POST /api/post/story/day': (b, u) => storyPlanner.schedule(u, b),
+  ...storyPlanner.routes,
   'GET /api/post/watermark': async () => ({
     config:poster.store.settings().watermark, logos:await watermark.available()
   }),

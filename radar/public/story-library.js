@@ -52,6 +52,7 @@ window.StoryLibrary = (() => {
   function open() {
     return transact('readonly', (state, draft, media, abort) => {
       for (const track of state.tracks) {
+        if (track.stock) continue;
         const request = media.get(track.id);
         request.onsuccess = () => {
           if (!(request.result instanceof File)) return abort(new Error('Thiếu tệp gốc.'));
@@ -65,7 +66,7 @@ window.StoryLibrary = (() => {
   async function save({ version, tracks, activeId }) {
     const files = new Map();
     const metadata = tracks.map(({ id, file, ...fields }) => {
-      if (typeof id !== 'string' || !id || files.has(id) || !(file instanceof File)) {
+      if (typeof id !== 'string' || !id || files.has(id) || (!fields.stock && !(file instanceof File))) {
         throw new Error('Kiểm tra lại tệp và mã từng tin trước khi lưu.');
       }
       files.set(id, file);
@@ -79,7 +80,7 @@ window.StoryLibrary = (() => {
       }
       // Mỗi lần nhập tệp có mã mới. Chỉnh chữ và cắt đoạn chỉ cần lưu thông số.
       const existing = new Set(state.tracks.map(track => track.id));
-      for (const [id, file] of files) if (!existing.has(id)) media.add(file, id);
+      for (const [id, file] of files) if (file && !existing.has(id)) media.add(file, id);
       for (const id of existing) if (!files.has(id)) media.delete(id);
       draft.put(next, 'current');
       return next.version;

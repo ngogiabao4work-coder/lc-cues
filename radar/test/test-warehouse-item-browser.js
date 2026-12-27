@@ -88,6 +88,48 @@ const shot = async name => {
   await page.screenshot({path:path.join(process.env.LCR_ITEM_SHOT,'C-'+name+'.png')});
 };
 
+test('Soạn Story mở đúng mã ở thẻ riêng, giữ hồ sơ đang sửa và ẩn với món thiếu điều kiện', async () => {
+  const web = {state:'live',live:3500000,next:3500000,why:''};
+  let patch = {};
+  const mock = async route => {
+    const data = await (await route.fetch()).json();
+    Object.assign(data.rows.find(r=>r.id===id(1)),{web},patch);
+    await route.fulfill({json:data});
+  };
+  const link = wi('a.wi-story');
+  await page.route('**/api/warehouse',mock);
+  try {
+    await fresh(1,'thongso');
+    await wi('[name=joint]').fill('Uniloc');
+    assert.equal(await link.getAttribute('href'),'/story.html?stock=001');
+    assert.equal(await link.getAttribute('rel'),'noopener');
+    const [studio] = await Promise.all([page.context().waitForEvent('page'),link.click()]);
+    await studio.waitForURL(url+'/story.html?stock=001');
+    assert.equal(await studio.evaluate(()=>window.opener),null);
+    await studio.close();
+    assert.ok(await isOpen());
+    assert.equal(await wi('[name=joint]').inputValue(),'Uniloc');
+    await wi('[data-wi=drop]').click();
+    await page.waitForFunction(()=>!itemPanel.unsaved());
+    patch = {web:{...web,state:'changed',why:'Giá thay đổi'}};
+    await page.setViewportSize({width:360,height:740});
+    await fresh(1);
+    await link.waitFor();
+    assert.ok(await link.evaluate(a=>a.getBoundingClientRect().right<=innerWidth));
+    for (patch of [
+      {held:true},{code:''},{photos:[]},{price:null},{missing:['Ảnh dùng chung với #002']},
+      {web:{...web,state:'hidden'}},{web:{...web,state:'new',live:null}},
+    ]) {
+      await fresh(1);
+      assert.equal(await link.count(),0,JSON.stringify(patch));
+    }
+  } finally {
+    await page.unroute('**/api/warehouse',mock);
+    await page.setViewportSize({width:1280,height:860});
+    await page.evaluate(()=>{ itemPanel.close(); return warehouse.reload(); });
+  }
+});
+
 test('Mở hồ sơ thấy đủ giá, web, bài đăng và chuyển món', async () => {
   await page.locator(`#warehouse [data-item="${id(1)}"] [data-wh=detail]`).click();
   await wi('[data-pr-key=dang]').waitFor();

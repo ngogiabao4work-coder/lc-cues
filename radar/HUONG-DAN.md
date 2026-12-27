@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.77.0 – Soạn Story từ Kho và tìm nhạc thịnh hành
+
+- Vào **Kho → mở sản phẩm → Soạn Story**, hoặc **Đăng bài → Story → Chọn từ Kho**. Màn hình nhỏ chọn **Tệp** trước. Tìm theo tên hoặc mã, ví dụ #011.
+- Mỗi món có một nháp trên trình duyệt. Chọn tối đa 4 góc ảnh công khai, chỉnh bố cục, chữ và logo. Tên, mã và giá đăng theo Kho. Với 3 ảnh trở lên có thể dùng **Ghép chi tiết**.
+- Khi ảnh, giá hoặc trạng thái bán thay đổi, chọn lại món từ Kho và kiểm tra trước khi tải. Nếu thiếu món, mở **Vì sao có món chưa hiện?** hoặc đồng bộ lại Kho và Drive.
+- Trong **Nhạc**, bảng TikTok toàn cầu có thứ hạng, ngày và nguồn Tokchart. Bấm kính lúp để tìm theo tên bài và nghệ sĩ trên TikTok. Để ghép nhạc vào tin, chọn tệp âm thanh trên máy.
+
 ## v5.76.1 – Sửa lỗi khi soạn Story
 
 - Giá đăng nhận 4tr5, 4,5tr, 900k và số đầy đủ. Nếu nhập sai, sửa giá trước khi xuất tin.

@@ -56,6 +56,9 @@ test('Story dùng đúng ảnh công khai, giá đăng và kiểm tra lại quy�
   imprint.record(web, await imprint.capture(rows, root, fileMarks()), generated.problems);
   const result = await list();
   assert.deepEqual(result.issues, []);
+  const planner = require('../src/story-planner')(db, inventory, tmp);
+  assert.deepEqual(await planner.routes['GET /api/post/story/catalog'](), result);
+  assert.equal(db.db.prepare("SELECT name FROM sqlite_master WHERE name='story_days'").get(), undefined);
   assert.equal(result.products.length, 1);
   const product = result.products[0];
   assert.match(product.id, /^stock-[a-f0-9]{32}$/);

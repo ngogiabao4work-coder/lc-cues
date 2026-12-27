@@ -43,16 +43,21 @@
       for (const button of all('[data-tool]')) button.setAttribute('aria-pressed',false);
     },
   });
-  const product = () => media.track() ? {
-    id:draft.productId, photos:[media.active(draft.productId).src],
-    name:draft.title, code:draft.code, price:draft.price,
-  } : products.find(item => item.id === draft.productId);
+  function product() {
+    if (draft.stock) return {...draft.stock, id:draft.productId};
+    if (!media.track()) return products.find(item => item.id === draft.productId);
+    return {
+      id:draft.productId, photos:[media.active(draft.productId).src],
+      name:draft.title, code:draft.code, price:draft.price,
+    };
+  }
 
   function activate(next, source) {
     clearTimeout(inputTimer);
     inputTimer = null;
+    if (draft.stock) images.delete(draft.productId);
     draft = next || structuredClone(sampleDraft);
-    if (source) images.set(draft.productId,[source]);
+    if (source) images.set(draft.productId,source);
     before.length = after.length = slot = 0;
     saved = JSON.stringify(draft);
     try { localStorage.setItem('story_source', next ? 'local' : 'sample'); } catch {}
@@ -213,7 +218,7 @@
     if (tool === 'text') {
       $('#field').value = selected;
       $('#bound').hidden = selected === 'custom';
-      $('#bound').readOnly = !media.track();
+      $('#bound').readOnly = !media.track() || !!draft.stock;
       $('#bound').placeholder = {name:'Nhập tên', price:'Giá bán (đ)', code:'Nhập mã'}[selected] || '';
       $('#bound').ariaLabel = $('#field').selectedOptions[0].text;
       const invalid = selected === 'price' && !!draft.invalidPrice;
@@ -337,11 +342,13 @@
 
   function populatePhotos() {
     const item = product();
-    $('#angles').hidden = !!media.track();
-    $('#product option[value=local]').hidden = !media.track();
+    $('#angles').hidden = !!media.track() && !draft.stock;
+    const local = $('#product option[value=local]');
+    local.hidden = !media.track();
+    local.textContent = draft.stock ? 'Kho · #' + draft.stock.code : 'Tệp trên máy';
     $('#photos').replaceChildren();
     images.get(item.id).forEach((img, index) => {
-      if (media.track()) return;
+      if (media.track() && !draft.stock) return;
       const button = document.createElement('button');
       button.dataset.photoIndex = index;
       if (img.naturalWidth) {
@@ -441,12 +448,20 @@
     exporting = true;
     $('#preview').disabled = $('#export').disabled = true;
     const video = media.video || draft.music;
+    const stock = draft.stock;
+    const snapshot = JSON.stringify(draft);
     const name = 'Story-' + (product().code || 'LC').replace(/[^a-zA-Z0-9_-]/g,'') + '-' + draft.doc.layout + (video ? '.mp4' : '.jpg');
     try {
+      if (stock) {
+        await StoryStock.verify(stock);
+        if (snapshot !== JSON.stringify(draft)) return;
+      }
       if (!video && preview) return await canvas.preview(name);
       const blob = video ? await media.exportVideo(await music.settings()) :
         await new Promise(resolve => $('#art').toBlob(resolve,'image/jpeg',.95));
       if (!blob) throw new Error('Chưa xuất được tệp. Thử lại nhé.');
+      if (stock && video) await StoryStock.verify(stock);
+      if (snapshot !== JSON.stringify(draft)) return;
       const url = URL.createObjectURL(blob);
       if (!preview) {
         const link = document.createElement('a');
@@ -486,6 +501,26 @@
   }
 
   function listen() {
+    $('#download').onclick = async event => {
+      if (!draft.stock) return;
+      event.preventDefault();
+      const link = event.currentTarget;
+      if (link.ariaBusy === 'true') return;
+      const url = link.href;
+      link.ariaBusy = 'true';
+      try {
+        await StoryStock.verify(draft.stock);
+        if (link.href === url && $('#viewer').open) {
+          const download = link.cloneNode(false);
+          download.click();
+        }
+      } catch (error) {
+        if (link.href === url) {
+          $('#viewer').close();
+          toast(error.message);
+        }
+      } finally { link.ariaBusy = 'false'; }
+    };
     for (const id of ['name','price','code','custom','logo']) {
       const button = document.createElement('button');
       button.dataset.layer = id;
@@ -522,12 +557,12 @@
       $('#guides').setAttribute('aria-pressed', !$('.safe').hidden);
     };
     $('#bound').onfocus = () => {
-      if (!media.track() || selected !== 'price') return;
+      if ($('#bound').readOnly || selected !== 'price') return;
       $('#bound').value = draft.invalidPrice || draft.price || '';
       $('#bound').select();
     };
     $('#bound').oninput = event => {
-      if (!media.track()) return;
+      if ($('#bound').readOnly) return;
       const value = event.target.value;
       if (selected === 'price') {
         const amount = value.trim().replace(/\s*(?:đ|₫|vnd)$/i, '')

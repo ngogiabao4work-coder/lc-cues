@@ -121,8 +121,13 @@ window.itemPanel = (() => {
       : row.cover ? `<div class="wi-photo"><img src="${esc(row.cover)}" alt="${esc(row.name)}"></div>`
       : `<div class="wi-photo wi-nophoto"><span>Chưa có ảnh</span>${onWeb()?btn('folder','Chọn thư mục ảnh'):''}</div>`;
     const lacks = row.missing.filter(m=>m==='Giá' ? !row.held : onWeb());
+    // Story sẽ đọc lại Kho và kiểm tra từng ảnh công khai khi mở trình soạn.
+    const canDraft = !row.kg && !row.sold && !row.held && row.price > 0 &&
+      /^\d{3,9}$/.test(row.code) && ['live','changed'].includes(row.web.state) && row.web.live != null &&
+      visible() && !row.missing.some(name=>name.startsWith('Ảnh'));
     put(q('.wi-side'),`${large}
       ${row.photos.length>1?`<div class="wi-strip">${row.photos.map((file,i)=>`<button type="button" data-wi="photo" data-id="${i}" aria-label="Ảnh ${i+1}" aria-pressed="${file===cover}">${thumb(row,file)}</button>`).join('')}</div>`:''}
+      ${canDraft?`<a class="btn wi-story" href="/story.html?stock=${row.code}" target="_blank" rel="noopener">Soạn Story ${svgIco('external-link')}</a>`:''}
       ${lacks.length?`<div class="wi-lack"><b>Cần bổ sung</b><div>${lacks.map(lack).join('')}</div></div>`:''}`);
   }
   function lack(name) {

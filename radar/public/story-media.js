@@ -154,12 +154,31 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
     $('#position').textContent = video.currentTime.toFixed(1) + ' / ' + end.toFixed(1) + 's';
   }
 
-  function select(item) {
+  function select(item, photos) {
     if (draft().productId !== item.id && (track() || !active(draft().productId))) commit();
     const {file,id,musicFile,...data} = item;
     project.activeId = id;
-    activate({productId:id, ...structuredClone(data)}, active(id));
+    activate({productId:id, ...structuredClone(data)}, photos || [active(id)]);
     showFiles(false);
+  }
+
+  function selectStock(stock, photos) {
+    let item = project.tracks.find(entry => entry.stock?.id === stock.id);
+    const changed = !item || JSON.stringify(item.stock) !== JSON.stringify(stock);
+    if (!item) {
+      const doc = StoryModel.create('price', photos.length);
+      doc.photos[0].index = 0;
+      item = {id:crypto.randomUUID(), doc, stock};
+      project.tracks.unshift(item);
+    } else if (changed) {
+      item.doc = StoryStock.remapPhotos(item.doc, item.stock.photos, stock.photos);
+      item.stock = stock;
+      toast('Kho đã thay đổi. Kiểm tra lại ảnh và giá trên tin.');
+    }
+    const shouldSave = changed || project.activeId !== item.id;
+    list();
+    select(item, photos);
+    if (shouldSave) persist();
   }
 
   function list() {
@@ -171,22 +190,25 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
       const remove = document.createElement('button');
       const source = active(item.id);
       open.dataset.track = item.id;
-      open.title = item.file.name;
+      const name = item.stock ? '#' + item.stock.code + ' · ' + item.stock.name : item.file.name;
+      open.title = name;
+      if (item.stock) open.className = 'stockItem';
       const label = document.createElement('span');
-      label.textContent = item.file.name;
+      label.textContent = name;
       if (source) open.append(thumbnail(source,92,108));
       open.append(label);
       if (item.end) open.append('▶');
-      open.disabled = !source;
+      open.disabled = !source && !item.stock;
       open.onclick = () => {
         if (item === track()) return showFiles(false);
+        if (item.stock) return StoryStock.open(item.stock);
         select(item);
         persist();
       };
       remove.textContent = '×';
-      remove.ariaLabel = 'Bỏ ' + item.file.name + ' khỏi thư viện';
+      remove.ariaLabel = 'Bỏ ' + name + ' khỏi thư viện';
       remove.onclick = () => {
-        if (!confirm('Bỏ bản nháp “' + item.file.name + '” khỏi thư viện trên máy?')) return;
+        if (!confirm('Bỏ bản nháp “' + name + '” khỏi thư viện trên máy?')) return;
         project.tracks = project.tracks.filter(t => t !== item);
         if (project.activeId === item.id) {
           const next = project.tracks.find(t => active(t.id));
@@ -290,6 +312,7 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
   }
 
   async function init() {
+    StoryStock.init(selectStock);
     $('#files').onclick = () => showFiles(!document.body.classList.contains('files-open'));
     $('#closeFiles').onclick = () => showFiles(false);
     $('#import').onclick = () => $('#mediaFiles').click();
@@ -346,12 +369,24 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
       Object.assign(project,await StoryLibrary.open());
       for (const item of project.tracks) {
         if (!item.musicFile) delete item.music;
+        if (item.stock) continue;
         try { sources.set(item.id, await decode(item.file)); }
         catch (error) { toast(error.message); }
       }
       list();
       const item = project.tracks.find(t => t.id === project.activeId);
-      if (item && active(item.id) && localStorage.getItem('story_source') === 'local') select(item);
+      const url = new URL(location.href);
+      const code = url.searchParams.get('stock');
+      if (code && /^\d{3,9}$/.test(code)) {
+        url.searchParams.delete('stock');
+        StoryStock.open({code});
+        document.querySelector('#stockDialog').addEventListener('close', () => {
+          history.replaceState(history.state,'',url);
+        }, {once:true});
+      } else if (item && localStorage.getItem('story_source') === 'local') {
+        if (item.stock) StoryStock.open(item.stock);
+        else if (active(item.id)) select(item);
+      }
     } catch (error) { toast(error.message); }
   }
 
