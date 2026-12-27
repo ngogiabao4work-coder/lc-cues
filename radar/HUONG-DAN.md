@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.75.0 – Làm ảnh và video Story, ghép nhạc trên máy
+
+- **Đăng bài → Story** mở trình soạn. Chọn **Thêm ảnh hoặc video** hoặc kéo tệp vào. Ở màn hình nhỏ chọn **Tệp**. Mỗi tệp là một tin có nháp riêng trong trình duyệt trên máy này. Bấm **Lịch hôm nay** để về lịch ảnh.
+- Chọn **Nhạc** và mở tệp âm thanh của em. Kéo trên sóng âm để chọn đoạn, chỉnh nhạc nền và tiếng gốc rồi **Nghe thử**. Với ảnh, chọn 3–60 giây. Đoạn nhạc ngắn sẽ lặp từ điểm đã chọn. Gỡ nhạc để trở lại ảnh tĩnh.
+- Với video, kéo hai mép vàng để cắt hoặc nhập giây đầu và cuối. **Xem trước** dựng tệp có thể tải ngay. Giữ thẻ Chrome ở phía trước suốt lúc xuất. Ảnh tĩnh lưu JPEG, video và ảnh có nhạc lưu MP4. Tệp và nhạc riêng nằm trong trình duyệt, tách khỏi lịch ảnh của Kho.
+- **Lịch hôm nay → Quyền đăng Story** cho biết đã kiểm tra được gì ở hai hồ sơ và còn thiếu bằng chứng nào cho từng Trang.
+
 ## v5.74.0 – Lịch thử Story trong ngày
 
 - Vào **Đăng bài → Story** để xem 5 tin của Bá Long và 5 tin của Eric. **Soạn tin** mở lại nháp riêng. Bấm một ảnh để sửa đúng tin đó, khóa bố cục, bỏ qua hoặc đổi chỗ. **Chỉnh lịch** đặt số tin, giờ Việt Nam và người xem dự kiến.

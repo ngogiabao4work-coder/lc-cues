@@ -31,7 +31,7 @@ function storyCanvas({select, current, change, commit, cancel}) {
 
   function draw(doc, product, images, logo) {
     const missing = document.querySelector('#missing');
-    const absent = doc.photos.some(p => !images[p.index]?.naturalWidth);
+    const absent = doc.photos.some(p => !(images[p.index]?.naturalWidth || images[p.index]?.videoWidth));
     missing.hidden = !absent;
     if (absent) {
       missing.textContent = 'Thiếu ảnh. Chọn góc chụp khác hoặc tải lại trang.';

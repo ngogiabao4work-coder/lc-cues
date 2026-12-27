@@ -540,6 +540,7 @@
     if (state) paint();
   };
   source.onchange = load;
+  $('#inspect').onclick = () => $('#destinations').showModal();
   $('#reload').onclick = load;
   load();
 })();

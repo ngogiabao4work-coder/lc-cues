@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 27/12/2026, bản mới nhất 5.74.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 27/12/2026, bản mới nhất 5.75.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -61,6 +61,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Story đợt 3 | Đánh giá quyền và đối soát hồ sơ, Trang. Soạn ảnh và video cục bộ, cắt đoạn, chỉnh lớp, chọn nhạc, cân tiếng và xuất MP4 hoặc JPEG dọc. | 5.75.0 |
 | Story ảnh đợt 2 | Lịch ngoại tuyến 5 tin mỗi hồ sơ, chỉnh từng tin và giờ, kiểm tra Kho và ảnh công khai, duyệt lại tin đổi, xem liền và tải JPEG theo lô. | 5.74.0 |
 | Rà soát Story đợt 1 | Giữ cỡ chữ khi đổi lớp, đổi ô giữ góc ảnh, thu phóng bằng hai ngón, xem hình thu nhỏ của mẫu và vùng che. Kiểm tra lưu lại khi rớt kết nối và cùng chỉnh ở hai cửa sổ. | 5.72.1 |
 | Story ảnh đợt 1 | Đăng bài → Story mở trình soạn với hai món mẫu, ba bố cục, chỉnh chữ, ảnh, logo, lưu nháp, dùng lại mẫu và xuất JPEG 1080 × 1920. | 5.72.0 |

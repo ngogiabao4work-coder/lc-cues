@@ -24,7 +24,37 @@
     commit, cancel:() => restore(saved),
   });
 
-  const product = () => products.find(item => item.id === draft.productId);
+  let sampleDraft;
+  const media = storyMedia({
+    draft:() => draft, activate, commit, toast, showProblem, update:refresh,
+    render:(target, doc = draft.doc) => StoryRender.draw(target, doc, product(), images.get(draft.productId), logo),
+    pauseMusic:() => music.stop(), release:id => images.delete(id),
+  });
+  const music = storyMusic({
+    draft:() => draft, media, commit, toast,
+    switchPanel:() => {
+      $('.controls').scrollTop = 0;
+      for (const button of all('[data-tool]')) button.setAttribute('aria-pressed',false);
+    },
+  });
+  const product = () => media.track() ? {
+    id:draft.productId, photos:[media.active(draft.productId).src],
+    name:draft.title, code:draft.code, price:draft.price,
+  } : products.find(item => item.id === draft.productId);
+
+  function activate(next, source) {
+    clearTimeout(inputTimer);
+    inputTimer = null;
+    draft = next || structuredClone(sampleDraft);
+    if (source) images.set(draft.productId,[source]);
+    before.length = after.length = slot = 0;
+    saved = JSON.stringify(draft);
+    try { localStorage.setItem('story_source', next ? 'local' : 'sample'); } catch {}
+    saveLabel = next ? 'Đã lưu trên máy' : 'Bản mẫu';
+    $('#status').textContent = saveLabel;
+    populatePhotos();
+    select('photo0');
+  }
   const layer = () => tool === 'photo' ? draft.doc.photos[slot] : draft.doc[selected];
 
   function toast(message) {
@@ -56,17 +86,25 @@
     }
   };
 
-  function persist() {
-    if (!editingSlot) StoryStorage.save({draft, templates});
+  function persist(templateChange = false) {
+    if (editingSlot) return;
+    if (media.track()) {
+      if (templateChange) StoryStorage.save({draft:sampleDraft, templates});
+      else media.save();
+    } else {
+      sampleDraft = structuredClone(draft);
+      StoryStorage.save({draft, templates});
+    }
   }
 
-  function commit() {
+  function commit(resetHistory = false) {
     clearTimeout(inputTimer);
     inputTimer = null;
     $('#status').textContent = saveLabel;
     const next = JSON.stringify(draft);
-    if (saved === next) return;
-    before.push(saved);
+    if (saved === next && resetHistory !== true) return;
+    if (resetHistory === true) before.length = 0;
+    else before.push(saved);
     if (before.length > 60) before.shift();
     after.length = 0;
     saved = next;
@@ -98,6 +136,7 @@
   }
 
   function select(id) {
+    closeMusic();
     if (selected !== id || tool === 'layout') $('.controls').scrollTop = 0;
     selected = id;
     if (id.startsWith('photo')) {
@@ -111,6 +150,7 @@
   }
 
   function switchTool(next) {
+    closeMusic();
     $('.controls').scrollTop = 0;
     if (next === 'layout') {
       tool = next;
@@ -123,15 +163,22 @@
     select(draft.doc[field].visible ? field : visible || field);
   }
 
+  function closeMusic() {
+    music.stop();
+    $('#musicPanel').hidden = true;
+    $('#sound').setAttribute('aria-pressed',false);
+  }
+
   function updatePanel() {
     const doc = draft.doc;
     const target = layer();
     for (const button of all('[data-tool]')) {
       const active = button.dataset.tool === tool;
-      button.setAttribute('aria-pressed', active);
+      button.setAttribute('aria-pressed', active && $('#musicPanel').hidden);
       $('#' + button.dataset.tool + 'Tools').hidden = !active;
     }
     $('#title').textContent = {text:'Chữ', photo:'Ảnh', layout:'Bố cục', logo:'Logo'}[tool];
+    if (tool === 'photo' && media.video) $('#title').textContent = 'Video';
     $('#visibility').hidden = tool !== 'text' && tool !== 'logo';
     $('#styles').hidden = tool === 'layout';
     $('#effects').hidden = tool !== 'text';
@@ -147,7 +194,12 @@
     if (tool === 'text') {
       $('#field').value = selected;
       $('#bound').hidden = selected === 'custom';
-      $('#bound').value = StoryRender.textValue(doc, product(), selected);
+      $('#bound').readOnly = !media.track();
+      $('#bound').placeholder = {name:'Nhập tên', price:'Giá bán (đ)', code:'Nhập mã'}[selected] || '';
+      $('#bound').ariaLabel = $('#field').selectedOptions[0].text;
+      if (document.activeElement !== $('#bound')) {
+        $('#bound').value = StoryRender.textValue(doc, product(), selected);
+      }
       $('textarea').hidden = selected !== 'custom';
       $('#bold').setAttribute('aria-pressed', target.bold);
       for (const button of all('[data-align]')) button.setAttribute('aria-pressed', button.dataset.align === target.align);
@@ -178,7 +230,16 @@
 
   function refresh() {
     const item = product();
-    $('#product').value = draft.productId;
+    $('#product').value = media.track() ? 'local' : draft.productId;
+    if (!editingSlot) $('.product').firstChild.textContent = media.track() ? 'Nguồn' : 'Sản phẩm mẫu';
+    media.sync();
+    $('#mediaTab').textContent = media.video ? 'Video' : 'Ảnh';
+    music.sync();
+    updateLayers();
+    for (const slider of all('[data-fx]')) {
+      slider.value = draft.doc.effects?.[slider.dataset.fx] ?? 100;
+      slider.previousElementSibling.value = slider.value + '%';
+    }
     $('#undo').disabled = !before.length;
     $('#redo').disabled = !after.length;
     const index = draft.doc.photos[slot].index;
@@ -198,6 +259,7 @@
     const box = canvas.draw(draft.doc, item, images.get(item.id), logo);
     $('#save').disabled = StoryStorage.conflict || !$('#missing').hidden;
     $('#preview').disabled = exporting || !$('#missing').hidden;
+    $('#export').disabled = $('#preview').disabled;
     if (tool === 'photo' && box?.cropped) {
       $('#crop').hidden = false;
       $('#crop').textContent = 'Ảnh đang bị cắt. Bấm “Giữ trọn” để thấy đủ ảnh.';
@@ -207,7 +269,7 @@
   function resetPhoto(index) {
     const image = images.get(draft.productId)[index];
     const next = StoryModel.photo(index);
-    if (draft.doc.photos.length === 1 && image.naturalWidth > image.naturalHeight) {
+    if (draft.doc.photos.length === 1 && (image.videoWidth || image.naturalWidth) > (image.videoHeight || image.naturalHeight)) {
       next.fit = 'contain';
       draft.doc.blur = true;
     }
@@ -233,7 +295,7 @@
     const preview = StoryModel.apply(doc, item.photos.length);
     const source = images.get(item.id);
     const button = document.createElement('button');
-    if (preview.photos.some(p => !source[p.index]?.naturalWidth)) {
+    if (preview.photos.some(p => !source[p.index]?.naturalWidth && !source[p.index]?.videoWidth)) {
       button.disabled = true;
       button.textContent = name + ' · Thiếu ảnh';
       return button;
@@ -253,8 +315,11 @@
 
   function populatePhotos() {
     const item = product();
+    $('#angles').hidden = !!media.track();
+    $('#product option[value=local]').hidden = !media.track();
     $('#photos').replaceChildren();
     images.get(item.id).forEach((img, index) => {
+      if (media.track()) return;
       const button = document.createElement('button');
       button.dataset.photoIndex = index;
       if (img.naturalWidth) {
@@ -269,6 +334,7 @@
     });
     $('#layouts').replaceChildren();
     for (const [layout, name] of Object.entries(layouts)) {
+      if (layout === 'collage' && item.photos.length < 3) continue;
       const button = layoutButton(name, StoryModel.create(layout, item.photos.length));
       button.dataset.layout = layout;
       $('#layouts').append(button);
@@ -294,6 +360,7 @@
       list.append(empty);
     }
     for (const template of templates) {
+      if (template.doc.photos.length > product().photos.length) continue;
       const row = document.createElement('div');
       row.className = 'row';
       const use = layoutButton(template.name, template.doc);
@@ -313,7 +380,7 @@
         templates = templates.filter(entry => entry !== template);
         row.remove();
         if (!templates.length) showTemplates();
-        persist();
+        persist(true);
       };
       row.append(use,remove);
       list.append(row);
@@ -331,7 +398,115 @@
     refresh();
   }
 
+  function updateLayers() {
+    for (const button of all('[data-layer]')) {
+      const id = button.dataset.layer;
+      const layer = draft.doc[id];
+      const name = {name:'Tên sản phẩm', price:'Giá đăng', custom:'Chữ tự do', code:'Mã sản phẩm', logo:'Logo'}[id];
+      button.setAttribute('aria-pressed', selected === id && tool !== 'layout');
+      button.querySelector('span').textContent = StoryRender.textValue(draft.doc,product(),id) || name;
+      button.querySelector('small').textContent = layer.visible ? 'Hiện' : 'Ẩn';
+    }
+  }
+
+  async function output(preview) {
+    if (exporting || !$('#missing').hidden) return;
+    exporting = true;
+    $('#preview').disabled = $('#export').disabled = true;
+    const video = media.video || draft.music;
+    const name = 'Story-' + (product().code || 'LC').replace(/[^a-zA-Z0-9_-]/g,'') + '-' + draft.doc.layout + (video ? '.mp4' : '.jpg');
+    try {
+      if (!video && preview) return await canvas.preview(name);
+      const blob = video ? await media.exportVideo(await music.settings()) :
+        await new Promise(resolve => $('#art').toBlob(resolve,'image/jpeg',.95));
+      if (!blob) throw new Error('Chưa xuất được tệp. Thử lại nhé.');
+      const url = URL.createObjectURL(blob);
+      if (!preview) {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url),60000);
+        return;
+      }
+      const player = $('#viewer video');
+      const link = $('#download');
+      const label = link.lastChild;
+      $('#viewer img').hidden = true;
+      player.hidden = false;
+      $('#viewer .row span').textContent = 'MP4 · 1080 × 1920';
+      label.textContent = 'Tải video';
+      link.href = player.src = url;
+      link.download = name;
+      $('#viewer').addEventListener('close', () => {
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+        player.hidden = true;
+        $('#viewer img').hidden = false;
+        $('#viewer .row span').textContent = 'JPEG · 1080 × 1920';
+        label.textContent = 'Tải ảnh';
+        link.removeAttribute('href');
+        URL.revokeObjectURL(url);
+      }, {once:true});
+      $('#viewer').showModal();
+    } catch (error) {
+      if (error.name !== 'AbortError') toast(error.message);
+    } finally {
+      exporting = false;
+      $('#preview').disabled = $('#export').disabled = !$('#missing').hidden;
+    }
+  }
+
   function listen() {
+    for (const id of ['name','price','code','custom','logo']) {
+      const button = document.createElement('button');
+      button.dataset.layer = id;
+      button.innerHTML = '<span></span><small></small>';
+      button.onclick = () => {
+        select(id);
+        if (id === 'custom') $('textarea').focus();
+        else if (media.track() && id !== 'logo') $('#bound').focus();
+      };
+      $('#layers').append(button);
+    }
+    for (const [title, light, contrast, color] of [
+      ['Tự nhiên',100,100,100], ['Trong',110,112,108], ['Đậm',94,122,126], ['Đen trắng',100,115,0],
+    ]) {
+      const preset = document.createElement('button');
+      preset.textContent = title;
+      preset.onclick = () => {
+        draft.doc.effects = {light,contrast,color};
+        commit();
+      };
+      $('#presets').append(preset);
+    }
+    $('#clearFx').onclick = () => { delete draft.doc.effects; commit(); };
+    for (const slider of all('[data-fx]')) {
+      slider.oninput = () => {
+        draft.doc.effects ||= {light:100,contrast:100,color:100};
+        draft.doc.effects[slider.dataset.fx] = +slider.value;
+        refresh();
+      };
+      slider.onchange = commit;
+    }
+    $('#guides').onclick = () => {
+      $('.safe').hidden = !$('.safe').hidden;
+      $('#guides').setAttribute('aria-pressed', !$('.safe').hidden);
+    };
+    $('#bound').onfocus = () => {
+      if (media.track()) $('#bound').value = draft[selected === 'name' ? 'title' : selected] || '';
+    };
+    $('#bound').oninput = event => {
+      if (!media.track()) return;
+      const value = event.target.value;
+      draft[selected === 'name' ? 'title' : selected] = selected === 'price'
+        ? Number(value.replace(/\D/g,'').slice(0,12)) : value;
+      layer().visible = true;
+      refresh();
+    };
+    $('#bound').onchange = commit;
+    $('#bound').onblur = () => { if (media.track()) refresh(); };
     window.addEventListener('beforeunload', event => {
       if (JSON.stringify(draft) === saved) return;
       event.preventDefault();
@@ -345,7 +520,13 @@
       }
     };
     $('#product').onchange = event => {
-      draft.productId = event.target.value;
+      const value = event.target.value;
+      if (media.track()) {
+        commit();
+        activate(null);
+        if (value === draft.productId) return;
+      }
+      draft.productId = value;
       draft.doc = StoryModel.apply(StoryModel.template(draft.doc), product().photos.length);
       if (selected === 'custom') selected = 'price';
       populatePhotos();
@@ -418,18 +599,8 @@
     }
     $('#color').oninput = event => setColor(event.target.value);
     $('#color').onchange = commit;
-    $('#preview').onclick = async () => {
-      exporting = true;
-      $('#preview').disabled = true;
-      try {
-        await canvas.preview('Story-' + product().code + '-' + draft.doc.layout + '.jpg');
-      } catch (err) {
-        toast(err.message);
-      } finally {
-        exporting = false;
-        $('#preview').disabled = !$('#missing').hidden;
-      }
-    };
+    $('#preview').onclick = () => output(true);
+    $('#export').onclick = () => output(false);
     if (editingSlot) {
       $('#save').onclick = () => editor.apply(structuredClone(draft.doc));
       return;
@@ -453,12 +624,19 @@
       templates.unshift({name, doc:StoryModel.template(draft.doc)});
       showTemplates();
       $('#saveDialog').close();
-      persist();
+      persist(true);
       switchTool('layout');
     };
   }
 
   async function start() {
+    const narrow = matchMedia('(max-width:800px)');
+    function movePhotos() {
+      if (narrow.matches) $('#workspace').insertBefore($('#photos'),$('#clip'));
+      else $('#angles').append($('#photos'));
+    }
+    narrow.addEventListener('change',movePhotos);
+    movePhotos();
     const tone = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     let theme = tone;
     try { theme = localStorage.getItem('lcr_theme') || tone; } catch {}
@@ -467,6 +645,9 @@
     $('#product').disabled = true;
     if (editingSlot) {
       editor = window.parent.storySlot;
+      $('#sound').hidden = true;
+      $('#import').hidden = $('#export').hidden = true;
+      document.body.classList.add('slot-mode');
       $('#today').hidden = $('#status').hidden = $('#download').hidden = true;
       $('#save').textContent = 'Áp dụng';
       const back = $('#return');
@@ -494,6 +675,9 @@
       images.set(item.id,photos);
     }
     logo.src = '/logo-lc.svg';
+    const local = new Option('Tệp trên máy','local');
+    local.hidden = local.disabled = true;
+    $('#product').add(local);
     const sample = 'Sản phẩm có mã ĐỎ đ 123';
     loads.push(logo.decode(), document.fonts.load('500 72px Spectral',sample), document.fonts.load('500 72px Inter',sample));
     const [state] = await Promise.all([StoryStorage.load(), ...loads]);
@@ -501,11 +685,13 @@
     draft = editingSlot ? {productId:item.id, doc:structuredClone(editor.doc)}
       : state.draft || {productId:item.id, doc:StoryModel.create('price', item.photos.length)};
     templates = state.templates;
+    sampleDraft = structuredClone(draft);
     saved = JSON.stringify(draft);
     saveLabel = state.draft ? 'Đã lưu nháp' : '';
     $('#status').textContent = saveLabel;
     if (draft.doc.layout !== 'price') tool = 'layout';
     listen();
+    if (!editingSlot) await media.init();
     populatePhotos();
     refresh();
     $('main').inert = false;

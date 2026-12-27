@@ -2,60 +2,10 @@
 if (!require('./has-browser')()) return;
 
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
-const { once } = require('node:events');
 const fs = require('node:fs');
-const net = require('node:net');
-const os = require('node:os');
-const path = require('node:path');
 const test = require('node:test');
-const { chromium } = require('playwright-core');
 const sharp = require('sharp');
-
-async function localRadar(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lcr-story-'));
-  const socket = net.createServer().listen(0, '127.0.0.1');
-  await once(socket, 'listening');
-  const port = socket.address().port;
-  await new Promise(resolve => socket.close(resolve));
-  const boot = `
-    require('./src/db').DEFAULT_SETTINGS.driveRoot = '';
-    const { db, server } = require('./server');
-    db.saveSettings({driveRoot:process.env.LCR_DATA_DIR, notionToken:'', aiKey:'', postAuto:false, autoStart:false, commentBg:false});
-    server.once('listening', () => process.send('ready'));
-  `;
-  const child = spawn(process.execPath, ['-e', boot], {
-    cwd: path.join(__dirname, '..'), windowsHide: true, stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
-    env: { ...process.env, PORT: String(port), LCR_DATA_DIR: dir, LCR_DB: '', LCR_TEST: '1', LCR_HEADLESS: '1', LCR_NO_OPEN: '1' },
-  });
-  t.after(async () => {
-    if (child.exitCode === null && !child.signalCode) {
-      const done = once(child, 'exit');
-      child.kill();
-      await done;
-    }
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 4 });
-  });
-  await once(child, 'message', { signal: AbortSignal.timeout(15000) });
-  return 'http://127.0.0.1:' + port;
-}
-
-async function editorFixture(t) {
-  const base = await localRadar(t);
-  const browser = await chromium.launch({ headless: true, executablePath: process.env.LCR_CHROME });
-  t.after(() => browser.close());
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'light' });
-  context.setDefaultTimeout(8000);
-  const errors = [];
-  context.on('weberror', e => errors.push(e.error().message));
-  await context.route('**/*', route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== base) return route.abort();
-    if (url.pathname === '/api/app/update') return route.fulfill({ json: {} });
-    return route.continue();
-  });
-  return {context, base, errors};
-}
+const { editorFixture } = require('./story-fixture');
 
 test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
   const {context, base, errors} = await editorFixture(t);
@@ -63,9 +13,8 @@ test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải 
   await radar.goto(base + '/#post/cal');
   const [page] = await Promise.all([
     context.waitForEvent('page'),
-    radar.locator('.po-shortcuts a[href="/story-day.html"]').click(),
+    radar.locator('.po-shortcuts a[href="/story.html"]').click(),
   ]);
-  await page.click('a[href="/story.html"]');
   const ready = async () => {
     await page.locator('#preview:enabled, #problem:visible').waitFor();
     assert.equal(await page.locator('#problem').isVisible(), false, await page.textContent('#problem'));
@@ -249,6 +198,11 @@ test('Story ngày · duyệt cả ngày, đổi giá một món và chặn ZIP �
   const page = await openDay();
   assert.equal(await page.locator('.profile').count(), 2);
   assert.equal(await page.locator('.tile img').count(), 10);
+  await page.click('#inspect');
+  await page.waitForSelector('#destinations[open]');
+  assert.equal(await page.locator('#destinations dt').count(), 2);
+  assert.equal(await page.locator('#destinations a').count(), 2);
+  await page.keyboard.press('Escape');
   await page.check('#strict');
   assert.equal(await page.isDisabled('#zip'), true);
   await page.click('#review');
