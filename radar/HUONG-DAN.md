@@ -1,6 +1,6 @@
 # LC Radar – Hướng dẫn
 
-## v5.72.0 – Tab Khách: khách của cả 3 acc về một chỗ
+## v5.73.0 – Tab Khách: khách của cả 3 acc về một chỗ
 
 - **Tab Khách mới** nằm ngay dưới Trang chủ. Một người hỏi ở nhiều bài, nhiều acc chỉ còn một dòng, ai chờ lâu nằm trên. Trang chủ chỉ còn một dòng cho biết mấy khách cần đáp.
 - **Bốn mục:** Cần đáp, Đã mời ib, Hẹn, Xong. Bấm **Hẹn** thì khách tạm rời Cần đáp, tới giờ hoặc khách hỏi tiếp thì hiện lại. Ghi bán xong thì tự qua Xong.
@@ -12,6 +12,20 @@
 - **Tự trả lời:** nhận ra ô trả lời Facebook mở bên dưới bình luận, trước đây Radar tưởng là không mở được. Chưa chạy trên Facebook thật, nên em xem giúp câu đầu tiên app tự đáp.
 - **Đọc bình luận:** bài mới lên không còn phải chờ sau các bài cũ quá hạn. Số bài mở mỗi lượt giữ nguyên.
 - Bỏ mục Câu hỏi cũ chưa xác minh và nút Xóa hết của khung Khách hỏi cũ.
+
+## v5.72.1 – Chỉnh Story trên máy tính và điện thoại
+
+- Khung Story luôn hiện khi cuộn công cụ. Dùng hai ngón để thu phóng ảnh, kéo chữ hoặc logo đến khi thấy đường căn giữa. Chọn chữ trong **Nội dung** để kéo đúng dòng khi hai dòng chồng lên nhau.
+- Ảnh ngang mới chọn trong bố cục một ảnh sẽ nằm trọn khung với nền mờ. **Giữ trọn** giúp xem đủ ảnh. **Đặt lại góc ảnh** đưa riêng ảnh đang chọn về vị trí và cỡ ban đầu. Khi ghép, đổi chỗ hai ảnh vẫn giữ góc xoay và mức phóng.
+- Mẫu đã lưu có ảnh thu nhỏ theo món đang chọn. Bật **Xem trước → Vùng có thể bị che** để kiểm tra chữ ở hai mép. Các đường gợi ý chỉ hiện trên màn hình.
+- Sửa lỗi mất cỡ chữ khi đổi lớp và báo nhầm xung đột khi mất kết nối. Nếu cửa sổ khác đã lưu trước, em vẫn có thể tải JPEG hiện tại trước khi tải lại.
+
+## v5.72.0 – Soạn Story ảnh với hai sản phẩm mẫu
+
+- Vào **Đăng bài → Story**. Trong thẻ mới, chọn **Bố cục** để thử ảnh sạch, tên và giá hoặc ghép chi tiết. Chọn một ô rồi bấm ảnh bên dưới để thay góc chụp.
+- Kéo ảnh, chữ và logo trên khung. Kéo góc chữ để đổi cỡ, kéo nút tròn để xoay. Dùng phím mũi tên để chỉnh từng chút, **Ctrl+Z** để hoàn tác và **Ctrl+Y** để làm lại.
+- Radar tự lưu bản nháp trên máy. **Lưu mẫu** giữ bố cục trong mục **Bố cục**. Khi đổi sản phẩm, ảnh, tên, mã và giá đổi theo. Chữ tự do chỉ dành cho tin đang soạn.
+- **Xem trước → Tải ảnh** lưu JPEG dọc 1080 × 1920. Đợt 1 chỉ dùng ảnh và giá minh họa, dừng ở bước tải tệp.
 
 ## v5.71.0 – Radar không còn kéo nhóm lạc đề
 
