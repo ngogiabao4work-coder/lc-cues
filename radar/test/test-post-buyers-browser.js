@@ -44,86 +44,23 @@ test.after(async()=>{
 });
 
 
-test('Khách hỏi chuyển dòng, xóa, hoàn tác, giữ nháp, xác nhận và mở đúng bình luận', async t=>{
+// Danh sách khách giờ ở tab Khách (test-inbox-browser.js); ở đây giữ đường dẫn cũ và nhật ký bình luận của em.
+test('Đường dẫn cũ Khách hỏi mở tab Khách, nhật ký bình luận của em vẫn xem được ở Đăng bài', async t=>{
   const page=await browser.newPage({viewport:{width:1280,height:800},locale:'vi-VN'});
   page.setDefaultTimeout(6000);
-  const errors=[],opens=[];
+  const errors=[],inbox=require('./inbox-fixture')();
   t.after(async()=>{await page.close();assert.deepEqual(errors,[]);});
   page.on('pageerror',e=>errors.push(e.message));
-  page.on('dialog',d=>{errors.push('Xóa không được hỏi lại');return d.dismiss();});
   await page.route('**/*',r=>{
     const url=new URL(r.request().url());
     if(url.origin!==base)return r.abort();
-    if(url.pathname==='/api/open'){
-      opens.push(r.request().postDataJSON().url);
-      return r.fulfill({json:{ok:true}});
-    }
+    if(url.pathname==='/api/inbox')return inbox.handle(r);
     return r.continue();
   });
   await page.goto(base+'/#post/cust');
-  await page.locator('#home.on #po_cust .buyer-line').first().waitFor();
-  assert.equal(new URL(page.url()).hash,'#home','đường dẫn cũ của Khách hỏi mở Trang chủ');
-  assert.equal(await page.locator('#po_custN').innerText(),'2');
-  assert.equal(await page.locator('#poCnt').innerText(),'2');
-  assert.equal(await page.locator('#po_doneSummary').innerText(),'Đã trả lời gần đây (1)');
-  const selected=page.locator('#po_cust [aria-current]');
-  await page.keyboard.press('r');
-  assert.equal(await page.locator('#po_cust .buyer-line').count(),2,'chưa chọn câu nào thì phím tắt không xóa');
-  await page.locator('[data-buyer="3"] .buyer-text').click();
-  assert.equal(await selected.getAttribute('data-buyer'),'3');
-  assert.equal(await page.locator('#po_cust img').count(),0);
-  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/api/open')),page.keyboard.press('t')]);
-  assert.match(opens[0],/\?comment_id=313$/);
-  await page.keyboard.press('ArrowDown');
-  assert.equal(await selected.getAttribute('data-buyer'),'2');
-  await page.keyboard.press('r');
-  await page.locator('#undoBar.on').waitFor();
-  assert.equal(await page.locator('#po_cust .buyer-line').count(),1);
-  assert.equal(await selected.getAttribute('data-buyer'),'3');
-  await page.keyboard.press('z');
-  await page.locator('[data-buyer="2"]').waitFor();
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('e');
-  const input=page.locator('#po_cust textarea');
-  await input.fill('Để em kiểm tra nhé');
-  await page.keyboard.press('r');
-  assert.match(await input.inputValue(),/nhér$/);
-  const add=async index=>{
-    const db=new DB();
-    db.db.prepare(`INSERT INTO pcmt(postId,author,text,buyer,replied,verified,seenAt,facebookId)
-      VALUES(1,?,'Xin giá',1,0,1,?,?)`).run('Khách '+index,index,String(index+310));
-    db.db.close();
-    await page.evaluate(()=>{postRenderedVersion=undefined;return loadPost()});
-  };
-  // Đang gõ mà có thêm khách và Trang chủ tự làm mới: ô soạn, con trỏ và dòng đang soạn giữ nguyên.
-  for(const n of [4,5,6,7,8]) await add(n);
-  await Promise.all([page.waitForResponse(r=>r.url().includes('/api/home?')),page.evaluate(()=>homePanel.open())]);
-  assert.equal(await selected.getAttribute('data-buyer'),'2');
-  assert.equal(await page.evaluate(()=>document.activeElement.matches('#po_cust textarea')),true);
-  await page.keyboard.type('!');
-  assert.match(await input.inputValue(),/nhér!$/);
-  const lines=page.locator('#po_cust .buyer-line');
-  assert.equal(await lines.count(),6,'5 câu mới nhất và câu đang soạn');
-  await page.locator('#po_custAll').click();
-  assert.equal(await lines.count(),7);
-  assert.equal(await page.locator('#po_custAll').innerText(),'Thu gọn');
-  await page.locator('.buyer-edit [data-replied]').click();
-  await input.waitFor({state:'hidden'});
-  assert.equal(await page.locator('#po_cust [data-buyer="2"]').count(),0);
-  assert.equal(await page.locator('#po_doneRows [data-buyer="2"]').count(),1);
-  await page.locator('#undoBar .ub').click();
-  await page.locator('#po_cust [data-buyer="2"]').waitFor();
-  await page.locator('#po_custAll').click();
-  assert.equal(await lines.count(),5);
-  await page.locator('[data-buyer="5"] .buyer-actions [data-replied]').click();
-  await page.locator('#po_doneRows [data-buyer="5"]').waitFor({state:'attached'});
-  assert.equal(opens.length,1,'chỉ đánh dấu, không mở Facebook');
-  await page.setViewportSize({width:640,height:800});
-  assert.ok(await page.locator('#po_cust').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
-  await page.locator('#po_custClear').click();
-  await page.locator('#po_custEmpty').waitFor();
-  assert.equal(await page.locator('#po_cust .buyer-line').count(),0);
-  assert.equal(await page.locator('#poCnt').isVisible(),false);
+  await page.locator('#inbox.on #ib_list [data-key]').first().waitFor();
+  assert.equal(new URL(page.url()).hash,'#inbox');
+  assert.equal(await page.locator('#po_custCard').count(),0,'không còn hai bản danh sách khách');
   await page.goto(base+'/#post/rep');
   await page.locator('#po_activity summary').click();
   await page.locator('#po_my p').waitFor();

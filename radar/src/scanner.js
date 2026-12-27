@@ -13,6 +13,7 @@ const path = require('path');
 const C = require('./core');
 const { DATA_DIR } = require('./db');
 const R = require('./scan-recovery');
+const { CHAT } = require('./fb-warning');
 const { SKIP_AFTER, skippedGroups, noteRead, blindRun, usable } = require('./scan-skip');
 
 const SPEED = { // giây chờ giữa 2 lần cuộn [min, max]
@@ -163,7 +164,11 @@ function inPageBlocked(arg) {
   const url = location.href;
   if (/\/checkpoint\/|\/login|two_step|\/recover\//.test(url)) return 'Facebook chuyển sang trang ' + url.split('?')[0];
   if (document.querySelector('input[name="email"]') && document.querySelector('input[name="pass"]')) return 'Tài khoản đang bị đăng xuất';
-  const texts = [document.title, ...[...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].map(d => d.innerText || '')].join(' ').toLowerCase();
+  // Khung chat bật lên cũng là hộp thoại nhưng chữ là của khách; khung báo của Facebook trong đó vẫn đọc.
+  const isChat = d => new RegExp(arg.chat.label, 'i').test(d.getAttribute('aria-label') || '') || d.matches(arg.chat.body);
+  const boxes = [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].flatMap(d =>
+    d.getAttribute('role') === 'dialog' && isChat(d) ? [...d.querySelectorAll('[role="alert"]')] : [d]);
+  const texts = [document.title, ...boxes.map(d => d.innerText || '')].join(' ').toLowerCase();
   const hit = arg.words.find(w => texts.includes(w));
   return hit ? 'Facebook hiện cảnh báo: "' + hit + '"' : '';
 }
@@ -526,7 +531,7 @@ class Scanner {
     }
     await this.sleep(rnd(3, 5));
     if (LOGIN_URL.test(page.url())) return NEED_LOGIN;
-    let blocked = await this.ask(() => page.evaluate(inPageBlocked, { words: BLOCK_WORDS }), '');
+    let blocked = await this.ask(() => page.evaluate(inPageBlocked, { words: BLOCK_WORDS, chat: CHAT }), '');
     if (blocked) return blocked;
     await this.ask(() => page.mouse.move(640, 450));
 
@@ -609,7 +614,7 @@ class Scanner {
       if (read >= s.maxPostsPerSource) { why = `đủ ${s.maxPostsPerSource} bài`; break; }
       if (Date.now() - t0 > maxMs) { why = `hết ${s.maxMinutesPerSource} phút`; break; }
 
-      blocked = await this.ask(() => page.evaluate(inPageBlocked, { words: BLOCK_WORDS }), '');
+      blocked = await this.ask(() => page.evaluate(inPageBlocked, { words: BLOCK_WORDS, chat: CHAT }), '');
       if (blocked) return blocked;
 
       // cuộn

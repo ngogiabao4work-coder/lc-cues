@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 27/12/2026, bản mới nhất 5.73.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 27/12/2026, bản mới nhất 5.74.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -11,6 +11,7 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
 | 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, Long đã duyệt làm hết | Xong cả 6 nhóm (5.65.0 đến 5.70.0) | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
+| 3b | Xem câu tự trả lời đầu tiên của bản 5.73.0 trên Facebook thật | Long | Chờ Long | Tự trả lời vẫn báo không mở được ô thì chụp gửi Claude |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
 ## 2. Cần Long xem sau khi cập nhật 5.58.0
@@ -60,7 +61,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
-| Story ảnh đợt 2 | Lịch ngoại tuyến 5 tin mỗi hồ sơ, chỉnh từng tin và giờ, kiểm tra Kho và ảnh công khai, duyệt lại tin đổi, xem liền và tải JPEG theo lô. | 5.73.0 |
+| Story ảnh đợt 2 | Lịch ngoại tuyến 5 tin mỗi hồ sơ, chỉnh từng tin và giờ, kiểm tra Kho và ảnh công khai, duyệt lại tin đổi, xem liền và tải JPEG theo lô. | 5.74.0 |
 | Rà soát Story đợt 1 | Giữ cỡ chữ khi đổi lớp, đổi ô giữ góc ảnh, thu phóng bằng hai ngón, xem hình thu nhỏ của mẫu và vùng che. Kiểm tra lưu lại khi rớt kết nối và cùng chỉnh ở hai cửa sổ. | 5.72.1 |
 | Story ảnh đợt 1 | Đăng bài → Story mở trình soạn với hai món mẫu, ba bố cục, chỉnh chữ, ảnh, logo, lưu nháp, dùng lại mẫu và xuất JPEG 1080 × 1920. | 5.72.0 |
 | Radar kéo về bài không phải gậy | App từng tự thêm nhầm một nhóm bán đồ khác. Giờ chỉ tự thêm nhóm có bài nhắc tới gậy, tự loại nhóm lạc đề và ẩn bài nó kéo về. | 5.71.0 |
@@ -109,6 +110,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Khách hỏi và báo cáo
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Gom khách của 3 acc về một chỗ | Tab Khách gom theo người từ bình luận và tin dán tay, có Hẹn, Ghi bán, gộp người. Không tự đọc Messenger. | 5.73.0 |
+| Tự trả lời không gửi được câu nào | Nhận đúng ô trả lời nằm dưới bình luận, đọc bài mới trước khi bài cũ chiếm hết lượt. Chưa thử trên Facebook thật. | 5.73.0 |
 | Trả lời trên Facebook rồi mà Radar vẫn nhắc | Tự nhận ra câu đã trả lời, có nút Đã trả lời rồi | 5.45.2, 5.47.1 |
 | Khách hỏi mà app không trả lời | Nhận thêm nhiều kiểu câu, chừa 20% lượt cho khách, ghi lý do chưa trả lời | 5.50.0 |
 | Báo cáo gọn, chỉ xem tổng quát, không trùng | Gom về Trang chủ | 5.49.0 |

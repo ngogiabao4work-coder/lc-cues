@@ -107,6 +107,7 @@ test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải 
 
   await page.click('#preview');
   const picture = page.locator('#viewer img');
+  await page.locator('#viewer[open]').waitFor();   // ảnh xuất xong khung mới mở
   await picture.evaluate(img => img.decode());
   const original = await picture.getAttribute('src');
   await page.click('#showZones');

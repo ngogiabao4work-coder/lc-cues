@@ -134,17 +134,20 @@ function createInbox(env = process.env, publicDir) {
 // Số yêu cầu mới cho Trang chủ. Trả ngay số đã biết và hỏi lại máy chủ ở nền, Trang chủ không phải chờ mạng.
 const FRESH = 5 * 60_000, RETRY = 60 * 60_000;
 function waitingCount(handle, now = Date.now) {
-  let count = 0, next = 0;
-  return () => {
+  let count = 0, next = 0, connected = false;
+  const read = () => {
     if (now() >= next) {
       next = now() + FRESH;
       Promise.resolve().then(() => handle({action:'stats'})).then(
-        report => { count = Number(report?.byStatus?.new) || 0; },
+        report => { count = Number(report?.byStatus?.new) || 0; connected = true; },
         // Chưa cấu hình showroom hoặc mất mạng thì không báo gì ở Trang chủ, lâu lâu mới thử lại.
-        () => { count = 0; next = now() + RETRY; });
+        () => { count = 0; connected = false; next = now() + RETRY; });
     }
     return count;
   };
+  // Đã hỏi được máy chủ lần gần nhất: phân biệt "không có yêu cầu" với "chưa kết nối".
+  read.connected = () => connected;
+  return read;
 }
 
 // Lần khởi động lại từ file BAT có thể thiếu môi trường của shortcut Windows.

@@ -4,7 +4,7 @@
 const navigation = (() => {
   const menu = $('#nav');
   const links = $$('#nav button[data-t]');
-  const shortcuts = links.filter(b => !['home','warehouse'].includes(b.dataset.t)).slice(0, 7);
+  const shortcuts = links.filter(b => !['home','inbox','warehouse'].includes(b.dataset.t)).slice(0, 7);
   const postButtons = $$('#po_sub button[data-p]');
   const moreTabs = $('#po_moreTabs');
   function expandPostTabs(open) {
@@ -38,7 +38,7 @@ const navigation = (() => {
   }
 
   function go(name, sub, side, restoring = false) {
-    if (name === 'post' && sub === 'cust') name = 'home';   // Khách hỏi nằm ở Trang chủ
+    if (name === 'post' && sub === 'cust') name = 'inbox';   // đường dẫn cũ của Khách hỏi
     if (name === 'stock') name = 'ctl';
     if (name === 'post' && sub === 'prices') name = 'warehouse';   // Bảng giá nằm trong Kho
     if (name === 'post' && (sub || read('lcr_posub')) === 'kg') {
@@ -89,7 +89,7 @@ const navigation = (() => {
       }
       renderPostTab(lastPost);
     } else {
-      ({ warehouse: () => warehouse.open(stockTab), home: window.homePanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
+      ({ warehouse: () => warehouse.open(stockTab), home: window.homePanel.open, inbox: window.inboxPanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: () => { tick(); window.stockPanel.refreshImport(); } })[tab]();
     }
     window.scrollTo({top: scrolls.get(hash) || 0, behavior: 'instant'});

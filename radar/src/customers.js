@@ -255,4 +255,4 @@ class Customers {
   }
 }
 
-module.exports={Customers};
+module.exports={Customers,person,facebook,zalo};

@@ -19,8 +19,8 @@ window.homePanel = (() => {
   root.innerHTML = `<div id="hmError" role="alert" hidden></div>
     <div id="hmContent">Đang đọc số liệu…</div>
     <dialog id="hmDialog" aria-labelledby="hmTitle"></dialog>`;
-  // Khung khách nằm ngoài phần tự vẽ lại để giữ câu trả lời đang soạn.
-  q('#hmContent').before(document.getElementById('po_custCard'));
+  // Dòng khách do inbox.js vẽ, nằm trên số liệu.
+  q('#hmContent').before(document.getElementById('ib_home'));
   const modal = q('#hmDialog');
   const notice = q('#hmError');
   function error(message) {

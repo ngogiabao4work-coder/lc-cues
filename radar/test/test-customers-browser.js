@@ -65,12 +65,16 @@ async function open(t,route,width=1280) {
   return p;
 }
 
-test('Radar và Khách hỏi mở cùng hồ sơ, giữ lịch sử bình luận và đơn, văn bản an toàn',async t=>{
+test('Radar và tab Khách mở cùng hồ sơ, giữ lịch sử bình luận và đơn, văn bản an toàn',async t=>{
   const p=await open(t,'radar');
   assert.equal(await p.locator('#nav [data-t=cmt]').count(),0);
+  // Câu đã đáp của khách này nằm ở mục Đã mời ib.
+  const inbox=require('./inbox-fixture')();
+  inbox.people=[inbox.person('fb:demo','Khách thử',{status:'ib',events:[inbox.event('pcmt:1','comment','a','Còn không?',0,'answered')]})];
+  await p.route('**/api/inbox*',inbox.handle);
   for(const [route,source] of [['radar','radar'],['post/cust','publication']]) {
     await p.goto(base+'/#'+route);
-    if(source==='publication')await p.click('#po_doneSummary');
+    if(source==='publication')await p.click('#ib_tabs [data-view=ib]');
     await p.click('[data-customer='+source+']');
     await p.locator('.cr-event').first().waitFor();
     const content=await p.innerText('#customerDialog');

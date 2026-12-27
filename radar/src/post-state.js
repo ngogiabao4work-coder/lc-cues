@@ -3,6 +3,15 @@ const { spinCount, capIssues } = require('./poster');
 const { waitReason } = require('./buyer-reply');
 const cache = new WeakMap();
 
+/* Câu lý do app chưa tự đáp, dùng chung cho Bài đăng và tab Khách. */
+function waitContext(st, s, now) {
+  const at = new Date(now), minute = at.getHours() * 60 + at.getMinutes(), issues = new Map(), budgets = new Map();
+  const once = (map, key, read) => { if (!map.has(key)) map.set(key, read()); return map.get(key); };
+  return c => waitReason(c, { now, on: s.on, replyOn: s.replyOn,
+    inWindow: minute >= s.win[0] && minute <= s.win[1], pausedUntil: Number(s.pausedUntil[c.acc] || 0),
+    budget: once(budgets, c.acc, () => st.commentBudget(c.acc, s)), issue: once(issues, c.jobId, () => st.replyIssue(st.job(c.jobId))) });
+}
+
 function readPostState(poster, newBuyerCount, revision) {
   const st = poster.store;
   // Giá Kho và tên các món trong bài tổng cũng thay đổi nội dung, dù updatedAt không đổi.
@@ -47,12 +56,9 @@ function readPostState(poster, newBuyerCount, revision) {
         caps: cached.caps,
         item: itemById.get(j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
     const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, p.jobId, p.postedAt, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
-      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer > 0 AND c.dismissedAt = 0 AND c.verified = ? ORDER BY c.replied = 1, CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
-    const now = Date.now(), at = new Date(now), minute = at.getHours() * 60 + at.getMinutes(), issues = new Map(), budgets = new Map();
-    const once = (map, key, read) => { if (!map.has(key)) map.set(key, read()); return map.get(key); };
-    const cust = buyerRows.all(1).map(c => ({ ...c, wait: waitReason(c, { now, on: s.on, replyOn: s.replyOn,
-      inWindow: minute >= s.win[0] && minute <= s.win[1], pausedUntil: Number(s.pausedUntil[c.acc] || 0),
-      budget: once(budgets, c.acc, () => st.commentBudget(c.acc, s)), issue: once(issues, c.jobId, () => st.replyIssue(st.job(c.jobId))) }) }));
+      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer > 0 AND c.dismissedAt = 0 AND c.closedAt = 0 AND c.verified = ? ORDER BY c.replied = 1, CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
+    const wait = waitContext(st, s, Date.now());
+    const cust = buyerRows.all(1).map(c => ({ ...c, wait: wait(c) }));
     return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items, runs: st.runs(40), customers: cust,
       unverifiedCustomers: buyerRows.all(0),
       newBuyers: newBuyerCount(),
@@ -73,4 +79,4 @@ function stateReader(poster, count, revisions, clock = Date.now) {
     return { ...data, calculatedAt: now };
   };
 }
-module.exports = { readPostState, stateReader };
+module.exports = { readPostState, stateReader, waitContext };

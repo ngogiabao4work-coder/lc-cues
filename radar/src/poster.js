@@ -43,6 +43,7 @@ const UP = require('./up-plan');
 const { inPageComments, readComments } = require('./comments');
 const listText = require('./list-text');
 const commentReplies = require('./comment-replies');
+const replyBox = require('./reply-box');
 const buyerReply = require('./buyer-reply');
 const { findWarning, pageText } = require('./fb-warning');
 const { publicationLink, postIdFromHref, postLink, captionMatch, normalizedCaption, needsReview, readGroupStatuses, REVIEW_WAIT, reviewDelay } = require('./publication-review');
@@ -380,6 +381,7 @@ class PostStore {
       for (const postId of buyerReply.relabel(x, Date.now() - 7 * DAY)) this.updateCommentCounts(postId);
       db.saveSettings({ postBuyerV1: true });
     }
+    require('./inbox-schema').install(this);
     JP.install(x);
     x.exec("CREATE UNIQUE INDEX IF NOT EXISTS pact_confirmed_comment ON pact(postId,facebookCommentId) WHERE facebookCommentId != ''");
     for (const j of x.prepare(`SELECT id, acc, caption, captions FROM pjob`).all()) {   // caption cũ (1 bản) → bản của acc chính
@@ -859,7 +861,7 @@ class PostStore {
         else row = x.prepare('UPDATE ppost SET ups = ups + 1, nextUpAt = ? WHERE id = ? AND ups < upsMax AND nextUpAt <= ?')
           .run(now + rnd(...this.settings().upGap) * H, p.id, now);
       }
-      if (action === 'reply') row = x.prepare('UPDATE pcmt SET replied = -1, replyText = ?, replyAt = 0 WHERE id = ? AND postId = ? AND buyer = 1 AND handled = 0 AND replied = 0 AND verified = 1 AND dismissedAt = 0')
+      if (action === 'reply') row = x.prepare('UPDATE pcmt SET replied = -1, replyText = ?, replyAt = 0 WHERE id = ? AND postId = ? AND buyer = 1 AND handled = 0 AND replied = 0 AND verified = 1 AND dismissedAt = 0 AND closedAt = 0')
         .run(text, targetId, p.id);
       const event = row.changes ? x.prepare('INSERT INTO pact (acc, kind, t, postId, text, scheduledAt) VALUES (?, ?, ?, ?, ?, ?)')
         .run(p.acc, action, now, p.id, text, scheduledAt || 0) : null;
@@ -898,7 +900,7 @@ class PostStore {
     try {
       const at = Date.now();
       const rows = x.prepare(`UPDATE pcmt SET dismissedAt = ?, replyAt = 0 WHERE buyer > 0 AND dismissedAt = 0
-        AND ((? = 1 AND verified = 0) OR id = ? OR id <= ?) RETURNING id, postId`).all(at, Number(unverified), id, through);
+        AND ((? = 1 AND verified = 0 AND closedAt = 0) OR id = ? OR (id <= ? AND closedAt = 0)) RETURNING id, postId`).all(at, Number(unverified), id, through);
       for (const postId of new Set(rows.map(row => row.postId))) this.updateCommentCounts(postId);
       x.exec('COMMIT');
       if (rows.length) this.lastBuyerRemoval = { at, ids: rows.map(row => row.id), token: require('node:crypto').randomUUID() };
@@ -933,24 +935,24 @@ class PostStore {
     // Nếu đã bấm gửi tự động, chỉ cho khách xem kết quả và tự xác nhận sau khi kiểm tra.
     const result = this.x.prepare(`UPDATE pcmt SET handled=1, replyAt=0, replyText='', buyer=1,
       replied=CASE WHEN ? THEN 1 ELSE replied END
-      WHERE id=? AND buyer>0 AND verified=1 AND dismissedAt=0
+      WHERE id=? AND buyer>0 AND verified=1 AND dismissedAt=0 AND closedAt=0
         AND (replied=0 OR (? AND replied=-1))`).run(Number(confirm), id, Number(confirm));
     if (!result.changes) throw Object.assign(new Error('Bình luận đã thay đổi. Kiểm tra lại trước khi trả lời.'), { http:409 });
   }
   /* Hoàn tác "Đã trả lời rồi": đưa câu về danh sách chờ em, app vẫn không tự trả lời câu này. */
   reopenReply(id) {
     const result = this.x.prepare(`UPDATE pcmt SET replied=0 WHERE id=? AND replied=1 AND handled=1 AND replyText=''
-      AND verified=1 AND dismissedAt=0`).run(id);
+      AND verified=1 AND dismissedAt=0 AND closedAt=0`).run(id);
     if (!result.changes) throw Object.assign(new Error('Bình luận đã thay đổi. Tải lại danh sách.'), { http:409 });
   }
   /* Câu khách còn chờ mà chưa thấy em trả lời trên trang, để mở phần phản hồi thu gọn dưới đó. */
   waitingComments(p, result, s) {
     const own = commentReplies.ownReplies(result, s), names = new Set([...s.ownAuthors, ...s.accs.map(a => a.name)].map(C.strip));
-    const find = this.x.prepare('SELECT buyer, replied, dismissedAt, replyAt FROM pcmt WHERE postId = ? AND facebookId = ?');
+    const find = this.x.prepare('SELECT buyer, replied, dismissedAt, closedAt, replyAt FROM pcmt WHERE postId = ? AND facebookId = ?');
     const waiting = result.comments.filter(c => {
       if (c.reply || !c.id || names.has(C.strip(c.author)) || commentReplies.answerTo(c, own, result.comments)) return false;
       const row = find.get(p.id, c.id);
-      return row ? row.buyer && row.replied !== 1 && !row.dismissedAt : buyerReply.readComment(c.text).buyer > 0;
+      return row ? row.buyer && row.replied !== 1 && !row.dismissedAt && !row.closedAt : buyerReply.readComment(c.text).buyer > 0;
     });
     // Người sắp được app trả lời thì mở trước, để không trả lời trùng câu em đã viết.
     const due = c => find.get(p.id, c.id)?.replyAt || Infinity, at = new Map(waiting.map(c => [c, due(c)]));
@@ -2476,7 +2478,7 @@ class AccountRunner {
     const link = publicationLink(p.link, p.gid);
     if (!link || publicationLink(this.page.url(), p.gid) !== link) return false;
     if (!commentId) return true;
-    return !!st.x.prepare('SELECT 1 FROM pcmt WHERE id = ? AND postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0 AND handled = 0 AND replied = 0')
+    return !!st.x.prepare('SELECT 1 FROM pcmt WHERE id = ? AND postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0 AND closedAt = 0 AND handled = 0 AND replied = 0')
       .get(commentId, p.id);
   }
 
@@ -2533,7 +2535,8 @@ class AccountRunner {
         this.log('warn', `Trả lời khách chưa gửi (${p.groupName || p.gid}): ${why}`);
         try { const f = path.join(SHOT_DIR, `${p.acc}-${p.gid}-${Date.now()}-reply`); fs.mkdirSync(SHOT_DIR, { recursive: true });
           await this.page.screenshot({ path: f + '.png' }).catch(() => { });
-          fs.writeFileSync(f + '.json', JSON.stringify({ at: new Date().toISOString(), why, url: this.page.url(), target: { id: target.id, author: target.author, text: String(target.text || '').slice(0, 80), target: target.target } }, null, 1));
+          const boxes = await replyBox.describeBoxes(this.page, target.target, target.author).catch(() => []);   // cấu trúc các ô nhập, không lấy chữ
+          fs.writeFileSync(f + '.json', JSON.stringify({ at: new Date().toISOString(), why, url: this.page.url(), target: { id: target.id, author: target.author, text: String(target.text || '').slice(0, 80), target: target.target }, boxes }, null, 1));
         } catch { }
       }
       return { attempted: false, confirmed: false, why, stop };
@@ -2544,7 +2547,7 @@ class AccountRunner {
     if (target && !reply) return skip('không còn thấy bình luận của khách (đã xoá / sửa / bị ẩn)');
     if (target && commentReplies.answerTo(reply, before.ownComments, before.comments)) {
       st.x.prepare(`UPDATE pcmt SET replied=1, handled=1, replyAt=0
-        WHERE id=? AND postId=? AND facebookId=? AND dismissedAt=0 AND replied=0`).run(target.rowId, p.id, target.id);
+        WHERE id=? AND postId=? AND facebookId=? AND dismissedAt=0 AND closedAt=0 AND replied=0`).run(target.rowId, p.id, target.id);
       return { attempted: false, confirmed: true };
     }
     if (target && commentReplies.ownReplies(before, st.settings()).some(c => c.parentId === target.id)) {
@@ -2654,12 +2657,12 @@ class AccountRunner {
     const inWin = (() => { const m = new Date().getHours() * 60 + new Date().getMinutes(); return m >= s.win[0] && m <= s.win[1]; })();
     const budget = st.commentBudget(acc, s), open = st.openBudget(acc, s);
     const firsts = s.firstOn && inWin && open > 0 ? st.dueFirst(acc, now, firstOnly ? 1 : 3) : [];
-    const check = firstOnly ? [] : x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId WHERE p.acc = ? AND p.link != '' AND p.status = 'ok' AND p.nextCheckAt <= ? AND p.postedAt > ? ORDER BY ${buyerReply.CHECK_ORDER} LIMIT ?`).all(acc, now, now - 4 * DAY, ...buyerReply.checkOrderArgs(now), rint(2, 4));
+    const check = firstOnly ? [] : buyerReply.dueChecks(x, acc, now, rint(2, 4));
     // 3) trả lời tới hạn
     const replies = s.replyOn && inWin && budget > 0 && (!firstOnly || budget === 1) ? x.prepare(`SELECT p.* FROM ppost p JOIN pjob j ON j.id = p.jobId
       WHERE p.acc = ? AND p.status = 'ok' AND p.link != '' AND j.active = 1 AND j.status != 'daban'
         AND (j.itemId != '' OR j.kind IN ('tong','kygui')) AND p.itemId=j.itemId
-        AND p.postedAt > ? AND EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer = 1 AND c.verified = 1 AND c.dismissedAt = 0 AND c.handled = 0
+        AND p.postedAt > ? AND EXISTS (SELECT 1 FROM pcmt c WHERE c.postId = p.id AND c.buyer = 1 AND c.verified = 1 AND c.dismissedAt = 0 AND c.closedAt = 0 AND c.handled = 0
           AND c.replied = 0 AND c.facebookId != '' AND c.replyAt > 0 AND c.replyAt <= ?)
         ORDER BY p.lastCheckAt, p.id LIMIT 3`).all(acc, now - 4 * DAY, now) : [];
     if (firstOnly && replies.length) return; // Để lượt cuối cho khách trong vòng kiểm tra định kỳ.
@@ -2730,7 +2733,7 @@ class AccountRunner {
       if (!inWin || st.replyIssue(j)) continue;
       const price = st.priceOf(j);
       // trả lời khách tới hạn trên bài này
-      for (const r of x.prepare(`SELECT id, facebookId, text FROM pcmt WHERE postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0
+      for (const r of x.prepare(`SELECT id, facebookId, text FROM pcmt WHERE postId = ? AND buyer = 1 AND verified = 1 AND dismissedAt = 0 AND closedAt = 0
         AND handled = 0 AND replied = 0 AND replyAt > 0 AND replyAt <= ?`).all(p.id, Date.now())) {
         if (this.eng.updating || !s.replyOn || st.commentBudget(acc, st.settings()) <= 0) break;
         const target = visible.get(r.id);
@@ -3134,7 +3137,7 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
   const no = (why, code = '') => { note.why = why; note.code = code; return false; };
   await checkWarn(page);
   if (!beforeSend()) return null;
-  let box = null, sameComment;
+  let box = null, sameComment, found = false;
   const EDIT = 'div[role="textbox"][contenteditable="true"]';
   if (target) {
     if (/[\r\n]/.test(text)) return no('câu trả lời có xuống dòng');
@@ -3156,19 +3159,26 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
     const own = art.locator(`:scope :not(${selector} [role="article"] *)`);
     const rep = art.getByRole('button', { name: /^(Phản hồi|Trả lời|Reply)$/i }).and(own).filter({ visible:true });
     if (await rep.count() !== 1) return no('không thấy nút Phản hồi dưới bình luận (thấy ' + await rep.count().catch(() => '?') + ')');
+    await replyBox.markBoxes(page);
     await rep.click(); await page.waitForTimeout(rnd(900, 1800));
     box = art.locator(EDIT).and(own).filter({ visible: true });
     // Có bố cục đặt ô ở cạnh bình luận. Chỉ theo liên kết aria-controls của đúng nút vừa bấm.
     if (!await box.count()) {
-      const control = await rep.getAttribute('aria-controls', {timeout:1000});
-      if (!/^[\w:-]+$/.test(control || '')) return no('bấm Phản hồi nhưng không mở ra ô trả lời');
-      const linked = `[id="${control}"]`;
-      box = page.locator(`${EDIT}${linked}, ${linked} ${EDIT}`).filter({ visible:true });
-      if (await box.count() !== 1 || !await box.evaluate((el, selector) => {
-        const owner = document.querySelector(selector), scope = '[role="dialog"], main, [role="main"]';
-        return owner && !el.hasAttribute('data-lcr-comment-box') &&
-          el.closest(scope) === owner.closest(scope) && /^(trả lời|phản hồi|reply)/i.test(el.getAttribute('aria-label') || '');
-      }, selector)) return no('ô trả lời mở ra không thuộc bình luận của khách');
+      const control = await rep.getAttribute('aria-controls', {timeout:1000}).catch(() => '');
+      if (/^[\w:-]+$/.test(control || '')) {
+        const linked = `[id="${control}"]`;
+        box = page.locator(`${EDIT}${linked}, ${linked} ${EDIT}`).filter({ visible:true });
+        if (await box.count() !== 1 || !await box.evaluate((el, selector) => {
+          const owner = document.querySelector(selector), scope = '[role="dialog"], main, [role="main"]';
+          return owner && !el.hasAttribute('data-lcr-comment-box') &&
+            el.closest(scope) === owner.closest(scope) && /^(trả lời|phản hồi|reply)/i.test(el.getAttribute('aria-label') || '');
+        }, selector)) return no('ô trả lời mở ra không thuộc bình luận của khách');
+      } else {
+        // Facebook đặt ô ngay dưới bình luận nhưng ngoài khung của nó (v5.72.0).
+        box = await replyBox.findReplyBox(page, art, target.author);
+        if (!box) return no('bấm Phản hồi nhưng không mở ra ô trả lời');
+        found = true;
+      }
     }
   } else if (publication) {
     if (!(await page.evaluate(inPageComments, publication)).confirmed) return no('chưa nhận ra đúng khung bài trên trang');
@@ -3193,11 +3203,14 @@ async function commentOnPost(page, text, target = null, beforeSend = () => true,
   const normalize = value => C.lower(value).replace(/[\u200b\ufeff]/g, '').replace(/\s+/g, ' ').trim();
   const prefix = normalize(await box.innerText());
   // Facebook có thể chèn sẵn thẻ tên khách. Giữ nguyên thẻ, tuyệt đối không ghi đè một bản nháp.
+  // Ô do lần bấm này mở ra mà chỉ có đúng tên khách thì đó là thẻ tên, dù không mang dấu hiệu của thẻ.
   if (prefix && (!target || prefix !== normalize(target.author) ||
-      !await box.locator('[contenteditable="false"],a[href]').count())) return no('ô nhập đang có sẵn chữ khác (bản nháp) – không ghi đè');
+      !(found || await replyBox.isFresh(box) || await box.locator('[contenteditable="false"],a[href]').count()))) return no('ô nhập đang có sẵn chữ khác (bản nháp) – không ghi đè');
   if (prefix) {
     await box.focus();
     await box.press('End');
+    // Tên đang bị bôi chọn mà gõ tiếp là mất tên.
+    if (!await box.evaluate(() => getSelection().isCollapsed)) return no('không bỏ chọn được thẻ tên khách');
   } else await box.click();
   await page.waitForTimeout(rnd(500, 1200));
   if (target && !await box.evaluate(el => el === document.activeElement || el.contains(document.activeElement))) return no('không đặt được con trỏ vào ô trả lời');

@@ -378,48 +378,40 @@ test('Quét chung chờ lưu thay đổi tài khoản, lỗi lưu thì không qu
   assert.deepEqual(calls,[edit, edit, edit, 'start']);
 });
 
-test('Thẻ khách vẽ lại khi đang xoá vẫn chặn bấm lặp, có thể thử lại sau lỗi', async t => {
+test('Dòng khách vẽ lại khi đang cất vẫn chặn bấm lặp, có thể thử lại sau lỗi', async t => {
   const page = await pageFor(t);
   await page.route('**/*', r => new URL(r.request().url()).origin === base && r.request().method() === 'GET' ? r.continue() : r.abort());
-  await page.goto(base + '/#home');
-  await page.waitForFunction(() => !!PO?.customers);
-  const actual = await page.evaluate(async () => {
-    const host = document.querySelector('#po_cust');
-    const row = { id: 9, verified: 1, replied: 0, seenAt: Date.now(), author: '🔥 An', text: '✅ Còn không?', groupName: '📦 Nhóm' };
-    const originalRows = PO.customers;
-    const draw = () => {
-      PO.customers = [{...row, seenAt: row.seenAt + calls}];
-      poCust();
-      return host.querySelector('button[data-task="poCustDismiss:9"]');
-    };
-    let resolve, calls = 0, confirms = 0;
-    const original = window.confirm, originalApi = window.api;
-    try {
-      window.confirm = () => { confirms++; return false; };
-      window.api = (url, ...args) => {
-        if (url !== '/api/post/cmt/dismiss') return originalApi(url, ...args);
-        calls++;
-        return new Promise((_, reject) => { resolve = () => reject(new Error('Lỗi thử')); });
-      };
-      const first = draw();
-      first.click();
-      const immediate = calls === 1;
-      first.click();
-      const next = draw();
-      await new Promise(requestAnimationFrame);
-      next.click();
-      const busy = next.getAttribute('aria-busy');
-      resolve();
-      await new Promise(requestAnimationFrame);
-      const ready = !next.hasAttribute('aria-busy');
-      next.click();
-      resolve();
-      await new Promise(requestAnimationFrame);
-      return { immediate, calls, confirms, busy, ready, redrawn: next !== first,
-        texts: [row.author, row.text, row.groupName].every(x => host.textContent.includes(x)) };
-    } finally { window.confirm = original; window.api = originalApi; PO.customers = originalRows; poCust(); }
+  const inbox = require('./inbox-fixture')();
+  const row = inbox.person('msg:9', '🔥 An', {waitSince:Date.now(), events:[inbox.event('msg:9','chat','a','✅ Còn không? 📦',0)]});
+  inbox.people = [row];
+  const sent = [], held = [];
+  await page.route('**/api/inbox*', route => {
+    if (route.request().method() === 'GET') return inbox.handle(route);
+    sent.push(route.request().postDataJSON());
+    held.push(route);
   });
-  assert.deepEqual(actual, { immediate: true, calls: 2, confirms: 0, busy: 'true', ready: true, redrawn: true, texts: true });
+  let confirms = 0;
+  page.on('dialog', d => { confirms++; return d.dismiss(); });
+  await page.goto(base + '/#inbox');
+  const answered = page.locator('#ib_list [data-key="msg:9"] [data-act=answered]');
+  await answered.click();
+  await answered.and(page.locator('[aria-busy=true]')).waitFor();
+  await answered.click({force:true});
+  // Dữ liệu đổi, dòng được vẽ lại trong lúc máy chủ chưa trả lời.
+  row.events[0].text += ' nữa';
+  await page.evaluate(() => window.inboxPanel.open());
+  await page.locator('#ib_list', {hasText:'📦 nữa'}).waitFor();
+  assert.equal(await answered.getAttribute('aria-busy'), 'true');
+  await answered.click({force:true});
+  assert.equal(sent.length, 1);
+  await held[0].fulfill({status:500, json:{error:'Lỗi thử'}});
+  await page.locator('#ib_list [data-act=answered]:not([aria-busy])').waitFor();
+  await answered.click();
+  await answered.and(page.locator('[aria-busy=true]')).waitFor();
+  assert.equal(sent.length, 2);
+  await held[1].fulfill({status:500, json:{error:'Lỗi thử'}});
+  assert.equal(confirms, 0);
+  assert.match(await page.locator('#ib_list').innerText(), /🔥 An[\s\S]*✅ Còn không\? 📦 nữa/);
 });
 
 test('Nút lưu mục tiêu chỉ áp dụng cho tài khoản đã chọn, giữ nháp riêng khi chuyển tài khoản', async t => {
@@ -611,10 +603,10 @@ test('Alt+1…7 theo menu, đúng gợi ý phím và không đổi trang khi có
   await expectPage(page, 'set');
 });
 
-test('menu chính còn năm mục, mục Thêm tự đóng khi về màn chính', async t => {
+test('menu chính còn sáu mục, mục Thêm tự đóng khi về màn chính', async t => {
   const page = await navigationPage(t);
   await page.goto(base + '/#home');
-  assert.deepEqual(await page.locator('#nav button[data-t]:visible').evaluateAll(b => b.map(x => x.dataset.t)), ['home','radar','warehouse','post','web']);
+  assert.deepEqual(await page.locator('#nav button[data-t]:visible').evaluateAll(b => b.map(x => x.dataset.t)), ['home','inbox','radar','warehouse','post','web']);
   await page.locator('#navMoreBtn').click();
   await page.locator('#nav [data-t=grp]').click();
   await expectPage(page, 'grp');
@@ -765,7 +757,7 @@ test('huy hiệu 0, 99, 100 và hai số lớn đồng thời, không rút gọn
       exact:parent.lastElementChild.getAttribute('aria-label')};
   });
   assert.deepEqual(result, {radar:[['0',false,'0 bài'],['1',true,'1 bài'],['99',true,'99 bài'],
-    ['99+',true,'100 bài'],['99+',true,'247 bài']], places:['home','post'], fits:true, exact:'123 món'});
+    ['99+',true,'100 bài'],['99+',true,'247 bài']], places:['inbox','post'], fits:true, exact:'123 món'});
 });
 
 test('mở Món sau lượt tải huy hiệu ở nền vẫn vẽ đủ hàng ngay lần đầu', async t => {

@@ -1,11 +1,24 @@
 # LC Radar – Hướng dẫn
 
-## v5.73.0 – Lịch thử Story trong ngày
+## v5.74.0 – Lịch thử Story trong ngày
 
 - Vào **Đăng bài → Story** để xem 5 tin của Bá Long và 5 tin của Eric. **Soạn tin** mở lại nháp riêng. Bấm một ảnh để sửa đúng tin đó, khóa bố cục, bỏ qua hoặc đổi chỗ. **Chỉnh lịch** đặt số tin, giờ Việt Nam và người xem dự kiến.
 - **Xem liền** phát lần lượt các ảnh. Lọc theo hồ sơ để duyệt hoặc tải riêng. **Tải ZIP** chứa JPEG 1080 × 1920 của các tin đủ điều kiện. Bật **Yêu cầu duyệt cả ngày trước khi tải** để chờ duyệt đủ hai hàng.
 - Thử duyệt 10 tin rồi mở một tin có giá, chọn **Thử đổi giá mẫu**. Tin đổi giá cần duyệt lại. Lịch mẫu dùng lại ảnh minh họa cho nhiều mã, tách khỏi Kho.
 - **Kho của em** dùng giá đăng, hàng nhà còn bán và ảnh khớp bản web đã công khai. Cần đồng bộ Kho và Drive trong 5 phút qua. Bấm cập nhật để kiểm tra lại các món thiếu. Đây là lịch ngoại tuyến, chỉ lưu trên máy và xuất ảnh.
+
+## v5.73.0 – Tab Khách: khách của cả 3 acc về một chỗ
+
+- **Tab Khách mới** nằm ngay dưới Trang chủ. Một người hỏi ở nhiều bài, nhiều acc chỉ còn một dòng, ai chờ lâu nằm trên. Trang chủ chỉ còn một dòng cho biết mấy khách cần đáp.
+- **Bốn mục:** Cần đáp, Đã mời ib, Hẹn, Xong. Bấm **Hẹn** thì khách tạm rời Cần đáp, tới giờ hoặc khách hỏi tiếp thì hiện lại. Ghi bán xong thì tự qua Xong.
+- **Khách nhắn Messenger, tin chờ hoặc Zalo:** chép tin, qua tab Khách bấm Ctrl+V rồi Enter. Radar không mở và không đọc Messenger, để ba acc an toàn.
+- **Đã xem tin:** xem Messenger và tin chờ của acc nào xong thì bấm nút ở acc đó. Acc có khách vừa được mời ib mà em chưa xem tin thì tô vàng.
+- **Cùng tên, có thể là một người** thì Radar chỉ hỏi, em bấm **Gộp** hay **Không phải**. Gộp nhầm thì Thêm → Tách ra.
+- **Cất** là đã xong nhưng vẫn tính là khách hỏi. **Không phải khách** mới bỏ khỏi thống kê. Lần mở đầu tiên, các câu hỏi mua thật em từng xoá được tính lại vào thống kê, không hiện lại thành việc phải làm.
+- Phím tắt: ↑ ↓ chọn, Enter xem thêm, T mở Facebook, E sửa câu, D đã đáp, H hẹn.
+- **Tự trả lời:** nhận ra ô trả lời Facebook mở bên dưới bình luận, trước đây Radar tưởng là không mở được. Chưa chạy trên Facebook thật, nên em xem giúp câu đầu tiên app tự đáp.
+- **Đọc bình luận:** bài mới lên không còn phải chờ sau các bài cũ quá hạn. Số bài mở mỗi lượt giữ nguyên.
+- Bỏ mục Câu hỏi cũ chưa xác minh và nút Xóa hết của khung Khách hỏi cũ.
 
 ## v5.72.1 – Chỉnh Story trên máy tính và điện thoại
 
