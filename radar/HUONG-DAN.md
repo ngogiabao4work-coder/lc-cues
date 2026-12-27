@@ -1,6 +1,6 @@
 # LC Radar – Hướng dẫn
 
-## v5.75.0 – Tin Messenger của cả 3 acc tự vào tab Khách
+## v5.76.0 – Tin Messenger của cả 3 acc tự vào tab Khách
 
 - **Một danh sách cho mọi tin:** tin nhắn thường và tin nhắn chờ của từng acc tự hiện trong tab Khách, cạnh bình luận dưới bài. Khoảng 10 giây đọc một lần.
 - **Nối một lần cho mỗi acc:** vào tab Khách, bấm **Nối Messenger** và làm theo 3 bước. Mỗi acc cần một trình duyệt hoặc hồ sơ Chrome riêng, để yên hai tab Tin nhắn và Tin chờ. Không dùng cửa sổ Radar đang đăng bài.
@@ -9,6 +9,13 @@
 - Mỗi acc có dòng báo đang đọc, tab đang ngủ hay chưa mở tab. Acc nào không đọc được thì tô vàng, em xem tay như cũ.
 - **Giới hạn:** Radar chỉ thấy câu cuối của mỗi cuộc chat. Khách gửi liền mấy câu thì mở chat để xem đủ. Lần nối đầu chỉ lấy tin chưa đọc và tin chờ trong 14 ngày.
 - Tiện ích chỉ đọc danh sách chat đang hiện trên màn hình. Nó không bấm, không gửi, không tải lại trang Facebook và không đọc mật khẩu hay cookie. Mới thử với trang giả, chưa chạy trên Messenger thật.
+
+## v5.75.0 – Làm ảnh và video Story, ghép nhạc trên máy
+
+- **Đăng bài → Story** mở trình soạn. Chọn **Thêm ảnh hoặc video** hoặc kéo tệp vào. Ở màn hình nhỏ chọn **Tệp**. Mỗi tệp là một tin có nháp riêng trong trình duyệt trên máy này. Bấm **Lịch hôm nay** để về lịch ảnh.
+- Chọn **Nhạc** và mở tệp âm thanh của em. Kéo trên sóng âm để chọn đoạn, chỉnh nhạc nền và tiếng gốc rồi **Nghe thử**. Với ảnh, chọn 3–60 giây. Đoạn nhạc ngắn sẽ lặp từ điểm đã chọn. Gỡ nhạc để trở lại ảnh tĩnh.
+- Với video, kéo hai mép vàng để cắt hoặc nhập giây đầu và cuối. **Xem trước** dựng tệp có thể tải ngay. Giữ thẻ Chrome ở phía trước suốt lúc xuất. Ảnh tĩnh lưu JPEG, video và ảnh có nhạc lưu MP4. Tệp và nhạc riêng nằm trong trình duyệt, tách khỏi lịch ảnh của Kho.
+- **Lịch hôm nay → Quyền đăng Story** cho biết đã kiểm tra được gì ở hai hồ sơ và còn thiếu bằng chứng nào cho từng Trang.
 
 ## v5.74.0 – Lịch thử Story trong ngày
 

@@ -32,6 +32,15 @@ summary { cursor:pointer; color:var(--copper); font-weight:600; }
 .warn, .tile .warn { color:var(--copper); }
 .label { overflow:hidden; text-overflow:ellipsis; text-align:center; font-weight:500; }
 footer { justify-content:space-between; flex-wrap:wrap; }
+#inspect { padding:4px 8px; border:none; min-height:34px; text-decoration:underline; text-underline-offset:4px; }
+#destinations { width:580px; line-height:1.55; overflow-wrap:anywhere; }
+#destinations h3 { border-top:1px solid var(--line); padding-top:16px; font-size:16px; }
+#destinations dl { display:grid; grid-template-columns:80px 1fr; gap:8px; }
+#destinations dt { font-weight:650; }
+#destinations dd { margin:0; }
+#destinations p { font-size:14px; margin:10px 0; }
+#destinations .refs { display:flex; gap:14px; flex-wrap:wrap; margin:20px 0 0; }
+#destinations a { text-decoration:underline; text-underline-offset:4px; }
 footer label, .tools label:has(input[type=checkbox]) { display:flex; align-items:center; gap:6px; }
 footer input, .tools input[type=checkbox] { flex:none; }
 input[type=checkbox] { margin:0 4px 0 0; vertical-align:middle; }

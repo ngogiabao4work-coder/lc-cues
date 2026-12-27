@@ -29,8 +29,9 @@ window.StoryRender = (() => {
   function drawPhoto(ctx, doc, images, [left, top, w, h], index) {
     const photo = doc.photos[index];
     const image = images[photo.index];
-    if (!image?.naturalWidth) throw new Error('Thiếu ảnh cho ô ' + (index + 1));
-    const iw = image.naturalWidth, ih = image.naturalHeight;
+    const iw = image?.videoWidth || image?.naturalWidth;
+    const ih = image?.videoHeight || image?.naturalHeight;
+    if (!iw || !ih) throw new Error('Thiếu ảnh cho ô ' + (index + 1));
     const x = left + w / 2, y = top + h / 2;
     const offsetX = clamp(photo.x, -w * 0.44, w * 0.44);
     const offsetY = clamp(photo.y, -h * 0.44, h * 0.44);
@@ -55,6 +56,10 @@ window.StoryRender = (() => {
     }
     ctx.translate(offsetX, offsetY);
     ctx.rotate(radians(photo.angle));
+    const fx = doc.effects;
+    if (fx) {
+      ctx.filter = 'brightness(' + fx.light + '%) contrast(' + fx.contrast + '%) saturate(' + fx.color + '%)';
+    }
     ctx.drawImage(image, -iw * scale / 2, -ih * scale / 2, iw * scale, ih * scale);
     ctx.restore();
     const cropped = rotated.w * scale + 2 * Math.abs(offsetX) > w + 1 ||

@@ -61,6 +61,11 @@ const StoryModel = (() => {
   };
 
   function validate(doc) {
+    if (doc?.effects && typeof doc === 'object' && Object.hasOwn(doc,'effects')) {
+      const { effects, ...base } = doc;
+      const percent = between(0,200);
+      return check(effects, { light:percent, contrast:percent, color:percent }) && validate(base);
+    }
     return check(doc, {
       layout:v => ['clean','price','collage'].includes(v), background:color, blur:bool,
       photos:arr => Array.isArray(arr) && arr.length === (doc.layout === 'collage' ? 3 : 1) &&

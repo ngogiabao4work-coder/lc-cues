@@ -50,9 +50,30 @@
     <div id="profiles"></div>
     <footer>
       <span id="note">Lịch thử ngoại tuyến · Giờ Việt Nam</span>
+      <button id="inspect">Quyền đăng Story</button>
       <label><input type="checkbox" id="strict"> Yêu cầu duyệt cả ngày trước khi tải</label>
     </footer>
   </section>
+  <dialog id="destinations" aria-labelledby="checkTitle">
+    <div class="heading"><h2 id="checkTitle">Quyền đăng Story</h2><button class="icon" data-close aria-label="Đóng">×</button></div>
+    <p>Đánh giá ngày 27/12/2026 · Radar đang ở bước xuất tệp.</p>
+    <h3>Hồ sơ cá nhân</h3>
+    <dl>
+      <dt>Bá Long</dt><dd>Đã thấy tên Bá Long và nút chọn ảnh hoặc video.</dd>
+      <dt>Eric</dt><dd>Đã thấy tên Eric Ngo sau bước tiếp tục với hồ sơ đã lưu.</dd>
+    </dl>
+    <p>Khảo sát ngày 26/12 dừng ở hộp chọn tệp trống. Cả hai có nút riêng tư. Lựa chọn “Bạn bè” hay “Công khai” trên lịch chỉ là dự kiến.</p>
+    <p>Chưa xác nhận quyền tự đăng lên hồ sơ, ID đích, người xem thực tế và cách đọc lại mã tin. Chia sẻ di động mở trình soạn để chủ hồ sơ tự đăng.</p>
+    <h3>Fanpage</h3>
+    <p>Cần xác nhận Page ID mỗi Trang và quyền của người quản lý. Nhiều tài khoản quản lý cùng một Trang chỉ tính một đích.</p>
+    <details>
+      <summary>Điều kiện kiểm tra và đối soát</summary>
+      <p>Cần quyền tạo nội dung (CREATE_CONTENT), mã truy cập Trang và các quyền pages_manage_posts, pages_read_engagement, pages_show_list. Chưa xác minh các quyền này cho Trang cụ thể.</p>
+      <p>Đối chiếu danh sách tin của đúng Page ID theo mã bài, mã và loại tệp, thời điểm và trạng thái đã đăng. Cần kiểm tra riêng người xem. Nếu thiếu bằng chứng, giữ trạng thái chưa rõ và tránh gửi trùng.</p>
+    </details>
+    <p class="refs"><a href="https://developers.facebook.com/documentation/sharing/sharing-to-stories" target="_blank" rel="noreferrer">Chia sẻ trên điện thoại ↗</a>
+      <a href="https://developers.facebook.com/documentation/video-api/page-stories-api" target="_blank" rel="noreferrer">Story của Trang ↗</a></p>
+  </dialog>
   <dialog id="settings">
     <form>
       <div class="heading"><h2></h2><button class="icon" type="button" data-close aria-label="Đóng">×</button></div>

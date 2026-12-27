@@ -7,6 +7,11 @@
   <link rel="icon" href="/favicon.ico">
   <link rel="stylesheet" href="/theme-lccues.css">
   <link rel="stylesheet" href="/story.css">
+  <link rel="stylesheet" href="/story-studio.css">
+  <script defer src="/story-library.js"></script>
+  <script defer src="/story-video.js"></script>
+  <script defer src="/story-media.js"></script>
+  <script defer src="/story-music.js"></script>
   <script defer src="/story-products.js"></script>
   <script defer src="/story-model.js"></script>
   <script defer src="/story-render.js"></script>
@@ -34,7 +39,7 @@
     <a href="/#post/cal" id="return" class="icon" aria-label="Về Đăng bài" title="Về Đăng bài"><svg><use href="#back"/></svg></a>
     <div class="title">
       <h1>Soạn tin</h1>
-      <a id="today" href="/story-day.html">Hôm nay</a>
+      <a id="today" href="/story-day.html"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>Lịch hôm nay</a>
     </div>
     <label class="product">Sản phẩm mẫu<select id="product" aria-label="Sản phẩm mẫu"></select></label>
     <span id="status" role="status"></span>
@@ -44,16 +49,45 @@
     </div>
     <button id="preview" disabled><svg><use href="#eye"/></svg>Xem trước</button>
     <button id="save" class="primary" disabled><svg><use href="#bookmark"/></svg>Lưu mẫu</button>
+    <button id="export" class="primary" disabled><svg><use href="#downloadIcon"/></svg><span>Tải ảnh</span></button>
   </header>
   <div id="problem" role="alert" hidden><span></span><button>Thử lại</button></div>
   <main inert>
+    <aside id="library">
+      <div class="heading"><h2>Thư viện</h2><button class="icon" id="closeFiles" aria-label="Đóng thư viện">×</button></div>
+      <input id="mediaFiles" hidden type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple>
+      <button id="import"><svg viewBox="0 0 24 24"><path d="M12 16V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Thêm ảnh hoặc video</button>
+      <div id="localFiles" hidden><h3>Tin trên máy</h3><div id="tracks"></div></div>
+      <div id="angles"><h3>Góc chụp</h3><div id="photos" aria-label="Đổi góc chụp"></div></div>
+      <h3>Lớp nội dung</h3>
+      <div id="layers"></div>
+    </aside>
     <nav aria-label="Công cụ">
-      <button data-tool="photo"><svg><use href="#photoIcon"/></svg>Ảnh</button>
+      <button id="files"><svg><use href="#photoIcon"/></svg>Tệp</button>
+      <button data-tool="photo"><svg><use href="#photoIcon"/></svg><b id="mediaTab">Ảnh</b></button>
+      <button id="sound"><svg viewBox="0 0 24 24"><path d="M8 17V6l12-3v12M8 10l12-3"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/></svg>Nhạc</button>
       <button data-tool="layout"><svg><use href="#layoutIcon"/></svg>Bố cục</button>
       <button data-tool="text"><span>Aa</span>Chữ</button>
       <button data-tool="logo"><svg><use href="#labelIcon"/></svg>Logo</button>
     </nav>
     <section class="controls" aria-labelledby="title">
+      <section id="musicPanel" hidden>
+        <h2>Ghép nhạc</h2>
+        <input type="file" id="musicFile" hidden accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac">
+        <button id="pickMusic">＋ Chọn tệp nhạc</button>
+        <div id="mix" hidden>
+          <h3 id="song"></h3>
+          <div id="wave"><canvas width="600" height="132"></canvas><input id="offset" aria-label="Điểm bắt đầu nhạc" type="range" min="0" step=".01"></div>
+          <div class="row"><output id="startLabel"></output><output id="lengthLabel"></output></div>
+          <label id="stillLabel" class="slider">Thời lượng tin <output></output><input id="still" type="range" min="3" max="60" value="10"></label>
+          <label class="slider">Nhạc nền <output></output><input id="volume" type="range" min="0" max="100" value="75"></label>
+          <label id="originalLabel" class="slider">Tiếng video <output></output><input id="original" type="range" min="0" max="100" value="25"></label>
+          <p id="loop"></p>
+          <button class="primary" id="audition">Nghe thử</button>
+          <button id="removeMusic">Gỡ nhạc</button>
+        </div>
+        <p id="musicHelp">Chọn nhạc trên máy. Radar sẽ ghép nhạc với ảnh hoặc video và xuất một tệp MP4 dọc.</p>
+      </section>
       <div class="heading">
         <h2 id="title">Chữ</h2>
         <label id="visibility">Hiện <input type="checkbox" role="switch" data-field="visible" aria-label="Hiện lớp"></label>
@@ -72,7 +106,7 @@
             <option value="custom">Chữ tự do</option>
           </select>
         </label>
-        <input id="bound" aria-label="Giá trị từ sản phẩm mẫu" readonly>
+        <input id="bound" type="text" maxlength="100" aria-label="Giá trị từ sản phẩm mẫu" readonly>
         <textarea aria-label="Chữ tự do" maxlength="120" rows="2" data-field="text" placeholder="Nhập chữ cho riêng tin này" hidden></textarea>
         <label>Phông chữ
           <select data-field="font"><option>Inter</option><option>Spectral</option><option>Arial</option></select>
@@ -101,6 +135,13 @@
         <p id="crop" hidden></p>
         <label class="slider">Thu phóng <output></output><input type="range" min="0.5" max="3" step=".01" data-field="zoom"></label>
         <label class="switch">Nền mờ<input type="checkbox" role="switch" id="blur"></label>
+        <div id="grading">
+          <div class="row"><h3>Màu sắc</h3><button id="clearFx">Đặt lại</button></div>
+          <div id="presets"></div>
+          <label class="slider">Độ sáng <output></output><input type="range" min="30" max="180" data-fx="light"></label>
+          <label class="slider">Tương phản <output></output><input type="range" min="30" max="180" data-fx="contrast"></label>
+          <label class="slider">Độ bão hòa <output></output><input type="range" min="0" max="200" data-fx="color"></label>
+        </div>
       </div>
       <div id="logoTools" hidden>
         <div class="brand"><img src="/logo-lc.svg" alt="">LC Cues</div>
@@ -128,9 +169,27 @@
           <span data-handle="rotate" title="Kéo để xoay"><svg><use href="#rotate"/></svg></span>
         </div>
       </div>
-      <div id="photos" aria-label="Đổi góc chụp"></div>
+      <div id="clip" hidden>
+        <div class="transport">
+          <button id="playClip" aria-label="Phát video">▶</button>
+          <output id="position"></output>
+          <input id="seek" aria-label="Vị trí phát" type="range" min="0" step=".01">
+          <button id="audioClip"></button>
+        </div>
+        <div class="trim">
+          <label>Từ<input id="inPoint" type="number" min="0" step=".1" aria-label="Giây bắt đầu"></label>
+          <div class="cut"><div id="frames"></div><input id="leftCut" aria-label="Cắt đầu" type="range" min="0" step=".01"><input id="rightCut" aria-label="Cắt cuối" type="range" min="0" step=".01"></div>
+          <label>Đến<input id="outPoint" type="number" min="0" step=".1" aria-label="Giây kết thúc"></label>
+        </div>
+      </div>
+      <div id="stageBar"><span>9:16 · 1080 × 1920</span><button id="guides" aria-pressed="true">Vùng an toàn</button></div>
     </section>
   </main>
+  <dialog id="encoding">
+    <h2>Đang xuất MP4</h2>
+    <p>Giữ thẻ này mở trong khi Radar ghi video.</p>
+    <progress max="1"></progress><button>Hủy xuất</button>
+  </dialog>
   <dialog id="viewer" aria-labelledby="previewTitle">
     <div class="heading">
       <h2 id="previewTitle">Xem trước</h2>
@@ -138,6 +197,7 @@
     </div>
     <div class="proof">
       <img alt="Ảnh Story xuất ra">
+      <video hidden controls playsinline></video>
       <div class="cover-zone" aria-hidden="true"></div>
     </div>
     <label class="switch">Vùng có thể bị che<input id="showZones" type="checkbox" role="switch"></label>
