@@ -406,7 +406,8 @@ window.inboxPanel = (() => {
   function place(anchor) {
     if (!anchor.isConnected && pop.style.top) return;
     const r = anchor.getBoundingClientRect(), width = pop.offsetWidth, height = pop.offsetHeight;
-    pop.style.left = Math.max(8, Math.min(innerWidth - width - 8, r.right - width)) + 'px';
+    const left = r.right - width < root.getBoundingClientRect().left ? r.left : r.right - width;   // không đè lên menu bên trái
+    pop.style.left = Math.max(8, Math.min(innerWidth - width - 8, left)) + 'px';
     pop.style.top = Math.max(8, r.bottom + height + 8 > innerHeight ? Math.min(r.top - height - 4, innerHeight - height - 8) : r.bottom + 4) + 'px';
   }
   function popup(anchor, html) {
