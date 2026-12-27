@@ -37,7 +37,7 @@
     if (!['http:', 'https:'].includes(link.protocol) || !domain.test(link.hostname) || link.username || link.password || link.port) return null;
     const path = link.pathname.replace(/\/$/, '');
     const profile = path.toLowerCase() === '/profile.php' && link.searchParams.getAll('id').length === 1 ? link.searchParams.get('id') : '';
-    const id = profile || path.match(/^\/messages\/t\/([1-9]\d*)$/i)?.[1] || path.match(/^\/([1-9]\d*)$/)?.[1];
+    const id = profile || path.match(/^\/messages\/(?:requests\/)?t\/([1-9]\d*)$/i)?.[1] || path.match(/^\/([1-9]\d*)$/)?.[1];
     if (id) return /^[1-9]\d*$/.test(id) ? { url: 'https://www.facebook.com/profile.php?id=' + id, name: 'Khách FB ' + id } : null;
     const slug = path.match(/^\/([a-z\d][a-z\d._-]*)$/i)?.[1];
     if (!slug || /(?:\.php|\.html)$/i.test(slug) || /^(?:groups|pages|people|events|marketplace|messages|watch|reel|reels|share|photo|photos|stories|story|video|videos|login|profile|help|settings|search|friends|notifications|home)$/i.test(slug)) return null;

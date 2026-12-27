@@ -10,7 +10,7 @@ const EXT=path.join(__dirname,'../tien-ich-messenger'),read=f=>fs.readFileSync(p
 const id=n=>'10000000000000'+n;
 
 test('doc.js: tên, câu cuối, chưa đọc, của mình, giờ, emoji; bỏ nút mục lục, nháp và đang nhập',async t=>{
-  const browser=await chromium.launch({headless:true,executablePath:process.env.LCR_CHROME});t.after(()=>browser.close());
+  const browser=await chromium.launch({headless:true,executablePath:process.env.LCR_CHROME,args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND']});t.after(()=>browser.close());
   const p=await browser.newPage();
   const open=async(url,html)=>{await p.unrouteAll();await p.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:html}));await p.goto(url);return p.evaluate(read('doc.js'));};
   const got=await open('https://www.facebook.com/messages/t/'+id(1)+'/',page([
@@ -19,6 +19,21 @@ test('doc.js: tên, câu cuối, chưa đọc, của mình, giờ, emoji; bỏ n
     {id:id(3),name:'Nhóm Bida',who:'Nam',text:'tối đánh không',unread:true,time:'vừa xong'},
     {id:id(4),name:'Khách Bốn',text:'Bản nháp: gửi giá'},{id:id(5),name:'Khách Năm',text:'Đang nhập...'},
     {id:id(6),name:'Khách <b>Sáu</b>',text:'Bạn ơi còn cây này không',time:'3 tuần'}]));
+  const mine=async text=>(await open('https://www.facebook.com/messages/',page([{id:id(8),name:'Khách Tám',text}]))).rows.map(r=>r.mine)[0];
+  for(const text of ['Bạn đã gửi một ảnh.','Bạn đã gửi 3 ảnh.','Bạn đã gửi một nhãn dán.','Bạn đã thu hồi một tin nhắn','You sent a photo.'])assert.equal(await mine(text),true,text);
+  for(const text of ['Bạn đã bán cây này chưa','Bạn đã gửi hàng chưa ạ?','Shop đang nhập cây Peri về không'])assert.equal(await mine(text),false,text);
+  assert.equal(await mine('Khách Tám đang nhập...'),undefined);
+  assert.equal(await mine('You missed a call from Khách Tám.'),false,'khách gọi nhỡ không phải là em đã đáp');
+  // Câu trùng với chữ của Facebook, và giờ nằm chung khối với câu.
+  const one=async(html,url='https://www.facebook.com/messages/')=>{const g=await open(url,html);return [g.state,g.rows[0]?.text,g.rows[0]?.ago];};
+  for(const text of ['2 ngày','Đã xem','now'])assert.deepEqual(await one(page([{id:id(8),name:'Khách Tám',text,time:'3 giờ'}])),['ok',text,3*3600e3]);
+  const cell=body=>`<h1>Đoạn chat</h1><div role="grid"><div role="row"><a href="/messages/t/${id(8)}/"><span dir="auto">Khách Tám</span>${body}</a></div></div>`;
+  assert.deepEqual(await one(cell('<span dir="auto">Còn không<span> · </span><abbr>5 phút</abbr></span>')),['ok','Còn không',5*60e3]);
+  assert.deepEqual(await one(cell('<span dir="auto">Còn không · Th 2</span>')),['ok','Còn không',null]);
+  assert.deepEqual(await one(cell('<div aria-label="Tin nhắn chưa đọc"><svg></svg></div><abbr>5 phút</abbr>')),['ok','(Không có chữ, mở chat để xem)',5*60e3]);
+  // Có danh sách mà không đọc được thì phải báo, không được nói là trống.
+  assert.equal((await one('<h1>Đoạn chat</h1><div role="grid"><div role="row"><a href="/messages/t/ten.nguoi.dung/">x</a></div></div>'))[0],'khongthay');
+  assert.equal((await one('<p>Trang này hiện không có</p>','https://www.facebook.com/messages/requests/'))[0],'khongthay');
   assert.equal(got.view,'chat');assert.equal(got.state,'ok');
   assert.deepEqual(got.rows.map(r=>[r.id,r.name,r.text,r.unread,r.mine,r.ago]),[
     [id(1),'Khách Một','Còn không shop😀',true,false,2*3600e3],[id(2),'Khách Hai','Bạn: dạ còn',false,true,864e5],
@@ -29,9 +44,9 @@ test('doc.js: tên, câu cuối, chưa đọc, của mình, giờ, emoji; bỏ n
   assert.equal((await open('https://www.facebook.com/messages/requests/',page([],{cho:true}))).state,'trong');
   assert.equal((await open('https://www.facebook.com/messages/','<p>Trang khác</p>')).state,'khongthay');
   // Khuôn gửi cho Claude không được lộ chữ hay số nào.
-  await open('https://www.facebook.com/messages/',page([{id:id(1),name:'Khách Một',text:'Số nhà 25',unread:true}]));
+  await open('https://www.facebook.com/messages/',page([{id:id(1),name:'Khách Một',text:'Số nhà 25 ②',unread:true}])+'<div role="row"><a href="/messages/t/khach.mot/">a</a><a href="mailto:khach.mot@thu.vn">b</a><a href="/khach%20mot">c</a></div>');
   const shape=await p.evaluate(read('khuon.js'));
-  assert.match(shape,/role=row/);assert.doesNotMatch(shape,/Khách|Một|nhà|25|1000/);
+  assert.match(shape,/role=row/);assert.doesNotMatch(shape,/Khách|Một|nhà|25|②|1000|khach|mot/);
 });
 
 test('tiện ích đưa tin của 1 acc vào tab Khách, mở đúng chat, trả lời thì tự xong',async t=>{

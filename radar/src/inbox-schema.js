@@ -14,7 +14,11 @@ function tables(x) {
     CREATE TABLE IF NOT EXISTS inbox_link (a TEXT NOT NULL, b TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (a, b));
     CREATE TABLE IF NOT EXISTS inbox_check (acc TEXT PRIMARY KEY, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS mess_chat (acc TEXT NOT NULL, tid TEXT NOT NULL, box TEXT NOT NULL, name TEXT NOT NULL, link TEXT NOT NULL,
-      text TEXT NOT NULL, unread INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, skip INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (acc, tid));`);
+      text TEXT NOT NULL, unread INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, skip INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (acc, tid));
+    CREATE TABLE IF NOT EXISTS mess_acc (acc TEXT PRIMARY KEY, since INTEGER NOT NULL);`);
+  // inbox_msg.seenAt: lúc app biết tin (at là giờ khách gửi). mess_chat.mineAt: lần cuối chủ app trả lời trong Messenger.
+  for (const [table, column] of [['inbox_msg', 'seenAt'], ['mess_chat', 'mineAt']])
+    if (!x.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table, column)) x.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
 }
 
 /* pcmt.closedAt: đã xong, cất khỏi danh sách nhưng vẫn là khách. dismissedAt chỉ còn nghĩa "không phải khách".

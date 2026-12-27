@@ -20,7 +20,7 @@ const fail = (message, http = 400) => { throw Object.assign(new Error(message), 
 /* Cột được trả lại khi Hoàn tác. Không có replyAt: lịch tự đáp đã huỷ thì không phát lại. */
 const UNDO = {
   pcmt: { pk: ['id'], cols: ['replied', 'handled', 'replyText', 'buyer', 'closedAt', 'dismissedAt', 'repliedAt'] },
-  inbox_msg: { pk: ['id'], cols: ['acc', 'box', 'name', 'personId', 'link', 'text', 'itemId', 'at', 'answeredAt', 'closedAt'] },
+  inbox_msg: { pk: ['id'], cols: ['acc', 'box', 'name', 'personId', 'link', 'text', 'itemId', 'at', 'seenAt', 'answeredAt', 'closedAt'] },
   inbox_person: { pk: ['key'], cols: ['itemId', 'nextAt', 'note', 'leadId', 'snoozedAt', 'updatedAt'] },
   inbox_link: { pk: ['a', 'b'], cols: ['kind', 'at'] },
   inbox_check: { pk: ['acc'], cols: ['at'] },
@@ -152,8 +152,9 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     const checks = new Map(x.prepare('SELECT acc, at FROM inbox_check').all().map(r => [r.acc, r.at]));
     const won = new Map(x.prepare(`SELECT id, updatedAt FROM sales_lead WHERE stage = 'won'
       AND id IN (SELECT leadId FROM inbox_person WHERE leadId > 0)`).all().map(r => [r.id, r.updatedAt]));
+    const mine = new Map(x.prepare('SELECT acc, tid, mineAt FROM mess_chat WHERE mineAt > 0').all().map(r => ['mess:' + r.acc + ':' + r.tid, r.mineAt]));
     const people = [];
-    for (const p of groups.values()) if (describe(p, checks, won, now)) people.push(p);
+    for (const p of groups.values()) if (describe(p, checks, won, mine, now)) people.push(p);
     return { people, checks, graph: g };
   }
 
@@ -166,15 +167,18 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
   }
 
   /* Đã hẹn thì các câu cũ chờ tới giờ hẹn; khách nhắn tiếp thì lên lại Cần đáp. Ghi bán xong thì các câu trước lúc bán coi như xong. */
-  function describe(p, checks, won, now) {
+  function describe(p, checks, won, mine, now) {
     p.events.sort((a, b) => b.at - a.at || (a.ref < b.ref ? 1 : -1));
     Object.assign(p, merged(p.states));
     const soldAt = won.get(p.leadId) || 0;
     if (p.nextAt && p.snoozedAt <= soldAt) p.nextAt = 0;
+    // Tới giờ hẹn rồi mà chủ app đã nhắn trong Messenger thì coi như xong hẹn.
+    if (p.nextAt && p.nextAt <= now && p.members.some(k => mine.get(k) >= p.nextAt)) p.nextAt = 0;
     const seen = Math.max(soldAt, p.nextAt > now ? p.snoozedAt : 0);
     p.open = p.events.filter(e => isOpen(e) && arrived(e) > seen);
     p.due = p.nextAt > 0 && p.nextAt <= now;
-    const invited = p.events.filter(e => e.source === 'comment' && e.state === 'answered' && e.doneAt > now - 2 * DAY && !(checks.get(e.acc) > e.doneAt));
+    const invited = p.events.filter(e => e.source === 'comment' && e.state === 'answered' && e.doneAt > now - 2 * DAY && !(checks.get(e.acc) > e.doneAt) &&
+      !p.events.some(m => (m.source === 'chat' || m.source === 'cho') && m.at > e.doneAt));
     const live = p.events.filter(e => e.state !== 'closed');
     const latest = Math.max(0, ...live.map(e => e.doneAt || e.at));
     if (p.open.length || p.due) p.status = 'can';
@@ -217,11 +221,14 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     const out = new Map();
     const invitedThenWrote = (a, b) => a.events.some(c => c.source === 'comment' && c.state === 'answered' && c.doneAt > now - 2 * DAY &&
       b.events.some(m => (m.source === 'chat' || m.source === 'cho') && m.acc === c.acc && Math.abs(m.at - c.doneAt) <= 2 * DAY));
+    const askedAndWrote = (a, b) => a.events.some(c => c.source === 'comment' && isOpen(c) &&
+      b.events.some(m => (m.source === 'chat' || m.source === 'cho') && m.acc === c.acc && Math.abs(m.at - c.at) <= 2 * DAY));
     const sameItem = (a, b) => a.events.some(one => one.itemId && b.events.some(two => two.itemId === one.itemId && Math.abs(one.at - two.at) <= 2 * DAY));
     for (const same of names.values()) for (let i = 0; i < same.length; i++) for (let j = i + 1; j < same.length; j++) {
       const a = same[i], b = same[j];
       if (apart.has(pair(a.key, b.key).join('|'))) continue;
-      const why = sameItem(a, b) ? 'Cùng tên, cùng hỏi một món' : invitedThenWrote(a, b) || invitedThenWrote(b, a) ? 'Cùng tên, mới mời ib thì có tin nhắn' : '';
+      const why = sameItem(a, b) ? 'Cùng tên, cùng hỏi một món' : invitedThenWrote(a, b) || invitedThenWrote(b, a) ? 'Cùng tên, mới mời ib thì có tin nhắn'
+        : askedAndWrote(a, b) || askedAndWrote(b, a) ? 'Cùng tên, vừa hỏi dưới bài vừa nhắn tin' : '';
       if (!why) continue;
       for (const [from, to] of [[a, b], [b, a]]) {
         if (!out.has(from.key)) out.set(from.key, []);
@@ -248,9 +255,10 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
         const profile = ids.find(k => k.startsWith('fb:')), phone = ids.find(k => k.startsWith('zalo:'));
         const url = profile ? (/^\d+$/.test(profile.slice(3)) ? 'https://www.facebook.com/profile.php?id=' : 'https://www.facebook.com/') + profile.slice(3)
           : phone ? 'https://zalo.me/' + phone.slice(5) : p.events.find(e => e.source !== 'comment' && e.link)?.link || '';
+        const chats = p.events.filter(e => e.key.startsWith('mess:')), chat = (chats.find(isOpen) || chats[0])?.key || '';
         return { key: p.key, name: p.name, url, accs: p.accs, channels: [...new Set(p.events.map(e => e.source))], status: p.status, maybe: p.maybe,
-          due: p.due, waitSince: p.waitSince, item, nextAt: p.nextAt, note: p.note, leadId: p.leadId, draft: draftFor(item),
-          chat: p.events.find(e => e.key.startsWith('mess:'))?.key || '', merged: ids.slice(1), suggest: suggest.get(p.key) || [],
+          due: p.due, waitSince: p.waitSince, item, nextAt: p.nextAt, note: p.note, leadId: p.leadId, draft: item || !chat ? draftFor(item) : '',
+          chat, merged: ids.slice(1), suggest: suggest.get(p.key) || [],
           events: p.events.slice(0, 20).map(({ ref, source, acc, text, at, approx, group, link, state, reply, row }) => ({
             ref, source, acc, text, at, approx, group, link, state, reply,
             wait: source === 'comment' && state === 'open' ? wait(row) : '' })) };
@@ -271,6 +279,7 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     try { const n = webWaiting?.(); if (Number.isFinite(n)) web = n; } catch { }
     return {
       now, tabs: Object.fromEntries(TABS.map(t => [t, match.filter(p => p.status === t).length])),
+      skipped: x.prepare('SELECT COUNT(*) n FROM mess_chat WHERE skip > 0').get().n,
       accs: accounts().map(a => ({ id: a.id, name: a.name,
         can: people.filter(p => p.status === 'can' && p.accs.includes(a.id)).length,
         ib: people.filter(p => p.status === 'ib' && p.accs.includes(a.id)).length, checkedAt: checks.get(a.id) || 0, mess: feed?.status(a.id) || null })),
@@ -353,14 +362,19 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     let link = '';
     if (b.link) { link = safeUrl(b.link); if (!link) fail('Link chỉ nhận Facebook, Messenger hoặc Zalo (https).'); }
     const m = parsePaste(raw, b.name, link), itemId = checkItem(b.itemId), now = clock();
+    // Cuộc chat này Radar đang tự đọc thì vào chung một người.
+    const tid = /\/messages\/(?:[\w-]+\/)*t\/(\d{5,30})\/?$/.exec(m.link)?.[1];
+    if (!m.personId && tid && read('mess_chat', [acc, tid])) m.personId = `mess:${acc}:${tid}`;
     const id = Number(x.prepare('INSERT INTO inbox_msg (acc, box, name, personId, link, text, itemId, at) VALUES (?,?,?,?,?,?,?,?)')
       .run(acc, b.box, m.name, m.personId, m.link, m.text, itemId, now).lastInsertRowid);
     last = { token: randomUUID(), at: now, changes: [{ table: 'inbox_msg', id: [id], before: null, after: read('inbox_msg', [id]) }] };
     return { key: graph().find(m.personId || 'msg:' + id), undo: last.token };
   }
 
-  function answered(p, now) {
-    const open = p.events.filter(isOpen), due = p.nextAt > 0 && p.nextAt <= now;
+  /* Danh sách trên màn hình cũ tối đa 15 giây. Câu tới sau lúc đó thì chủ app chưa thấy, nút bấm không được đụng vào. */
+  const seenUntil = (b, now) => Number.isSafeInteger(b.seen) && b.seen > 0 && b.seen < now ? b.seen : now;
+  function answered(p, now, seen) {
+    const open = p.events.filter(e => isOpen(e) && arrived(e) <= seen), due = p.nextAt > 0 && p.nextAt <= now;
     return tracked([...eventRefs(open), ...stateRefs(p)], () => {
       for (const e of open) {
         if (e.source === 'comment') {
@@ -375,8 +389,8 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     if (e.source === 'comment') x.prepare('UPDATE pcmt SET closedAt = ?, replyAt = 0, handled = 1 WHERE id = ? AND closedAt = 0').run(now, e.row.id);
     else x.prepare('UPDATE inbox_msg SET closedAt = ? WHERE id = ? AND closedAt = 0').run(now, e.row.id);
   }
-  function close(people, now) {
-    const events = people.flatMap(p => p.events.filter(e => e.state !== 'closed'));
+  function close(people, now, seen = now) {
+    const events = people.flatMap(p => p.events.filter(e => e.state !== 'closed' && arrived(e) <= seen));
     return tracked([...eventRefs(events), ...people.flatMap(stateRefs)], () => {
       for (const e of events) closeEvent(e, now);
       for (const p of people) if (p.nextAt) saveState(p, { nextAt: 0 });
@@ -395,6 +409,22 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
       }
       st.lastBuyerRemoval = keep;
       if (p.nextAt) saveState(p, { nextAt: 0 });
+    });
+  }
+
+  /* Hiện lại người đã bỏ qua, kể cả bình luận của người đó bị bỏ trong cùng lần bấm. */
+  function unskip(key) {
+    const g = graph(), members = g.of(validKey(key)), chats = members.filter(k => k.startsWith('mess:')).map(k => k.split(':').slice(1));
+    const at = Math.max(0, ...chats.map(id => read('mess_chat', id)?.skip || 0));
+    if (!at) fail('Người này không còn trong danh sách bỏ qua.', 404);
+    const ids = prefix => JSON.stringify(members.filter(k => k.startsWith(prefix)).map(k => k.slice(prefix.length)));
+    const comments = x.prepare(`SELECT id FROM pcmt WHERE dismissedAt BETWEEN ? AND ? AND (id IN (SELECT value FROM json_each(?))
+      OR lower(authorId) IN (SELECT lower(value) FROM json_each(?)))`).all(at - 5e3, at + 5e3, ids('pcmt:'), ids('fb:'));
+    const messages = x.prepare('SELECT id FROM inbox_msg WHERE closedAt = ? AND personId IN (SELECT value FROM json_each(?))').all(at, JSON.stringify(members));
+    return tracked([...chats.map(id => ['mess_chat', id]), ...comments.map(c => ['pcmt', [c.id]]), ...messages.map(m => ['inbox_msg', [m.id]])], () => {
+      for (const m of messages) x.prepare('UPDATE inbox_msg SET closedAt = 0 WHERE id = ?').run(m.id);
+      for (const id of chats) x.prepare('UPDATE mess_chat SET skip = 0 WHERE acc = ? AND tid = ?').run(...id);
+      for (const c of comments) x.prepare('UPDATE pcmt SET dismissedAt = 0 WHERE id = ?').run(c.id);
     });
   }
 
@@ -464,13 +494,14 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     add,
     sell,
     undo: b => { undo(b.token); return { undo: null }; },
-    answered: b => sales.transaction(() => ({ undo: answered(resolve(b.key), clock()) })),
-    close: b => sales.transaction(() => ({ undo: close([resolve(b.key)], clock()) })),
+    answered: b => sales.transaction(() => ({ undo: answered(resolve(b.key), clock(), seenUntil(b, clock())) })),
+    close: b => sales.transaction(() => ({ undo: close([resolve(b.key)], clock(), seenUntil(b, clock())) })),
     notbuyer: b => ({ undo: notBuyer(resolve(b.key), clock()) }),
+    unskip: b => sales.transaction(() => ({ undo: unskip(b.key) })),
     snooze: b => sales.transaction(() => {
       const p = resolve(b.key), at = Number(b.at), now = clock();
       if (!Number.isSafeInteger(at) || at < 0 || (at && (at <= now || at > now + 5 * 365 * DAY))) fail('Chọn giờ hẹn sau lúc này.');
-      const values = { nextAt: at, snoozedAt: at ? now : 0, ...(typeof b.note === 'string' && { note: b.note.trim().slice(0, 1000) }) };
+      const values = { nextAt: at, snoozedAt: at ? seenUntil(b, now) : 0, ...(typeof b.note === 'string' && { note: b.note.trim().slice(0, 1000) }) };
       return { undo: tracked(stateRefs(p), () => saveState(p, values)) };
     }),
     item: b => sales.transaction(() => {

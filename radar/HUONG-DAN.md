@@ -1,5 +1,17 @@
 # LC Radar – Hướng dẫn
 
+## v5.77.0 – Sửa tab Khách sau đợt thử phá
+
+- **Không sót khách:** khách mới mà em đã đọc trước trên điện thoại vẫn vào danh sách. Câu khách nhắn lúc em lỡ bấm Bỏ qua sẽ hiện lại khi Hoàn tác hoặc Hiện lại. Câu vừa tới mà chưa kịp hiện thì không bị nút Đã đáp, Hẹn, Cất đánh dấu theo.
+- **Không ghi nhầm:** em gửi ảnh, nhãn dán hay thu hồi tin thì không còn bị tính là khách nhắn. Khách gọi nhỡ thì không bị tính là em đã đáp. Đến giờ hẹn, em trả lời trong Messenger là xong hẹn.
+- **Đang gõ mà khách rời mục** thì dòng đó đứng yên tới khi em gõ xong. Trước đây chữ gõ tiếp thành phím tắt trên khách khác.
+- **Câu soạn sẵn** chỉ dùng cho đúng câu khách đang hỏi. Khách nhắc đúng một món trong Kho thì Radar tự gắn món đó. Chưa rõ món thì để trống, không gợi câu hỏi thừa.
+- **Một người một dòng:** khách có chat ở hai nick thì mở đúng chat của câu đang chờ. Tin em từng dán tay kèm link của chat đó tự vào chung. Vừa bình luận vừa nhắn tin cùng tên thì có gợi ý gộp ngay. Khách đã nhắn riêng thì không còn nằm ở Đã mời ib.
+- **Mở chat** không tải lại trang khi em đang ở đúng chat đó, và không chiếm tab Tin chờ.
+- **Tô vàng đúng lúc:** nick đã nối mà trình duyệt chưa mở, hai trình duyệt chọn trùng một nick, tiện ích bản cũ, hoặc có danh sách mà Radar không đọc được.
+- **Nối Messenger** có hướng dẫn từng bước và nút chép đường dẫn thư mục.
+- **Giới hạn còn lại:** khách gửi lại y nguyên câu cũ trong vòng 1 phút thì Radar không phân biệt được. Khách vừa bình luận vừa nhắn tin mà đã gộp thì câu dưới bài vẫn chờ em bấm Đã đáp. Vẫn mới thử với trang Messenger giả.
+
 ## v5.76.0 – Tin Messenger của cả 3 acc tự vào tab Khách
 
 - **Một danh sách cho mọi tin:** tin nhắn thường và tin nhắn chờ của từng acc tự hiện trong tab Khách, cạnh bình luận dưới bài. Khoảng 10 giây đọc một lần.

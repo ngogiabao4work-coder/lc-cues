@@ -54,6 +54,16 @@ window.inboxPanel = (() => {
   let view = 'can', data = null, shownView = '', selected = '', request = 0, loading = false, summary = null, summaryError = '';
   let addAcc = read('lcr_inbox_acc'), addBox = read('lcr_inbox_box') || 'chat';
   const expanded = new Set(), drafts = new Map(), claimed = new Set();
+  /* Câu đang soạn chỉ dùng cho đúng câu hỏi lúc soạn. Câu hỏi đó đã đáp rồi thì trở về câu gợi ý, hoàn tác thì có lại. */
+  const draftKeys = p => [p.key, ...p.merged];
+  function draftOf(p) {
+    const d = draftKeys(p).map(k => drafts.get(k)).find(Boolean);
+    return d && (!d.refs.length || waiting(p).some(e => d.refs.includes(e.ref))) ? d.text : p.draft || '';
+  }
+  function keepDraft(p, text) {
+    const refs = new Set([...(drafts.get(p.key)?.refs || []), ...waiting(p).map(e => e.ref)]);
+    drafts.set(p.key, {text, refs:[...refs]});
+  }
 
   function when(t) {
     const d = new Date(t), now = new Date(), day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
@@ -99,10 +109,10 @@ window.inboxPanel = (() => {
     return e ? `<span class="ib-ago">${since(e.at, 'hỏi ', ' trước')}</span>` : '';
   }
   function copyLabel(p) {
-    if (chatOf(p)) return (drafts.get(p.key) ?? p.draft) ? 'Chép câu & mở chat' : 'Mở chat';
+    if (chatOf(p)) return draftOf(p) ? 'Chép câu & mở chat' : 'Mở chat';
     const comment = commentOf(p);
     if (comment?.state === 'unsure') return 'Kiểm tra trên Facebook';
-    const text = drafts.get(p.key) ?? p.draft;
+    const text = draftOf(p);
     if (comment) return text ? 'Chép câu & mở' : 'Mở bình luận';
     return text ? 'Chép câu' : '';
   }
@@ -130,7 +140,7 @@ window.inboxPanel = (() => {
   function detail(p) {
     const answerable = view !== 'xong' && commentOf(p)?.state !== 'unsure';
     return `<div class="ib-detail">
-      ${answerable ? `<label>Câu trả lời để chép<textarea rows="2" maxlength="1500" data-draft placeholder="Soạn câu trả lời…">${esc(drafts.get(p.key) ?? p.draft ?? '')}</textarea></label>` : ''}
+      ${answerable ? `<label>Câu trả lời để chép<textarea rows="2" maxlength="1500" data-draft placeholder="Soạn câu trả lời…">${esc(draftOf(p))}</textarea></label>` : ''}
       ${p.note ? `<p class="ib-note">Ghi chú: ${esc(p.note)}</p>` : ''}
       <ul>${p.events.map(eventMarkup).join('')}</ul>
     </div>`;
@@ -143,7 +153,7 @@ window.inboxPanel = (() => {
       (waiting(p).some(x => x.state === 'unsure') ? '<i class="ib-mark ib-unsure">Chưa xác nhận gửi</i>' : '');
     const info = itemMarkup(p.item) +
       (view !== 'hen' && p.nextAt > Date.now() ? `<span>Hẹn ${esc(when(p.nextAt))}</span>` : '') +
-      (view === 'hen' && p.note ? `<span>${esc(p.note)}</span>` : '') +
+      ((view === 'hen' || p.due) && p.note ? `<span>${esc(p.note)}</span>` : '') +
       (why ? `<span class="ib-why">${esc(why)}</span>` : '');
     return `<div class="ib-row" role="listitem" data-key="${esc(p.key)}">
       <div class="ib-main">
@@ -169,9 +179,28 @@ window.inboxPanel = (() => {
     if (reveal) el.scrollIntoView({block:'nearest'});
   }
 
+  /* Khách đang được soạn câu trả lời mà rời mục (đã đáp chỗ khác, có tin mới) thì giữ nguyên dòng tới khi gõ xong,
+     không thì chữ gõ tiếp rơi ra ngoài và thành phím tắt trên khách khác. */
+  let drawn = [], away = '';
+  function holdTyping(rows, switched) {
+    const box = !switched && document.activeElement?.matches('#ib_list [data-draft]') && document.activeElement;
+    const key = box && box.closest('[data-key]').dataset.key, before = key && drawn.find(p => p.key === key), now = key && rows.find(p => p.key === key);
+    if (before && !now) {
+      rows.splice([...list.children].findIndex(el => el.dataset.key === key), 0, before);
+      if (away !== key) flash(`${before.name} vừa rời mục này. Chữ em đang gõ vẫn còn.`, 5000);
+      away = key;
+    } else {
+      if (key !== away || now) away = '';
+      const news = now && waiting(now)[0];
+      if (before && news && !before.events.some(e => e.ref === news.ref)) flash(`${now.name} vừa nhắn thêm: ${news.text.slice(0, 120)}`, 6000);
+    }
+    drawn = rows;
+  }
+
   /* Vẽ lại mà không đụng ô đang gõ, chỗ con trỏ và vị trí cuộn. */
   function drawRows() {
     const rows = data.rows, switched = shownView !== view;
+    holdTyping(rows, switched);
     const focus = list.contains(document.activeElement) ? document.activeElement : null;
     const focusRow = focus?.closest('[data-key]');
     const mark = focus && {key:focusRow.dataset.key, act:focus.dataset.act, draft:focus.hasAttribute('data-draft'),
@@ -203,14 +232,14 @@ window.inboxPanel = (() => {
       : 'Acc nào Radar chưa tự đọc thì xem cả Tin nhắn chờ rồi bấm Đã xem tin.';
     setH('#ib_accs', accs.map(a => {
       const m = a.mess, on = reading(m);
-      return `<div class="ib-account${!on && (a.ib || m) ? ' need' : ''}" data-acc-id="${esc(a.id)}">
+      return `<div class="ib-account${!on && (a.ib || m) || m?.twice || m?.old ? ' need' : ''}" data-acc-id="${esc(a.id)}">
       <div><b>${esc(a.name)}</b> <span>${a.ib ? a.ib + ' đã mời ib' : ''}</span>
-        ${m ? `<small>Tin nhắn: ${READING[m.chat]}</small><small>Tin chờ: ${READING[m.cho]}</small>`
+        ${m ? `<small>Tin nhắn: ${READING[m.chat]}</small><small>Tin chờ: ${READING[m.cho]}</small>${m.twice ? '<small>Hai trình duyệt cùng chọn nick này, chọn lại trong tiện ích</small>' : ''}${m.old ? '<small>Tiện ích bản cũ, vào chrome://extensions bấm nút tải lại ở LC Radar</small>' : ''}`
           : `<small>${a.checkedAt ? since(a.checkedAt, 'xem tin lần cuối ', ' trước') : 'chưa bấm xem tin lần nào'}</small>`}</div>
       ${on ? '' : `<button type="button" class="btn btn-sm" data-check="${esc(a.id)}" title="Bấm sau khi đã xem tin nhắn và tin nhắn chờ của ${esc(a.name)}">Đã xem tin</button>`}
     </div>`;
     }).join(''));
-    at('skipped').hidden = !accs.some(a => a.mess);
+    at('skipped').hidden = !data.skipped;
     const filter = at('acc'), value = filter.value;
     setH('#ib_acc', '<option value="">Tất cả acc</option>' + accs.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join(''));
     filter.value = value;
@@ -295,7 +324,9 @@ window.inboxPanel = (() => {
 
   async function change(body, message) {
     let result;
-    try { result = await api('/api/inbox', 'POST', body); }
+    // Kèm lúc danh sách này được tải, để câu tới sau (chưa kịp hiện) không bị đánh dấu theo.
+    const send = ['answered','close','snooze'].includes(body.action) && data ? {...body, seen:data.now} : body;
+    try { result = await api('/api/inbox', 'POST', send); }
     catch (e) { await load(); throw e; }
     await load();
     if (result.undo && message) undoOffer(message, [], async () => {
@@ -353,7 +384,7 @@ window.inboxPanel = (() => {
     const chat = chatOf(p), comment = !chat && commentOf(p);
     if (comment?.state === 'unsure') return openLink(fbLink(comment.link));
     if (!await claim(p)) return;
-    const text = (drafts.get(p.key) ?? p.draft ?? '').trim();
+    const text = draftOf(p).trim();
     if (text) {
       try { await navigator.clipboard.writeText(text); }
       catch {
@@ -364,7 +395,8 @@ window.inboxPanel = (() => {
     }
     if (chat) {
       await openChat(p);
-      return flash(text ? 'Đã chép câu. Dán vào khung chat vừa mở, gửi xong Radar tự ghi Đã đáp.' : 'Đang mở khung chat.', 4000);
+      return flash((text ? 'Đã chép câu. Dán vào khung chat vừa mở' : 'Đang mở khung chat') + (waiting(p).some(e => e.source === 'comment')
+        ? '. Câu hỏi dưới bài vẫn chờ, trả lời xong thì bấm Đã đáp.' : text ? ', gửi xong Radar tự ghi Đã đáp.' : '.'), 4500);
     }
     if (comment) await openLink(fbLink(comment.link));
     flash(text ? 'Đã chép câu. Gửi xong thì bấm Đã đáp.' : 'Gửi xong thì bấm Đã đáp.', 3500);
@@ -372,6 +404,7 @@ window.inboxPanel = (() => {
 
   /* Một ô nổi dùng chung, nằm ngoài danh sách nên tự làm mới không đóng mất. */
   function place(anchor) {
+    if (!anchor.isConnected && pop.style.top) return;
     const r = anchor.getBoundingClientRect(), width = pop.offsetWidth, height = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(innerWidth - width - 8, r.right - width)) + 'px';
     pop.style.top = Math.max(8, r.bottom + height + 8 > innerHeight ? Math.min(r.top - height - 4, innerHeight - height - 8) : r.bottom + 4) + 'px';
@@ -395,9 +428,10 @@ window.inboxPanel = (() => {
       let b = e.target.closest('[data-do]');
       if (!b) return;
       const act = b.dataset.do;
-      if (act === 'item' || act === 'sell') return void picker(p, anchor, act);
+      const fresh = node(p.key)?.querySelector('[data-act="menu"]') || anchor;   // danh sách có thể vừa vẽ lại
+      if (act === 'item' || act === 'sell') return void picker(p, fresh, act);
       closePop();
-      b = node(p.key)?.querySelector('[data-act="menu"]') || anchor;
+      b = fresh;
       if (act === 'close') run(b, () => change({action:'close', key:p.key}, 'Đã cất ' + p.name));
       if (act === 'notbuyer') run(b, () => change({action:'notbuyer', key:p.key}, 'Đã bỏ ' + p.name + ' khỏi khách'));
       if (act === 'unsnooze') run(b, () => change({action:'snooze', key:p.key, at:0, note:p.note || ''}, 'Đã bỏ hẹn ' + p.name));
@@ -486,13 +520,20 @@ window.inboxPanel = (() => {
     };
   }
 
-  function connect(anchor) {
+  async function connect(anchor) {
+    const {dir} = await api('/api/mess/folder');
     popup(anchor, `<div class="ib-connect"><b>Nối Messenger vào Radar</b>
-      <p>Làm một lần cho mỗi nick. Mỗi nick nằm ở một trình duyệt hoặc một hồ sơ Chrome riêng, không dùng cửa sổ Radar đang đăng bài.</p>
-      <ol><li>Mở <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>), bật <b>Chế độ dành cho nhà phát triển</b>.</li>
-        <li>Bấm <b>Tải tiện ích đã giải nén</b>, chọn thư mục <code>radar\\tien-ich-messenger</code>.</li>
-        <li>Bấm biểu tượng tiện ích, chọn nick, rồi bấm <b>Mở Tin nhắn và Tin chờ</b>.</li></ol>
-      <p>Để yên hai tab đó. Tiện ích chỉ đọc danh sách chat đang hiện, không bấm và không gửi gì trên Facebook.</p></div>`);
+      <p>Làm một lần cho mỗi nick.</p>
+      <ol><li>Mở Chrome đang đăng nhập nick đó. Mỗi nick một hồ sơ Chrome riêng, thêm hồ sơ ở ảnh tròn góc trên bên phải. Không dùng cửa sổ Radar đang đăng bài.</li>
+        <li>Gõ <code>chrome://extensions</code> vào thanh địa chỉ (Edge: <code>edge://extensions</code>), bật <b>Chế độ dành cho nhà phát triển</b>.</li>
+        <li>Bấm <b>Tải tiện ích đã giải nén</b>, dán đường dẫn này rồi chọn thư mục:<br><code>${esc(dir)}</code> <button type="button" class="btn btn-sm" data-copy-dir>Chép đường dẫn</button></li>
+        <li>Bấm hình mảnh ghép cạnh thanh địa chỉ, chọn <b>LC Radar – Tin nhắn</b>, chọn nick, bấm <b>Mở Tin nhắn và Tin chờ</b>.</li></ol>
+      <p>Để yên hai tab đó. Mỗi lần bật máy, mở lại Chrome của từng nick với hai tab đó. Nick nào chưa mở thì Radar tô vàng.</p>
+      <p>Tiện ích chỉ đọc danh sách chat đang hiện, không bấm và không gửi gì trên Facebook.</p></div>`);
+    pop.onclick = e => {
+      const b = e.target.closest('[data-copy-dir]');
+      if (b) run(b, async () => { await navigator.clipboard.writeText(dir); flash('Đã chép đường dẫn.', 2500); });
+    };
   }
   async function skipped(anchor) {
     const {rows} = await api('/api/mess/skip');
@@ -500,7 +541,7 @@ window.inboxPanel = (() => {
       `<button type="button" data-unskip="${esc(r.key)}"><span>${esc(r.name)}</span><small>${esc(r.acc)} · Hiện lại</small></button>`).join('') || '<small>Chưa bỏ qua ai.</small>'}</div></div>`);
     pop.onclick = e => {
       const b = e.target.closest('[data-unskip]');
-      if (b) run(b, async () => { await api('/api/mess/unskip', 'POST', {key:b.dataset.unskip}); closePop(); flash('Tin sau của người này sẽ hiện lại.', 3000); });
+      if (b) run(b, async () => { closePop(); await change({action:'unskip', key:b.dataset.unskip}, ''); flash('Đã cho hiện lại. Tin chưa đáp sẽ vào danh sách trong ít giây.', 3500); });
     };
   }
 
@@ -510,7 +551,6 @@ window.inboxPanel = (() => {
     if (what === 'copy') return run(button, () => copy(p));
     if (what === 'answered') return run(button, async () => {
       await change({action:'answered', key:p.key}, 'Đã đáp ' + p.name);
-      drafts.delete(p.key);
     });
     if (what === 'skip') return run(button, () => change({action:'notbuyer', key:p.key}, 'Đã bỏ qua ' + p.name));
     if (what === 'snooze') return snooze(p, button);
@@ -537,8 +577,8 @@ window.inboxPanel = (() => {
   });
   list.addEventListener('input', e => {
     if (!e.target.matches('[data-draft]')) return;
-    const row = e.target.closest('[data-key]');
-    drafts.set(row.dataset.key, e.target.value);
+    const p = person(e.target.closest('[data-key]').dataset.key);
+    if (p) keepDraft(p, e.target.value);
   });
   list.addEventListener('keydown', e => {
     if (!e.target.matches('[data-draft]') || e.isComposing) return;
@@ -573,7 +613,7 @@ window.inboxPanel = (() => {
   let typing;
   at('q').oninput = () => { clearTimeout(typing); typing = setTimeout(load, 200); };
   at('acc').onchange = () => void load();
-  at('link').onclick = e => connect(e.currentTarget);
+  at('link').onclick = ButtonUI.action(() => connect(at('link')));
   at('skipped').onclick = ButtonUI.action(e => skipped(e.currentTarget || at('skipped')));
   at('retry').onclick = ButtonUI.action(load);
   at('empty').onclick = e => {
@@ -657,7 +697,7 @@ window.inboxPanel = (() => {
 
   const help = document.createElement('div');
   help.className = 'hs';
-  help.innerHTML = `<p>Ai chờ lâu nhất nằm trên cùng. Trả lời xong bấm Đã đáp. Khách nhắn riêng thì dán tin vào ô Thêm khách.</p>
+  help.innerHTML = `<p>Ai chờ lâu nhất nằm trên cùng. Trả lời xong bấm Đã đáp. Nick đã nối Messenger thì tin tự vào, gửi xong trong Messenger là tự xong. Nick chưa nối thì dán tin vào ô Thêm khách.</p>
     <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> chọn khách</span><span><kbd>Enter</kbd> xem thêm</span><span><kbd>T</kbd> mở Facebook</span><span><kbd>E</kbd> sửa câu</span><span><kbd>Ctrl</kbd><kbd>Enter</kbd> chép câu đang sửa</span><span><kbd>D</kbd> đã đáp</span><span><kbd>H</kbd> hẹn</span><span><kbd>Z</kbd> hoàn tác</span></div>`;
   HELP.inbox = [help];
 
