@@ -1,7 +1,7 @@
 'use strict';
 /* Các tình huống từng làm app tắt hẳn, treo hoặc không mở lên: DB bị khoá / ổ đầy, tệp dữ liệu hỏng. */
 const test=require('node:test'),assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),net=require('node:net');
+const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),http=require('node:http');
 const {spawn}=require('node:child_process'),{once}=require('node:events');
 const {DatabaseSync}=require('node:sqlite');
 const {fixture}=require('./recovery-fixture');
@@ -72,8 +72,8 @@ test('Địa chỉ gõ sai trả lời ngay, không treo trang',async t=>{
     cwd:path.join(__dirname,'..'),stdio:['ignore','ignore','ignore','ipc'],windowsHide:true});
   t.after(async()=>{if(child.exitCode===null){const done=once(child,'exit');child.kill('SIGKILL');await done;}});
   await once(child,'message',{signal:AbortSignal.timeout(20000)});
-  const s=net.connect(port,'127.0.0.1');t.after(()=>s.destroy());
-  s.write('GET // HTTP/1.1\r\nHost: localhost:'+port+'\r\nConnection: close\r\n\r\n');
-  const [data]=await once(s,'data',{signal:AbortSignal.timeout(3000)});
-  assert.match(String(data),/^HTTP\/1\.1 400/);
+  // Đọc hết câu trả lời rồi mới tắt máy chủ, để Windows không báo đứt kết nối giữa chừng.
+  const status=await new Promise((ok,bad)=>http.get({host:'127.0.0.1',port,path:'//',agent:false,signal:AbortSignal.timeout(3000)},
+    res=>{res.resume();res.on('error',bad);res.on('close',()=>ok(res.statusCode));}).on('error',bad));
+  assert.equal(status,400);
 });
