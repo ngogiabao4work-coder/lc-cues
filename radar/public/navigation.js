@@ -16,7 +16,6 @@ const navigation = (() => {
   function save(key, value) { try { localStorage.setItem(key, value); } catch {} }
   const validPost = value => postButtons.some(b => b.dataset.p === value) ? value : 'cal';
   let lastPost = validPost(read('lcr_posub'));
-  let lastSide = read('lcr_pwside') === 'kg' ? 'kg' : 'mine';
   let current = '';
 
   // Cuộn riêng thanh ngang. scrollIntoView ở đây sẽ làm nhảy cả trang.
@@ -41,22 +40,15 @@ const navigation = (() => {
     if (name === 'post' && sub === 'cust') name = 'inbox';   // đường dẫn cũ của Khách hỏi
     if (name === 'stock') name = 'ctl';
     if (name === 'post' && sub === 'prices') name = 'warehouse';   // Bảng giá nằm trong Kho
-    if (name === 'post' && (sub || read('lcr_posub')) === 'kg') {
-      sub = 'wait';
-      side = 'kg';
-    }
+    if (name === 'post' && (sub === 'kg' || (sub === 'wait' && side === 'kg'))) [name, sub] = ['warehouse', 'kg'];   // Ký gửi nằm trong Kho
     const link = links.find(b => b.dataset.t === name) || links.find(b => b.dataset.t === 'radar');
     const next = link.dataset.t;
     let hash = '#' + next;
-    const stockTab = next === 'warehouse' && ['prices','issues'].includes(sub) ? sub : '';
+    const stockTab = next === 'warehouse' && ['prices','issues','kg'].includes(sub) ? sub : '';
     if (stockTab) hash += '/' + stockTab;
     if (next === 'post') {
       lastPost = validPost(sub || lastPost);
       hash += '/' + lastPost;
-      if (lastPost === 'wait') {
-        if (side) lastSide = side === 'kg' ? 'kg' : 'mine';
-        if (lastSide === 'kg') hash += '/kg';
-      }
     }
     if (hash !== location.hash) history[restoring ? 'replaceState' : 'pushState'](null, '', hash);
     navMoreSet(!!link.closest('#navMore'));
@@ -83,10 +75,6 @@ const navigation = (() => {
 
     if (tab === 'post') {
       if (entering) loadPost();
-      if (lastPost === 'wait') {
-        save('lcr_pwside', lastSide);
-        window.pwSelectSide(lastSide);
-      }
       renderPostTab(lastPost);
     } else {
       ({ warehouse: () => warehouse.open(stockTab), home: window.homePanel.open, inbox: window.inboxPanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
@@ -100,7 +88,7 @@ const navigation = (() => {
     if (current && current === location.hash) return; // popstate và hashchange có thể cùng chạy
     const [name, sub, side] = location.hash.slice(1).split('/');
     // Liên kết cũ #post vẫn dùng tab con đã nhớ trên máy.
-    go(name || 'home', sub, sub === 'wait' ? side || 'mine' : undefined, true);
+    go(name || 'home', sub, side, true);
     if (name === 'post' && sub === 'jobs' && /^[1-9]\d*$/.test(side)) postJobs.open(Number(side));
   }
 

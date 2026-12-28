@@ -178,8 +178,8 @@ test('Trên màn hình hẹp, đổi món bỏ kết quả cũ, hiện thư mụ
 
 test('Một bài ký gửi mở đúng thư mục SGC đã lưu', async t => {
   const page = await open(t, 640);
-  await page.locator('#pw_side [data-s="kg"]').click();
-  const card = page.locator('#pw_kg .pw-card').filter({ has: page.locator('[data-kged="' + consignId + '"]') });
+  await page.evaluate(() => show('warehouse','kg'));
+  const card = page.locator('#wh_kg .kg-product').filter({ has: page.locator('[data-kged="' + consignId + '"]') });
   assert.match(await card.innerText(), /Thiếu giá/);
   assert.match(await card.innerText(), /Chưa có caption/);
   await card.getByRole('button', { name: 'Sửa bài' }).click();
@@ -315,11 +315,11 @@ for (const width of [1280, 640]) {
     }
   });
 }
-test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món, nhập giá, soạn bài và bán',async t=>{
+test('Ký gửi trong Kho → kiểm tra thư mục, hủy bỏ món, nhập giá, soạn bài và bán',async t=>{
   const page=await open(t);
   assert.equal(await page.locator('#po_sub [data-p=kg]').count(),0);
-  await page.locator('#pw_side [data-s=kg]').click();
-  const panel=page.locator('#pw_kg');
+  await page.evaluate(()=>show('warehouse','kg'));
+  const panel=page.locator('#wh_kg');
   const row=panel.locator('.kg-product').filter({hasText:'Mẫu mới'});
   assert.equal(await row.locator('.kg-main button').innerText(),'Mẫu mới');
   if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT});
@@ -362,7 +362,12 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   assert.equal(j.price,2500000);
   assert.equal(j.images.length,1);
   assert.ok(!j.active);
-  await page.locator('#po_sub [data-p=wait]').click();
+  // Dẫn từ nơi khác tới đúng thẻ, kể cả khi đang xem mục khác.
+  await page.evaluate(()=>show('warehouse','kg'));
+  await panel.locator('[data-id=posted]').click();
+  await page.evaluate(id=>{ show('home'); pwOpenMatch('kg:'+id); },j.id);
+  await panel.locator(`[data-match-stock="kg:${j.id}"]:focus`).waitFor();
+  assert.equal(await page.evaluate(()=>location.hash),'#warehouse/kg');
   await row.locator('.kg-main button').click();
   // Đã có bài: không còn ô giá riêng, dùng đúng khung giá của Kho.
   const dang=dlg.locator('[data-pr-key=dang]'), up=dlg.locator('[data-pr-key=up]');

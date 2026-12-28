@@ -312,7 +312,7 @@ test('Ký gửi và cây nhận đổi không có phần web', async () => {
   assert.equal(await page.locator('#wi_web,#wi_form,#wi [data-pr-key=web],#wi [data-wi=toggle]').count(),0);
   await shot('ky-gui-1280');
   await wi('[data-wi=kg]').click();
-  await page.waitForFunction(()=>location.hash==='#post/wait/kg');
+  await page.waitForFunction(()=>location.hash==='#warehouse/kg');
   await page.evaluate(()=>show('warehouse'));
   await open('trade:7');
   await wi('[data-pr-key=dang]').waitFor();
@@ -822,7 +822,7 @@ test('Back đóng hộp con trước, hồ sơ sau', async () => {
 
 test('Mở bài và Ký gửi tới đúng trang, Back về Kho rồi về trang trước', async () => {
   const kgId = 'kg:'+kg;
-  for (const [n,button,hash] of [[1,`[data-wi=edit][data-id="${single}"]`,'#post/jobs'],[0,'[data-wi=kg]','#post/wait/kg']]) {
+  for (const [n,button,hash] of [[1,`[data-wi=edit][data-id="${single}"]`,'#post/jobs'],[0,'[data-wi=kg]','#warehouse/kg']]) {
     await trail();
     if (!n) {
       await open(kgId);
@@ -831,7 +831,7 @@ test('Mở bài và Ký gửi tới đúng trang, Back về Kho rồi về trang
     await wi(button).click();
     await page.waitForFunction(h=>location.hash===h,hash);
     await settled();
-    assert.deepEqual(await where(),[hash,false,false,'post']);
+    assert.deepEqual(await where(),[hash,false,false,n ? 'post' : 'warehouse']);
     await goBack();
     assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
     await goBack();

@@ -45,10 +45,11 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 
-/* Ký gửi dùng chung màn Chờ lên bài. Chỉ lấy danh sách khi mở đúng nguồn. */
-(() => {
-  const panel = $('#pw_kg');
-  panel.className = 'kg-panel';
+/* Tab Ký gửi trong Kho. Chỉ lấy danh sách khi mở đúng tab. */
+window.kgPanel = (() => {
+  const panel = $('#wh_kg');
+  panel.classList.add('kg-panel');
+  const visible = () => tab==='warehouse' && !panel.hidden;
   const dlg = document.createElement('dialog');
   dlg.className = 'kg-dialog';
   dlg.setAttribute('aria-labelledby', 'kg_title');
@@ -59,7 +60,7 @@
   }) : '—';
   const btn = (action,id,text,style='') =>
     `<button type="button" class="btn ${style}" data-kg="${action}" data-id="${esc(id)}">${text}</button>`;
-  let data, seq = 0, posted = false, query = '', busy = false;
+  let data, seq = 0, posted = false, query = '', busy = false, target = '';
   let shown = '', priced = false;   // món đang có ô giá trong Chi tiết, và đã lưu giá ở đó chưa
   const active = row => !!row.job?.active;
   const openItems = () => data.rows.filter(r => r.state === 'open');
@@ -115,7 +116,7 @@
     const toggle = active(r) ? btn('active',r.id,'Tạm dừng')
       : j?.caps && j.images && r.price ? btn('active',r.id,'Bật đăng','pri') : '';
     const remove = !active(r) && !r.missing ? btn('remove',r.id,'Bỏ món','danger') : '';
-    return `<article class="kg-product pw-card pw-item-card" data-match-stock="${j ? 'kg:'+j.id : ''}">
+    return `<article class="kg-product" data-match-stock="${j ? 'kg:'+j.id : ''}">
       ${photo ? `<img loading="lazy" alt="" src="${esc(photo)}">` : '<span class="kg-nophoto">Chưa có ảnh</span>'}
       <div class="kg-main"><button type="button" data-kg="edit" data-id="${r.id}" title="Chi tiết">${esc(r.name)}</button><small>${esc(info.join(' · '))}</small></div>
       <div class="kg-money">${cash(r.price||null)}</div>
@@ -138,7 +139,7 @@
 
   async function removeDialog(row) {
     const p = await api('/api/consign/remove?id='+row.id, 'GET', null, true);
-    if (panel.hidden || tab!=='post' || poSub!=='wait') return;
+    if (!visible()) return;
     if (p.id!==row.id || p.dir!==row.dir || p.name!==row.name) throw Error('Món đã thay đổi. Đồng bộ Drive rồi kiểm tra lại.');
     dlg.innerHTML = `<form>
       <h3 id="kg_title">Bỏ ${esc(p.code)} · ${esc(p.name)}?</h3>
@@ -260,7 +261,10 @@
   dlg.onclose = () => {
     if (dlg.open) return;
     dlg.innerHTML = '';
-    if (priced) loadPost();
+    if (priced) {
+      loadPost();
+      if (visible()) load();
+    }
     shown = '';
     priced = false;
   };
@@ -324,38 +328,37 @@
       if (token!==seq || panel.hidden) return;
       if (quiet && (busy || dlg.open || panel.contains(document.activeElement))) return;
       data = result;
-      navBadge($('#pw_kgN'),openItems().length,'món ký gửi');
-      let revealed = false;
-      window.pwRevealMatch(true,id=>{
-        posted = openItems().some(r=>r.job && 'kg:'+r.job.id===id && active(r));
+      const id = target, found = id && openItems().find(r=>r.job && 'kg:'+r.job.id===id);
+      target = '';
+      if (found) {
+        posted = active(found);
         query = '';
-        draw();
-        revealed = true;
-      });
-      if (!revealed) draw();
+      }
+      draw();
+      if (!id) return;
+      if (!found) return flash('Món này không còn trong Ký gửi.');
+      const card = panel.querySelector(`[data-match-stock="${id}"]`);
+      card.tabIndex = -1;
+      card.focus({preventScroll:true});
+      card.scrollIntoView({block:'center'});
     } catch (e) {
       if (token!==seq || quiet) return;
       panel.innerHTML = '<p class="mut" role="alert">Không tải được. Bấm lại Ký gửi để thử lại. '+esc(e.message)+'</p>';
     }
   }
-  // Mở Chi tiết ngay từ danh sách Bài đăng, không cần chuyển sang Chờ lên bài.
+  // Mở Chi tiết ngay từ danh sách Bài đăng, không cần chuyển sang Kho.
   window.kgDetail = async jobId => {
     const row = await fetchRow(r => r.job?.id===jobId);
     if (!row) return flash('Không tìm thấy món ký gửi của bài này.',5000,true);
     detail(row);
   };
-  window.pwSelectSide = side => {
-    for (const b of $$('#pw_side button')) {
-      b.classList.toggle('on',b.dataset.s===side);
-      b.setAttribute('aria-pressed',String(b.dataset.s===side));
-    }
-    $('#pw_root').classList.toggle('pw-kgmode',side==='kg');
-    panel.hidden = side!=='kg';
-  };
-  for (const b of $$('#pw_side button')) b.onclick = () => show('post','wait',b.dataset.s);
-  const own = window.pwLoad;
-  window.pwLoad = (source,quiet) => {
-    if (panel.hidden || source) return own(source,quiet);
-    return load(false,quiet);
-  };
+  const refresh = () => { if (!document.hidden && visible()) load(false,true); };
+  setInterval(refresh,45000);
+  document.addEventListener('visibilitychange',refresh);
+  // Dẫn tới đúng thẻ của một bài ký gửi, mã dạng kg:<số bài>.
+  function reveal(id) {
+    target = id;
+    show('warehouse','kg');
+  }
+  return {open:() => load(),reveal};
 })();

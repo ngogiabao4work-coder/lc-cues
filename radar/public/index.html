@@ -747,7 +747,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div id="pr_drafts" role="region" aria-label="Giá chưa lưu" hidden><b role="status"></b>
     <button class="btn pri" type="button" id="pr_saveAll" disabled hidden>Lưu tất cả</button><div></div></div>
-</div></section>
+</div><div class="card" id="wh_kg" hidden></div></section>
 <section id="post">
   <div class="po-shell">
     <div class="posub" id="po_sub" role="tablist">
@@ -839,13 +839,9 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="pw_find" placeholder="Tìm món" aria-label="Tìm món trong danh sách" autocomplete="off"></label>
       <button id="pw_saleScan" class="btn" type="button" hidden>Kiểm lại</button></div>
     <div class="pw-source">
-      <div class="chips" id="pw_side" role="group" aria-label="Nguồn hàng">
-        <button type="button" data-s="mine" class="on" aria-pressed="true">Hàng của em</button>
-        <button type="button" data-s="kg" aria-pressed="false">Ký gửi <span class="n" id="pw_kgN"></span></button>
-      </div>
       <small class="mut" id="pw_meta" role="status"></small>
+      <button class="btn" type="button" onclick="show('warehouse','kg')">Ký gửi ở Kho</button>
     </div>
-    <div id="pw_kg" hidden></div>
     <div class="chips" id="pw_chips" role="group" aria-label="Trạng thái món"></div>
     <p id="pw_saleWarn" class="pw-sale-warning" role="status" hidden></p>
     <div id="pw_warn"></div>

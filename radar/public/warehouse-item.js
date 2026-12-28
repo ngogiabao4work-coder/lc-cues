@@ -434,7 +434,9 @@ window.itemPanel = (() => {
     input.focus({preventScroll:true});
   }
   function follow() {
-    const top = q('.wi-body').getBoundingClientRect().top+90, parts = qa('[data-part]');
+    const box = q('.wi-body');
+    if (!box) return;   // cuộn xong thì hồ sơ đã chuyển sang món khác
+    const top = box.getBoundingClientRect().top+90, parts = qa('[data-part]');
     // Phần gần cuối không cuộn lên đỉnh được, nên vừa bấm phần nào thì sáng phần đó.
     const now = jumped || (parts.filter(el=>el.getBoundingClientRect().top<=top).at(-1) || parts[0]).id.slice(3);
     for (const b of qa('.wi-nav button')) {

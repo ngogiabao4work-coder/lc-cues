@@ -27,34 +27,34 @@
     } catch (e) { if (!quiet) flash('Lỗi: ' + e.message); }
     finally {
       pwBusy = false;
-      window.pwRevealMatch(false);
+      pwRevealMatch();
       if (reloadRequested) { reloadRequested = false; pwLoad(); }
     }
   }
   window.pwLoad = pwLoad;
   let target = '';
   window.pwOpenMatch = id => {
+    if (id.startsWith('kg:')) return kgPanel.reveal(id);
     target = id;
-    show('post','wait',id.startsWith('kg:') ? 'kg' : 'mine');
+    show('post','wait');
   };
-  window.pwRevealMatch = (kg, revealConsign) => {
-    if (!target || target.startsWith('kg:')!==kg) return;
+  function pwRevealMatch() {
+    if (!target) return;
     const id=target;
     target='';
     if (tab!=='post' || poSub!=='wait') return;
-    if (!kg && PW) {
+    if (PW) {
       if (PW.filters.posted.includes(id)) return postJobs.reveal(id);   // đã bật đăng thì nằm ở Bài đăng
       const filter=['can','later'].find(k=>PW.filters[k].includes(id));
       $('#pw_find').value = '';
       if (filter) { pwFilter=filter; pwDraw(); }
     }
-    if (kg) revealConsign?.(id);
     const card=$$('[data-match-stock]').find(el=>el.dataset.matchStock===id);
     if (!card) return flash('Món này không còn trong danh sách chờ lên bài.');
     card.tabIndex=-1;
     card.focus({preventScroll:true});
     card.scrollIntoView({block:'center'});
-  };
+  }
   setInterval(() => { if (!document.hidden && tab === 'post' && poSub === 'wait') window.pwLoad(true); }, 45000);
 
   function pwBadge(count) {
@@ -103,7 +103,7 @@
 
   window.pwSaleOpen = async () => {
     openSales = true;
-    show('post', 'wait', 'mine');
+    show('post', 'wait');
     await pwCheckLoad();
     if (CHECK.count) {
       pwFilter = 'sales';

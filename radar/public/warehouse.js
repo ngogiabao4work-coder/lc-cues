@@ -169,11 +169,13 @@ window.warehouse = (() => {
     for (const b of root.querySelectorAll('.wh-tabs button')) b.setAttribute('aria-pressed',String(b.dataset.wh===mode));
     const todo = rows.filter(test(checks,'all')).length;
     setText($('#wh_todo'),todo?' · '+todo:'');
-    $('#wh_list').hidden = mode==='prices';
+    $('#wh_list').hidden = mode==='prices' || mode==='kg';
+    $('#wh_kg').hidden = mode!=='kg';
+    $('#wh_web').hidden = mode==='kg';
     $('#wh_prices').hidden = mode!=='prices';
     webBar();
     if (links.open) drawLinks();
-    if (mode==='prices') return;
+    if ($('#wh_list').hidden) return;
 
     // Đăng web xong thì hết món chờ, về lại đủ món để khỏi tưởng mất hàng.
     if (state==='waiting' && !rows.some(waiting)) state = '';
@@ -463,6 +465,7 @@ window.warehouse = (() => {
     if (mode==='prices') window.pricePanel.open();
     if (mode==='issues') countFolders();
     draw();
+    if (mode==='kg') window.kgPanel.open();
     return load();
   }
   // Nơi khác dẫn tới danh sách món còn thiếu, ví dụ Tổng quan web.
@@ -487,7 +490,7 @@ window.warehouse = (() => {
     const run = task => ButtonUI.run(b,()=>task().catch(err=>flash(err.message || 'Chưa thực hiện được. Thử lại sau.',6000,true)));
     switch(b.dataset.wh) {
       case 'prices': return show('warehouse','prices');
-      case 'kg': return show('post','wait','kg');
+      case 'kg': return show('warehouse','kg');
       case 'detail': return item && window.itemPanel.open(item.id);
       case 'links': return openLinks();
       case 'again': return run(load);
