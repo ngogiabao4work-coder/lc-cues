@@ -300,7 +300,6 @@
   #post .pc-summary-head { display: flex; }
   #post .pc-stats { flex-basis: 100%; order: 2; }
   #post .pc-stat:first-child { border: 0; padding-left: 0; }
-  #post #pc_add { margin-left: auto; }
 }
 @media (max-width: 900px) {
   #post .po-settings .po-section-head { top: calc(var(--nav-height) + 59px); }

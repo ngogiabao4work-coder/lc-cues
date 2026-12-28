@@ -283,8 +283,7 @@
     $$('#pc_grid .pc-col').forEach(c => c.onclick = ev => { if (ev.target !== c && !ev.target.classList.contains('pc-off')) return; const k = +c.dataset.k;
       if (dayStart(k).getTime() + DAY <= Date.now()) return flash('Ngày đã qua – bấm vào ngày hôm nay hoặc sau đó');
       const r = c.getBoundingClientRect(); let m = R0 + (ev.clientY - r.top) / hh * 60; m = Math.max(0, Math.min(R1 - 5, Math.round(m / 15) * 15)); let d = dayStart(k); if (m >= 1440) { m -= 1440; d = dayStart(k + 1); }
-      if (!poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(m)], days: [d.getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id })) return;
-      flash(`Món mới đăng lúc ${fmt(m)} ${DL[d.getDay()]} – điền caption, ảnh, list rồi Lưu`); });
+      if (newPost(m, d)) flash(`Món mới đăng lúc ${fmt(m)} ${DL[d.getDay()]}. Chọn món, thêm ảnh rồi lưu.`); });
   }
   function pcScrollTo(m) { const [R0] = range(); const box = $('#pc_scroller'); box.scrollTop = Math.max(0, (m - R0) / 60 * HH());
     const col = box.querySelector('.pc-col.today'); if (col) box.scrollLeft = Math.max(0, col.offsetLeft - 60); }
@@ -466,7 +465,7 @@
     detailRequest++;
     $('#pc_dlg').hidden = true;
     const item = trigger?.isConnected ? trigger : key && document.querySelector(`#pc_root :is(#pc_day,#pc_grid) [data-key="${CSS.escape(key)}"]`);
-    (item || $('#pc_add')).focus({ preventScroll: true });
+    (item || $('#po_quickCreate')).focus({ preventScroll: true });
   }
   $('#pc_dlg').addEventListener('click', ev => { if (ev.target.id === 'pc_dlg') pcClose(); });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('#pc_dlg').hidden) { ev.stopPropagation(); pcClose(); } }, true);
@@ -507,12 +506,17 @@
   narrow.addEventListener('change', () => pcRender());
   $('#pc_range').onclick = () => { pcFull = !pcFull; try { localStorage.setItem('lcr_pcfull', pcFull ? '1' : '0'); } catch { } pcRender(); };
   $('#pc_nowb').onclick = () => { const away = pcWk; pcWk = 0; pcDow = null; pcRender(); const go = () => pcView === 'week' && pcScrollTo(evPos(Date.now()).m - 90); if (away) pcLoad().then(go); else go(); };
+  // Bài mới có sẵn giờ cố định. Chưa có danh sách nhóm nào thì lấy sẵn danh sách hợp với món như khi bấm Chọn danh sách.
+  function newPost(m, d) {
+    if (!poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(m)], days: [d.getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id })) return false;
+    poMode('groupMode', 'list');
+    return true;
+  }
   // Đang xem một ngày sắp tới thì tạo lịch cho đúng ngày đó.
   function addPost() {
     const m = Math.ceil((minOf(Date.now()) + 60) / 15) * 15, d = pcView === 'day' && selDay() > new Date() ? selDay() : new Date();
-    poEdit(0, { timeMode: 'manual', groupMode: 'list', times: [fmt(Math.min(m, 1425))], days: [d.getDay()], acc: pcAcc !== 'all' ? pcAcc : accs()[0].id });
+    newPost(Math.min(m, 1425), d);
   }
-  $('#pc_add').onclick = addPost;
 
   $('#pc_items').closest('details').addEventListener('toggle', e => { if (e.target.open && CAL) { IS.t = 0; renderItems(); } });
   window.pcLoad = pcLoad; window.pcDirty = () => { if (typeof tab !== 'undefined' && tab === 'post' && poSub === 'cal') pcLoad(); };
