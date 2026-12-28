@@ -225,6 +225,9 @@ label.f input,label.f select,label.f textarea{color:var(--ink);font-weight:400}
 #set .set-block .set-fields + button { margin-top:12px }
 #set .set-actions { justify-content:flex-end; margin-top:8px }
 #setMsg { font-size:var(--fs-sm) }
+#set .set-find { margin-bottom:14px }
+#set_find { width:100% }
+#set_found:not(:empty) { margin-top:10px }
 #s_driveRoot { flex:1 1 280px; min-width:0 }
 #driveRoot p { margin:8px 0 0; overflow-wrap:anywhere }
 #set .set-fold .tx { overflow-x:auto }
@@ -1357,6 +1360,10 @@ tr.rsep:hover td{background:var(--warnbg)}
 
 <!-- CÀI ĐẶT -->
 <section id="set">
+  <div class="set-find">
+    <input type="search" id="set_find" aria-label="Tìm cài đặt" placeholder="Tìm cài đặt, ví dụ: ẩn cửa sổ, giờ đăng" autocomplete="off">
+    <div class="row" id="set_found" role="status"></div>
+  </div>
   <div class="card set-main">
     <h2>Tài khoản và sao lưu</h2>
     <div class="set-fields">
@@ -3684,6 +3691,7 @@ document.addEventListener('keydown', e => {
 </dialog>
 <script src="/post-recovery.js"></script>
 <script src="/drive-root.js"></script>
+<script src="/setting-index.js"></script>
 <script src="/lag.js"></script>
 <script src="/app-exit.js"></script>
 <script src="/needs.js"></script>

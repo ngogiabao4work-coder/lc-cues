@@ -208,3 +208,54 @@ test('/api/status chỉ gửi nhật ký khi xem Điều khiển, không gửi b
   assert.ok(control.logs.length);
   for (const data of [plain, control, await get('/api/settings')]) assert.doesNotMatch(JSON.stringify(data), /captionCleanBackup|CAPTION_CU/);
 });
+
+test('mục lục cài đặt: mọi dòng mở đúng ô đang có thật', { timeout:120000 }, async t => {
+  const page = await open(t, 'set');
+  const n = await page.evaluate(() => settingIndex.rows.length);
+  assert.ok(n > 40);
+  for (let i = 0; i < n; i++) {
+    const row = await page.evaluate(async i => {
+      const r = settingIndex.rows[i], el = document.getElementById(r.id);
+      if (!el) return { id:r.id, missing:true };
+      await settingIndex.open(i);
+      const box = el.getBoundingClientRect();
+      return { id:r.id, path:r.path, hash:location.hash, seen:el.getClientRects().length > 0 && box.top < innerHeight && box.bottom > 0 };
+    }, i);
+    assert.ok(row.seen, JSON.stringify(row));
+    assert.ok(row.hash === '#' + row.path || row.id === row.path && row.hash.startsWith('#' + row.path + '/'), JSON.stringify(row));
+  }
+});
+
+test('Tìm cài đặt không cần dấu; Hỏi Radar không hiểu thì gợi ý chỗ để mở', async t => {
+  const page = await open(t, 'set', { width:390 });
+  await page.fill('#set_find', 'cua so');
+  const names = (await page.locator('#set_found button').allInnerTexts()).join('|');
+  assert.match(names, /Ẩn cửa sổ trình duyệt lúc quét/);
+  assert.match(names, /Cửa sổ Chrome lúc máy đăng/);
+  await fits(page);
+  await page.fill('#set_find', 'từ cấm');
+  await page.press('#set_find', 'Enter');
+  await page.waitForFunction(() => document.activeElement.id === 'pc_ban');
+  await page.goto(base + '/#set');
+  await page.fill('#set_find', 'xyzxyz');
+  await page.locator('#set_found').getByText('Không thấy cài đặt nào khớp.').waitFor();
+  const first = async question => {
+    await page.click('#askOpen');
+    await page.fill('#askInput', question);
+    await page.press('#askInput', 'Enter');
+    await page.locator('#askAnswer h3').first().waitFor();
+    return page.locator('#askAnswer [data-setting]');
+  };
+  let places = await first('tìm cây predator revo');
+  assert.equal(await places.count(), 0);
+  await page.click('#askClose');
+  for (const [question, id] of [['ẩn cửa sổ trình duyệt ở đâu', 's_hideWindow'], ['đổi thư mục ảnh drive', 's_driveRoot']]) {
+    places = await first(question);
+    await places.first().click();
+    await page.locator('#askDialog').waitFor({ state:'hidden' });
+    await page.waitForFunction(id => document.activeElement.id === id, id);
+  }
+  places = await first('mở nhật ký');
+  await places.first().click();
+  await page.locator('#log').waitFor();
+});

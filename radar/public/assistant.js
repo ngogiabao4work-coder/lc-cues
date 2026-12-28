@@ -59,8 +59,9 @@
     const page = total>limit ? '<div class="ask-page"><button class="btn" data-offset="'+(offset-limit)+'" '+
       (offset?'':'disabled')+'>Trước</button><span>'+(offset+1)+'–'+(offset+rows.length)+' / '+total+
       '</span><button class="btn" data-offset="'+(offset+limit)+'" '+(offset+limit>=total?'disabled':'')+'>Sau</button></div>' : '';
-    suggestions.open = !!data.clarify;
-    answer.innerHTML = header+warning+ranks+rows.map(row).join('')+page;
+    const places = data.clarify ? settingIndex.buttons(settingIndex.find(input.value,true)) : '';
+    suggestions.open = !!data.clarify && !places;
+    answer.innerHTML = header+(places && '<h3>Có phải em tìm chỗ này?</h3><div class="ask-places">'+places+'</div>')+warning+ranks+rows.map(row).join('')+page;
     scroll.scrollTop = data.clarify ? scroll.scrollHeight : 0;
   }
 

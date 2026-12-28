@@ -53,6 +53,7 @@
 #askAnswer a { display:inline-flex; gap:4px; align-items:center; color:var(--acc); font-size:var(--fs-sm) }
 #askAnswer a .ico { width:14px; height:14px }
 #askDialog footer { justify-content:flex-start; padding:var(--s3) var(--ask-pad); border-top:1px solid var(--line) }
+.ask-places { display:flex; flex-wrap:wrap; gap:var(--s2); margin-top:var(--s2) }
 @media(max-width:800px) {
   .top #askOpen span { display:none }
 }
