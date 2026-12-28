@@ -4,7 +4,6 @@
 (() => {
   const MAX_ITEMS = 24, MAX_PHOTOS = 4, READS = 4;
   let S = null;   // bài đang soạn, null khi hộp thoại đóng
-  const accName = id => (PO.settings.accs.find(a => a.id === id) || {}).name || id || '—';
   const thumb = q => '/drive-thumb?' + new URLSearchParams(q);
   const jobsTong = () => (PO?.jobs || []).filter(j => j.kind === 'tong');
   /* Hai kiểu khung, hình nhỏ vẽ đúng cách xếp thật. */

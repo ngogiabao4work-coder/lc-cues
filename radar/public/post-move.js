@@ -6,14 +6,13 @@ const postMove = (() => {
   dlg.className = 'pm-dialog';
   dlg.setAttribute('aria-labelledby', 'pm_title');
   document.body.append(dlg);
-  const plain = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd').trim();
   const TYPE = { tong: 'Bài tổng', kygui: 'Ký gửi' };
   const open = j => j.status !== 'daban' && !j.saleOrderId;
   const has = (j, acc) => !!String(j.captions[acc] || '').trim();
   let from = '', to = '', only = 0, picked = new Set(), query = '', busy = false;
 
   const rows = () => PO.jobs.filter(j => open(j) && j.acc === from && (!only || j.id === only));
-  const shown = () => rows().filter(j => !query || plain(j.title).includes(plain(query)));
+  const shown = () => rows().filter(j => !query || strip(j.title).includes(strip(query.trim())));
   const chosen = () => rows().filter(j => picked.has(j.id));
   const options = (value, skip) => PO.settings.accs.filter(a => a.id !== skip)
     .map(a => `<option value="${esc(a.id)}" ${a.id === value ? 'selected' : ''}>${esc(a.name)}</option>`).join('');

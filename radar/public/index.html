@@ -2766,8 +2766,6 @@ const DAYN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DAYO = [1, 2, 3, 4, 5, 
 const POST_ST = { het_han: ['Không rõ', 'khac'], ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
   tu_choi: ['Bị từ chối', 'ban'], khong_len: ['Không lên bài', 'ban'], da_go: ['Đã gỡ', 'khac'], mat: ['Link không mở được', 'khac'], khong_thay: ['Không tìm thấy', 'khac'],
   loi: ['Lỗi', 'ban'], chua_vao: ['Chưa vào nhóm', 'ban'], bo: ['Bỏ qua', 'khac'], dung: ['Đã dừng', 'khac'], chan: ['FB chặn', 'ban'], thu: ['Chạy thử', 'hoi'] };
-const RUN_ST = { cho: 'Đang chờ', dang: 'Đang đăng', xong: 'Xong', bo: 'Bỏ', loi: 'Lỗi', chan: 'FB cảnh báo', dung: 'Dừng', lo: 'Lỡ giờ' };
-const PLAN_ST = { cho: '', dang: '▶', xong: '✓', bo: '✕', loi: '!' };
 const poTag = (t, c) => `<span class="tag" style="background:var(--${c}bg);color:var(--${c})">${esc(t)}</span>`;
 const hm = t => new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });

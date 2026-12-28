@@ -3,7 +3,6 @@
 // Kênh Facebook → Nhóm đăng bài: Radar biết bao nhiêu nhóm, nhóm nào dùng để đăng, chia theo hãng.
 window.postGroups = (() => {
   const root = $('#po_lists').closest('.popane'), PAGE = 60;
-  const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
   let data = null, failed = '', opened = '', shown = PAGE, lastQuery = '', foldOpen = false, parsed = null, readId = 0;
 
   const link = (g, text = g.name || g.gid) => /^https:\/\//.test(g.url || '') ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
@@ -37,7 +36,7 @@ window.postGroups = (() => {
   const groupRow = (g, s) => `<li><div><b>${link(g)}</b><span class="mut">${esc(facts(g))}</span></div>${s.list
     ? `<button type="button" class="btn btn-sm" data-pg="drop" data-list="${s.list}" data-gid="${esc(g.gid)}" data-confirm="Bỏ nhóm này khỏi danh sách đăng bài?" aria-label="Bỏ ${esc(g.name || g.gid)} khỏi danh sách">Bỏ</button>` : `<div class="pg-pickers">${g.status === 'used' ? tier(g) : ''}${picker(g)}</div>`}</li>`;
   function section(s, query) {
-    const rows = query ? s.rows.filter(g => plain(g.name || g.gid).includes(query)) : s.rows, hit = !query || rows.length || plain(s.name).includes(query);
+    const rows = query ? s.rows.filter(g => strip(g.name || g.gid).includes(query)) : s.rows, hit = !query || rows.length || strip(s.name).includes(query);
     if (!hit) return '';
     const list = query && !rows.length ? s.rows : rows, open = opened === s.id || (!!query && rows.length > 0);
     return `<div class="po-list" data-list-row="${esc(s.id)}"><div class="po-list-head">
@@ -66,7 +65,7 @@ window.postGroups = (() => {
   }
   function draw() {
     if (!PO) return;
-    const query = plain($('#po_groupFind').value.trim()), focus = root.contains(document.activeElement) && document.activeElement.dataset;
+    const query = strip($('#po_groupFind').value.trim()), focus = root.contains(document.activeElement) && document.activeElement.dataset;
     const wasOpen = !!$('#pg_top details')?.open;
     $('#pg_top').innerHTML = top();
     if (wasOpen && $('#pg_top details')) $('#pg_top details').open = true;

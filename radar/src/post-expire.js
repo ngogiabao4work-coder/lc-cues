@@ -3,7 +3,6 @@
    Xoá trên Facebook thì không lấy lại được, nên phải khớp đủ bốn điều mới bấm: đúng link Radar đã lưu, đúng chữ đã đăng,
    menu là menu của bài mình (không có Báo cáo hay Gỡ bài của quản trị viên), và hộp hỏi lại đúng là hỏi xoá bài.
    Thiếu một điều thì bỏ qua, ghi lý do, để Long tự xoá. Mỗi acc tối đa 10 bài một ngày, chỉ chạy lúc acc rảnh. */
-const accHealth = require('./acc-health');
 const accLimits = require('./acc-limits');
 const { inPageComments } = require('./comments');
 const { publicationLink, captionMatch, normalizedCaption } = require('./publication-review');
