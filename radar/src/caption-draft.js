@@ -52,6 +52,13 @@ function makeCaptionDraft(item) {
   return { captions: Object.fromEntries(Object.entries(captions).map(([id, lines]) => [id, lines.filter(Boolean).join('\n')])), warnings, source: 'inventory' };
 }
 
+// Bản nháp của một món, cho lúc Long chọn món trong Tạo bài.
+function draftForItem(x, id) {
+  const item = x.prepare('SELECT id, name, status, price FROM items WHERE id = ?').get(id);
+  if (!item) throw Object.assign(new Error('Món này không còn trong Kho'), { http: 404 });
+  return makeCaptionDraft(item);
+}
+
 async function draftForWaitingItem(root, item) {
   const draft = makeCaptionDraft(item);
   // v4.3.21: bỏ note caption cũ trên Drive (do AI soạn theo ảnh: "dưới thân có số 30", "logo báo bạc"… – Long thấy thừa, nghe AI).
@@ -67,4 +74,4 @@ async function draftForWaitingItem(root, item) {
   }
 }
 
-module.exports = { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem, priceSpin, FLUFF };
+module.exports = { DRAFT_ACCOUNTS, makeCaptionDraft, draftForItem, draftForWaitingItem, priceSpin, FLUFF };

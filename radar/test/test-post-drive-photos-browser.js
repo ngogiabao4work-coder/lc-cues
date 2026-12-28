@@ -490,6 +490,8 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
   await page.locator('#po_sub [data-p=jobs]').click();
   await page.locator('#po_new').click();
   await page.locator('#pe_item').selectOption('mobile');
+  await page.locator('#pe_draft_hint').getByText(/3 caption theo thông tin kho/).waitFor();
+  const drafted = await page.locator('#pe_cap').inputValue();
   const pending = Promise.withResolvers(), release = Promise.withResolvers();
   await page.route('**/api/post/preview', async route => {
     if (route.request().postDataJSON().caption !== '{giá mx}') return route.continue();
@@ -516,7 +518,7 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
     await page.locator('#rc_copy').click();
     assert.equal(await page.evaluate(() => window.testCopy), await preview.innerText());
   }
-  assert.equal(await page.locator('#pe_cap').inputValue(), '');
+  assert.equal(await page.locator('#pe_cap').inputValue(), drafted, 'xem Random không đụng tới caption đang soạn');
 });
 
 test('tải trùng chỉ đọc một lần, giữ ô giá và con trỏ, báo lag không gửi bản nháp',async t=>{

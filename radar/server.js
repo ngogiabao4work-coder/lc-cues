@@ -49,7 +49,7 @@ const poster = new PostEngine(db, { recover: false });
 require('./src/toast').enable();   // chỉ app thật mới hiện thông báo trên máy
 const { DriveLink, drivePhotoFile, postFolderPhotos } = require('./src/drive');
 const { readCaptionNote } = require('./src/caption-note');
-const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
+const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForItem, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
 const tong = require('./src/tong');
 const tongKit = require('./src/tong-kit');
@@ -546,6 +546,7 @@ const routes = {
     }
     return { rows: out, filters, unlinked, captionTarget: target, warns: d.warns, dirs: d.dirs, root: d.root, scannedAt: d.scannedAt, err: d.err, waitDays: s.postWaitDays, deadGroups: s.postDeadGroups };
   },
+  'GET /api/post/draft': (_, u) => draftForItem(db.db, String(u.searchParams.get('itemId') || '')),
   'GET /api/post/waiting/remove': (_, u) => remover.preview(String(u.searchParams.get('itemId') || ''), { complete:u.searchParams.get('complete') === '1' }),
   'POST /api/post/waiting/remove': b => remover.remove(b),
   'POST /api/post/waiting/later': b => {

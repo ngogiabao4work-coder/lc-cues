@@ -2880,20 +2880,8 @@ function poEdit(id, preset) {
   for (const [account, text] of Object.entries(poEd.captions)) {
     poEd.captions[account] = CaptionCondition.withSlot(account, text);
   }
-  const added = {};
-  if (draft && item?.id === j.itemId) {
-    for (const a of PO.settings.accs) {
-      if (!poEd.captions[a.id]?.trim() && draft.captions[a.id]) {
-        poEd.captions[a.id] = added[a.id] = CaptionCondition.withSlot(a.id, draft.captions[a.id]);
-      }
-    }
-  }
-  const addedCount = Object.keys(added).length;
-  if (addedCount) poEd.prefilled = { itemId: j.itemId, captions: added };
-  const hint = $('#pe_draft_hint');
-  hint.hidden = !addedCount;
-  hint.className = draft?.warnings.length ? 'warnline' : 'mut';
-  hint.textContent = addedCount ? `${addedCount} caption ${draft.source === 'drive' ? 'từ note Drive' : 'theo thông tin kho'} đã điền sẵn. ${draft.warnings.join(' ') || 'Em có thể chỉnh lại trước khi lưu.'}` : '';
+  poCapAcc = null;
+  postDraft.fill(j.itemId, item?.id === j.itemId ? draft : null, id ? '' : j.title);
   $('#po_ed').style.display = ''; $('#po_edT').textContent = id ? 'Sửa: ' + (j.title || '') : 'Tạo bài';
   $('#pe_title').value = j.title; $('#pe_max').value = j.maxGroups || '';
   const items = item?.id === j.itemId && !PO.items.some(i => i.id === item.id) ? [...PO.items, item] : PO.items;
@@ -2904,7 +2892,7 @@ function poEdit(id, preset) {
   captionPrices.init(j);
   poCmtFill(j);
   { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
-  poResetCaptionNote(); poResetPhotoPicker(); poCapAcc = null; poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
+  poResetCaptionNote(); poResetPhotoPicker(); poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
   postLayout.edit(true);
   fbFrame.editorOpen();
   poPricePanel();
@@ -2957,23 +2945,7 @@ function poCmtPrev() {
 function poEdClose() { clearTimeout(_pvT); postLogo.close(); $('#po_ed').style.display = 'none'; poEd = null; poResetCaptionNote(); poResetPhotoPicker(); postLayout.edit(false); }
 function poItemPick() { poPricePanel(); setTimeout(() => window.poCmtPrev && poEd && poCmtPrev());
   poResetCaptionNote(); poResetPhotoPicker();
-  const itemId = $('#pe_item').value;
-  if (poEd?.prefilled && poEd.prefilled.itemId !== itemId) {
-    for (const [acc, initial] of Object.entries(poEd.prefilled.captions)) {
-      const value = acc === poCapAcc ? $('#pe_cap').value : poEd.captions[acc];
-      if (value !== initial) continue;
-      delete poEd.captions[acc];
-      if (acc === poCapAcc) $('#pe_cap').value = '';
-    }
-    poEd.prefilled = null;
-    poCapTab(poCapAcc);
-    const hint = $('#pe_draft_hint');
-    hint.hidden = false;
-    hint.className = 'warnline';
-    hint.textContent = 'Em vừa đổi món. Soát lại các caption đã sửa trước khi lưu.';
-  }
-  const it = PO.items.find(i => i.id === itemId);
-  if (it && !$('#pe_title').value.trim()) { $('#pe_title').value = it.name; poGroupsPrev(); }
+  if (poEd) postDraft.pick();
 }
 
 let poCaptionNote = null, poCaptionNoteRequest = 0;
@@ -3646,6 +3618,7 @@ document.addEventListener('keydown', e => {
 <script src="/watermark.js"></script>
 <script src="/post-buyers.js"></script>
 <script src="/post-jobs.js"></script>
+<script src="/post-draft.js"></script>
 <script src="/post-settings.js"></script>
 <script src="/post-mix.js"></script>
 <script src="/post-layout.js"></script>
