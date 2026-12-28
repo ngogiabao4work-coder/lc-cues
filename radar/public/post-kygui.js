@@ -57,11 +57,10 @@
   const time = t => t ? new Date(t).toLocaleString('vi-VN', {
     hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'
   }) : '—';
-  const normalize = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-    .toLowerCase().replace(/đ/g,'d').trim();
   const btn = (action,id,text,style='') =>
     `<button type="button" class="btn ${style}" data-kg="${action}" data-id="${esc(id)}">${text}</button>`;
   let data, seq = 0, posted = false, query = '', busy = false;
+  let shown = '', priced = false;   // món đang có ô giá trong Chi tiết, và đã lưu giá ở đó chưa
   const active = row => !!row.job?.active;
   const openItems = () => data.rows.filter(r => r.state === 'open');
 
@@ -116,8 +115,8 @@
   }
 
   function content() {
-    const q = normalize(query);
-    const rows = openItems().filter(r => posted===active(r) && normalize(r.code+' '+r.name).includes(q));
+    const q = strip(query).trim();
+    const rows = openItems().filter(r => posted===active(r) && strip(r.code+' '+r.name).includes(q));
     const empty = q ? 'Không có món khớp. Thử tên hoặc mã khác.'
       : posted ? 'Chưa có món ký gửi nào đang bật đăng.' : 'Không có món ký gửi chờ đăng.';
     panel.querySelector('.kg-content').innerHTML = rows.map(card).join('') ||
@@ -161,53 +160,97 @@
     dlg.showModal();
   }
 
+  const fetchRow = async test => (await api('/api/consign','GET',null,true)).rows.find(test);
+  // Món đã có bài dùng ô giá chung của Kho, nên giá up được nhắc như mọi chỗ khác.
   function detail(r) {
-    const input = (field,title,value) => `<label>${title}<input name="${field}" value="${esc(value)}" maxlength="160"></label>`;
+    const input = (field,title,value,extra='') => `<label>${title}<input name="${field}" value="${esc(value)}" maxlength="160" ${extra}></label>`;
+    const itemId = shown = r.job && !r.job.sold ? 'kg:'+r.job.id : '';
+    priced = false;
     dlg.innerHTML = `<form>
       <div class="kg-line"><h3 id="kg_title">${esc(r.code)} · Chi tiết</h3>${btn('close','','Đóng')}</div>
       ${input('name','Tên sản phẩm',r.name)}
-      <div class="kg-line">${input('price','Giá đăng bán',r.price||'')}${input('due','Hoàn về chủ',r.due||'')}</div>
+      ${itemId ? '<div id="kg_prices"></div>' : r.job ? `<p>Giá đăng <b>${cash(r.price||null)}</b></p>` : ''}
+      <div class="kg-line">${r.job ? '' : input('price','Giá dự kiến',r.price||'')}${input('due','Hoàn về chủ',r.due||'')}</div>
       <small id="kg_margin"></small>
       ${!r.due && r.suggested ? btn('suggest','','Dùng gợi ý hoàn về '+cash(r.suggested)) : ''}
       <label>Ghi chú riêng<textarea name="note" rows="2" maxlength="1000">${esc(r.note)}</textarea></label>
       <small>${esc(r.dir)} · Lần đăng gần nhất ${time(r.last)}</small>
-      <div class="kg-line">${btn('return',r.id,'Trả chủ')}${btn('sell',r.id,'Đã bán')}<button type="submit" class="btn pri">Lưu</button></div>
+      <div id="kg_sell" hidden>${input('final','Giá bán thực tế','','autocomplete="off" aria-describedby="kg_sellHint"')}<small id="kg_sellHint" role="status"></small></div>
+      <div class="kg-line">${btn('return',r.id,'Trả chủ')}${btn('sell',r.id,'Ghi bán')}<button type="button" class="btn" data-kg="back" hidden>Quay lại</button><button type="submit" class="btn pri">Lưu</button></div>
       <p role="alert"></p>
     </form>`;
-    const form = dlg.querySelector('form');
+    const form = dlg.querySelector('form'), {due,final} = form.elements;
+    const button = key => form.querySelector('[data-kg='+key+']');
+    const amount = field => saleInput.priceVnd(field.value);
+    // Khung giá đang tải hoặc món đã đóng bài thì lấy giá đang lưu.
+    const asking = () => {
+      const field = form.querySelector('[name=price],[data-pr-key=dang]');
+      return field ? amount(field) : r.price;
+    };
+    const hint = 'Nhập tiền theo đồng hoặc viết 2tr5, 950k.';
     const margin = () => {
-      const a = saleInput.priceVnd(form.elements.price.value), b = saleInput.priceVnd(form.elements.due.value);
-      $('#kg_margin').textContent = a && b ? 'Lãi dự kiến '+cash(a-b) : 'Nhập tiền theo đồng hoặc viết 2tr5, 950k.';
+      const a = asking(), b = amount(due), c = amount(final);
+      $('#kg_margin').textContent = a && b ? 'Lãi dự kiến '+cash(a-b) : hint;
+      final.setAttribute('aria-invalid',String(!!final.value && !c));
+      $('#kg_sellHint').textContent = !c ? hint : b ? 'Trả chủ '+cash(b)+' · Lãi '+cash(c-b) : 'Nhập Hoàn về chủ trước khi ghi bán.';
     };
     form.oninput = margin;
     margin();
-    const suggest = dlg.querySelector('[data-kg=suggest]');
-    if (suggest) suggest.onclick = () => { form.elements.due.value=r.suggested; margin(); };
+    if (itemId) pricePanel.mount($('#kg_prices'),itemId,margin);
+    const suggest = button('suggest');
+    if (suggest) suggest.onclick = () => { due.value=r.suggested; margin(); };
+    let selling = false;
+    function sellStep(on) {
+      selling = on;
+      $('#kg_sell').hidden = button('back').hidden = !on;
+      button('sell').hidden = button('return').hidden = on;
+      form.querySelector('[type=submit]').textContent = on ? 'Ghi bán' : 'Lưu';
+      form.querySelector('[role=alert]').textContent = '';
+      if (on) final.value = asking() || '';
+      margin();
+      (on ? final : button('sell')).focus();
+      if (on) final.select();
+    }
     async function save(action) {
       if (!form.reportValidity()) return;
       const values = Object.fromEntries(new FormData(form));
       if (action==='sell') {
-        if (!saleInput.priceVnd(values.due)) throw Error('Cần giá hoàn về trước khi bán.');
-        values.final = prompt('Giá bán thực tế (đồng)',values.price);
-        if (values.final===null) return;
-        if (!saleInput.priceVnd(values.final)) throw Error('Giá bán thực tế không hợp lệ.');
-        if (!confirm('Ghi bán '+r.code+' với giá '+cash(saleInput.priceVnd(values.final))+' và ngừng đăng? Cần trả chủ '+cash(saleInput.priceVnd(values.due))+'.')) return;
+        const missing = !amount(final) ? final : !amount(due) ? due : null;
+        if (missing) {
+          missing.focus();
+          throw Error(missing===due ? 'Cần giá hoàn về trước khi bán.' : 'Giá bán thực tế không hợp lệ. Ví dụ 2tr5 hoặc 950k.');
+        }
+        if (!confirm('Ghi bán '+r.code+' với giá '+cash(amount(final))+' và ngừng đăng? Cần trả chủ '+cash(amount(due))+'.')) return;
       }
       if (action==='return' && !confirm('Trả '+r.code+' cho chủ và ngừng đăng? Ảnh và lịch sử vẫn được giữ.')) return;
+      const keptUp = form.querySelector('[data-pr-kept] span')?.textContent;
+      if (itemId && !await pricePanel.save(itemId)) throw Error('Giá chưa lưu được. Xem lại ô giá ở trên.');
+      // Lưu giá cũng đổi giờ sửa của bài, nên lấy lại bản mới trước khi lưu phần còn lại.
+      if (priced) r = await fetchRow(row=>row.id===r.id) || r;
       await api('/api/consign/change','POST',{action,id:r.id,rev:r.rev,expected:r.price,updatedAt:r.job?.updatedAt,...values},true);
+      priced = false;
       dlg.close();
-      flash('Đã lưu '+r.code);
+      if (action==='edit' && keptUp) flash('Đã lưu '+r.code+'. '+keptUp,6000);
+      else flash('Đã lưu '+r.code);
       await load();
       await loadPost();
     }
-    for (const action of ['sell','return']) {
-      const button = dlg.querySelector('[data-kg='+action+']');
-      button.onclick = () => run(()=>save(action),button);
-    }
-    dlg.querySelector('[data-kg=close]').onclick = () => dlg.close();
-    form.onsubmit = e => { e.preventDefault(); run(()=>save('edit'),e.submitter); };
+    button('sell').onclick = () => sellStep(true);
+    button('back').onclick = () => sellStep(false);
+    button('return').onclick = e => run(()=>save('return'),e.currentTarget);
+    button('close').onclick = () => dlg.close();
+    form.onsubmit = e => { e.preventDefault(); run(()=>save(selling ? 'sell' : 'edit'),e.submitter); };
     dlg.showModal();
   }
+  window.addEventListener('pricesaved',e=>{ if (e.detail.id===shown) priced = true; });
+  // Chỉ lưu giá rồi đóng thì danh sách phía sau vẫn phải theo giá mới.
+  dlg.onclose = () => {
+    if (dlg.open) return;
+    dlg.innerHTML = '';
+    if (priced) loadPost();
+    shown = '';
+    priced = false;
+  };
 
   async function run(fn, button) {
     if (busy) return;
@@ -278,11 +321,10 @@
   }
   // Mở Chi tiết ngay từ danh sách Bài đăng, không cần chuyển sang Chờ lên bài.
   window.kgDetail = async jobId => {
-    const row = (await api('/api/consign','GET',null,true)).rows.find(r => r.job?.id===jobId);
+    const row = await fetchRow(r => r.job?.id===jobId);
     if (!row) return flash('Không tìm thấy món ký gửi của bài này.',5000,true);
     detail(row);
   };
-  window.kgLedger = () => show('post','wait','kg');
   window.pwSelectSide = side => {
     for (const b of $$('#pw_side button')) {
       b.classList.toggle('on',b.dataset.s===side);

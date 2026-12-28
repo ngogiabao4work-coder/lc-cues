@@ -101,6 +101,7 @@ function createPrices({db,inventory,settings,request}) {
     try {
       if (kg) {
         sql.prepare('UPDATE pjob SET price=?,priceUp=?,updatedAt=MAX(updatedAt+1,?) WHERE id=?').run(price,priceUp,now,before.id);
+        if (before.consignId) sql.prepare('UPDATE kg_item SET asking=? WHERE id=?').run(price,before.consignId);
       } else {
         const specs = JSON.parse(before.webSpec || '{}');
         if (edited) specs.updatedAt = edited;

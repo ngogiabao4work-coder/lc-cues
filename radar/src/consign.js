@@ -3,7 +3,6 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {createHash} = require('node:crypto');
 const {priceVnd} = require('../public/sale-input');
-const {priceLogger} = require('./item-prices');
 const {drivePhotoFile} = require('./drive');
 const {consignCode} = require('./consign-stock');
 
@@ -135,6 +134,8 @@ class Consign {
         }
         for(const row of x.prepare("SELECT id,dir FROM kg_item WHERE state IN ('sold','returned') AND goneAt=0").all())
           if(!current.has(row.dir)) x.prepare('UPDATE kg_item SET goneAt=? WHERE id=?').run(Date.now(),row.id);
+        // Sổ ký gửi luôn giữ đúng giá đăng của bài.
+        x.exec("UPDATE kg_item SET asking=j.price FROM pjob j WHERE j.id=kg_item.job AND j.archivedAt=0 AND j.price>0 AND kg_item.asking IS NOT j.price");
       });
       this.folders=new Map(items.map(f=>[f.dir,f]));
       this.error=partners.length?'':'Chưa tìm thấy thư mục hàng ký gửi. Kiểm tra Drive rồi đồng bộ lại.';
@@ -149,7 +150,7 @@ class Consign {
   view() {
     const stats=this.store.consignHistory();
     const rows=this.all().filter(i=>i.state!=='trashed').map(i=>{
-      const f=this.folders.get(i.dir), job=i.job && !i.archivedAt ? {id:i.job,active:!!i.active,price:i.price,updatedAt:i.updatedAt,title:i.title,caps:Object.keys(JSON.parse(i.captions||'{}')).length,images:JSON.parse(i.images||'[]').length}:null;
+      const f=this.folders.get(i.dir), job=i.job && !i.archivedAt ? {id:i.job,active:!!i.active,sold:i.status==='daban',price:i.price,updatedAt:i.updatedAt,title:i.title,caps:Object.keys(JSON.parse(i.captions||'{}')).length,images:JSON.parse(i.images||'[]').length}:null;
       return {id:i.id,code:consignCode(i.id),owner:i.owner,dir:i.dir,name:i.title||i.name,job,
         price:job?i.price:i.asking,due:i.due,suggested:f?.suggested,rev:i.rev,note:i.note,state:i.state,final:i.final,
         closedAt:i.closedAt,paidAt:i.paidAt,photos:f?.photos.slice(0,4)||[],nPhotos:f?.photos.length||0,
@@ -184,15 +185,13 @@ class Consign {
       } else {
         if(i.state!=='open')fail('Món đã đóng.');
         if(action==='edit' || (action==='sell' && b.name!==undefined)) {
-          const price=money(b.price), due=money(b.due);
+          // Món đã có bài: giá đăng và giá up chỉ đổi qua /api/prices, để không sót giá nào.
+          if(j && b.price!==undefined)fail('Món đã có bài. Tải lại trang rồi sửa ở ô Giá.',409);
+          const price=j ? j.price||null : money(b.price), due=money(b.due);
           const name=label(clean(b.name)).name;
           if(!clean(b.name))fail('Cần tên sản phẩm.');
-          if(j?.price && !price)fail('Cần giá đăng cho bài đã có giá.');
           x.prepare('UPDATE kg_item SET name=?,asking=?,due=?,note=? WHERE id=?').run(name,price,due,clean(b.note,1000),i.id);
-          if(j && (j.price!==(price||0)||j.title!==name)) {
-            x.prepare('UPDATE pjob SET title=?,price=?,updatedAt=MAX(updatedAt+1,?) WHERE id=?').run(name,price||0,Date.now(),j.id);
-            priceLogger(x)('kg:'+j.id,j,{...j,price:price||0},'app');
-          }
+          if(j && j.title!==name) x.prepare('UPDATE pjob SET title=?,updatedAt=MAX(updatedAt+1,?) WHERE id=?').run(name,Date.now(),j.id);
           i.due=due;
         }
         if(action==='sell'||action==='return'){
@@ -221,6 +220,8 @@ class Consign {
       if(b.kind!=='kygui'||b.itemId)fail('Không thể đổi nguồn bài ký gửi.');
       b.srcDir=row.dir;
       b.title=label(clean(b.title)).name;
+      delete b.price;
+      delete b.priceUp;
     }
     if((action==='active'?b.on:b.active!==false) && !j?.price)fail('Cần giá bán trước khi bật đăng.');
   }

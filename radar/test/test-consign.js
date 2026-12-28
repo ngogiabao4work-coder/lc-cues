@@ -10,6 +10,7 @@ const {DB}=require('../src/db');
 const {PostEngine,dayKey}=require('../src/poster');
 const {Consign}=require('../src/consign');
 const {mix,room,reserve}=require('../src/consign-mix');
+const {createPrices}=require('../src/item-prices');
 after(()=>fs.rmSync(data,{recursive:true,force:true}));
 function setup(t) {
   const db=new DB(':memory:'),x=db.db,root=fs.mkdtempSync(path.join(data,'drive-'));
@@ -67,7 +68,7 @@ test('Ghi nhận giá chốt và công nợ một lần, chặn thay đổi từ
   const read=()=>kg.view().rows[0];
   const body=action=>({action,id:1,rev:read().rev,expected:read().price});
   assert.throws(()=>kg.change({...body('sell'),final:'3tr'}),/hoàn về/);
-  const edit={...body('edit'),name:'Mẫu',price:'3tr',due:'2tr5'};
+  const edit={...body('edit'),name:'Mẫu',due:'2tr5'};
   kg.change(edit);
   assert.throws(()=>kg.change(edit),/thay đổi/);
   store.setJobActive(id,true);
@@ -80,6 +81,42 @@ test('Ghi nhận giá chốt và công nợ một lần, chặn thay đổi từ
   assert.ok(read().paidAt);
   assert.throws(()=>kg.change(body('paid')),/thanh toán/);
   await kg.sync();assert.equal(read().state,'sold');
+});
+test('Hạ giá món đã có bài chỉ đi một đường, giá up riêng vẫn thấy và sổ ký gửi theo kịp',async t=>{
+  const {kg,db,x,store,add}=setup(t),prices=createPrices({db});
+  add('Ký Gửi/A/B');await kg.sync();
+  const read=()=>kg.view().rows[0];
+  const body=extra=>({action:'edit',id:1,rev:read().rev,expected:read().price,updatedAt:read().job?.updatedAt,name:'B',due:'2tr',...extra});
+  const asking=()=>x.prepare('SELECT asking FROM kg_item WHERE id=1').get().asking;
+  kg.change(body({price:'3tr'}));
+  assert.equal(asking(),3000000,'chưa có bài thì giữ ô giá dự kiến');
+  const {id}=await kg.create(1),item='kg:'+id;
+  const set=(dang,up)=>{ const {dang:a,up:b,web}=prices.detail(item); return prices.setItemPrices(item,{dang,up},{expected:{dang:a,up:b,web}}); };
+  await set('3tr','2tr9');
+  // Màn Chi tiết cũ từng ghi thẳng giá ở đây, để giá up 2tr9 cao hơn giá đăng 2tr5 mà không ai hay.
+  assert.throws(()=>kg.change(body({price:'2tr5'})),e=>e.http===409 && /ô Giá/.test(e.message));
+  assert.throws(()=>kg.change(body({action:'sell',price:'2tr5',final:'2tr5'})),/ô Giá/);
+  assert.deepEqual([store.job(id).price,store.job(id).priceUp,read().state],[3000000,2900000,'open']);
+  await set('2tr5','');
+  assert.deepEqual([store.job(id).price,store.job(id).priceUp,asking(),read().price],[2500000,null,2500000,2500000]);
+  assert.deepEqual(x.prepare("SELECT kind,newPrice FROM item_price_log WHERE itemId=? ORDER BY id DESC LIMIT 2").all(item).map(r=>({...r})),
+    [{kind:'up',newPrice:0},{kind:'dang',newPrice:2500000}]);
+  // Sửa tên, tiền chủ và ghi chú không đụng tới giá. Trình soạn bài cũng không chèn giá cũ vào.
+  kg.change(body({name:'Tên mới',due:'2tr1',note:'riêng'}));
+  assert.deepEqual([store.job(id).title,store.job(id).price,asking(),read().due],['Tên mới',2500000,2500000,2100000]);
+  const edit={id,kind:'kygui',title:'Tên mới',price:1,priceUp:1,active:false};
+  kg.guard(id,'edit',edit);
+  assert.ok(!('price' in edit) && !('priceUp' in edit));
+  // Dữ liệu cũ đã lệch thì lần đọc Drive kế tiếp chỉnh lại sổ.
+  x.prepare('UPDATE kg_item SET asking=9 WHERE id=1').run();
+  await kg.sync();
+  assert.equal(asking(),2500000);
+  // Notion đã báo bán: khung giá không mở được nữa, màn Chi tiết chỉ ghi giá.
+  assert.equal(read().job.sold,false);
+  store.setSold(id,true);
+  assert.equal(read().job.sold,true);
+  kg.change(body({action:'sell',final:'2tr4'}));
+  assert.deepEqual([read().state,read().final,read().due],['sold',2400000,2000000]);
 });
 test('Trả chủ giữ ảnh, không tạo nợ, không hiện lại sau đồng bộ',async t=>{
   const {kg,root,add}=setup(t);

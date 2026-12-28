@@ -426,7 +426,7 @@ window.pricePanel = (() => {
         status.textContent = row.name + ' · ' + (result.message || 'Đã lưu giá');
         draw({pickTab:true});
       }
-      if (typeof tab!=='undefined' && tab==='post' && poSub==='wait') { pwLoad(); window.pwKgReload?.(); }
+      if (typeof tab!=='undefined' && tab==='post' && poSub==='wait') pwLoad();
       return true;
     } catch (err) {
       s.failure=true;
@@ -516,5 +516,7 @@ window.pricePanel = (() => {
       resume();
     }
   };
-  return {open:()=>open(),mount,mask,fromHome,unsaved};
+  // Cho hộp có nút Lưu chung: không có giá đang gõ thì coi như đã lưu.
+  const commit = async id => !edits.has(id) || !dirty(edits.get(id)) || save(id);
+  return {open:()=>open(),mount,save:commit,mask,fromHome,unsaved};
 })();
