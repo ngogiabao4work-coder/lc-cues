@@ -140,10 +140,6 @@
 }
 #post .po-find input:focus { border-color: var(--acc); }
 #post .po-empty { padding-block: 24px; color: var(--mut); text-align: center; }
-#post .po-tools { font-size: var(--fs-md); }
-#post .po-tools > summary { min-height: var(--btn-md); padding: 0 4px; }
-#post .po-tools[open] { flex-basis: 100%; }
-#post .po-tools[open] > .row { margin-top: 4px; }
 #post #pw_root > .card { background: transparent; border: 0; padding: 0; }
 #post #pw_root.pw-kgmode :is(.po-find, #pw_empty, #pw_rest) { display: none; }
 #post #pw_rest { margin-top: 12px; }

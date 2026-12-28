@@ -894,15 +894,19 @@ tr.rsep:hover td{background:var(--warnbg)}
     <small class="mut" id="pe_price_note" role="status"></small></div>
     <div class="po-section-head pe-caption-head">
       <h3>Nội dung bài đăng</h3>
-      <details class="po-tools"><summary class="po-disclosure">Cách viết caption</summary>
-        <p class="mut">Soạn riêng cho từng tài khoản. Dùng <code>{a|b|c}</code> để thay đổi câu chữ. <code>{giá}</code> và <code>{giá mx}</code> lấy giá Kho khi đăng, ví dụ 2m5 và 2mx. Khi tài khoản chính bị chặn, Radar dùng nội dung của tài khoản thay thế.</p>
-      </details>
     </div>
+    <p class="mut" id="pe_howto" hidden>Soạn riêng cho từng tài khoản. Dùng <code>{a|b|c}</code> để thay đổi câu chữ. <code>{giá}</code> và <code>{giá mx}</code> lấy giá Kho khi đăng, ví dụ 2m5 và 2mx. Khi tài khoản chính bị chặn, Radar dùng nội dung của tài khoản thay thế.</p>
     <p class="mut" id="pe_draft_hint" role="status" hidden></p>
     <div class="row" style="flex-wrap:wrap;gap:var(--s2)">
       <div class="chips" id="pe_capTabs"></div>
       <button type="button" class="btn" id="pe_random" aria-haspopup="dialog" onclick="captionMaker.openSingle()">Random caption</button>
-      <button type="button" class="btn" id="pe_note_load" onclick="poLoadCaptionNote()" aria-controls="pe_note" aria-expanded="false" disabled>Nạp caption từ Drive</button>
+      <button type="button" class="btn po-disclosure" id="pe_capMore" popovertarget="pe_capMenu" aria-label="Thêm thao tác caption">Thêm</button>
+      <div popover class="po-menu" role="group" id="pe_capMenu" aria-label="Thao tác caption">
+        <button type="button" class="btn" onclick="poSpinHelp()">Mẫu spintax</button>
+        <button type="button" class="btn" onclick="poCapCopy()" title="Chép caption acc này sang các acc còn trống">Chép sang acc trống</button>
+        <button type="button" class="btn" id="pe_note_load" onclick="poLoadCaptionNote()" aria-controls="pe_note" aria-expanded="false" disabled>Nạp caption từ Drive</button>
+        <button type="button" class="btn" onclick="$('#pe_howto').hidden = !$('#pe_howto').hidden" aria-controls="pe_howto">Cách viết caption</button>
+      </div>
     </div>
     <div class="caption-note" id="pe_note" hidden>
       <div class="row" style="justify-content:space-between;gap:var(--s2)">
@@ -915,7 +919,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="pe-caption-layout">
       <div>
         <div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea id="pe_cap" aria-label="Caption của acc đang chọn" style="min-height:230px;font-family:inherit;font-size:var(--fs-md)" oninput="poCapInput()"></textarea></div><div id="pe_price_review"></div>
-        <div class="row" style="gap:var(--s-6px);margin-top:var(--s-6px)"><button class="btn" onclick="poSpinHelp()">✨ Mẫu spintax</button><button class="btn" onclick="poCapCopy()" title="Chép caption acc này sang các acc còn trống">⧉ Chép sang acc trống</button><span id="pe_cnt" class="mut"></span></div>
+        <div class="row" style="gap:var(--s-6px);margin-top:var(--s-6px)"><span id="pe_cnt" class="mut"></span></div>
         <div id="pe_ban" style="margin-top:var(--s-6px)"></div>
         <div class="pe-photo-area">
           <div class="row pe-photo-heading"><h3>Ảnh <span id="pe_photoCount"></span></h3><span class="mut">Ảnh đầu làm bìa. App đăng theo thứ tự hiển thị.</span></div>
@@ -2957,7 +2961,7 @@ function poResetCaptionNote(restoreFocus = false) {
   $('#pe_note_status').className = 'mut';
   $('#pe_note_list').replaceChildren();
   $('#pe_note_list').hidden = true;
-  if (restoreFocus) button.focus();
+  if (restoreFocus) $('#pe_capMore').focus();
 }
 
 async function poLoadCaptionNote() {
