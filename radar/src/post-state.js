@@ -21,7 +21,7 @@ function readPostState(poster, newBuyerCount, revision) {
   const { entries } = cache.get(st);
   return st.withPlanContext(() => {
     const s = st.settings();
-    const items = st.statement('stateItems', `SELECT id, name, status, price FROM items WHERE status != 'Đã bán'
+    const items = st.statement('stateItems', `SELECT id, name, status, price, stt FROM items WHERE status != 'Đã bán'
       AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=items.id AND o.cancelledAt=0)
       ORDER BY name`).all();
     const saleOrders = new Map(st.statement('stateOrders', "SELECT itemId,id FROM sales_order WHERE cancelledAt=0 AND recordKey!=''").all().map(row => [row.itemId, row.id]));

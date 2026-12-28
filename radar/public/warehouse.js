@@ -145,11 +145,8 @@ const warehouse = (() => {
 
   /* ---------- lọc và sắp xếp ---------- */
   function matcher() {
-    const words = strip(query).split(/\s+/).filter(Boolean);
-    return r => {
-      const text = strip([r.code,r.name,r.specs.brand,r.specs.type].join(' '));
-      return words.every(word=>/^#\d+$/.test(word) ? Number(r.code)===Number(word.slice(1)) : text.includes(word.replace(/^#/,'')));
-    };
+    const match = itemMatch(query);
+    return r => match({code:r.code,name:r.name,brand:r.specs.brand,type:r.specs.type});
   }
   function ordered(list) {
     if (!sort) return list;

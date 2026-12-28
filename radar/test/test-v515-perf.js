@@ -116,7 +116,7 @@ function originalState(engine,buyerCount) {
   const st=engine.store,x=st.x;
   return st.withPlanContext(()=>{
     const s=st.settings();
-    const items=x.prepare("SELECT id,name,status,price FROM items WHERE status!='Đã bán' AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=items.id AND o.cancelledAt=0) ORDER BY name").all();
+    const items=x.prepare("SELECT id,name,status,price,stt FROM items WHERE status!='Đã bán' AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=items.id AND o.cancelledAt=0) ORDER BY name").all();
     const orders=new Map(x.prepare("SELECT itemId,id FROM sales_order WHERE cancelledAt=0 AND recordKey!=''").all().map(o=>[o.itemId,o.id]));
     const jobs=st.jobs().map(j=>{
       const gs=st.groupsOf(j,s),acc=st.accFor(j,s);

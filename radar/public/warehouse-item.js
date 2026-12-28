@@ -440,7 +440,6 @@ window.itemPanel = (() => {
     if (!dlg.open) await gone;
     if (dlg.open && row?.id===id) return go(section);
     if (dlg.open && row && !ask()) return;
-    if (tab!=='warehouse') show('warehouse');
     const mine = ++token;
     dirty = priceTouched = false;
     if (!dlg.open) {
@@ -494,7 +493,7 @@ window.itemPanel = (() => {
   }
 
   /* ---------- nút Back ---------- */
-  // Hồ sơ mở thì đứng trên một mục lịch sử riêng, cùng địa chỉ với Kho phía sau.
+  // Hồ sơ mở thì đứng trên một mục lịch sử riêng, cùng địa chỉ với màn phía sau. Mở từ màn nào thì đóng về màn đó.
   let home = '', dropping = false, gone = Promise.resolve();
   const onEntry = () => !!history.state?.itemPanel;
   function push() {
@@ -526,7 +525,7 @@ window.itemPanel = (() => {
     if (back && onEntry()) return;
     if (!closeChild() && leave()) return;
     if (back) return history.forward();
-    // Đã sang địa chỉ khác mà chọn ở lại: trả về Kho, không cho trang phía sau đổi theo.
+    // Đã sang địa chỉ khác mà chọn ở lại: trả về chỗ cũ, không cho trang phía sau đổi theo.
     e.stopImmediatePropagation();
     history.pushState(null,'',home);
     push();

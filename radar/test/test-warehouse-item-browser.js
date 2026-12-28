@@ -680,6 +680,22 @@ test('Back đóng hồ sơ và ở lại Kho, Back nữa mới rời Kho', async
   assert.deepEqual(await where(),['#post/cal',false,false,'post']);
 });
 
+test('Mở hồ sơ từ màn khác thì ở nguyên màn đó, đóng hay Back đều về đúng chỗ', async () => {
+  await page.evaluate(()=>{ if (document.querySelector('#wi').open) itemPanel.close(); });
+  await page.evaluate(()=>show('radar'));
+  await page.waitForFunction(()=>location.hash==='#radar');
+  for (const leave of [()=>page.keyboard.press('Escape'),goBack]) {
+    await open(1);
+    await wi('#wi_name').waitFor();
+    assert.deepEqual(await where(),['#radar',true,true,'radar']);
+    await leave();
+    await page.waitForFunction(()=>!document.querySelector('#wi').open && !history.state?.itemPanel);
+    assert.deepEqual(await where(),['#radar',false,false,'radar']);
+  }
+  await page.evaluate(()=>show('warehouse'));
+  await page.locator('#warehouse [data-item]').first().waitFor();
+});
+
 test('Đang sửa dở thì Back hỏi: ở lại giữ nguyên mọi thứ, đồng ý mới đóng', async () => {
   await trail();
   await wi('.wi-nav [data-id=thongso]').click();
