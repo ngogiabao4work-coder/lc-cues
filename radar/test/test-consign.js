@@ -62,7 +62,7 @@ test('Drive hai cấu trúc, chuyển bài cũ, đổi tên, không tự đăng,
   assert.equal(kg.view().rows[1].due,2000000);
 });
 test('Ghi nhận giá chốt và công nợ một lần, chặn thay đổi từ màn hình cũ',async t=>{
-  const {kg,store,add}=setup(t);
+  const {kg,x,store,add}=setup(t);
   add('Ký Gửi/A/B');await kg.sync();
   const {id}=await kg.create(1);
   const read=()=>kg.view().rows[0];
@@ -77,6 +77,7 @@ test('Ghi nhận giá chốt và công nợ một lần, chặn thay đổi từ
   assert.equal(store.job(id).active,0);
   assert.ok(store.stockIssue(store.job(id)));
   assert.throws(()=>kg.guard(id,'active',{on:true}),/công nợ/);
+  x.prepare('UPDATE pjob SET archivedAt=1 WHERE id=?').run(id);   // bài đã cất vẫn ghi trả chủ được
   kg.change(body('paid'));
   assert.ok(read().paidAt);
   assert.throws(()=>kg.change(body('paid')),/thanh toán/);

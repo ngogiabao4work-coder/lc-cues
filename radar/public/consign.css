@@ -20,6 +20,11 @@
 .kg-buttons{position:relative}
 .kg-money{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kg-buttons{gap:6px;justify-content:flex-end;justify-self:end}
+.kg-owed{padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.kg-owed h3{margin:0 0 6px;font-size:var(--fs-md)}
+.kg-owed h3 small{display:inline;margin-left:4px;font-weight:500}
+.kg-owed .kg-line{padding-block:8px;border-top:1px solid var(--line)}
+.kg-owed .kg-line>span:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .kg-foot{border-top:1px solid var(--po-hair);padding-top:12px}
 :is(.kg-dialog,.pm-dialog) :is(h3,p){margin:0;overflow-wrap:anywhere}
 .kg-folder{background:var(--bg);padding:12px;border-radius:10px;font-weight:600}

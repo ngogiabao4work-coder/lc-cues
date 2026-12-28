@@ -63,6 +63,18 @@
   let shown = '', priced = false;   // món đang có ô giá trong Chi tiết, và đã lưu giá ở đó chưa
   const active = row => !!row.job?.active;
   const openItems = () => data.rows.filter(r => r.state === 'open');
+  const ownerOf = r => data.owners.find(o=>o.name===r.owner)?.alias || r.owner;
+
+  // Món đã bán mà chưa trả tiền cho chủ.
+  function owed() {
+    const rows = data.rows.filter(r => r.state==='sold' && r.due && !r.paidAt);
+    if (!rows.length) return '';
+    return `<div class="kg-owed" role="group" aria-labelledby="kg_owed">
+      <h3 id="kg_owed">Chờ trả chủ <small>${rows.length} món · ${cash(rows.reduce((sum,r)=>sum+r.due,0))}</small></h3>
+      ${rows.map(r=>`<div class="kg-line"><span><b>${esc(r.code)} · ${esc(r.name)}</b><small>${esc(ownerOf(r))} · Bán ${time(r.closedAt)}</small></span>
+        <span class="kg-money">${cash(r.due)}</span>${btn('paid',r.id,'Đã trả chủ')}</div>`).join('')}
+    </div>`;
+  }
 
   function draw() {
     const rows = openItems();
@@ -80,6 +92,7 @@
     </div>
     ${data.err ? `<p class="warnline" role="status">${esc(data.err)}</p>` : ''}
     ${data.notionErr ? `<p class="warnline" role="status">${esc(data.notionErr)}</p>` : ''}
+    ${owed()}
     <div class="kg-content"></div>
     <div class="kg-line kg-foot">
       <small id="kg_per">Hôm nay có <b>${data.today}/${data.total}</b> lượt ký gửi · Mục tiêu 1/8</small>
@@ -279,6 +292,12 @@
       const row = data.rows.find(r=>r.id===Number(id));
       if (kg==='edit') detail(row);
       if (kg==='remove') await removeDialog(row);
+      if (kg==='paid') {
+        if (!confirm(`Đã trả ${cash(row.due)} cho ${ownerOf(row)}, tiền món ${row.code} · ${row.name}?\n\nGhi rồi không hoàn tác được.`)) return;
+        await api('/api/consign/change','POST',{action:'paid',id:row.id,rev:row.rev,expected:row.price},true);
+        flash('Đã ghi trả chủ '+row.code);
+        await load();
+      }
       if (kg==='compose') {
         if (!row.job && poEd) {
           if (!poLeaveDraft()) return;

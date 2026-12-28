@@ -400,6 +400,7 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   await dang.waitFor();
   await dlg.locator('[data-kg=sell]').click();
   const final=dlg.locator('[name=final]'), questions=[];
+  let refuse=false;
   assert.equal(await final.inputValue(),'2300000');
   await dlg.locator('[data-kg=back]').click();
   assert.equal(await final.isVisible(),false);
@@ -407,7 +408,7 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   await dlg.locator('[data-kg=sell]').click();
   assert.equal(await final.inputValue(),'2200000','giá đang gõ cũng là giá gợi ý');
   await final.fill('hai triệu');
-  page.on('dialog',d=>{ questions.push(d.type()+': '+d.message()); return d.accept(); });
+  page.on('dialog',d=>{ questions.push(d.type()+': '+d.message()); return refuse ? d.dismiss() : d.accept(); });
   await final.press('Enter');
   await dlg.getByText('Giá bán thực tế không hợp lệ').waitFor();
   assert.deepEqual(questions,[]);
@@ -418,6 +419,19 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   await dlg.locator('[type=submit]').click();
   await dlg.waitFor({state:'hidden'});
   assert.equal(questions.length,1);
+  // Bán xong thì còn nợ chủ tới khi ghi Đã trả chủ, ghi trả luôn hỏi trước.
+  const owed=panel.locator('.kg-owed');
+  await owed.waitFor();
+  assert.match(await owed.innerText(),/Chờ trả chủ 1 món · 1\.900\.000 đ[\s\S]*Mẫu mới/);
+  if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT.replace('.png','-no.png')});
+  refuse=true;
+  await owed.getByRole('button',{name:'Đã trả chủ'}).click();
+  assert.match(questions.at(-1),/confirm: Đã trả 1\.900\.000 đ cho .+Mẫu mới[\s\S]*không hoàn tác/);
+  assert.equal(await owed.count(),1);
+  refuse=false;
+  await owed.getByRole('button',{name:'Đã trả chủ'}).click();
+  await owed.waitFor({state:'detached'});
+  assert.equal(questions.length,3);
   assert.match(questions[0],/^confirm: Ghi bán KG\d+ với giá 2\.100\.000 đ và ngừng đăng\? Cần trả chủ 1\.900\.000 đ\./);
   const sold=(await (await fetch(base+'/api/consign')).json()).rows.find(r=>r.name==='Mẫu mới');
   assert.deepEqual([sold.state,sold.final,sold.due,sold.price],['sold',2100000,1900000,2200000]);
