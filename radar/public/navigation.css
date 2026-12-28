@@ -37,6 +37,11 @@
 #po_sub button.on { border-bottom-color: var(--ink); font-weight: 700; }
 #po_sub .cnt, #pw_kgN { background: var(--ball1); }
 #po_sub button { flex: none; }
+#rd_sub { margin-top: 0; overscroll-behavior-x: contain; }
+#rd_sub[hidden] { display: none; }
+#rd_sub button { flex: none; min-height: 42px; border-bottom-width: 3px; font-weight: 550; }
+#rd_sub button.on { color: var(--acc); border-color: var(--acc); font-weight: 680; }
+#rd_sub .ico { width: 16px; height: 16px; }
 
 @media (max-width: 900px) {
   :root { --nav-height: 52px; scroll-padding-top: var(--nav-height); }
@@ -51,18 +56,20 @@
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
-  aside::-webkit-scrollbar, #po_sub::-webkit-scrollbar { display: none; }
+  aside::-webkit-scrollbar, .posub::-webkit-scrollbar { display: none; }
   aside .logo, #nav, #navMore { flex: none; }
   #nav button { min-height: 44px; gap: var(--s2); }
   #nav button.on, #nav:not(.more-open):has(.navmore .on) #navMoreBtn {
     box-shadow: inset 0 -4px var(--ball1);
   }
   .top { top: var(--nav-height); }
-  #po_sub button { min-height: 44px; }
+  #po_sub button, #rd_sub button { min-height: 44px; }
 }
 @media (max-width: 700px) {
   /* Chỉ ghim menu, để tiêu đề và các bộ lọc nhiều dòng cuộn theo nội dung. */
   .top, .card.flt { position: static; }
   .bulk { top: var(--nav-height); }
   .card th { top: 0; }
+  #rd_sub button { padding-inline: 8px; font-size: 13px; }
+  #rd_sub .ico { display: none; }
 }

@@ -15,8 +15,8 @@ test.before(async()=>{
   db.upsertItems([['mon1','Chuôi Peri PS05'],['mon2','Chuôi Peri PS08']].map(([id,name])=>({id,name,price:7500000,status:'Còn hàng'})));
   const insert=x.prepare(`INSERT INTO posts(id,text,intent,author,authorId,akey,link,capturedAt,postedApprox,status,own,region,
     brand,model,ptype,product,price,confidence,evidence,source) VALUES(?,?,?,?,?,?,?,?,?,'',0,'HCM',?,?,'Chuôi',?,7500000,1,'[]','rule')`);
-  const add=(id,intent,who,min)=>insert.run(id,'Chuôi mẫu '+id,intent,who,who,who,'https://www.facebook.com/groups/mau/posts/'+id,now,now-min*60000,
-    intent==='MUA'?'Peri':'',intent==='MUA'?'PS':'','Chuôi mẫu '+id);
+  const add=(id,intent,who,min)=>insert.run(id,(intent==='MUA'?'Cần mua chuôi Peri PS tài chính 8tr mẫu ':'Bán chuôi Mezz giá 7tr5 HCM mẫu ')+id,intent,who,who,who,'https://www.facebook.com/groups/mau/posts/'+id,now,now-min*60000,
+    intent==='MUA'?'Peri':'Mezz',intent==='MUA'?'PS':'','Chuôi mẫu '+id);
   for (let i=1;i<=3;i++) add('m'+i,'MUA','khach'+i,40+i);
   for (let i=10;i<75;i++) add('b'+i,'BAN','ban'+i,50+i);
   for (let i=1;i<=5;i++) add('d'+i,'BAN','buon',200+i);   // đủ ngưỡng, tự thành Dealer
@@ -45,7 +45,7 @@ async function open(t,tab,height=860) {
   page.on('dialog',d=>d.accept());
   page.setDefaultTimeout(6500);
   page.opened=[];
-  await page.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
   await page.route('**/api/open',r=>{page.opened.push(r.request().postDataJSON().id);return r.fulfill({json:{ok:true}});});
   t.after(async()=>{await ctx.close();assert.deepEqual(errors,[]);});
   await page.goto(base+'/#'+tab);

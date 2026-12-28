@@ -27,7 +27,8 @@ window.needPanel=(()=>{
     if(box.open)return;
     box.showModal();
     moved.disconnect();
-    moved.observe(document.querySelector('main > section.on'),{attributes:true,attributeFilter:['class']});
+    const screen=document.querySelector('main > section.on');
+    if(screen)moved.observe(screen,{attributes:true,attributeFilter:['class']});
   }
   // Hồ sơ món mở từ đây có thể đưa em sang màn khác. Đổi màn thì đóng bảng này theo.
   const moved=new MutationObserver(([m])=>{if(box.open&&!m.target.classList.contains('on'))dismiss();});

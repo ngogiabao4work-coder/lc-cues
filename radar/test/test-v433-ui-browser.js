@@ -185,8 +185,8 @@ for (const [width, height, scheme] of [[1366, 900, 'light'], [640, 844, 'dark']]
       await b.focus();
       assert.ok(await b.evaluate(el => el.matches(':focus-visible') && parseFloat(getComputedStyle(el).outlineWidth) >= 2), sel);
     }
-    await page.locator('#navMoreBtn').click();
-    await page.locator('#nav [data-t="raw"]').click();
+    await page.locator('#nav [data-t="radar"]').click();
+    await page.locator('#rd_sub [data-r="raw"]').click();
     const label = page.locator('label.btn:has(#g_imp)');
     await label.waitFor({ state: 'visible' });
     await label.focus();
@@ -480,7 +480,7 @@ async function expectPage(page, path) {
   assert.deepEqual(await page.evaluate(() => ({
     selected: [...document.querySelectorAll('#nav button.on[aria-current=page]')].map(b => b.dataset.t),
     visible: [...document.querySelectorAll('main > section.on')].map(b => b.id)
-  })), {selected: [name], visible: [name]});
+  })), {selected: [['who','tools','raw'].includes(name) ? 'radar' : name], visible: [name]});
   if (name === 'post') {
     assert.equal(await page.locator('#po_sub .on[aria-selected=true]').getAttribute('data-p'), sub);
     assert.equal(await page.locator('#post .popane.on').getAttribute('data-p'), sub);
@@ -579,9 +579,53 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
   await expectPage(page, 'post/cal');
   await page.goto(base + '/#raw');
   await expectPage(page, 'raw');
-  assert.equal(await page.locator('#navMoreBtn').getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('#navMoreBtn').getAttribute('aria-expanded'), 'false');
   await page.evaluate(() => { location.hash = 'not-a-page'; });
   await expectPage(page, 'radar');
+});
+
+test('Người đăng, Tools, Kho gốc là tab con của Radar, đường dẫn cũ, Lùi và phím mũi tên đều đúng tab', async t => {
+  const page = await navigationPage(t), bar = page.locator('#rd_sub');
+  const at = async name => {
+    await expectPage(page, name);
+    assert.equal(await bar.locator('[aria-selected=true]').getAttribute('data-r'), name);
+    assert.equal(await page.innerText('#pgT'), 'Radar');
+  };
+  await page.goto(base + '/#home');
+  assert.equal(await bar.isVisible(), false);
+  for (const name of ['who','tools','raw']) {
+    await page.goto(base + '/#' + name);
+    await at(name);
+    await page.reload();
+    await at(name);
+  }
+  await bar.locator('[data-r=radar]').click();
+  await at('radar');
+  await bar.locator('[data-r=radar]').press('ArrowRight');
+  await at('who');
+  await page.keyboard.press('ArrowRight');
+  await at('tools');
+  await page.goBack();
+  await at('who');
+  await page.goBack();
+  await at('radar');
+  await page.goBack();
+  await at('raw');
+  await page.goForward();
+  await at('radar');
+  // Phím duyệt bài không chạy ở tab không có danh sách bài.
+  await bar.locator('[data-r=tools]').click();
+  await at('tools');
+  assert.equal(await page.evaluate(() => {
+    const e = new KeyboardEvent('keydown', {key:'d', bubbles:true, cancelable:true});
+    document.body.dispatchEvent(e);
+    return e.defaultPrevented;
+  }), false);
+  await page.keyboard.press('Alt+1');
+  await at('radar');
+  await page.keyboard.press('Alt+2');
+  await expectPage(page, 'post/cal');
+  assert.equal(await bar.isVisible(), false);
 });
 
 test('Alt+1…7 theo menu, đúng gợi ý phím và không đổi trang khi có hộp thoại', async t => {
