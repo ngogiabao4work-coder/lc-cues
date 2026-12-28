@@ -222,3 +222,10 @@ test('Đã ghi nhớ mở phần em ghim, bấm món mở hồ sơ, Đã nhắn 
   await page.keyboard.press('Escape');
   await page.locator('#r_body tr[data-id=m3]').waitFor({state:'detached'});
 });
+
+test('Món ký gửi không có trong Kho thì mở ở Chờ lên bài như trước',async t=>{
+  const page=await open(t,'radar');
+  await page.evaluate(()=>{openItem('kg:1');});
+  await page.waitForFunction(()=>location.hash==='#post/wait/kg');
+  assert.equal(await page.locator('#wi[open]').count(),0);
+});
