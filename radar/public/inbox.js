@@ -32,7 +32,7 @@ window.inboxPanel = (() => {
     <div class="ib-bar">
       <div class="chips" id="ib_tabs" role="group" aria-label="Nhóm khách">${Object.entries(TABS).map(([id,name]) =>
         `<button type="button" data-view="${id}" aria-pressed="false">${name} <span class="n"></span></button>`).join('')}</div>
-      <input type="search" id="ib_q" placeholder="Tìm tên, câu hỏi, món" aria-label="Tìm khách" maxlength="100">
+      <input type="search" id="ib_q" placeholder="Tìm khách ở mọi mục" title="Tìm theo tên, câu hỏi hoặc món" aria-label="Tìm khách ở mọi mục" maxlength="100">
       <select id="ib_acc" aria-label="Lọc theo acc"><option value="">Tất cả acc</option></select>
     </div>
     <div class="ib-error" id="ib_error" role="alert" hidden><span></span><button type="button" class="btn btn-sm" id="ib_retry">Thử lại</button></div>
@@ -85,7 +85,7 @@ window.inboxPanel = (() => {
   // Câu mới nhất cần đáp đến từ Messenger thì mở thẳng cuộc chat đó.
   const chatOf = p => p.chat && lead(p)?.source !== 'comment' ? p.chat : '';
   // Người lạ nhắn, chưa biết hỏi món nào: nút Bỏ qua ra ngoài, Ghi bán nằm trong Thêm.
-  const skippable = p => view === 'can' && !!p.chat && !p.item && !commentOf(p);
+  const skippable = p => p.status === 'can' && !!p.chat && !p.item && !commentOf(p);
   const READING = {ok:'đang đọc', trong:'đang đọc, chưa có tin', khongthay:'chưa thấy danh sách', ngu:'tab đang ngủ', chuamo:'chưa mở tab', mat:'mất kết nối'};
   const reading = m => !!m && [m.chat, m.cho].every(s => s === 'ok' || s === 'trong');
   const commentOf = p => [...waiting(p), ...p.events].find(e => e.source === 'comment' && fbLink(e.link));
@@ -102,9 +102,9 @@ window.inboxPanel = (() => {
     return `<span class="ib-item"><button type="button" class="ib-itemName" data-act="open" title="Mở hồ sơ món">${esc(item.name)}</button> ${stock}${item.price ? ' <b>' + esc(saleInput.formatPrice(item.price)) + '</b>' : ''}</span>`;
   }
   function timeMarkup(p) {
-    if (view === 'can') return p.due ? '<span class="ib-due">Đến giờ hẹn</span>'
+    if (p.status === 'can') return p.due ? '<span class="ib-due">Đến giờ hẹn</span>'
       : p.waitSince ? `<span class="ib-wait">${Date.now() - p.waitSince < 60e3 ? 'mới hỏi' : since(p.waitSince, 'chờ ')}</span>` : '';
-    if (view === 'hen') return `<span class="ib-wait">Hẹn ${esc(when(p.nextAt))}</span>`;
+    if (p.status === 'hen') return `<span class="ib-wait">Hẹn ${esc(when(p.nextAt))}</span>`;
     const e = lead(p);
     return e ? `<span class="ib-ago">${since(e.at, 'hỏi ', ' trước')}</span>` : '';
   }
@@ -119,10 +119,10 @@ window.inboxPanel = (() => {
   function actions(p) {
     // data-task giữ trạng thái đang chạy khi dòng được vẽ lại, không bấm lặp được.
     const button = (act, label, extra = '') => `<button type="button" class="btn btn-sm" data-act="${act}" data-task="ib:${act}:${esc(p.key)}" ${extra}>${label}</button>`;
-    const copy = view === 'xong' ? '' : copyLabel(p);
+    const copy = p.status === 'xong' ? '' : copyLabel(p);
     return (copy ? button('copy', svgIco(chatOf(p) || commentOf(p) ? 'external-link' : 'copy') + copy, 'data-copy-btn') : '') +
       (waiting(p).length || p.due ? button('answered', svgIco('check') + 'Đã đáp', 'title="Em đã trả lời khách. Chỉ đánh dấu trong app (phím D)"') : '') +
-      (view === 'xong' ? '' : button('snooze', svgIco('clock') + 'Hẹn', 'aria-haspopup="dialog"')) +
+      (p.status === 'xong' ? '' : button('snooze', svgIco('clock') + 'Hẹn', 'aria-haspopup="dialog"')) +
       (skippable(p) ? button('skip', svgIco('ban') + 'Bỏ qua', 'title="Không phải khách. Tin sau của người này cũng không hiện"')
         : button('sell', svgIco('tag') + 'Ghi bán')) +
       button('menu', 'Thêm ' + svgIco('chevron-down'), 'aria-haspopup="dialog"');
@@ -138,7 +138,7 @@ window.inboxPanel = (() => {
     </li>`;
   }
   function detail(p) {
-    const answerable = view !== 'xong' && commentOf(p)?.state !== 'unsure';
+    const answerable = p.status !== 'xong' && commentOf(p)?.state !== 'unsure';
     return `<div class="ib-detail">
       ${answerable ? `<label>Câu trả lời để chép<textarea rows="2" maxlength="1500" data-draft placeholder="Soạn câu trả lời…">${esc(draftOf(p))}</textarea></label>` : ''}
       ${p.note ? `<p class="ib-note">Ghi chú: ${esc(p.note)}</p>` : ''}
@@ -149,11 +149,11 @@ window.inboxPanel = (() => {
     const e = lead(p), open = expanded.has(p.key);
     const meta = [p.accs.map(accName).join(', '), p.channels.map(c => SOURCE[c]).join(', ')].filter(Boolean).join(' · ');
     const why = waiting(p).find(x => x.wait)?.wait;
-    const marks = (p.maybe ? '<i class="ib-mark">Có thể là khách</i>' : '') +
+    const marks = (data.q ? `<i class="ib-mark">${TABS[p.status]}</i>` : '') + (p.maybe ? '<i class="ib-mark">Có thể là khách</i>' : '') +
       (waiting(p).some(x => x.state === 'unsure') ? '<i class="ib-mark ib-unsure">Chưa xác nhận gửi</i>' : '');
     const info = itemMarkup(p.item) +
-      (view !== 'hen' && p.nextAt > Date.now() ? `<span>Hẹn ${esc(when(p.nextAt))}</span>` : '') +
-      ((view === 'hen' || p.due) && p.note ? `<span>${esc(p.note)}</span>` : '') +
+      (p.status !== 'hen' && p.nextAt > Date.now() ? `<span>Hẹn ${esc(when(p.nextAt))}</span>` : '') +
+      ((p.status === 'hen' || p.due) && p.note ? `<span>${esc(p.note)}</span>` : '') +
       (why ? `<span class="ib-why">${esc(why)}</span>` : '');
     return `<div class="ib-row" role="listitem" data-key="${esc(p.key)}">
       <div class="ib-main">
@@ -199,7 +199,7 @@ window.inboxPanel = (() => {
 
   /* Vẽ lại mà không đụng ô đang gõ, chỗ con trỏ và vị trí cuộn. */
   function drawRows() {
-    const rows = data.rows, switched = shownView !== view;
+    const rows = data.rows, shown = data.q ? 'tim' : view, switched = shownView !== shown;
     holdTyping(rows, switched);
     const focus = list.contains(document.activeElement) ? document.activeElement : null;
     const focusRow = focus?.closest('[data-key]');
@@ -210,9 +210,9 @@ window.inboxPanel = (() => {
     const anchorTop = anchor && anchor.getBoundingClientRect().top;
     const before = switched ? 0 : [...list.children].findIndex(el => el.dataset.key === selected);
     if (switched) list.replaceChildren();
-    shownView = view;
+    shownView = shown;
     syncRows(list, rows, p => p.key, p => mark?.draft && mark.key === p.key ? focusRow.renderStamp
-      : JSON.stringify([view, p, expanded.has(p.key), p.accs.map(accName), Math.floor(Date.now() / 864e5)]), markup, 'key');
+      : JSON.stringify([!!data.q, p, expanded.has(p.key), p.accs.map(accName), Math.floor(Date.now() / 864e5)]), markup, 'key');
     if (focus && document.activeElement !== focus) {
       const row = node(mark.key);
       const target = focus.isConnected ? focus : row?.querySelector(mark.draft ? '[data-draft]' : `[data-act="${mark.act}"]`);
@@ -252,8 +252,9 @@ window.inboxPanel = (() => {
   }
 
   function drawTabs() {
+    const searching = !!at('q').value.trim();
     for (const b of at('tabs').children) {
-      const on = b.dataset.view === view, count = data ? String(data.tabs[b.dataset.view]) : '';
+      const on = !searching && b.dataset.view === view, count = data ? String(data.tabs[b.dataset.view]) : '';
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
       const n = b.querySelector('.n');
@@ -297,9 +298,7 @@ window.inboxPanel = (() => {
     home.hidden = !summary && !summaryError;
   }
   function summarize(result) {
-    const waits = result.rows.filter(p => p.waitSince);
-    summary = {can:result.tabs.can, ib:result.tabs.ib,
-      oldest:waits.reduce((a, b) => !a || b.waitSince < a.waitSince ? b : a, null) || result.rows[0]};
+    summary = result.summary;
     summaryError = '';
     paintSummary();
   }
@@ -316,8 +315,7 @@ window.inboxPanel = (() => {
       if (id !== request) return;
       data = {...result, view:asked, q, acc};
       render();
-      if (asked === 'can' && !q && !acc) summarize(result);
-      else void badge();
+      summarize(result);
     } catch (e) { if (id === request) render(e.message); }
     finally { if (id === request) loading = false; }
   }
@@ -611,7 +609,12 @@ window.inboxPanel = (() => {
     }
     return load();
   }
-  at('tabs').onclick = e => { const b = e.target.closest('[data-view]'); if (b) void setView(b.dataset.view); };
+  at('tabs').onclick = e => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    at('q').value = '';   // chọn mục là thôi tìm
+    void setView(b.dataset.view);
+  };
   let typing;
   at('q').oninput = () => { clearTimeout(typing); typing = setTimeout(load, 200); };
   at('acc').onchange = () => void load();

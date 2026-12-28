@@ -314,6 +314,24 @@ test('gợi ý gộp, gộp, tách, khác người', t => {
   assert.equal(x.prepare('SELECT kind FROM inbox_link').get().kind, 'khac');
 });
 
+test('tìm ra khách ở mọi mục, số khách cần đáp không đổi theo mục đang mở hay chữ đang tìm', t => {
+  const { comment, get, post } = fixture(t);
+  comment({ name: 'Trần Một', person: '1', ago: 3 * HOUR });
+  comment({ name: 'Trần Hai', person: '2', replied: 1 });
+  comment({ name: 'Trần Ba', person: '3' });
+  comment({ name: 'Lê Bốn', person: '4', ago: 9 * HOUR });
+  post({ action: 'snooze', key: 'fb:3', at: Date.now() + DAY });
+  const found = get({ tab: 'xong', q: 'tran' });
+  assert.deepEqual(found.rows.map(p => [p.key, p.status]), [['fb:1', 'can'], ['fb:2', 'ib'], ['fb:3', 'hen']]);
+  assert.deepEqual(found.tabs, { can: 2, ib: 1, hen: 1, xong: 0 });
+  for (const params of [{}, { tab: 'hen' }, { q: 'tran' }, { acc: 'a2' }]) {
+    const { summary } = get(params);
+    assert.deepEqual([summary.can, summary.ib, summary.oldest.name], [2, 1, 'Lê Bốn']);
+  }
+  post({ action: 'close', key: 'fb:1' }); post({ action: 'close', key: 'fb:4' });
+  assert.deepEqual(get().summary, { can: 0, ib: 1, oldest: undefined });
+});
+
 test('gợi ý khi vừa mời ib rồi có tin chat cùng acc', t => {
   const { comment, post, row } = fixture(t);
   comment({ name: 'Lê Thử', person: '7', item: '', replied: 1 });

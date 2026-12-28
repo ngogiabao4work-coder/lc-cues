@@ -36,10 +36,11 @@ module.exports=function inboxFixture(now=Date.now()) {
   function get(params) {
     const tab=params.get('tab')||'can', q=(params.get('q')||'').toLowerCase(), acc=params.get('acc')||'';
     const rank=p=>[p.due?0:1,p.maybe?1:0,p.waitSince||0];
-    const rows=state.people.filter(p=>p.status===tab && (!acc||p.accs.includes(acc)) && (!q||(p.name+p.events.map(e=>e.text).join(' ')).toLowerCase().includes(q)))
+    const rows=state.people.filter(p=>(q?p.status!=='an':p.status===tab) && (!acc||p.accs.includes(acc)) && (!q||(p.name+p.events.map(e=>e.text).join(' ')).toLowerCase().includes(q)))
       .sort((a,b)=>{const x=rank(a),y=rank(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2];});
     const count=status=>state.people.filter(p=>p.status===status).length;
-    return {now:Date.now(),tabs:{can:count('can'),ib:count('ib'),hen:count('hen'),xong:count('xong')},
+    const waits=state.people.filter(p=>p.status==='can'), oldest=waits.reduce((a,b)=>b.waitSince<a.waitSince?b:a,waits[0]);
+    return {now:Date.now(),summary:{can:count('can'),ib:count('ib'),oldest:oldest&&{name:oldest.name,waitSince:oldest.waitSince}},tabs:{can:count('can'),ib:count('ib'),hen:count('hen'),xong:count('xong')},
       accs:state.accs.map(a=>({...a,can:state.people.filter(p=>p.status==='can'&&p.accs.includes(a.id)).length,
         ib:state.people.filter(p=>p.status==='ib'&&p.accs.includes(a.id)).length})),web:state.web,rows,more:false};
   }

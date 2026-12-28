@@ -253,6 +253,32 @@ test('Ghi bán điền sẵn link Messenger, số Zalo, ô vẫn sửa được'
   assert.equal(await field('price').evaluate(el=>document.activeElement===el),true);
 });
 
+test('Tìm khách ra mọi mục, có nhãn mục, bấm một mục thì thôi tìm; mỗi nhịp chỉ hỏi máy chủ một lần', async t=>{
+  const {page,api,row,keys}=await open(t,{clock:true});
+  await row('fb:100').waitFor();
+  assert.equal(await page.locator('#ib_list .ib-mark',{hasText:'Cần đáp'}).count(),0);
+  await page.locator('#ib_q').fill('khách');
+  await page.clock.runFor(400);
+  await row('fb:500').waitFor();
+  assert.deepEqual((await keys()).sort(),['fb:200','fb:300','fb:400','fb:500','msg:4']);
+  const label=key=>row(key).locator('.ib-mark').first().innerText();
+  assert.deepEqual([await label('fb:200'),await label('fb:300'),await label('fb:400'),await label('fb:500')],['Cần đáp','Đã mời ib','Hẹn','Xong']);
+  assert.equal(await page.locator('#ib_tabs [aria-pressed=true]').count(),0);
+  assert.match(await row('fb:400').innerText(),/Hẹn \d+:\d+[\s\S]*Lãnh lương mới lấy/);
+  assert.equal(await row('fb:500').locator('[data-act=copy], [data-act=snooze]').count(),0,'nút tính theo từng khách');
+  await page.locator('#ib_tabs [data-view=hen]').click();
+  await row('fb:200').waitFor({state:'detached'});
+  assert.deepEqual(await keys(),['fb:400']);
+  assert.equal(await page.locator('#ib_q').inputValue(),'');
+  const gets=api.gets;
+  const next=page.waitForResponse(r=>r.url().includes('/api/inbox'));
+  await page.clock.runFor(15500);
+  await next;
+  await page.waitForTimeout(250);
+  assert.equal(api.gets,gets+1);
+  assert.equal(await page.locator('#poCnt').innerText(),'5');
+});
+
 test('Tìm món theo mã, bấm tên món mở hồ sơ ngay tại tab Khách', async t=>{
   const {page,row}=await open(t);
   await row('msg:4').locator('[data-act=menu]').click();
