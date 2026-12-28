@@ -1,5 +1,40 @@
 # LC Radar – Hướng dẫn
 
+## v5.82.0 – Radar gọn hơn, việc nào ở một chỗ
+
+**Đổi chỗ (đường dẫn cũ vẫn mở đúng)**
+- **Người đăng, Tools, Kho gốc** là tab trong **Radar**, cạnh tab Bài chưa duyệt.
+- **Ký gửi** là tab trong **Kho**. Thư mục ảnh, Drive → Notion, ảnh chưa nối kho và Sắp xếp thư mục nằm ở **Kho → Cần kiểm tra → Thư mục ảnh**.
+- **Danh sách nhóm quét** nằm ở **Chấm điểm nhóm**, dưới bảng điểm.
+
+**Radar**
+- Mỗi bài còn Mở bài gốc, Đã nhắn, Bỏ và nút **Thêm**. Hiện 30 bài một lần, cuộn tới cuối thì tải thêm.
+- **Chép câu & mở**: chép câu trong ô nháp rồi mở bài, em dán và tự gửi. Phím **D** là đã nhắn, **C** là chép câu và mở, **Z** hoàn tác được cả đánh dấu Dealer.
+- Bài đã nhắn hoặc đã bỏ thì vào Kho gốc bấm **Đưa lại Radar**.
+
+**Trang chủ và Khách**
+- Cần xử lý có thêm **Ký gửi chưa trả chủ**, **Đơn COD chờ thu tiền**, lỗi Notion, Drive, web và tài khoản quét bị dừng vì cảnh báo. Tài khoản đăng đang nghỉ không còn ghi Bình thường.
+- Tìm khách ra mọi mục. Ghi bán từ Khách điền sẵn link Facebook hoặc Zalo, sai thì sửa trước khi lưu. Ghi bán xong có dòng cho biết web đã gỡ món chưa.
+- Bấm tên món ở Radar hoặc Khách là mở hồ sơ món ngay tại chỗ, Esc để quay lại.
+
+**Kho**
+- Món ký gửi sửa giá bằng cùng ô giá với Kho. Trước đây hạ giá ở Chi tiết ký gửi thì giá up vẫn cũ. Món nào em từng hạ giá, mở Bảng giá xem lại giá up một lần.
+- **Chờ trả chủ** ở đầu tab Ký gửi có tổng tiền và nút **Đã trả chủ**. Ghi rồi không hoàn tác được nên app hỏi trước.
+- Cần kiểm tra chỉ đếm món thiếu mã, giá, ảnh hoặc loại. Thông số còn trống xem ở **Thiếu thông số**. Hồ sơ món có nút Đăng web khi web khác Kho.
+- Ô tìm ở Kho, Bảng giá, Khách, Bài đăng, Chờ lên bài đều hiểu `009`, `#9`, tên đảo từ, không dấu.
+
+**Kênh Facebook**
+- **Tạo bài** rồi chọn món là có caption nháp cho cả ba tài khoản. App chỉ điền ô trống, không đè chữ em đã sửa.
+- Chờ lên bài hiện 12 món đầu, bấm **Xem thêm** để ra phần còn lại. Mục Đã ẩn đổi tên thành **Để sau**.
+- **Nhóm đăng bài** có số khách hỏi và đơn của từng nhóm trong 30 ngày. Đơn không rõ nguồn ghi Chưa rõ nhóm. Hai số này chỉ để xem.
+- Bỏ nút Tạo lịch vì trùng Tạo bài. Muốn giờ cố định thì mở lưới **Tuần**, bấm ô trống. Mẫu spintax, Chép sang tài khoản trống, Nạp caption từ Drive nằm trong **Thêm**.
+
+**Điều khiển và Cài đặt**
+- Đầu màn Cài đặt có ô **Tìm cài đặt**, gõ không dấu cũng ra. **Thư mục ảnh gậy** đổi được ngay tại đó.
+- Tích lại nhóm quét đã loại thì nhóm được quét lại thật. Trước đây tích rồi vẫn không quét.
+- Bấm Dừng là thấy ngay Đang dừng. Nhật ký nằm trong **Khi có trục trặc**.
+- Bỏ ô "Khớp với bài trong (ngày)" vì không có tác dụng. Radar vẫn khớp bài trong 14 ngày.
+
 ## v5.81.0 – Nghe và chọn nhạc ngay trong Story
 
 - Mở **Story → Nhạc**. Bấm ▶ để nghe riêng **Phá băng** hoặc **Nhung xanh**, hai bản nhạc gốc tạo bằng Sound. Bấm **Dùng** để ghép, kéo sóng âm để chọn đoạn rồi **Nghe thử** cùng tin trước khi xuất MP4.

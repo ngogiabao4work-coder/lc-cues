@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 29/12/2026, bản mới nhất 5.81.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 29/12/2026, bản mới nhất 5.82.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -13,6 +13,7 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 3b | Xem câu tự trả lời đầu tiên của bản 5.73.0 trên Facebook thật | Long | Chờ Long | Tự trả lời vẫn báo không mở được ô thì chụp gửi Claude |
 | 3c | Tin Messenger của 3 acc tự vào tab Khách (5.76.0, sửa lỗi ở 5.78.0) | Claude làm, Long thử | Đã làm, chờ Long thử với 1 acc | Mới qua test trang giả. Nối tiện ích ở `radar/tien-ich-messenger`, so số tin một buổi. Thiếu tin thì bấm Gửi khuôn trang |
 | 3d | Kênh Facebook: ba mức đăng, thanh up và bình luận đầu, chạy nhẹ sau khi hết nghỉ (5.77.0) | Claude làm, Long thử | Đã làm, chờ Long chọn mức | Mới qua test trang giả. Chọn mức trước khi acc hết nghỉ, sau 1 tuần xem acc nào còn bị cảnh báo |
+| 3e | Làm gọn toàn app, gom màn, sửa lỗi giá ký gửi và nhóm quét (5.82.0) | Claude làm, Long thử | Đã làm, chờ Long dùng thử | Mới qua test với dữ liệu giả. Xem lại giá up của món ký gửi từng hạ giá. Câu chỉ đường ở `radar/src/web/routes.js` còn ghi Điều khiển → Drive → Notion, ChatGPT đổi thành Kho → Cần kiểm tra → Thư mục ảnh |
 | 4 | Web lccues.com và giao diện chung | ChatGPT | Làm theo yêu cầu của Long | Xem mục 4 để khỏi giẫm chân |
 
 ## 2. Cần Long xem sau khi cập nhật 5.58.0
@@ -62,6 +63,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Kho và giao diện bán hàng
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Tìm chức năng trùng, làm giao diện khoa học hơn từ đầu tới cuối app | Radar gọn và tải dần, gom Người đăng, Tools, Kho gốc vào Radar, Ký gửi và thư mục ảnh vào Kho, nhóm quét vào Chấm điểm nhóm. Trang chủ nhắc tiền chưa trả chủ và COD, nhóm đăng có số khách và đơn, sửa giá up ký gửi không đổi theo. | 5.82.0 |
 | Nghe và chọn nhạc trong Story | Hai bản nhạc gốc, thư viện trên trình duyệt và nút nghe, ghép ngay trên bảng TikTok khi khớp một tệp theo tên bài và nghệ sĩ. | 5.81.0 |
 | Story trong Radar | Mở trình soạn và lịch trong cùng cửa sổ. Quay lại Kênh Facebook hoặc hồ sơ Kho đang sửa. | 5.79.1 |
 | Story từ Kho và gợi ý nhạc | Chọn món ngay trong trình soạn hoặc mở từ hồ sơ Kho, giữ nháp theo món, kiểm tra lại ảnh và giá khi tải. Gợi ý nhạc TikTok toàn cầu theo Tokchart. | 5.79.0 |

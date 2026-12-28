@@ -105,7 +105,7 @@ Web khác Kho: 3.650.000 → 3.300.000     ← chỉ khi có việc cần làm
 **Chờ lên bài** (`public/post-wait.js`)
 - Mỗi thẻ đang có nút chính, Ghi bán và Thêm. Đưa **Ghi bán** vào Thêm.
 - Dòng "Thiếu 3 caption · có bản nháp" lặp ở gần hết các thẻ. Nút chính đã nói việc này, nên bỏ dòng đó. Vẫn giữ báo thiếu ảnh và thiếu giá.
-- **Sắp xếp thư mục** chuyển vào menu Nâng cao của Đăng bài.
+- **Sắp xếp thư mục** nằm ở Kho → Cần kiểm tra → Thư mục ảnh (từ 5.82.0).
 - Đường dẫn thư mục và giờ quét chỉ hiện khi có lỗi.
 
 **Bài đăng** (`public/post-*.js` và phần Đăng bài trong `public/index.html`)

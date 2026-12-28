@@ -1499,7 +1499,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-review.js"></script>
 <script>
-const UI_VERSION = '5.81.0';
+const UI_VERSION = '5.82.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1579,7 +1579,7 @@ const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includ
 let tab = 'radar', poSub = 'cal';
 const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], inbox: ['Khách', ''], web: ['Quản trị website', 'lccues.com'], post: ['Kênh Facebook', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''],
   mkt: ['Thị trường', ''],
-  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA. Loại nhóm ở đây chỉ ngưng quét, chỗ đăng bài xếp riêng ở Kênh Facebook → Nhóm đăng bài'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
+  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA. Loại nhóm ở đây là ngưng quét. Nhóm em chưa từng chọn để đăng cũng rời danh sách đăng, chờ em xem lại ở Kênh Facebook → Nhóm đăng bài'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
 function navBadge(el, value, label) {
   const n = Math.max(0, Number(value) || 0);
