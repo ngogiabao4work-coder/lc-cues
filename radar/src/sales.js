@@ -264,7 +264,8 @@ class SalesStore {
     const source = this.x.prepare(`SELECT i.id sourceId,CASE WHEN i.status='Còn hàng' THEN i.qty ELSE 0 END "left"
       FROM stock_split s JOIN items i ON i.id=s.itemId WHERE s.newId=?`).get(order.itemId);
     const photoReturn = this.x.prepare('SELECT error FROM photo_return WHERE orderId=?').get(id);
-    return { ...status, ...source, ...(photoReturn && { photoReturn }), unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos, payment,
+    const stt = this.x.prepare('SELECT stt FROM items WHERE id=?').get(order.itemId)?.stt;
+    return { ...status, ...source, code:stt ? String(stt).padStart(3,'0') : '', ...(photoReturn && { photoReturn }), unified: !!sale, buyer:sale?.buyer || '', date:sale?.date || '', canLinkPhotos, payment,
       canCancel: !order.cancelledAt && canCancelOrder(order) };
   }
 

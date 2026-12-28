@@ -3421,8 +3421,7 @@ async function refreshPostBadges(partial) {
 }
 setInterval(() => { if (postLoading || badgesLoading) return;
   if (!document.hidden && tab === 'post' && poSub === 'jobs') updateJobsAge();
-  const home = tab === 'home' && !document.hidden;   // Trang chủ có Khách hỏi nên cần cả danh sách
-  if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : home ? 20000 : 60000)) refreshPostBadges(home).catch(() => {}); return; }
+  if (tab !== 'post' || document.hidden) { if (Date.now() - poLastLoad > (tab === 'post' ? 6000 : tab === 'home' && !document.hidden ? 20000 : 60000)) refreshPostBadges(false).catch(() => {}); return; }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
   if (!poEd && !typing && !poCfgTouched && !$('#post .po-menu:popover-open') && Date.now() - poLastLoad > 5000) loadPost();
   else if (Date.now() - poLastLoad > 8000) refreshPostBadges(true).catch(() => {}); }, 3000);

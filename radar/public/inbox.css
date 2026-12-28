@@ -44,8 +44,9 @@
 .ib-row[aria-current] { background: var(--card); box-shadow: inset 3px 0 var(--curEdge); }
 .ib-main { min-width: 0; display: grid; gap: 3px; }
 .ib-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-10px); }
-#inbox button.ib-name { padding: 0; min-height: 0; border: 0; background: none; color: var(--ink); font: 650 var(--fs-md)/1.4 var(--f); text-align: left; cursor: pointer; }
-#inbox button.ib-name:hover { text-decoration: underline; }
+#inbox button:is(.ib-name, .ib-itemName) { padding: 0; min-height: 0; border: 0; background: none; color: var(--ink); font: 650 var(--fs-md)/1.4 var(--f); text-align: left; cursor: pointer; }
+#inbox button.ib-itemName { font: inherit; }
+#inbox button:is(.ib-name, .ib-itemName):hover { text-decoration: underline; }
 b.ib-name { font-weight: 650; }
 .ib-wait { font-weight: 650; }
 .ib-due { font-weight: 700; color: var(--warn); }
@@ -64,7 +65,7 @@ b.ib-name { font-weight: 650; }
 .ib-item { color: var(--ink); }
 .ib-con { color: var(--mua); font-weight: 650; }
 .ib-het { color: var(--ban); font-weight: 650; }
-.ib-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--fs-sm); margin-top: var(--s1); }
+.ib-suggest { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s1); }
 
 .ib-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s1); max-width: 540px; }
 .ib-actions .btn .ico { width: 14px; height: 14px; }
@@ -106,9 +107,20 @@ b.ib-name { font-weight: 650; }
 .ib-home span { color: var(--mut); min-width: 0; overflow-wrap: anywhere; }
 #homeRoot .ib-home button { margin-left: auto; }
 
+@media (min-width: 801px) {
+  /* Ẩn mà vẫn giữ chỗ, để rê chuột qua dòng không bị nhảy. */
+  .ib-row:not([aria-current], :hover, :focus-within) .ib-more { visibility: hidden; }
+  .ib-info { align-items: center; }
+  .ib-suggest .btn { --btn-height: 24px; --btn-pad: 7px; }
+}
 @media (max-width: 800px) {
   .ib-row { grid-template-columns: minmax(0, 1fr); }
+  .ib-row:not(:has(.ib-detail)) .ib-more { display: none; }
+  .ib-main { cursor: pointer; }
   .ib-actions { justify-content: flex-start; max-width: none; }
+  #inbox :is(button.ib-name, button.ib-itemName) { min-height: 36px; }
+  #inbox button.ib-text { width: 100%; min-height: 36px; align-items: center; }
+  .ib-who, .ib-info { align-items: center; }
 }
 @media (max-width: 640px) {
   .ib-add-opts #ib_name { max-width: none; flex-basis: 100%; }

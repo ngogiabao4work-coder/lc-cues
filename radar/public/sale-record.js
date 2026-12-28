@@ -8,6 +8,7 @@
   const formatDate = date => date ? date.split('-').reverse().join('/') : '';
   const orderPath = '/api/sales/order-sync?id=';
   const required = ['buyer', 'price', 'date', 'facebookLink'];
+  const linkHint = at('facebook_hint').textContent;
   let active;
 
   function message(text = '', error = false) {
@@ -17,9 +18,9 @@
     el.dataset.error = error ? '1' : '0';
   }
 
-  function begin(trigger, saved) {
+  function begin(trigger, saved, contact = '') {
     if (dialog.open) return null;
-    active = { trigger, saved, key: crypto.randomUUID(), busy: false, timer: null, order: null };
+    active = { trigger, saved, contact, key: crypto.randomUUID(), busy: false, timer: null, order: null };
     form.reset();
     form.querySelectorAll('details').forEach(detail => { detail.open=false; });
     at('finance').hidden = true;
@@ -38,8 +39,16 @@
 
   function startForm(state, preview) {
     state.preview = preview;
+    // Link chat hoặc số Zalo của khách thì điền sẵn vào ô, vẫn sửa được vì chat nhóm cho ra link sai.
+    const known = preview.facebookLink ? '' : state.contact, phone = known.match(/^https:\/\/zalo\.me\/(0\d{9})$/)?.[1];
+    const profile = known && saleInput.facebookProfile(known)?.url;
+    if (phone) {
+      fields.channel.value = 'zalo';
+      fields.contact.value = phone;
+    }
+    at('facebook_hint').textContent = profile ? 'Lấy từ tab Khách, sai thì sửa lại.' : linkHint;
     for (const key of required) {
-      fields[key].value = preview[key] || '';
+      fields[key].value = preview[key] || key === 'facebookLink' && profile || '';
       showFieldError(key, fields[key].value ? fieldError(key) : '');
     }
     if (!fields.price.value) at('price_hint').textContent = 'Ví dụ 1m8 hoặc 950k';
@@ -53,7 +62,7 @@
     form.hidden = save.hidden = false;
     close.textContent = 'Hủy';
     message();
-    const missing = required.find(key => !fields[key].value || fields[key].getAttribute('aria-invalid') === 'true');
+    const missing = required.find(key => !(phone && key === 'facebookLink') && !fields[key].value || fields[key].getAttribute('aria-invalid') === 'true');
     fields[missing || 'price'].focus({ preventScroll:true });
     dialog.scrollTop = 0;
   }
@@ -117,6 +126,49 @@
     }
   }
 
+  // Web còn hiện cây vừa bán không, theo đúng số Kho đang so. Không có mã thì không dò được.
+  function paintWeb(state) {
+    const steps = at('steps'), { order } = state;
+    let row = steps.querySelector('[data-step="web"]');
+    if (order.cancelledAt || order.itemId.startsWith('trade:')) return row?.remove();
+    if (!row) {
+      steps.insertAdjacentHTML('beforeend', '<div data-step="web"><dt>Web</dt><dd id="sr_web"></dd></div>');
+      row = steps.lastElementChild;
+    }
+    const [label, tone, detail, gone] = state.web || ['Đang kiểm tra', 'waiting'];
+    row.dataset.tone = tone;
+    setH('#sr_web', `<strong>${label}</strong>${detail ? `<small>${esc(detail)}</small>` : ''}${gone ? '<button type="button" class="btn btn-sm" data-sr-deploy>Đăng web</button>' : ''}`);
+  }
+  async function checkWeb(state) {
+    clearTimeout(state.webTimer);
+    const { code, left, cancelledAt } = state.order;
+    let again = false;
+    if (left > 0) state.web = ['Không cần gỡ', '', 'Món còn ' + left + ' cây'];
+    else if (!code) state.web = ['Chưa kiểm tra được', '', 'Món chưa có mã'];
+    else if (!cancelledAt) {
+      try {
+        const { web } = await api('/api/warehouse', 'GET', null, true);
+        again = web.checking || web.busy;
+        if (web.gone.some(g => g.code === code)) state.web = ['Còn hiện, chờ đăng lại', 'warning', web.error || (web.auto ? 'Radar sẽ tự đăng lại' : ''), true];
+        else if (again || web.error || !web.publishedAt) state.web = ['Chưa kiểm tra được', '', web.error || (again ? 'Radar đang xử lý web' : 'Chưa có lần đăng web để so')];
+        else state.web = ['Đã gỡ', 'done'];
+      } catch { state.web = ['Chưa kiểm tra được', '']; }
+    }
+    if (active !== state) return;
+    paintWeb(state);
+    if (again) state.webTimer = setTimeout(() => checkWeb(state), 5000);
+  }
+  at('steps').addEventListener('click', event => {
+    const button = event.target.closest('[data-sr-deploy]'), state = active;
+    if (!button || !state) return;
+    if (warehouse.deploy) return ButtonUI.run(button, async () => {
+      await warehouse.deploy(button);
+      if (active === state) await checkWeb(state);
+    });
+    dialog.close();
+    show('warehouse');
+  });
+
   const pending = order => order.photoReturn || !order.cancelledAt && (
     !['none', 'sent', 'cancelled'].includes(order.notionState) || ['queued', 'moving'].includes(order.driveState)
   );
@@ -130,6 +182,7 @@
     at('title').textContent = title;
     at('item').textContent = [order.itemName, order.buyer, formatPrice(order.amount), formatDate(order.date)].filter(Boolean).join(' · ');
     paintSteps(at('steps'), order);
+    paintWeb(state);
     at('finance').hidden = false;
     window.saleFinance.paint(at('finance'),order);
     at('photos').hidden = !order.canLinkPhotos;
@@ -140,7 +193,10 @@
     retry.disabled = close.disabled = false;
     close.textContent = 'Đóng';
     message();
-    if (first) at('title').focus();
+    if (first) {
+      at('title').focus();
+      void checkWeb(state);
+    }
     queueRefresh(state);
   }
 
@@ -164,8 +220,8 @@
     }, state.order.notionError || state.order.notionReady === false ? 5000 : 1600);
   }
 
-  async function load(trigger, url, saved, preview = false) {
-    const state = begin(trigger, saved);
+  async function load(trigger, url, saved, preview = false, contact) {
+    const state = begin(trigger, saved, contact);
     if (!state) return;
     try {
       const data = await api(url, 'GET', null, true);
@@ -317,16 +373,17 @@
     const state = active;
     active = null;
     clearTimeout(state?.timer);
+    clearTimeout(state?.webTimer);
     if (state?.trigger?.isConnected) state.trigger.focus();
     else if (state) document.querySelector('#nav button.on')?.focus({preventScroll:true});
   });
   window.saleRecord = {
-    open(itemId, { leadId, trigger, saved } = {}) {
+    open(itemId, { leadId, trigger, saved, contact } = {}) {
       const params = new URLSearchParams({ itemId });
       if (leadId) params.set('leadId', leadId);
-      return load(trigger, '/api/sales/record?' + params, saved, true);
+      return load(trigger, '/api/sales/record?' + params, saved, true, contact);
     },
-    view(id, trigger) { return load(trigger, orderPath + id); },
+    view(id, trigger, saved) { return load(trigger, orderPath + id, saved); },
     paintSteps, pending
   };
 })();

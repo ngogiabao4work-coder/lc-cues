@@ -39,11 +39,11 @@ function period(params, now) {
 // Danh sách trường tường minh để thông tin khách, tài khoản và cấu hình không lọt ra.
 const SALES = `WITH sold AS (
   SELECT COALESCE(NULLIF(l.saleDate,''), date(o.at/1000,'unixepoch','localtime')) AS d,
-         o.amount AS amount, i.cost*i.qty AS cost, o.itemName AS name
+         o.amount AS amount, i.cost*i.qty AS cost, o.itemName AS name, o.id AS id
     FROM sales_order o LEFT JOIN item_sold_local l ON l.itemId=o.itemId AND l.orderId=o.id
     LEFT JOIN items i ON i.id=o.itemId WHERE o.cancelledAt=0 AND o.notionState NOT LIKE 'undo_%'
   UNION ALL
-  SELECT l.saleDate, l.price, i.cost*i.qty, i.name FROM item_sold_local l LEFT JOIN items i ON i.id=l.itemId
+  SELECT l.saleDate, l.price, i.cost*i.qty, i.name, 0 FROM item_sold_local l LEFT JOIN items i ON i.id=l.itemId
     WHERE l.orderId=0 AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=l.itemId AND o.cancelledAt=0)
 ) `;
 const empty = () => ({orders:0, amount:0, cost:0, gross:0, priced:0, missing:0, unpriced:0});
@@ -82,7 +82,7 @@ function operations({db,poster,inventory,scanner,saleCheck,webRequests}, today, 
   const stock = sql.prepare(`SELECT COUNT(*) available, COALESCE(SUM(i.cost*i.qty) FILTER (WHERE i.cost>0),0) capital,
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')) held,
     COUNT(*) FILTER (WHERE COALESCE(i.cost,0)<=0) missingCost,
-    COUNT(*) FILTER (WHERE COALESCE(i.price,0)<=0) missingPrice,
+    COUNT(*) FILTER (WHERE COALESCE(i.price,0)<=0 AND NOT (COALESCE(i.qty,1)<2 AND EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit'))) missingPrice,
     COALESCE(SUM(i.price*i.qty) FILTER (WHERE i.price>0),0) listed,
     COUNT(*) FILTER (WHERE e.entered IS NULL) undated,
     COUNT(*) FILTER (WHERE e.entered<?) older30,
@@ -120,7 +120,7 @@ function operations({db,poster,inventory,scanner,saleCheck,webRequests}, today, 
   const tasks = {pending:pendingCount(sql), review:saleCheck.count(), backlog:notion.backlog || 0,
     publications:poster.store.reviewPublications(1)[0]?.total || 0,
     paused:posting.accounts.filter(a => a.pausedUntil).length, fix:countToFix(poster.store, now), refused:postRefused.total(poster.store),
-    blind:(scanner.status.accounts || []).filter(a => a.blind).length,
+    scanStopped:(scanner.status.accounts || []).filter(a => a.alert).length, blind:(scanner.status.accounts || []).filter(a => a.blind && !a.alert).length,
     webHeld:publish.problems?.length || 0, webRequests:webRequests?.() || 0};
   return {stock,kg,posting,up,systems,tasks,limits:accLimits.report(poster.store, now)};
 }
@@ -132,7 +132,7 @@ function createDashboard(deps) {
     const {from,to,today} = range;
     if (params.get('detail')==='1') {
       const page = Math.max(0,Math.min(100000, Number.parseInt(params.get('page'),10)||0));
-      const rows = sql.prepare(SALES + `SELECT d,name,amount,cost FROM sold WHERE d BETWEEN ? AND ?
+      const rows = sql.prepare(SALES + `SELECT id,d,name,amount,cost FROM sold WHERE d BETWEEN ? AND ?
         ORDER BY d DESC, name, amount, cost LIMIT 51 OFFSET ?`).all(from,to,page*50);
       return {rows:rows.slice(0,50),more:rows.length>50};
     }

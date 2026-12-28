@@ -177,7 +177,7 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     const seen = Math.max(soldAt, p.nextAt > now ? p.snoozedAt : 0);
     p.open = p.events.filter(e => isOpen(e) && arrived(e) > seen);
     p.due = p.nextAt > 0 && p.nextAt <= now;
-    const invited = p.events.filter(e => e.source === 'comment' && e.state === 'answered' && e.doneAt > now - 2 * DAY && !(checks.get(e.acc) > e.doneAt) &&
+    const invited = p.events.filter(e => e.source === 'comment' && e.state === 'answered' && e.doneAt > soldAt && e.doneAt > now - 2 * DAY && !(checks.get(e.acc) > e.doneAt) &&
       !p.events.some(m => (m.source === 'chat' || m.source === 'cho') && m.at > e.doneAt));
     const live = p.events.filter(e => e.state !== 'closed');
     const latest = Math.max(0, ...live.map(e => e.doneAt || e.at));
@@ -272,13 +272,16 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     const acc = params.get('acc') || '', q = fold(params.get('q') || '');
     const { people, checks, graph: g } = load(now);
     const items = itemsById(people.map(p => p.itemId));
-    const match = people.filter(p => (!acc || p.accs.includes(acc)) && (!q ||
-      fold([p.name, items.get(p.itemId)?.name, ...p.members].join(' ')).includes(q) || p.events.some(e => fold(e.text).includes(q))));
-    const chosen = match.filter(p => p.status === tab).sort(order[tab]);
+    const match = people.filter(p => !acc || p.accs.includes(acc));
+    const found = q && match.filter(p => fold([p.name, items.get(p.itemId)?.name, ...p.members].join(' ')).includes(q) || p.events.some(e => fold(e.text).includes(q)));
+    // Đang tìm thì ra khách ở mọi mục.
+    const chosen = (q ? TABS : [tab]).flatMap(t => (found || match).filter(p => p.status === t).sort(order[t]));
+    const waiting = people.filter(p => p.status === 'can').sort(order.can), oldest = waiting.reduce((a, b) => b.waitSince < a.waitSince ? b : a, waiting[0]);
     let web = null;
     try { const n = webWaiting?.(); if (Number.isFinite(n)) web = n; } catch { }
     return {
-      now, tabs: Object.fromEntries(TABS.map(t => [t, match.filter(p => p.status === t).length])),
+      now, summary: { can: waiting.length, ib: people.filter(p => p.status === 'ib').length, oldest: oldest && { name: oldest.name, waitSince: oldest.waitSince } },
+      tabs: Object.fromEntries(TABS.map(t => [t, match.filter(p => p.status === t).length])),
       skipped: x.prepare('SELECT COUNT(*) n FROM mess_chat WHERE skip > 0').get().n,
       accs: accounts().map(a => ({ id: a.id, name: a.name,
         can: people.filter(p => p.status === 'can' && p.accs.includes(a.id)).length,

@@ -76,6 +76,8 @@ test('Trang chủ đo mức hạn chế từng acc, bài bị từ chối có b�
   await card('ba').waitFor();
   assert.equal(await card('ba').getAttribute('data-level'), 'heavy');
   assert.match(await card('ba').innerText(), /Bị chặn nhiều[\s\S]*87%[\s\S]*đáng ra lên khoảng 16, thật ra lên 2[\s\S]*Hết hạn chế/);
+  assert.equal(await card('gb').count(), 0, 'acc bình thường gộp một dòng');
+  await page.getByRole('button', { name: '1 acc bình thường' }).click();
   assert.equal(await card('gb').getAttribute('data-level'), 'ok');
   assert.match(await card('er').innerText(), /Chưa đủ số/);
   await shot(page, 'home-limits.png');
