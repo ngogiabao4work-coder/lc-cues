@@ -88,7 +88,7 @@ const shot = async name => {
   await page.screenshot({path:path.join(process.env.LCR_ITEM_SHOT,'C-'+name+'.png')});
 };
 
-test('Soạn Story mở đúng mã ở thẻ riêng, giữ hồ sơ đang sửa và ẩn với món thiếu điều kiện', async () => {
+test('Soạn Story ngay trong Radar, mở đúng mã, giữ hồ sơ đang sửa và ẩn với món thiếu điều kiện', async () => {
   const web = {state:'live',live:3500000,next:3500000,why:''};
   let patch = {};
   const mock = async route => {
@@ -96,17 +96,24 @@ test('Soạn Story mở đúng mã ở thẻ riêng, giữ hồ sơ đang sửa 
     Object.assign(data.rows.find(r=>r.id===id(1)),{web},patch);
     await route.fulfill({json:data});
   };
-  const link = wi('a.wi-story');
+  const link = wi('button.wi-story');
   await page.route('**/api/warehouse',mock);
   try {
     await fresh(1,'thongso');
     await wi('[name=joint]').fill('Uniloc');
-    assert.equal(await link.getAttribute('href'),'/story.html?stock=001');
-    assert.equal(await link.getAttribute('rel'),'noopener');
-    const [studio] = await Promise.all([page.context().waitForEvent('page'),link.click()]);
-    await studio.waitForURL(url+'/story.html?stock=001');
-    assert.equal(await studio.evaluate(()=>window.opener),null);
-    await studio.close();
+    const studio = page.frameLocator('#storyPanel iframe');
+    await link.click();
+    await studio.locator('#stockDialog[open]').waitFor();
+    assert.equal(await page.locator('#storyPanel iframe').getAttribute('src'),'/story.html?stock=001');
+    assert.equal(page.context().pages().length,1);
+    await studio.locator('[aria-label="Đóng Kho"]').click();
+    await studio.getByRole('link',{name:'Về Kho', exact:true}).click();
+    await page.waitForFunction(()=>!!history.state?.itemPanel && !document.querySelector('#storyPanel iframe'));
+    await link.click();
+    await studio.locator('#stockDialog[open]').waitFor();
+    await studio.locator('[aria-label="Đóng Kho"]').click();
+    await page.goBack();
+    await page.waitForFunction(()=>!!history.state?.itemPanel && !document.querySelector('#storyPanel iframe'));
     assert.ok(await isOpen());
     assert.equal(await wi('[name=joint]').inputValue(),'Uniloc');
     await wi('[data-wi=drop]').click();

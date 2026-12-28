@@ -583,13 +583,6 @@
       event.preventDefault();
       event.returnValue = true;
     });
-    if (!editingSlot) $('#return').onclick = event => {
-      // Thẻ do Radar mở có thể đóng để về đúng bộ lọc và bài đang soạn.
-      if (history.length === 1 && document.referrer.startsWith(location.origin + '/')) {
-        event.preventDefault();
-        window.close();
-      }
-    };
     $('#product').onchange = event => {
       const value = event.target.value;
       if (media.track()) {
@@ -769,6 +762,20 @@
     $('main').inert = false;
     $('#product').disabled = editingSlot;
   }
+
+  window.canLeaveStory = () => {
+    if (!draft) return true;
+    if (exporting || $('#import').disabled || $('#pickMusic').disabled) {
+      toast('Chờ Radar xử lý tệp xong rồi quay lại.');
+      return false;
+    }
+    commit();
+    if (StoryStorage.saving || media.saving) {
+      toast('Radar đang lưu nháp. Chờ lưu xong rồi quay lại.');
+      return false;
+    }
+    return !(sampleStatus.message || localStatus.message) || confirm('Nháp chưa lưu được. Vẫn rời trình soạn?');
+  };
 
   start().catch(error => {
     $('#status').textContent = '';

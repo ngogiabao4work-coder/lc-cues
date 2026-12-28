@@ -1,5 +1,10 @@
 # LC Radar – Hướng dẫn
 
+## v5.79.1 – Soạn Story ngay trong Radar
+
+- Bấm **Story** ở Kênh Facebook hoặc **Soạn Story** trong hồ sơ Kho. Trình soạn và lịch mở ngay trong cửa sổ Radar.
+- Dùng mũi tên góc trái, phím Esc hoặc nút Quay lại để về đúng chỗ đang làm. Nếu đang sửa hồ sơ Kho, các ô đã nhập vẫn còn.
+
 ## v5.79.0 – Soạn Story từ Kho và tìm nhạc thịnh hành
 
 - Vào **Kho → mở sản phẩm → Soạn Story**, hoặc **Kênh Facebook → Story → Chọn từ Kho**. Màn hình nhỏ chọn **Tệp** trước. Tìm theo tên hoặc mã, ví dụ #011.

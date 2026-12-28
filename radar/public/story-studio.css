@@ -96,6 +96,19 @@ body:not(.slot-mode) #save:hover { background:var(--card2); }
   .cut { align-self:end; }
   #clip { padding-inline:8px; }
 }
+@media (min-width:960px) and (max-width:1330px) {
+  header:has(#return[data-origin]) { gap:8px; padding-inline:12px; }
+  header:has(#return[data-origin]) .title { gap:10px; }
+  header:has(#return[data-origin]) .product { padding-left:8px; font-size:0; margin-right:auto; }
+  header:has(#return[data-origin]) #today svg { display:none; }
+}
+@media (min-width:960px) and (max-width:1199px) {
+  header:has(#return[data-origin]) #status { display:block; font-size:11px; white-space:nowrap; }
+  header:has(#return[data-origin]) button:not(.icon) svg { display:none; }
+}
+@media (min-width:960px) and (max-width:1040px) {
+  header:has(#return[data-origin]) #status { display:none; }
+}
 @media(max-width:800px) {
   body { --header:98px; --preview-height:min(51dvh, 100dvh - var(--header) - 206px); --thumb:50px; }
   header { gap:4px; }

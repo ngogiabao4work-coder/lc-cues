@@ -60,6 +60,10 @@ svg {
 }
 .icon { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 9px; }
 .icon svg { width: 24px; height: 24px; }
+@media (min-width:960px) {
+  #return[data-origin] { width:auto; padding:0 12px; border:1px solid var(--line2); }
+  #return[data-origin]::after { content:attr(data-origin); font-size:13px; }
+}
 .row, .heading, header, .history { display: flex; align-items: center; gap: 12px; }
 .row, .heading { justify-content: space-between; }
 header {

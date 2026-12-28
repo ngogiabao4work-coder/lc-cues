@@ -40,14 +40,79 @@ test('Story · đọc đúng giá viết tắt và chặn xuất khi giá chưa 
   assert.deepEqual(errors, []);
 });
 
-test('Story · mở từ Kênh Facebook, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
+test('Story · thao tác và xem lịch trong Radar, quay lại đúng tab bằng mũi tên, Esc hoặc Back', async t => {
   const {context, base, errors} = await editorFixture(t);
   const radar = await context.newPage();
   await radar.goto(base + '/#post/cal');
-  const [page] = await Promise.all([
-    context.waitForEvent('page'),
-    radar.locator('.po-shortcuts a[href="/story.html"]').click(),
-  ]);
+  const trigger = radar.locator('.po-shortcuts [data-story]');
+  const studio = radar.frameLocator('#storyPanel iframe');
+  const closed = async () => {
+    await radar.waitForFunction(() => !history.state?.storyPanel && !document.querySelector('#storyPanel iframe'));
+    assert.equal(radar.url(), base + '/#post/cal');
+    assert.equal(context.pages().length, 1);
+  };
+  await trigger.click();
+  await studio.locator('#preview:enabled').click();
+  await studio.locator('#viewer[open]').waitFor();
+  await radar.keyboard.press('Escape');
+  await studio.locator('#viewer').waitFor({state:'hidden'});
+  const [file] = await Promise.all([radar.waitForEvent('download'), studio.locator('#export').click()]);
+  assert.match(file.suggestedFilename(), /\.jpg$/);
+  await studio.locator('#today').click();
+  await studio.locator('body:not(.busy) .tile img').first().waitFor({timeout:25000});
+  await studio.locator('.compose').click();
+  await studio.locator('#preview:enabled').waitFor();
+  await studio.locator('#return').click();
+  await closed();
+  await radar.setViewportSize({width:390,height:844});
+  await trigger.click();
+  await studio.locator('#preview:enabled').waitFor();
+  await radar.keyboard.press('Escape');
+  await closed();
+  await trigger.click();
+  await studio.locator('#preview:enabled').waitFor();
+  await radar.goBack();
+  await closed();
+  assert.deepEqual(errors, []);
+});
+
+test('Story · giữ trình soạn khi đang lưu nháp và xử lý Back từ hộp con trước', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  const page = await context.newPage();
+  await page.goto(base + '/#post/jobs');
+  await page.locator('.po-shortcuts [data-story]').click();
+  const frame = page.frameLocator('#storyPanel iframe');
+  await frame.locator('#preview:enabled').waitFor();
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/post/story', async route => {
+    if (route.request().method() === 'POST') await waiting;
+    await route.continue();
+  });
+  try {
+    await frame.locator('#bold').click();
+    await frame.locator('#return').click();
+    await frame.locator('#toast').filter({hasText:'đang lưu nháp'}).waitFor();
+    assert.equal(await page.locator('#storyPanel').isVisible(),true);
+  } finally {
+    release();
+  }
+  await frame.locator('#status').filter({hasText:'Đã lưu nháp'}).waitFor({state:'attached'});
+  await frame.locator('#pickStock').click();
+  await frame.locator('#stockDialog[open]').waitFor();
+  await page.goBack();
+  await frame.locator('#stockDialog').waitFor({state:'hidden'});
+  await page.waitForFunction(() => history.state?.storyPanel);
+  await page.goBack();
+  await page.locator('#storyPanel').waitFor({state:'hidden'});
+  assert.equal(page.url(),base + '/#post/jobs');
+  assert.deepEqual(errors, []);
+});
+
+test('Story · kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
+  const {context, base, errors} = await editorFixture(t);
+  const page = await context.newPage();
+  await page.goto(base + '/story.html');
   const ready = async () => {
     await page.locator('#preview:enabled, #problem:visible').waitFor();
     assert.equal(await page.locator('#problem').isVisible(), false, await page.textContent('#problem'));
