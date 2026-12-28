@@ -139,7 +139,7 @@ test('Duyệt đúng mã, xác nhận ngày, hủy rồi chọn lại bằng bà
   assert.doesNotMatch(prompt, /#012/);
   assert.equal(calls.length,1);
   await boxes.nth(0).press('Space');
-  assert.match(await approve.innerText(), /\(2\)/);
+  assert.equal(await approve.innerText(), 'Ghi trạng thái Đã bán (2)');
   page.once('dialog', d => d.accept());
   await approve.press('Enter');
   await approve.waitFor({state:'detached'});

@@ -71,7 +71,7 @@ window.stockPanel = (() => {
         </div>
         <div class="stockActions">
           ${row.kind === 'waiting' ? '' : '<button type="button" class="btn" data-action="ignore">Bỏ qua</button>'}
-          ${review ? '<button type="button" class="btn pri" data-action="approve" disabled>Ghi đã bán</button>' : ''}
+          ${review ? '<button type="button" class="btn pri" data-action="approve" disabled>Ghi trạng thái Đã bán</button>' : ''}
           ${row.kind === 'error' ? '<button type="button" class="btn pri" data-action="retry">Thử lại</button>' : ''}
         </div>
       </article>`;
@@ -82,7 +82,7 @@ window.stockPanel = (() => {
       const count = article.querySelectorAll('input:checked').length;
       const button = article.querySelector('[data-action=approve]');
       button.disabled = count === 0;
-      button.textContent = count ? `Ghi đã bán (${count})` : 'Ghi đã bán';
+      button.textContent = count ? `Ghi trạng thái Đã bán (${count})` : 'Ghi trạng thái Đã bán';
     };
 
     return sold => {
