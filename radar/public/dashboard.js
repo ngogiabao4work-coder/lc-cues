@@ -359,7 +359,7 @@ window.homePanel = (() => {
       if (!modal.open || id!==detailId) return;
       const nav = (to,label) => `<button data-home="pending" data-page="${to}">${label}</button>`;
       dialog(title,rows.length?`<p class="hm-caption">Còn phải thu ${money(totals.pending)}</p><div class="hm-detail">${rows.map(r=>`<${r.orderId?`button type="button" data-home="order" data-list="pending" data-id="${r.orderId}" title="Xem đơn"`:'div'} class="hm-row">
-        <span>${r.at?new Date(r.at).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'})+' · ':''}${esc(r.name||'Món đã bán')}</span><div><b>${money(r.remaining)}</b>
+        <span>${r.at?new Date(r.at).toLocaleDateString('vi-VN',{day:'numeric',month:'numeric'})+' · ':''}${esc(r.name||'Món đã bán')}</span><div><b>${money(r.remaining)}</b>
         <small>${r.orderId?r.held?'Đã cọc '+money(r.held):'Chưa cọc':'Ký gửi'}</small></div></${r.orderId?'button':'div'}>`).join('')}</div>
         ${page||more?`<div class="hm-foot">${page?nav(page-1,'Trước'):''}Trang ${page+1}${more?nav(page+1,'Sau'):''}</div>`:''}`:'<p>Không còn đơn COD nào chờ thu.</p>');
     } catch {
