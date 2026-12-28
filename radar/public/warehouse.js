@@ -26,16 +26,21 @@ window.warehouse = (() => {
     ['hidden','Đang ẩn trên web',r=>r.web.state==='hidden'],
     ['waiting','Chờ đăng web',waiting]   // chỉ mở từ thanh đăng web
   ];
+  // Thiếu ảnh, giá, mã hoặc loại thì chưa bán được. Ô thông số còn trống chỉ để bổ sung dần.
+  const urgent = r => lacks(r).filter(m=>/^(Ảnh|Giá|Mã|STT|Loại)/.test(m));
+  const details = r => lacks(r).filter(m=>!urgent(r).includes(m));
   const checks = [
-    ['all','Tất cả',r=>!offWeb(r) && lacks(r).length>0],
+    ['all','Tất cả',r=>!offWeb(r) && urgent(r).length>0],
     ['photo','Thiếu ảnh',r=>!offWeb(r) && !r.photos.length],
     ['price','Thiếu giá',r=>!offWeb(r) && !r.price && !r.held],
     ['type','Sai loại',r=>r.missing.includes('Loại không khớp tên')],
-    ['code','Thiếu mã',r=>!offWeb(r) && !r.code]
+    ['notype','Chưa phân loại',r=>!offWeb(r) && r.missing.includes('Loại')],
+    ['code','Thiếu mã',r=>!offWeb(r) && !r.code],
+    ['specs','Thiếu thông số',r=>!offWeb(r) && details(r).length>0]   // không cộng vào số trên tab
   ];
   const test = (list,key) => list.find(item=>item[0]===key)[2];
   const money = price => price ? price.toLocaleString('vi-VN')+' ₫' : 'Hỏi giá';
-  const type = r => r.specs.type || 'Chưa phân loại';
+  const type = r => pricePanel.category(r);
   const label = r => (r.code ? '#'+r.code+' ' : '')+r.name;
   const find = id => rows.find(r=>r.id===id);
   const chosen = () => [...picked].map(find);
@@ -100,7 +105,7 @@ window.warehouse = (() => {
   }
   // Chỉ một việc trên thẻ. Hồ sơ giữ đầy đủ thông tin web và bài đăng.
   function status(r) {
-    if (mode==='issues') return 'Cần bổ sung '+lacks(r).join(', ');
+    if (mode==='issues') return 'Cần bổ sung '+(check==='specs' ? details(r) : urgent(r)).join(', ');
     const noPhoto = !r.photos.length && !r.cover && (offWeb(r) || r.missing.includes('Ảnh') || !web.error);
     const noPrice = !r.price && !r.held;
     if (noPhoto) return noPrice ? 'Thiếu ảnh và giá' : 'Thiếu ảnh';
@@ -111,12 +116,12 @@ window.warehouse = (() => {
     if (now==='new' || now==='blocked') return 'Chưa lên web'+(why ? ': '+why : '');
     if (r.held || r.posts.active) return '';
     if (r.posts.jobs.some(j=>j.active && j.blocked)) return 'Bài tổng dừng';
-    return r.posts.jobs.length || r.posts.groups ? '' : 'Chưa đăng bài';
+    return r.posts.groups ? '' : r.posts.jobs.length ? 'Bài đang tắt' : 'Chưa đăng bài';
   }
   function body(r) {
     const tag = r.kg ? 'Ký gửi' : r.held ? 'Đang giữ cọc' : r.trade ? 'Nhận đổi' : '';
     const note = status(r);
-    return `<small>${[r.code?'#'+esc(r.code):'',type(r)===tag?'':esc(type(r)),tag?'<b>'+tag+'</b>':'',r.qty?'<b>Còn '+r.qty+' cây</b>':''].filter(Boolean).join(' · ')}</small>
+    return `<small>${[r.code?'#'+esc(r.code):'',type(r),tag?'<b>'+tag+'</b>':'',r.qty?'<b>Còn '+r.qty+' cây</b>':''].filter(Boolean).join(' · ')}</small>
       <span class="wh-name">${esc(r.name)}</span>
       ${r.price?`<span class="wh-price">${money(r.price)}</span>`:''}
       ${note?`<span class="wh-line">${esc(note)}</span>`:''}`;
@@ -146,7 +151,7 @@ window.warehouse = (() => {
   /* ---------- lọc và sắp xếp ---------- */
   function matcher() {
     const match = itemMatch(query);
-    return r => match({code:r.code,name:r.name,brand:r.specs.brand,type:r.specs.type});
+    return r => match({code:r.code,name:r.name,brand:r.specs.brand,type:(r.specs.type || '')+' '+type(r)});
   }
   function ordered(list) {
     if (!sort) return list;
@@ -172,13 +177,14 @@ window.warehouse = (() => {
 
     // Đăng web xong thì hết món chờ, về lại đủ món để khỏi tưởng mất hàng.
     if (state==='waiting' && !rows.some(waiting)) state = '';
-    const types = [...new Set((issues ? rows.filter(test(checks,check)) : rows).map(type))];
+    const present = new Set((issues ? rows.filter(test(checks,check)) : rows).map(r=>r.category));
+    const types = [...pricePanel.categories.keys()].filter(key=>present.has(key));
     if (!issues && !types.includes(category)) category = '';
     const kind = types.includes(category) ? category : '';   // loại đang lọc ở lưới không có món cần kiểm tra thì tạm bỏ
-    const pool = rows.filter(r=>!kind || type(r)===kind);
+    const pool = rows.filter(r=>!kind || r.category===kind);
     const kinds = types.length>1 ? ['',...types] : [];
-    setText($('#wh_kind'),kind?' · '+kind:'');
-    put($('#wh_type'),kinds.map(t=>`<option value="${esc(t)}">${esc(t||'Mọi loại')}</option>`).join(''));
+    setText($('#wh_kind'),kind?' · '+pricePanel.categories.get(kind):'');
+    put($('#wh_type'),kinds.map(t=>`<option value="${t}">${pricePanel.categories.get(t) || 'Mọi loại'}</option>`).join(''));
     $('#wh_type').hidden = !kinds.length;
     $('#wh_type').value = kind;
     $('#wh_type').classList.toggle('is-on',!!kind);
@@ -416,6 +422,7 @@ window.warehouse = (() => {
         const i = featured.indexOf(r.code);
         return i<0 ? featured.length : i;
       };
+      for (const r of data.rows) if (!pricePanel.categories.has(r.category)) r.category = 'khac';
       rows = data.rows.sort((a,b)=>rank(a)-rank(b));
       web = data.web;
       comparisons = data.comparisons || [];

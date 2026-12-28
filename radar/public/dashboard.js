@@ -431,7 +431,7 @@ window.homePanel = (() => {
         return;
       case 'check': return window.pwSaleOpen();
       case 'review': return window.poGoReview();
-      case 'missingPrice': return pricePanel.fromHome(true);
+      case 'missingPrice': return pricePanel.fromHome();
       case 'careDue': return window.customerDesk.open('due');
       case 'needDue': return window.needPanel.open('due');
       case 'needNew': return window.needPanel.open('newStock');

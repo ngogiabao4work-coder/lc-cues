@@ -82,11 +82,10 @@ function createPrices({db,inventory,settings,request}) {
       const consign = typeof row.id === 'number', id = consign ? 'kg:'+row.id : row.id;
       const name = consign ? row.title : row.name;
       const spec = consign ? null : JSON.parse(row.webSpec || '{}');
-      const label = consign ? 'Ký gửi' : spec?.type || name.split(' ')[0] || 'Khác';
       const image = consign && JSON.parse(row.images || '[]')[0];
       const code = consign ? (row.consignId ? consignCode(row.consignId) : 'KG'+row.id)
         : row.stt ? String(row.stt).padStart(3,'0') : '—';
-      return { id, name, type:label, category:categoryOf(name,spec), code, kg:consign, posting:consign ? !!row.active : posting.has(id), ...numbers(row), at:latest.get(id)?.at || 0,
+      return { id, name, type:consign ? 'Ký gửi' : spec?.type || '', brand:spec?.brand || '', category:categoryOf(name,spec), code, kg:consign, posting:consign ? !!row.active : posting.has(id), ...numbers(row), at:latest.get(id)?.at || 0,
         legacy:!consign && legacy(id) || null, cover:image ? '/media/'+row.id+'/'+encodeURIComponent(image) : '' };
     });
   }
