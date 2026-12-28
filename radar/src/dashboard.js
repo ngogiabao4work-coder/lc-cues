@@ -39,11 +39,11 @@ function period(params, now) {
 // Danh sách trường tường minh để thông tin khách, tài khoản và cấu hình không lọt ra.
 const SALES = `WITH sold AS (
   SELECT COALESCE(NULLIF(l.saleDate,''), date(o.at/1000,'unixepoch','localtime')) AS d,
-         o.amount AS amount, i.cost*i.qty AS cost, o.itemName AS name
+         o.amount AS amount, i.cost*i.qty AS cost, o.itemName AS name, o.id AS id
     FROM sales_order o LEFT JOIN item_sold_local l ON l.itemId=o.itemId AND l.orderId=o.id
     LEFT JOIN items i ON i.id=o.itemId WHERE o.cancelledAt=0 AND o.notionState NOT LIKE 'undo_%'
   UNION ALL
-  SELECT l.saleDate, l.price, i.cost*i.qty, i.name FROM item_sold_local l LEFT JOIN items i ON i.id=l.itemId
+  SELECT l.saleDate, l.price, i.cost*i.qty, i.name, 0 FROM item_sold_local l LEFT JOIN items i ON i.id=l.itemId
     WHERE l.orderId=0 AND NOT EXISTS (SELECT 1 FROM sales_order o WHERE o.itemId=l.itemId AND o.cancelledAt=0)
 ) `;
 const empty = () => ({orders:0, amount:0, cost:0, gross:0, priced:0, missing:0, unpriced:0});
@@ -132,7 +132,7 @@ function createDashboard(deps) {
     const {from,to,today} = range;
     if (params.get('detail')==='1') {
       const page = Math.max(0,Math.min(100000, Number.parseInt(params.get('page'),10)||0));
-      const rows = sql.prepare(SALES + `SELECT d,name,amount,cost FROM sold WHERE d BETWEEN ? AND ?
+      const rows = sql.prepare(SALES + `SELECT id,d,name,amount,cost FROM sold WHERE d BETWEEN ? AND ?
         ORDER BY d DESC, name, amount, cost LIMIT 51 OFFSET ?`).all(from,to,page*50);
       return {rows:rows.slice(0,50),more:rows.length>50};
     }

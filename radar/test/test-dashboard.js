@@ -88,6 +88,7 @@ test('Giữ đơn cũ, loại khoản thiếu vốn khỏi lãi, ghi nhận lỗ
   assert.equal(d.current.missing,1);
   assert.equal(d.current.amount,9400000);
   assert.equal(home('detail=1').rows.length,3);
+  assert.deepEqual(home('detail=1').rows.map(r=>r.id).sort(),[0,1,8],'có mã đơn để mở lại, bản ghi cũ không có đơn thì 0');
   assert.equal(home('detail=1&page=1').rows.length,0);
   sql.exec("UPDATE items SET cost=NULL WHERE id='8'");
   assert.equal(home().current.gross,-200000);

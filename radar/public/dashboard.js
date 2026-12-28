@@ -14,7 +14,7 @@ window.homePanel = (() => {
   const link = (act,label) => button(act,label + arrow,null,'hm-link');
   const button = (act,label,symbol,cls='') => `<button type="button" data-home="${act}" class="${cls}">${symbol?icon(symbol):''}${label}</button>`;
   const windows = {today:'today',7:'week',30:'days30'};
-  let data, last, timer, loading, metric = 'amount', detailId = 0;
+  let data, last, timer, loading, metric = 'amount', detailId = 0, showOk = false;
   let period = 'today', salesData;
   root.innerHTML = `<div id="hmError" role="alert" hidden></div>
     <div id="hmContent">Đang đọc số liệu…</div>
@@ -132,26 +132,29 @@ window.homePanel = (() => {
       <div class="hm-foot"><span>Ký gửi · ${k.orders} đơn</span><b>${money(k.amount)}</b>
       <span>Chênh lệch ${k.orders && k.orders===k.missing?'chưa rõ':money(k.gross)}${k.missing?' (thiếu giá '+k.missing+' đơn)':''}</span></div>`;
   }
-  function tasks({stock,tasks,needs={}},showAll=false) {
+  function tasks({stock,tasks,systems:s,needs={}},showAll=false) {
     const rows = [
       [tasks.paused,'paused','Acc đang nghỉ vì cảnh báo','triangle-alert'],
       [tasks.scanStopped,'ctl','Acc quét dừng vì cảnh báo','triangle-alert'],
+      [s.web?.failing && '','web','Web chưa cập nhật được từ '+hm(s.web?.failing),'triangle-alert'],
+      [s.notion.error && '','ctl','Notion lỗi, kiểm tra kết nối và đồng bộ lại','triangle-alert'],
+      [s.drive.error && '','ctl','Drive lỗi, kiểm tra kết nối và đồng bộ lại','triangle-alert'],
       [tasks.publications,'review','Lượt gửi cần đối soát','circle-alert'],
       [tasks.refused,'refused','Bài bị nhiều nhóm từ chối','circle-alert'],
       [tasks.blind,'ctl','Acc quét không đọc được bài nào','triangle-alert'],
       [tasks.webRequests,'webInbox','Yêu cầu mới từ website','users'],
       [tasks.webHeld,'web','Cây chưa lên được web','circle-alert'],
       [tasks.fix,'fix','Bài cần sửa chữ','clipboard-list'],
-      [needs.due,'needDue','Khách đến hạn liên hệ','clock'],
+      [needs.due,'needDue','Đã ghi nhớ, đến hạn nhắn','clock'],
       [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],
       [needs.drop,'needDrop','Khách khớp giá vừa giảm','tag'],
       [tasks.review,'check','Món cần kiểm tra bán','clipboard-list'],
       [stock.missingPrice,'missingPrice','Món thiếu giá bán','tag'],
       [tasks.backlog,'ctl','Đơn chờ đồng bộ Notion','refresh-cw'],
-    ].filter(row=>row[0]);
+    ].filter(([n])=>n || n==='');   // '' là lỗi, không có số đếm
     const list = items => `<div class="hm-taskList">${items.map(([n,act,label,sym])=>
-      button(act,`<span>${label}</span><b>${n}</b>${arrow}`,sym,'hm-task')).join('') ||
+      button(act,`<span>${label}</span>${n?`<b>${n}</b>`:''}${arrow}`,sym,'hm-task')).join('') ||
       `<p class="hm-clear">${icon('circle-check')} Không có việc đang chờ.</p>`}</div>`;
     if (showAll) return list(rows);
     return `<div class="hm-head"><h2>Cần xử lý</h2>${rows.length>5 ? link('allTasks','Xem cả '+rows.length+' việc') : ''}</div>
@@ -205,18 +208,18 @@ window.homePanel = (() => {
   }
   function systems({systems:s,posting:p}) {
     const notes = [];
-    if (!s.scanning) notes.push('<a href="#ctl">Quét đang nghỉ</a>');
     if (!p.activity.on) notes.push('<a href="#post/cal">Tự đăng đang tắt</a>');
-    else if (p.accounts.some(a=>a.held || a.pausedUntil)) notes.push('<a href="#post/cal">Kiểm tra tài khoản đang nghỉ</a>');
+    else if (p.accounts.some(a=>a.held && !a.pausedUntil)) notes.push('<a href="#post/cal">Có tài khoản đang tạm dừng</a>');
     for (const [name,source] of [['Notion',s.notion],['Drive',s.drive]]) {
-      if (source.error) notes.push(`<a href="#ctl" class="hm-error">${name} lỗi · kiểm tra kết nối và đồng bộ lại</a>`);
-      else if (!source.configured) notes.push(`<a href="#set">Cấu hình ${name}</a>`);
+      if (source.error) continue;   // đã nằm trong Cần xử lý
+      if (!source.configured) notes.push(`<a href="#set">Cấu hình ${name}</a>`);
       else if (source.busy) notes.push(`${name} đang đồng bộ`);
       else if (!source.at) notes.push(`<a href="#ctl">Đồng bộ ${name}</a>`);
     }
-    if (s.web?.failing) notes.push(`<a href="#web" class="hm-error">Web chưa cập nhật được từ ${hm(s.web.failing)} · xem lý do</a>`);
-    else if (s.web?.unchecked) notes.push('<a href="#web">Web đã gửi lên, chưa kiểm lại được</a>');
+    if (s.web?.unchecked && !s.web.failing) notes.push('<a href="#web">Web đã gửi lên, chưa kiểm lại được</a>');
     if (!s.published) notes.push('<a href="#web">Website chưa xuất bản · mở Quản trị web</a>');
+    // Quét nghỉ thì thanh bên đã báo, ở đây chỉ không nói là mọi thứ đang chạy.
+    if (!notes.length && (!s.scanning || s.notion.error || s.drive.error || s.web?.failing)) return '';
     return `<div class="hm-systems" id="hmSources" role="status">${notes.length?notes.join(' · '):icon('circle-check')+' Mọi thứ đang chạy'}</div>`;
   }
 
@@ -233,7 +236,7 @@ window.homePanel = (() => {
       <div class="hm-metrics">
         ${card('posting','Đã lên / đã gửi',total.sent ? total.live+' / '+total.sent : null)}
         ${card('up','Up thành công',upRate(up.total))}
-        ${card('buyers','Khách hỏi',total.sent ? total.buyers : null)}
+        ${card('buyers','Khách hỏi từ bài trong kỳ',total.sent ? total.buyers : null)}
         ${card('sales','Bán được · hàng nhà',current.orders,change)}
       </div>`;
   }
@@ -260,9 +263,14 @@ window.homePanel = (() => {
         : `<p>Mới có <b>${a.posts}</b> bài so được với mức bình thường của nhóm, cần ${a.need} bài ở 4 nhóm.${a.sent ? ` Bài lên ${a.live}/${a.sent}.` : ''}</p>`}
       <ul>${facts.map(f=>`<li>${f}</li>`).join('')}</ul></div>`;
   }
-  const limits = ({limits:rows}) => `<div class="hm-head"><h2>Mức hạn chế của Facebook</h2>${link('paused','Tài khoản')}</div>
-    <div class="hm-limits">${rows.map(limitCard).join('')}</div>
-    <p class="hm-caption">Số ước tính trong 7 ngày. Facebook không công bố mức hạn chế, nên Radar lấy tỷ lệ bài lên bình thường của từng nhóm rồi so với số bài acc thật sự lên.</p>`;
+  const fine = a => a.level==='ok' && !a.pausedUntil && !(a.upPausedUntil>Date.now());
+  function limits({limits:rows}) {
+    const ok = rows.filter(fine), shown = [...rows.filter(a=>!fine(a)),...(showOk ? ok : [])];
+    return `<div class="hm-head"><h2>Mức hạn chế của Facebook</h2>${link('paused','Tài khoản')}</div>
+      ${ok.length ? `<button type="button" class="hm-okAccs" data-home="okAccs" aria-expanded="${showOk}">${icon('circle-check')}${ok.length} acc bình thường${icon('chevron-down')}</button>` : ''}
+      ${shown.length ? `<div class="hm-limits">${shown.map(limitCard).join('')}</div>
+    <p class="hm-caption">Số ước tính trong 7 ngày. Facebook không công bố mức hạn chế, nên Radar lấy tỷ lệ bài lên bình thường của từng nhóm rồi so với số bài acc thật sự lên.</p>` : ''}`;
+  }
 
   function paint() {
     const panel = q('#hmContent');
@@ -345,9 +353,9 @@ window.homePanel = (() => {
       const {rows,more} = await api('/api/home?'+new URLSearchParams({period:'custom',from,to,detail:1,page}),'GET',null,true);
       if (!modal.open || id!==detailId) return;
       const nav = (offset,label) => `<button data-home="day" data-page="${page+offset}" data-from="${from}" data-to="${to}">${label}</button>`;
-      dialog(title,rows.length?`<div class="hm-detail">${rows.map(r=>`<div class="hm-row">
+      dialog(title,rows.length?`<div class="hm-detail">${rows.map(r=>`<${r.id?`button type="button" data-home="order" data-id="${r.id}" title="Xem đơn"`:'div'} class="hm-row">
         <span>${fmt(r.d)} · ${esc(r.name||'Món đã bán')}</span><div><b>${r.amount?money(r.amount):'Thiếu giá bán'}</b>
-        <small>${r.cost>0?'Vốn '+money(r.cost):'Thiếu giá vốn'}</small></div></div>`).join('')}</div>
+        <small>${r.cost>0?'Vốn '+money(r.cost):'Thiếu giá vốn'}</small></div></${r.id?'button':'div'}>`).join('')}</div>
         <div class="hm-foot">${page?nav(-1,'Trước'):''}Trang ${page+1}${more?nav(1,'Sau'):''}</div>`:'<p>Chưa có đơn trong khoảng này.</p>');
     } catch {
       if (modal.open && id===detailId) dialog(title,'<p>Chưa đọc được đơn. Đóng rồi mở lại để thử.</p>');
@@ -365,7 +373,6 @@ window.homePanel = (() => {
   }
   async function refresh(auto=false) {
     if (tab!=='home' || document.hidden) return;
-    refreshPostBadges(true).catch(()=>{});   // Khách hỏi đọc từ dữ liệu của Đăng bài
     if (auto && (loading || modal.open)) return idle();
     clearTimeout(timer);
     loading?.abort();
@@ -411,6 +418,8 @@ window.homePanel = (() => {
       case 'posting': case 'buyers': return postingDialog();
       case 'up': return dialog('Tỷ lệ up · '+periods[windows[data.up.period]],`<article class="hm-up">${up(data)}</article>`);
       case 'sales': return salesDialog(data,windows[data.posting.period]);
+      case 'okAccs': showOk = !showOk; return paint();
+      case 'order': return saleRecord.view(Number(el.dataset.id),el);
       case 'goal': return editGoal();
       case 'monthSales': return detail(data.range.today.slice(0,8)+'01',data.range.today);
       case 'ordersDetail': return detail(salesData.range.from,salesData.range.to);
