@@ -47,6 +47,7 @@ window.inboxPanel = (() => {
 
   const at = id => document.getElementById('ib_' + id);
   const list = at('list'), pop = at('pop'), raw = at('raw');
+  const narrow = matchMedia('(max-width: 800px)');
   const node = key => [...list.children].find(el => el.dataset.key === key);
   const person = key => data?.rows.find(p => p.key === key);
   const accName = id => data?.accs.find(a => a.id === id)?.name || id || '';
@@ -118,13 +119,14 @@ window.inboxPanel = (() => {
   }
   function actions(p) {
     // data-task giữ trạng thái đang chạy khi dòng được vẽ lại, không bấm lặp được.
-    const button = (act, label, extra = '') => `<button type="button" class="btn btn-sm" data-act="${act}" data-task="ib:${act}:${esc(p.key)}" ${extra}>${label}</button>`;
+    const button = (act, label, extra = '', cls = '') => `<button type="button" class="btn btn-sm${cls}" data-act="${act}" data-task="ib:${act}:${esc(p.key)}" ${extra}>${label}</button>`;
     const copy = p.status === 'xong' ? '' : copyLabel(p);
-    return (copy ? button('copy', svgIco(chatOf(p) || commentOf(p) ? 'external-link' : 'copy') + copy, 'data-copy-btn') : '') +
+    // ib-more: chỉ hiện ở khách đang chọn, đang rê chuột; trên điện thoại là khi mở dòng.
+    return (p.status === 'xong' ? '' : button('snooze', svgIco('clock') + 'Hẹn', 'aria-haspopup="dialog"', ' ib-more')) +
+      (skippable(p) ? '' : button('sell', svgIco('tag') + 'Ghi bán', '', ' ib-more')) +
+      (copy ? button('copy', svgIco(chatOf(p) || commentOf(p) ? 'external-link' : 'copy') + copy, 'data-copy-btn') : '') +
       (waiting(p).length || p.due ? button('answered', svgIco('check') + 'Đã đáp', 'title="Em đã trả lời khách. Chỉ đánh dấu trong app (phím D)"') : '') +
-      (p.status === 'xong' ? '' : button('snooze', svgIco('clock') + 'Hẹn', 'aria-haspopup="dialog"')) +
-      (skippable(p) ? button('skip', svgIco('ban') + 'Bỏ qua', 'title="Không phải khách. Tin sau của người này cũng không hiện"')
-        : button('sell', svgIco('tag') + 'Ghi bán')) +
+      (skippable(p) ? button('skip', svgIco('ban') + 'Bỏ qua', 'title="Không phải khách. Tin sau của người này cũng không hiện"') : '') +
       button('menu', 'Thêm ' + svgIco('chevron-down'), 'aria-haspopup="dialog"');
   }
   function eventMarkup(e) {
@@ -138,9 +140,11 @@ window.inboxPanel = (() => {
     </li>`;
   }
   function detail(p) {
+    const why = waiting(p).find(e => e.wait)?.wait;
     const answerable = p.status !== 'xong' && commentOf(p)?.state !== 'unsure';
     return `<div class="ib-detail">
       ${answerable ? `<label>Câu trả lời để chép<textarea rows="2" maxlength="1500" data-draft placeholder="Soạn câu trả lời…">${esc(draftOf(p))}</textarea></label>` : ''}
+      ${why ? `<p>${esc(why)}</p>` : ''}
       ${p.note ? `<p class="ib-note">Ghi chú: ${esc(p.note)}</p>` : ''}
       <ul>${p.events.map(eventMarkup).join('')}</ul>
     </div>`;
@@ -148,22 +152,20 @@ window.inboxPanel = (() => {
   function markup(p) {
     const e = lead(p), open = expanded.has(p.key);
     const meta = [p.accs.map(accName).join(', '), p.channels.map(c => SOURCE[c]).join(', ')].filter(Boolean).join(' · ');
-    const why = waiting(p).find(x => x.wait)?.wait;
     const marks = (data.q ? `<i class="ib-mark">${TABS[p.status]}</i>` : '') + (p.maybe ? '<i class="ib-mark">Có thể là khách</i>' : '') +
       (waiting(p).some(x => x.state === 'unsure') ? '<i class="ib-mark ib-unsure">Chưa xác nhận gửi</i>' : '');
     const info = itemMarkup(p.item) +
       (p.status !== 'hen' && p.nextAt > Date.now() ? `<span>Hẹn ${esc(when(p.nextAt))}</span>` : '') +
       ((p.status === 'hen' || p.due) && p.note ? `<span>${esc(p.note)}</span>` : '') +
-      (why ? `<span class="ib-why">${esc(why)}</span>` : '');
+      p.suggest.map(s => `<span class="ib-suggest" data-other="${esc(s.key)}" title="${esc(s.why || '')}"><span>Có thể là <b>${esc(s.name)}</b>${open && s.why ? ' · ' + esc(s.why) : ''}</span>
+        <button type="button" class="btn btn-sm ib-more" data-act="merge" data-task="ib:merge:${esc(p.key)}">Gộp</button>
+        <button type="button" class="btn btn-sm ib-more" data-act="different" data-task="ib:merge:${esc(p.key)}">Không phải</button></span>`).join('');
     return `<div class="ib-row" role="listitem" data-key="${esc(p.key)}">
       <div class="ib-main">
         <div class="ib-who">${nameMarkup(p)} ${timeMarkup(p)}<span class="ib-meta">${esc(meta)}</span>${marks}</div>
         <button type="button" class="ib-text" data-act="toggle" aria-expanded="${open}" title="${open ? 'Thu gọn' : 'Xem thêm (Enter)'}">
           <span>${esc(e?.text || '')}</span>${p.events.length > 1 ? `<small>+${p.events.length - 1} câu</small>` : ''}${svgIco('chevron-down')}</button>
         ${info ? `<div class="ib-info">${info}</div>` : ''}
-        ${p.suggest.map(s => `<div class="ib-suggest" data-other="${esc(s.key)}"><span>Có thể là <b>${esc(s.name)}</b>${s.why ? ' · ' + esc(s.why) : ''}</span>
-          <button type="button" class="btn btn-sm" data-act="merge" data-task="ib:merge:${esc(p.key)}">Gộp</button>
-          <button type="button" class="btn btn-sm" data-act="different" data-task="ib:merge:${esc(p.key)}">Không phải</button></div>`).join('')}
       </div>
       <div class="ib-actions">${actions(p)}</div>
       ${open ? detail(p) : ''}
@@ -403,7 +405,8 @@ window.inboxPanel = (() => {
   /* Một ô nổi dùng chung, nằm ngoài danh sách nên tự làm mới không đóng mất. */
   function place(anchor) {
     if (!anchor.isConnected && pop.style.top) return;
-    const r = anchor.getBoundingClientRect(), width = pop.offsetWidth, height = pop.offsetHeight;
+    // Phím H trên màn hẹp: nút Hẹn đang ẩn thì đặt ô theo dòng khách.
+    const r = (anchor.getClientRects().length ? anchor : anchor.closest('.ib-row') || anchor).getBoundingClientRect(), width = pop.offsetWidth, height = pop.offsetHeight;
     const left = r.right - width < root.getBoundingClientRect().left ? r.left : r.right - width;   // không đè lên menu bên trái
     pop.style.left = Math.max(8, Math.min(innerWidth - width - 8, left)) + 'px';
     pop.style.top = Math.max(8, r.bottom + height + 8 > innerHeight ? Math.min(r.top - height - 4, innerHeight - height - 8) : r.bottom + 4) + 'px';
@@ -420,7 +423,7 @@ window.inboxPanel = (() => {
 
   function menu(p, anchor) {
     const item = (act, icon, label) => `<button type="button" class="btn btn-sm" data-do="${act}">${svgIco(icon)}${label}</button>`;
-    popup(anchor, `<div class="ib-menu">${skippable(p) ? item('sell', 'tag', 'Ghi bán') : ''}${item('close', 'package', 'Cất')}${item('notbuyer', 'ban', 'Không phải khách')}${item('item', 'arrow-left-right', 'Đổi món')}${
+    popup(anchor, `<div class="ib-menu">${skippable(p) ? item('sell', 'tag', 'Ghi bán') : ''}${item('close', 'package', 'Cất')}${skippable(p) ? '' : item('notbuyer', 'ban', 'Bỏ qua, không phải khách')}${item('item', 'arrow-left-right', 'Đổi món')}${
       p.nextAt ? item('unsnooze', 'x', 'Bỏ hẹn') : ''}${p.merged.length ? item('split', 'list-tree', 'Tách ra') : ''}</div>`);
     pop.querySelector('button').focus();
     pop.onclick = e => {
@@ -432,7 +435,7 @@ window.inboxPanel = (() => {
       closePop();
       b = fresh;
       if (act === 'close') run(b, () => change({action:'close', key:p.key}, 'Đã cất ' + p.name));
-      if (act === 'notbuyer') run(b, () => change({action:'notbuyer', key:p.key}, 'Đã bỏ ' + p.name + ' khỏi khách'));
+      if (act === 'notbuyer') run(b, () => change({action:'notbuyer', key:p.key}, 'Đã bỏ qua ' + p.name));
       if (act === 'unsnooze') run(b, () => change({action:'snooze', key:p.key, at:0, note:p.note || ''}, 'Đã bỏ hẹn ' + p.name));
       if (act === 'split') run(b, () => change({action:'split', key:p.key}, 'Đã tách ' + p.name));
     };
@@ -568,6 +571,7 @@ window.inboxPanel = (() => {
     const button = e.target.closest('[data-act]');
     const p = person(row.dataset.key);
     if (button && p) act(button, p);
+    else if (p && narrow.matches && e.target.closest('.ib-main') && !e.target.closest('button')) expand(p.key);
   });
   list.addEventListener('focusin', e => {
     if (!e.target.matches('[data-draft]')) return;

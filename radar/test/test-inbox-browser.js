@@ -71,7 +71,10 @@ test('Danh sách xếp theo người cần đáp, số trên menu, dải acc và
   assert.equal(await current(page),'fb:100','người cần đáp nhất được chọn sẵn');
   assert.equal(await page.locator('#poCnt').innerText(),'5');
   assert.equal(await page.locator('#poCnt').evaluate(el=>el.closest('button').dataset.t),'inbox');
-  assert.match(await row('fb:200').innerText(),/chờ 5 giờ[\s\S]*Acc Phụ · Bình luận[\s\S]*Ngọn Predator 314 Còn 3[\s\S]*Đang tắt tự trả lời/);
+  assert.match(await row('fb:200').innerText(),/chờ 5 giờ[\s\S]*Acc Phụ · Bình luận[\s\S]*Ngọn Predator 314 Còn 3/);
+  assert.doesNotMatch(await row('fb:200').innerText(),/Đang tắt tự trả lời/);
+  await row('fb:200').locator('.ib-text').click();
+  await row('fb:200').locator('.ib-detail').getByText('Đang tắt tự trả lời').waitFor();
   assert.match(await row('fb:100').innerText(),/Đến giờ hẹn/);
   assert.match(await row(ZALO).innerText(),/Bao cơ 3x5 Hết/);
   assert.equal(await page.locator('#ib_list img').count(),0);
@@ -110,6 +113,7 @@ test('Đáp, hoàn tác, chép câu và mở đúng bình luận, gộp và tác
   await row('fb:200').waitFor();
   assert.equal(await page.locator('#poCnt').innerText(),'5');
   assert.equal(api.posts.at(-1).action,'undo');
+  await row('fb:200').hover();
   await row('fb:200').locator('[data-act=merge]').click();
   await row('fb:200').locator('[data-other]').waitFor({state:'detached'});
   assert.deepEqual(api.posts.at(-1),{action:'merge',a:'fb:200',b:'msg:5'});
@@ -129,6 +133,7 @@ test('Đáp, hoàn tác, chép câu và mở đúng bình luận, gộp và tác
 
 test('Hẹn bằng nút nhanh, giờ tự chọn, mục Hẹn và Xong', async t=>{
   const {page,api,row}=await open(t);
+  await row('fb:200').hover();
   await row('fb:200').locator('[data-act=snooze]').click();
   await page.locator('#ib_pop [name=note]').fill('Tối nhắn lại');
   await page.locator('#ib_pop [data-at]').nth(1).click();
@@ -204,6 +209,7 @@ test('Ghi bán mở đúng form có sẵn, chưa có món thì chọn món trư�
   assert.deepEqual(api.posts.at(-1),{action:'sell',key:'fb:100',itemId:'i1'});
   assert.equal(await page.locator('#sr_form [name=buyer]').inputValue(),'Anh Mẫu Hẹn');
   await page.locator('#sr_close').click();
+  await row('msg:4').hover();
   await row('msg:4').locator('[data-act=sell]').click();
   await page.locator('#ib_pop [data-item]').first().waitFor();
   assert.equal(api.posts.filter(p=>p.action==='sell').length,1);
@@ -396,6 +402,41 @@ test('Trang chủ có một dòng khách và đường dẫn cũ #post/cust mở
   assert.equal(new URL(page.url()).hash,'#radar','phím số của tab cũ không đổi');
 });
 
+test('Dòng khách gọn: Hẹn, Ghi bán, Gộp chỉ hiện ở dòng đang chọn, đang rê hoặc đang có con trỏ', async t=>{
+  const {page,row}=await open(t);
+  await row('fb:200').waitFor();
+  const more=key=>row(key).locator('.ib-more').evaluateAll(a=>a.filter(el=>el.checkVisibility({visibilityProperty:true})).map(el=>el.dataset.act));
+  assert.deepEqual(await more('fb:100'),['snooze','sell'],'dòng đang chọn');
+  assert.deepEqual(await more('fb:200'),[]);
+  assert.equal(await row('fb:200').locator('[data-act=copy]').isVisible(),true);
+  assert.equal(await row('fb:200').locator('[data-act=answered]').isVisible(),true);
+  const height=()=>row('fb:200').evaluate(el=>el.offsetHeight), before=await height();
+  await row('fb:200').hover();
+  assert.deepEqual((await more('fb:200')).sort(),['different','merge','sell','snooze']);
+  assert.equal(await height(),before,'rê chuột không làm dòng nhảy');
+  await page.mouse.move(2,2);
+  assert.deepEqual(await more('fb:200'),[]);
+  await row('fb:200').locator('.ib-name').focus();
+  assert.equal((await more('fb:200')).length,4,'dùng bàn phím vẫn tới được');
+  await row('msg:4').locator('[data-act=menu]').click();
+  assert.match(await page.locator('#ib_pop').innerText(),/Bỏ qua, không phải khách/);
+});
+
+test('Điện thoại: chạm vào dòng là mở, nút đủ lớn, chạm tên món không mở dòng', async t=>{
+  const {page,row}=await open(t,{width:390});
+  await row('fb:200').waitFor();
+  assert.equal(await row('fb:100').locator('[data-act=sell]').isVisible(),false);
+  await row('fb:200').locator('.ib-meta').click();
+  await row('fb:200').locator('.ib-detail').waitFor();
+  assert.equal(await row('fb:200').locator('[data-act=sell]').isVisible(),true);
+  assert.equal(await row('fb:200').locator('[data-act=merge]').isVisible(),true);
+  assert.match(await row('fb:200').innerText(),/cùng món trong 48 giờ/);
+  assert.deepEqual(await page.locator('#ib_list button').evaluateAll(a=>a.filter(el=>el.checkVisibility()).map(el=>[el.className,el.offsetHeight]).filter(([,h])=>h<36)),[]);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await row('fb:200').locator('.ib-meta').click();
+  await row('fb:200').locator('.ib-detail').waitFor({state:'detached'});
+});
+
 test('Bề ngang 640px không tràn', async t=>{
   const {page,row}=await open(t,{width:640});
   await row('fb:100').waitFor();
@@ -403,6 +444,13 @@ test('Bề ngang 640px không tràn', async t=>{
   const fits=()=>page.evaluate(()=>[document.documentElement.scrollWidth<=innerWidth,
     ...[...document.querySelectorAll('#inbox .ib-row, #inbox .ib-add, #inbox .ib-bar, #inbox .ib-accs')].map(el=>el.scrollWidth<=el.clientWidth+1)].every(Boolean));
   assert.equal(await fits(),true);
+  // Phím H mở ô hẹn cạnh dòng dù nút Hẹn đang cất.
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await current(page),'fb:200');
+  await page.keyboard.press('h');
+  assert.ok(await page.locator('#ib_pop:popover-open').evaluate(el=>el.getBoundingClientRect().top)>60);
+  await page.keyboard.press('Escape');
+  await row('fb:200').locator('.ib-meta').click();
   await row('fb:200').locator('[data-act=snooze]').click();
   assert.equal(await page.locator('#ib_pop').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&r.top>=0;}),true);
 });
