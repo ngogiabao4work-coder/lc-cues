@@ -30,6 +30,13 @@ test('ngày: gộp phiên bị bỏ kèm lý do, đánh dấu phiên kế tiếp
   assert.doesNotMatch(html, /<details[^>]* open/);
 });
 
+test('ngày: phiên 0 nhóm không được ghi là kế tiếp, nói rõ chưa có nhóm', () => {
+  const html = PostDay.html([ev(30, 'cho', { n: 0, titles: ['Bài thiếu nhóm'] }), ev(90, 'cho', { titles: ['Bài đủ nhóm'] })], ctx());
+  assert.match(text(html), /Bài thiếu nhóm Chưa có nhóm để gửi/);
+  assert.match(text(html), /Bài đủ nhóm Kế tiếp, còn 1 giờ 30 phút/);
+  assert.doesNotMatch(PostDay.html([ev(30, 'cho', { n: 0 })], ctx()), /Kế tiếp| next"/);
+});
+
 test('ngày: đang đăng, Facebook cảnh báo, dừng giữa chừng và bài tổng đều nói rõ bằng chữ', () => {
   const run = { status: 'dang', total: 5, ok: 2, pending: 0, uncertain: 0, fail: 0 };
   const html = text(PostDay.html([

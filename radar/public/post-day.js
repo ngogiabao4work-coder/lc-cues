@@ -108,7 +108,8 @@ const PostDay = (() => {
       const p = progress(e, x);
       foot = `<strong>Đang đăng, nhóm ${p.i}/${p.n}</strong>${p.group ? ' · ' + x.esc(p.group) : ''}`;
       foot = `${bar(p)}<span class="pd-f">${foot}</span>`;
-    } else if (e.start <= x.now || e.run) foot = `<span class="pd-f"><strong>${x.on ? 'Tới giờ, chờ máy' : 'Tới giờ nhưng tự chạy đang tắt'}</strong></span>`;
+    } else if (!e.n && !e.run) foot = '<span class="pd-f"><strong>Chưa có nhóm để gửi</strong></span>';
+    else if (e.start <= x.now || e.run) foot = `<span class="pd-f"><strong>${x.on ? 'Tới giờ, chờ máy' : 'Tới giờ nhưng tự chạy đang tắt'}</strong></span>`;
     else if (next) foot = `<span class="pd-f"><strong>Kế tiếp, ${x.on ? 'còn ' + span(e.start - x.now) : 'nhưng tự chạy đang tắt'}</strong></span>`;
     const until = `<span class="pd-e">– ${x.time(e.end)}</span>`;
     return button(e, k + (next ? ' next' : ''), `<span class="pd-h">${lead(e, x)}${until}${tags}${e.locked ? `<span class="pd-lock" title="Đã khoá">${x.ico('lock')}</span>` : ''}<span class="pd-s">${e.n || 0} nhóm</span></span>${label(safe(e, x), 2)}${foot}`, x);
@@ -125,7 +126,7 @@ const PostDay = (() => {
     const rows = events.map(e => ({ e, k: kind(e, x.state(e)) }));
     const pick = (...ks) => rows.filter(r => ks.includes(r.k)).map(r => r.e);
     const miss = pick('miss'), gone = pick('gone'), sum = totals(events, x), fold = (key, ...rest) => open(x.day + id + key, ...rest, x);
-    const first = rows.find(r => r.k === 'wait' && r.e.start > x.now), running = rows.some(r => r.k === 'run');
+    const first = rows.find(r => r.k === 'wait' && r.e.start > x.now && r.e.n > 0), running = rows.some(r => r.k === 'run');
     const past = rows.filter(r => r.k === 'done' || r.k === 'bad'), ahead = rows.filter(r => r.k === 'run' || r.k === 'wait');
     const old = x.today && ahead.length && past.length > DONE_MAX ? past.slice(0, -2).filter(r => r.k === 'done') : [];
     const line = r => r.k === 'done' ? doneRow(r.e, x) : badRow(r.e, x);
