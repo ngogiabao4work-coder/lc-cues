@@ -4,6 +4,7 @@ const {DatabaseSync}=require('node:sqlite');
 const fs=require('node:fs'),path=require('node:path');
 const C=require('./core');
 const {Needs}=require('./needs');
+const {readDict}=require('./dict-file');
 
 if(!isMainThread && workerData?.needsFile) {
   const x=new DatabaseSync(workerData.source,{readOnly:true});
@@ -16,7 +17,7 @@ if(!isMainThread && workerData?.needsFile) {
       const dictFile=workerData.dict;
       const mtime=fs.statSync(dictFile,{throwIfNoEntry:false})?.mtimeMs;
       if(!engine||mtime!==stamp) {
-        const dict=mtime?JSON.parse(fs.readFileSync(dictFile,'utf8')):require('./taxonomy.default.json');
+        const dict=mtime?readDict(dictFile):require('./taxonomy.default.json');
         engine=new Needs(x,local,C.compileTaxonomy(dict));
         stamp=mtime;
       }

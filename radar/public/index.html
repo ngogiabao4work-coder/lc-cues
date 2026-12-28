@@ -127,7 +127,7 @@ td a{white-space:nowrap}
 b,strong{font-weight:620}
 button,input,select,textarea{font:inherit}
 small{font-size:var(--fs-xs)}
-:where(main p,.help:not(.card),.help.card>summary,.txt,.r-full,.r-question,.c-question,
+:where(main p,.help:not(.card),.help.card>summary,.txt,.r-full,.r-question,
   #sr_item,#sr_form_hint,#pe_prev>div,#pe_firstPrev,#pe_upPrev){
   max-inline-size:var(--text-measure);overflow-wrap:anywhere;text-wrap:pretty
 }
@@ -311,7 +311,6 @@ tr.cur td{background:var(--cur)!important}
 tr.cur td:first-child{box-shadow:inset 3px 0 0 var(--curEdge)}
 .txt{min-width:240px;white-space:pre-wrap}.txt.clip{max-height:3lh;overflow:hidden;cursor:pointer;-webkit-mask-image:linear-gradient(#000 70%,transparent)}
 #gs_body .tag{display:inline-block;margin:var(--s-1px) var(--s-2px) var(--s-1px) 0}#gs_body td.num{white-space:nowrap}
-#c_body tr.cgrp td{background:var(--card2);border-top:1px solid var(--line)}
 .rank td{vertical-align:middle}.rank .rk{font-weight:700;color:var(--mut);width:30px}.rank .nm b{font-weight:600}.rank .nm span{color:var(--mut);font-size:var(--fs-sm);margin-left:var(--s-6px)}
 .rank .big{font-size:var(--fs-lg);font-weight:720;font-variant-numeric:tabular-nums}
 .tree td{padding:var(--s-6px) var(--s2)}.tree tr.lv0 td{font-weight:650;background:var(--card2)}.tree .tg{display:inline-block;width:18px;cursor:pointer;color:var(--mut);user-select:none}
@@ -344,14 +343,11 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 .post .ac{margin-left:auto;white-space:nowrap}
 .chart{width:100%;height:auto;display:block}.chart text{fill:var(--mut);font-size:var(--fs-xs);font-family:var(--f)}.chart .gl{stroke:var(--line)}
 .legend{display:flex;gap:var(--s-14px);font-size:var(--fs-sm);color:var(--mut);margin:var(--s1) 0 var(--s2)}.legend i{display:inline-block;width:10px;height:10px;border-radius:calc(var(--r-xs) - var(--r-step));margin-right:var(--s-5px);vertical-align:-1px}
-.hbar{display:grid;grid-template-columns:minmax(110px,180px) 1fr 70px;gap:var(--s2);align-items:center;font-size:var(--fs-sm);margin:var(--s-5px) 0}
-.hbar .tr{height:12px;border-radius:var(--r-xs);background:var(--card2);overflow:hidden;display:flex}.hbar .tr i{display:block;height:100%}
 .tx details{border:1px solid var(--line);border-radius:var(--r-panel);margin:var(--s-6px) 0;background:var(--card)}.tx summary{padding:var(--s-9px) var(--s3);cursor:pointer;font-weight:600}
 .tx table td{padding:var(--s1)}.tx input.al{width:100%;min-width:180px}.tx input.mn{width:130px}.tx select{padding:var(--s-5px)}
 .warnline{color:var(--ban);font-size:var(--fs-sm)}
 .prov{display:grid;grid-template-columns:110px 1fr;gap:var(--s-6px) var(--s3);align-items:start;font-size:var(--fs-sm);margin-top:var(--s-10px)}.prov b{font-weight:600}
 .spark{display:block}
-.mhask{margin:var(--s1) 0 var(--s-2px);padding-left:var(--s-18px)}.mhask li{margin:var(--s-1px) 0}
 .m-home{display:none}body.mode-home .m-home{display:flex}body.mode-home p.m-home{display:block}body.mode-home .m-grp,body.mode-home .m-groups{display:none}
 #flash{border-radius:var(--r-panel)!important;font-weight:550;box-shadow:0 10px 30px -10px rgba(var(--black-rgb), .45)}
 
@@ -466,17 +462,17 @@ main > section{scroll-margin-top:100px}
 .sk-bar{position:sticky;bottom:10px;z-index:5;display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center}
 .sk-bar[hidden]{display:none}
 .sk-bar #sk_prev{flex:1 1 200px}
-.radar-table table,.comment-table{table-layout:fixed}
+.radar-table table{table-layout:fixed}
 .radar-table:has(#r_body > .empty) thead { display:none }
 #r_body .empty .btn { margin-top:var(--s3) }
 /* v4.3.30: dòng Radar ngoài màn hình thì trình duyệt chưa vẽ → mở tab và tự cập nhật nhanh hơn */
-#r_body>tr[data-id],#c_body>tr[data-cid]{content-visibility:auto;contain-intrinsic-size:auto 110px}
+#r_body>tr[data-id]{content-visibility:auto;contain-intrinsic-size:auto 110px}
 .radar-table .r-pick{width:40px;text-align:center}
 .source-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:var(--s2) var(--s-18px)}
 .source-text,.source-actions{min-width:0;overflow-wrap:anywhere}
-.r-question,.c-question{white-space:pre-wrap;font-size:var(--fs-md);font-weight:550}
+.r-question{white-space:pre-wrap;font-size:var(--fs-md);font-weight:550}
 .r-product{margin-top:var(--s1)}
-.r-meta,.c-meta{color:var(--mut);font-size:var(--fs-sm);display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--s-3px) var(--s-9px);margin-top:var(--s-6px)}
+.r-meta{color:var(--mut);font-size:var(--fs-sm);display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--s-3px) var(--s-9px);margin-top:var(--s-6px)}
 .r-author>div.mut{display:inline}
 .r-author>div.mut:not(:empty)::before{content:" · "}
 .r-full summary{cursor:pointer}
@@ -486,15 +482,9 @@ main > section{scroll-margin-top:100px}
 .source-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1) var(--s-9px)}
 .source-actions a{display:inline-flex;align-items:center;font-size:var(--fs-sm);min-height:32px;text-underline-offset:3px}
 .source-actions a:hover{color:var(--accHi)}
-.c-post-product{font-weight:700}
-.c-post-detail{color:var(--mut);font-size:var(--fs-sm);margin-top:var(--s-3px)}
-.c-post-detail summary{cursor:pointer}
-.c-post-detail p{margin:var(--s-3px) 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.c-post-detail button{margin-top:var(--s-6px)}
 @media (max-width:700px){
   #radar>.flt{position:static}
   .source-row{grid-template-columns:minmax(0,1fr)}
-  .c-post.source-row{grid-template-columns:minmax(0,1fr) auto}
   .source-actions :is(a,.ic,.btn){min-width:44px;min-height:44px}
   .radar-table .r-pick{width:32px;padding-inline:var(--s1)}
   .radar-table .r-cell{padding-left:var(--s1)}
@@ -1509,7 +1499,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-review.js"></script>
 <script>
-const UI_VERSION = '5.79.1';
+const UI_VERSION = '5.81.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

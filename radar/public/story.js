@@ -33,7 +33,7 @@
       showSaveStatus();
     },
     render:(target, doc = draft.doc) => StoryRender.draw(target, doc, product(), images.get(draft.productId), logo),
-    playMusic:() => music.play(true), pauseMusic:() => music.stop(),
+    playMusic:() => music.play(true), pauseMusic:() => music.stopMix(), stopPreview:() => music.stopPreview(),
     release:id => images.delete(id),
   });
   const music = storyMusic({
@@ -440,6 +440,8 @@
 
   async function output(preview) {
     if (exporting || !$('#missing').hidden) return;
+    if ($('#pickMusic').disabled) return toast('Chờ Radar xử lý nhạc rồi xuất tin.');
+    music.stop();
     if (draft.invalidPrice && draft.doc.price.visible) {
       select('price');
       $('#bound').focus();
@@ -579,7 +581,7 @@
     $('#bound').onchange = commit;
     $('#bound').onblur = () => { if (media.track()) refresh(); };
     window.addEventListener('beforeunload', event => {
-      if (JSON.stringify(draft) === saved) return;
+      if (!$('#pickMusic').disabled && JSON.stringify(draft) === saved) return;
       event.preventDefault();
       event.returnValue = true;
     });
@@ -599,7 +601,7 @@
     $('#undo').onclick = () => undo(before, after);
     $('#redo').onclick = () => undo(after, before);
     document.addEventListener('keydown', event => {
-      if (event.target.matches('textarea, input[type=number], input[type=text]') || $('dialog[open]')) return;
+      if (event.target.matches('textarea, input[type=number], input[type=text], input[type=search]') || $('dialog[open]')) return;
       const key = event.key.toLowerCase();
       if (!(event.ctrlKey || event.metaKey) || !['z','y'].includes(key)) return;
       event.preventDefault();

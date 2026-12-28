@@ -3,16 +3,35 @@
 window.StoryLibrary = (() => {
   const empty = () => ({ version: 0, tracks: [], activeId: null });
 
-  function connect() {
+  function connect(name = 'lc-radar-story') {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open('lc-radar-story', 1);
+      const request = indexedDB.open(name, 1);
       request.onupgradeneeded = () => {
+        if (name === 'lc-radar-songs') {
+          request.result.createObjectStore('songs', {keyPath:'id'});
+          return;
+        }
         request.result.createObjectStore('draft');
         request.result.createObjectStore('media');
       };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => resolve(request.result);
     });
+  }
+
+  // Thư viện nhạc có vòng đời riêng. Gỡ một bài không ảnh hưởng đến tệp đã ghép trong nháp.
+  async function songs(mode, action) {
+    const db = await connect('lc-radar-songs');
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('songs', mode);
+        const query = action(tx.objectStore('songs'));
+        tx.oncomplete = () => resolve(query.result);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
   }
 
   // Phiên bản, thứ tự tin và tệp gốc phải cùng được ghi hoặc cùng được hoàn tác.
@@ -126,5 +145,10 @@ window.StoryLibrary = (() => {
     }
   }
 
-  return { open, save, decode };
+  return {
+    open, save, decode,
+    listSongs:() => songs('readonly', store => store.getAll()),
+    saveSong:song => songs('readwrite', store => store.put(song)),
+    deleteSong:id => songs('readwrite', store => store.delete(id)),
+  };
 })();

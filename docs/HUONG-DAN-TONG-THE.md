@@ -1,6 +1,6 @@
 # LC Radar · Hướng dẫn tổng thể
 
-Viết cho bản 5.64.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
+Viết cho bản 5.80.0. File này chỉ cách dùng Radar trong một ngày bán hàng. Thay đổi của từng bản nằm ở [radar/HUONG-DAN.md](../radar/HUONG-DAN.md), việc sắp làm nằm ở [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md).
 
 ## 1. Radar chạy thế nào
 
@@ -18,8 +18,9 @@ Kho Notion (tên, giá, trạng thái) ─┐
 
 | Muốn làm gì | Vào đâu |
 |---|---|
-| Xem hôm nay cần làm gì, trả lời khách, xem tỷ lệ up | **Trang chủ** |
-| Xem kết quả theo tài khoản, tạo bài hoặc mở Lịch sử gửi | **Trang chủ → Hiệu quả → Đã lên / đã gửi** |
+| Xem hôm nay cần làm gì, xem tỷ lệ up | **Trang chủ** |
+| Trả lời khách bình luận và nhắn Messenger, hẹn, ghi bán | **Khách** |
+| Xem kết quả theo tài khoản | **Trang chủ → Hiệu quả → Đã lên / đã gửi** |
 | Xem doanh số, đặt mục tiêu tháng | **Trang chủ → Hiệu quả → Bán được · hàng nhà** |
 | Tìm người đang cần mua | **Radar → Mua** |
 | Tìm món, xem ảnh, chọn món để tạo bài | **Kho** |
@@ -28,19 +29,20 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Sửa giá nhiều món | **Kho → Bảng giá** |
 | Xem món nào thiếu ảnh, thiếu giá, sai loại | **Kho → Cần kiểm tra** |
 | Đưa thay đổi lên lccues.com | **Kho → Đăng web** |
-| Mở lại bài đang soạn dở hoặc đang tắt | **Đăng bài → Bản nháp** |
-| Xem giờ đăng, dời phiên | **Đăng bài → Lịch đăng** |
-| Tạo bài cho món mới hoặc ký gửi mới | **Đăng bài → Chờ lên bài** |
+| Xem giờ đăng, dời phiên | **Kênh Facebook → Lịch đăng** |
+| Tạo bài cho món mới hoặc ký gửi mới | **Kênh Facebook → Chờ lên bài** |
 | Điền giá còn thiếu, sửa giá đã có | **Chờ lên bài → Thiếu giá** hoặc **Thêm → Sửa giá** |
 | Xem chi tiết ký gửi, bật hoặc tạm dừng đăng, bỏ món | **Chờ lên bài → Ký gửi**. Bấm tên để xem chi tiết, bấm **Thêm** để thao tác. |
-| Sắp xếp thư mục Drive | **Đăng bài → Nâng cao → Sắp xếp thư mục** |
+| Sắp xếp thư mục Drive | **Kênh Facebook → Nâng cao → Sắp xếp thư mục** |
 | Sửa bài, xem nhóm và lịch | **Bài đăng → bấm tên món** |
 | Bật tắt, xem hiệu quả | **Bài đăng → công tắc và cột Hiệu quả** |
 | Tạo caption ngẫu nhiên | **Bài đăng → Tạo bài → Random caption** |
 | Lọc tài khoản, lọc nguồn, chuyển nhiều bài | **Bài đăng → Thêm cạnh Tạo bài** |
 | Chuyển một bài | **Bài đăng → Thêm trên dòng → Chuyển tài khoản** |
-| Gom nhiều món vào một bài | **Đăng bài → Bài tổng** |
-| Xem từng lượt gửi, chọn nhóm, đổi giới hạn | **Đăng bài → Nâng cao** |
+| Gom nhiều món vào một bài | **Kênh Facebook → Bài tổng** |
+| Xem lượt gửi chưa rõ kết quả, chọn nhóm, đổi mức đăng | **Kênh Facebook → Nâng cao → Đối soát, Nhóm đăng bài, Cài đặt đăng bài** |
+| Bật tắt bình luận đầu và up, chọn số lần up | **Thanh đầu trang Kênh Facebook** |
+| Soạn Story | **Kênh Facebook → Story** hoặc **Kho → mở món → Soạn Story** |
 | Hóa đơn, giao diện và nội dung web | **Quản trị web** |
 | Quét hoặc dừng chung | **Quét** hoặc **Dừng** ở cuối menu |
 | Quét hoặc dừng riêng | **Thêm → Điều khiển → Tài khoản quét**, bấm nút cạnh tên |
@@ -54,9 +56,9 @@ Kho Notion (tên, giá, trạng thái) ─┐
 
 **Sáng, khoảng 5 phút**
 1. Mở Radar, xem góc dưới menu có nút **Cập nhật lên…** không.
-2. Vào Trang chủ, trả lời **Khách hỏi** trước.
-3. Bấm từng dòng trong **Cần xử lý**. Nếu có hơn 5 việc, bấm **Xem cả…** để xem phần còn lại.
-4. Vào Đăng bài, xem dòng trạng thái có ghi **Tự chạy bật** không.
+2. Vào **Khách**, trả lời mục **Cần đáp** trước.
+3. Vào Trang chủ, bấm từng dòng trong **Cần xử lý**. Nếu có hơn 5 việc, bấm **Xem cả…** để xem phần còn lại.
+4. Vào Kênh Facebook, xem dòng trạng thái có ghi **Tự chạy bật** không.
 
 **Khi có hàng mới**
 1. Thêm món vào Kho Notion, bỏ ảnh vào Drive.
@@ -68,11 +70,11 @@ Kho Notion (tên, giá, trạng thái) ─┐
 - Ký gửi: trong **Bài đăng**, bấm **Thêm → Bán / trả chủ**, nhập giá bán và tiền trả chủ.
 
 **Tối, khoảng 2 phút**
-- Xem lại **Khách hỏi** ở Trang chủ. Trong **Hiệu quả**, bấm **Đã lên / đã gửi** để xem từng tài khoản. Không cần đối soát tay, Radar tự làm khi tài khoản rảnh.
+- Xem lại tab **Khách**. Ở **Trang chủ → Hiệu quả**, bấm **Đã lên / đã gửi** để xem từng tài khoản. Không cần đối soát tay, Radar tự làm khi tài khoản rảnh.
 
 **Mỗi tuần một lần**
 - Ở **Trang chủ → Hiệu quả**, chọn **7 ngày qua** rồi bấm **Up thành công** để xem kết quả và lý do bỏ lượt.
-- Mở **Đăng bài → Nâng cao → Nhóm đăng bài**, xem thẻ Nhóm duyệt lâu. Nhóm nào gợi ý bỏ thì bỏ, nhóm nào gợi ý chuyển thì chuyển thử 2–3 bài.
+- Mở **Kênh Facebook → Nâng cao → Nhóm đăng bài**, xem thẻ Nhóm duyệt lâu. Nhóm nào gợi ý bỏ thì bỏ, nhóm nào gợi ý chuyển thì chuyển thử 2–3 bài.
 - Mở Radar rồi chạy lệnh khám tổng quát trong thư mục `radar`:
 
 ```bash
@@ -106,7 +108,7 @@ npm run kham
 ## 6. Nhờ AI sửa Radar
 
 1. Ghi việc theo mẫu ở cuối [YEU-CAU-VA-KE-HOACH.md](YEU-CAU-VA-KE-HOACH.md), kèm ảnh chụp.
-2. Đăng bài và Trang chủ thì giao Claude. Web và màu sắc thì giao ChatGPT.
+2. Kho, Kênh Facebook, Khách và Trang chủ thì giao Claude. Web, Story và màu sắc thì giao ChatGPT.
 3. Dán câu này lúc bắt đầu:
 
 ```

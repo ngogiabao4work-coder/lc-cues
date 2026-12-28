@@ -30,7 +30,6 @@
   background: var(--white);
 }
 #nav .cnt { margin-left: auto; font-stretch: 88%; box-shadow: 0 0 0 2px var(--ball, var(--ball1)); }
-#nav #cmCnt { --ball: var(--ball2); }
 #nav #poCnt { --ball: var(--ball3); }
 #nav .cnt[hidden], #po_sub .cnt[hidden] { display: none; }
 #nav button.pc-live::after { position: absolute; top: var(--s-6px); left: var(--s-28px); }

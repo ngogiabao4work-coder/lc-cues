@@ -18,10 +18,10 @@
 }
 #trends li strong { color: var(--ink); font-weight: 600; }
 #trends li small { margin-top: 2px; font-size: 12px; }
-#trends li a, #trends li button {
+#trends li a, #trends li > button {
   width: 34px; min-height: 38px; border: none; border-radius: 9px; padding: 0; color: var(--acc);
 }
-#trends li a:hover, #trends li button:hover { background: var(--accbg); }
+#trends li a:hover, #trends li > button:hover { background: var(--accbg); }
 #trends li button.copied { background: var(--accbg); }
 #trends .copied svg { display: none; }
 #trends .copied::after { content: "✓"; font-size: 17px; }
@@ -29,5 +29,38 @@
 #trends > button { margin-top: 8px; }
 @media (pointer: coarse) {
   #trends li { grid-template-columns: 20px minmax(0,1fr) 42px 42px; }
-  #trends li a, #trends li button { width: 42px; min-height: 44px; }
+  #trends li a, #trends li > button { width: 42px; min-height: 44px; }
+}
+#songs { margin-top:18px; }
+#songs h3 { font-size:16px; margin-bottom:8px; }
+#songSearch { width:100%; margin:4px 0; }
+#songList { max-height:275px; overflow:auto; scrollbar-width:thin; }
+#songStatus, #trends p, #musicHelp { color:var(--mut); font-size:12px; line-height:1.55; margin:8px 0; }
+#songStatus { color:var(--acc); }
+#songStatus:empty { display:none; }
+#keepSong { font-size:13px; margin:0 0 12px; }
+.songRow { display:flex; align-items:center; gap:9px; padding:9px 0; font-size:13px; }
+.songRow + .songRow { border-top:1px solid var(--line); }
+.songRow > div { flex:1; min-width:0; }
+.songRow strong, .songRow small {
+  display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.songRow small { font-size:12px; margin-top:2px; color:var(--mut); }
+.songRow button { padding:0; min-height:36px; }
+.songPlay { background:var(--accbg); color:var(--acc); width:36px; border-radius:50%; border:0; }
+.songPlay svg { fill:currentColor; stroke:none; width:16px; }
+.songPlay[aria-pressed=false] rect, .songPlay[aria-pressed=true] path { display:none; }
+#musicPanel .songPlay[aria-pressed=true], #musicPanel .songPlay:enabled:hover {
+  background:var(--primary); color:var(--surface);
+}
+#musicPanel[aria-busy=true] .songRow button { opacity:.55; cursor:progress; }
+.songRow .useSong { padding-inline:10px; font-size:12px; border-radius:18px; }
+.useSong:disabled { color:var(--acc); opacity:1; border-color:transparent; padding:0; }
+.forgetSong { width:24px; font-size:20px; margin-left:-5px; color:var(--mut); }
+#trends .songRow { grid-column:1/-1; padding:6px 0 0; }
+#trends .songRow strong { color:var(--acc); }
+@media (pointer:coarse) {
+  .songRow button { min-height:44px; }
+  .songPlay { width:44px; }
+  .forgetSong { width:32px; }
 }

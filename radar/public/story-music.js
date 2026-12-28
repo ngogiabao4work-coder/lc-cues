@@ -6,8 +6,14 @@ function storyMusic({draft, media, commit, toast, switchPanel}) {
   let playback = 0;
   const panel = $('#musicPanel');
   const duration = () => media.video ? draft().end - draft().start : draft().music.duration;
+  const songs = storySongs({read, attach, stop, toast, media});
 
   function stop() {
+    songs.stopPreview();
+    stopMix();
+  }
+
+  function stopMix() {
     playback++;
     if (!playing) return;
     playing.onended = null;
@@ -67,8 +73,7 @@ function storyMusic({draft, media, commit, toast, switchPanel}) {
     $('#mix').hidden = !hasMusic;
     $('#sound').classList.toggle('attached',hasMusic);
     $('#export span').textContent = media.video || hasMusic ? 'Xuất MP4' : 'Tải ảnh';
-    $('#pickMusic').textContent = hasMusic ? 'Đổi tệp nhạc' : '＋ Chọn tệp nhạc';
-    $('#musicHelp').hidden = hasMusic;
+    songs.sync();
     if (!hasMusic) return;
     $('#song').textContent = item.musicFile.name;
     $('#stillLabel').hidden = !!media.video;
@@ -97,29 +102,23 @@ function storyMusic({draft, media, commit, toast, switchPanel}) {
     return { ...draft().music, buffer:decoded };
   }
 
-  $('#pickMusic').onclick = () => $('#musicFile').click();
-  $('#musicFile').onchange = async event => {
-    const file = event.target.files[0];
-    event.target.value = '';
-    if (!file) return;
+  async function attach(getFile) {
     stop();
-    const id = draft().productId;
-    $('#pickMusic').disabled = true;
-    try {
-      const buffer = await read(file);
-      if (id !== draft().productId) return;
-      if (!media.track()) await media.copySample();
-      const track = media.track();
-      track.musicFile = file;
-      draft().music = {offset:0,duration:10,volume:.75,original:.25};
-      decoded = buffer;
-      wave(decoded);
-      commit(true);
-      open();
-    } catch (error) {
-      toast('Chưa ghép được nhạc. Chọn tệp MP3, WAV hoặc M4A đọc được.');
-    } finally { $('#pickMusic').disabled = false; }
-  };
+    const target = draft();
+    const id = target.productId;
+    const file = await getFile();
+    const buffer = await read(file);
+    if (target !== draft() || id !== draft().productId || panel.hidden) return;
+    if (!media.track()) await media.copySample();
+    stop();
+    media.track().musicFile = file;
+    draft().music = {duration:10,volume:.75,original:.25,...draft().music,offset:0};
+    decoded = buffer;
+    wave(decoded);
+    commit(true);
+    open();
+    return buffer.duration;
+  }
 
   function open() {
     switchPanel();
@@ -151,6 +150,7 @@ function storyMusic({draft, media, commit, toast, switchPanel}) {
   }
 
   async function play(resume = false) {
+    songs.stopPreview();
     if (playing) return stop();
     if (!decoded) return toast('Chờ tải nhạc hoặc chọn lại tệp âm thanh.');
     const request = ++playback;
@@ -192,5 +192,5 @@ function storyMusic({draft, media, commit, toast, switchPanel}) {
 
   $('#audition').onclick = () => play();
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-  return {sync,settings,stop,play};
+  return {sync,settings,stop,stopMix,play,stopPreview:songs.stopPreview};
 }

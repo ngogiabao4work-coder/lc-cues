@@ -974,24 +974,6 @@ const routes = {
     db.saveSettings({ skipWords: words }); const r = db.applySkip(14); _cntT = 0; return { ok: true, kw, ...r }; },
   'POST /api/skip/restore': b => { const id = String(b.id || ''); db.db.prepare(`UPDATE posts SET note = 'Em lấy lại' WHERE id = ?`).run(id); db.postDone(id, ''); _cntT = 0; return { ok: true }; },
   'POST /api/items/sync': async () => inventory.refreshNotion(),
-  'GET /api/comments': (_, u) => db.commentQuery({ includeDealer:u.searchParams.get('dealer')==='1', sort:u.searchParams.get('sort')||'prio', kind: u.searchParams.get('kind') || '', days: Number(u.searchParams.get('days') || 3), region: u.searchParams.get('region') || '', status: u.searchParams.get('status') || 'new', q: u.searchParams.get('q') || '', limit: 5000 }),
-  'GET /api/comments/stats': () => db.commentStats(),
-  'POST /api/comments/status': b => { db.setCommentStatus(b.ids || b.id, b.status, b.note); _cntT = 0; return { ok: true }; },
-  'POST /api/comments/post-status': b => {
-    const result = db.postDone(String(b.postId || ''), b.status === undefined ? 'xoa' : b.status, { withUndo:true });
-    _cntT = 0;
-    return { ok:true, ...result };
-  },
-  'POST /api/comments/post-undo': b => {
-    if (!Number.isSafeInteger(b.undo?.at) || typeof b.undo.applied !== 'string') {
-      throw Object.assign(Error('Thiếu mốc hoàn tác. Hãy tải lại danh sách bình luận.'), { http:409 });
-    }
-    const n = db.undoPost(b.undo);
-    _cntT = 0;
-    return { ok:true, n };
-  },
-  'POST /api/comments/tho': b => { _cntT=0; return db.setCommentTho(b.akey,b.name||''); },
-  'POST /api/comments/tho-undo': b => { _cntT=0; return db.undoCommentDealer(b.undo); },
   'POST /api/viewer': async () => viewer.prepare(),
   'POST /api/backup': () => storeBackup(),
   'GET /api/health': () => ({ ok: true, version: VERSION, uptime: Math.round(process.uptime()), memMB: Math.round(process.memoryUsage().rss / 1048576), lastBackup: lastBackup() }),
@@ -1072,6 +1054,7 @@ function originOk(req) {
   return /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
 }
 server.on('request', async (req, res) => {
+  if (!URL.canParse(req.url, 'http://localhost')) return send(res, 400, 'Địa chỉ không hợp lệ', 'text/plain; charset=utf-8');
   const u = new URL(req.url, 'http://localhost');
   // v3.7.1: chặn DNS rebinding (Host lạ) và CSRF (POST không đến từ giao diện app)
   if (!hostOk(req)) return send(res, 403, 'Host không hợp lệ', 'text/plain; charset=utf-8');
