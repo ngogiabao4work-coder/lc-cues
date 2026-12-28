@@ -1,12 +1,14 @@
 'use strict';
 
-(() => {
+function storyTrends(matchingControls) {
   const panel = document.querySelector('#trends');
   if (!panel) return;
   const source = 'https://tokchart.com/tiktok-trending-songs';
   const title = document.createElement('h3');
   title.textContent = 'Thịnh hành trên TikTok';
   const meta = document.createElement('div');
+  const hint = document.createElement('p');
+  hint.textContent = 'Để nghe và ghép tại đây, thêm tệp “Tên bài - Nghệ sĩ” vào thư viện.';
   const status = document.createElement('div');
   status.setAttribute('role','status');
   const list = document.createElement('ol');
@@ -14,7 +16,7 @@
   retry.type = 'button';
   retry.textContent = 'Thử lại';
   retry.hidden = true;
-  panel.append(title, meta, list, status, retry);
+  panel.append(title, meta, hint, list, status, retry);
 
   function external(url, text) {
     const link = document.createElement('a');
@@ -71,7 +73,14 @@
     find.setAttribute('aria-label',find.title + ' ' + title);
     find.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>';
     entry.append(number,text,copy,find);
+    const actions = matchingControls(title, artist);
+    if (actions) entry.append(actions);
     return entry;
+  }
+
+  let chart = [];
+  function refresh() {
+    list.replaceChildren(...chart.map(row));
   }
 
   let loading = false;
@@ -87,7 +96,8 @@
       const data = await response.json();
       if (!data.date || !data.songs.length) throw new Error();
       showSource(data.date);
-      list.replaceChildren(...data.songs.map(row));
+      chart = data.songs;
+      refresh();
       retry.hidden = !data.stale;
       status.textContent = data.stale ? 'Chưa cập nhật được. Đang dùng danh sách đã lưu.' : '';
       if (!data.stale) refreshed = Date.now();
@@ -102,4 +112,5 @@
   showSource();
   retry.onclick = load;
   document.querySelector('#sound').addEventListener('click',load);
-})();
+  return refresh;
+}

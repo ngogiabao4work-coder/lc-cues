@@ -14,6 +14,7 @@
   <script defer src="/story-library.js"></script>
   <script defer src="/story-video.js"></script>
   <script defer src="/story-media.js"></script>
+  <script defer src="/story-songs.js"></script>
   <script defer src="/story-music.js"></script>
   <script defer src="/story-products.js"></script>
   <script defer src="/story-model.js"></script>
@@ -78,21 +79,33 @@
     </nav>
     <section class="controls" aria-labelledby="title">
       <section id="musicPanel" hidden>
-        <h2>Ghép nhạc</h2>
-        <input type="file" id="musicFile" hidden accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac">
-        <button id="pickMusic">＋ Chọn tệp nhạc</button>
+        <div class="row">
+          <h2>Ghép nhạc</h2>
+          <button id="pickMusic" title="Chọn một hoặc nhiều tệp nhạc" aria-label="Thêm nhạc từ máy">＋ Thêm</button>
+        </div>
+        <input type="file" id="musicFile" hidden multiple accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac">
         <div id="mix" hidden>
           <h3 id="song"></h3>
+          <button id="keepSong" hidden>Lưu vào thư viện</button>
           <div id="wave"><canvas width="600" height="132"></canvas><input id="offset" aria-label="Điểm bắt đầu nhạc" type="range" min="0" step=".01"></div>
           <div class="row"><output id="startLabel"></output><output id="lengthLabel"></output></div>
           <label id="stillLabel" class="slider">Thời lượng tin <output></output><input id="still" type="range" min="3" max="60" value="10"></label>
           <label class="slider">Nhạc nền <output></output><input id="volume" type="range" min="0" max="100" value="75"></label>
           <label id="originalLabel" class="slider">Tiếng video <output></output><input id="original" type="range" min="0" max="100" value="25"></label>
           <p id="loop"></p>
-          <button class="primary" id="audition">Nghe thử</button>
-          <button id="removeMusic">Gỡ nhạc</button>
+          <div class="row">
+            <button class="primary" id="audition">Nghe thử</button>
+            <button id="removeMusic">Gỡ nhạc</button>
+          </div>
         </div>
-        <p id="musicHelp">Chọn nhạc trên máy. Radar sẽ ghép nhạc với ảnh hoặc video và xuất một tệp MP4 dọc.</p>
+        <section id="songs" aria-labelledby="songsHeading">
+          <audio id="songPreview" hidden></audio>
+          <h3 id="songsHeading">Thư viện nhạc</h3>
+          <input type="search" hidden id="songSearch" placeholder="Tìm bài hoặc nghệ sĩ" aria-label="Tìm nhạc trong thư viện">
+          <div id="songList"></div>
+          <p id="musicHelp">Thêm nhiều bài một lần để dùng lại trên trình duyệt này.</p>
+          <div id="songStatus" role="status"></div>
+        </section>
         <section id="trends"></section>
       </section>
       <div class="heading">

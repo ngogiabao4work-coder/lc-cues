@@ -1,6 +1,6 @@
 'use strict';
 
-function storyMedia({draft, activate, update, commit, toast, render, onStatus, playMusic, pauseMusic, release}) {
+function storyMedia({draft, activate, update, commit, toast, render, onStatus, playMusic, pauseMusic, stopPreview, release}) {
   const $ = selector => document.querySelector(selector);
   const sources = new Map();
   const project = {version:0, tracks:[], activeId:null};
@@ -266,7 +266,8 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
   }
 
   async function copySample() {
-    const {productId, doc} = draft();
+    const original = draft();
+    const {productId, doc} = original;
     const item = StoryProducts.find(p => p.id === productId);
     const copy = structuredClone(doc);
     // Giữ riêng chữ và logo để tiếp tục chỉnh cả sau khi thêm nhạc.
@@ -278,6 +279,10 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
     if (!blob || draft().productId !== productId) throw new Error('Không lấy được ảnh mẫu.');
     const file = new File([blob],item.name + '.png',{type:blob.type});
     const source = await decode(file);
+    if (original !== draft() || productId !== draft().productId) {
+      URL.revokeObjectURL(source.src);
+      throw new Error('Đã chuyển sang tin khác.');
+    }
     const id = crypto.randomUUID();
     const clean = StoryModel.create('clean',1);
     for (const key of ['name','price','code','custom','logo']) clean[key] = copy[key];
@@ -330,6 +335,7 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
       if (saving || pending || recording) { e.preventDefault(); e.returnValue = true; }
     });
     $('#playClip').onclick = () => {
+      stopPreview();
       if (!video.paused) return video.pause();
       if (draft().music) return playMusic();
       if (video.currentTime >= draft().end - .02) video.currentTime = draft().start;

@@ -1,5 +1,11 @@
 # LC Radar – Hướng dẫn
 
+## v5.81.0 – Nghe và chọn nhạc ngay trong Story
+
+- Mở **Story → Nhạc**. Bấm ▶ để nghe riêng **Phá băng** hoặc **Nhung xanh**, hai bản nhạc gốc tạo bằng Sound. Bấm **Dùng** để ghép, kéo sóng âm để chọn đoạn rồi **Nghe thử** cùng tin trước khi xuất MP4.
+- Bấm **＋ Thêm** hoặc thả nhạc em có quyền sử dụng vào bảng Nhạc. Một tệp sẽ ghép ngay, nhiều tệp sẽ vào thư viện để chọn dần. Radar lưu nhạc trong trình duyệt trên máy. Nhạc đã ghép trong nháp cũ có nút **Lưu vào thư viện**.
+- Đặt tên tệp dạng **Tên bài - Nghệ sĩ.mp3** hoặc **Nghệ sĩ - Tên bài.mp3**. Khi khớp đúng một tệp, bảng TikTok hiện nút nghe và dùng bản trong thư viện. Các bài còn lại có nút sao chép tên và tìm trên TikTok.
+
 ## v5.80.1 – Gỡ nốt code của tab Bình luận cũ
 
 - Tab Bình luận đã bỏ từ trước, giờ gỡ phần code không còn màn nào dùng. Bình luận đã lưu, tab **Khách** và tự trả lời giữ nguyên.
