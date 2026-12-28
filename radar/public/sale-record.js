@@ -383,7 +383,7 @@
       if (leadId) params.set('leadId', leadId);
       return load(trigger, '/api/sales/record?' + params, saved, true, contact);
     },
-    view(id, trigger) { return load(trigger, orderPath + id); },
+    view(id, trigger, saved) { return load(trigger, orderPath + id, saved); },
     paintSteps, pending
   };
 })();

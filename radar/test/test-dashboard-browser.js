@@ -132,10 +132,11 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
   assert.equal(new URL(p.url()).hash,'#home');
   assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả','Mức hạn chế của Facebook']);
   assert.equal(await p.isVisible('#hmPeriod'),false);
-  assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
+  assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"]').count(),0);
   assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
   assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
-    [row.dataset.home,row.querySelector('b').textContent])),[['review','4'],['missingPrice','2']]);
+    [row.dataset.home,row.querySelector('b').textContent])),[['review','4'],['owed','1'],['missingPrice','2']]);
+  assert.match(await p.locator('.hm-task[data-home=owed]').innerText(),/Ký gửi chưa trả chủ · 3\.200\.000/);
   assert.equal(await p.locator('.hm-posting [data-home=review]').count(),0);
   assert.deepEqual(await p.locator('.hm-metric strong').allTextContents(),['29 / 32','50%','0','2']);
   assert.equal(await p.locator('.hm-account').count(),0);
@@ -219,6 +220,34 @@ test('Lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt',asyn
   await p.locator('#home.on').waitFor();
 });
 
+test('Đơn COD chờ thu mở được từng đơn, thu xong thì hết nhắc; ký gửi mở bên Kho',async t=>{
+  const p=await open(t);
+  const {DatabaseSync}=require('node:sqlite');
+  const sql=new DatabaseSync(path.join(dir,'radar.db'));
+  t.after(()=>{ sql.exec("DELETE FROM sales_payment WHERE ref='o:2'"); sql.close(); });
+  assert.equal(await p.locator('.hm-task[data-home=pending]').count(),0,'không có đơn thì không hiện');
+  sql.exec("INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery,receivedAt) VALUES('o:2','zalo','','cod',0,'shipping',0)");
+  await refresh(p);
+  const task=p.locator('.hm-tasks .hm-task[data-home=pending]');
+  await task.waitFor();
+  assert.equal(await task.locator('b').textContent(),'1');
+  await task.click();
+  const row=p.locator('#hmDialog [data-home=order]');
+  await row.waitFor();
+  assert.match(await row.innerText(),/Gậy mẫu 2[\s\S]*3\.400\.000[\s\S]*Đã cọc 100\.000/);
+  await row.click();
+  await p.locator('#sale_record[open] #sr_title:text-is("Đã ghi đơn #2")').waitFor();
+  sql.exec("UPDATE sales_payment SET receivedAt=1 WHERE ref='o:2'");
+  await p.locator('#sr_close').click();
+  await p.keyboard.press('Escape');
+  await refresh(p);
+  await task.waitFor({state:'detached'});
+  await p.evaluate(()=>{ window.went=[]; const go=show; window.show=(...a)=>{ went.push(a.join('/')); return go(...a); }; });
+  await action(p,'owed');
+  assert.deepEqual(await p.evaluate(()=>went),['warehouse/kg']);
+  await p.locator('#warehouse.on').waitFor();
+});
+
 test('Giới hạn năm việc, mở danh sách đầy đủ bằng bàn phím trên màn hình hẹp',async t=>{
   const p=await open(t,640);
   await p.route('**/api/needs/summary',r=>r.fulfill({json:{due:1,care:2,new:3,drop:4}}));
@@ -227,7 +256,7 @@ test('Giới hạn năm việc, mở danh sách đầy đủ bằng bàn phím t
   await all.waitFor();
   assert.equal(await p.locator('#hmContent .hm-task').count(),5);
   await all.press('Enter');
-  assert.equal(await p.locator('#hmDialog .hm-task').count(),6);
+  assert.equal(await p.locator('#hmDialog .hm-task').count(),7);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.keyboard.press('Escape');
   assert.ok(await all.evaluate(el=>document.activeElement===el));
@@ -410,8 +439,9 @@ test('Trang chủ không tải dữ liệu Đăng bài, vẫn mở được hồ
   await p.clock.install();
   await p.reload();
   await p.locator('.hm-tasks').waitFor();
-  await p.clock.runFor(4000);
-  const count=path=>calls.filter(x=>x===path).length, first=count('/api/post/badges');
+  const count=path=>calls.filter(x=>x===path).length;
+  for (let i=0;i<40 && !count('/api/post/badges');i++) { await p.clock.runFor(1000); await p.waitForTimeout(50); }
+  const first=count('/api/post/badges');
   assert.ok(first>=1);
   await p.waitForTimeout(200);
   await p.clock.runFor(24000);

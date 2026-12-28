@@ -132,7 +132,7 @@ window.homePanel = (() => {
       <div class="hm-foot"><span>Ký gửi · ${k.orders} đơn</span><b>${money(k.amount)}</b>
       <span>Chênh lệch ${k.orders && k.orders===k.missing?'chưa rõ':money(k.gross)}${k.missing?' (thiếu giá '+k.missing+' đơn)':''}</span></div>`;
   }
-  function tasks({stock,tasks,systems:s,needs={}},showAll=false) {
+  function tasks({stock,kg,tasks,systems:s,needs={}},showAll=false) {
     const rows = [
       [tasks.paused,'paused','Acc đang nghỉ vì cảnh báo','triangle-alert'],
       [tasks.scanStopped,'ctl','Acc quét dừng vì cảnh báo','triangle-alert'],
@@ -145,6 +145,8 @@ window.homePanel = (() => {
       [tasks.webRequests,'webInbox','Yêu cầu mới từ website','users'],
       [tasks.webHeld,'web','Cây chưa lên được web','circle-alert'],
       [tasks.fix,'fix','Bài cần sửa chữ','clipboard-list'],
+      [tasks.pending,'pending','Đơn COD chờ thu tiền','clipboard-list'],
+      [kg.unpaid,'owed','Ký gửi chưa trả chủ · '+money(kg.owed),'handshake'],
       [needs.due,'needDue','Đã ghi nhớ, đến hạn nhắn','clock'],
       [needs.care,'careDue','Lịch chăm sóc sau bán','users'],
       [needs.new,'needNew','Khách khớp hàng mới','magnet'],
@@ -345,6 +347,25 @@ window.homePanel = (() => {
   function postingDialog() {
     dialog('Đăng bài · '+periods[windows[data.posting.period]],`<article class="hm-posting">${posting(data)}</article>`);
   }
+  // Đơn COD còn phải thu. Thu xong ở hộp đơn thì danh sách và số ngoài Trang chủ đọc lại.
+  let pendingPage = 0;
+  async function pending(page=0) {
+    const title = 'Đơn COD chờ thu tiền';
+    dialog(title,'<p role="status">Đang đọc đơn…</p>');
+    const id=detailId;
+    pendingPage=page;
+    try {
+      const {rows,more,totals} = await api('/api/sales/finance?filter=pending&offset='+page*40,'GET',null,true);
+      if (!modal.open || id!==detailId) return;
+      const nav = (to,label) => `<button data-home="pending" data-page="${to}">${label}</button>`;
+      dialog(title,rows.length?`<p class="hm-caption">Còn phải thu ${money(totals.pending)}</p><div class="hm-detail">${rows.map(r=>`<${r.orderId?`button type="button" data-home="order" data-list="pending" data-id="${r.orderId}" title="Xem đơn"`:'div'} class="hm-row">
+        <span>${r.at?new Date(r.at).toLocaleDateString('vi-VN',{day:'2-digit',month:'2-digit'})+' · ':''}${esc(r.name||'Món đã bán')}</span><div><b>${money(r.remaining)}</b>
+        <small>${r.orderId?r.held?'Đã cọc '+money(r.held):'Chưa cọc':'Ký gửi'}</small></div></${r.orderId?'button':'div'}>`).join('')}</div>
+        ${page||more?`<div class="hm-foot">${page?nav(page-1,'Trước'):''}Trang ${page+1}${more?nav(page+1,'Sau'):''}</div>`:''}`:'<p>Không còn đơn COD nào chờ thu.</p>');
+    } catch {
+      if (modal.open && id===detailId) dialog(title,'<p>Chưa đọc được đơn. Đóng rồi mở lại để thử.</p>');
+    }
+  }
   async function detail(from,to,page=0) {
     const title = 'Đơn hàng nhà · '+span(from,to);
     dialog(title,'<p role="status">Đang đọc đơn…</p>');
@@ -419,7 +440,9 @@ window.homePanel = (() => {
       case 'up': return dialog('Tỷ lệ up · '+periods[windows[data.up.period]],`<article class="hm-up">${up(data)}</article>`);
       case 'sales': return salesDialog(data,windows[data.posting.period]);
       case 'okAccs': showOk = !showOk; return paint();
-      case 'order': return saleRecord.view(Number(el.dataset.id),el);
+      case 'order': return saleRecord.view(Number(el.dataset.id),el,el.dataset.list && (()=>{ refresh(); if (modal.open) return pending(pendingPage); }));
+      case 'pending': return pending(Number(page)||0);
+      case 'owed': return show('warehouse','kg');
       case 'goal': return editGoal();
       case 'monthSales': return detail(data.range.today.slice(0,8)+'01',data.range.today);
       case 'ordersDetail': return detail(salesData.range.from,salesData.range.to);
