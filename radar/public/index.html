@@ -781,8 +781,8 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div id="ah_root"></div>
     <details class="help"><summary>Cách hoạt động & an toàn</summary>
       Mỗi acc có <b>một Chrome riêng</b> (đăng nhập 1 lần). Tới giờ, app vào từng nhóm, lướt một chút, bấm "Bạn viết gì đi…", gõ chữ, gắn ảnh, <b>kiểm chữ đủ – ảnh hiện – nút Đăng sáng</b> rồi mới bấm Đăng.<br>
-      <b>Giờ:</b> "App tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món cùng nhóm đăng lại sau số giờ đặt trong Cài đặt. "Em chọn giờ" chạy đúng giờ em đặt.<br>
-      <b>Nhóm:</b> "App tự chọn" lấy nhóm cùng hãng với món + nhóm chung ra khách nhiều nhất (khách hỏi mua dưới bài bán, bài cần mua), bỏ nhóm hãng khác / nhóm chết. "Em chọn list" đăng đúng list.<br>
+      <b>Giờ:</b> "Tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món cùng nhóm đăng lại sau số giờ đặt trong Cài đặt. "Chọn giờ" chạy đúng giờ em đặt.<br>
+      <b>Nhóm:</b> "Tự chọn" lấy nhóm cùng hãng với món + nhóm chung ra khách nhiều nhất (khách hỏi mua dưới bài bán, bài cần mua), bỏ nhóm hãng khác / nhóm chết. "Chọn danh sách" đăng đúng danh sách đó.<br>
       <b>Số nhóm mỗi ngày:</b> theo mức em chọn trong Cài đặt đăng bài. Tuần nào không bị cảnh báo thì tăng 30%, không vượt mức tối đa. Facebook cảnh báo thì acc nghỉ 24–72 giờ, hết nghỉ chạy nhẹ 3 ngày (10, 15 rồi 25 nhóm, chưa up, chưa bình luận đầu). Nhiều bài không lên, hoặc 4 nhóm khác nhau liền nhau không cho đăng → app tự dừng acc 72 giờ. Trong lúc nghỉ, món chuyển sang acc khác (dùng caption của acc đó).<br>
       <b>Ngẫu nhiên:</b> giãn cách không đều, 6–12 nhóm nghỉ 10–25 phút, xáo thứ tự nhóm, mỗi nhóm 1 bản spintax, gõ theo cụm, CN đăng nhẹ, hai câu bình luận đầu hoặc up của một acc cách nhau ít nhất 5 phút, trả lời khách sau 2–15 phút, mỗi khách 1 lần.<br>
       Bấm Đăng mà không chắc → ghi <b>không rõ</b>, KHÔNG đăng lại. Hỏng 3 nhóm liền → dừng (có ảnh chụp lỗi). Tự động hoá vẫn trái điều khoản Facebook: không có cách nào an toàn 100%.</details>
@@ -2840,7 +2840,7 @@ async function poDel(id) {
   flash('Đã xóa cấu hình món');
   return true;
 }
-async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nList không có trong app: ${r.missLists.join(', ')} – nhập list đó ở mục List nhóm hoặc chuyển món sang "App tự chọn".` : '')); } catch (e) { } loadPost(); }
+async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nChưa có danh sách nhóm: ${r.missLists.join(', ')}. Nhập ở Nâng cao → Nhóm đăng bài, hoặc chuyển món sang "Tự chọn".` : '')); } catch (e) { } loadPost(); }
 /* ----- trình sửa món ----- */
 // Chỉ so sánh khi đổi bài hoặc lưu. Ảnh được lưu riêng ngay khi chọn.
 function poDraftState() {
@@ -3055,7 +3055,7 @@ function poModeDraw() {
   const w = PO.hourWeights, mx = Math.max(...w);
   $('#pe_tAuto').innerHTML = `App chia mỗi ngày thành các phiên 6–10 nhóm, giờ bốc ngẫu nhiên trong ${esc(PO.settings.winTxt.join('–'))}, dồn vào giờ khách hay hỏi (cột cao):<div style="display:flex;gap:var(--s-2px);align-items:flex-end;height:46px;margin:var(--s-6px) 0 var(--s-2px)">${w.map((v, h) => `<div title="${h}h" style="flex:1;height:${Math.max(2, v / mx * 44)}px;background:${v ? 'var(--acc)' : 'var(--line)'};border-radius:calc(var(--r-xs) / 2) calc(var(--r-xs) / 2) 0 0;opacity:${v ? .4 + .6 * v / mx : 1}"></div>`).join('')}</div><div class="row" style="justify-content:space-between;font-size:var(--fs-xs)"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>Cùng món, cùng nhóm đăng lại sau ${PO.settings.repostMin}–${PO.settings.repostMax} giờ.`;
   $('#pe_gAuto').style.display = poEd.groupMode === 'auto' ? '' : 'none';
-  $('#pe_lists').innerHTML = poEd.groupMode === 'list' ? (PO.lists.map(l => `<label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)"><input type="checkbox" value="${l.id}" ${poEd.lists.includes(l.id) ? 'checked' : ''} onchange="poEd.lists=$$('#pe_lists input:checked').map(i=>+i.value);poGroupsPrev()">${esc(l.name)} <span class="mut">${l.n} nhóm${l.dead ? ` · <span class="down">${l.dead} chết</span>` : ''}</span></label>`).join('') || '<span class="mut">Chưa có list – nhập ở mục List nhóm</span>') : '';
+  $('#pe_lists').innerHTML = poEd.groupMode === 'list' ? (PO.lists.map(l => `<label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)"><input type="checkbox" value="${l.id}" ${poEd.lists.includes(l.id) ? 'checked' : ''} onchange="poEd.lists=$$('#pe_lists input:checked').map(i=>+i.value);poGroupsPrev()">${esc(l.name)} <span class="mut">${l.n} nhóm${l.dead ? ` · <span class="down">${l.dead} chết</span>` : ''}</span></label>`).join('') || '<span class="mut">Chưa có danh sách nhóm. Nhập ở Nâng cao → Nhóm đăng bài</span>') : '';
   poGroupsPrev();
 }
 let _gpT = 0;
@@ -3311,7 +3311,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   if (!quiet && active) {
     const warn = [];
     if (!(b.captions[acc] || '').trim()) warn.push(`Acc chính (${accName(acc)}) chưa có caption`);
-    if (b.groupMode === 'list' && !b.lists.length) warn.push('Chưa chọn list nhóm');
+    if (b.groupMode === 'list' && !b.lists.length) warn.push('Chưa chọn danh sách nhóm');
     if (b.timeMode === 'manual' && (!b.times.length || !b.days.length)) warn.push('Chưa chọn giờ / ngày');
     if (photoless) warn.push(postJobs.NO_PHOTO);
     if (warn.length && !confirm((editor.active ? 'Lưu thay đổi dù còn thiếu?' : 'Bật đăng dù còn thiếu?') + '\n• ' + warn.join('\n• '))) return;

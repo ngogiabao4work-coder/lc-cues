@@ -3805,7 +3805,7 @@ class PostEngine {
           const lo = !r && at.getTime() + s.lateMin * 60e3 < now;   // đã qua giờ mà không có lượt nào (máy tắt / app không chạy)
           const n = r && r.total ? r.total : groupsN(j), start = r && r.startedAt ? r.startedAt : at.getTime();
           ev.push({ type: 'lich', ...summarize([{ jobId: j.id }]), key: 'l' + j.id + '|' + slot, jobId: j.id, title: j.title, acc: r ? r.acc : (st.accFor(j, s) || j.acc), mainAcc: j.acc, slot, time: t,
-            start, plannedAt: at.getTime(), end: r && r.endedAt ? r.endedAt : start + estMin(n, s) * 60e3, n, lists: j.groupMode === 'auto' ? ['App tự chọn'] : LS.filter(l => j.lists.includes(l.id)).map(l => l.name),
+            start, plannedAt: at.getTime(), end: r && r.endedAt ? r.endedAt : start + estMin(n, s) * 60e3, n, lists: j.groupMode === 'auto' ? ['Tự chọn'] : LS.filter(l => j.lists.includes(l.id)).map(l => l.name),
             run: runInfo(r) || (lo ? { status: 'lo', total: 0, ok: 0, pending: 0, fail: 0, msg: 'Không có lượt nào lúc này (máy tắt / app không mở / tự chạy đang tắt)' } : null), active: !!j.active, sold: j.status === 'daban' });
         }
       }
@@ -3861,7 +3861,7 @@ class PostEngine {
       const cap = j.captions[j.acc] || '';
       if (!cap.trim()) out.push({ acc: j.acc, kind: 'cap', text: `"${j.title}" chưa có caption cho acc chính – app sẽ không đăng món này bằng acc đó`, jobs: [j.id] });
       else { const bad = capIssues(cap, s.banned); if (bad.length) out.push({ acc: j.acc, kind: 'cap', text: `"${j.title}": ${bad.join('; ')}`, jobs: [j.id] }); }
-      if (j.groupMode === 'list' && !j.lists.length) out.push({ acc: j.acc, kind: 'list', text: `"${j.title}" chưa chọn list nhóm nào`, jobs: [j.id] });
+      if (j.groupMode === 'list' && !j.lists.length) out.push({ acc: j.acc, kind: 'list', text: `"${j.title}" chưa chọn danh sách nhóm nào`, jobs: [j.id] });
       if (j.timeMode === 'manual' && (!j.times.length || !j.days.length)) out.push({ acc: j.acc, kind: 'gio', text: `"${j.title}" chọn "em chọn giờ" nhưng chưa có giờ / ngày`, jobs: [j.id] });
       // v5.1.0: giá Kho Notion
       try {
