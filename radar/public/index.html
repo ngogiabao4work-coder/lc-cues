@@ -1039,8 +1039,10 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="po-section-head">
       <h2>Danh sách nhóm</h2>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_groupFind" placeholder="Tìm nhóm hoặc danh sách" aria-label="Tìm danh sách hoặc nhóm" autocomplete="off"></label>
+      <select id="pg_sort" aria-label="Xếp nhóm theo"><option value="">Xem theo danh sách</option><option value="asks">Khách hỏi nhiều nhất</option><option value="orders">Đơn nhiều nhất</option></select>
       <button type="button" class="btn" aria-expanded="false" aria-controls="po_imp" id="po_importLists">Nhập nhóm</button>
     </div>
+    <p class="mut" id="pg_results"></p>
     <div id="po_imp" class="pg-import" hidden>
       <div><label class="f">Tên danh sách<input id="pi_name" placeholder="vd: Đa hãng 2"></label>
         <label class="f">Dán link nhóm, mỗi dòng một link, có thể kèm tên ở dòng trên<textarea id="pi_txt"></textarea></label>

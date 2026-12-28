@@ -20,6 +20,9 @@
 #post .pg .pg-rows a:hover { text-decoration: underline; text-underline-offset: 3px; }
 #post .pg .pg-rows .mut { font-size: var(--fs-sm); }
 #post .pg .pg-rows .pg-pickers { flex: none; display: flex; gap: 8px; }
+#post .pg .pg-rows .pg-nums { flex: none; display: flex; gap: 12px; margin-left: auto; font-size: var(--fs-sm); color: var(--mut); font-variant-numeric: tabular-nums; }
+#post .pg .pg-nums span { min-width: 76px; text-align: right; }
+#post .pg .pg-nums span + span { min-width: 44px; }
 #post .pg .pg-rows select { width: 210px; }
 #post .pg .pg-rows [data-pg-tier] { width: 160px; }
 #post .pg .pg-rows .btn { flex: none; }
@@ -32,5 +35,7 @@
 @media (max-width: 640px) {
   #post .pg .pg-rows li { flex-wrap: wrap; padding-inline: 4px; }
   #post .pg .pg-rows li > div { flex: 1 1 100%; }
+  #post .pg .pg-nums span, #post .pg .pg-nums span + span { min-width: 0; }
+  #post .pg .pg-rows .pg-nums { flex: 1 1 100%; margin-left: 0; }
   #post .pg .pg-rows select, #post .pg .pg-rows [data-pg-tier] { width: auto; flex: 1 1 0; min-width: 0; }
 }

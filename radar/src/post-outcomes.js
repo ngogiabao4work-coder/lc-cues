@@ -129,4 +129,4 @@ function outcomes(x,from,now,day,compare) {
   return {today:day(now),from:from?day(from):'',orders,web,details:compare.finish()};
 }
 
-module.exports = {routes,outcomes};
+module.exports = {routes,outcomes,attributed};

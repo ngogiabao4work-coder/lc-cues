@@ -2,13 +2,15 @@
 
 // Kênh Facebook → Nhóm đăng bài: Radar biết bao nhiêu nhóm, nhóm nào dùng để đăng, chia theo hãng.
 window.postGroups = (() => {
-  const root = $('#po_lists').closest('.popane'), PAGE = 60;
+  const root = $('#po_lists').closest('.popane'), sort = $('#pg_sort'), PAGE = 60;
   let data = null, failed = '', opened = '', shown = PAGE, lastQuery = '', foldOpen = false, parsed = null, readId = 0;
 
   const link = (g, text = g.name || g.gid) => /^https:\/\//.test(g.url || '') ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
   const manual = () => (PO?.lists || []).filter(l => !l.key);
   /* Các mục để mở ra xem. Chưa bật cách chia mới thì danh sách cũ vẫn đứng riêng, vì bài đang đăng theo nó. */
   function sections() {
+    if (data && sort.value) return [{ head: 'Mọi nhóm, ' + sort.selectedOptions[0].text.toLowerCase(), rows: [{ id: 'all', name: 'Mọi nhóm',
+      rows: [...data.groups].sort((a, b) => b[sort.value] - a[sort.value] || b.asks - a.asks || b.orders - a.orders) }] }];
     const groups = data?.groups || [], byId = new Map(groups.map(g => [g.gid, g])), part = status => groups.filter(g => g.status === status);
     const ask = part('ask'), spare = part('spare'), off = part('off');
     const own = manual().map(l => ({ id: 'l' + l.id, list: l.id, name: l.name, note: l.note, rows: l.groups.map(g => ({ ...byId.get(g.gid), ...g, name: g.name || byId.get(g.gid)?.name })) }));
@@ -33,7 +35,7 @@ window.postGroups = (() => {
       <option value="off" ${now === 'off' ? 'selected' : ''}>Không đăng</option>${g.by === 'em' ? '<option value="auto">Để Radar tự xếp</option>' : ''}</select>`;
   }
   const tier = g => `<select data-pg-tier="${esc(g.gid)}" aria-label="Nhịp đăng của nhóm ${esc(g.name)}"><option value="often" ${g.often ? 'selected' : ''}>Thường xuyên</option><option value="rare" ${g.often ? '' : 'selected'}>Thỉnh thoảng</option>${g.tier ? '<option value="">Để Radar tự chọn</option>' : ''}</select>`;
-  const groupRow = (g, s) => `<li><div><b>${link(g)}</b><span class="mut">${esc(facts(g))}</span></div>${s.list
+  const groupRow = (g, s) => `<li><div><b>${link(g)}</b><span class="mut">${esc(facts(g))}</span></div>${g.status ? `<div class="pg-nums"><span><b>${g.asks}</b> khách hỏi</span><span><b>${g.orders}</b> đơn</span></div>` : ''}${s.list
     ? `<button type="button" class="btn btn-sm" data-pg="drop" data-list="${s.list}" data-gid="${esc(g.gid)}" data-confirm="Bỏ nhóm này khỏi danh sách đăng bài?" aria-label="Bỏ ${esc(g.name || g.gid)} khỏi danh sách">Bỏ</button>` : `<div class="pg-pickers">${g.status === 'used' ? tier(g) : ''}${picker(g)}</div>`}</li>`;
   function section(s, query) {
     const rows = query ? s.rows.filter(g => strip(g.name || g.gid).includes(query)) : s.rows, hit = !query || rows.length || strip(s.name).includes(query);
@@ -69,6 +71,9 @@ window.postGroups = (() => {
     const wasOpen = !!$('#pg_top details')?.open;
     $('#pg_top').innerHTML = top();
     if (wasOpen && $('#pg_top details')) $('#pg_top details').open = true;
+    const r = data?.results;
+    $('#pg_results').textContent = !r ? '' : `Tính trong ${r.days} ngày gần đây: khách hỏi dưới bài đã lên, đơn theo ngày chốt.` +
+      (r.unknown ? ` Chưa rõ nhóm: ${r.unknown} đơn.` : '') + (r.elsewhere ? ` Từ web hoặc nguồn khác: ${r.elsewhere} đơn.` : '');
     const parts = sections().map(p => ({ ...p, html: p.rows.map(s => section(s, query)).join('') })).filter(p => p.html);
     // Phần xem trước gập lại, đang tìm thì tự mở để thấy kết quả.
     if (!lastQuery) foldOpen = !!$('#po_lists details')?.open;
@@ -126,6 +131,7 @@ window.postGroups = (() => {
     else if (gid) { e.target.disabled = true; send('group', { gid, kind: e.target.value }, 'Đã đổi loại nhóm'); }
     else if (e.target.id === 'pi_file') { readFile(e.target.files[0]); e.target.value = ''; }
   });
+  sort.addEventListener('change', () => { opened = sort.value ? 'all' : ''; shown = PAGE; draw(); });
   $('#po_groupFind').addEventListener('input', () => { shown = PAGE; draw(); });
 
   /* ----- nhập nhóm ----- */

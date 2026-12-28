@@ -26,6 +26,17 @@ test.before(async () => {
   x.prepare("INSERT INTO items (id, name, status, price) VALUES ('i1', 'Predator SP2', 'Còn hàng', 1000000)").run();
   st.saveJob({ itemId: 'i1', title: 'Predator SP2', acc: 'ba', captions: { ba: 'x' }, images: [], active: true, timeMode: 'auto', groupMode: 'list', lists: [list] });
   st.setGstate('gb', '3', 'chua_vao', 72);
+  // Hai bài đã lên từ 10 ngày trước, một đơn nối với bài ở nhóm Predator, một đơn không rõ nguồn.
+  const at = Date.now() - 10 * 86400e3;
+  new (require('../src/sales').SalesStore)(db, {});
+  require('../src/post-outcomes').routes(x);
+  for (const [id, gid, name, buyers] of [[1, '1', 'Hội Mua Bán Predator', 1], [2, '2', 'Hội Mua Bán Mezz', 4]])
+    x.prepare("INSERT INTO ppost (id, jobId, itemId, acc, gid, groupName, status, link, postedAt, buyers) VALUES (?, 1, 'cu', 'ba', ?, ?, 'ok', 'test', ?, ?)").run(id, gid, name, at, buyers);
+  for (const id of [1, 2]) {
+    x.prepare("INSERT INTO sales_lead (id, name, stage, createdAt, updatedAt) VALUES (?, 'Khách mẫu', 'won', ?, ?)").run(id, at, at);
+    x.prepare("INSERT INTO sales_order (id, leadId, itemId, itemName, amount, deposit, at) VALUES (?, ?, ?, 'Cây mẫu', 1000, 0, ?)").run(id, id, 'cu' + id, at + 86400e3);
+  }
+  x.prepare("INSERT INTO post_order_source (orderId, source, postId) VALUES (1, 'post', 1)").run();
   db.saveSettings({ postAuto: false, commentBg: false, notionToken: '', driveRoot: '' });
   x.close();
   const socket = net.createServer(); socket.listen(0, '127.0.0.1'); await once(socket, 'listening');
@@ -107,6 +118,17 @@ test('chia nhóm theo hãng: xem trước, dùng, đổi loại, nhập nhóm, q
   await page.locator('#po_groupFind').fill('không có nhóm này');
   await page.locator('#po_groupEmpty').waitFor();
   await page.locator('#po_groupFind').fill('');
+
+  // Xem nhóm nào ra khách: khách hỏi và đơn của từng nhóm, xếp được theo từng số.
+  const first = page.locator('#po_lists [data-list-row=all] li').first(), sort = page.locator('#pg_sort');
+  assert.equal(await page.locator('#pg_results').innerText(), 'Tính trong 30 ngày gần đây: khách hỏi dưới bài đã lên, đơn theo ngày chốt. Chưa rõ nhóm: 1 đơn.');
+  await sort.selectOption('asks');
+  assert.match(await first.innerText(), /Hội Mua Bán Mezz[\s\S]*4 khách hỏi\s*0 đơn/);
+  await sort.selectOption('orders');
+  assert.match(await first.innerText(), /Hội Mua Bán Predator[\s\S]*1 khách hỏi\s*1 đơn/);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await sort.selectOption('');
+  assert.ok((await names()).includes('Riêng · Mezz'));
 
   // Nhóm mới nhập tự vào đúng hãng.
   await page.locator('#po_importLists').click();
