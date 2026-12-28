@@ -2,26 +2,6 @@
 
 // Giao diện Kênh Facebook. Dùng dữ liệu đã đọc, không tạo lịch hay gửi yêu cầu đăng.
 const postLayout = (() => {
-  const normalize = value => String(value || '').normalize('NFD')
-    .replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd').trim();
-  const codeOf = dir => String(dir || '').split(/[\\/]/).pop().match(/^\s*(K?\d{1,4})\s+(?=\S)/i)?.[1].toLowerCase() || '';
-  // Chỉ giữ mã thư mục. Không đọc Drive khi mở màn hình hoặc gõ tìm tên.
-  let codes = new Map(), codesAt = 0, readingCodes = false;
-  function rememberCodes(rows) {
-    codes = new Map(rows.map(row => [row.id,codeOf(row.dir)]));
-    codesAt = Date.now();
-  }
-  async function loadCodes() {
-    if (readingCodes || Date.now() - codesAt < 30000) return;
-    readingCodes = true;
-    try {
-      const data = await api('/api/drive','GET',null,true);
-      rememberCodes(data.rows);
-      filterJobs();
-    } catch {
-      flash('Chưa đọc được mã kho. Em vẫn có thể tìm theo tên.');
-    } finally { readingCodes = false; }
-  }
   const controls = $('#po_controlsDetails');
   const post = $('#post');
   const create = $('#po_quickCreate');
@@ -53,7 +33,7 @@ const postLayout = (() => {
     if (!PO) return;
     create.hidden = pane === 'tong' && !poEd;
     if (pane === 'jobs' && !poEd) {
-      jobIndex = new Map(PO.jobs.map(j => [String(j.id), {item:j.itemId, text:normalize([j.title, j.item?.name, codeOf(j.srcDir)].join(' '))}]));
+      jobIndex = new Map(PO.jobs.map(j => [String(j.id), {code:j.code, name:[j.title, j.item?.name].join(' ')}]));
       postJobs.draw();
     }
     if (pane === 'lists') window.postGroups?.draw();
@@ -80,39 +60,28 @@ const postLayout = (() => {
       backTo = null;
     }
   }
-  function filter(rows, match, empty) {
+  function filter(rows, match) {
     let count = 0;
     for (const row of rows) {
       row.hidden = !match(row);
       if (!row.hidden) count++;
     }
-    $(empty).hidden = !rows.length || count > 0;
+    $('#po_empty').hidden = !rows.length || count > 0;
   }
   function filterJobs() {
-    const query = normalize($('#po_find').value), state = $('#po_filter').value, source = $('#po_source').value;
+    const match = itemMatch($('#po_find').value), state = $('#po_filter').value, source = $('#po_source').value;
     const account = postJobs.account();
     $('#po_jobMore').textContent = source ? 'Thêm · 1' : 'Thêm';
-    const numeric = /^k?\d{1,4}$/.test(query);
-    if (numeric) loadCodes();
     filter($$('#po_jobs [data-job-row]'), row => {
-      const job = jobIndex.get(row.dataset.jobRow);
       if (state ? state !== row.dataset.state : row.dataset.state === 'sold') return false;
       if (account && account !== row.dataset.account) return false;
       if (source && source !== row.dataset.source) return false;
-      return !query || job?.text.includes(query) || (numeric && codes.get(job?.item)?.includes(query));
-    }, '#po_empty');
-  }
-  function filterWaiting(rows) {
-    if (Array.isArray(rows)) rememberCodes(rows);
-    const query = normalize($('#pw_find').value);
-    filter($$('#pw_list .pw-card'), row => !query ||
-      normalize(row.querySelector('.pw-h b')?.textContent || row.textContent).includes(query) ||
-      codes.get(row.querySelector('[data-record-sale]')?.dataset.recordSale)?.includes(query), '#pw_empty');
+      return match(jobIndex.get(row.dataset.jobRow) || {});
+    });
   }
   $('#po_find').addEventListener('input', filterJobs);
   $('#po_filter').addEventListener('change', filterJobs);
   $('#po_source').addEventListener('change', filterJobs);
-  $('#pw_find').addEventListener('input', filterWaiting);
   controls.addEventListener('toggle', () => { if (controls.open) accHealth.draw(); });
   $('#po_activity').addEventListener('toggle', e => { if (e.target.open) poMy(); });
   // Popover gốc hỗ trợ Escape, bấm ngoài để đóng và không bị bảng cắt.
@@ -138,5 +107,5 @@ const postLayout = (() => {
   post.addEventListener('click', e => { if (e.target.closest('.po-menu button')) closeMenu(); });
   window.addEventListener('scroll', positionMenu, {passive:true});
   window.addEventListener('resize', positionMenu);
-  return {show, edit, status, filterJobs, filterWaiting};
+  return {show, edit, status, filterJobs};
 })();

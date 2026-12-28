@@ -204,7 +204,7 @@ for (const width of [1280, 640]) {
     await visible.waitFor();
     assert.equal(await visible.locator('[data-remove]').isVisible(),false);
     await visible.locator('.pw-more').click();
-    await visible.getByRole('button',{name:'Ẩn',exact:true}).click();
+    await visible.getByRole('button',{name:'Để sau',exact:true}).click();
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=later]').click();
     await visible.locator('.pw-more').click();
@@ -212,7 +212,7 @@ for (const width of [1280, 640]) {
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=can]').click();
     assert.match(await visible.innerText(), width === 640 ? /2m5/ : /2m3/);
-    assert.match(await visible.locator('.pw-primary').innerText(), /Sửa caption nháp|Tạo bài/);
+    assert.match(await visible.locator('.pw-primary').innerText(), /^Soạn bài$/);
     if (width === 640) {
       const photo = visible.locator('.pw-ph img');
       await photo.scrollIntoViewIfNeeded();

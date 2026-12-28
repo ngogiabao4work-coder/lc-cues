@@ -122,7 +122,8 @@ function originalState(engine,buyerCount) {
       const gs=st.groupsOf(j,s),acc=st.accFor(j,s);
       const r=x.prepare("SELECT MAX(postedAt) t,COUNT(*) n,SUM(buyers) b FROM ppost WHERE jobId=? AND status='ok' AND link!=''").get(j.id);
       const manualIssue=st.stockIssue(j,true);
-      return {...j,priceWarnings:st.priceTextReport(j,s).unsure,nGroups:gs.length,accNow:acc,due:acc&&!manualIssue?st.dueGroups(j,acc,s).length:0,
+      const stt=x.prepare('SELECT stt FROM items WHERE id=?').get(j.itemId)?.stt;
+      return {...j,code:stt?String(stt).padStart(3,'0'):'',priceWarnings:st.priceTextReport(j,s).unsure,nGroups:gs.length,accNow:acc,due:acc&&!manualIssue?st.dueGroups(j,acc,s).length:0,
         manualIssue,setupIssue:j.kind==='tong'?st.tongSetupIssue(j,s):undefined,autoIssue:st.stockIssue(j),refused:st.holdText(j),priceMissing:!!j.itemId&&!st.priceOf(j),saleOrderId:orders.get(j.itemId)||0,
         caps:Object.fromEntries(s.accs.map(a=>{
           const c=st.captionFor(j,a.id);

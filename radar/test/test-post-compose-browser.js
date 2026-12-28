@@ -115,6 +115,7 @@ test('Tạo bài: caption nháp về muộn không đè chữ đang gõ', async 
 
 test('khung xem trước ghi đúng khoảng giờ bình luận đầu, tắt bình luận đầu thì ẩn', async t => {
   const page = await open(t, '#post/wait');
+  await page.locator('#pw_find').fill('#2');
   await page.locator('[data-new=m2]').click();
   await page.locator('#pe_fb').getByText('Sẽ bình luận sau 20–45 phút').waitFor();
   await page.locator('#po_mix [data-mix=first]').uncheck({ force: true });
@@ -122,4 +123,56 @@ test('khung xem trước ghi đúng khoảng giờ bình luận đầu, tắt b�
   await page.locator('#pe_fb [data-fb=theme]').click();
   assert.equal(await page.locator('#pe_fb .fb-comment').count(), 0);
   assert.equal(await page.locator('#pe_fb').getByText(/Sẽ bình luận/).count(), 0);
+});
+
+test('Chờ lên bài vẽ 12 thẻ, tìm trên mọi món theo mã và tên, Xem thêm ra phần còn lại', async t => {
+  const page = await open(t, '#post/wait'), cards = page.locator('#pw_list .pw-card'), rest = page.locator('#pw_rest'), find = page.locator('#pw_find');
+  await rest.waitFor();
+  assert.equal(await cards.count(), 12);
+  assert.equal(await rest.innerText(), 'Xem thêm 17 món');
+  const names = async () => (await cards.locator('.pw-h b').allInnerTexts()).sort();
+  for (const query of ['#28', '028', 'mau 28 cuetec', 'CUETEC mẫu 28']) {
+    await find.fill(query);
+    assert.deepEqual(await names(), ['Ngọn Cuetec mẫu 28'], query);
+    assert.equal(await rest.isVisible(), false);
+  }
+  await find.fill('không có món này');
+  await page.locator('#pw_empty').waitFor();
+  assert.equal(await cards.count(), 0);
+  await find.fill('');
+  assert.equal(await cards.count(), 12);
+  await rest.click();
+  assert.equal(await cards.count(), 29);
+  assert.equal(await rest.isVisible(), false);
+  assert.equal(await cards.nth(12).evaluate(el => el.contains(document.activeElement)), true, 'con trỏ đi tiếp ở thẻ vừa hiện');
+
+  // Món chưa có bài ghi Soạn bài, cả màn chỉ còn một nút chính.
+  assert.equal(await cards.filter({ has: page.locator('[data-new=m2]') }).locator('.pw-primary').innerText(), 'Soạn bài');
+  assert.equal(await cards.filter({ has: page.locator('[data-item=m9]') }).locator('.pw-primary').innerText(), 'Bổ sung caption');
+  assert.deepEqual(await page.locator('#post .btn.pri:visible').allInnerTexts(), ['Tạo bài']);
+
+  // Mở từ màn khác tới món nằm sau nút Xem thêm vẫn tới đúng thẻ.
+  await page.locator('#pw_chips [data-k=can]').click();
+  assert.equal(await cards.count(), 12);
+  const hidden = await page.evaluate(() => { const drawn = new Set([...document.querySelectorAll('#pw_list [data-match-stock]')].map(el => el.dataset.matchStock));
+    return PO.items.map(i => i.id).find(id => id !== 'm1' && !drawn.has(id)); });
+  await page.evaluate(id => pwOpenMatch(id), hidden);
+  await page.waitForFunction(id => document.activeElement?.dataset.matchStock === id, hidden);
+});
+
+test('Bài đăng tìm theo mã kho kể cả món đã bán, món ký gửi theo mã K và KG, không đọc lại Drive', async t => {
+  const page = await open(t, '#post/jobs'), asked = [];
+  page.on('request', r => { if (new URL(r.url()).pathname === '/api/drive') asked.push(r.url()); });
+  await page.locator('#po_jobs tr[data-job-row]').first().waitFor();
+  const shown = () => page.locator('#po_jobs tr[data-job-row]:visible .po-job-name').allInnerTexts();
+  const find = page.locator('#po_find');
+  for (const [query, name] of [['#9', 'Ngọn Peri mẫu 9'], ['009', 'Ngọn Peri mẫu 9'], ['peri 9', 'Ngọn Peri mẫu 9'], ['K03', 'Ngọn ký gửi'], ['kg012', 'Ngọn ký gửi']]) {
+    await find.fill(query);
+    const rows = await shown();
+    assert.equal(rows.length, 1, query + ' → ' + rows);
+    assert.match(rows[0], new RegExp(name));
+  }
+  await find.fill('077');
+  assert.match((await shown()).join(), /Chuôi đã bán/);
+  assert.deepEqual(asked, []);
 });

@@ -145,7 +145,8 @@
 #post .po-tools[open] { flex-basis: 100%; }
 #post .po-tools[open] > .row { margin-top: 4px; }
 #post #pw_root > .card { background: transparent; border: 0; padding: 0; }
-#post #pw_root.pw-kgmode :is(.po-find, #pw_empty) { display: none; }
+#post #pw_root.pw-kgmode :is(.po-find, #pw_empty, #pw_rest) { display: none; }
+#post #pw_rest { margin-top: 12px; }
 #post #pw_meta { display: block; margin: 8px 0; overflow-wrap: anywhere; }
 #post :is(#pw_chips,#pw_side) { width: fit-content; }
 #post #pw_chips { border: 0; padding: 0; background: transparent; gap: 4px; }
