@@ -171,7 +171,7 @@ function report(items, folders, links) {
     const l = links.get(it.id) || { dir: '' }; const f = l.dir ? byDir.get(l.dir) : null; if (f) usedDirs.add(f.dir);
     const nSold = it.status === 'Đã bán';
     const sold = nSold || (f && f.where === 'ban');
-    rows.push({ id: it.id, name: String(it.name || '').trim(), status: it.status, price: it.price, cost: it.cost, url: it.url,
+    rows.push({ id: it.id, stt: it.stt, name: String(it.name || '').trim(), status: it.status, price: it.price, cost: it.cost, url: it.url,
       dir: f ? f.dir : '', where: f ? f.where : '', photos: f ? f.photos : [], heic: f ? f.heic : 0, videos: f ? f.videos : 0,
       score: l.score || 0, manual: !!l.manual, shared: !!l.shared, sold });
     const nm = String(it.name || '').trim();

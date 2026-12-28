@@ -71,6 +71,7 @@ after(async () => {
   if(path.dirname(fs.realpathSync(dir))===fs.realpathSync(os.tmpdir())) fs.rmSync(dir,{recursive:true,force:true});
 });
 
+const badge=async()=>(await (await fetch(base+'/api/post/state')).json()).waiting;
 async function load() {
   const response=await fetch(base+'/api/post/waiting');
   assert.equal(response.status,200);
@@ -95,6 +96,7 @@ test('món có bài đang bật không nằm trong Cần lên bài, kể cả kh
   assert.ok(p.row('bundle').inBundle);
   assert.ok(p.filters.can.includes('paused'));
   assert.deepEqual(Object.values(p.filters).flat().sort(),p.rows.map(r=>r.id).sort());
+  assert.equal(await badge(),p.filters.can.length,'số trên thẻ khớp danh sách');
   assert.equal(p.filters.live,undefined);
   assert.equal(p.filters.an,undefined);
 });
@@ -127,6 +129,7 @@ test('Ẩn một chạm, vẫn đọc lý do cũ và hiện lại trong Chưa đ
   assert.ok(p.filters.later.includes('empty'));
   assert.ok(!p.filters.can.includes('empty'));
   assert.equal(p.row('empty').later.reason,'Giá thấp');
+  assert.equal(await badge(),p.filters.can.length,'để sau thì số trên thẻ giảm theo');
   assert.equal((await post({itemId:'empty',back:true})).status,200);
   p=await load();
   assert.ok(p.filters.can.includes('empty'));
