@@ -429,7 +429,6 @@ nav.more-open .navmore{display:flex}
 @media (max-width:900px){nav .mtg{margin-top:0}.navmore{flex-direction:row}.navmore button{padding-left:var(--s-10px)}}
 .xtag{display:none!important}
 .po-review-row{border-top:1px solid var(--line);padding:var(--s3) 0}
-#po_reviewBtn[hidden]{display:none}
 #po_reviewPanel{scroll-margin-top:120px}
 .po-review-row summary{cursor:pointer;overflow-wrap:anywhere}
 .po-review-row form{margin:var(--s-10px) 0 0;display:grid;gap:var(--s2);max-width:560px}
@@ -780,7 +779,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
       <div id="po_advanced">
-        <button data-p="rep">🔎 Đối soát</button>
+        <button data-p="rep">🔎 Đối soát<span class="cnt" id="po_subRep" hidden></span></button>
         <button data-p="lists">👥 Nhóm đăng bài</button>
         <button data-p="cfg">⚙️ Cài đặt đăng bài</button>
       </div>
@@ -799,14 +798,14 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="row" style="justify-content:space-between;align-items:center">
       <div class="row"><label class="row" style="gap:var(--s2);font-weight:600;cursor:pointer"><input type="checkbox" id="po_on" onchange="poSet({postAuto:this.checked})"> Bật tự chạy</label>
         <span class="mut" id="po_onTxt"></span></div>
-      <div class="row" style="gap:var(--s-6px)"><button class="btn" id="po_reviewBtn" hidden onclick="poGoReview()">Đối soát lượt gửi</button><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch tự động</button></div>
+      <div class="row" style="gap:var(--s-6px)"><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch tự động</button></div>
     </div>
     <div id="po_accs" class="grid ah-grid"></div>
     <div id="ah_root"></div>
     <details class="help"><summary>Cách hoạt động & an toàn</summary>
       Mỗi acc có <b>một Chrome riêng</b> (đăng nhập 1 lần). Tới giờ, app vào từng nhóm, lướt một chút, bấm "Bạn viết gì đi…", gõ chữ, gắn ảnh, <b>kiểm chữ đủ – ảnh hiện – nút Đăng sáng</b> rồi mới bấm Đăng.<br>
-      <b>Giờ:</b> "App tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món cùng nhóm đăng lại sau số giờ đặt trong Cài đặt. "Em chọn giờ" chạy đúng giờ em đặt.<br>
-      <b>Nhóm:</b> "App tự chọn" lấy nhóm cùng hãng với món + nhóm chung ra khách nhiều nhất (khách hỏi mua dưới bài bán, bài cần mua), bỏ nhóm hãng khác / nhóm chết. "Em chọn list" đăng đúng list.<br>
+      <b>Giờ:</b> "Tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món cùng nhóm đăng lại sau số giờ đặt trong Cài đặt. "Chọn giờ" chạy đúng giờ em đặt.<br>
+      <b>Nhóm:</b> "Tự chọn" lấy nhóm cùng hãng với món + nhóm chung ra khách nhiều nhất (khách hỏi mua dưới bài bán, bài cần mua), bỏ nhóm hãng khác / nhóm chết. "Chọn danh sách" đăng đúng danh sách đó.<br>
       <b>Số nhóm mỗi ngày:</b> theo mức em chọn trong Cài đặt đăng bài. Tuần nào không bị cảnh báo thì tăng 30%, không vượt mức tối đa. Facebook cảnh báo thì acc nghỉ 24–72 giờ, hết nghỉ chạy nhẹ 3 ngày (10, 15 rồi 25 nhóm, chưa up, chưa bình luận đầu). Nhiều bài không lên, hoặc 4 nhóm khác nhau liền nhau không cho đăng → app tự dừng acc 72 giờ. Trong lúc nghỉ, món chuyển sang acc khác (dùng caption của acc đó).<br>
       <b>Ngẫu nhiên:</b> giãn cách không đều, 6–12 nhóm nghỉ 10–25 phút, xáo thứ tự nhóm, mỗi nhóm 1 bản spintax, gõ theo cụm, CN đăng nhẹ, hai câu bình luận đầu hoặc up của một acc cách nhau ít nhất 5 phút, trả lời khách sau 2–15 phút, mỗi khách 1 lần.<br>
       Bấm Đăng mà không chắc → ghi <b>không rõ</b>, KHÔNG đăng lại. Hỏng 3 nhóm liền → dừng (có ảnh chụp lỗi). Tự động hoá vẫn trái điều khoản Facebook: không có cách nào an toàn 100%.</details>
@@ -821,7 +820,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="pc-summary" role="group" aria-labelledby="pc_summaryTitle">
       <div class="pc-summary-head"><h2 id="pc_summaryTitle">Hôm nay</h2><span id="pc_scope" class="mut"></span></div>
       <div class="pc-stats" id="pc_stats"><p class="mut" role="status">Đang tải lịch…</p></div>
-      <button class="btn pri" id="pc_add">➕ Tạo lịch</button>
     </div>
     <div class="pc-bar">
       <div class="pc-tabs" id="pc_tabs" role="tablist" aria-label="Lọc theo tài khoản"></div>
@@ -869,6 +867,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="chips" id="pw_chips" role="group" aria-label="Trạng thái món"></div>
     <p id="pw_saleWarn" class="pw-sale-warning" role="status" hidden></p>
     <div id="pw_list" class="pw-grid"></div>
+    <button class="btn" id="pw_rest" type="button" hidden></button>
     <p class="po-empty" id="pw_empty" role="status" hidden>Không tìm thấy món trong mục này. Thử tên khác hoặc đổi bộ lọc.</p>
   </div>
 
@@ -914,15 +913,19 @@ tr.rsep:hover td{background:var(--warnbg)}
     <small class="mut" id="pe_price_note" role="status"></small></div>
     <div class="po-section-head pe-caption-head">
       <h3>Nội dung bài đăng</h3>
-      <details class="po-tools"><summary class="po-disclosure">Cách viết caption</summary>
-        <p class="mut">Soạn riêng cho từng tài khoản. Dùng <code>{a|b|c}</code> để thay đổi câu chữ. <code>{giá}</code> và <code>{giá mx}</code> lấy giá Kho khi đăng, ví dụ 2m5 và 2mx. Khi tài khoản chính bị chặn, Radar dùng nội dung của tài khoản thay thế.</p>
-      </details>
     </div>
+    <p class="mut" id="pe_howto" hidden>Soạn riêng cho từng tài khoản. Dùng <code>{a|b|c}</code> để thay đổi câu chữ. <code>{giá}</code> và <code>{giá mx}</code> lấy giá Kho khi đăng, ví dụ 2m5 và 2mx. Khi tài khoản chính bị chặn, Radar dùng nội dung của tài khoản thay thế.</p>
     <p class="mut" id="pe_draft_hint" role="status" hidden></p>
     <div class="row" style="flex-wrap:wrap;gap:var(--s2)">
       <div class="chips" id="pe_capTabs"></div>
       <button type="button" class="btn" id="pe_random" aria-haspopup="dialog" onclick="captionMaker.openSingle()">Random caption</button>
-      <button type="button" class="btn" id="pe_note_load" onclick="poLoadCaptionNote()" aria-controls="pe_note" aria-expanded="false" disabled>Nạp caption từ Drive</button>
+      <button type="button" class="btn po-disclosure" id="pe_capMore" popovertarget="pe_capMenu" aria-label="Thêm thao tác caption">Thêm</button>
+      <div popover class="po-menu" role="group" id="pe_capMenu" aria-label="Thao tác caption">
+        <button type="button" class="btn" onclick="poSpinHelp()">Mẫu spintax</button>
+        <button type="button" class="btn" onclick="poCapCopy()" title="Chép caption acc này sang các acc còn trống">Chép sang acc trống</button>
+        <button type="button" class="btn" id="pe_note_load" onclick="poLoadCaptionNote()" aria-controls="pe_note" aria-expanded="false" disabled>Nạp caption từ Drive</button>
+        <button type="button" class="btn" onclick="$('#pe_howto').hidden = !$('#pe_howto').hidden" aria-controls="pe_howto">Cách viết caption</button>
+      </div>
     </div>
     <div class="caption-note" id="pe_note" hidden>
       <div class="row" style="justify-content:space-between;gap:var(--s2)">
@@ -935,7 +938,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="pe-caption-layout">
       <div>
         <div class="cp-wrap"><div class="cp-mirror" aria-hidden="true"></div><textarea id="pe_cap" aria-label="Caption của acc đang chọn" style="min-height:230px;font-family:inherit;font-size:var(--fs-md)" oninput="poCapInput()"></textarea></div><div id="pe_price_review"></div>
-        <div class="row" style="gap:var(--s-6px);margin-top:var(--s-6px)"><button class="btn" onclick="poSpinHelp()">✨ Mẫu spintax</button><button class="btn" onclick="poCapCopy()" title="Chép caption acc này sang các acc còn trống">⧉ Chép sang acc trống</button><span id="pe_cnt" class="mut"></span></div>
+        <div class="row" style="gap:var(--s-6px);margin-top:var(--s-6px)"><span id="pe_cnt" class="mut"></span></div>
         <div id="pe_ban" style="margin-top:var(--s-6px)"></div>
         <div class="pe-photo-area">
           <div class="row pe-photo-heading"><h3>Ảnh <span id="pe_photoCount"></span></h3><span class="mut">Ảnh đầu làm bìa. App đăng theo thứ tự hiển thị.</span></div>
@@ -1055,8 +1058,10 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="po-section-head">
       <h2>Danh sách nhóm</h2>
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="po_groupFind" placeholder="Tìm nhóm hoặc danh sách" aria-label="Tìm danh sách hoặc nhóm" autocomplete="off"></label>
+      <select id="pg_sort" aria-label="Xếp nhóm theo"><option value="">Xem theo danh sách</option><option value="asks">Khách hỏi nhiều nhất</option><option value="orders">Đơn nhiều nhất</option></select>
       <button type="button" class="btn" aria-expanded="false" aria-controls="po_imp" id="po_importLists">Nhập nhóm</button>
     </div>
+    <p class="mut" id="pg_results"></p>
     <div id="po_imp" class="pg-import" hidden>
       <div><label class="f">Tên danh sách<input id="pi_name" placeholder="vd: Đa hãng 2"></label>
         <label class="f">Dán link nhóm, mỗi dòng một link, có thể kèm tên ở dòng trên<textarea id="pi_txt"></textarea></label>
@@ -2889,8 +2894,6 @@ const DAYN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DAYO = [1, 2, 3, 4, 5, 
 const POST_ST = { het_han: ['Không rõ', 'khac'], ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
   tu_choi: ['Bị từ chối', 'ban'], khong_len: ['Không lên bài', 'ban'], da_go: ['Đã gỡ', 'khac'], mat: ['Link không mở được', 'khac'], khong_thay: ['Không tìm thấy', 'khac'],
   loi: ['Lỗi', 'ban'], chua_vao: ['Chưa vào nhóm', 'ban'], bo: ['Bỏ qua', 'khac'], dung: ['Đã dừng', 'khac'], chan: ['FB chặn', 'ban'], thu: ['Chạy thử', 'hoi'] };
-const RUN_ST = { cho: 'Đang chờ', dang: 'Đang đăng', xong: 'Xong', bo: 'Bỏ', loi: 'Lỗi', chan: 'FB cảnh báo', dung: 'Dừng', lo: 'Lỡ giờ' };
-const PLAN_ST = { cho: '', dang: '▶', xong: '✓', bo: '✕', loi: '!' };
 const poTag = (t, c) => `<span class="tag" style="background:var(--${c}bg);color:var(--${c})">${esc(t)}</span>`;
 const hm = t => new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 const hhmm = t => new Date(t).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -2921,9 +2924,6 @@ async function readPost() {
   PO = next;
   const s = PO.settings;
   $('#po_on').checked = s.on; $('#po_onTxt').innerHTML = s.on ? '<b class="up">Đang chạy</b>. App tự đăng, up, trả lời khách khi đang mở' : 'Đang tắt. Bật lên thì app đăng theo Lịch đăng.';
-  const reviewButton = $('#po_reviewBtn');
-  reviewButton.hidden = !PO.reviewCount;
-  reviewButton.textContent = `Đối soát lượt gửi (${PO.reviewCount || 0})`;
   if (!poCfgTouched) poCfgFill();
   poLevels();
   postLayout.status(PO);
@@ -2970,7 +2970,7 @@ async function poDel(id) {
   flash('Đã xóa cấu hình món');
   return true;
 }
-async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nList không có trong app: ${r.missLists.join(', ')} – nhập list đó ở mục List nhóm hoặc chuyển món sang "App tự chọn".` : '')); } catch (e) { } loadPost(); }
+async function poImportLc(f) { if (!f) return; const txt = await f.text(); try { const r = await api('/api/post/import-lccues', 'POST', { json: txt }); alert(`Đã nhập ${r.made} món (đang TẮT – em mở từng món kiểm tra caption, ảnh rồi bật).` + (r.missLists.length ? `\nChưa có danh sách nhóm: ${r.missLists.join(', ')}. Nhập ở Nâng cao → Nhóm đăng bài, hoặc chuyển món sang "Tự chọn".` : '')); } catch (e) { } loadPost(); }
 /* ----- trình sửa món ----- */
 // Chỉ so sánh khi đổi bài hoặc lưu. Ảnh được lưu riêng ngay khi chọn.
 function poDraftState() {
@@ -3006,20 +3006,8 @@ function poEdit(id, preset) {
   for (const [account, text] of Object.entries(poEd.captions)) {
     poEd.captions[account] = CaptionCondition.withSlot(account, text);
   }
-  const added = {};
-  if (draft && item?.id === j.itemId) {
-    for (const a of PO.settings.accs) {
-      if (!poEd.captions[a.id]?.trim() && draft.captions[a.id]) {
-        poEd.captions[a.id] = added[a.id] = CaptionCondition.withSlot(a.id, draft.captions[a.id]);
-      }
-    }
-  }
-  const addedCount = Object.keys(added).length;
-  if (addedCount) poEd.prefilled = { itemId: j.itemId, captions: added };
-  const hint = $('#pe_draft_hint');
-  hint.hidden = !addedCount;
-  hint.className = draft?.warnings.length ? 'warnline' : 'mut';
-  hint.textContent = addedCount ? `${addedCount} caption ${draft.source === 'drive' ? 'từ note Drive' : 'theo thông tin kho'} đã điền sẵn. ${draft.warnings.join(' ') || 'Em có thể chỉnh lại trước khi lưu.'}` : '';
+  poCapAcc = null;
+  postDraft.fill(j.itemId, item?.id === j.itemId ? draft : null, id ? '' : j.title);
   $('#po_ed').style.display = ''; $('#po_edT').textContent = id ? 'Sửa: ' + (j.title || '') : 'Tạo bài';
   $('#pe_title').value = j.title; $('#pe_max').value = j.maxGroups || '';
   const items = item?.id === j.itemId && !PO.items.some(i => i.id === item.id) ? [...PO.items, item] : PO.items;
@@ -3030,7 +3018,7 @@ function poEdit(id, preset) {
   captionPrices.init(j);
   poCmtFill(j);
   { const kg = j.kind === 'kygui'; $('#pe_itemRow').hidden = kg; $('#pe_priceRow').hidden = !kg; $('#pe_srcDir').textContent = kg ? '📁 ' + (j.srcDir || '') : ''; if (kg) $('#po_edT').textContent = (id ? 'Sửa ký gửi: ' : 'Ký gửi: ') + (j.title || ''); }
-  poResetCaptionNote(); poResetPhotoPicker(); poCapAcc = null; poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
+  poResetCaptionNote(); poResetPhotoPicker(); poCapTab(j.acc); poModeDraw(); poTimesDraw(); poImgsDraw(); $('#pe_msg').textContent = '';
   postLayout.edit(true);
   fbFrame.editorOpen();
   poPricePanel();
@@ -3083,23 +3071,7 @@ function poCmtPrev() {
 function poEdClose() { clearTimeout(_pvT); postLogo.close(); $('#po_ed').style.display = 'none'; poEd = null; poResetCaptionNote(); poResetPhotoPicker(); postLayout.edit(false); }
 function poItemPick() { poPricePanel(); setTimeout(() => window.poCmtPrev && poEd && poCmtPrev());
   poResetCaptionNote(); poResetPhotoPicker();
-  const itemId = $('#pe_item').value;
-  if (poEd?.prefilled && poEd.prefilled.itemId !== itemId) {
-    for (const [acc, initial] of Object.entries(poEd.prefilled.captions)) {
-      const value = acc === poCapAcc ? $('#pe_cap').value : poEd.captions[acc];
-      if (value !== initial) continue;
-      delete poEd.captions[acc];
-      if (acc === poCapAcc) $('#pe_cap').value = '';
-    }
-    poEd.prefilled = null;
-    poCapTab(poCapAcc);
-    const hint = $('#pe_draft_hint');
-    hint.hidden = false;
-    hint.className = 'warnline';
-    hint.textContent = 'Em vừa đổi món. Soát lại các caption đã sửa trước khi lưu.';
-  }
-  const it = PO.items.find(i => i.id === itemId);
-  if (it && !$('#pe_title').value.trim()) { $('#pe_title').value = it.name; poGroupsPrev(); }
+  if (poEd) postDraft.pick();
 }
 
 let poCaptionNote = null, poCaptionNoteRequest = 0;
@@ -3115,7 +3087,7 @@ function poResetCaptionNote(restoreFocus = false) {
   $('#pe_note_status').className = 'mut';
   $('#pe_note_list').replaceChildren();
   $('#pe_note_list').hidden = true;
-  if (restoreFocus) button.focus();
+  if (restoreFocus) $('#pe_capMore').focus();
 }
 
 async function poLoadCaptionNote() {
@@ -3213,7 +3185,7 @@ function poModeDraw() {
   const w = PO.hourWeights, mx = Math.max(...w);
   $('#pe_tAuto').innerHTML = `App chia mỗi ngày thành các phiên 6–10 nhóm, giờ bốc ngẫu nhiên trong ${esc(PO.settings.winTxt.join('–'))}, dồn vào giờ khách hay hỏi (cột cao):<div style="display:flex;gap:var(--s-2px);align-items:flex-end;height:46px;margin:var(--s-6px) 0 var(--s-2px)">${w.map((v, h) => `<div title="${h}h" style="flex:1;height:${Math.max(2, v / mx * 44)}px;background:${v ? 'var(--acc)' : 'var(--line)'};border-radius:calc(var(--r-xs) / 2) calc(var(--r-xs) / 2) 0 0;opacity:${v ? .4 + .6 * v / mx : 1}"></div>`).join('')}</div><div class="row" style="justify-content:space-between;font-size:var(--fs-xs)"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>23h</span></div>Cùng món, cùng nhóm đăng lại sau ${PO.settings.repostMin}–${PO.settings.repostMax} giờ.`;
   $('#pe_gAuto').style.display = poEd.groupMode === 'auto' ? '' : 'none';
-  $('#pe_lists').innerHTML = poEd.groupMode === 'list' ? (PO.lists.map(l => `<label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)"><input type="checkbox" value="${l.id}" ${poEd.lists.includes(l.id) ? 'checked' : ''} onchange="poEd.lists=$$('#pe_lists input:checked').map(i=>+i.value);poGroupsPrev()">${esc(l.name)} <span class="mut">${l.n} nhóm${l.dead ? ` · <span class="down">${l.dead} chết</span>` : ''}</span></label>`).join('') || '<span class="mut">Chưa có list – nhập ở mục List nhóm</span>') : '';
+  $('#pe_lists').innerHTML = poEd.groupMode === 'list' ? (PO.lists.map(l => `<label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)"><input type="checkbox" value="${l.id}" ${poEd.lists.includes(l.id) ? 'checked' : ''} onchange="poEd.lists=$$('#pe_lists input:checked').map(i=>+i.value);poGroupsPrev()">${esc(l.name)} <span class="mut">${l.n} nhóm${l.dead ? ` · <span class="down">${l.dead} chết</span>` : ''}</span></label>`).join('') || '<span class="mut">Chưa có danh sách nhóm. Nhập ở Nâng cao → Nhóm đăng bài</span>') : '';
   poGroupsPrev();
 }
 let _gpT = 0;
@@ -3469,7 +3441,7 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   if (!quiet && active) {
     const warn = [];
     if (!(b.captions[acc] || '').trim()) warn.push(`Acc chính (${accName(acc)}) chưa có caption`);
-    if (b.groupMode === 'list' && !b.lists.length) warn.push('Chưa chọn list nhóm');
+    if (b.groupMode === 'list' && !b.lists.length) warn.push('Chưa chọn danh sách nhóm');
     if (b.timeMode === 'manual' && (!b.times.length || !b.days.length)) warn.push('Chưa chọn giờ / ngày');
     if (photoless) warn.push(postJobs.NO_PHOTO);
     if (warn.length && !confirm((editor.active ? 'Lưu thay đổi dù còn thiếu?' : 'Bật đăng dù còn thiếu?') + '\n• ' + warn.join('\n• '))) return;
@@ -3772,6 +3744,7 @@ document.addEventListener('keydown', e => {
 <script src="/watermark.js"></script>
 <script src="/post-buyers.js"></script>
 <script src="/post-jobs.js"></script>
+<script src="/post-draft.js"></script>
 <script src="/post-settings.js"></script>
 <script src="/post-mix.js"></script>
 <script src="/post-layout.js"></script>

@@ -1,15 +1,25 @@
 'use strict';
 const { spinCount, capIssues } = require('./poster');
 const { waitReason } = require('./buyer-reply');
+const { consignCode } = require('./consign-stock');
 const cache = new WeakMap();
 
-/* Câu lý do app chưa tự đáp, dùng chung cho Bài đăng và tab Khách. */
+/* Câu lý do app chưa tự đáp, dùng ở tab Khách. */
 function waitContext(st, s, now) {
   const at = new Date(now), minute = at.getHours() * 60 + at.getMinutes(), issues = new Map(), budgets = new Map();
   const once = (map, key, read) => { if (!map.has(key)) map.set(key, read()); return map.get(key); };
   return c => waitReason(c, { now, on: s.on, replyOn: s.replyOn,
     inWindow: minute >= s.win[0] && minute <= s.win[1], pausedUntil: Number(s.pausedUntil[c.acc] || 0),
     budget: once(budgets, c.acc, () => st.commentBudget(c.acc, s)), issue: once(issues, c.jobId, () => st.replyIssue(st.job(c.jobId))) });
+}
+
+/* Mã để tìm bài: số thứ tự Kho, còn món ký gửi là mã sổ KG012 kèm mã thư mục K03 nếu có.
+   Đọc cả món đã bán để bài cũ vẫn tìm ra theo mã. */
+function jobCodes(st) {
+  const stock = new Map(st.statement('stateCodes', 'SELECT id, stt FROM items WHERE stt > 0').all().map(r => [r.id, String(r.stt).padStart(3, '0')]));
+  const ledger = st.statement('hasLedger', "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='kg_item'").get();
+  const consign = new Map(ledger ? st.statement('stateConsign', 'SELECT id, job FROM kg_item WHERE job > 0').all().map(r => [r.job, consignCode(r.id)]) : []);
+  return j => stock.get(j.itemId) || [consign.get(j.id), String(j.srcDir || '').split(/[\\/]/).pop().match(/^\s*(KG?\d{1,4})\s/i)?.[1]].filter(Boolean).join(' ');
 }
 
 function readPostState(poster, newBuyerCount, revision) {
@@ -28,6 +38,7 @@ function readPostState(poster, newBuyerCount, revision) {
     const itemById = new Map(items.map(r => [r.id, r]));
     const totals = new Map(st.statement('stateTotals', `SELECT jobId, MAX(postedAt) t, COUNT(*) n, SUM(buyers) b
       FROM ppost WHERE status='ok' AND link!='' GROUP BY jobId`).all().map(r => [r.jobId,r]));
+    const code = jobCodes(st);
     const jobs = st.jobs().map(j => { const gs = st.groupsOf(j, s); const acc = st.accFor(j, s);
       const lastAt = totals.get(j.id) || {};
       let cached = entries.get(j.id);
@@ -51,16 +62,11 @@ function readPostState(poster, newBuyerCount, revision) {
         });
       }
       if (j.kind === 'tong') j.setupIssue = st.tongSetupIssue(j, s);
-      return { ...j, priceWarnings: cached.warnings, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
+      return { ...j, code: code(j), priceWarnings: cached.warnings, nGroups: gs.length, accNow: acc, due: acc && !manualIssue ? st.dueGroups(j, acc, s).length : 0,
         manualIssue, autoIssue: st.stockIssue(j), refused: st.holdText(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
         caps: cached.caps,
         item: itemById.get(j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
-    const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, p.jobId, p.postedAt, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
-      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer > 0 AND c.dismissedAt = 0 AND c.closedAt = 0 AND c.verified = ? ORDER BY c.replied = 1, CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
-    const wait = waitContext(st, s, Date.now());
-    const cust = buyerRows.all(1).map(c => ({ ...c, wait: wait(c) }));
-    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items, customers: cust,
-      unverifiedCustomers: buyerRows.all(0),
+    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items,
       newBuyers: newBuyerCount(),
       reviewCount: st.reviewPublications(1)[0]?.total || 0, mixInfo: st.tongMix(), upInfo: st.upSummary(), hourWeights: st.hourWeights() };
   });

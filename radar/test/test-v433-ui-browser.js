@@ -21,7 +21,7 @@ test.before(async () => {
   const db = new DB(), store = new PostStore(db);
   db.saveSettings({postAuto:false,commentBg:false,notionToken:'',aiKey:'',driveRoot:''});
   db.upsertItems([
-    {id:'ui-stock',name:'Món thử lịch',status:'Còn hàng',price:2000000},
+    {id:'ui-stock',stt:87,name:'Món thử lịch',status:'Còn hàng',price:2000000},
     {id:'ui-wait',name:'Món thử chưa có bài',status:'Còn hàng',price:1500000}
   ],{replace:true});
   const job = store.saveJob({title:'Món thử lịch',itemId:'ui-stock',acc:'ba',captions:{ba:'Bán món thử lịch'},timeMode:'manual',days:[0,1,2,3,4,5,6],times:['18:30']});
@@ -852,7 +852,6 @@ for (const [width,theme] of [[1366,'light'],[640,'dark']]) {
     const page = await navigationPage(t, {viewport:{width,height:850}, colorScheme:theme});
     await page.route(base + '/api/post/preview', r => r.continue());
     await page.route(base + '/api/post/fb-preview', r => r.continue());
-    await page.route(base + '/api/drive', r => r.fulfill({json:{rows:[{id:'ui-stock',dir:'Kho/087 Món thử lịch'}]}}));
     const writes = [], requests = [];
     page.on('request', r => {
       const path = new URL(r.url()).pathname;
@@ -877,10 +876,13 @@ for (const [width,theme] of [[1366,'light'],[640,'dark']]) {
     await job.waitFor();
     await page.locator('#po_find').fill('MON thu LICH');
     assert.equal(await job.isVisible(),true);
+    for (const query of ['087','#87']) {
+      await page.locator('#po_find').fill(query);
+      await job.waitFor();
+    }
+    await page.locator('#po_find').fill('#88');
+    await page.locator('#po_empty').waitFor();
     assert.equal(requests.includes('/api/drive'),false);
-    await page.locator('#po_find').fill('087');
-    await job.waitFor();
-    assert.equal(requests.filter(path => path === '/api/drive').length,1);
     await page.locator('#po_find').fill('MON thu LICH');
     await page.locator('#po_filter').selectOption('sold');
     await page.locator('#po_empty').waitFor();

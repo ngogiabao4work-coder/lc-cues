@@ -211,7 +211,7 @@ button.pw-missing{background:none;border:0;padding:0;font-family:inherit;text-de
 
 /* Kiểm tra thông tin cho món đã bán */
 #po_saleCnt{background:var(--ban);color:var(--white)}
-#po_saleBtn[hidden],#po_saleCnt[hidden],#pc_saleTask[hidden],#pw_saleScan[hidden],.pw-skip[hidden]{display:none}
+#po_saleBtn[hidden],#po_saleCnt[hidden],#pw_saleScan[hidden],.pw-skip[hidden]{display:none}
 #po_saleBtn,.pw-sale-task,#pw_chips [data-k=sales]{color:var(--ban)}
 #pw_chips [data-k=sales].on{background:var(--banbg);box-shadow:0 0 0 1px color-mix(in srgb,var(--ban) 28%,var(--line))}
 .pw-sale-task{display:block;width:100%;margin:var(--s-2px) 0 var(--s-10px);padding:var(--s-7px) 0;text-align:left;background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:var(--fs-sm);cursor:pointer}

@@ -122,16 +122,16 @@ function originalState(engine,buyerCount) {
       const gs=st.groupsOf(j,s),acc=st.accFor(j,s);
       const r=x.prepare("SELECT MAX(postedAt) t,COUNT(*) n,SUM(buyers) b FROM ppost WHERE jobId=? AND status='ok' AND link!=''").get(j.id);
       const manualIssue=st.stockIssue(j,true);
-      return {...j,priceWarnings:st.priceTextReport(j,s).unsure,nGroups:gs.length,accNow:acc,due:acc&&!manualIssue?st.dueGroups(j,acc,s).length:0,
+      const stt=x.prepare('SELECT stt FROM items WHERE id=?').get(j.itemId)?.stt;
+      return {...j,code:stt?String(stt).padStart(3,'0'):'',priceWarnings:st.priceTextReport(j,s).unsure,nGroups:gs.length,accNow:acc,due:acc&&!manualIssue?st.dueGroups(j,acc,s).length:0,
         manualIssue,setupIssue:j.kind==='tong'?st.tongSetupIssue(j,s):undefined,autoIssue:st.stockIssue(j),refused:st.holdText(j),priceMissing:!!j.itemId&&!st.priceOf(j),saleOrderId:orders.get(j.itemId)||0,
         caps:Object.fromEntries(s.accs.map(a=>{
           const c=st.captionFor(j,a.id);
           return [a.id,{spins:spinCount(c.text),issues:[...capIssues(c.text,s.banned),...(c.missing?['có {giá} nhưng món chưa có giá bán']:[])]}];
         })),item:items.find(i=>i.id===j.itemId)||null,lastAt:r.t||0,posts:r.n||0,buyers:r.b||0};
     });
-    const customers=x.prepare('SELECT c.*,p.link,p.groupName,p.acc,j.title FROM pcmt c JOIN ppost p ON p.id=c.postId LEFT JOIN pjob j ON j.id=p.jobId WHERE c.buyer=1 AND c.dismissedAt=0 AND c.verified=? ORDER BY c.seenAt DESC,c.id DESC LIMIT 60');
-    return {...engine.status(),settings:{...s,ramp:undefined},jobs,lists:st.lists().map(l=>({...l})),items,customers:customers.all(1),
-      unverifiedCustomers:customers.all(0),newBuyers:buyerCount(),reviewCount:st.reviewPublications(1)[0]?.total||0,mixInfo:st.tongMix(),upInfo:st.upSummary(),hourWeights:st.hourWeights()};
+    return {...engine.status(),settings:{...s,ramp:undefined},jobs,lists:st.lists().map(l=>({...l})),items,
+      newBuyers:buyerCount(),reviewCount:st.reviewPublications(1)[0]?.total||0,mixInfo:st.tongMix(),upInfo:st.upSummary(),hourWeights:st.hourWeights()};
   });
 }
 test('5.15 · toàn bộ JSON /api/post/state và làm mới caption khi giá Kho đổi',t=>{

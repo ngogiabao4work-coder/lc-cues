@@ -204,7 +204,7 @@ for (const width of [1280, 640]) {
     await visible.waitFor();
     assert.equal(await visible.locator('[data-remove]').isVisible(),false);
     await visible.locator('.pw-more').click();
-    await visible.getByRole('button',{name:'Ẩn',exact:true}).click();
+    await visible.getByRole('button',{name:'Để sau',exact:true}).click();
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=later]').click();
     await visible.locator('.pw-more').click();
@@ -212,7 +212,7 @@ for (const width of [1280, 640]) {
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=can]').click();
     assert.match(await visible.innerText(), width === 640 ? /2m5/ : /2m3/);
-    assert.match(await visible.locator('.pw-primary').innerText(), /Sửa caption nháp|Tạo bài/);
+    assert.match(await visible.locator('.pw-primary').innerText(), /^Soạn bài$/);
     if (width === 640) {
       const photo = visible.locator('.pw-ph img');
       await photo.scrollIntoViewIfNeeded();
@@ -563,6 +563,8 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
   await page.locator('#po_sub [data-p=jobs]').click();
   await page.locator('#po_new').click();
   await page.locator('#pe_item').selectOption('mobile');
+  await page.locator('#pe_draft_hint').getByText(/3 caption theo thông tin kho/).waitFor();
+  const drafted = await page.locator('#pe_cap').inputValue();
   const pending = Promise.withResolvers(), release = Promise.withResolvers();
   await page.route('**/api/post/preview', async route => {
     if (route.request().postDataJSON().caption !== '{giá mx}') return route.continue();
@@ -589,7 +591,7 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
     await page.locator('#rc_copy').click();
     assert.equal(await page.evaluate(() => window.testCopy), await preview.innerText());
   }
-  assert.equal(await page.locator('#pe_cap').inputValue(), '');
+  assert.equal(await page.locator('#pe_cap').inputValue(), drafted, 'xem Random không đụng tới caption đang soạn');
 });
 
 test('tải trùng chỉ đọc một lần, giữ ô giá và con trỏ, báo lag không gửi bản nháp',async t=>{

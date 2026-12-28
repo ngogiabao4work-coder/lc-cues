@@ -49,7 +49,7 @@ const poster = new PostEngine(db, { recover: false });
 require('./src/toast').enable();   // chỉ app thật mới hiện thông báo trên máy
 const { DriveLink, drivePhotoFile, postFolderPhotos } = require('./src/drive');
 const { readCaptionNote } = require('./src/caption-note');
-const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForWaitingItem } = require('./src/caption-draft');
+const { DRAFT_ACCOUNTS, makeCaptionDraft, draftForItem, draftForWaitingItem } = require('./src/caption-draft');
 const PriceSync = require('./src/price-sync');
 const tong = require('./src/tong');
 const tongKit = require('./src/tong-kit');
@@ -101,6 +101,7 @@ const { notionId } = require('./src/match');
 const sales = new SalesStore(db, drive);
 const { calendarDays } = require('./src/calendar-days');
 const { stateReader } = require('./src/post-state');
+const { waitingItems, waitingCount } = require('./src/post-waiting');
 const autoReview = require('./src/auto-review');
 const { loadChanged } = require('./src/up-advice');
 const upBlock = require('./src/up-block');
@@ -235,7 +236,8 @@ const viewer = new Viewer(db);
 const messFeed = require('./src/mess-feed').createFeed({ db, poster, dataDir: DATA_DIR });
 const ai = startAIWorker(db, revisions);
 poster.askAI = (message, read) => ask(db.getSettings(), message, read, ai);
-const poolReport = () => ({ ...groupPool.report(poster.store), ai: { ready: ['geminiKey', 'groqKey', 'openrouterKey'].some(k => db.getSettings()[k]) } });
+const { addResults } = require('./src/group-results');
+const poolReport = () => ({ ...addResults(poster.store, groupPool.report(poster.store)), ai: { ready: ['geminiKey', 'groqKey', 'openrouterKey'].some(k => db.getSettings()[k]) } });
 const { backup, lastBackup, scheduleBackup, BACKUP_DIR } = require('./src/backup');
 const { weeklyBackup, folder } = require('./src/weekly-backup');
 const copyWeekly = weeklyBackup(db);
@@ -374,6 +376,8 @@ function jobCover(job) {
 }
 
 const newBuyerCount = () => db.db.prepare(`SELECT COUNT(*) n FROM pcmt WHERE buyer > 0 AND replied != 1 AND dismissedAt = 0 AND closedAt = 0 AND verified = 1`).get().n;
+const waitingNow = (rows = drive.state().rows) => waitingItems(poster.store, rows, waitLater(db.getSettings(), poster.store.jobs()));
+const postState = stateReader(poster, newBuyerCount, revisions);
 
 const driveThumbs = require('./src/drive-thumbs').createThumbs({dataDir:DATA_DIR,mediaDir:MEDIA_DIR});
 const fbPreview=require('./src/fb-preview').createPreview({store:poster.store,mediaDir:MEDIA_DIR,dataDir:DATA_DIR,drive,thumbs:driveThumbs});
@@ -497,18 +501,6 @@ const routes = {
   /* Trạng thái theo bài đang bật, số lượt theo link đã xác nhận. */
   'GET /api/post/waiting': async () => {
     const s = db.getSettings(), d = drive.state(), now = Date.now();
-    const jobs = poster.store.jobs();
-    const bundles = new Set();
-    const jobsByItem = new Map();
-    for (const job of jobs) {
-      if (job.itemId && job.status !== 'daban') {
-        if (!jobsByItem.has(job.itemId)) jobsByItem.set(job.itemId,[]);
-        jobsByItem.get(job.itemId).push(job);
-      }
-      if (job.kind !== 'tong' || !Array.isArray(job.members) || job.members.some(m=>!m?.itemId) || poster.store.tongIssue(job)) continue;
-      for (const member of job.members) bundles.add(member.itemId);
-    }
-    const later = waitLater(s, jobs);
     const captionAccounts = poster.store.settings().accs.filter(a => DRAFT_ACCOUNTS.includes(a.id));
     const target = captionAccounts.length;
     const waitDays = s.postWaitDays, day = 86400e3;
@@ -520,14 +512,9 @@ const routes = {
       WHERE p.status = 'ok' AND p.link != '' AND ${itemKey} != ''
       GROUP BY ${itemKey}`).all().map(p => [p.itemId, p]));
     const out = [];
-    for (const r of d.rows) {
-      if (r.status === 'Đã bán' || r.status === 'Đã xoá' || r.sold || sales.activeOrder(r.id) || sales.hold(r.id)) continue;
-      if (later[r.id]?.auto) continue;   // món vừa xử lý (xoá/ghi bán) – chờ đồng bộ
-      const js = jobsByItem.get(r.id) || [];
-      const act = js.filter(j => j.active);
+    for (const { row: r, jobs: js, inBundle, hasActive, later } of waitingNow(d.rows)) {
       const p = livePosts.get(r.id), liveAt = p?.t || 0;
       const days = liveAt ? Math.max(0, Math.floor((now - liveAt) / day)) : null;
-      const hasActive = act.length > 0 || bundles.has(r.id);
       const live = hasActive && liveAt > 0 && days < waitDays;
       let reason = 'ok', why = 'Có bài đã lên';
       if (!hasActive) { reason = 'moi'; why = js.length ? 'Bài đang tắt' : 'Chưa có bài'; }
@@ -535,7 +522,7 @@ const routes = {
       const itemJobs = js.map(j => ({ id: j.id, title: j.title, active: !!j.active, cover: jobCover(j),
         caps: captionAccounts.filter(a => String(j.captions?.[a.id] || '').trim()).length, imgs: (j.images || []).length }));
       const savedCaps = Math.max(0, ...itemJobs.map(j => j.caps));
-      out.push({ ...r, photos: r.photos.slice(0, 12), nPhotos: r.photos.length, reason, why, live, liveAt, later: later[r.id] || null, lastAt: liveAt, posted: p?.n || 0, groups: p?.g || 0, buyers: p?.b || 0, hasActive, inBundle:bundles.has(r.id),
+      out.push({ ...r, photos: r.photos.slice(0, 12), nPhotos: r.photos.length, reason, why, live, liveAt, later, lastAt: liveAt, posted: p?.n || 0, groups: p?.g || 0, buyers: p?.b || 0, hasActive, inBundle,
         jobs: itemJobs, savedCaps, captionMissing: target - savedCaps });
     }
     const drafts = out.filter(r => !r.later && (r.captionMissing || r.jobs.some(j => j.caps < target)));
@@ -555,6 +542,7 @@ const routes = {
     }
     return { rows: out, filters, unlinked, captionTarget: target, warns: d.warns, dirs: d.dirs, root: d.root, scannedAt: d.scannedAt, err: d.err, waitDays: s.postWaitDays, deadGroups: s.postDeadGroups };
   },
+  'GET /api/post/draft': (_, u) => draftForItem(db.db, String(u.searchParams.get('itemId') || '')),
   'GET /api/post/waiting/remove': (_, u) => remover.preview(String(u.searchParams.get('itemId') || ''), { complete:u.searchParams.get('complete') === '1' }),
   'POST /api/post/waiting/remove': b => remover.remove(b),
   'POST /api/post/waiting/later': b => {
@@ -625,7 +613,7 @@ const routes = {
     newBuyers: newBuyerCount(),
     busy: poster.store.settings().accs.some(a => poster.runners[a.id]?.busy)
   }),
-  'GET /api/post/state': stateReader(poster, newBuyerCount, revisions),
+  'GET /api/post/state': (_, u) => ({ ...postState(_, u), waiting: waitingCount(waitingNow()) }),
   /* v4.3.12: bình luận em đã gửi dưới bài của em (bình luận đầu / up / trả lời khách) */
   'GET /api/post/mycomments': (_, u) => {
     const days = Math.max(1, Math.min(30, Number(u.searchParams.get('days')) || 7));

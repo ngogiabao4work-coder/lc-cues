@@ -314,3 +314,26 @@ test('Báo cáo đơn lấy một ảnh chụp từ luồng đọc khi lượt �
     assert.ok(reader.running);
   } finally {await reader.close();}
 });
+
+test('khách hỏi và đơn theo nhóm: đơn không rõ nguồn đếm riêng, không chia cho nhóm nào',t=>{
+  const {x,db,store}=fixture(t), clock=Date.now();
+  require('../src/post-outcomes').routes(x);
+  const {addResults}=require('../src/group-results');
+  const post=(gid,age,buyers)=>Number(x.prepare(`INSERT INTO ppost(jobId,itemId,acc,gid,groupName,status,link,postedAt,buyers)
+    VALUES(1,'a','A',?,?,'ok','test',?,?)`).run(gid,'Nhóm '+gid,clock-age*day,buyers).lastInsertRowid);
+  const near=post('g1',5,3); post('g1',6,2); const old=post('g2',45,9); post('g3',2,0);
+  let id=0;
+  const order=(age,source,postId=0)=>{
+    const at=clock-age*day; id++;
+    x.prepare("INSERT INTO sales_lead(id,name,stage,createdAt,updatedAt) VALUES(?,'PRIVATE_NAME','won',?,?)").run(id,at,at);
+    x.prepare('INSERT INTO sales_order(id,leadId,itemId,itemName,amount,deposit,at) VALUES(?,?,?,?,1000,0,?)').run(id,id,'item'+id,'Mẫu '+id,at);
+    if(source) x.prepare('INSERT INTO post_order_source(orderId,source,postId) VALUES(?,?,?)').run(id,source,postId);
+  };
+  order(1,'post',near);
+  order(2,'post',old); order(3,'web'); order(4); order(5,'unknown'); order(40,'post',near);
+  const groups=['g1','g2','g3'].map(gid=>({gid}));
+  const r=addResults(store,{groups},clock);
+  assert.deepEqual(r.groups.map(g=>[g.gid,g.asks,g.orders]),[['g1',5,1],['g2',0,1],['g3',0,0]]);
+  assert.deepEqual(r.results,{days:30,matched:2,elsewhere:1,unknown:2});
+  assert.deepEqual(addResults(store,{groups:[]},clock-60*day).results,{days:30,matched:0,elsewhere:0,unknown:0});
+});

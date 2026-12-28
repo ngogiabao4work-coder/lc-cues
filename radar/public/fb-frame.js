@@ -115,7 +115,7 @@
       '<header><div><b>'+esc(r.groupName)+'</b><small>'+esc(r.accName)+' · Vừa xong · '+(/private|kín|riêng/i.test(r.groupPrivacy)?'🔒':'🌐')+'</small></div><span aria-hidden="true">···</span></header>'+
       '<div class="fb-caption"></div><div class="fb-photos"></div>'+
       '<footer><small>0 lượt</small><div class="fb-count"><span>👍 Thích</span><span>💬 Bình luận</span><span>↗ Chia sẻ</span></div>'+
-      (r.firstComment?'<div class="fb-comment"><div><b>'+esc(r.accName)+'</b><br>'+htmlText(r.firstComment)+'</div></div><small>Sẽ bình luận sau 5–20 phút</small>':'')+
+      (r.firstComment&&PO.settings.firstOn?'<div class="fb-comment"><div><b>'+esc(r.accName)+'</b><br>'+htmlText(r.firstComment)+'</div></div><small>Sẽ bình luận sau '+PO.settings.firstDelay.join('–')+' phút</small>':'')+
       '<details '+(state.ups?'open':'')+'><summary>Xem câu up</summary><b>Thường</b> · '+esc(r.upSamples[0]||'Chưa có câu phù hợp')+'<br><b>Có giá</b> · '+esc(r.upSamples[1]||'Chưa có giá')+'</details></footer></article></div>'+
       '<div class="fb-issues" role="status"></div>';
       const cap=panel.querySelector('.fb-caption');

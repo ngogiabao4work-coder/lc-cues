@@ -18,13 +18,15 @@ window.accHealth = (() => {
   }
   function run(a) {
     const up = PO.upInfo?.today?.[a.id];
+    const skipped = up && [up.full && `${up.full} lượt up bỏ vì hết lượt`, up.hot && `${up.hot} lượt up bỏ vì bài tự nổi`].filter(Boolean).join(' · ');
+    const upRest = a.upPausedUntil > Date.now() && `<span class="down">Up nghỉ tới ${hm(a.upPausedUntil)}</span>`;
     const now = restUntil(a) ? 'Món tự chuyển sang acc khác.'
       : (a.busy ? '<i class="dot on"></i>' : '') + postPhase(a) + (a.busy && a.cur ? ` (${a.cur.i}/${a.cur.n})` : '');
     const ease = a.ease && (restUntil(a) ? `Hết nghỉ sẽ chạy nhẹ ${a.ease.days} ngày đầu, tối đa ${a.ease.limit} nhóm ngày đầu.` : `Đang chạy nhẹ lại, ngày ${a.ease.day}/${a.ease.days}: tối đa ${a.ease.limit} nhóm, chưa up và chưa bình luận đầu.`);
     return `<p class="mut" title="Số nhóm tối đa hôm nay tự tăng mỗi tuần không bị cảnh báo, nền ${a.capBase}">${a.today}/${a.cap} nhóm · ${a.ups} lượt thử up · ${a.replies} lượt thử trả lời</p>
       <p>${now}${a.queue ? ` <span class="mut">· ${a.queue} lượt đang chờ</span>` : ''}</p>
       ${ease ? `<p>${ease}</p>` : ''}
-      ${up && (up.done || up.full || up.hot || a.upPausedUntil > Date.now()) ? `<p class="mut">Up hôm nay: ${up.done} đã làm · ${up.full} bỏ vì hết lượt · ${up.hot} bỏ vì bài tự nổi${a.upPausedUntil > Date.now() ? ` · <span class="down">Up nghỉ tới ${hm(a.upPausedUntil)}</span>` : ''}</p>` : ''}`;
+      ${skipped || upRest ? `<p class="mut">${[skipped, upRest].filter(Boolean).join(' · ')}</p>` : ''}`;
   }
   const form = a => `<form class="ah-form" data-acc="${esc(a.id)}"><label>Hạn chế đến hết ngày
       <input type="date" name="until" required min="${day(Date.now())}" value="${day(restUntil(a) || Date.now() + 7 * 86400e3)}"></label>
