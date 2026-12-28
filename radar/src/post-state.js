@@ -4,7 +4,7 @@ const { waitReason } = require('./buyer-reply');
 const { consignCode } = require('./consign-stock');
 const cache = new WeakMap();
 
-/* Câu lý do app chưa tự đáp, dùng chung cho Bài đăng và tab Khách. */
+/* Câu lý do app chưa tự đáp, dùng ở tab Khách. */
 function waitContext(st, s, now) {
   const at = new Date(now), minute = at.getHours() * 60 + at.getMinutes(), issues = new Map(), budgets = new Map();
   const once = (map, key, read) => { if (!map.has(key)) map.set(key, read()); return map.get(key); };
@@ -66,12 +66,7 @@ function readPostState(poster, newBuyerCount, revision) {
         manualIssue, autoIssue: st.stockIssue(j), refused: st.holdText(j), priceMissing: !!j.itemId && !st.priceOf(j), saleOrderId: saleOrders.get(j.itemId) || 0,
         caps: cached.caps,
         item: itemById.get(j.itemId) || null, lastAt: lastAt.t || 0, posts: lastAt.n || 0, buyers: lastAt.b || 0 }; });
-    const buyerRows = st.statement('stateBuyers', `SELECT c.*, p.link, p.groupName, p.acc, p.jobId, p.postedAt, j.title FROM pcmt c JOIN ppost p ON p.id = c.postId
-      LEFT JOIN pjob j ON j.id = p.jobId WHERE c.buyer > 0 AND c.dismissedAt = 0 AND c.closedAt = 0 AND c.verified = ? ORDER BY c.replied = 1, CASE WHEN c.askedAt > 0 THEN c.askedAt ELSE c.seenAt END DESC, c.id DESC LIMIT 60`);
-    const wait = waitContext(st, s, Date.now());
-    const cust = buyerRows.all(1).map(c => ({ ...c, wait: wait(c) }));
-    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items, customers: cust,
-      unverifiedCustomers: buyerRows.all(0),
+    return { ...poster.status(), settings: { ...s, ramp: undefined }, jobs, lists: st.lists().map(l => ({ ...l })), items,
       newBuyers: newBuyerCount(),
       reviewCount: st.reviewPublications(1)[0]?.total || 0, mixInfo: st.tongMix(), upInfo: st.upSummary(), hourWeights: st.hourWeights() };
   });
