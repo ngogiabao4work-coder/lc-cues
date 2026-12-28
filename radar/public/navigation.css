@@ -14,7 +14,7 @@
   outline: 2px solid var(--white);
   outline-offset: 1px;
 }
-#nav .cnt, #po_sub .cnt, #pw_kgN {
+#nav .cnt, #po_sub .cnt {
   flex: none;
   min-width: 22px;
   height: 20px;
@@ -32,10 +32,10 @@
 #nav .cnt { margin-left: auto; font-stretch: 88%; box-shadow: 0 0 0 2px var(--ball, var(--ball1)); }
 #nav #cmCnt { --ball: var(--ball2); }
 #nav #poCnt { --ball: var(--ball3); }
-#nav .cnt[hidden], #po_sub .cnt[hidden], #pw_kgN:is([hidden], :empty) { display: none; }
+#nav .cnt[hidden], #po_sub .cnt[hidden] { display: none; }
 #nav button.pc-live::after { position: absolute; top: var(--s-6px); left: var(--s-28px); }
 #po_sub button.on { border-bottom-color: var(--ink); font-weight: 700; }
-#po_sub .cnt, #pw_kgN { background: var(--ball1); }
+#po_sub .cnt { background: var(--ball1); }
 #po_sub button { flex: none; }
 #rd_sub { margin-top: 0; overscroll-behavior-x: contain; }
 #rd_sub[hidden] { display: none; }

@@ -128,13 +128,13 @@ const postLayout = (() => {
     menu.style.bottom = above ? (innerHeight - r.top + 4) + 'px' : 'auto';
     menu.style.maxHeight = Math.max(80, (above ? r.top : innerHeight - r.bottom) - 12) + 'px';
   }
-  post.addEventListener('beforetoggle', e => {
+  document.addEventListener('beforetoggle', e => {
     if (!e.target.matches('.po-menu')) return;
     activeMenu = e.newState === 'open' ? e.target : null;
     if (activeMenu) positionMenu();
   }, true);
   function closeMenu() { if (activeMenu?.matches(':popover-open')) activeMenu.hidePopover(); }
-  post.addEventListener('click', e => { if (e.target.closest('.po-menu button')) closeMenu(); });
+  document.addEventListener('click', e => { if (e.target.closest('.po-menu button')) closeMenu(); });
   window.addEventListener('scroll', positionMenu, {passive:true});
   window.addEventListener('resize', positionMenu);
   return {show, edit, status, filterJobs, filterWaiting};

@@ -441,6 +441,6 @@ async function checkPrices(page,url,snap){
   await price.click();
   await dialog.locator('[data-pr-key=dang]').waitFor();
   await dialog.locator('#pr_close').click();
-  await page.goto(url+'/#post/wait/kg');
+  await page.goto(url+'/#warehouse/kg');
   console.log('Bảng giá + hộp thoại + Thử lại + lưu nhiều + xung đột OK');
 }

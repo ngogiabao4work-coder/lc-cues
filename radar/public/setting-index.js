@@ -22,7 +22,7 @@ const settingIndex = (() => {
     ['Tài khoản quét','acc dang nhap facebook them bat tat','ctl','accBody'],
     ['Chế độ quét','san khach cham diem tuy chinh toc do','ctl','sp_box'],
     ['Hiệu quả tài khoản quét','acc cham diem','ctl','ctl_scores'],
-    ['Drive → Notion, tự ghi bán','tu tao mon dong bo thu muc anh','ctl','stockImportBtn'],
+    ['Drive → Notion, tự ghi bán','tu tao mon dong bo thu muc anh','warehouse/folders','stockImportBtn'],
     ['Nhật ký','log loi lich su','ctl','log'],
     ['Nhật ký bật/tắt Radar','log tat mo app','ctl','exitHistory'],
     ['Báo lag, chụp mẫu trang','cham do tre truc trac','ctl','lagCapture'],

@@ -2,7 +2,7 @@
 
 /* Màn Kho: tab, lưới món, lọc, chọn nhiều, thanh đăng web và link so sánh.
    Chỉ ghi vào #wh_main. Bảng giá ở #wh_prices do prices.js lo, từng món do itemPanel lo. */
-const warehouse = (() => {
+window.warehouse = (() => {
   const root = $('#wh_main');
   const picked = new Set();
   let rows = [], web = {}, comparisons = [], folders = 0, loadedAt = 0, revision = 0, loadError = '', seen = '', timer;
@@ -26,16 +26,24 @@ const warehouse = (() => {
     ['hidden','Đang ẩn trên web',r=>r.web.state==='hidden'],
     ['waiting','Chờ đăng web',waiting]   // chỉ mở từ thanh đăng web
   ];
+  // Mục này là màn thư mục ảnh ở #wh_folders, không phải bộ lọc món.
+  const onFolders = () => mode==='issues' && check==='folders';
+  // Thiếu ảnh, giá, mã hoặc loại thì chưa bán được. Ô thông số còn trống chỉ để bổ sung dần.
+  const urgent = r => lacks(r).filter(m=>/^(Ảnh|Giá|Mã|STT|Loại)/.test(m));
+  const details = r => lacks(r).filter(m=>!urgent(r).includes(m));
   const checks = [
-    ['all','Tất cả',r=>!offWeb(r) && lacks(r).length>0],
+    ['all','Tất cả',r=>!offWeb(r) && urgent(r).length>0],
     ['photo','Thiếu ảnh',r=>!offWeb(r) && !r.photos.length],
     ['price','Thiếu giá',r=>!offWeb(r) && !r.price && !r.held],
     ['type','Sai loại',r=>r.missing.includes('Loại không khớp tên')],
-    ['code','Thiếu mã',r=>!offWeb(r) && !r.code]
+    ['notype','Chưa phân loại',r=>!offWeb(r) && r.missing.includes('Loại')],
+    ['code','Thiếu mã',r=>!offWeb(r) && !r.code],
+    ['specs','Thiếu thông số',r=>!offWeb(r) && details(r).length>0],   // không cộng vào số trên tab
+    ['folders','Thư mục ảnh',()=>false]
   ];
   const test = (list,key) => list.find(item=>item[0]===key)[2];
   const money = price => price ? price.toLocaleString('vi-VN')+' ₫' : 'Hỏi giá';
-  const type = r => r.specs.type || 'Chưa phân loại';
+  const type = r => pricePanel.category(r);
   const label = r => (r.code ? '#'+r.code+' ' : '')+r.name;
   const find = id => rows.find(r=>r.id===id);
   const chosen = () => [...picked].map(find);
@@ -59,6 +67,7 @@ const warehouse = (() => {
             <select id="wh_type" aria-label="Loại hàng"></select>
             <select id="wh_sort" aria-label="Sắp xếp">${sorts.map(([key,title])=>`<option value="${key}">${title}</option>`).join('')}</select>
             <button data-wh="sync" title="Đồng bộ Notion và đọc lại ảnh trên Drive">${svgIco('refresh-cw')}Đồng bộ</button>
+            <button data-wh="folders">${svgIco('image-plus')}Thêm món từ thư mục ảnh</button>
             <button data-wh="links" title="Link so sánh gửi khách">${svgIco('external-link')}Link gửi khách<b id="wh_linkCount"></b></button>
           </div>
         </details>
@@ -100,7 +109,7 @@ const warehouse = (() => {
   }
   // Chỉ một việc trên thẻ. Hồ sơ giữ đầy đủ thông tin web và bài đăng.
   function status(r) {
-    if (mode==='issues') return 'Cần bổ sung '+lacks(r).join(', ');
+    if (mode==='issues') return 'Cần bổ sung '+(check==='specs' ? details(r) : urgent(r)).join(', ');
     const noPhoto = !r.photos.length && !r.cover && (offWeb(r) || r.missing.includes('Ảnh') || !web.error);
     const noPrice = !r.price && !r.held;
     if (noPhoto) return noPrice ? 'Thiếu ảnh và giá' : 'Thiếu ảnh';
@@ -111,12 +120,12 @@ const warehouse = (() => {
     if (now==='new' || now==='blocked') return 'Chưa lên web'+(why ? ': '+why : '');
     if (r.held || r.posts.active) return '';
     if (r.posts.jobs.some(j=>j.active && j.blocked)) return 'Bài tổng dừng';
-    return r.posts.jobs.length || r.posts.groups ? '' : 'Chưa đăng bài';
+    return r.posts.groups ? '' : r.posts.jobs.length ? 'Bài đang tắt' : 'Chưa đăng bài';
   }
   function body(r) {
     const tag = r.kg ? 'Ký gửi' : r.held ? 'Đang giữ cọc' : r.trade ? 'Nhận đổi' : '';
     const note = status(r);
-    return `<small>${[r.code?'#'+esc(r.code):'',type(r)===tag?'':esc(type(r)),tag?'<b>'+tag+'</b>':'',r.qty?'<b>Còn '+r.qty+' cây</b>':''].filter(Boolean).join(' · ')}</small>
+    return `<small>${[r.code?'#'+esc(r.code):'',type(r),tag?'<b>'+tag+'</b>':'',r.qty?'<b>Còn '+r.qty+' cây</b>':''].filter(Boolean).join(' · ')}</small>
       <span class="wh-name">${esc(r.name)}</span>
       ${r.price?`<span class="wh-price">${money(r.price)}</span>`:''}
       ${note?`<span class="wh-line">${esc(note)}</span>`:''}`;
@@ -146,7 +155,7 @@ const warehouse = (() => {
   /* ---------- lọc và sắp xếp ---------- */
   function matcher() {
     const match = itemMatch(query);
-    return r => match({code:r.code,name:r.name,brand:r.specs.brand,type:r.specs.type});
+    return r => match({code:r.code,name:r.name,brand:r.specs.brand,type:(r.specs.type || '')+' '+type(r)});
   }
   function ordered(list) {
     if (!sort) return list;
@@ -164,28 +173,40 @@ const warehouse = (() => {
     for (const b of root.querySelectorAll('.wh-tabs button')) b.setAttribute('aria-pressed',String(b.dataset.wh===mode));
     const todo = rows.filter(test(checks,'all')).length;
     setText($('#wh_todo'),todo?' · '+todo:'');
-    $('#wh_list').hidden = mode==='prices';
+    $('#wh_list').hidden = mode==='prices' || mode==='kg';
+    $('#wh_kg').hidden = mode!=='kg';
+    $('#wh_web').hidden = mode==='kg';
     $('#wh_prices').hidden = mode!=='prices';
     webBar();
     if (links.open) drawLinks();
-    if (mode==='prices') return;
+    const opening = $('#wh_folders').hidden && onFolders();
+    $('#wh_folders').hidden = !onFolders();
+    root.querySelector('.wh-tools').hidden = onFolders();
+    if (opening) {
+      window.stockPanel.open();
+      window.pwLoad(true);
+    }
+    if ($('#wh_list').hidden) return;
 
     // Đăng web xong thì hết món chờ, về lại đủ món để khỏi tưởng mất hàng.
     if (state==='waiting' && !rows.some(waiting)) state = '';
-    const types = [...new Set((issues ? rows.filter(test(checks,check)) : rows).map(type))];
+    const present = new Set((issues ? rows.filter(test(checks,check)) : rows).map(r=>r.category));
+    const types = [...pricePanel.categories.keys()].filter(key=>present.has(key));
     if (!issues && !types.includes(category)) category = '';
     const kind = types.includes(category) ? category : '';   // loại đang lọc ở lưới không có món cần kiểm tra thì tạm bỏ
-    const pool = rows.filter(r=>!kind || type(r)===kind);
+    const pool = rows.filter(r=>!kind || r.category===kind);
     const kinds = types.length>1 ? ['',...types] : [];
-    setText($('#wh_kind'),kind?' · '+kind:'');
-    put($('#wh_type'),kinds.map(t=>`<option value="${esc(t)}">${esc(t||'Mọi loại')}</option>`).join(''));
+    setText($('#wh_kind'),kind?' · '+pricePanel.categories.get(kind):'');
+    put($('#wh_type'),kinds.map(t=>`<option value="${t}">${pricePanel.categories.get(t) || 'Mọi loại'}</option>`).join(''));
     $('#wh_type').hidden = !kinds.length;
     $('#wh_type').value = kind;
     $('#wh_type').classList.toggle('is-on',!!kind);
     put($('#wh_checks'),!issues ? '' : checks.map(([key,title,ok])=>{
+      if (key==='folders') return chip('check',key,title+(folders?' · '+folders:''),key===check);
       const n = pool.filter(ok).length;
       return n || key==='all' || key===check ? chip('check',key,title+' · '+n,key===check) : '';
     }).join(''));
+    if (onFolders()) $('#wh_checks').scrollLeft = 9999;   // mục cuối dãy, màn hẹp phải kéo mới thấy
     const filter = $('#wh_state');
     filter.hidden = issues;
     put(filter,states.filter(([key])=>key!=='waiting' || key===state).map(([key,title,ok])=>
@@ -210,8 +231,7 @@ const warehouse = (() => {
       <button class="btn" data-wh="again">Thử lại</button>`);
     else if (!loadedAt) html.push('<p role="status">Đang đọc kho…</p>');
     else {
-      if (mode==='issues' && folders) html.push(`<button class="btn" data-wh="folders">${svgIco('image-plus')} ${folders} thư mục ảnh chưa thành món</button>`);
-      if (!shown) {
+      if (!shown && !onFolders()) {
         const text = !rows.length ? 'Kho chưa có món còn hàng. Bấm Thêm → Đồng bộ để lấy danh sách từ Notion.' :
           typed && filtered && elsewhere ? 'Không có ở mục này, còn '+elsewhere+' món khớp ở mục khác.' :
           typed ? 'Không tìm thấy món khớp.' :
@@ -224,7 +244,7 @@ const warehouse = (() => {
 
   /* ---------- thanh đăng web ---------- */
   function webBar() {
-    const box = $('#wh_web');
+    const box = $('#wh_web'), noTools = mode==='prices' || onFolders();   // hai màn này không có menu Thêm
     const items = web.pending || 0, shares = linksWaiting(), unknown = rows.find(r=>r.web.state==='unknown');
     // Đăng lỗi thì máy chủ cũng ghi lại đúng câu đó, chỉ nói một lần.
     const error = [deployError && 'Chưa đăng được. '+deployError,
@@ -250,7 +270,7 @@ const warehouse = (() => {
         (what?'Chưa biết web đang có gì. ':'')+'Đăng một lần để Kho theo dõi.');
       if (web.busy) notes.push('Đợi việc web đang chạy xong rồi đăng tiếp.');
       if (web.checking) notes.push('Đang kiểm ảnh.');
-      if (!web.connected) notes.push('Bấm '+(mode==='prices'?'':'Thêm → ')+'Đồng bộ để nối lại Kho Notion.');
+      if (!web.connected) notes.push('Bấm '+(noTools?'':'Thêm → ')+'Đồng bộ để nối lại Kho Notion.');
     }
     const calm = web.auto && !error.length && !unknown;
     put(box,`<div class="wh-web${calm?' is-calm':''}">
@@ -258,7 +278,7 @@ const warehouse = (() => {
         ${deploying?'':error.map(text=>'<p role="alert" class="wh-alert">'+esc(text)+'</p>').join('')}</div>
       <div class="wh-acts">
         ${shown && !deploying?`<button class="btn" data-wh="waiting" aria-pressed="${viewing}">${viewing?'Xem tất cả':'Xem '+shown+' món'}</button>`:''}
-        ${!web.connected && !deploying && mode==='prices'?'<button class="btn" data-wh="sync">Đồng bộ</button>':''}
+        ${!web.connected && !deploying && noTools?'<button class="btn" data-wh="sync">Đồng bộ</button>':''}
         ${what || unknown || error.length || deploying?`<button class="btn${calm?'':' pri'}" data-wh="deploy" ${deploying?'aria-busy="true"':web.busy?'disabled':''}>${deploying?'Đang đăng':deployError?'Đăng lại':web.auto && what?'Đăng ngay':'Đăng web'}</button>`:''}
       </div></div>`);
   }
@@ -274,6 +294,7 @@ const warehouse = (() => {
       const {message:done} = await api('/api/web/deploy','POST',{confirm:true},true);
       flash(done,5000);
       linkSay(done);
+      return true;
     } catch(e) {
       deployError = e.message || 'Mất kết nối với Radar.';
       linkSay('Chưa đăng được. '+deployError);
@@ -282,6 +303,21 @@ const warehouse = (() => {
       draw();
       await load();
     }
+  }
+
+  // Gọi từ hồ sơ món hoặc hộp ghi bán: vẫn là deploy(), nhưng ở đó không thấy thanh web nên báo lỗi tại chỗ.
+  // Trả về true khi đã đăng xong, false khi Long bấm Hủy hoặc đăng lỗi.
+  async function deployFrom(trigger) {
+    if (!loadedAt || web.busy) await load();
+    if (deploying || web.busy) {
+      flash('Radar đang xử lý web. Đợi xong rồi đăng tiếp.',5000);
+      return false;
+    }
+    deployError = '';
+    const work = !trigger || trigger.getAttribute('aria-busy')==='true' ? deploy() : ButtonUI.run(trigger,deploy);
+    const done = await work===true;
+    if (deployError) flash('Chưa đăng được. '+deployError,6000,true);
+    return done;
   }
 
   /* ---------- chọn nhiều món ---------- */
@@ -400,6 +436,7 @@ const warehouse = (() => {
         const i = featured.indexOf(r.code);
         return i<0 ? featured.length : i;
       };
+      for (const r of data.rows) if (!pricePanel.categories.has(r.category)) r.category = 'khac';
       rows = data.rows.sort((a,b)=>rank(a)-rank(b));
       web = data.web;
       comparisons = data.comparisons || [];
@@ -423,22 +460,36 @@ const warehouse = (() => {
     timer = setTimeout(()=>{ if (tab==='warehouse' && !document.hidden) load(); },ms);
   }
   async function countFolders() {
-    try { folders = (await api('/api/stock/import','GET',null,true)).rows.filter(r=>r.kind!=='ignored').length; }
-    catch { folders = 0; }
+    try { foldersRead(await api('/api/stock/import','GET',null,true)); }
+    catch { foldersRead({rows:[]}); }
+  }
+  function foldersRead(data) {
+    folders = data.rows.filter(r=>r.kind!=='ignored').length+(data.sold?.rows.length || 0);
     if (mode==='issues') draw();
   }
+  window.addEventListener('foldersread',e=>foldersRead(e.detail));
   // Đổi tab luôn qua show('warehouse',sub): navigation giữ địa chỉ và che vốn khi rời Bảng giá.
   // Không có sub thì về lưới, giữ nguyên bộ lọc đang dùng.
   function open(sub) {
-    mode = sub || 'catalog';
+    const next = sub==='folders' ? 'issues' : sub || 'catalog';
+    if (sub==='folders') check = 'folders';
+    else if (check==='folders') check = 'all';
+    if (next==='prices' && mode!=='prices') pricePanel.filter({query,category});
+    if (next!=='prices' && mode==='prices') {
+      ({query,category} = pricePanel.filter());
+      $('#wh_query').value = query;
+    }
+    mode = next;
     if (mode==='prices') window.pricePanel.open();
-    if (mode==='issues') countFolders();
+    if (mode==='issues' && !onFolders()) countFolders();   // màn thư mục tự đọc rồi báo số
     draw();
+    if (mode==='kg') window.kgPanel.open();
     return load();
   }
   // Nơi khác dẫn tới danh sách món còn thiếu, ví dụ Tổng quan web.
   function openChecks() {
     clearFilter();
+    pricePanel.filter({query,category});
     show('warehouse','issues');
   }
   function clearFilter() {
@@ -457,7 +508,7 @@ const warehouse = (() => {
     const run = task => ButtonUI.run(b,()=>task().catch(err=>flash(err.message || 'Chưa thực hiện được. Thử lại sau.',6000,true)));
     switch(b.dataset.wh) {
       case 'prices': return show('warehouse','prices');
-      case 'kg': return show('post','wait','kg');
+      case 'kg': return show('warehouse','kg');
       case 'detail': return item && window.itemPanel.open(item.id);
       case 'links': return openLinks();
       case 'again': return run(load);
@@ -473,10 +524,7 @@ const warehouse = (() => {
         if (problem) throw Error('Chưa đồng bộ được Notion. '+problem.message);
         flash('Đã đồng bộ Kho.',3000);
       });
-      case 'folders':
-        show('ctl');
-        if ($('#stockImport').hidden) $('#stockImportBtn').click();
-        return $('#stockImport').scrollIntoView({block:'start'});
+      case 'folders': return show('warehouse','folders');
       case 'deploy': return deploy();
       case 'compare': return run(async()=>{
         await api('/api/web/compare','POST',{ids:[...picked]},true);
@@ -508,6 +556,7 @@ const warehouse = (() => {
       case 'waiting': {
         const viewing = mode==='catalog' && state==='waiting';
         clearFilter();
+        pricePanel.filter({query,category});
         if (!viewing) state = 'waiting';
         if (mode!=='catalog') return show('warehouse');
         break;
@@ -517,7 +566,12 @@ const warehouse = (() => {
         clearFilter();
         break;
       case 'issues': return show('warehouse','issues');
-      case 'check': check = b.dataset.key; break;
+      case 'check': {
+        const leaving = onFolders();
+        check = b.dataset.key;
+        if (leaving || onFolders()) return show('warehouse',onFolders() ? 'folders' : 'issues');
+        break;
+      }
       case 'clearFilter': clearFilter(); break;
       default: return;
     }
@@ -582,5 +636,5 @@ const warehouse = (() => {
   document.addEventListener('visibilitychange',()=>{
     if (!document.hidden && tab==='warehouse' && mode!=='prices' && (web.checking || Date.now()-loadedAt>30000)) load();
   });
-  return {open,openChecks,reload:load,rows:()=>rows,find};
+  return {open,openChecks,clearFilter,waiting,deploy:deployFrom,reload:load,rows:()=>rows,find};
 })();

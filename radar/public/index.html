@@ -613,8 +613,8 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div id="ctl_saleWarn" style="grid-column:1/-1" role="status" hidden>
       <span></span> <button class="btn" id="ctl_saleOpen" type="button">Xem món</button>
     </div>
-    <div id="driveControls" style="grid-column:1/-1">
-      <button class="btn" type="button" id="stockImportBtn" aria-expanded="false" aria-controls="stockImport">Drive → Notion</button>
+    <div style="grid-column:1/-1">
+      <button class="btn" type="button" onclick="show('warehouse','folders')">Thư mục ảnh ở Kho</button>
       <span class="cnt" id="stockSoldCount" title="Ghi bán hoặc trả kho cần kiểm tra" hidden></span>
     </div>
     <div class="mut" id="ctl_backup"></div>
@@ -760,6 +760,17 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div id="pr_drafts" role="region" aria-label="Giá chưa lưu" hidden><b role="status"></b>
     <button class="btn pri" type="button" id="pr_saveAll" disabled hidden>Lưu tất cả</button><div></div></div>
+</div><div class="card" id="wh_kg" hidden></div>
+<div class="card" id="wh_folders" hidden>
+  <div class="wh-folder-head">
+    <h2>Thư mục ảnh</h2>
+    <button class="btn" id="pw_reorg" type="button" aria-haspopup="dialog" title="Đánh số thứ tự và xếp lại thư mục Kho / Đã Bán / SGC">🗂 Sắp xếp thư mục</button>
+  </div>
+  <div id="driveControls">
+    <button class="btn" type="button" id="stockImportBtn" aria-expanded="false" aria-controls="stockImport">Drive → Notion</button>
+  </div>
+  <div id="pw_warn"></div>
+  <div id="pw_drive"></div>
 </div></section>
 <section id="post">
   <div class="po-shell">
@@ -772,11 +783,10 @@ tr.rsep:hover td{background:var(--warnbg)}
         <button data-p="rep">🔎 Đối soát</button>
         <button data-p="lists">👥 Nhóm đăng bài</button>
         <button data-p="cfg">⚙️ Cài đặt đăng bài</button>
-        <button id="pw_reorg" type="button" aria-haspopup="dialog" title="Đánh số thứ tự và xếp lại thư mục Kho / Đã Bán / SGC">🗂 Sắp xếp thư mục</button>
       </div>
     </div>
     <div class="po-shortcuts">
-      <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Đối soát, nhóm, cài đặt và sắp xếp thư mục">Nâng cao</button>
+      <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Đối soát, nhóm và cài đặt">Nâng cao</button>
       <button class="btn" type="button" data-story aria-haspopup="dialog" title="Soạn ảnh, video và ghép nhạc">Story</button>
       <button type="button" class="btn pri" id="po_quickCreate" disabled>➕ <span>Tạo bài</span></button>
     </div>
@@ -852,16 +862,12 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="po-find"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="pw_find" placeholder="Tìm món" aria-label="Tìm món trong danh sách" autocomplete="off"></label>
       <button id="pw_saleScan" class="btn" type="button" hidden>Kiểm lại</button></div>
     <div class="pw-source">
-      <div class="chips" id="pw_side" role="group" aria-label="Nguồn hàng">
-        <button type="button" data-s="mine" class="on" aria-pressed="true">Hàng của em</button>
-        <button type="button" data-s="kg" aria-pressed="false">Ký gửi <span class="n" id="pw_kgN"></span></button>
-      </div>
       <small class="mut" id="pw_meta" role="status"></small>
+      <span class="row"><button class="btn" type="button" onclick="show('warehouse','kg')">Ký gửi ở Kho</button>
+        <button class="btn" id="pw_folders" type="button" onclick="show('warehouse','folders')">Thư mục ảnh ở Kho</button></span>
     </div>
-    <div id="pw_kg" hidden></div>
     <div class="chips" id="pw_chips" role="group" aria-label="Trạng thái món"></div>
     <p id="pw_saleWarn" class="pw-sale-warning" role="status" hidden></p>
-    <div id="pw_warn"></div>
     <div id="pw_list" class="pw-grid"></div>
     <p class="po-empty" id="pw_empty" role="status" hidden>Không tìm thấy món trong mục này. Thử tên khác hoặc đổi bộ lọc.</p>
   </div>
@@ -1402,7 +1408,7 @@ tr.rsep:hover td{background:var(--warnbg)}
           <label class="f">Tự tạo dòng ký gửi (KG) trong Kho<select id="s_kgNotion"><option value="true">Bật</option><option value="false">Tắt</option></select></label>
         </div>
         <button class="btn" data-task="settings" onclick="ButtonUI.run(this, async () => { if (await saveSet(this)) await mhSync(); })">Lưu và đồng bộ kho</button>
-        <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ Kho với tích hợp Notion. Radar đọc Kho mỗi 90 giây khi chạy. Cấp quyền cập nhật để ghi bán. Bật tự ghi bán từ ảnh ở Điều khiển → Drive → Notion.</p>
+        <p class="mut" style="margin:var(--s-6px) 0 0">Chia sẻ Kho với tích hợp Notion. Radar đọc Kho mỗi 90 giây khi chạy. Cấp quyền cập nhật để ghi bán. Bật tự ghi bán từ ảnh ở Kho → Cần kiểm tra → Thư mục ảnh.</p>
       </div>
       <div class="set-block">
         <h3>Trình duyệt và thời gian giữ bài</h3>

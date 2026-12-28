@@ -27,34 +27,34 @@
     } catch (e) { if (!quiet) flash('Lỗi: ' + e.message); }
     finally {
       pwBusy = false;
-      window.pwRevealMatch(false);
+      pwRevealMatch();
       if (reloadRequested) { reloadRequested = false; pwLoad(); }
     }
   }
   window.pwLoad = pwLoad;
   let target = '';
   window.pwOpenMatch = id => {
+    if (id.startsWith('kg:')) return kgPanel.reveal(id);
     target = id;
-    show('post','wait',id.startsWith('kg:') ? 'kg' : 'mine');
+    show('post','wait');
   };
-  window.pwRevealMatch = (kg, revealConsign) => {
-    if (!target || target.startsWith('kg:')!==kg) return;
+  function pwRevealMatch() {
+    if (!target) return;
     const id=target;
     target='';
     if (tab!=='post' || poSub!=='wait') return;
-    if (!kg && PW) {
+    if (PW) {
       if (PW.filters.posted.includes(id)) return postJobs.reveal(id);   // đã bật đăng thì nằm ở Bài đăng
       const filter=['can','later'].find(k=>PW.filters[k].includes(id));
       $('#pw_find').value = '';
       if (filter) { pwFilter=filter; pwDraw(); }
     }
-    if (kg) revealConsign?.(id);
     const card=$$('[data-match-stock]').find(el=>el.dataset.matchStock===id);
     if (!card) return flash('Món này không còn trong danh sách chờ lên bài.');
     card.tabIndex=-1;
     card.focus({preventScroll:true});
     card.scrollIntoView({block:'center'});
-  };
+  }
   setInterval(() => { if (!document.hidden && tab === 'post' && poSub === 'wait') window.pwLoad(true); }, 45000);
 
   function pwBadge(count) {
@@ -103,7 +103,7 @@
 
   window.pwSaleOpen = async () => {
     openSales = true;
-    show('post', 'wait', 'mine');
+    show('post', 'wait');
     await pwCheckLoad();
     if (CHECK.count) {
       pwFilter = 'sales';
@@ -252,11 +252,10 @@
     const can = counts.can.length;
     const unlinked = PW.unlinked || [];
     const chips = [['can','Chưa đăng'], ['later','Đã ẩn']];
-    if (unlinked.length) chips.push(['drive','Ảnh chưa nối kho']);
     if (CHECK.count) chips.push(['sales','Thiếu thông tin bán']);
     if (!chips.some(c => c[0] === pwFilter)) pwFilter = 'can';
     navBadge($('#po_subWait'), can, 'món chờ lên bài');
-    $('#pw_chips').innerHTML = chips.map(([key, title]) => `<button type="button" class="${pwFilter === key ? 'on' : ''}" data-k="${key}" aria-pressed="${pwFilter === key}">${title} <span class="n">${key === 'sales' ? CHECK.count : key === 'drive' ? unlinked.length : counts[key].length}</span></button>`).join('');
+    $('#pw_chips').innerHTML = chips.map(([key, title]) => `<button type="button" class="${pwFilter === key ? 'on' : ''}" data-k="${key}" aria-pressed="${pwFilter === key}">${title} <span class="n">${key === 'sales' ? CHECK.count : counts[key].length}</span></button>`).join('');
     $$('#pw_chips button').forEach(b => b.onclick = () => {
       pwFilter = b.dataset.k;
       pwDraw();
@@ -269,6 +268,9 @@
     const W = PW.warns.filter(w => w.kind !== 'orphan'), imp = W.filter(w => ['notion', 'move', 'nodir', 'lost', 'sharedlive'].includes(w.kind)), np = W.filter(w => w.kind === 'nophoto');
     const icon = { notion: '<i class="dot" style="background:var(--ban)"></i>', move: '<i class="dot paused"></i>', nodir: '<svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>', lost: '<svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>', orphan: '<svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>', nophoto: '<svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>', sharedlive: '<svg class="ico" aria-hidden="true"><use href="#i-image"/></svg>' };   // v4.3.28: chấm màu + icon thay emoji
     const wl = list => list.map(w => `<li>${icon[w.kind] || '•'} ${esc(w.text)}${w.suggest ? ` <button class="btn pw-sm" data-use="${esc(w.itemId)}" data-dir="${esc(w.suggest)}">Nối thư mục này</button>` : ''}${w.itemId && ['nodir', 'lost', 'nophoto'].includes(w.kind) ? ` <button class="btn pw-sm" data-pick="${esc(w.itemId)}">Chọn thư mục</button>` : ''}${w.itemId && w.kind === 'nodir' ? ` <button class="btn pw-sm" data-mkdir="${esc(w.itemId)}">📁 Tạo thư mục</button>` : ''}</li>`).join('');
+    const off = imp.length + unlinked.length;
+    $('#pw_folders').textContent = 'Thư mục ảnh ở Kho' + (off ? ' · ' + off : '');
+    $('#pw_drive').innerHTML = unlinked.length ? `<h3>Ảnh chưa nối kho · ${unlinked.length}</h3><div class="pw-grid">${unlinked.map(pwDriveCard).join('')}</div>` : '';
     $('#pw_warn').innerHTML = !W.length ? '' : `<details class="pw-warn" ${imp.some(w => ['notion', 'move', 'sharedlive'].includes(w.kind)) ? 'open' : ''}><summary>${imp.length ? `<b>Thư mục ${svgIco('arrow-left-right')} Notion: ${imp.length} chỗ lệch</b>` : ''}${np.length ? `${imp.length ? ' · ' : ''}${np.length} món chưa có ảnh` : ''}</summary>
       ${imp.length ? `<ul>${wl(imp)}</ul>` : ''}${np.length ? `<details><summary>Món có thư mục nhưng chưa có ảnh JPG (${np.length})</summary><ul>${wl(np)}</ul></details>` : ''}
       <p class="mut" style="margin:var(--s-6px) 0 0">Thư mục nằm trong <b>Đã Bán</b> thì app ngừng đăng món đó ngay, kể cả khi Notion chưa sửa.</p></details>`;
@@ -276,19 +278,18 @@
     const selected = new Set(PW.filters[pwFilter] || []);
     const show = rows.filter(r => selected.has(r.id));
     const cards = pwFilter === 'sales' ? [...(CHECK.reopened || []).map(pwReopenedCard), ...CHECK.items.map(r=>pwSaleCard(r)), ...CHECK.folders.map(r=>pwSaleCard(r,true))]
-      : pwFilter === 'drive' ? unlinked.map(pwDriveCard) : show.map(pwCard);
-    $('#pw_warn').hidden = pwFilter === 'sales';
+      : show.map(pwCard);
     $('#pw_list').classList.toggle('pw-review-grid', pwFilter === 'sales');
     pwRenderList(cards.length ? cards.join('') : `<p class="mut" style="padding:var(--s-18px) var(--s1)">${pwFilter === 'can' ? 'Không có món cần lên bài.' : 'Không có món nào trong mục này.'}</p>`);
     postLayout.filterWaiting(rows);
     if (pwFilter === 'sales') pwBindSale();
-    $$('#pw_root [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick, {trigger:pwTrigger(b)})));
-    $$('#pw_root [data-use]').forEach(b => b.onclick = ButtonUI.action(async () => {
+    $$(':is(#pw_list,#pw_warn) [data-pick]').forEach(b => b.onclick = ButtonUI.action(() => pwOpenPick(b.dataset.pick, {trigger:pwTrigger(b)})));
+    $$('#pw_warn [data-use]').forEach(b => b.onclick = ButtonUI.action(async () => {
       await api('/api/drive/link', 'POST', { itemId: b.dataset.use, dir: b.dataset.dir });
       flash('Đã nối thư mục');
       await pwLoad();
     }));
-    $$('#pw_root [data-mkdir]').forEach(b => b.onclick = ButtonUI.action(() => pwMkdir(b.dataset.mkdir, b)));
+    $$('#pw_warn [data-mkdir]').forEach(b => b.onclick = ButtonUI.action(() => pwMkdir(b.dataset.mkdir, b)));
     $$('#pw_list [data-later]').forEach(b => b.onclick = ButtonUI.action(() => pwLater(b.dataset.later, b.dataset.back === '1')));
     $$('#pw_list [data-answer]').forEach(b => b.onclick = ButtonUI.action(() => pwReopened(b)));
     $$('#pw_list [data-remove]').forEach(b => b.onclick = () => pwOpenRemove(b));

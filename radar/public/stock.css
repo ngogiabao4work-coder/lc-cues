@@ -6,6 +6,7 @@
 .stockWarn{color:var(--ban)}
 #stockImportBtn[aria-expanded=true] { color:var(--ok); background:var(--muabg); border-color:transparent }
 #stockImportBtn { white-space:normal }
+#driveControls #stockImport { margin-top:var(--s2) }
 #stockImport {
   padding:var(--s3) var(--s4); margin-bottom:var(--s3); background:var(--card2);
   border:1px solid var(--line); border-radius:var(--r); overflow-wrap:anywhere;

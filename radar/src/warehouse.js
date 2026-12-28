@@ -3,7 +3,7 @@ const { categoryOf } = require('./item-prices');
 const { label } = require('./consign');
 const { inventoryRows, savedFolders } = require('./web/drive-scan');
 const { glance, recorded, withheld, compare } = require('./web/imprint');
-const { preferences } = require('./web/settings');
+const { Settings, preferences } = require('./web/settings');
 const { specs } = require('./web/validate');
 
 const NO_WEB = {state:'none', live:null, next:null, why:''};
@@ -107,6 +107,16 @@ async function warehouse({db, settings, prices, marks, comparisons, busy, connec
     pending:web.pending, counts:web.counts, gone:web.gone, checking, error}, comparisons, featured:config.site.showcase.codes};
 }
 
+// Ảnh nhỏ của Bảng giá: cùng thư mục và cùng cách chọn bìa với lưới Kho, bỏ ảnh đã ẩn. Dùng lần quét đã lưu.
+async function smallCovers(db) {
+  const settings = new Settings(db), folders = savedFolders(db,settings), covers = new Map();
+  for (const r of [...(await inventoryRows(db,settings,folders)).rows,...traded(db.db,folders)]) {
+    const file = r.photos.includes(r.prefs.gridCover) ? r.prefs.gridCover : r.photos[0];
+    if (file) covers.set(r.id,'/drive-thumb?w=160&dir='+encodeURIComponent(r.dir)+'&f='+encodeURIComponent(file));
+  }
+  return covers;
+}
+
 // Ẩn hoặc hiện nhiều món trong một lượt. Dùng lần quét đã lưu nên không cần chờ Drive.
 async function visibility({db, settings}, {ids, hidden} = {}) {
   if (!Array.isArray(ids) || !ids.length || ids.length > 1000 || typeof hidden !== 'boolean') throw Error('Chọn món cần ẩn hoặc hiện trên web.');
@@ -124,4 +134,4 @@ async function visibility({db, settings}, {ids, hidden} = {}) {
   }
   return {done,failed};
 }
-module.exports = { warehouse, visibility };
+module.exports = { warehouse, smallCovers, visibility };

@@ -484,7 +484,7 @@ class DriveLink {
       if (similar(it, folders, used)) continue;   // đã có thư mục tên giống, chờ em xem ảnh rồi nối
       try {
         const res = this.createFor(it.id);
-        if (res.needCat) { put.run(it.id, it.name, 'need_cat', '', now, 'Không đoán được loại từ tên'); this.db.log('warn', `📁 Món mới "${it.name}": không đoán được loại → vào Chờ lên bài bấm "Tạo thư mục" chọn loại`); }
+        if (res.needCat) { put.run(it.id, it.name, 'need_cat', '', now, 'Không đoán được loại từ tên'); this.db.log('warn', `📁 Món mới "${it.name}": không đoán được loại → vào Kho → Cần kiểm tra → Thư mục ảnh bấm "Tạo thư mục" chọn loại`); }
         else { put.run(it.id, it.name, 'created', res.dir, now, ''); if (res.created) made++; }
       } catch (e) { put.run(it.id, it.name, 'error', '', now, String(e.message).slice(0, 200)); this.db.log('warn', `📁 Tạo thư mục cho "${it.name}" lỗi: ${e.message}`); }
     }
@@ -553,7 +553,7 @@ class DriveLink {
       if (it.status === 'Đã bán' || done.has(it.id) || none.has(it.id)) continue;
       if (notes.some(x => x.kind === 'twin' && x.text.includes(`"${it.name}" còn hàng`))) continue;
       const key = catOf(it.name);
-      if (!key) { notes.push({ kind: 'nocat', text: `"${it.name}" chưa có thư mục và không đoán được loại – vào Chờ lên bài bấm Tạo thư mục để chọn loại` }); continue; }
+      if (!key) { notes.push({ kind: 'nocat', text: `"${it.name}" chưa có thư mục và không đoán được loại – vào Kho → Cần kiểm tra → Thư mục ảnh bấm Tạo thư mục để chọn loại` }); continue; }
       ops.push({ op: 'mkdir', to: free(`${ROOTS.kho}/${catName.get(ROOTS.kho + '|' + key)}/${safeName((it.stt ? pad3(it.stt) + ' ' : '') + it.name)}`), itemId: it.id, why: 'món còn hàng chưa có thư mục' });
     }
     // 4) ký gửi SGC: K01, K02… theo ngày tạo thư mục; ảnh để thẳng trong thư mục loại → gom vào thư mục con
