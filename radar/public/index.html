@@ -1430,7 +1430,7 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <details class="card set-fold" id="setGroups">
     <summary>Danh sách nhóm <span id="gCnt"></span></summary>
-    <p class="mut">Chế độ "Từng nhóm" quét nhóm lâu chưa quét nhất trước. Bỏ tích để không quét nhóm đó.</p>
+    <p class="mut">Chế độ "Từng nhóm" quét nhóm lâu chưa quét nhất trước. Bỏ tích để không quét nhóm đó. Tích lại nhóm đã loại là quét lại.</p>
     <div style="max-height:320px;overflow:auto"><table><thead><tr><th></th><th>Nhóm</th><th>Lần quét cuối</th><th class="num">Bài lấy được</th></tr></thead><tbody id="gBody"></tbody></table></div>
     <h3>Thêm nhóm (dán: tên nhóm xuống dòng link nhóm)</h3>
     <textarea id="gImp" style="min-height:80px"></textarea>
@@ -2248,7 +2248,7 @@ async function loadGrp() {
     const pen = Object.entries(g.pen).filter(([, v]) => v >= 3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="tag" title="trừ ${v}%">${PENN[k]} ${v}%</span>`).join(' ') || '<span class="mut">–</span>';
     const dlt = g.prev == null ? '' : g.score - g.prev >= 1 ? `<span class="d up">▲${Math.round(g.score - g.prev)}</span>` : g.prev - g.score >= 1 ? `<span class="d down">▼${Math.round(g.prev - g.score)}</span>` : '';
     const sc = g.enough ? `<b>${g.score}</b>${dlt}<div class="bar" style="min-width:70px;height:6px;margin-top:var(--s-3px)"><i style="width:${Math.min(100, g.score)}%"></i></div>` : `<span class="mut">${groupVisited(g) ? 'đang chấm' : 'chưa quét'}</span>`;
-    return `<tr data-id="${esc(g.id)}"><td class="rk">${i + 1}</td><td><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a>${g.removed ? `<div class="mut">Đã loại: ${esc(g.removed)} · ${new Date(g.removedAt).toLocaleDateString('vi-VN')}</div>` : ''}${g.top3 >= 40 ? `<div class="mut">3 người đăng nhiều nhất chiếm ${g.top3}% bài</div>` : ''}${g.dead ? '<div class="mut">Nhóm chết: vào nhiều lần mà không có bài mới</div>' : ''}</td>
+    return `<tr data-id="${esc(g.id)}"><td class="rk">${i + 1}</td><td><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a>${g.removed ? `<div class="mut">Đã loại: ${esc(g.removed)} · ${new Date(g.removedAt).toLocaleDateString('vi-VN')}</div>` : g.active ? '' : '<div class="mut">Không quét: đã bỏ tích ở Cài đặt → Danh sách nhóm</div>'}${g.top3 >= 40 ? `<div class="mut">3 người đăng nhiều nhất chiếm ${g.top3}% bài</div>` : ''}${g.dead ? '<div class="mut">Nhóm chết: vào nhiều lần mà không có bài mới</div>' : ''}</td>
       <td class="num">${sc}</td><td class="num">${g.muaD}</td><td class="num">${g.actD}</td><td>${pen}${g.P ? ` <span class="mut">(tổng ${g.P}%)</span>` : ''}</td>
       <td class="num">${g.visits} lần<div class="mut">${g.N} bài · ${g.span} ngày</div></td>
       <td style="white-space:nowrap">${g.removed ? `<button class="ic" data-gr="restore" title="Đưa lại vào danh sách quét">↩</button>` : `<button class="ic del" data-gr="rm" data-confirm="Loại nhóm này khỏi danh sách quét?" title="Loại khỏi danh sách quét">🗑</button>`}</td></tr>`;
@@ -2561,8 +2561,9 @@ async function loadScanGroups() {
   const g = await api('/api/groups');
   if (request !== scanGroupRequest) return;
   $('#gCnt').textContent = g.length + ' nhóm';
-  $('#gBody').innerHTML = g.map(x => `<tr><td><input type="checkbox" data-g="${esc(x.id)}" ${x.active ? 'checked' : ''}></td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a></td><td class="mut">${x.lastScanned ? new Date(x.lastScanned).toLocaleString('vi-VN') : 'chưa'}</td><td class="num">${x.found}</td></tr>`).join('');
-  $$('#gBody input').forEach(i => i.onchange = () => api('/api/groups/active', 'POST', { id: i.dataset.g, on: i.checked }));
+  $('#gBody').innerHTML = g.map(x => `<tr><td><input type="checkbox" data-g="${esc(x.id)}" aria-label="Quét ${esc(x.name)}" ${x.active && !x.removed ? 'checked' : ''}></td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.removed ? `<div class="mut" data-out>Đã loại: ${esc(x.removed)}</div>` : ''}</td><td class="mut">${x.lastScanned ? new Date(x.lastScanned).toLocaleString('vi-VN') : 'chưa'}</td><td class="num">${x.found}</td></tr>`).join('');
+  $$('#gBody input').forEach(i => i.onchange = () => api('/api/groups/active', 'POST', { id: i.dataset.g, on: i.checked })
+    .then(() => i.closest('tr').querySelector('[data-out]')?.remove(), () => { i.checked = !i.checked; }));
   const sg = await api('/api/groups/suggest');
   if (request !== scanGroupRequest) return;
   $('#gSug').innerHTML = sg.length ? sg.map(x => `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.groupId)}</a></td><td class="num">${x.n}</td><td class="num">${x.mua}</td><td class="num">${x.ban}</td><td class="mut">${esc(x.sample)}</td><td><button class="btn" data-sg="${esc(x.url)}">➕</button></td></tr>`).join('')

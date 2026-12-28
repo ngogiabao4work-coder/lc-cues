@@ -23,6 +23,18 @@ test('nhóm bị loại oan (vẫn bán gậy) được đưa lại; nhóm khôn
   assert.equal(rel.get('rac').irrelevant, true); assert.equal(rel.get('ban').irrelevant, false); assert.equal(rel.get('chet').dead, true);
 });
 
+test('bật lại nhóm đã loại trong Cài đặt thì nhóm được quét thật; tắt thì chỉ ngưng quét', t => {
+  const sample = new DB(':memory:');
+  t.after(() => sample.db.close());
+  sample.importGroups([{id:'a'}, {id:'b'}]);
+  sample.removeGroups(['a']);
+  sample.setGroupActive('a', true);
+  sample.setGroupActive('b', false);
+  const g = id => { const {active, removed, removedAt} = sample.listGroups().find(r => r.id === id); return {active, removed, removedAt}; };
+  assert.deepEqual(g('a'), {active:1, removed:'', removedAt:0});
+  assert.deepEqual(g('b'), {active:0, removed:'', removedAt:0});
+});
+
 test('chấm điểm tự loại chỉ nhóm chết / không liên quan; nhóm ít bài cần mua nhưng bán nhiều vẫn giữ', () => {
   grp('ban2'); stat('ban2', { uniq: 80, ban: 50 });   // điểm thấp (ít MUA) nhưng liên quan
   grp('rac2'); stat('rac2', { uniq: 80, rac: 78, ban: 2 });

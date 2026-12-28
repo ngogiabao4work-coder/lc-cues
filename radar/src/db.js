@@ -913,7 +913,10 @@ class DB {
     return r ? r.name : '';
   }
   touchGroup(id, found) { this.db.prepare('UPDATE groups SET lastScanned = ?, found = found + ? WHERE id = ?').run(Date.now(), found, id); this.gstat(id, Date.now(), { visits: 1 }); }
-  setGroupActive(id, on) { this.db.prepare('UPDATE groups SET active = ? WHERE id = ?').run(on ? 1 : 0, id); }
+  setGroupActive(id, on) {
+    if (on) return this.restoreGroup(id);   // máy quét bỏ qua nhóm còn dấu "đã loại"
+    this.db.prepare('UPDATE groups SET active = 0 WHERE id = ?').run(id);
+  }
 
   // ---- logs ----
   log(level, msg) { this.logMany(level, [msg]); }
