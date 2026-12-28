@@ -61,25 +61,33 @@ async function open(t, hash, { width = 1280, status, update = {}, version } = {}
 }
 const fits = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tràn ngang');
 
-test('Cài đặt: nhóm đã loại ghi rõ, tích lại là quét lại, bỏ tích thì Chấm điểm nhóm ghi Không quét', async t => {
-  const page = await open(t, 'set');
+test('Chấm điểm nhóm giữ danh sách quét: bật tắt, thêm, gợi ý; Cài đặt dẫn sang', async t => {
+  const page = await open(t, 'set', { width:390 });
+  assert.equal(await page.locator('#set #setGroups, #s_matchDays').count(), 0);
+  await page.locator('#set a[href="#grp"]').click();
   await page.locator('#setGroups > summary').click();
   const row = id => page.locator('#gBody tr').filter({ has:page.locator(`[data-g=${id}]`) });
+  const score = id => page.locator(`#gs_body tr[data-id=${id}]`);
   await row('g1').getByText('Đã loại: Em loại').waitFor();
   assert.equal(await row('g1').locator('input').isChecked(), false);
   await row('g1').locator('input').check();
   await row('g1').getByText('Đã loại').waitFor({ state:'detached' });
   assert.equal((await get('/api/scan/preset')).groups.on_, 3);
-  const saved = page.waitForResponse('**/api/groups/active');
-  await row('g2').locator('input').uncheck();
-  await saved;
-  await page.goto(base + '/#grp');
   await page.locator('#gs_detail > summary').click();
   await page.locator('#gs_f [data-f=none]').click();
-  assert.match(await page.locator('#gs_body tr[data-id=g2]').innerText(), /Không quét/);
-  assert.doesNotMatch(await page.locator('#gs_body tr[data-id=g1]').innerText(), /Không quét|Đã loại/);
+  await row('g2').locator('input').uncheck();
+  await score('g2').getByText('Không quét').waitFor();
+  assert.doesNotMatch(await score('g1').innerText(), /Không quét|Đã loại/);
+  page.once('dialog', d => d.accept());
+  await score('g1').locator('[data-gr=rm]').click();
+  await row('g1').getByText('Đã loại').waitFor();
+  await fits(page);
+  page.once('dialog', d => d.accept());
+  await page.fill('#gImp', 'Nhóm thêm thử\nhttps://www.facebook.com/groups/999000111');
+  await page.locator('#setGroups').getByRole('button', { name:'Thêm', exact:true }).click();
+  await page.locator('#gBody').getByText('Nhóm thêm thử').waitFor();
+  await page.locator('#gSug:not(:empty)').waitFor();
   await page.route('**/api/groups/active', r => r.fulfill({ status:500, json:{ error:'Kho đang bận' } }));
-  await page.goto(base + '/#set');
   await row('g3').locator('input').click();
   await page.waitForFunction(() => document.querySelector('#gBody [data-g=g3]').checked);
 });

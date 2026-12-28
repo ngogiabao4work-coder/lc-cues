@@ -1055,7 +1055,7 @@ function saveSettings(b) {
   if ('notionSource' in s) s.notionSource = String(s.notionSource || '').trim() ? notionId(s.notionSource) : '';
   for (const k of ['notionSyncedKey', 'notionSyncedSource', 'notionSyncAt', 'notionIncomplete', 'notionCustomerSource', 'notionCustomerDb', 'saleCheckBaselineAt']) delete s[k];
   const bounds = {
-    matchDays: [1, 30], commentPerHour: [1, 60], commentDays: [1, 14], junkDays: [1, 30],
+    commentPerHour: [1, 60], commentDays: [1, 14], junkDays: [1, 30],
     cleanDays: [0], browserRefreshMinutes: [0], aiDelaySeconds: [0], aiMinConfidence: [0, 1],
     dupThreshold: [0.1, 1]
   };

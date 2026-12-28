@@ -1316,6 +1316,17 @@ tr.rsep:hover td{background:var(--warnbg)}
   <details class="card more-data" id="gs_detail"><summary>Bảng điểm từng nhóm</summary>
     <div class="row chips" id="gs_f" style="margin-top:var(--s2)"><button data-f="ok" class="on">Đủ dữ liệu <span class="n" data-n="ok"></span></button><button data-f="wait">Đang chấm <span class="n" data-n="wait"></span></button><button data-f="none">Chưa quét <span class="n" data-n="none"></span></button><button data-f="rm">Đã loại <span class="n" data-n="rm"></span></button></div>
   <table><thead><tr><th>#</th><th>Nhóm</th><th class="num">Điểm</th><th class="num">MUA / ngày</th><th class="num">Bài / ngày</th><th style="min-width:230px">Bị trừ vì</th><th class="num" style="white-space:nowrap">Đã quét</th><th></th></tr></thead><tbody id="gs_body"></tbody></table></details>
+  <details class="card more-data" id="setGroups">
+    <summary>Danh sách nhóm quét <span class="n" id="gCnt"></span></summary>
+    <p class="mut">Chế độ "Từng nhóm" quét nhóm lâu chưa quét nhất trước. Bỏ tích để không quét nhóm đó. Tích lại nhóm đã loại là quét lại.</p>
+    <div style="max-height:320px;overflow:auto"><table><thead><tr><th></th><th>Nhóm</th><th>Lần quét cuối</th><th class="num">Bài lấy được</th></tr></thead><tbody id="gBody"></tbody></table></div>
+    <h3>Thêm nhóm (dán: tên nhóm xuống dòng link nhóm)</h3>
+    <textarea id="gImp" aria-label="Nhóm cần thêm" style="min-height:80px"></textarea>
+    <button class="btn" onclick="ButtonUI.run(this, () => impGroups())">Thêm</button>
+    <h3>Nhóm gợi ý <span class="mut">(chưa có trong danh sách, nhưng trang cá nhân hay gặp bài gậy ở đó – 7 ngày)</span></h3>
+    <p class="mut">Bấm link xem nhóm, tham gia bằng các acc quét rồi bấm ➕ để đưa vào danh sách "Từng nhóm".</p>
+    <div style="max-height:320px;overflow:auto"><table><thead><tr><th>Nhóm</th><th class="num">Bài gậy</th><th class="num">Mua</th><th class="num">Bán</th><th>Bài gần nhất</th><th></th></tr></thead><tbody id="gSug"></tbody></table></div>
+  </details>
 </section>
 
 <!-- NGƯỜI ĐĂNG -->
@@ -1382,7 +1393,6 @@ tr.rsep:hover td{background:var(--warnbg)}
           <label class="f">Khoá tích hợp Notion (bắt đầu bằng ntn_ hoặc secret_)<input type="password" id="s_notionToken" placeholder="dán khoá vào đây"></label>
           <label class="f">ID hoặc link database kho<input id="s_notionDb"></label>
           <label class="f">ID data source (nếu database có nhiều nguồn)<input id="s_notionSource"></label>
-          <label class="f">Khớp với bài trong (ngày)<input type="number" min="1" max="30" id="s_matchDays"></label>
           <label class="f">Tự tạo dòng ký gửi (KG) trong Kho<select id="s_kgNotion"><option value="true">Bật</option><option value="false">Tắt</option></select></label>
         </div>
         <button class="btn" data-task="settings" onclick="ButtonUI.run(this, async () => { if (await saveSet(this)) await mhSync(); })">Lưu và đồng bộ kho</button>
@@ -1447,17 +1457,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <p class="mut" id="driveRootNote" role="status"></p>
     <p class="mut">Thư mục có Kho và Đã Bán, dùng cho Kho và Đăng bài. Web có ô riêng ở <a href="#web">Quản trị web</a> → Thư mục ảnh, nên để giống nhau.</p>
   </form>
-  <details class="card set-fold" id="setGroups">
-    <summary>Danh sách nhóm <span id="gCnt"></span></summary>
-    <p class="mut">Chế độ "Từng nhóm" quét nhóm lâu chưa quét nhất trước. Bỏ tích để không quét nhóm đó. Tích lại nhóm đã loại là quét lại.</p>
-    <div style="max-height:320px;overflow:auto"><table><thead><tr><th></th><th>Nhóm</th><th>Lần quét cuối</th><th class="num">Bài lấy được</th></tr></thead><tbody id="gBody"></tbody></table></div>
-    <h3>Thêm nhóm (dán: tên nhóm xuống dòng link nhóm)</h3>
-    <textarea id="gImp" style="min-height:80px"></textarea>
-    <button class="btn" onclick="ButtonUI.run(this, () => impGroups())">Thêm</button>
-    <h3>Nhóm gợi ý <span class="mut">(chưa có trong danh sách, nhưng trang cá nhân hay gặp bài gậy ở đó – 7 ngày)</span></h3>
-    <p class="mut">Bấm link xem nhóm, tham gia bằng các acc quét rồi bấm ➕ để đưa vào danh sách "Từng nhóm".</p>
-    <div style="max-height:320px;overflow:auto"><table><thead><tr><th>Nhóm</th><th class="num">Bài gậy</th><th class="num">Mua</th><th class="num">Bán</th><th>Bài gần nhất</th><th></th></tr></thead><tbody id="gSug"></tbody></table></div>
-  </details>
+  <div class="card">Danh sách nhóm quét nằm ở <a href="#grp">Chấm điểm nhóm</a>.</div>
   <details class="card set-fold" id="setProducts">
     <summary>Cây sản phẩm <span>Hãng, loại và model</span></summary>
     <p class="mut">Mỗi model có một <b>loại mặc định</b>, dùng khi bài không ghi rõ (vd: SVB → Nguyên cây). Bài ghi rõ "ngọn svb" thì app theo bài.
@@ -2244,6 +2244,10 @@ let gsF = 'ok';
 $$('#gs_f button').forEach(b => b.onclick = () => { gsF = b.dataset.f; $$('#gs_f button').forEach(x => x.classList.toggle('on', x === b)); loadGrp(); });
 const PENN = { rac: 'rác', spam: 'spam', si: 'bán sỉ', giai: 'giải đấu', c3: 'cơ 3C', dup: 'đăng lại', dealer: 'Dealer', mono: 'độc quyền' };
 let groupRequest = 0;
+function openGrp() {
+  if ($('#setGroups').open) loadScanGroups();
+  return loadGrp();
+}
 const groupVisited = g => g.visits > 0 || g.N > 0 || g.lastScanned > 0;
 async function loadGrp() {
   const request = ++groupRequest;
@@ -2264,7 +2268,7 @@ async function loadGrp() {
     const pen = Object.entries(g.pen).filter(([, v]) => v >= 3).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="tag" title="trừ ${v}%">${PENN[k]} ${v}%</span>`).join(' ') || '<span class="mut">–</span>';
     const dlt = g.prev == null ? '' : g.score - g.prev >= 1 ? `<span class="d up">▲${Math.round(g.score - g.prev)}</span>` : g.prev - g.score >= 1 ? `<span class="d down">▼${Math.round(g.prev - g.score)}</span>` : '';
     const sc = g.enough ? `<b>${g.score}</b>${dlt}<div class="bar" style="min-width:70px;height:6px;margin-top:var(--s-3px)"><i style="width:${Math.min(100, g.score)}%"></i></div>` : `<span class="mut">${groupVisited(g) ? 'đang chấm' : 'chưa quét'}</span>`;
-    return `<tr data-id="${esc(g.id)}"><td class="rk">${i + 1}</td><td><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a>${g.removed ? `<div class="mut">Đã loại: ${esc(g.removed)} · ${new Date(g.removedAt).toLocaleDateString('vi-VN')}</div>` : g.active ? '' : '<div class="mut">Không quét: đã bỏ tích ở Cài đặt → Danh sách nhóm</div>'}${g.top3 >= 40 ? `<div class="mut">3 người đăng nhiều nhất chiếm ${g.top3}% bài</div>` : ''}${g.dead ? '<div class="mut">Nhóm chết: vào nhiều lần mà không có bài mới</div>' : ''}</td>
+    return `<tr data-id="${esc(g.id)}"><td class="rk">${i + 1}</td><td><a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a>${g.removed ? `<div class="mut">Đã loại: ${esc(g.removed)} · ${new Date(g.removedAt).toLocaleDateString('vi-VN')}</div>` : g.active ? '' : '<div class="mut">Không quét: đã bỏ tích ở Danh sách nhóm quét</div>'}${g.top3 >= 40 ? `<div class="mut">3 người đăng nhiều nhất chiếm ${g.top3}% bài</div>` : ''}${g.dead ? '<div class="mut">Nhóm chết: vào nhiều lần mà không có bài mới</div>' : ''}</td>
       <td class="num">${sc}</td><td class="num">${g.muaD}</td><td class="num">${g.actD}</td><td>${pen}${g.P ? ` <span class="mut">(tổng ${g.P}%)</span>` : ''}</td>
       <td class="num">${g.visits} lần<div class="mut">${g.N} bài · ${g.span} ngày</div></td>
       <td style="white-space:nowrap">${g.removed ? `<button class="ic" data-gr="restore" title="Đưa lại vào danh sách quét">↩</button>` : `<button class="ic del" data-gr="rm" data-confirm="Loại nhóm này khỏi danh sách quét?" title="Loại khỏi danh sách quét">🗑</button>`}</td></tr>`;
@@ -2272,8 +2276,8 @@ async function loadGrp() {
 }
 $('#gs_body').addEventListener('click', async e => { const b = e.target.closest('button[data-gr]'); if (!b) return; const id = b.closest('tr').dataset.id;
   await ButtonUI.run(b, () => b.dataset.gr === 'rm' ? api('/api/groups/remove', 'POST', { ids: [id], reason: 'Em loại' }) : api('/api/groups/restore', 'POST', { id }));
-  loadGrp(); });
-async function grpScoreNow() { await api('/api/groups/score-now', 'POST'); flash('Đã chấm lại điểm nhóm'); loadGrp(); }
+  openGrp(); });
+async function grpScoreNow() { await api('/api/groups/score-now', 'POST'); flash('Đã chấm lại điểm nhóm'); openGrp(); }
 async function grpRemoveBelow() {
   const input = $('#gs_min');
   const min = input.valueAsNumber;
@@ -2292,7 +2296,7 @@ async function grpRemoveBelow() {
   } catch (error) {
     flash(error.message || 'Chưa loại được nhóm', 5000, true);
   }
-  await loadGrp();
+  await openGrp();
 }
 
 // ===== TOOLS: HÀNG KHÔNG BÁN (v2.5: đọc kỹ nội dung) =====
@@ -2536,7 +2540,7 @@ $('#aiTest').onclick = ButtonUI.action(async () => {
 });
 
 // ===== CÀI ĐẶT =====
-const SET = ['driveBackupOn','driveBackupDir','ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'kgNotion', 'matchDays', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
+const SET = ['driveBackupOn','driveBackupDir','ownAuthors', 'dupThreshold', 'cleanDays', 'browserRefreshMinutes', 'junkDays', 'notionToken', 'notionDb', 'notionSource', 'kgNotion', 'expandSeeMore', 'browserChannel', 'hideWindow', 'geminiKey', 'geminiModel', 'groqKey', 'groqModel', 'openrouterKey', 'openrouterModel', 'aiMinConfidence', 'aiDelaySeconds'];
 const settingEdits = new Set();
 let settingRequest = 0, settingTimer;
 for (const key of SET) {
@@ -2562,7 +2566,6 @@ async function loadSet() {
   if (request === settingRequest) showSettings(s);
   const tasks = [driveRoot.show(s.driveRoot)];
   if ($('#setProducts').open) tasks.push(loadDict());
-  if ($('#setGroups').open) tasks.push(loadScanGroups());
   if ($('#setAdvanced').open) tasks.push(loadAcc());
   await Promise.all(tasks);
 }
@@ -2579,12 +2582,12 @@ async function loadScanGroups() {
   $('#gCnt').textContent = g.length + ' nhóm';
   $('#gBody').innerHTML = g.map(x => `<tr><td><input type="checkbox" data-g="${esc(x.id)}" aria-label="Quét ${esc(x.name)}" ${x.active && !x.removed ? 'checked' : ''}></td><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>${x.removed ? `<div class="mut" data-out>Đã loại: ${esc(x.removed)}</div>` : ''}</td><td class="mut">${x.lastScanned ? new Date(x.lastScanned).toLocaleString('vi-VN') : 'chưa'}</td><td class="num">${x.found}</td></tr>`).join('');
   $$('#gBody input').forEach(i => i.onchange = () => api('/api/groups/active', 'POST', { id: i.dataset.g, on: i.checked })
-    .then(() => i.closest('tr').querySelector('[data-out]')?.remove(), () => { i.checked = !i.checked; }));
+    .then(() => { i.closest('tr').querySelector('[data-out]')?.remove(); loadGrp(); }, () => { i.checked = !i.checked; }));
   const sg = await api('/api/groups/suggest');
   if (request !== scanGroupRequest) return;
   $('#gSug').innerHTML = sg.length ? sg.map(x => `<tr><td><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.groupId)}</a></td><td class="num">${x.n}</td><td class="num">${x.mua}</td><td class="num">${x.ban}</td><td class="mut">${esc(x.sample)}</td><td><button class="btn" data-sg="${esc(x.url)}">➕</button></td></tr>`).join('')
     : '<tr><td colspan="6" class="mut">Chưa có – cần chạy acc ở nguồn "Trang cá nhân" vài giờ.</td></tr>';
-  $$('#gSug [data-sg]').forEach(b => b.onclick = ButtonUI.action(async () => { const name = prompt('Tên nhóm (để dễ nhận ra):', '') || ''; await api('/api/groups/import', 'POST', { text: (name ? name + '\n' : '') + b.dataset.sg }); await loadScanGroups(); }));
+  $$('#gSug [data-sg]').forEach(b => b.onclick = ButtonUI.action(async () => { const name = prompt('Tên nhóm (để dễ nhận ra):', '') || ''; await api('/api/groups/import', 'POST', { text: (name ? name + '\n' : '') + b.dataset.sg }); await openGrp(); }));
 }
 async function saveSet(button) {
   const section = button?.closest('.set-block') || $('#set');
@@ -2754,7 +2757,7 @@ async function loadAcc() { const a = await api('/api/accuracy');
     (a.wrong.length ? '<h3>Luật đang sai ở</h3>' + a.wrong.map(w => `<div>• <span class="b ${w.luat}">${NAMES[w.luat]}</span> → em: <span class="b ${w.em}">${NAMES[w.em]}</span> ${esc(w.text)}</div>`).join('') : '')
     : 'Chưa có bài nào em duyệt. Vào Kho gốc, bấm nhãn để sửa (hoặc chọn lại đúng nhãn để xác nhận) khoảng 100 bài.'; }
 async function reclass() { const r = await api('/api/reclassify', 'POST'); alert('Đã chạy lại luật cho ' + r.updated + ' bài'); loadAcc(); tick(); }
-async function impGroups() { const r = await api('/api/groups/import', 'POST', { text: $('#gImp').value }); alert('Đã thêm/cập nhật ' + r.n + ' nhóm'); $('#gImp').value = ''; loadSet(); }
+async function impGroups() { const r = await api('/api/groups/import', 'POST', { text: $('#gImp').value }); alert('Đã thêm/cập nhật ' + r.n + ' nhóm'); $('#gImp').value = ''; openGrp(); }
 
 // ===================== v3.1 📤 ĐĂNG BÀI =====================
 function renderPostTab(p) {

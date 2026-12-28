@@ -17,7 +17,7 @@ const settingIndex = (() => {
     ['Dọn bài cũ và bài trùng','xoa kho ngay giu','set','s_cleanDays'],
     ['Gộp bài trùng','nguong giong','set','s_dupThreshold'],
     ['Khoá AI phân loại','key gemini groq openrouter','set','s_geminiKey'],
-    ['Danh sách nhóm quét','them bat tat bo loai facebook','set','setGroups'],
+    ['Danh sách nhóm quét','them bat tat bo loai goi y facebook','grp','setGroups'],
     ['Cây sản phẩm','hang loai model mau them tu dien','set','setProducts'],
     ['Tài khoản quét','acc dang nhap facebook them bat tat','ctl','accBody'],
     ['Chế độ quét','san khach cham diem tuy chinh toc do','ctl','sp_box'],

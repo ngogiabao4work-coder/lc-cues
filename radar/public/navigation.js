@@ -89,7 +89,7 @@ const navigation = (() => {
       }
       renderPostTab(lastPost);
     } else {
-      ({ warehouse: () => warehouse.open(stockTab), home: window.homePanel.open, inbox: window.inboxPanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: loadGrp, who: loadWho, tools: loadTools,
+      ({ warehouse: () => warehouse.open(stockTab), home: window.homePanel.open, inbox: window.inboxPanel.open, web: window.webPanel.open, radar: loadRadar, mkt: loadMkt, grp: openGrp, who: loadWho, tools: loadTools,
          raw: () => loadRaw(true), set: () => { loadSet(); tick(); }, ctl: () => { tick(); window.stockPanel.refreshImport(); } })[tab]();
     }
     window.scrollTo({top: scrolls.get(hash) || 0, behavior: 'instant'});
