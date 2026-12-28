@@ -354,6 +354,50 @@ test('Điện thoại: kín màn hình, không tràn, nhảy nhanh, cả nền t
   await page.evaluate(()=>appTheme.set('light'));
 });
 
+test('Món lệch web có nút Đăng web trong hồ sơ, đang gõ dở thì chưa hiện', async () => {
+  let web = {state:'changed',live:3000000,next:3500000,why:'Giá 3.000.000 → 3.500.000'}, sent = 0;
+  const mock = async route => {
+    const data = await (await route.fetch()).json();
+    data.rows.find(r=>r.id===id(1)).web = web;
+    await route.fulfill({json:data});
+  };
+  const publish = route => { sent++; web = {state:'live',live:3500000,next:3500000,why:''}; return route.fulfill({json:{message:'Đã đăng lên lccues.com'}}); };
+  await page.route('**/api/warehouse',mock);
+  await page.route('**/api/web/deploy',publish);
+  const button = page.locator('#wi .wi-foot [data-wi=deploy]');
+  try {
+    await fresh(1);
+    await button.waitFor();
+    await shot('dang-web');
+    const price = wi('[data-pr-key=dang]'), old = await price.inputValue();
+    await price.fill('9m9');
+    await button.waitFor({state:'detached'});
+    await price.fill(old);
+    await button.waitFor();
+    await wi('[data-wi=go][data-id=thongso]').click();
+    const joint = await wi('[name=joint]').inputValue();
+    await wi('[name=joint]').fill(joint+' x');
+    await button.waitFor({state:'detached'});
+    await wi('[data-wi=drop]').click();
+    await button.waitFor();
+    answer = false;
+    await button.click();
+    assert.match(asked.at(-1),/^Đăng bản mới lên lccues\.com\?/);
+    assert.equal(sent,0);
+    answer = true;
+    await button.click();
+    await button.waitFor({state:'detached'});
+    assert.equal(sent,1);
+    assert.ok(await isOpen(),'đăng xong vẫn ở lại hồ sơ');
+    assert.equal(await wi('.wi-tag').innerText(),'Trên web');
+  } finally {
+    answer = true;
+    await page.unroute('**/api/warehouse',mock);
+    await page.unroute('**/api/web/deploy',publish);
+    await fresh(1);
+  }
+});
+
 test('Mở bài và ghi bán đi đúng luồng sẵn có', async () => {
   await wi('[data-wi=sell]').click();
   const sale = page.locator('#sale_record');

@@ -178,7 +178,13 @@ window.itemPanel = (() => {
       row.kg ? btn('kg','Ghi bán, trả chủ ở Ký gửi') :
       '<button type="button" class="btn pri" data-wi="sell">Ghi bán</button>'+(onWeb() ?
         btn('copy','Chép link',visible()?'':'disabled title="Món đang ẩn hoặc thiếu ảnh, mã nên chưa có trang cho khách"')+
-        btn('toggle',row.prefs.hidden?'Hiện trên web':'Ẩn trên web') : ''));
+        btn('toggle',row.prefs.hidden?'Hiện trên web':'Ẩn trên web')+
+        (warehouse.waiting(row) && !priceUnsaved() ? btn('deploy','Đăng web','title="Đăng bản mới của cả Kho lên lccues.com"') : '') : ''));
+  }
+  // Khung giá cập nhật nút Lưu sau sự kiện này, nên chờ một nhịp rồi mới xét nút Đăng web.
+  function priceTouch() {
+    priceTouched = true;
+    setTimeout(()=>{ if (row && !dirty) foot(); });
   }
   function touch() {
     if (dirty) return;
@@ -611,6 +617,11 @@ window.itemPanel = (() => {
         }
         return finish(mine,name,hidden?'Đã ẩn. Web gỡ món này ở lần đăng tiếp theo.':'Đã hiện lại. Món lên web ở lần đăng tiếp theo.');
       }
+      case 'deploy': {
+        const mine = token;
+        if (await warehouse.deploy() && mine===token) await refresh();
+        return;
+      }
       case 'preview': {
         await api('/api/web/build','POST',{},true);
         const a = document.createElement('a');
@@ -650,7 +661,7 @@ window.itemPanel = (() => {
     catch (e) { tell(mine,name,e.message || 'Chưa làm được. Thử lại sau.',true); }
   });
   dlg.addEventListener('click',e=>{
-    if (e.target.closest('[data-pr-auto]')) priceTouched = true;
+    if (e.target.closest('[data-pr-auto]')) priceTouch();
     const b = e.target.closest('[data-wi]');
     if (b) run(b,()=>act(b));
     else placeMark(e);
@@ -668,7 +679,7 @@ window.itemPanel = (() => {
     run(e.submitter,()=>save(e.target));
   });
   dlg.addEventListener('input',e=>{
-    if (e.target.closest('[data-pr-key]')) priceTouched = true;
+    if (e.target.closest('[data-pr-key]')) priceTouch();
     if (!e.target.closest('#wi_form')) return;
     touch();
     if (e.target.name==='markText') draft.prefs.profile.marks[Number(e.target.dataset.index)].label = e.target.value;

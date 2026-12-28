@@ -2,7 +2,7 @@
 
 /* Màn Kho: tab, lưới món, lọc, chọn nhiều, thanh đăng web và link so sánh.
    Chỉ ghi vào #wh_main. Bảng giá ở #wh_prices do prices.js lo, từng món do itemPanel lo. */
-const warehouse = (() => {
+window.warehouse = (() => {
   const root = $('#wh_main');
   const picked = new Set();
   let rows = [], web = {}, comparisons = [], folders = 0, loadedAt = 0, revision = 0, loadError = '', seen = '', timer;
@@ -274,6 +274,7 @@ const warehouse = (() => {
       const {message:done} = await api('/api/web/deploy','POST',{confirm:true},true);
       flash(done,5000);
       linkSay(done);
+      return true;
     } catch(e) {
       deployError = e.message || 'Mất kết nối với Radar.';
       linkSay('Chưa đăng được. '+deployError);
@@ -282,6 +283,21 @@ const warehouse = (() => {
       draw();
       await load();
     }
+  }
+
+  // Gọi từ hồ sơ món hoặc hộp ghi bán: vẫn là deploy(), nhưng ở đó không thấy thanh web nên báo lỗi tại chỗ.
+  // Trả về true khi đã đăng xong, false khi Long bấm Hủy hoặc đăng lỗi.
+  async function deployFrom(trigger) {
+    if (!loadedAt || web.busy) await load();
+    if (deploying || web.busy) {
+      flash('Radar đang xử lý web. Đợi xong rồi đăng tiếp.',5000);
+      return false;
+    }
+    deployError = '';
+    const work = !trigger || trigger.getAttribute('aria-busy')==='true' ? deploy() : ButtonUI.run(trigger,deploy);
+    const done = await work===true;
+    if (deployError) flash('Chưa đăng được. '+deployError,6000,true);
+    return done;
   }
 
   /* ---------- chọn nhiều món ---------- */
@@ -582,5 +598,5 @@ const warehouse = (() => {
   document.addEventListener('visibilitychange',()=>{
     if (!document.hidden && tab==='warehouse' && mode!=='prices' && (web.checking || Date.now()-loadedAt>30000)) load();
   });
-  return {open,openChecks,reload:load,rows:()=>rows,find};
+  return {open,openChecks,clearFilter,waiting,deploy:deployFrom,reload:load,rows:()=>rows,find};
 })();

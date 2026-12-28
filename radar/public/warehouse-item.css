@@ -96,7 +96,7 @@
   .wi-photo { height:min(34dvh,300px) }
   .wi-nophoto { height:150px }
   .wi-box,#wi .pr-section { padding:12px }
-  .wi-foot { padding:8px 12px; gap:6px }
+  .wi-foot { flex-wrap:wrap; padding:8px 12px; gap:6px }
   .wi-foot .btn { flex:1; padding-inline:8px }
   .wi-foot b { flex:2 }
 }
