@@ -6,6 +6,8 @@ const navigation = (() => {
   const links = $$('#nav button[data-t]');
   const shortcuts = links.filter(b => !['home','inbox','warehouse'].includes(b.dataset.t)).slice(0, 7);
   const postButtons = $$('#po_sub button[data-p]');
+  // Người đăng, Tools, Kho gốc là tab con của Radar, giữ nguyên đường dẫn #who, #tools, #raw.
+  const radarButtons = $$('#rd_sub button');
   const moreTabs = $('#po_moreTabs');
   function expandPostTabs(open) {
     $('#po_sub').classList.toggle('po-expanded', open);
@@ -35,6 +37,7 @@ const navigation = (() => {
   function revealActive() {
     reveal(menu.parentElement, menu.querySelector('button.on'));
     if (tab === 'post') reveal($('#po_sub'), $('#po_sub button.on'));
+    reveal($('#rd_sub'), $('#rd_sub button.on'));
   }
 
   function go(name, sub, side, restoring = false) {
@@ -46,7 +49,7 @@ const navigation = (() => {
       side = 'kg';
     }
     const link = links.find(b => b.dataset.t === name) || links.find(b => b.dataset.t === 'radar');
-    const next = link.dataset.t;
+    const next = radarButtons.some(b => b.dataset.r === name) ? name : link.dataset.t;
     let hash = '#' + next;
     const stockTab = next === 'warehouse' && ['prices','issues'].includes(sub) ? sub : '';
     if (stockTab) hash += '/' + stockTab;
@@ -75,8 +78,15 @@ const navigation = (() => {
       else b.removeAttribute('aria-current');
     }
     $$('main > section').forEach(s => s.classList.toggle('on', s.id === tab));
+    $('#rd_sub').hidden = link.dataset.t !== 'radar';
+    for (const b of radarButtons) {
+      const on = b.dataset.r === tab;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+    }
     const [title, subtitle] = PAGES[tab];
-    $('#pgT').textContent = title;
+    $('#pgT').textContent = PAGES[link.dataset.t][0];
     $('#pgS').textContent = subtitle;
     document.title = 'LC Radar · ' + title;
     if (entering) helpSync();
@@ -143,26 +153,34 @@ const navigation = (() => {
     moreTabs.focus({preventScroll:true});
     revealActive();
   });
-  postButtons.forEach((b, i) => {
-    const pane = $$('#post .popane').find(p => p.dataset.p === b.dataset.p);
-    b.id = 'po_tab_' + b.dataset.p;
-    pane.id ||= 'po_pane_' + b.dataset.p;
+  const tabList = (buttons, paneOf, open) => buttons.forEach((b, i) => {
+    const pane = paneOf(b);
     pane.setAttribute('role', 'tabpanel');
     pane.setAttribute('aria-labelledby', b.id);
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-controls', pane.id);
-    b.onclick = () => go('post', b.dataset.p);
+    b.onclick = () => open(b);
     b.onkeydown = e => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-      const n = postButtons.length;
+      const n = buttons.length;
       const target = { ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
       if (target === undefined) return;
       e.preventDefault();
       // Một thẻ nâng cao chỉ hiện sau khi được chọn, kể cả khi đi thẳng bằng End.
-      postButtons[target].click();
-      postButtons[target].focus({preventScroll: true});
+      buttons[target].click();
+      buttons[target].focus({preventScroll: true});
     };
   });
+  tabList(postButtons, b => {
+    const pane = $$('#post .popane').find(p => p.dataset.p === b.dataset.p);
+    b.id = 'po_tab_' + b.dataset.p;
+    pane.id ||= 'po_pane_' + b.dataset.p;
+    return pane;
+  }, b => go('post', b.dataset.p));
+  tabList(radarButtons, b => {
+    b.id = 'rd_tab_' + b.dataset.r;
+    return document.getElementById(b.dataset.r);
+  }, b => go(b.dataset.r));
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.addEventListener('popstate', restore);
   window.addEventListener('hashchange', restore);

@@ -120,7 +120,9 @@ class Needs {
     if(last && (!saved?.updated||last>saved.updated) && active(r)) {
       r.status='sent';r.nextAt=0;
     }
-    r.history=[...new Set([last,...(saved?.history||[])].filter(Boolean))].sort((a,b)=>b-a).slice(0,20);
+    // Bấm Đã nhắn ở bảng ghi nhớ thì ghi cả hai nơi, cách nhau vài mili giây. Đó là một lần nhắn.
+    const twice=saved?.history?.some(t=>Math.abs(t-last)<60000);
+    r.history=[...new Set([twice?0:last,...(saved?.history||[])].filter(Boolean))].sort((a,b)=>b-a).slice(0,20);
     r.rev=saved?.rev||0;
     r.matches=new Map();
     r.wanted=wanted(r);

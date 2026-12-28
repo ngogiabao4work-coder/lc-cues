@@ -75,6 +75,7 @@ test('Radar và tab Khách mở cùng hồ sơ, giữ lịch sử bình luận v
   for(const [route,source] of [['radar','radar'],['post/cust','publication']]) {
     await p.goto(base+'/#'+route);
     if(source==='publication')await p.click('#ib_tabs [data-view=ib]');
+    if(source==='radar')await p.locator('#r_body tr:has(.b.MUA) [data-r-menu]').first().click();
     await p.click('[data-customer='+source+']');
     await p.locator('.cr-event').first().waitFor();
     const content=await p.innerText('#customerDialog');

@@ -80,8 +80,13 @@ test('Radar · chỉ Tổng, Mua, Bán. Khớp trước, HCM, 1 ngày, Đã nh�
   await waitCount(1);
   assert.equal(await contacted(),0);
   await page.locator('#r_body [data-stock=item]').click();
-  await page.locator('#pw_list [data-match-stock=item]:focus').waitFor();
-  assert.equal(new URL(page.url()).hash,'#post/wait');
+  // Hồ sơ món mở đè lên Radar, phím tắt của Radar không chạy ở phía sau.
+  await page.locator('#wi[open] .wi-body').waitFor();
+  await page.keyboard.press('r');
+  await page.keyboard.press('Escape');
+  await page.locator('#wi[open]').waitFor({state:'detached'});
+  assert.equal(new URL(page.url()).hash,'#radar');
+  assert.equal(await rows.count(),1);
 });
 
 test('Radar · thu bộ lọc vẫn thấy điều kiện đang áp dụng và dùng được bàn phím',async t=>{
@@ -207,6 +212,7 @@ test('Người đăng giữ ngưỡng đang nhập khi làm mới và chặn lư
   const min=page.locator('#w_dealerMin'), days=page.locator('#w_dealerDays');
   await page.waitForFunction(()=>document.querySelector('#w_dealerDays').value);
   const before=await min.inputValue();
+  await page.locator('#who details > summary').click();
   await min.fill('32');
   await page.evaluate(()=>loadWho());
   assert.equal(await min.inputValue(),'32');
