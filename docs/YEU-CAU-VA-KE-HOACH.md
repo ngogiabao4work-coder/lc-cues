@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 28/12/2026, bản mới nhất 5.80.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 28/12/2026, bản mới nhất 5.80.1. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -129,6 +129,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Cảnh báo và cài đặt
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Gỡ nốt code của tab Bình luận cũ | Bỏ 7 đường gọi API và các hàm chỉ tab đó dùng, giữ nguyên dữ liệu | 5.80.1 |
 | Dọn hằng tuần: lỗi sập app và code thừa | Ổ đầy hoặc dữ liệu bị khoá không làm tắt app hay kẹt tài khoản đăng, Cây sản phẩm hỏng thì tự dùng bản lưu | 5.80.0 |
 | 39 lỗi Long đã duyệt, chia 6 nhóm | Xong cả 6 nhóm. Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) | 5.65.0–5.70.0 |
 | Hay báo tài khoản bị Facebook cảnh báo | Không còn đọc nhầm bài viết, nội quy và khung chat | 5.45.3–5.48.1 |

@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.80.1 – Gỡ nốt code của tab Bình luận cũ
+
+- Tab Bình luận đã bỏ từ trước, giờ gỡ phần code không còn màn nào dùng. Bình luận đã lưu, tab **Khách** và tự trả lời giữ nguyên.
+
 ## v5.80.0 – App khó bị tắt giữa chừng hơn
 
 - **Ổ đầy hoặc dữ liệu đang bị khoá** đúng lúc Radar sao lưu hay ghi nhật ký thì app chạy tiếp. Trước đây cả app tắt hẳn mà không báo gì.

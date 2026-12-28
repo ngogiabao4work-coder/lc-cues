@@ -51,25 +51,16 @@ const S = db.getSettings();
 db.savePost({ id: 'p1', groupId: 'g1', link: 'https://www.facebook.com/groups/g1/posts/1/', author: 'Chủ Bài', authorId: '900', text: 'Pass ngọn Revo 12.4 radial 3m5 gdtt hcm tp hcm giá fix', images: 2, capturedAt: Date.now() }, S);
 const post = db.db.prepare('SELECT id, intent, region FROM posts').get();
 ok('bài mẫu: BÁN + HCM', post.intent === 'BAN' && post.region === 'HCM');
-ok('bài BÁN HCM nằm trong hàng đợi đọc bình luận', db.commentQueue(5).some(x => x.id === post.id));
 const r1 = db.saveComments(post.id, [
   { author: 'Khách A', authorId: '111', text: 'Còn không bạn ơi, giá sao ạ', time: '2 giờ' },
   { author: 'Thợ B', authorId: '222', text: 'Bên em nhận làm tẩy, liên hệ ' + demoPhone, time: '1 giờ' },
   { author: 'Chủ Bài', authorId: '900', text: 'còn nha', time: '1 giờ' },
   { author: 'C', authorId: '333', text: 'up', time: '5 phút' }]);
 ok('lưu 3 bình luận (bỏ bình luận của chủ bài)', r1.added === 3);
-ok('bài đã đọc không còn trong hàng đợi (đọc lại sau 6 giờ)', !db.commentQueue(5).some(x => x.id === post.id));
-let q = db.commentQuery({ kind: 'MUA', days: 3 });
-ok('tab Bình luận: 1 khách hỏi mua', q.total === 1 && q.rows[0].cAuthor === 'Khách A' && q.rows[0].product);
-ok('bình luận "up" không hiện', db.commentQuery({ kind: '', days: 3 }).total === 2);
-ok('bài có số bình luận 0 trên bảng tin không bị mở', (() => { db.savePost({ id: 'p0', groupId: 'g1', link: 'https://www.facebook.com/groups/g1/posts/2/', author: 'X', authorId: '901', text: 'Pass ngọn Peri Exa ren radial 4m2 gdtt hcm fix nhẹ', images: 2, cmts: 0, capturedAt: Date.now() }, S); return !db.commentQueue(9).some(x => x.id === 'p0'); })());
-ok('lọc HCM giữ bài HCM', db.commentQuery({ kind: 'MUA', days: 3, region: 'HCM' }).total === 1 && db.commentQuery({ kind: 'MUA', days: 3, region: 'KHAC' }).total === 0);
+const kinds = () => db.db.prepare('SELECT cAuthor, kind FROM comments ORDER BY cAuthorId').all().map(r => r.cAuthor + ':' + r.kind).join(' ');
+ok('phân loại đúng khách, thợ, đẩy bài', kinds() === 'Khách A:MUA Thợ B:THO C:UP');
 db.saveComments(post.id, [{ author: 'Khách A', authorId: '111', text: 'Còn không bạn ơi, giá sao ạ', time: '2 giờ' }]);
-ok('đọc lại không nhân đôi bình luận', db.commentQuery({ kind: 'MUA', days: 3 }).total === 1);
-db.setCommentTho('111', 'Khách A');
-ok('Dealer ẩn khỏi danh sách, giữ phân loại ban đầu', db.commentQuery({ kind: 'MUA', days: 3 }).total === 0 && db.authorList('dealer').has('111'));
-db.setCommentStatus([q.rows[0].id], 'tiemnang');
-ok('lưu khách: chuyển khỏi mục chưa xem', db.commentQuery({ kind: 'MUA', days: 3, includeDealer:true, status: 'tiemnang' }).total === 1);
+ok('đọc lại không nhân đôi bình luận', kinds() === 'Khách A:MUA Thợ B:THO C:UP');
 
 // 5. đọc bình luận từ trang (Chrome thật, trang giả lập)
 (async () => {
