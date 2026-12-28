@@ -25,6 +25,7 @@ const postLayout = (() => {
     if (paused) parts.push(paused + ' tạm nghỉ');
     el.textContent = parts.join(' · ');
     navBadge($('#po_subWait'), data.waiting, 'món chờ lên bài');
+    navBadge($('#po_subRep'), data.reviewCount, 'lượt gửi cần đối soát');
     if (controls.open) accHealth.draw();
     postMix.draw();
   }

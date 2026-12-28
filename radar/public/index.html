@@ -423,7 +423,6 @@ nav.more-open .navmore{display:flex}
 @media (max-width:900px){nav .mtg{margin-top:0}.navmore{flex-direction:row}.navmore button{padding-left:var(--s-10px)}}
 .xtag{display:none!important}
 .po-review-row{border-top:1px solid var(--line);padding:var(--s3) 0}
-#po_reviewBtn[hidden]{display:none}
 #po_reviewPanel{scroll-margin-top:120px}
 .po-review-row summary{cursor:pointer;overflow-wrap:anywhere}
 .po-review-row form{margin:var(--s-10px) 0 0;display:grid;gap:var(--s2);max-width:560px}
@@ -756,7 +755,7 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
       <div id="po_advanced">
-        <button data-p="rep">🔎 Đối soát</button>
+        <button data-p="rep">🔎 Đối soát<span class="cnt" id="po_subRep" hidden></span></button>
         <button data-p="lists">👥 Nhóm đăng bài</button>
         <button data-p="cfg">⚙️ Cài đặt đăng bài</button>
         <button id="pw_reorg" type="button" aria-haspopup="dialog" title="Đánh số thứ tự và xếp lại thư mục Kho / Đã Bán / SGC">🗂 Sắp xếp thư mục</button>
@@ -776,7 +775,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="row" style="justify-content:space-between;align-items:center">
       <div class="row"><label class="row" style="gap:var(--s2);font-weight:600;cursor:pointer"><input type="checkbox" id="po_on" onchange="poSet({postAuto:this.checked})"> Bật tự chạy</label>
         <span class="mut" id="po_onTxt"></span></div>
-      <div class="row" style="gap:var(--s-6px)"><button class="btn" id="po_reviewBtn" hidden onclick="poGoReview()">Đối soát lượt gửi</button><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch tự động</button></div>
+      <div class="row" style="gap:var(--s-6px)"><button class="btn" onclick="ButtonUI.run(this, () => poReplan())" title="Xếp lại các phiên máy tự xếp hôm nay + 2 ngày tới (phiên em đã khoá / dời / bỏ thì giữ nguyên)">🔀 Xếp lại lịch tự động</button></div>
     </div>
     <div id="po_accs" class="grid ah-grid"></div>
     <div id="ah_root"></div>
@@ -2795,9 +2794,6 @@ async function readPost() {
   PO = next;
   const s = PO.settings;
   $('#po_on').checked = s.on; $('#po_onTxt').innerHTML = s.on ? '<b class="up">Đang chạy</b>. App tự đăng, up, trả lời khách khi đang mở' : 'Đang tắt. Bật lên thì app đăng theo Lịch đăng.';
-  const reviewButton = $('#po_reviewBtn');
-  reviewButton.hidden = !PO.reviewCount;
-  reviewButton.textContent = `Đối soát lượt gửi (${PO.reviewCount || 0})`;
   if (!poCfgTouched) poCfgFill();
   poLevels();
   postLayout.status(PO);
