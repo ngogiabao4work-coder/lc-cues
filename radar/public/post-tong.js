@@ -1,4 +1,4 @@
-/* Đăng bài → Bài tổng: nhiều món một bài, ảnh ghép giữ tỉ lệ, {ds} = danh sách đánh số.
+/* Kênh Facebook → Bài tổng: nhiều món một bài, ảnh ghép giữ tỉ lệ, {ds} = danh sách đánh số.
    Long tự chọn món, app không tự gộp. Bài lẻ vẫn ở "Bài đăng".
    Hộp thoại dựng một lần khi mở. Sau đó chỉ sửa đúng thẻ món, ảnh hoặc dòng chữ vừa đổi. */
 (() => {

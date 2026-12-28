@@ -1,6 +1,6 @@
 'use strict';
 
-// Lịch sử gửi → Bài quá 1 tháng: xem trước bài nào sẽ bị xoá, bật hoặc tắt tự xoá, và những bài em phải tự xoá.
+// Đối soát → Bài quá 1 tháng: xem trước bài nào sẽ bị xoá, bật hoặc tắt tự xoá, và những bài em phải tự xoá.
 window.postExpire = (() => {
   const box = $('#po_expire'), body = $('#px_body');
   let seq = 0, data = null;

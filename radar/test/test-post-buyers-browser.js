@@ -45,7 +45,7 @@ test.after(async()=>{
 
 
 // Danh sách khách giờ ở tab Khách (test-inbox-browser.js); ở đây giữ đường dẫn cũ và nhật ký bình luận của em.
-test('Đường dẫn cũ Khách hỏi mở tab Khách, nhật ký bình luận của em vẫn xem được ở Đăng bài', async t=>{
+test('Đường dẫn cũ Khách hỏi mở tab Khách, nhật ký bình luận của em vẫn xem được ở Kênh Facebook', async t=>{
   const page=await browser.newPage({viewport:{width:1280,height:800},locale:'vi-VN'});
   page.setDefaultTimeout(6000);
   const errors=[],inbox=require('./inbox-fixture')();

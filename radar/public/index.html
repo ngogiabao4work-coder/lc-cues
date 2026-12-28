@@ -429,12 +429,6 @@ nav.more-open .navmore{display:flex}
 .po-review-row form{margin:var(--s-10px) 0 0;display:grid;gap:var(--s2);max-width:560px}
 .po-review-row input{width:100%;min-width:0}
 .po-review-caption{white-space:pre-wrap;overflow-wrap:anywhere;max-width:75ch}
-.po-report-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);flex-wrap:wrap}
-#po_rdays button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.po-report-period{margin:var(--s1) 0 0;font-variant-numeric:tabular-nums}
-#po_rdays button{min-height:38px}
-#po_reportListTitle{scroll-margin-top:112px}
-#po_reportMatching{margin:var(--s2) 0 0;font-variant-numeric:tabular-nums}
 main > section{scroll-margin-top:100px}
 #po_controlsSummary{min-height:26px;cursor:pointer;font-weight:600}
 #po_controlsSummary[hidden]{display:none}
@@ -458,27 +452,9 @@ main > section{scroll-margin-top:100px}
   .ctl-item h2{margin-bottom:var(--s-3px)}
 }
 @media(max-width:900px){main > section{scroll-margin-top:200px}}
-.po-report-table{overflow-x:auto}
-.po-report-table table{min-width:600px}
-.po-report-table td{vertical-align:top}
-.po-report-table td:last-child{overflow-wrap:anywhere}
-.po-report-section{margin-top:var(--s-18px);border-top:1px solid var(--line);padding-top:var(--s3)}
-.po-report-section summary{cursor:pointer;font-weight:650}
-.po-report-caption{white-space:pre-wrap;overflow-wrap:anywhere}
 .po-review-row{scroll-margin-top:120px}
 .po-report-meta{font-size:var(--fs-sm);color:var(--mut)}
-.po-report-rank{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:var(--s4)}
 .po-report-actions{margin-top:var(--s2);gap:var(--s2);flex-wrap:wrap}
-@media (max-width:660px){
-  #po_rdays button{min-height:42px}
-  #po_rep .po-report-table{overflow:visible}
-  #po_rep table,#po_rep tbody{display:block;width:100%;min-width:0}
-  #po_rep thead{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  #po_rep tbody tr{display:grid;gap:var(--s1);min-width:0;padding:var(--s-10px) 0;border-block-start:1px solid var(--line)}
-  #po_rep td{display:block;padding:0;min-width:0;border:0;overflow-wrap:anywhere}
-  #po_rep td:first-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--s1) var(--s2)}
-  #po_rep td:empty{display:none}
-}
 .radar-table table,.comment-table{table-layout:fixed}
 .radar-table:has(#r_body > .empty) thead { display:none }
 #r_body .empty .btn { margin-top:var(--s3) }
@@ -540,6 +516,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <link rel="stylesheet" href="/web.css">
 <link rel="stylesheet" href="/web-backgrounds.css">
 <link rel="stylesheet" href="/post-layout.css">
+<link rel="stylesheet" href="/post-settings.css">
 <link rel="stylesheet" href="/post-tong.css">
 <link rel="stylesheet" href="/post-buyers.css">
 <link rel="stylesheet" href="/inbox.css">
@@ -580,7 +557,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <button data-t="inbox"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-message-circle"/></svg></span>Khách<span class="cnt" id="poCnt" hidden>0</span></button>
     <button data-t="radar" class="on"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-radar"/></svg></span>Radar<span class="cnt" id="rdCnt" hidden title="Bài CẦN MUA ở HCM chưa duyệt (3 ngày, không tính Dealer)">0</span></button>
     <button data-t="warehouse"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-package"/></svg></span>Kho</button>
-    <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Đăng bài<span id="po_saleCnt" class="cnt" hidden></span></button>
+    <button data-t="post"><span class="i"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-send"/></svg></span>Kênh Facebook<span id="po_saleCnt" class="cnt" hidden></span></button>
     <button data-t="web"><span class="i"><svg class="ico" aria-hidden="true"><use href="#i-globe"/></svg></span>Quản trị web</button>
     <button type="button" class="mtg" id="navMoreBtn" aria-expanded="false" aria-controls="navMore" title="Phân tích, Điều khiển và Cài đặt"><span class="i mi" aria-hidden="true"><svg class="ico" aria-hidden="true" focusable="false"><use href="#i-chevron-right"/></svg></span>Thêm</button>
     <div class="navmore" id="navMore">
@@ -778,14 +755,14 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button data-p="jobs">📦 Bài đăng</button>
       <button data-p="tong">🧩 Bài tổng</button>
       <div id="po_advanced">
-        <button data-p="rep">📈 Lịch sử gửi</button>
+        <button data-p="rep">🔎 Đối soát</button>
         <button data-p="lists">👥 Nhóm đăng bài</button>
         <button data-p="cfg">⚙️ Cài đặt đăng bài</button>
         <button id="pw_reorg" type="button" aria-haspopup="dialog" title="Đánh số thứ tự và xếp lại thư mục Kho / Đã Bán / SGC">🗂 Sắp xếp thư mục</button>
       </div>
     </div>
     <div class="po-shortcuts">
-      <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Lịch sử gửi, nhóm, cài đặt và sắp xếp thư mục">Nâng cao</button>
+      <button type="button" class="btn po-disclosure" id="po_moreTabs" aria-expanded="false" aria-controls="po_advanced" title="Đối soát, nhóm, cài đặt và sắp xếp thư mục">Nâng cao</button>
       <a class="btn" href="/story.html" target="_blank" rel="noopener" title="Soạn ảnh, video và ghép nhạc">Story</a>
       <button type="button" class="btn pri" id="po_quickCreate" disabled>➕ <span>Tạo bài</span></button>
     </div>
@@ -804,14 +781,15 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div id="ah_root"></div>
     <details class="help"><summary>Cách hoạt động & an toàn</summary>
       Mỗi acc có <b>một Chrome riêng</b> (đăng nhập 1 lần). Tới giờ, app vào từng nhóm, lướt một chút, bấm "Bạn viết gì đi…", gõ chữ, gắn ảnh, <b>kiểm chữ đủ – ảnh hiện – nút Đăng sáng</b> rồi mới bấm Đăng.<br>
-      <b>Giờ:</b> "App tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món – cùng nhóm đăng lại sau 24–36 giờ. "Em chọn giờ" chạy đúng giờ em đặt.<br>
+      <b>Giờ:</b> "App tự xếp" chia mỗi ngày (06:00–24:00) thành các <b>phiên</b> 6–10 nhóm, giờ bắt đầu dồn vào giờ khách hay hỏi; khi mục tiêu cao gần kín khung giờ thì xếp <b>khít</b> nối tiếp nhau (nghỉ 8–18 phút). Mục tiêu chung chia cho các acc theo số việc tới hạn; cùng món cùng nhóm đăng lại sau số giờ đặt trong Cài đặt. "Em chọn giờ" chạy đúng giờ em đặt.<br>
       <b>Nhóm:</b> "App tự chọn" lấy nhóm cùng hãng với món + nhóm chung ra khách nhiều nhất (khách hỏi mua dưới bài bán, bài cần mua), bỏ nhóm hãng khác / nhóm chết. "Em chọn list" đăng đúng list.<br>
-      <b>Số nhóm/ngày tự tăng:</b> mỗi acc 120/ngày, tuần nào không bị cảnh báo +30% (tối đa 150). Facebook cảnh báo → acc nghỉ 24–72 giờ, quay lại ~40%. Nhiều bài không lên, hoặc 4 nhóm khác nhau liền nhau không cho đăng → app tự dừng acc 72 giờ. Trong lúc nghỉ, món chuyển sang acc khác (dùng caption của acc đó).<br>
-      <b>Ngẫu nhiên:</b> giãn cách không đều, 6–12 nhóm nghỉ 10–25 phút, xáo thứ tự nhóm, mỗi nhóm 1 bản spintax, gõ theo cụm, CN đăng nhẹ, up sau 2–10 giờ (chỉ bài chưa ai bình luận), trả lời khách sau 2–15 phút, mỗi khách 1 lần.<br>
+      <b>Số nhóm mỗi ngày:</b> theo mức em chọn trong Cài đặt đăng bài. Tuần nào không bị cảnh báo thì tăng 30%, không vượt mức tối đa. Facebook cảnh báo thì acc nghỉ 24–72 giờ, hết nghỉ chạy nhẹ 3 ngày (10, 15 rồi 25 nhóm, chưa up, chưa bình luận đầu). Nhiều bài không lên, hoặc 4 nhóm khác nhau liền nhau không cho đăng → app tự dừng acc 72 giờ. Trong lúc nghỉ, món chuyển sang acc khác (dùng caption của acc đó).<br>
+      <b>Ngẫu nhiên:</b> giãn cách không đều, 6–12 nhóm nghỉ 10–25 phút, xáo thứ tự nhóm, mỗi nhóm 1 bản spintax, gõ theo cụm, CN đăng nhẹ, hai câu bình luận đầu hoặc up của một acc cách nhau ít nhất 5 phút, trả lời khách sau 2–15 phút, mỗi khách 1 lần.<br>
       Bấm Đăng mà không chắc → ghi <b>không rõ</b>, KHÔNG đăng lại. Hỏng 3 nhóm liền → dừng (có ảnh chụp lỗi). Tự động hoá vẫn trái điều khoản Facebook: không có cách nào an toàn 100%.</details>
     </div>
     </details>
     <button class="btn pw-sale-alert" id="po_saleBtn" type="button" hidden></button>
+    <div id="po_mix" role="group" aria-label="Up bài và bình luận đầu" hidden></div>
   </div>
 
   <div class="popane on" data-p="cal" id="pc_root">
@@ -1010,37 +988,6 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div id="pt_list"></div>
   </div>
   <div class="popane" data-p="rep">
-  <div class="card">
-    <div class="po-report-head">
-      <div>
-        <h2 style="margin:0" id="po_reportListTitle" tabindex="-1">Lịch sử gửi</h2>
-        <p class="po-report-meta po-report-period" id="po_reportPeriod"></p>
-      </div>
-      <div class="chips" id="po_rdays" role="group" aria-label="Kỳ xem">
-        <button type="button" data-d="today" onclick="ButtonUI.run(this, () => poReport('today'))">Hôm nay</button>
-        <button type="button" data-d="yesterday" onclick="ButtonUI.run(this, () => poReport('yesterday'))">Hôm qua</button>
-        <button type="button" data-d="7" onclick="ButtonUI.run(this, () => poReport(7))">7 ngày</button>
-        <button type="button" data-d="30" onclick="ButtonUI.run(this, () => poReport(30))">30 ngày</button>
-      </div>
-    </div>
-    <p class="mut" id="po_reportNotice" role="status" hidden></p>
-    <div id="po_reportData" hidden>
-      <div class="po-report-head" style="margin-top:var(--s3)">
-        <p class="po-report-meta" id="po_reportMatching" role="status"></p>
-        <label>Trạng thái <select id="po_repStatus">
-            <option value="">Tất cả</option><option value="live">Đã lên bài</option><option value="pending">Chờ duyệt</option>
-            <option value="review">Cần đối soát</option><option value="failed">Từ chối / Không lên</option>
-            <option value="fix">Cần sửa chữ</option><option value="removed">Đã gỡ / Link không mở được</option><option value="notfound">Không tìm thấy</option><option value="expired">Không rõ sau 14 ngày</option>
-          </select></label>
-      </div>
-      <div id="po_rep" style="margin-top:var(--s2)"></div>
-      <div id="po_reportWhy"></div>
-    </div>
-  </div>
-  <details id="po_expire" class="card po-fold">
-    <summary>Bài quá 1 tháng</summary>
-    <div id="px_body" class="px-body"></div>
-  </details>
   <div class="card" id="po_reviewPanel">
     <div class="row" style="justify-content:space-between"><h2 id="po_reviewTitle" tabindex="-1" style="margin:0">Đối soát lượt gửi</h2>
       <div class="row">
@@ -1058,11 +1005,18 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div id="po_review" aria-live="polite"></div>
   </div>
 
+  <div class="card" id="po_fix" role="group" aria-labelledby="po_fixTitle" hidden>
+    <h2 id="po_fixTitle" tabindex="-1" style="margin:0">Bài cần sửa chữ</h2>
+    <div id="po_fixList"></div>
+  </div>
+  <details id="po_expire" class="card po-fold">
+    <summary>Bài quá 1 tháng</summary>
+    <div id="px_body" class="px-body"></div>
+  </details>
   <details id="po_activity" class="card po-fold">
     <summary>Bình luận của mình · 7 ngày qua</summary>
     <div id="po_my"></div>
   </details>
-  <details class="card po-fold" id="po_history"><summary>Lịch sử đăng</summary><div id="po_runs"></div></details>
   </div>
   <div class="popane" data-p="lists">
   <div class="card pg">
@@ -1096,105 +1050,97 @@ tr.rsep:hover td{background:var(--warnbg)}
   </div>
   <div class="popane" data-p="cfg">
     <div class="po-settings">
-    <div class="po-section-head"><h2>Cài đặt đăng bài</h2><span id="pc_msg" class="mut" role="status"></span><button class="btn pri" id="po_saveSettings" disabled onclick="ButtonUI.run(this, () => poCfgSave())">Lưu cài đặt</button></div>
-    <div class="po-fold po-basic" id="po_cfg">
-      <div class="settings-fields">
-        <div class="settings-pair"><span>Giờ hoạt động</span>
-          <span><input type="time" id="pc_w0" required aria-label="Bắt đầu đăng"> đến <input type="time" id="pc_w1" required aria-label="Kết thúc đăng"></span>
-        </div>
-        <label>Tối đa mỗi ngày, mỗi tài khoản<input type="number" id="pc_rm" min="5" max="200" required></label>
-      </div>
+    <div class="po-section-head"><h2>Cài đặt đăng bài</h2><span id="pc_msg" class="mut" role="status"></span></div>
+    <div class="po-fold po-open" role="group" aria-labelledby="pl_title">
+      <h3 id="pl_title">Mức đăng</h3>
+      <div id="pl_levels" class="pl-levels" role="group" aria-labelledby="pl_title"></div>
+      <p id="pl_now" class="mut" role="status"></p>
     </div>
-    <details class="po-fold" id="po_cfgMore">
-      <summary>Nâng cao<small>Mức khởi đầu, nhóm, khách hỏi, logo, up bài và nhịp đăng</small></summary>
-    <details class="po-fold pb" name="po-settings" id="po_groups">
-      <summary>Nhóm và đối soát<small id="pc_summaryGroups">Tần suất và số nhóm</small></summary>
-      <div class="settings-fields">
-        <label>Mức khởi đầu mỗi ngày, tăng 30% sau mỗi tuần an toàn<input type="number" id="pc_rs" min="3" max="150" required></label>
-        <div class="settings-pair"><span>Đăng lại cùng món trong nhóm</span>
-          <span><input type="number" id="pc_r0" min="6" max="336" required aria-label="Chờ ít nhất bao nhiêu giờ"> đến <input type="number" id="pc_r1" min="6" max="336" required aria-label="Chờ tối đa bao nhiêu giờ"> giờ</span>
-        </div>
-        <label>Số bài mỗi nhóm mỗi ngày, tính riêng từng tài khoản<input type="number" id="pc_gday" min="1" max="10" required></label>
-        <label>Giờ nghỉ giữa hai món trong nhóm<input type="number" id="pc_gap" min="1" max="72" required></label>
-        <label>Số nhóm dùng để đăng bài<input type="number" id="pc_ag" min="3" max="300" required></label>
-        <label>Số nhóm tự đối soát mỗi giờ, mỗi tài khoản<input type="number" id="pc_rph" min="1" max="6" required></label>
+    <div class="po-fold po-open" role="group" id="po_cfg" aria-labelledby="po_cfgTitle">
+      <h3 id="po_cfgTitle">Giờ và nhịp</h3>
+      <div class="pb-row"><div class="pb-l"><b>Giờ hoạt động</b><span>Ngoài giờ này app không đăng, không up, không trả lời</span></div>
+        <div class="pb-r row"><input type="time" id="pc_w0" required aria-label="Bắt đầu đăng"> đến <input type="time" id="pc_w1" required aria-label="Kết thúc đăng"></div></div>
+      <div class="pb-row"><div class="pb-l"><b>Tối đa mỗi ngày</b><span>Số nhóm mỗi tài khoản được đăng trong một ngày</span></div>
+        <div class="pb-r row"><input type="number" id="pc_rm" min="5" max="200" required aria-label="Số nhóm tối đa mỗi ngày, mỗi tài khoản"> nhóm</div></div>
+      <div class="pb-row"><div class="pb-l"><b>Nhịp đăng</b><span id="pb_est"></span></div>
+        <div class="pb-r"><div class="chips" id="pb_pace" role="group" aria-label="Nhịp đăng"><button type="button" data-v="nhanh">Nhanh · 3 phút</button><button type="button" data-v="vua">Vừa · 5 phút</button><button type="button" data-v="cham">Chậm · 8 phút</button><button type="button" data-v="tuy">Tự nhập</button></div>
+          <label class="row" id="pb_tuy"><input type="number" id="pc_speed" min="5" max="120"> phút cho mỗi 5 nhóm</label></div></div>
+    </div>
+    <div class="po-fold po-open" role="group" id="po_safe" aria-labelledby="po_safeTitle">
+      <h3 id="po_safeTitle">Bảo vệ tài khoản</h3>
+      <div class="pb-row"><div class="pb-l"><b>Càng đăng nhiều càng chậm lại</b><span>Qua 30% mức trong ngày thì giãn dần, gần đủ mức thì chậm gấp 6 lần</span></div>
+        <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_extra" aria-label="Càng đăng nhiều càng chậm lại"><i></i></label></div></div>
+      <div class="pb-row"><div class="pb-l"><b>Ngày đăng nhiều thì nghỉ lâu hơn</b><span>Qua số nhóm này thì hai nhóm luôn cách nhau ít nhất 3–8 phút</span></div>
+        <div class="pb-r row"><label class="row">sau <input type="number" id="pb_busyN" min="5" max="200" aria-label="Sau bao nhiêu nhóm"> nhóm</label><label class="pb-sw"><input type="checkbox" id="pb_busy" aria-label="Ngày đăng nhiều thì nghỉ lâu hơn"><i></i></label></div></div>
+      <div class="pb-row"><div class="pb-l"><b>Vừa hết nghỉ thì chạy nhẹ 3 ngày</b><span>Tối đa 10, 15 rồi 25 nhóm một ngày, chưa up và chưa bình luận đầu. Trả lời khách vẫn chạy</span></div>
+        <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_ease" aria-label="Vừa hết nghỉ thì chạy nhẹ 3 ngày"><i></i></label></div></div>
+      <div class="pb-row"><div class="pb-l"><b>Lướt như người thật</b><span id="pb_presTxt"></span></div>
+        <div class="pb-r"><div class="chips" id="pb_pres" role="group" aria-label="Lướt như người thật"><button type="button" data-v="0">Tắt</button><button type="button" data-v="1">Ít</button><button type="button" data-v="2">Vừa</button><button type="button" data-v="3">Nhiều</button></div></div></div>
+      <div class="pb-row"><div class="pb-l"><b>Xáo thứ tự nhóm mỗi lượt</b><span>Tắt thì đăng nhóm ra khách nhiều nhất trước</span></div>
+        <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_shuffle" aria-label="Xáo thứ tự nhóm mỗi lượt"><i></i></label></div></div>
+      <div class="pb-row"><div class="pb-l"><b>Ưu tiên giờ đông</b><span>Xếp vào giờ có nhiều người hỏi mua. Tắt thì xếp kín từ đầu giờ hoạt động</span></div>
+        <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_peak" aria-label="Ưu tiên giờ đông"><i></i></label></div></div>
+    </div>
+    <details class="po-fold" name="po-settings" id="po_first">
+      <summary>Câu bình luận và up<small>Mẫu câu, giờ up và khoảng chờ</small></summary>
+      <p class="mut">Bật, tắt và chia tỷ lệ ở thanh trên đầu trang. Mỗi dòng dưới đây là một câu, app bốc ngẫu nhiên. <code>{a|b}</code> để đổi chữ, <code>{giá}</code> để điền giá.</p>
+      <h4>Bình luận đầu</h4>
+      <div class="row pb-line">
+        <label>Chờ <input type="number" id="pb_firstMin" min="5" max="119" aria-label="Chờ ít nhất bao nhiêu phút"></label>
+        <label>đến <input type="number" id="pb_firstMax" min="6" max="120" aria-label="Chờ tối đa bao nhiêu phút"> phút sau khi bài lên</label>
       </div>
-      <label class="row"><input type="checkbox" id="pc_dead"> Bỏ qua nhóm ngừng hoạt động</label>
-      <label class="f">Từ cấm trong bài, cách nhau bằng dấu phẩy<input id="pc_ban"></label>
+      <label class="f"><span>Câu bình luận đầu</span><textarea id="pb_firstT" rows="5"></textarea></label>
+      <div id="pb_firstChk" class="mut"></div>
+      <h4>Up bài</h4>
+      <div class="row pb-line">
+        <label>Up trong <input type="number" id="pu_days" min="1" max="5"> ngày đầu</label>
+        <label>từ <input type="time" id="pu_w0" aria-label="Bắt đầu up"></label><label>đến <input type="time" id="pu_w1" aria-label="Kết thúc up"></label>
+        <label>Câu có giá chiếm <input type="number" id="pu_pct" min="0" max="100"> %</label>
+      </div>
+      <p class="mut">Hai lần up của một bài cách nhau ít nhất 90 phút. Bài vừa có người bình luận trong 2 giờ thì bỏ lần đó.</p>
+      <label class="f"><span>Câu up</span><textarea id="pc_upt" rows="4"></textarea></label>
+      <label class="f"><span>Câu up có giá. Dùng Giá up của món, không có thì Giá đăng. <code>{giá mx}</code> là nói mơ hồ như 1mx</span><textarea id="pc_upp" rows="3"></textarea></label>
     </details>
-    <details class="po-fold pb" name="po-settings" id="po_customer">
+    <details class="po-fold" name="po-settings" id="po_customer">
       <summary>Khách hỏi<small id="pc_summaryReply">Thông báo và mẫu trả lời</small></summary>
       <label class="row"><input type="checkbox" id="pc_notify"> Hiện thông báo trên máy khi có khách hỏi</label>
       <label class="row"><input type="checkbox" id="pc_reply"> Tự trả lời bình luận hỏi mua</label>
       <label class="f">Mẫu trả lời, mỗi dòng một câu. Dùng {a|b} để đổi câu và {giá} để điền giá.<textarea id="pc_rpt" rows="4"></textarea></label>
     </details>
     <details class="po-fold wm" name="po-settings" id="po_logo" hidden>
-      <summary>Logo trên ảnh<small></small></summary>
+      <summary>Logo và ảnh<small></small></summary>
+      <label class="wm-check"><input type="checkbox" role="switch" id="pb_img">Đổi nhẹ ảnh cho từng nhóm (cắt mép 0,5–2,5%, chỉnh nhẹ màu, ảnh bài tổng giữ nguyên khung)</label>
     </details>
-    <details class="po-fold pb" name="po-settings" id="po_first">
-      <summary>Bình luận và up bài<small>Mẫu câu và thời gian chờ cho mọi món</small></summary>
-    <p class="mut" style="margin:var(--s1) 0 0;font-size:var(--fs-sm)">Áp cho mọi món. Mỗi dòng 1 câu, app bốc ngẫu nhiên; dùng được spintax <code>{a|b|c}</code> và <code>{giá}</code>.</p>
-    <div class="pb-row"><div class="pb-l"><b>Tự bình luận dưới bài của mình</b><span>Mỗi bài đăng thẳng được hẹn một giờ riêng trong khoảng dưới đây. Lượt đến hạn sẽ chờ nếu tài khoản đang bận.</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_first"><i></i></label></div></div>
-    <div class="row" style="gap:var(--s-10px);margin-top:var(--s2)">
-      <label>Chờ từ <input type="number" id="pb_firstMin" min="5" max="119" aria-label="Chờ ít nhất bao nhiêu phút" style="width:72px"> phút</label>
-      <label>đến <input type="number" id="pb_firstMax" min="6" max="120" aria-label="Chờ tối đa bao nhiêu phút" style="width:72px"> phút sau khi bài lên</label>
-    </div>
-    <label class="f" style="margin-top:var(--s2)"><span>Câu bình luận – mỗi dòng 1 câu, app bốc ngẫu nhiên. <code>{giá}</code> tự điền giá món trong Notion (kiểu 1m8, 950k); món chưa có giá thì chỉ dùng câu không có <code>{giá}</code>. Dùng được spintax <code>{a|b}</code></span>
-      <textarea id="pb_firstT" style="min-height:120px;font-family:inherit"></textarea></label>
-    <div id="pb_firstChk" class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)"></div>
-
-    <h3 style="margin:var(--s-14px) 0 0;font-size:var(--fs-lg)">⬆️ Up bài</h3>
-    <div class="pb-row"><div class="pb-l"><b>Tự up bài chưa có ai bình luận</b><span>Mỗi bài đã lên được hẹn giờ up riêng, bốc ngẫu nhiên trong khoảng dưới đây. Có người khác bình luận rồi thì thôi không up nữa.</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pc_up"><i></i></label></div></div>
-    <div class="row" style="gap:var(--s-10px);margin-top:var(--s2);flex-wrap:wrap">
-      <label>Mỗi ngày up <input type="number" id="pu_pd" min="0" max="8" style="width:56px"> lần</label>
-      <label>trong <input type="number" id="pu_days" min="1" max="5" style="width:56px"> ngày đầu</label>
-      <label>Khung giờ <input type="time" id="pu_w0"> – <input type="time" id="pu_w1"></label>
-      <label>Up có giá <input type="number" id="pu_pct" min="0" max="100" style="width:64px"> %</label>
-      <label>Phần lượt bình luận dành cho up <input type="number" id="pu_share" min="10" max="100" style="width:64px"> %</label>
-    </div>
-    <div class="mut" style="font-size:var(--fs-sm);margin-top:var(--s1)">Bình luận đầu tính là lần up đầu của ngày 1. Hai lần up của một bài cách nhau ít nhất 90 phút, giờ ngẫu nhiên. Bài có người khác bình luận trong 2 giờ thì bỏ riêng lần đó. Hết lượt trong ngày thì bỏ lần up có giá trước, lần bỏ không dồn sang hôm sau.</div>
-    <label class="f" style="margin-top:var(--s2)"><span>Câu up – ngay dưới ô bình luận đầu. Mỗi dòng 1 câu, spintax <code>{up|Up ạ|up nha}</code>, <code>{giá}</code></span>
-      <textarea id="pc_upt" style="min-height:100px;font-family:inherit"></textarea></label>
-    <label class="f" style="margin-top:var(--s2)"><span>Câu up có giá – dùng <b>Giá up</b> của món (không có thì Giá đăng). Mỗi dòng 1 câu, <code>{giá}</code> hoặc <code>{giá mx}</code> (nói mơ hồ như 1mx)</span>
-      <textarea id="pc_upp" style="min-height:70px;font-family:inherit"></textarea></label>
+    <details class="po-fold" name="po-settings" id="po_groups">
+      <summary>Nhóm và đăng lại<small id="pc_summaryGroups">Tần suất và số nhóm</small></summary>
+      <div class="settings-fields">
+        <div class="settings-pair"><span>Cùng món, cùng nhóm thì đăng lại sau</span>
+          <span><input type="number" id="pc_r0" min="6" max="336" required aria-label="Chờ ít nhất bao nhiêu giờ"> đến <input type="number" id="pc_r1" min="6" max="336" required aria-label="Chờ tối đa bao nhiêu giờ"> giờ</span>
+        </div>
+        <label>Hai món khác nhau trong một nhóm cách nhau (giờ)<input type="number" id="pc_gap" min="1" max="72" required></label>
+        <label>Số bài mỗi nhóm mỗi ngày, tính riêng từng tài khoản<input type="number" id="pc_gday" min="1" max="10" required></label>
+        <label>Số nhóm dùng để đăng bài<input type="number" id="pc_ag" min="3" max="300" required></label>
+        <label>Tài khoản mới bắt đầu từ mấy nhóm một ngày, mỗi tuần êm tăng 30%<input type="number" id="pc_rs" min="3" max="150" required></label>
+        <label>Số nhóm tự đối soát mỗi giờ, mỗi tài khoản<input type="number" id="pc_rph" min="1" max="6" required></label>
+      </div>
+      <label class="row"><input type="checkbox" id="pc_dead"> Bỏ qua nhóm ngừng hoạt động</label>
+      <label class="f">Từ cấm trong bài, cách nhau bằng dấu phẩy<input id="pc_ban"></label>
     </details>
-    <details class="po-fold pb" name="po-settings" id="po_safe">
-      <summary>Tài khoản và nhịp đăng<small>Cửa sổ Chrome, tốc độ và các tuỳ chọn nâng cao</small></summary>
-
-    <div class="pb-row"><div class="pb-l"><b>Cửa sổ Chrome lúc máy đăng</b><span>Ẩn = kéo cửa sổ ra ngoài màn hình, máy vẫn đăng bình thường mà không che việc em đang làm. Muốn xem máy làm gì thì bấm 👁 Xem cửa sổ ở thẻ acc phía trên. Đăng nhập (🔑) thì cửa sổ luôn hiện</span></div>
-      <div class="pb-r"><div class="chips" id="pb_win"><button data-v="an">Ẩn</button><button data-v="nho">Thu nhỏ</button><button data-v="hien">Hiện</button></div></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Nhịp đăng</b><span>Trung bình mỗi nhóm cách nhau bao lâu – luôn lệch ngẫu nhiên, cứ 6–12 nhóm nghỉ dài 10–25 phút</span></div>
-      <div class="pb-r"><div class="chips" id="pb_pace"><button data-v="nhanh">Nhanh · ~3 phút</button><button data-v="vua">Vừa · ~5 phút</button><button data-v="cham">Chậm · ~8 phút</button><button data-v="tuy">Tùy chỉnh</button></div>
-        <label class="row" id="pb_tuy" style="gap:var(--s-6px);font-size:var(--fs-sm);margin-top:var(--s-6px)"><input type="number" id="pc_speed" min="5" max="120" style="width:80px"> phút cho mỗi 5 nhóm</label></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Ưu tiên giờ đông</b><span>Xếp lượt theo giờ Radar thấy nhiều bài / nhiều người hỏi mua, bỏ giờ vắng sáng sớm. Tắt thì xếp kín từ đầu khung giờ để được nhiều lượt nhất</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_peak"><i></i></label></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Càng đăng nhiều càng chậm lại</b><span>Đăng quá 30% mức trong ngày thì giãn dần, chạm mức ngày thì giãn tới 6× (như "Extra-safe pacing")</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_extra"><i></i></label></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Ngày đăng nhiều thì chậm lại</b><span>Đã đăng quá số nhóm này trong ngày thì giữa 2 nhóm luôn cách ít nhất 3–8 phút (như "Slow down on busy days")</span></div>
-      <div class="pb-r row" style="gap:var(--s2)"><label class="pb-sw"><input type="checkbox" id="pb_busy"><i></i></label><label class="row" style="gap:var(--s-6px);font-size:var(--fs-sm)">sau <input type="number" id="pb_busyN" min="5" max="200" style="width:70px"> nhóm</label></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Lướt tự nhiên</b><span id="pb_presTxt"></span></div>
-      <div class="pb-r"><div class="chips" id="pb_pres"><button data-v="0">Tắt</button><button data-v="1">Ít</button><button data-v="2">Vừa</button><button data-v="3">Nhiều</button></div></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Xáo thứ tự nhóm mỗi lượt</b><span>Tắt thì đăng nhóm ra khách nhiều nhất trước</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_shuffle"><i></i></label></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Đổi nhẹ ảnh cho từng nhóm</b><span>Cắt mép 0,5–2,5% và chỉnh nhẹ màu ảnh lẻ. Khung bài tổng luôn giữ đủ viền và số món.</span></div>
-      <div class="pb-r"><label class="pb-sw"><input type="checkbox" id="pb_img"><i></i></label></div></div>
-    <div class="pb-row"><div class="pb-l"><b>Kiểm tra trước mỗi lượt</b><span>Caption ít biến thể, nhóm vừa có bài của mình &lt; 2 giờ, nhịp quá nhanh, món không ảnh, gần đủ mức ngày… → <b>chỉ cảnh báo</b> (hiện trên lịch + nhật ký), vẫn đăng. Lỗi tải trang / mạng thì tự thử lại 1 lần sau 30–90 giây</span></div>
-      <div class="pb-r mut" style="font-size:var(--fs-sm)">luôn bật</div></div>
-    <div class="pb-est" id="pb_est"></div>
-    </details>
-    <details class="po-fold pb" name="po-settings" id="rc_settings">
-      <summary>Khôi phục phiên đăng<small>Hẹn giờ và lịch sử 30 ngày</small></summary>
+    <details class="po-fold" name="po-settings" id="rc_settings">
+      <summary>Cửa sổ Chrome và khôi phục phiên<small>Ẩn hiện cửa sổ, tự chạy tiếp sau sự cố</small></summary>
+      <div class="pb-row"><div class="pb-l"><b>Cửa sổ Chrome lúc máy đăng</b><span>Ẩn thì cửa sổ nằm ngoài màn hình, máy vẫn đăng bình thường. Muốn xem thì bấm Xem cửa sổ ở thẻ tài khoản</span></div>
+        <div class="pb-r"><div class="chips" id="pb_win" role="group" aria-label="Cửa sổ Chrome lúc máy đăng"><button type="button" data-v="an">Ẩn</button><button type="button" data-v="nho">Thu nhỏ</button><button type="button" data-v="hien">Hiện</button></div></div></div>
       <div class="rc-row">
         <label><input type="checkbox" id="rc_auto"> Tự tiếp tục sau sự cố</label>
         <label>Đếm ngược <select id="rc_seconds"><option>15</option><option>30</option><option>60</option></select> giây</label>
         <label>Gián đoạn tối đa <select id="rc_hours"><option>1</option><option>2</option><option>4</option><option>6</option></select> giờ</label>
       </div>
-      <p class="mut">Thay đổi được lưu ngay. Radar luôn lưu tiến độ. Phiên từ ngày trước hoặc quá hạn cần xác nhận. Lượt chưa rõ kết quả được giữ để đối soát.</p>
+      <p class="mut">Ba ô khôi phục được lưu ngay. Phiên từ ngày trước hoặc quá hạn cần em xác nhận. Lượt chưa rõ kết quả được giữ để đối soát.</p>
       <div class="mut" id="rc_history"></div>
     </details>
-    </details>
+    <div class="po-savebar" id="po_saveBar" role="group" aria-label="Thay đổi chưa lưu" hidden><b>Chưa lưu</b>
+      <button type="button" class="btn" id="po_undoSettings">Bỏ thay đổi</button>
+      <button type="button" class="btn pri" id="po_saveSettings">Lưu cài đặt</button></div>
     </div>
 
   </div>
@@ -1524,9 +1470,9 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/controls.js"></script>
 <script src="/sale-input.js"></script>
 <script src="/caption-condition.js"></script>
-<script src="/post-report.js"></script>
+<script src="/post-review.js"></script>
 <script>
-const UI_VERSION = '5.77.0';
+const UI_VERSION = '5.78.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -1606,9 +1552,9 @@ function refreshRestMinutes() {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], inbox: ['Khách', ''], web: ['Quản trị website', 'lccues.com'], post: ['Đăng bài', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
+const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], inbox: ['Khách', ''], web: ['Quản trị website', 'lccues.com'], post: ['Kênh Facebook', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
   reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', ''],
-  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA. Loại nhóm ở đây chỉ ngưng quét, chỗ đăng bài xếp riêng ở Đăng bài → Nhóm đăng bài'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
+  grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA. Loại nhóm ở đây chỉ ngưng quét, chỗ đăng bài xếp riêng ở Kênh Facebook → Nhóm đăng bài'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
 function navBadge(el, value, label) {
   const n = Math.max(0, Number(value) || 0);
@@ -2793,7 +2739,6 @@ async function reclass() { const r = await api('/api/reclassify', 'POST'); alert
 async function impGroups() { const r = await api('/api/groups/import', 'POST', { text: $('#gImp').value }); alert('Đã thêm/cập nhật ' + r.n + ' nhóm'); $('#gImp').value = ''; loadSet(); }
 
 // ===================== v3.1 📤 ĐĂNG BÀI =====================
-let poCfgTouched = false;
 function renderPostTab(p) {
   if (p !== poSub) $('#po_controlsDetails').open = false;
   poSub = p;
@@ -2809,19 +2754,9 @@ function renderPostTab(p) {
   if (p === 'cal') pcLoad();
   if (p === 'wait') pwLoad();
   if (p === 'tong') window.ptList?.();
-  if (p === 'rep') poReportOpen();
+  if (p === 'rep') poReviewOpen();
   if (p === 'lists') { window.postGroups?.open(); window.postApproval?.open(); }
 }
-$('#post .popane[data-p="cfg"]').addEventListener('input', event => {
-  if (event.target.closest('#rc_settings')) return;
-  postSettingsChanged();
-  postSettingsSummary();
-});
-function postSettingsSummary() {
-  $('#pc_summaryGroups').textContent = ($('#pc_gday').value || '…') + ' bài/nhóm/ngày mỗi tài khoản · ' + ($('#pc_rph').value || '…') + ' nhóm đối soát/giờ mỗi tài khoản';
-  $('#pc_summaryReply').textContent = ($('#pc_notify').checked ? 'Bật' : 'Tắt') + ' thông báo · ' + ($('#pc_reply').checked ? 'Tự trả lời' : 'Trả lời thủ công');
-}
-function postSettingsChanged() { poCfgTouched = true; $('#pc_msg').textContent = 'Chưa lưu'; }
 let PO = null, poEd = null, poLastLoad = 0, poCapAcc = 'ba', poLastBuyers = null;
 const DAYN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], DAYO = [1, 2, 3, 4, 5, 6, 0];
 const POST_ST = { het_han: ['Không rõ', 'khac'], ok: ['Đã lên bài', 'mua'], cho_duyet: ['Chờ duyệt', 'hoi'], khong_ro: ['Cần đối soát', 'khac'], gui: ['Cần đối soát', 'khac'],
@@ -2858,12 +2793,12 @@ async function readPost() {
   if (next.same) return;
   PO = next;
   const s = PO.settings;
-  $('#po_saveSettings').disabled = false;
   $('#po_on').checked = s.on; $('#po_onTxt').innerHTML = s.on ? '<b class="up">Đang chạy</b>. App tự đăng, up, trả lời khách khi đang mở' : 'Đang tắt. Bật lên thì app đăng theo Lịch đăng.';
   const reviewButton = $('#po_reviewBtn');
   reviewButton.hidden = !PO.reviewCount;
   reviewButton.textContent = `Đối soát lượt gửi (${PO.reviewCount || 0})`;
   if (!poCfgTouched) poCfgFill();
+  poLevels();
   postLayout.status(PO);
   postLayout.show(poSub);
   window.ptList?.();
@@ -2886,64 +2821,6 @@ function poBeep(n) {
   try { const c = new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .08; o.start(); setTimeout(() => { o.frequency.value = 1320; }, 140); setTimeout(() => { o.stop(); c.close(); }, 320); } catch { }
   try { if (window.Notification && Notification.permission === 'granted') new Notification('LC Radar – khách hỏi mua', { body: `${n} bình luận hỏi mua mới dưới bài của em` }); } catch { }
 }
-const PRES_TXT = ['Không lướt – vào nhóm là đăng ngay (nhanh nhất, kém tự nhiên nhất)', 'Lướt nhóm vài giây trước khi đăng (như bản cũ)', 'Lướt nhóm 20–40 giây trước khi đăng + giữa 2 nhóm lướt bảng tin trang chủ một lúc (≤ 75 giây)', 'Lướt nhóm 40–75 giây + giữa 2 nhóm lướt bảng tin lâu hơn (≤ 3 phút) – tự nhiên nhất, chậm hơn ~30%'];
-let pbPace = 'vua', pbPres = 2, pbWin = 'an';
-function pbDraw() { $$('#pb_pace button').forEach(b => b.classList.toggle('on', b.dataset.v === pbPace)); $('#pb_tuy').style.display = pbPace === 'tuy' ? '' : 'none';
-  $$('#pb_pres button').forEach(b => b.classList.toggle('on', +b.dataset.v === pbPres)); $$('#pb_win button').forEach(b => b.classList.toggle('on', b.dataset.v === pbWin)); $('#pb_presTxt').textContent = PRES_TXT[pbPres] + '. Không bao giờ tự bấm thích / bình luận người khác';
-  const sp = pbPace === 'tuy' ? (+$('#pc_speed').value || 25) : { nhanh: 15, vua: 25, cham: 40 }[pbPace], n = 30, base = n * sp / 5 + Math.floor((n - 1) / 9) * 17 * Math.min(1, sp / 25), pres = pbPres === 3 ? 1.3 : pbPres === 2 ? 1.12 : 1;
-  const m = Math.round(base * pres); $('#pb_est').innerHTML = `Với cài đặt này, <b>30 nhóm</b> mất khoảng <b>${Math.floor(m / 60)} giờ ${m % 60} phút</b>${$('#pb_extra').checked ? ' lúc đầu ngày – càng về cuối ngày (đăng nhiều rồi) càng chậm, tới 6×' : ''}.`;
-  const t = $('#pb_firstT').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean), ban = (PO && PO.settings.banned) || [];
-  const bad = t.filter(x => ban.some(w => new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=$|[^\\p{L}\\p{N}])', 'iu').test(x)));
-  $('#pb_firstChk').innerHTML = `${t.length} câu · ${t.filter(x => /\{gi[aá]\}/i.test(x)).length} câu có {giá}` + (bad.length ? ` · <span class="down">có chữ cấm: "${esc(bad[0])}" – câu này sẽ bị bỏ qua</span>` : '') + (t.length && !t.some(x => !/\{gi[aá]\}/i.test(x)) ? ' · <span class="down">nên có ít nhất 1 câu không có {giá} cho món chưa nhập giá</span>' : ''); }
-$$('#pb_pace button').forEach(b => b.onclick = () => { pbPace = b.dataset.v; postSettingsChanged(); pbDraw(); });
-$$('#pb_pres button').forEach(b => b.onclick = () => { pbPres = +b.dataset.v; postSettingsChanged(); pbDraw(); });
-$$('#pb_win button').forEach(b => b.onclick = () => { pbWin = b.dataset.v; postSettingsChanged(); pbDraw(); });
-['#pc_speed', '#pb_extra', '#pb_firstT'].forEach(k => $(k).addEventListener('input', pbDraw));
-function poCfgFill() { const s = PO.settings;
-  postLogo.fill(s.watermark);
-  pbPace = s.pace || 'vua'; pbPres = s.presence ?? 2; pbWin = s.winMode || 'an'; $('#pb_extra').checked = s.extraSafe; $('#pb_peak').checked = s.peakFocus !== false; $('#pb_busy').checked = s.busyOn; $('#pb_busyN').value = s.busyN; $('#pb_shuffle').checked = s.shuffle; $('#pb_img').checked = s.imgVary;
-  $('#pb_first').checked = s.firstOn; $('#pb_firstT').value = (s.firstTexts || []).join('\n');
-  const [min, max] = s.firstDelay || [15, 60];
-  $('#pb_firstMin').value = min; $('#pb_firstMax').value = max;
-  $('#pc_speed').value = s.speedTuy || s.speed; $('#pc_rs').value = s.rampStart; $('#pc_rm').value = s.rampMax; $('#pc_w0').value = s.winTxt[0].padStart(5,'0'); $('#pc_w1').value = s.winTxt[1].padStart(5,'0');
-  $('#pc_r0').value = s.repostMin; $('#pc_r1').value = s.repostMax; $('#pc_gap').value = s.gapHours; $('#pc_gday').value = s.groupDayMax || 3; $('#pc_rph').value = s.reviewPerHour || 6; $('#pc_ag').value = s.autoGroups; $('#pc_dead').checked = s.skipDead; $('#pc_notify').checked = s.notify;
-  $('#pu_pd').value = s.upPerDay ?? 5; $('#pu_days').value = s.upDays || 3; $('#pu_w0').value = String(s.upWinTxt?.[0] || '07:00').padStart(5, '0'); $('#pu_w1').value = String(s.upWinTxt?.[1] || '23:00').padStart(5, '0'); $('#pu_pct').value = s.upPricePct ?? 20; $('#pu_share').value = Math.round((s.upShare || 0.6) * 100); $('#pc_upp').value = (s.upPriceTexts || []).join('\n');
-  $('#pc_up').checked = s.upOn; $('#pc_reply').checked = s.replyOn; $('#pc_ban').value = s.banned.join(', '); $('#pc_upt').value = s.upTexts.join('\n'); $('#pc_rpt').value = s.replyTexts.join('\n'); pbDraw(); postSettingsSummary(); }
-// Mở mọi ngăn đang che ô cần sửa rồi đưa con trỏ tới đó.
-function poCfgShow(field) {
-  for (let fold = field.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
-  field.focus();
-}
-async function poCfgSave() {
-  const fields = $$('.po-settings :is(#po_cfg,#po_groups,#po_first,#po_safe) input');
-  for (const field of fields) {
-    if (field.disabled || field.validity.valid) continue;
-    poCfgShow(field);
-    field.reportValidity();
-    return;
-  }
-  for (const [start,end,fix,message] of [
-    ['pc_rs','pc_rm','pc_rs',`Mức khởi đầu đang là ${$('#pc_rs').value}, cao hơn mức tối đa ${$('#pc_rm').value}. Hạ mức khởi đầu xuống rồi lưu lại.`],
-    ['pc_r0','pc_r1','pc_r1','Thời gian chờ tối đa cần bằng hoặc dài hơn thời gian chờ tối thiểu.']
-  ]) {
-    if ($('#' + start).valueAsNumber <= $('#' + end).valueAsNumber) continue;
-    poCfgShow($('#' + fix));
-    flash(message);
-    return;
-  }
-  const firstDelay = [$('#pb_firstMin').valueAsNumber, $('#pb_firstMax').valueAsNumber];
-  if (firstDelay.some(n => !Number.isInteger(n) || n < 5 || n > 120) || firstDelay[0] >= firstDelay[1]) {
-    flash('Chọn khoảng chờ từ 5 đến 120 phút. Mốc đầu phải nhỏ hơn mốc cuối.');
-    poCfgShow($('#pb_firstMin')); return;
-  }
-  try { await api('/api/post/settings', 'POST', { postUpPerDay: +$('#pu_pd').value, postUpDays: +$('#pu_days').value || 3, postUpWindow: [$('#pu_w0').value || '07:00', $('#pu_w1').value || '23:00'], postUpPricePct: +$('#pu_pct').value, postUpShare: (+$('#pu_share').value || 60) / 100, postUpPriceTexts: $('#pc_upp').value, postPace: pbPace, postPresence: pbPres, postWinMode: pbWin, postExtraSafe: $('#pb_extra').checked, postPeakFocus: $('#pb_peak').checked, postBusyOn: $('#pb_busy').checked, postBusyN: +$('#pb_busyN').value, postShuffle: $('#pb_shuffle').checked,
-    ...postLogo.payload(), postImgVary: $('#pb_img').checked, postFirstOn: $('#pb_first').checked, postFirstTexts: $('#pb_firstT').value, postSpeed: +$('#pc_speed').value, postRampStart: +$('#pc_rs').value, postRampMax: +$('#pc_rm').value, postWindow: [$('#pc_w0').value, $('#pc_w1').value],
-    postRepostMin: +$('#pc_r0').value, postRepostMax: +$('#pc_r1').value, postGroupGapHours: +$('#pc_gap').value, postGroupDayMax: +$('#pc_gday').value || 3, postReviewPerHour: +$('#pc_rph').value || 6, postAutoGroupsMax: +$('#pc_ag').value, postSkipDead: $('#pc_dead').checked, postNotify: $('#pc_notify').checked,
-    postUpOn: $('#pc_up').checked, postReplyOn: $('#pc_reply').checked, postBanned: $('#pc_ban').value, postUpTexts: $('#pc_upt').value, postReplyTexts: $('#pc_rpt').value, postFirstDelay: firstDelay });
-  } catch (e) { flash(e.message); return; }
-  if ($('#pc_notify').checked && window.Notification && Notification.permission === 'default') Notification.requestPermission();
-  $('#pc_msg').innerHTML = '<span class="up">Đã lưu ✓</span>'; flash('Đã lưu cài đặt đăng bài'); poCfgTouched = false; loadPost(); if (window.pcLoad) pcLoad();
-}
 async function poSold(id, sold, trigger) {
   const job = PO.jobs.find(j => j.id === id);
   if (!job) return;
@@ -2959,7 +2836,7 @@ async function poSold(id, sold, trigger) {
 async function poCopy(id) { await api('/api/post/job/copy', 'POST', { id }); flash('Đã sao chép (bản sao đang tắt)'); loadPost(); }
 async function poDel(id) {
   const j = PO.jobs.find(x => x.id === id);
-  if (!j || !confirm(`Xóa cấu hình "${j.title}" khỏi danh sách món và các lịch chưa chạy? Lịch sử gửi vẫn có trong Báo cáo.`)) return false;
+  if (!j || !confirm(`Xóa cấu hình "${j.title}" khỏi danh sách món và các lịch chưa chạy? Bài đã đăng vẫn còn trên Facebook.`)) return false;
   await api('/api/post/job/del', 'POST', { id });
   if (poEd?.id === id) poEdClose();
   await loadPost();
@@ -3507,15 +3384,6 @@ async function poSave(quiet = false, active = !!poEd?.active) {
   await loadPost();
   if (window.pcDirty) pcDirty();
 }
-/* ----- lịch sử ----- */
-let poOpenRun = null;
-async function poRuns() {
-  const rs = PO.runs; if (!rs.length) { $('#po_runs').innerHTML = '<div class="mut">Chưa đăng lần nào.</div>'; return; }
-  let det = ''; if (poOpenRun) { const r = await api('/api/post/log?run=' + poOpenRun);
-    det = `<tr><td colspan="6" style="background:var(--card2)"><table><tbody>${r.rows.map(x => { const shot = (x.msg.match(/ảnh: (\S+\.png)/) || [])[1]; return `<tr><td style="width:150px">${hm(x.t)}</td><td><a href="${esc(x.url)}" target="_blank">${esc(x.name || x.gid)}</a></td><td style="width:120px">${poTag(...(POST_ST[x.status] || [x.status, 'khac']))}</td><td class="mut" style="font-size:var(--fs-sm)">${esc(x.msg.replace(/ · ảnh: \S+/, ''))}${shot ? ` · <a href="/post-shots/${esc(shot)}" target="_blank">ảnh chụp lỗi</a>` : ''}${x.text ? `<details><summary>Chữ đã đăng</summary><div style="white-space:pre-wrap">${esc(x.text)}</div></details>` : ''}</td></tr>`; }).join('') || '<tr><td class="mut">Chưa có nhóm nào</td></tr>'}</tbody></table></td></tr>`; }
-  $('#po_runs').innerHTML = `<table><thead><tr><th>Lúc</th><th>Món</th><th>Acc</th><th>Kiểu</th><th>Kết quả</th><th></th></tr></thead><tbody>${rs.map(r => `<tr style="cursor:pointer" onclick="poOpenRun=poOpenRun===${r.id}?null:${r.id};poRuns()"><td>${hm(r.startedAt || r.createdAt)}</td><td>${esc(r.kind === 'tu' ? 'Phiên tự xếp' : r.title || '(đã xoá)')}</td><td>${esc(accName(r.acc))}</td><td>${{ lich: 'Giờ em chọn ' + (r.slot.split(' ')[1] || ''), ngay: 'Đăng ngay', thu: 'Chạy thử', do: 'Đăng dò', tu: esc(r.slot) }[r.kind] || r.kind}</td>
-    <td><b>${RUN_ST[r.status] || r.status}</b> ${r.total ? `<span class="mut">· ${r.ok} ${r.kind === 'thu' ? 'chạy thử' : 'đã xác nhận'} · ${r.pending} chờ duyệt${r.uncertain ? ' · ' + r.uncertain + ' cần đối soát' : ''} · ${r.fail} lỗi/bỏ qua / ${r.total}</span>` : ''}${r.msg ? `<div class="mut" style="font-size:var(--fs-sm)">${esc(r.msg)}</div>` : ''}${(() => { let w = []; try { w = JSON.parse(r.warn || '[]'); } catch { } return w.length ? `<div style="font-size:var(--fs-sm);color:var(--warn)" title="${esc(w.join('\n'))}">⚠ ${w.length} cảnh báo trước lượt: ${esc(w[0])}${w.length > 1 ? '…' : ''}</div>` : ''; })()}</td><td>${poOpenRun === r.id ? '▴' : '▾'}</td></tr>${poOpenRun === r.id ? det : ''}`).join('')}</tbody></table>`;
-}
 async function refreshPostBadges(partial) {
   if (badgesLoading || postLoading) return;
   const id = postReadId;
@@ -3776,6 +3644,8 @@ document.addEventListener('keydown', e => {
 <script src="/watermark.js"></script>
 <script src="/post-buyers.js"></script>
 <script src="/post-jobs.js"></script>
+<script src="/post-settings.js"></script>
+<script src="/post-mix.js"></script>
 <script src="/post-layout.js"></script>
 <script src="/post-move.js"></script>
 <script src="/post-approval.js"></script>

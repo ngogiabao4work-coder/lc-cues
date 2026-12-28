@@ -83,7 +83,7 @@ function publicationReport(store, params, now = Date.now()) {
     attempts: nameRows(store, s, detail).map(r => ({ ...r, confirmationSource: confirmationSource(r), link: publicationLink(r.link, r.gid) })),
     uncertainWhy, beforeSend
   };
-  if (params.get('compact') === '1') return report;   // màn Lịch sử gửi chỉ cần danh sách và lý do
+  if (params.get('compact') === '1') return report;   // tab Đối soát chỉ cần danh sách và lý do
   const comments = q(`SELECT a.rowid id, a.kind, a.acc, a.t, a.scheduledAt, a.confirmedAt, a.facebookCommentId AS commentId, a.text, p.gid, p.groupName, p.link,
       COALESCE(NULLIF(p.title,''),j.title,'') title
     FROM pact a JOIN ppost p ON p.id = a.postId LEFT JOIN pjob j ON j.id = p.jobId
@@ -118,7 +118,7 @@ function byAccount(s, found, line, total) {
   for (const row of accounts) for (const k of Object.keys(total)) total[k] += row[k];
   return { accounts, total };
 }
-/* Trang chủ: mỗi acc một dòng, gộp còn 3 kết quả. Cùng kỳ và cách đếm với Lịch sử gửi. */
+/* Trang chủ: mỗi acc một dòng, gộp còn 3 kết quả. Cùng kỳ và cách đếm với danh sách lượt gửi. */
 function accountSummary(store, value, now = Date.now()) {
   const { period, since, until } = reportPeriod(value, now), s = store.settings();
   const rows = new Map(store.x.prepare(BY_ACC).all(since, until).map(r => [r.acc, r]));

@@ -91,7 +91,7 @@ class ItemRemover {
     if (lead && (lead.itemId !== itemId || lead.stage === 'lost')) throw conflict('Kiểm tra món đã gắn và trạng thái của hồ sơ');
     const order = this.sales.activeOrder(itemId);
     if (order?.recordKey && (!lead || lead.id === order.leadId)) return { order: this.sales.orderSync(order.id) };
-    // Từ danh sách Đăng bài, người mua được nhận diện bằng link khi gửi form.
+    // Từ danh sách Bài đăng, người mua được nhận diện bằng link khi gửi form.
     const issue = this.sales.stockIssue(itemId, lead?.id);
     if (issue && (lead || issue !== 'Món đang được giữ cọc cho khách khác')) throw conflict(issue);
     const folder = this.folderOf(itemId);
@@ -115,7 +115,7 @@ class ItemRemover {
   }
 
   record(input) {
-    if (this.removing.has(input.itemId)) throw conflict('Món này đang được xử lý trong Đăng bài');
+    if (this.removing.has(input.itemId)) throw conflict('Món này đang được xử lý trong Kênh Facebook');
     const root = this.drive.root();
     const order = this.sales.recordSale(input, this.inventory.writableScope(), { root: root && path.resolve(root) });
     this.poster.markReplan?.();
