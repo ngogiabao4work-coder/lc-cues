@@ -984,11 +984,6 @@ const routes = {
     if (Array.isArray(b.words)) o.skipWords = b.words.map(w => ({ kw: String(w && w.kw || w || '').trim().slice(0, 60), t: (w && w.t) || Date.now() })).filter(w => w.kw.length >= 2);
     if (b.dry) return { ok: true, ...db.applySkip(14, { dry: true, over: o }) };   // v2.5: xem trước – chưa lưu
     db.saveSettings(o); const r = db.applySkip(14); _cntT = 0; return { ok: true, ...r }; },
-  'POST /api/skip/add-post': b => { const p = db.db.prepare('SELECT brand, model FROM posts WHERE id = ?').get(String(b.id || ''));
-    if (!p || !p.brand) return { ok: false, error: 'Bài này app chưa nhận ra hãng / mẫu' };
-    const list = db.getSettings().skipModels || []; const model = b.brandOnly ? '' : (p.model || '');
-    if (!list.some(x => x.brand === p.brand && (x.model || '') === model)) list.push({ brand: p.brand, model, label: model ? p.brand + ' ' + model : p.brand + ' (cả hãng)' });
-    db.saveSettings({ skipModels: list }); const r = db.applySkip(14); _cntT = 0; return { ok: true, label: model ? p.brand + ' ' + model : p.brand, ...r }; },
   // v2.6: Radar → K → gõ từ khoá né (vd "aramid") → thêm vào Tools và dọn bài 14 ngày
   'POST /api/skip/add-word': b => { const kw = String(b.kw || '').trim().slice(0, 60); if (kw.length < 2) return { ok: false, error: 'Từ khoá quá ngắn' };
     const words = db.getSettings().skipWords || []; if (!words.some(w => C.strip(w.kw) === C.strip(kw))) words.push({ kw, t: Date.now() });
@@ -1093,6 +1088,7 @@ function originOk(req) {
   return /^application\/json\b/i.test(String(req.headers['content-type'] || ''));
 }
 server.on('request', async (req, res) => {
+  if (!URL.canParse(req.url, 'http://localhost')) return send(res, 400, 'Địa chỉ không hợp lệ', 'text/plain; charset=utf-8');
   const u = new URL(req.url, 'http://localhost');
   // v3.7.1: chặn DNS rebinding (Host lạ) và CSRF (POST không đến từ giao diện app)
   if (!hostOk(req)) return send(res, 403, 'Host không hợp lệ', 'text/plain; charset=utf-8');

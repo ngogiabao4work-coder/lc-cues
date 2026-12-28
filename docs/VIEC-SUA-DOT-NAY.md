@@ -1,6 +1,6 @@
 # LC Radar · Việc đã duyệt, bàn từng nhóm rồi mới làm
 
-Lập 24/12/2026, sau đợt soát bản 5.63.0. Tới 5.65.0 đã sửa xong nhóm 1, các nhóm còn lại chưa sửa.
+Lập 24/12/2026, sau đợt soát bản 5.63.0. Đã sửa xong cả 6 nhóm, từ 5.65.0 đến 5.70.0. Giữ file này để tra lại.
 **Luật của đợt này:** Long duyệt làm hết các nhóm còn lại (24/12), chỗ chưa chốt thì Claude chọn phương án an toàn và ghi rõ. Mỗi nhóm ra bản riêng, test xanh mới gộp.
 Số thứ tự giữ nguyên theo danh sách Long đã duyệt. **Long bỏ: 1, 2, 7, 8.** Đường dẫn tính từ `radar/`.
 

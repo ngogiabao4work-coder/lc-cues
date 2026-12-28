@@ -2036,9 +2036,12 @@ class AccountRunner {
     try { if (it.kind === 'run') await this.execRun(it.id, it.resume); else if (it.kind === 'plan') await this.execPlan(it.id, it.resume); else if (it.kind === 'probe') await postProbe.run(this); else if (it.kind === 'expire') await postExpire.run(this); else if (it.kind === 'maint') await this.maintenance(it.firstOnly); else if (it.kind === 'review') await this.reviewPublication(it.id); else if (it.kind === 'reviewGroup') await this.reviewGroup(it.id, { manual: true }); }
     catch (e) { if (e.blocked) this.onBlocked(e.message, e); else this.log('warn', 'Lỗi: ' + e.message); }
     finally {
-      if (!this.suspended) this.eng.recovery?.forget(this.acc.id,it);
+      // DB đang khoá thì chỉ báo: lỗi thoát ra ở đây làm tài khoản bận mãi, không đăng tiếp cho tới khi mở lại app.
+      try { if (!this.suspended) this.eng.recovery?.forget(this.acc.id,it); }
+      catch (e) { this.log('warn', 'Chưa xoá được điểm tiếp tục của phiên vừa xong: ' + e.message); }
       this.busy = false; this.work = null; this.stopFlag = false; this.cur = null;
-      if (this.hold && !this.eng.recovery.pending(this)) this.eng.recovery.setHold(this,null);
+      try { if (this.hold && !this.eng.recovery.pending(this)) this.eng.recovery.setHold(this,null); }
+      catch { }   // recovery.poll gỡ lại mỗi giây
       this.phase = this.hold ? 'Đã tạm dừng' : 'Rảnh';
       this.lastUse = Date.now(); setTimeout(() => this.pump(), 1000);
     }

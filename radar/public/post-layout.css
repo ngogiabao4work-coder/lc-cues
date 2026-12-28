@@ -214,8 +214,6 @@
 #post .po-menu:popover-open { display: grid; gap: 2px; }
 #post .po-menu .btn { justify-content: flex-start; border: none; padding-inline: 12px; }
 #post .po-menu .btn:not(:hover) { background: transparent; }
-#post .po-import { margin-top: 16px; }
-#post .po-import .btn { color: var(--mut); border-color: transparent; }
 #post .pe-editor-head { padding-bottom: 16px; border-bottom: 1px solid var(--po-hair); }
 #post #po_edT { font-size: 21px; letter-spacing: -.02em; }
 #post .pe-basics { gap: 16px; margin-top: 16px; }

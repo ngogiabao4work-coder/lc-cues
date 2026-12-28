@@ -12,6 +12,7 @@ const M = require('./match');
 const { StockIndex } = require('./radar-stock');
 const Refresh = require('./post-refresh');
 const Topic = require('./group-topic');
+const { loadDict } = require('./dict-file');
 
 const DATA_DIR = require('./data-dir').resolveDataDir();
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -140,7 +141,6 @@ function dupConflict(a, b) { const d = (u, v) => !!u && !!v && C.strip(u) !== C.
 const REL_MIN = 0.15;   // v5.11.0: dưới 15% bài mua bán gậy = nhóm không liên quan
 const GS_COLS = ['visits', 'read', 'uniq', 'dup', 'mua', 'ban', 'dealer', 'rac', 'spam', 'giai', 'si', 'c3'];
 const C3_RE = /(?<![\p{L}\p{N}])(3\s?c|libre)(?![\p{L}\p{N}])|3 băng|ba băng|carom|cơ 3 c/iu;   // cơ 3 băng / carom / libre – không phải hàng em buôn
-const SCHEMA = 14;
 const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const UNK = { type: '(chưa rõ loại)', model: '(chưa rõ model)', ngon: 'Ngọn (chưa rõ chất liệu)' };
 
@@ -737,9 +737,7 @@ class DB {
   }
   /* Cây sản phẩm: data/taxonomy.json (bản cũ data/brands.json giữ lại làm bản lưu, không dùng nữa) */
   getDict() {
-    const f = path.join(DATA_DIR, 'taxonomy.json');
-    if (!fs.existsSync(f)) fs.copyFileSync(path.join(__dirname, 'taxonomy.default.json'), f);
-    return JSON.parse(fs.readFileSync(f, 'utf8'));
+    return loadDict(DATA_DIR, validateTaxonomy, (level, msg) => this.log(level, msg));
   }
   saveDict(obj, { reclassify = false } = {}) {
     validateTaxonomy(obj);
@@ -783,7 +781,11 @@ class DB {
   ensureGroups() {
     const n = this.db.prepare('SELECT COUNT(*) n FROM groups').get().n;
     const f = path.join(DATA_DIR, 'groups.json');
-    if (!n && fs.existsSync(f)) this.importGroups(JSON.parse(fs.readFileSync(f, 'utf8')));
+    if (n || !fs.existsSync(f)) return;
+    let list;
+    try { list = JSON.parse(fs.readFileSync(f, 'utf8')); if (!Array.isArray(list)) throw Error('không phải danh sách'); }
+    catch (e) { this.log('warn', 'Không đọc được groups.json: ' + e.message); return; }
+    this.importGroups(list);
   }
   importGroups(list) {
     this._gn = null;
@@ -916,7 +918,11 @@ class DB {
   setGroupActive(id, on) { this.db.prepare('UPDATE groups SET active = ? WHERE id = ?').run(on ? 1 : 0, id); }
 
   // ---- logs ----
-  log(level, msg) { this.logMany(level, [msg]); }
+  /* Ghi nhật ký không bao giờ ném lỗi: ổ đầy hoặc DB đang khoá mà ném từ bộ hẹn giờ thì cả app bị tắt. */
+  log(level, msg) {
+    try { this.logMany(level, [msg]); }
+    catch (e) { console.warn('[LC Radar] không ghi được nhật ký (' + e.message + '): ' + msg); }
+  }
   logMany(level, messages) {
     if (!messages.length) return;
     const now = Date.now(), insert = this.db.prepare('INSERT INTO logs VALUES(?, ?, ?)');
@@ -1208,7 +1214,6 @@ class DB {
       return withUndo ? { n, undo } : n;
     });
   }
-  setPostComments(postId, status) { return this.db.prepare(`UPDATE comments SET status = ? WHERE postId = ? AND COALESCE(status, '') = ''`).run(status || '', postId).changes; }
   /* v3.8: hoàn tác "Bỏ cả bài" ở tab Bình luận – nhớ trạng thái cũ của bài + đúng những bình luận còn đang hiện */
   undoInfo(postId, status = 'xoa') {
     if (!postId) return { postId: '', status: '', cids: [] };

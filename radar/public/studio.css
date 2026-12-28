@@ -4,13 +4,6 @@
 .pt-jump button,.rc-toggle { border:0; background:none; font:inherit; color:inherit; cursor:pointer; padding:0 }
 .pt-jump button { flex:none; min-height:41px; font-weight:550; color:var(--mut); padding:6px 10px }
 #webExtra[hidden] { display:none }
-.po-resume {
-  width:100%; display:grid; gap:3px; padding:12px 6px; text-align:left;
-  font:inherit; background:none; color:var(--ink); border:none; border-top:1px solid var(--line);
-  cursor:pointer; overflow-wrap:anywhere;
-}
-.po-resume:hover { background:var(--card2) }
-.po-resume small { color:var(--mut) }
 #rc_notice { margin:6px 0 8px; padding:0 12px; border-radius:9px }
 #rc_notice.rc-folded .rc-row { display:none }
 .rc-toggle { display:flex; align-items:center; width:100%; min-height:38px; font-size:13px; font-weight:600 }

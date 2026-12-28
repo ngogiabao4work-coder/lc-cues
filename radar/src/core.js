@@ -124,7 +124,6 @@ const RAW_RULES = RULE_DEFS; // giữ tên cũ cho chỗ khác dùng
 
 // ngân sách của người MUA: phải có SỐ đi kèm ("tầm 2tr", "4m đổ lại", "tc 1m2", "4,5 củ tìm")
 const BUDGET_RE = /((tầm|khoảng|dưới|tc|tài chính|tchinh|ngân sách|budget|tam|khoang|duoi|ngan sach)\s*\d)|(\d\s*(tr|m|k|củ|cu|triệu|trieu)?\d*\s*(đổ lại|trở xuống|đổ xuống|quay đầu|do lai|tro xuong|quay dau))|(\d[\d,.]*\s*(củ|cu)\b)/i;
-const PRICE_LABEL_RE = /(giá|💰|price|gia ban|gia:|\bgia\b)/i;
 const SPEC_LINE_RE = /^\s*[•➤\-+*✅🔹▪️◾●>]*\s*(hãng|hang|size|ren|phíp|phip|tẩy|tay|tip|ferrule|đầu|khớp|joint|tình trạng|tinh trang|tt\s*:|độ mới|cân nặng|trọng lượng|nặng|đường kính|chiều dài|taper|ngọn|chuôi|giá)\b/gim;
 const CUE_WORD_RE = /(ngọn|chuôi|gậy|phá|nhảy|(?<![\p{L}])cơ(?![\p{L}])|cây|combo|full bộ|(?<![\p{L}])ngon(?![\p{L}])|chuoi|(?<![\p{L}])gay(?![\p{L}]))/iu; // v1.5: sửa lỗi chữ "cơ" không bao giờ khớp
 const SELL_SIGNALS = [
@@ -250,7 +249,6 @@ const G_ASK_PRICE = /(giá giờ sao|giá sao|bán (được|đc) (bao nhiêu|bn
 const G_ACC = /(tam giác|vòng cao su|(?<![\p{L}])bóng(?![\p{L}])|(?<![\p{L}])lơ(?![\p{L}])|găng|(?<![\p{L}])nỉ(?![\p{L}])|(?<![\p{L}])rọ(?![\p{L}])|giá để cơ|kẹp lơ|hộp lơ|bịt ren|đầu tẩy|tẩy hộp|bộ bi|(?<![\p{L}])cúp(?![\p{L}])|máy lau|đế cơ|đầu cơ|da kỳ đà|da kì đà|ống đựng|(?<![\p{L}])bàn(?![\p{L}]))/iu;
 const G_CUE = /(bida|bi-a|bi a|billiard|biliard|pool|carom|3 băng|ba băng|carbon|cacbon|(?<![\p{L}])cb(?![\p{L}])|mộc|(?<![\p{L}])gỗ(?![\p{L}])|(?<![\p{L}])ren(?![\p{L}])|radial|uniloc|lướt|tẩy|phíp|cues?(?![\p{L}])|jump|break)/iu;
 /* v1.7.1: bài lấy từ TRANG CÁ NHÂN có đủ thứ (GPU, xe, phòng trọ, giày…) → chỉ giữ bài có dấu hiệu gậy bi-a */
-const HOME_CUE_RE = /(ngọn|chuôi|(?<!chống )gậy(?!\s?(tự sướng|selfie|chống|golf|bóng chày|baseball|leo núi|trekking|ba toong|như ý|massage|chụp|điện|ông))|bida|bi-a|(?<![\p{L}])bi a(?![\p{L}])|billiard|biliard|(?<![\p{L}])cues?(?![\p{L}])|carom|3 băng|ba băng|phá nhảy|cây phá|cây nhảy|nhảy way|(?<![\p{L}])tẩy(?![\p{L}])|radial|uniloc|phíp|ren vặn|bocote|chuii|9 bi|(?<![\p{L}])(cb|zan|pool)(?![\p{L}])|da k[ìỳ] đà|da hươu|da cá mập|cuelees|zanetti|tulip|jflowers|predator|cuetec|mezz|kamui|taom|(?<![\p{L}])(cp|pte?|jf|vk)\s?-?\d{1,3}(?![\p{L}\p{N}])|(?<![\p{L}])(?<!(động|nguy|tăng|âu|phó|phím|đồng hồ|máy|thời|hữu|vô|sinh|tâm|công|nông|thủ|bộ|khóa|khoá|phi|cơ hội|xe) )cơ(?!\s?(hội|bản|thể|sở|quan|chế|cấu|khí|bắp|động|năng|nghiệp|duyên|ngơi|địa|mật|cực|hữu|man|đốc|sự|may|cấp|mà|ngực|điều|học|giới|trưởng))(?![\p{L}]))/iu;
 /* v1.9: chấm điểm "bài này có nói về gậy bi-a không" cho bài lấy từ TRANG CÁ NHÂN (thay cách cũ: cứ đoán được "loại sản phẩm" là giữ → "Bao" trúng chữ "bao gồm", "Phá" trúng chữ "bứt phá"…)
    S = số dấu hiệu mạnh (ngọn, chuôi, gậy, bida, hãng gậy, model…) · J = số dấu hiệu rác (linh kiện máy tính, xe, nhà đất, truyện, game, đồ ăn…) · A/B/C = chữ phụ chung chung (phá/nhảy…, pass/tìm…, kích cỡ/giá)
    Giữ khi: S ≥ 2 · hoặc S = 1 và không có dấu hiệu rác · hoặc (không S, không rác) mà có đủ A+B+C (vd "Tìm phá + bao 2x4 dưới 3m") */

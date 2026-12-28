@@ -71,7 +71,6 @@
 .hm-clear { display:flex; gap:8px; align-items:center; padding:8px 0; font-size:14px }
 .hm-row { min-height:34px; gap:4px 10px }
 .hm-row span { color:var(--mut); overflow-wrap:anywhere }
-.hm-sep { margin-top:12px; padding-top:10px; border-top:1px solid var(--line) }
 .hm-account { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1.7fr) 74px 66px; align-items:center; gap:14px; padding:12px 0; border-top:1px solid var(--line) }
 .hm-head + .hm-account { padding-top:2px; border-top:0 }
 .hm-account b { font-weight:620 }

@@ -119,7 +119,6 @@
 .pc-tasks li{display:flex;gap:var(--s2);align-items:center;justify-content:space-between;padding:var(--s-6px) var(--s-9px);border-radius:calc(var(--r-sm) - var(--r-step));background:var(--card2);font-size:var(--fs-sm)}
 .pc-tasks li .g{color:var(--mut);font-size:var(--fs-sm)}
 .pc-btns{display:flex;gap:var(--s2);flex-wrap:wrap}
-.pc-cap{white-space:pre-wrap;background:var(--card2);border-radius:var(--r-sm);padding:var(--s-10px);font-size:var(--fs-sm);max-height:180px;overflow:auto;margin:0}
 
 .pc-target{display:grid;grid-template-columns:minmax(220px,1fr) auto;gap:var(--s-6px) var(--s4);align-items:center;padding:var(--s3) var(--s-14px);margin:0 0 var(--s-10px);border:1px solid var(--line);border-radius:var(--r-panel);background:var(--card)}
 .pc-target[hidden]{display:none}
@@ -212,9 +211,8 @@ button.pw-missing{background:none;border:0;padding:0;font-family:inherit;text-de
 /* Kiểm tra thông tin cho món đã bán */
 #po_saleCnt{background:var(--ban);color:var(--white)}
 #po_saleBtn[hidden],#po_saleCnt[hidden],#pc_saleTask[hidden],#pw_saleScan[hidden],.pw-skip[hidden]{display:none}
-#po_saleBtn,.pw-sale-task,#pw_chips [data-k=sales]{color:var(--ban)}
+#po_saleBtn,#pw_chips [data-k=sales]{color:var(--ban)}
 #pw_chips [data-k=sales].on{background:var(--banbg);box-shadow:0 0 0 1px color-mix(in srgb,var(--ban) 28%,var(--line))}
-.pw-sale-task{display:block;width:100%;margin:var(--s-2px) 0 var(--s-10px);padding:var(--s-7px) 0;text-align:left;background:transparent;border:0;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:var(--fs-sm);cursor:pointer}
 .pw-sale-warning{margin:var(--s2) 0;color:var(--ban);font-size:var(--fs-sm)}
 .pw-review-grid{align-items:start}
 .pw-sale-head{display:flex;gap:var(--s-10px);align-items:center}

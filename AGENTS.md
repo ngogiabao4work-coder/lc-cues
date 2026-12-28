@@ -7,7 +7,7 @@ Việc đang chờ và khu vực mỗi AI phụ trách: `docs/YEU-CAU-VA-KE-HOAC
 ## App là gì
 - **LC Radar** (`radar/`): app chạy trên máy Windows của Long. Node 22, SQLite qua `node:sqlite`, giao diện web thuần (không framework) ở `http://localhost:5177`.
 - Phần Long đang dùng thật, ưu tiên giữ ổn định:
-  1. **Radar + Đăng bài**: quét nhóm Facebook (`src/scanner.js`, `src/match.js`), lịch đăng / up / bình luận / đối soát (`src/poster.js`, `src/consign-mix.js`, `src/publication-review.js`).
+  1. **Radar + Kênh Facebook** (tên cũ: Đăng bài): quét nhóm Facebook (`src/scanner.js`, `src/match.js`), tab Khách (`src/inbox.js`, `src/mess-feed.js`, `tien-ich-messenger/`), lịch đăng / up / bình luận / đối soát (`src/poster.js`, `src/consign-mix.js`, `src/publication-review.js`).
   2. **Quản trị web + Hoá đơn**: web lccues.com đăng qua Hostinger CLI (`src/web/`), showroom, hoá đơn, bán hàng (`src/sales.js`).
   3. **Thị trường / Chấm điểm nhóm** (`src/market*.js`, `src/needs*.js`).
 - Dữ liệu gốc: Kho Notion (`src/inventory-sync.js`) và thư mục ảnh Google Drive (`src/drive*.js`).

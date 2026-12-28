@@ -36,8 +36,6 @@
 .stockImportWhy { margin-top:var(--s1) }
 .stockImportWhy b { color:var(--score-mid-ink) }
 @media(max-width:740px) {
-  #stock .stockToolbar select { flex-basis:115px }
-  #stockFind { flex-basis:100% }
   #stockImportList article, #stockSoldList article { grid-template-columns:minmax(0,1fr); gap:var(--s2) }
   #stockImport .stockActions { grid-column:1; justify-content:flex-start }
   #stockSoldList label { min-height:42px }

@@ -1,5 +1,13 @@
 # LC Radar – Hướng dẫn
 
+## v5.80.0 – App khó bị tắt giữa chừng hơn
+
+- **Ổ đầy hoặc dữ liệu đang bị khoá** đúng lúc Radar sao lưu hay ghi nhật ký thì app chạy tiếp. Trước đây cả app tắt hẳn mà không báo gì.
+- **Xong một phiên đăng mà dữ liệu đang bị khoá** thì tài khoản vẫn nhận phiên kế tiếp. Trước đây tài khoản đứng im tới khi mở lại app.
+- **Cây sản phẩm bị hỏng** (mất điện, sửa tay sai) thì Radar tự dùng bản lưu gần nhất, ghi vào nhật ký và giữ lại tệp hỏng tên `taxonomy-hong-…`. Trước đây Kênh Facebook, Thị trường và khám app cùng báo lỗi. Bản lưu là bản trước lần sửa cuối, em xem lại trong Cài đặt.
+- Tệp `groups.json` hỏng không còn chặn mở app. Gõ sai địa chỉ thì báo ngay, không quay mãi.
+- Dọn code và kiểu chữ không còn dùng. Cách dùng không đổi.
+
 ## v5.79.0 – Soạn Story từ Kho và tìm nhạc thịnh hành
 
 - Vào **Kho → mở sản phẩm → Soạn Story**, hoặc **Kênh Facebook → Story → Chọn từ Kho**. Màn hình nhỏ chọn **Tệp** trước. Tìm theo tên hoặc mã, ví dụ #011.

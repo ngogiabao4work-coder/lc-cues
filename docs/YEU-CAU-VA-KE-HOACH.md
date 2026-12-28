@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 28/12/2026, bản mới nhất 5.79.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 28/12/2026, bản mới nhất 5.80.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -10,7 +10,6 @@ Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản.
 | 1 | Dùng thử bản 5.58.0 với Kho, web và Facebook thật | Long | Chờ Long | Xem mục 2 |
 | 2 | Kiểm tra trả lời khách bằng câu hỏi thật | Long gửi, Claude sửa | Chờ Long | File câu hỏi đã che số điện thoại và link, gửi riêng, không đưa lên repo |
 | 3 | Sửa tiếp phần Đăng bài | Long ghi ý, Claude làm | Chờ Long | Danh sách ý ở mục 3 |
-| 3a | 39 lỗi Long đã duyệt, chia 6 nhóm | Claude, Long đã duyệt làm hết | Xong cả 6 nhóm (5.65.0 đến 5.70.0) | Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) |
 | 3b | Xem câu tự trả lời đầu tiên của bản 5.73.0 trên Facebook thật | Long | Chờ Long | Tự trả lời vẫn báo không mở được ô thì chụp gửi Claude |
 | 3c | Tin Messenger của 3 acc tự vào tab Khách (5.76.0, sửa lỗi ở 5.78.0) | Claude làm, Long thử | Đã làm, chờ Long thử với 1 acc | Mới qua test trang giả. Nối tiện ích ở `radar/tien-ich-messenger`, so số tin một buổi. Thiếu tin thì bấm Gửi khuôn trang |
 | 3d | Kênh Facebook: ba mức đăng, thanh up và bình luận đầu, chạy nhẹ sau khi hết nghỉ (5.77.0) | Claude làm, Long thử | Đã làm, chờ Long chọn mức | Mới qua test trang giả. Chọn mức trước khi acc hết nghỉ, sau 1 tuần xem acc nào còn bị cảnh báo |
@@ -45,8 +44,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 | Người | Phụ trách | Khu vực code |
 |---|---|---|
 | **Long** | Chốt ý, thử trên Facebook thật, gửi số liệu, cho phép gộp | Không cần sửa code |
-| **Claude** | Kho, Kênh Facebook, Trang chủ Radar, quét nhóm, đối soát, khách hỏi | `radar/src/*.js`, `radar/public/warehouse*`, `radar/public/prices.*`, `radar/public/post-*`, `radar/public/dashboard.*` |
-| **ChatGPT** | Web lccues.com, màu sắc và kiểu chữ | `radar/src/web/`, `radar/public/web*`, `radar/public/theme-lccues.css` |
+| **Claude** | Kho, Kênh Facebook, Khách, Trang chủ Radar, quét nhóm, đối soát, khách hỏi | `radar/src/*.js`, `radar/public/warehouse*`, `radar/public/prices.*`, `radar/public/post-*`, `radar/public/dashboard.*` |
+| **ChatGPT** | Web lccues.com, Story, màu sắc và kiểu chữ | `radar/src/web/`, `radar/public/web*`, `radar/src/story-*`, `radar/public/story*`, `radar/public/theme-lccues.css` |
 
 **File dùng chung**, sửa ít nhất có thể: `radar/server.js`, `radar/public/index.html`, `radar/package.json`, `radar/package-lock.json`, `radar/HUONG-DAN.md`.
 
@@ -129,6 +128,8 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Cảnh báo và cài đặt
 | Yêu cầu của Long | Kết quả | Bản |
 |---|---|---|
+| Dọn hằng tuần: lỗi sập app và code thừa | Ổ đầy hoặc dữ liệu bị khoá không làm tắt app hay kẹt tài khoản đăng, Cây sản phẩm hỏng thì tự dùng bản lưu | 5.80.0 |
+| 39 lỗi Long đã duyệt, chia 6 nhóm | Xong cả 6 nhóm. Xem [VIEC-SUA-DOT-NAY.md](VIEC-SUA-DOT-NAY.md) | 5.65.0–5.70.0 |
 | Hay báo tài khoản bị Facebook cảnh báo | Không còn đọc nhầm bài viết, nội quy và khung chat | 5.45.3–5.48.1 |
 | Tìm nguyên nhân thật của thông báo "thử" | Do test chạy trên máy Long. Test không còn hiện thông báo | 5.54.0 |
 | Vòng quét dừng mà không báo | Tự mở lại có giới hạn, quá thì dừng và báo rõ | 5.56.0 |
