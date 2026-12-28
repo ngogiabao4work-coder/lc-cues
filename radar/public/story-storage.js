@@ -80,5 +80,5 @@ const StoryStorage = (() => {
     event.returnValue = true;
   });
 
-  return { load, save, retry, get conflict() { return conflict; }, onStatus: null };
+  return { load, save, retry, get conflict() { return conflict; }, get saving() { return saving; }, onStatus: null };
 })();

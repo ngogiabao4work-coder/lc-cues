@@ -581,6 +581,10 @@
     if (state) paint();
   };
   source.onchange = load;
+  window.canLeaveStory = () => {
+    if (busy) notify('Chờ Radar xử lý lịch xong rồi quay lại.');
+    return !busy;
+  };
   $('#inspect').onclick = () => $('#destinations').showModal();
   $('#reload').onclick = load;
   load();

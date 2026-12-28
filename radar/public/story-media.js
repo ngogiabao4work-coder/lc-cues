@@ -390,5 +390,6 @@ function storyMedia({draft, activate, update, commit, toast, render, onStatus, p
     } catch (error) { toast(error.message); }
   }
 
-  return {init, save, sync, exportVideo, copySample, track, active, get video() { return video; }};
+  return {init, save, sync, exportVideo, copySample, track, active,
+    get video() { return video; }, get saving() { return saving; }};
 }

@@ -127,7 +127,7 @@ window.itemPanel = (() => {
       visible() && !row.missing.some(name=>name.startsWith('Ảnh'));
     put(q('.wi-side'),`${large}
       ${row.photos.length>1?`<div class="wi-strip">${row.photos.map((file,i)=>`<button type="button" data-wi="photo" data-id="${i}" aria-label="Ảnh ${i+1}" aria-pressed="${file===cover}">${thumb(row,file)}</button>`).join('')}</div>`:''}
-      ${canDraft?`<a class="btn wi-story" href="/story.html?stock=${row.code}" target="_blank" rel="noopener">Soạn Story ${svgIco('external-link')}</a>`:''}
+      ${canDraft?`<button type="button" class="btn wi-story" data-story="${row.code}" aria-haspopup="dialog">Soạn Story</button>`:''}
       ${lacks.length?`<div class="wi-lack"><b>Cần bổ sung</b><div>${lacks.map(lack).join('')}</div></div>`:''}`);
   }
   function lack(name) {

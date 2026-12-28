@@ -26,7 +26,7 @@
 .wi-strip button { flex:none; width:58px; height:58px; padding:0; border:0; border-radius:8px; background:none; cursor:pointer }
 .wi-strip button[aria-pressed=true] { outline:2px solid var(--acc); outline-offset:1px }
 #wi .wi-strip .wthumb { width:58px; height:58px }
-#wi .wi-story { display:flex; justify-content:center; margin-top:8px; text-decoration:none }
+#wi .wi-story { display:flex; width:100%; justify-content:center; margin-top:8px }
 .wi-lack { margin-top:12px }
 .wi-lack b { display:block; margin-bottom:8px; font-size:var(--fs-sm); color:var(--warn) }
 .wi-lack>div { display:flex; flex-wrap:wrap; gap:6px; align-items:center }
