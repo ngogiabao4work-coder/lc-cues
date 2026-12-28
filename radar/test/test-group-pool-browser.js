@@ -59,13 +59,24 @@ test('chia nhóm theo hãng: xem trước, dùng, đổi loại, nhập nhóm, q
   await page.route('**/*', r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
   await page.goto(base + '/#post/lists');
   const stats = () => page.locator('.pg-stats b').allInnerTexts(), heads = () => page.locator('#po_lists h3').allInnerTexts();
-  const names = () => page.locator('#po_lists .po-list-toggle b').allInnerTexts();
+  const names = () => page.locator('#po_lists .po-list-toggle b:visible').allInnerTexts();
 
   // Chưa bật: danh sách cũ vẫn là danh sách đang dùng, phần mới chỉ là xem trước.
   await page.locator('[data-pg=apply]').waitFor();
   assert.deepEqual(await stats(), ['5', '3', '1', '0']);
-  assert.deepEqual(await heads(), ['Danh sách đang dùng', 'Xem trước cách chia mới', 'Nhóm chưa dùng']);
+  assert.deepEqual(await heads(), ['Danh sách đang dùng', 'Nhóm chưa dùng']);
+  assert.deepEqual(await names(), ['Danh sách cũ', 'Cần em xem', 'Không đăng']);
+  const preview = page.locator('#po_lists details');
+  assert.match(await preview.locator('summary').innerText(), /Xem trước cách chia mới\s*3 danh sách · 3 nhóm/);
+  await preview.locator('summary').click();
   assert.deepEqual(await names(), ['Danh sách cũ', 'Chung · chợ gậy', 'Riêng · Mezz', 'Riêng · Predator', 'Cần em xem', 'Không đăng']);
+  await page.evaluate(() => postGroups.draw());
+  assert.equal(await preview.evaluate(el => el.open), true, 'cập nhật nền không gập lại phần đang xem');
+  await preview.locator('summary').click();
+  await page.locator('#po_groupFind').fill('mezz');
+  assert.equal(await preview.evaluate(el => el.open), true, 'đang tìm thì mở phần xem trước');
+  await page.locator('#po_groupFind').fill('');
+  assert.equal(await preview.evaluate(el => el.open), false);
   assert.equal(await page.locator('[data-pg=sort]').count(), 0);
   assert.match(await page.locator('#pg_top').innerText(), /Thêm khoá AI trong Cài đặt/);
   await page.locator('.pg-join summary').click();

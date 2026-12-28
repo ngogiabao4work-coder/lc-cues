@@ -4,7 +4,7 @@
 window.postGroups = (() => {
   const root = $('#po_lists').closest('.popane'), PAGE = 60;
   const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
-  let data = null, failed = '', opened = '', shown = PAGE, parsed = null, readId = 0;
+  let data = null, failed = '', opened = '', shown = PAGE, lastQuery = '', foldOpen = false, parsed = null, readId = 0;
 
   const link = (g, text = g.name || g.gid) => /^https:\/\//.test(g.url || '') ? `<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
   const manual = () => (PO?.lists || []).filter(l => !l.key);
@@ -21,7 +21,7 @@ window.postGroups = (() => {
       spare.length && { id: 'spare', name: 'Dự phòng', rows: spare, note: 'tự vào thay khi có nhóm bị nghỉ' },
       off.length && { id: 'off', name: 'Không đăng', rows: off }].filter(Boolean);
     return data?.managed ? [{ head: 'Danh sách theo hãng', rows: radar }, { head: 'Danh sách em tự nhập', rows: own }, { head: 'Nhóm chưa dùng', rows: rest }]
-      : [{ head: 'Danh sách đang dùng', rows: own }, { head: 'Xem trước cách chia mới', rows: radar }, { head: 'Nhóm chưa dùng', rows: rest }];
+      : [{ head: 'Danh sách đang dùng', rows: own }, { head: 'Xem trước cách chia mới', rows: radar, fold: `${radar.length} danh sách · ${part('used').length} nhóm` }, { head: 'Nhóm chưa dùng', rows: rest }];
   }
 
   const facts = g => [g.sent ? `Lên ${g.live}/${g.sent} bài trong 30 ngày` : 'Chưa đăng', g.why, { ai: 'AI xếp', em: 'Em xếp' }[g.by]].filter(Boolean).join(' · ');
@@ -71,7 +71,11 @@ window.postGroups = (() => {
     $('#pg_top').innerHTML = top();
     if (wasOpen && $('#pg_top details')) $('#pg_top details').open = true;
     const parts = sections().map(p => ({ ...p, html: p.rows.map(s => section(s, query)).join('') })).filter(p => p.html);
-    $('#po_lists').innerHTML = parts.map(p => `<div class="pg-part"><h3>${p.head}</h3>${p.html}</div>`).join('') || (query ? '' : '<p class="mut">Chưa có danh sách nhóm.</p>');
+    // Phần xem trước gập lại, đang tìm thì tự mở để thấy kết quả.
+    if (!lastQuery) foldOpen = !!$('#po_lists details')?.open;
+    lastQuery = query;
+    $('#po_lists').innerHTML = parts.map(p => p.fold ? `<details class="po-fold pg-part" ${query || foldOpen ? 'open' : ''}><summary>${p.head}<small>${p.fold}</small></summary>${p.html}</details>`
+      : `<div class="pg-part"><h3>${p.head}</h3>${p.html}</div>`).join('') || (query ? '' : '<p class="mut">Chưa có danh sách nhóm.</p>');
     $('#po_groupEmpty').hidden = !query || parts.length > 0;
     if (focus?.pg) [...root.querySelectorAll(`[data-pg="${focus.pg}"]`)].find(b => (b.dataset.id || b.dataset.list) === (focus.id || focus.list))?.focus({ preventScroll: true });
     else if (focus?.pgTier) root.querySelector(`[data-pg-tier="${CSS.escape(focus.pgTier)}"]`)?.focus({ preventScroll: true });
