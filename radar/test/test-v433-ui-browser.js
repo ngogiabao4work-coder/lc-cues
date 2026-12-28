@@ -273,7 +273,7 @@ for (const [width, colorScheme] of [[1280, 'light'], [640, 'dark']]) {
     assert.equal(await page.locator('#bSnap:visible, #lagCapture:visible, #exitHistory:visible, #ctl_lag:visible, #ctl_slow:visible, #sc_days:visible').count(), 0);
     assert.ok(await page.getByText(/Cần xác minh tài khoản/).first().isVisible());
     assert.equal(await page.locator('#ctl input[type=number]:visible, #ctl .a_name:visible').count(), 0);
-    assert.ok(await page.locator('#stockImportBtn').isVisible());
+    assert.ok(await page.locator('#ctl').getByRole('button',{name:'Thư mục ảnh ở Kho'}).isVisible());
     const count = await page.locator('#ctl').evaluate(section =>
       [...section.querySelectorAll('button,summary,a.btn,select,input:not([type=hidden])')]
         .filter(el => el.checkVisibility({visibilityProperty:true}) && el.getClientRects().length).length);
@@ -569,8 +569,8 @@ test('đường dẫn thắng lựa chọn cũ, F5 và Lùi/Tiến theo đúng t
     await expectPage(page, 'radar');
   }
   await page.goto(base + '/#stock');
-  await expectPage(page, 'ctl');
-  await page.locator('#driveControls').waitFor();
+  await expectPage(page, 'warehouse/folders');
+  await page.locator('#stockImport').waitFor();
   for (const hash of ['post/kg','post/wait/kg']) {   // Ký gửi đã dời vào Kho, đường dẫn cũ vẫn tới nơi
     await page.goto(base + '/#home');
     await page.goto(base + '/#' + hash);
@@ -693,7 +693,7 @@ test('Thanh Kênh Facebook ưu tiên lịch và khách hỏi, mở Nâng cao b�
     }
     assert.equal(await advanced.locator('button:visible').count(),0);
     await more.press('Enter');
-    assert.deepEqual(await advanced.locator('button:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.p || b.id)),['rep','lists','cfg','pw_reorg']);
+    assert.deepEqual(await advanced.locator('button:visible').evaluateAll(nodes=>nodes.map(b=>b.dataset.p || b.id)),['rep','lists','cfg']);
     assert.equal(await page.evaluate(()=>document.activeElement.id),'po_tab_rep');
     await page.keyboard.press('Escape');
     assert.equal(await more.getAttribute('aria-expanded'),'false');
@@ -862,13 +862,16 @@ for (const [width,theme] of [[1366,'light'],[640,'dark']]) {
     await page.locator('#pw_empty').waitFor();
     await page.locator('#pw_find').fill('mon thu');
     await page.locator('#pw_list .pw-card').first().waitFor();
+    // Sắp xếp thư mục nằm cùng các việc về thư mục ảnh ở Kho, đây chỉ còn đường dẫn sang.
     assert.equal(await page.locator('#pw_reorg').isVisible(), false);
-    await page.locator('#po_moreTabs').click();
-    await page.locator('#po_advanced #pw_reorg').press('Enter');
+    await page.locator('#pw_folders').click();
+    await expectPage(page, 'warehouse/folders');
+    await fits();
+    await page.locator('#pw_reorg').press('Enter');
     await page.locator('#pw_dBody [data-x]').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('#pw_reorg:focus').waitFor();
-    await page.locator('#po_moreTabs').click();
+    await page.goBack();
     await fits();
     await go('lists');
     const list = page.locator('.po-list-toggle').first();

@@ -1,4 +1,4 @@
-.pw-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pw-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:8px 12px}
 #pw_root .pw-card.hid{opacity:1}
 .kg-panel,:is(.kg-dialog,.pm-dialog) form{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .kg-line,.kg-filters,.kg-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:10px}

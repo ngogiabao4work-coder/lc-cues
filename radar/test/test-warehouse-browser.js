@@ -427,12 +427,19 @@ test('link so sánh: tạo từ món đã chọn, chép khi đã lên web, xem t
 test('Cần kiểm tra, Đồng bộ và Bài đơn', async t => {
   const { page, mock } = await open(t, { reply: { refresh: (_, m) => m.offline ? { status: 400, json: { error: 'Mất mạng' } } : null } });
   await page.locator('[data-wh=issues]').click();
-  assert.deepEqual(await page.locator('#wh_checks button').allInnerTexts(), ['Tất cả · 1', 'Thiếu ảnh · 1', 'Thiếu giá · 1']);
+  await page.getByRole('button', { name: 'Thư mục ảnh · 2' }).waitFor();
+  assert.deepEqual(await page.locator('#wh_checks button').allInnerTexts(), ['Tất cả · 1', 'Thiếu ảnh · 1', 'Thiếu giá · 1', 'Thư mục ảnh · 2']);
   assert.deepEqual(await codes(page), ['m050']);
   assert.match(await oneLine(card(page, 'm050')), /Cần bổ sung Giá, Ảnh/);
-  await page.getByRole('button', { name: '2 thư mục ảnh chưa thành món' }).click();
-  assert.equal(await page.evaluate(() => tab), 'ctl');
+  await page.getByRole('button', { name: 'Thư mục ảnh · 2' }).click();
   await page.locator('#stockImport').waitFor();
+  assert.equal(await page.evaluate(() => location.hash), '#warehouse/folders');
+  assert.ok(await page.locator('#pw_reorg').isVisible());
+  assert.equal(await page.locator('.wh-tools').isVisible(), false);
+  assert.equal(await page.locator('#wh_todo').textContent(), ' · 1', 'thư mục không cộng vào số việc chặn bán');
+  await page.locator('[data-key=all]').click();
+  assert.equal(await page.evaluate(() => location.hash), '#warehouse/issues');
+  assert.equal(await page.locator('#wh_folders').isVisible(), false);
   await page.evaluate(() => { show('warehouse'); warehouse.openChecks(); });
   assert.deepEqual(await codes(page), ['m050']);
   await page.locator('[data-wh=catalog]').click();
@@ -471,8 +478,9 @@ test('số Cần kiểm tra chỉ đếm việc chặn bán, thiếu thông số
   await page.selectOption('#wh_state', 'nopost');
   assert.ok((await codes(page)).includes('m031'), 'lọc và thẻ nói cùng một điều');
   await page.locator('[data-wh=issues]').click();
+  await page.getByRole('button', { name: 'Thư mục ảnh · 2' }).waitFor();
   assert.deepEqual(await page.locator('#wh_checks button').allInnerTexts(),
-    ['Tất cả · 2', 'Thiếu ảnh · 1', 'Thiếu giá · 1', 'Chưa phân loại · 1', 'Thiếu thông số · 3']);
+    ['Tất cả · 2', 'Thiếu ảnh · 1', 'Thiếu giá · 1', 'Chưa phân loại · 1', 'Thiếu thông số · 3', 'Thư mục ảnh · 2']);
   assert.equal(await card(page, 'm012').locator('.wh-line').innerText(), 'Cần bổ sung Loại');
   await page.locator('[data-key=specs]').click();
   assert.deepEqual((await codes(page)).sort(), ['m012', 'm013', 'm045']);
@@ -529,6 +537,28 @@ test('nơi khác gọi warehouse.deploy: hỏi như cũ, báo lỗi tại chỗ'
   bad = false;
   assert.equal(await deploy(), true);
   assert.match(mock.asked.at(-1), /^Đăng bản mới lên lccues\.com\?/);
+});
+
+test('Thư mục ảnh: thư mục lệch, ảnh chưa nối kho và Chọn thư mục nằm ở Kho, Chờ lên bài chỉ dẫn sang', async t => {
+  const waiting = { v: 'a', rows: [], filters: { can: [], later: [], posted: [] }, dirs: [{ dir: 'Kho/1. Chuôi/Mẫu', where: 'kho', catName: 'Chuôi', name: 'Mẫu', n: 2 }], captionTarget: 1,
+    warns: [{ kind: 'nodir', itemId: 'm001', text: 'Chuôi thử chưa có thư mục' }], unlinked: [{ name: 'Bao thử lẻ', dir: 'Kho/3. Bao/Bao thử lẻ', nPhotos: 2, photos: [], captions: [] }] };
+  const { page } = await open(t);
+  await page.route('**/api/post/waiting*', r => r.fulfill({ json: waiting }));
+  await page.evaluate(() => show('post', 'wait'));
+  await page.getByRole('button', { name: 'Thư mục ảnh ở Kho · 2' }).click();
+  const box = page.locator('#wh_folders');
+  await box.getByText('Ảnh chưa nối kho · 1').waitFor();
+  assert.match(await box.locator('#pw_drive').innerText(), /Bao thử lẻ/);
+  assert.equal(await page.locator('#pw_root').getByText(/chỗ lệch|Bao thử lẻ/).count(), 0);
+  if (!await box.locator('[data-pick]').isVisible()) await box.locator('#pw_warn summary').first().click();
+  assert.ok(await box.getByRole('button', { name: 'Tạo thư mục' }).isVisible());
+  await box.locator('[data-pick]').click();
+  await page.locator('#pw_dlg #pw_q').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('#pw_dlg').waitFor({ state: 'hidden' });
+  await page.reload();
+  await box.waitFor();
+  assert.equal(await page.evaluate(() => location.hash), '#warehouse/folders');
 });
 
 test('Cần kiểm tra chỉ có loại đang có món, về lưới vẫn giữ loại đang lọc', async t => {
@@ -607,7 +637,7 @@ test('1280 và 640, sáng và tối: không tràn ngang, thấy cây đầu tiê
     await shot(page, width + '-' + theme + '-chon');
     if (theme === 'light') {
       await page.locator('[data-wh=issues]').click();
-      await page.locator('[data-wh=folders]').waitFor();
+      await page.locator('[data-key=folders]').waitFor();
       await page.evaluate(() => scrollTo(0, 0));
       await shot(page, width + '-kiem-tra');
     }

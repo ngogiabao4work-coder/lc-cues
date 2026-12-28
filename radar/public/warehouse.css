@@ -53,6 +53,10 @@
 #wh_count { flex:none; padding-right:12px; color:var(--mut); font-size:13px; white-space:nowrap }
 #wh_linkCount:empty { display:none }
 #wh_linkCount { padding:0 6px; border-radius:9px; background:var(--accbg); color:var(--acc); font-size:12px }
+#wh_folders { display:grid; gap:14px; grid-template-columns:minmax(0,1fr) }
+#wh_folders :is(h2,h3) { margin:0 }
+#wh_folders :empty:is(#pw_warn,#pw_drive) { display:none }
+.wh-folder-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px }
 #wh_msg { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px }
 #wh_msg:not(:empty) { margin-bottom:14px }
 #wh_msg p { margin:0 }

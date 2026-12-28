@@ -72,8 +72,8 @@ async function open(t, width, kind = 'review') {
     return route.fulfill({json:data});
   });
   await page.goto(base + (width === 640 ? '/#stock' : '/#ctl'));
-  await page.waitForURL('**/#ctl');
-  await page.click('#ctl.on #driveControls #stockImportBtn');
+  if (width !== 640) await page.locator('#ctl').getByRole('button',{name:'Thư mục ảnh ở Kho'}).click();
+  await page.waitForURL('**/#warehouse/folders');
   await page.locator('#stockSoldList article').waitFor();
   assert.ok(await page.locator('#driveControls').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   assert.equal(await page.locator('#stockSoldList img').count(), 0);
