@@ -581,8 +581,9 @@
     const r = row || PW.rows.find(x => x.id === itemId) || { id: itemId, name: (PW.warns.find(w => w.itemId === itemId) || {}).text || itemId, dir: '' };
     pwPick = { itemId, q: '', onClose, trigger }; const dlg = $('#pw_dlg'); dlg.hidden = false;
     const draw = () => {
-      const q = strip(pwPick.q);
-      const ds = dirs.filter(d => !q || strip(d.dir).includes(q)).sort((a, b) => (a.where === b.where ? 0 : a.where === 'kho' ? -1 : 1) || a.dir.localeCompare(b.dir));
+      const q = pwPick.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+      const key = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+      const ds = dirs.filter(d => !q || key(d.dir).includes(q)).sort((a, b) => (a.where === b.where ? 0 : a.where === 'kho' ? -1 : 1) || a.dir.localeCompare(b.dir));
       $('#pw_dBody').innerHTML = `<h3 id="pw_dT">${svgIco('folder')} Thư mục ảnh cho “${esc(r.name)}”</h3>
         <input id="pw_q" placeholder="Gõ để lọc tên thư mục…" value="${esc(pwPick.q)}" autocomplete="off">
         <div class="pw-dirs">${ds.map(d => `<button class="pw-dir${d.dir === r.dir ? ' on' : ''}" data-d="${esc(d.dir)}"><span>${d.where === 'ban' ? '<i class="dot" style="background:var(--ban)"></i>Đã Bán' : '<i class="dot ok"></i>Kho'} · ${esc(d.catName)}</span><b>${esc(d.name)}</b><span class="mut">${d.n} ảnh</span></button>`).join('') || '<p class="mut">Không có thư mục khớp.</p>'}</div>

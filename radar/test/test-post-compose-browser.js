@@ -176,3 +176,71 @@ test('Bài đăng tìm theo mã kho kể cả món đã bán, món ký gửi the
   assert.match((await shown()).join(), /Chuôi đã bán/);
   assert.deepEqual(asked, []);
 });
+
+test('Tuần: bấm ô trống vẫn mở bài với giờ cố định, thanh Hôm nay không còn nút Tạo lịch trùng', async t => {
+  const page = await open(t, '#post/cal');
+  assert.equal(await page.locator('#pc_add').count(), 0);
+  await page.locator('#pc_view [data-view=week]').click();
+  await page.locator('#pc_next').click();
+  const col = page.locator('#pc_grid .pc-col').nth(2);
+  await col.waitFor();
+  const day = await col.evaluate(el => {
+    const r = el.getBoundingClientRect(), box = document.querySelector('#pc_scroller').getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 5, clientY: Math.max(r.top, box.top) + 200 }));
+    return poEd && { mode: poEd.timeMode, groups: poEd.groupMode, times: poEd.times, days: poEd.days };
+  });
+  assert.equal(day.mode, 'manual');
+  assert.equal(day.groups, 'list');
+  assert.equal(day.times.length, 1);
+  assert.match(day.times[0], /^\d\d:(00|15|30|45)$/);
+  assert.deepEqual(day.days, [3]);
+});
+
+test('Đối soát hiện số lượt cần xem, Tài khoản chỉ nói về up khi có lượt bị bỏ', async t => {
+  const page = await open(t, '#post/cal');
+  assert.equal(await page.locator('#po_reviewBtn').count(), 0);
+  const cards = await page.evaluate(() => {
+    postLayout.status({ ...PO, reviewCount: 7 });
+    const id = PO.accs[0].id, box = document.querySelector('#po_controlsDetails'), read = up => {
+      PO.upInfo = { ...PO.upInfo, today: { [id]: up } };
+      accHealth.draw();
+      return document.querySelector('.ah-card .ah-run').innerText;
+    };
+    box.open = true;
+    return [read({ done: 3, full: 0, hot: 0 }), read({ done: 3, full: 2, hot: 1 })];
+  });
+  assert.doesNotMatch(cards[0], /bỏ vì/);
+  assert.match(cards[1], /2 lượt up bỏ vì hết lượt · 1 lượt up bỏ vì bài tự nổi/);
+  await page.locator('#po_moreTabs').click();
+  assert.equal(await page.locator('#po_advanced #po_subRep').innerText(), '7');
+});
+
+for (const width of [1280, 390]) {
+  test(`Soạn bài: nút Thêm gom bốn thao tác caption, vẫn dùng được cả bốn ở ${width}px`, async t => {
+    const page = await open(t, '#post/jobs', width);
+    await page.locator('#po_new').click();
+    const more = page.locator('#pe_capMore'), menu = page.locator('#pe_capMenu'), cap = page.locator('#pe_cap');
+    const pick = async name => { await more.click(); await menu.getByRole('button', { name, exact: true }).click(); await menu.waitFor({ state: 'hidden' }); };
+    await more.click();
+    assert.deepEqual(await menu.locator('button').allInnerTexts(), ['Mẫu spintax', 'Chép sang acc trống', 'Nạp caption từ Drive', 'Cách viết caption']);
+    const box = await menu.boundingBox();
+    assert.ok(box.x >= 0 && box.x + box.width <= width, JSON.stringify(box));
+    assert.equal(await menu.locator('#pe_note_load').isDisabled(), true, 'chưa gắn món thì chưa nạp được');
+    await page.keyboard.press('Escape');
+    await pick('Cách viết caption');
+    await page.locator('#pe_howto').getByText('Soạn riêng cho từng tài khoản').waitFor();
+    await pick('Cách viết caption');
+    assert.equal(await page.locator('#pe_howto').isVisible(), false);
+    await pick('Mẫu spintax');
+    assert.match(await cap.inputValue(), /Pass\|Để lại/);
+    await pick('Chép sang acc trống');
+    await page.locator('#pe_capTabs button').nth(1).click();
+    assert.match(await cap.inputValue(), /Pass\|Để lại/);
+    await page.locator('#pe_item').selectOption('m5');
+    await pick('Nạp caption từ Drive');
+    await page.locator('#pe_note').waitFor();
+    await page.locator('#pe_note_close').click();
+    assert.equal(await more.evaluate(el => el === document.activeElement), true);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+}
