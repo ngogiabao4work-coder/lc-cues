@@ -25,6 +25,7 @@
 .sr_steps dt{font-weight:650}
 .sr_steps dd{margin:0;overflow-wrap:anywhere}
 .sr_steps dd small:not([hidden]){display:block;margin-top:var(--s-1px);font-size:var(--fs-sm);color:var(--mut)}
+.sr_steps .btn{margin-top:var(--s-6px)}
 .sr_steps [data-tone="done"] strong{color:var(--mua)}
 .sr_steps [data-tone="waiting"] strong{color:var(--hoi)}
 .sr_steps [data-tone="warning"] strong{color:var(--ban)}
