@@ -9,7 +9,7 @@ window.needPanel=(()=>{
   const call=(action,data={})=>api('/api/needs','POST',{action,...data},true);
   const statuses={new:'Chưa liên hệ',sent:'Đã nhắn',waiting:'Chờ hàng',won:'Đã mua',lost:'Hết nhu cầu'};
   const levels={A:'Rất phù hợp',B:'Có thể phù hợp',C:'Tham khảo'};
-  const views={active:'Đang theo dõi',pinned:'Quan trọng',due:'Đến hạn liên hệ',newStock:'Khớp hàng mới',drop:'Khớp giá giảm',
+  const views={pinned:'Em đã ghi nhớ',active:'Mọi khách cần mua 30 ngày',due:'Đến hạn liên hệ',newStock:'Khớp hàng mới',drop:'Khớp giá giảm',
     ...statuses,...levels,all:'Tất cả'};
   const sources=['Facebook','Messenger','Zalo','Cửa hàng','Khác'];
   const when=t=>new Date(t).toLocaleString('vi-VN',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -24,8 +24,13 @@ window.needPanel=(()=>{
     box.innerHTML=`<div class="nd-head"><h2 id="ndTitle">${esc(title)}</h2>${actions}
       <button type="button" class="ic" aria-label="Đóng" data-nd="close">${svgIco('x')}</button></div>
       <div id="ndError" role="alert" hidden></div><div id="ndBody"></div>`;
-    if(!box.open)box.showModal();
+    if(box.open)return;
+    box.showModal();
+    moved.disconnect();
+    moved.observe(document.querySelector('main > section.on'),{attributes:true,attributeFilter:['class']});
   }
+  // Hồ sơ món mở từ đây có thể đưa em sang màn khác. Đổi màn thì đóng bảng này theo.
+  const moved=new MutationObserver(([m])=>{if(box.open&&!m.target.classList.contains('on'))dismiss();});
   function error(e) {
     const el=q('#ndError');
     if(el){el.textContent=e.message||'Chưa đọc được dữ liệu. Vui lòng thử lại.';el.hidden=false;}
@@ -36,14 +41,14 @@ window.needPanel=(()=>{
   }
   function matchLine(m) {
     return `<div class="nd-fit"><span class="nd-rank nd-${m.level}">${levels[m.level]}</span>
-      <span>${esc(m.name)}${m.id.startsWith('kg:')?' · Ký gửi':''} · ${currency(m.price)}</span>
+      <span><button type="button" class="nd-item" data-nd="item" data-item="${esc(m.id)}" title="Mở hồ sơ món">${esc(m.name)}</button>${m.id.startsWith('kg:')?' · Ký gửi':''} · ${currency(m.price)}</span>
       ${m.reason?`<strong>${m.reason==='new'?'Hàng mới':'Vừa giảm giá'}</strong>${button('seen','Đã xem','check','data-item="'+esc(m.id)+'"')}`:''}</div>`;
   }
   function row(r) {
     const closed=['won','lost'].includes(r.status), due=r.nextAt && r.nextAt<=Date.now();
     const info=[r.source,r.region,date(r.at),r.count>1?r.count+' bài':''].filter(Boolean).join(' · ');
-    return `<article class="nd-entry" data-id="${esc(r.id)}" data-rev="${r.rev}">
-      <div class="nd-line"><div class="nd-person">${r.pinned?`<span class="nd-star" title="Quan trọng" aria-label="Quan trọng">${svgIco('star')}</span>`:''}
+    return `<article class="nd-entry" data-id="${esc(r.id)}" data-rev="${r.rev}" data-post="${esc(r.postId||'')}">
+      <div class="nd-line"><div class="nd-person">${r.pinned?`<span class="nd-star" title="Em đã ghi nhớ" aria-label="Em đã ghi nhớ">${svgIco('star')}</span>`:''}
         <b>${esc(r.name)}</b><span>${esc(info)}</span></div><span class="nd-state">${statuses[r.status]}</span></div>
       <div class="nd-interest">${esc(productTitle(r))}<b>${budget(r)}</b></div>
       ${r.text?`<details class="nd-excerpt"><summary>Nội dung gốc</summary><p>${esc(r.text)}</p></details>`:''}
@@ -75,8 +80,8 @@ window.needPanel=(()=>{
       q('#ndTitle').textContent=item?(d.itemName||'Món không còn bán'):'Đã ghi nhớ';
       q('#ndTotal').textContent=d.total+' nhu cầu';
       area.innerHTML=d.rows.length?d.rows.map(row).join(''):`<div class="nd-empty">
-        <b>${filter==='active'&&!term&&!item?'Chưa có nhu cầu đang theo dõi':'Không có nhu cầu phù hợp'}</b>
-        <p>${item?'Xem lại giá và thông tin sản phẩm.':term?'Thử từ khóa khác hoặc đổi bộ lọc.':'Radar tự lưu bài tìm mua hợp lệ trong 30 ngày. Em cũng có thể thêm khách trực tiếp.'}</p></div>`;
+        <b>${filter==='pinned'&&!term&&!item?'Chưa ghi nhớ khách nào':'Không có nhu cầu phù hợp'}</b>
+        <p>${item?'Xem lại giá và thông tin sản phẩm.':term?'Thử từ khóa khác hoặc đổi bộ lọc.':filter==='pinned'?'Ở Radar bấm Thêm rồi Ghi nhớ khách, hoặc bấm Thêm khách ở trên.':'Radar tự lưu bài tìm mua hợp lệ trong 30 ngày. Em cũng có thể thêm khách trực tiếp.'}</p></div>`;
       q('#ndPrev').disabled=!offset;
       q('#ndNext').disabled=offset+20>=d.total;
       q('#ndPage').hidden=d.total<=20;
@@ -160,7 +165,7 @@ window.needPanel=(()=>{
     box.replaceChildren();dirty=false;editing=null;
     if(changed)window.dispatchEvent(new Event('needschanged'));
   }
-  async function mutate(action,values,finish=false) {
+  async function mutate(action,values,finish=false,post='') {
     if(saving)return;
     saving=true;
     box.setAttribute('aria-busy','true');
@@ -169,6 +174,8 @@ window.needPanel=(()=>{
     try {
       await call(action,values);
       changed=true;
+      // Đã nhắn ở đây thì bài đó ở Radar cũng là đã nhắn.
+      if(post && (values.contacted||values.status==='sent'))await api('/api/posts/status','POST',{ids:[post],status:'xong'},true);
       dirty=false;saving=false;
       if(finish) {
         dismiss();
@@ -204,16 +211,16 @@ window.needPanel=(()=>{
   box.addEventListener('change',e=>{
     if(e.target.id==='ndFilter') {filter=e.target.value;offset=0;void load();}
     if(e.target.hasAttribute('data-state')) {
-      const {id,rev}=e.target.closest('[data-id]').dataset;
+      const {id,rev,post}=e.target.closest('[data-id]').dataset;
       const status=e.target.value;
       if(['won','lost'].includes(status)&&!confirm('Đóng nhu cầu và ngừng nhắc khách này?')) {void load();return;}
-      void mutate('save',{id,rev:Number(rev),status});
+      void mutate('save',{id,rev:Number(rev),status},false,post);
     }
   });
   box.addEventListener('click',e=>{
     const b=e.target.closest('[data-nd]');
     if(!b||saving)return;
-    const {id,rev}=b.closest('[data-id]')?.dataset||{};
+    const {id,rev,post}=b.closest('[data-id]')?.dataset||{};
     switch(b.dataset.nd) {
       case 'close':return dismiss();
       case 'back':if(leave())list();return;
@@ -230,7 +237,8 @@ window.needPanel=(()=>{
       case 'remind':return edit({id},'remind');
       case 'sent':
         if(!confirm('Ghi nhận em đã nhắn khách và bỏ lịch hẹn trước đó?'))return;
-        return mutate('save',{id,rev:Number(rev),contacted:true});
+        return mutate('save',{id,rev:Number(rev),contacted:true},false,post);
+      case 'item':return ButtonUI.run(b,()=>openItem(b.dataset.item));
       case 'seen':return mutate('seen',{id,item:b.dataset.item});
       case 'remove':
         if(editing?.id&&confirm('Xóa nhu cầu và lịch nhắc trên máy? Bài gốc trong Radar vẫn giữ nguyên.'))
@@ -239,16 +247,11 @@ window.needPanel=(()=>{
       case 'retry':return load();
     }
   });
-  document.getElementById('ndOpen').onclick=()=>open();
+  document.getElementById('ndOpen').onclick=()=>open('pinned');
   function openRecord(query) {
-    filter='active';term='';item='';offset=0;changed=false;
+    filter='pinned';term='';item='';offset=0;changed=false;
     return edit(query);
   }
-  document.getElementById('r_body').addEventListener('click',e=>{
-    const b=e.target.closest('[data-nd-post]');
-    if(!b)return;
-    void openRecord({postId:b.closest('[data-id]').dataset.id});
-  });
 
   function count(node,id) {
     const el=node.querySelector('[data-nd-item]');
@@ -274,5 +277,5 @@ window.needPanel=(()=>{
   for(const event of ['pricesaved','needschanged'])window.addEventListener(event,()=>{
     if(tab==='warehouse'&&!document.getElementById('wh_prices').hidden)void refreshCounts();
   });
-  return {open,count,refreshCounts,openRecord:id=>openRecord({id})};
+  return {open,count,refreshCounts,openRecord:id=>openRecord({id}),openPost:postId=>openRecord({postId})};
 })();

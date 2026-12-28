@@ -328,8 +328,8 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 .app-update[role=status]:not([hidden]){display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}.app-update button[hidden]{display:none}
 .log div{padding:var(--s-3px) 0;border-bottom:1px solid var(--line)}.log .alert-l{color:var(--warn);font-weight:700}.log .warn{color:var(--ban)}
 .bar{height:8px;border-radius:var(--r-xs);background:var(--banbg);overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:var(--mua)}
-.menu{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s-5px);box-shadow:0 12px 32px -8px rgba(var(--black-rgb), .25);z-index:30}
-.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:var(--s-7px) var(--s-10px);border-radius:var(--r-chip);cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-md)}
+.menu{position:absolute;max-width:calc(100vw - 16px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:var(--r-panel);padding:var(--s-5px);box-shadow:0 12px 32px -8px rgba(var(--black-rgb), .25);z-index:30}
+.menu button{display:block;overflow-wrap:anywhere;width:100%;text-align:left;border:0;background:none;padding:var(--s-7px) var(--s-10px);border-radius:var(--r-chip);cursor:pointer;color:var(--ink);font:inherit;font-size:var(--fs-md)}
 .menu button:hover{background:var(--card2)}
 .bulk{position:sticky;top:122px;z-index:9;display:none;background:var(--ink);color:var(--card);border-radius:var(--r-panel);padding:var(--s2) var(--s3);margin-bottom:var(--s-10px);gap:var(--s-10px);align-items:center;flex-wrap:wrap}
 .bulk.on{display:flex}
@@ -376,7 +376,9 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 @media (max-width:700px){.hide-sm{display:none}.top .sub{display:none}}
 
 /* Thanh Hoàn tác */
-.r-matches { display:flex; flex-wrap:wrap; gap:6px; margin-block:6px; }
+.r-matches { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-block:6px; }
+#r_end { margin:var(--s3) auto 0 }
+#r_end:not([hidden]) { display:flex }
 .radar-bar, .radar-tools, .radar-scope { gap:var(--s2) }
 .radar-bar > input { flex:1 1 180px; min-width:0 }
 .radar-bar > .radar-tools { margin-left:auto }
@@ -397,9 +399,7 @@ details.help[open] summary{margin-bottom:var(--s-6px)}
 @media(prefers-reduced-motion:reduce) { #r_more svg { transition:none } }
 .r-draft { width:100%; font-size:var(--fs-sm) }
 .r-draft summary { width:fit-content; color:var(--ok); font-weight:580; cursor:pointer }
-.r-draft > div { display:flex; align-items:center; gap:var(--s2); margin-block:var(--s1) }
-.r-draft textarea { flex:1; min-width:0; min-height:4.5em; font:inherit; padding:var(--s2); resize:vertical }
-.r-draft button { flex:none; white-space:nowrap }
+.r-draft textarea { display:block; width:100%; min-height:4.5em; margin-block:var(--s1); font:inherit; padding:var(--s2); resize:vertical }
 #r_body tr.cur.fresh>td { animation:none }
 .r-matches .stock-hit { white-space:normal; text-align:left; background:var(--card2); }
 .pw-item-card[data-match-stock]:focus { outline:2px solid var(--acc); outline-offset:2px; }
@@ -455,6 +455,12 @@ main > section{scroll-margin-top:100px}
 .po-review-row{scroll-margin-top:120px}
 .po-report-meta{font-size:var(--fs-sm);color:var(--mut)}
 .po-report-actions{margin-top:var(--s2);gap:var(--s2);flex-wrap:wrap}
+.who-name{padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.who-name:hover{text-decoration:underline}
+.scroll-420{max-height:420px;overflow:auto;margin-top:var(--s-10px)}
+.sk-bar{position:sticky;bottom:10px;z-index:5;display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center}
+.sk-bar[hidden]{display:none}
+.sk-bar #sk_prev{flex:1 1 200px}
 .radar-table table,.comment-table{table-layout:fixed}
 .radar-table:has(#r_body > .empty) thead { display:none }
 #r_body .empty .btn { margin-top:var(--s3) }
@@ -472,10 +478,9 @@ main > section{scroll-margin-top:100px}
 .r-full summary small{margin-left:var(--s-6px);color:var(--accHi)}
 .r-full[open] summary .r-preview,.r-full:not([open]) .r-collapse{display:none}
 .r-full p{margin:var(--s1) 0 0}
-.source-actions{display:grid;gap:var(--s-6px);justify-items:start}
-.source-links,.source-review{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1) var(--s-9px)}
-.source-links a{display:inline-flex;align-items:center;font-size:var(--fs-sm);min-height:32px;text-underline-offset:3px}
-.source-links a:hover{color:var(--accHi)}
+.source-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1) var(--s-9px)}
+.source-actions a{display:inline-flex;align-items:center;font-size:var(--fs-sm);min-height:32px;text-underline-offset:3px}
+.source-actions a:hover{color:var(--accHi)}
 .c-post-product{font-weight:700}
 .c-post-detail{color:var(--mut);font-size:var(--fs-sm);margin-top:var(--s-3px)}
 .c-post-detail summary{cursor:pointer}
@@ -485,9 +490,7 @@ main > section{scroll-margin-top:100px}
   #radar>.flt{position:static}
   .source-row{grid-template-columns:minmax(0,1fr)}
   .c-post.source-row{grid-template-columns:minmax(0,1fr) auto}
-  .source-actions{gap:var(--s-2px)}
-  .source-links a{min-height:44px}
-  .source-review .ic{min-width:44px;min-height:44px}
+  .source-actions :is(a,.ic,.btn){min-width:44px;min-height:44px}
   .radar-table .r-pick{width:32px;padding-inline:var(--s1)}
   .radar-table .r-cell{padding-left:var(--s1)}
 }
@@ -712,11 +715,12 @@ tr.rsep:hover td{background:var(--warnbg)}
       <label class="mut"><input type="checkbox" id="r_dealer"> Hiện cả Dealer</label>
       <label class="mut" title="Ẩn bài ghi Hà Nội / quận huyện HN (bài nhắc cả HCM vẫn hiện)"><input type="checkbox" id="r_nohn"> Ẩn bài Hà Nội</label>
     </div>
-    <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> chọn bài</span><span><kbd>T</kbd> mở bài đang chọn, bấm lần nữa để mở bài kế</span><span><kbd>R</kbd> bỏ bài</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>E</kbd> Dealer</span><span><kbd>K</kbd> bỏ qua mẫu</span></div>
-    <details class="help"><summary>Cách dùng</summary>Bài mua khớp hàng lên đầu. Bấm tên món để xem trong Chờ lên bài, hoặc sửa và chép bình luận gợi ý. Bấm ✓ khi đã nhắn khách. Khi có bài mới, thanh vàng trở về đầu danh sách.</details>
+    <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd> chọn bài</span><span><kbd>T</kbd> mở bài đang chọn, bấm lần nữa để mở bài kế</span><span><kbd>C</kbd> chép câu rồi mở bài</span><span><kbd>D</kbd> đã nhắn</span><span><kbd>R</kbd> bỏ bài</span><span><kbd>Z</kbd> hoàn tác</span><span><kbd>E</kbd> Dealer</span><span><kbd>K</kbd> né bài kiểu này</span></div>
+    <details class="help"><summary>Cách dùng</summary>Bài mua khớp hàng lên đầu. Bấm tên món để xem hồ sơ ngay tại đây. Chép câu & mở thì app chép câu gợi ý rồi mở bài, em tự dán và gửi. Muốn sửa câu thì mở Soạn bình luận. Bấm ✓ khi đã nhắn khách. Khi có bài mới, thanh vàng trở về đầu danh sách.</details>
   </div>
   <div class="bulk" id="r_bulk"><span id="r_selN"></span><button class="pri" onclick="ButtonUI.run(this, () => bulk('r','xong'))">✓ Đã nhắn</button><button class="danger" onclick="ButtonUI.run(this, () => bulk('r','xoa'))">🗑 Xoá</button><button onclick="clearSel('r')">Hủy chọn</button></div>
-  <div class="card"><div class="mut" id="r_cnt"></div><div class="radar-table"><table aria-label="Bài Radar"><thead><tr><th class="r-pick" scope="col"><input type="checkbox" id="r_all" aria-label="Chọn hết bài Radar" title="Chọn hết"></th><th class="r-cell" scope="col">Bài đăng</th></tr></thead><tbody id="r_body"></tbody></table></div></div>
+  <div class="card"><div class="mut" id="r_cnt"></div><div class="radar-table"><table aria-label="Bài Radar"><thead><tr><th class="r-pick" scope="col"><input type="checkbox" id="r_all" aria-label="Chọn các bài đang hiện"></th><th class="r-cell" scope="col">Bài đăng</th></tr></thead><tbody id="r_body"></tbody></table></div>
+  <button type="button" class="btn" id="r_end" hidden>Xem thêm bài</button></div>
 </section>
 
 
@@ -1149,14 +1153,10 @@ tr.rsep:hover td{background:var(--warnbg)}
 <section id="web" aria-label="Web LC Cues"><p class="mut">Đang đọc Kho và Drive…</p></section>
 <section id="tools">
   <div class="card">
-    <h3 style="margin-top:0">🔎 Khách đang hỏi gì? <span class="mut">(đọc nội dung bài CẦN MUA 30 ngày qua)</span></h3>
-    <div id="sk_over" class="mut">Đang đọc…</div>
-    <div id="sk_hist" style="display:flex;gap:var(--s-6px);align-items:flex-end;height:110px;margin-top:var(--s3)"></div>
-    <details class="help" style="margin-top:var(--s-10px)"><summary>App đọc nội dung thế nào?</summary>
-      <b>Hãng:</b> lấy mọi hãng được nhắc trong bài. Bài chỉ bị bỏ khi <b>không còn hãng nào em có bán</b> (hãng của các món em từng có trong kho Notion): "tìm ngọn revo hoặc fury" vẫn giữ.<br>
-      <b>Ngân sách:</b> đọc cả cách viết tắt: 1đ5 · 2đ · 1 củ rưỡi · 7 xị · 4 lít · 800k · "tài chính 4" · khoảng "1tr5-2tr" lấy số lớn · "vài trăm" ≈ 500k.<br>
-      <b>Loại / nhu cầu:</b> hơn nửa bài cần mua không ghi hãng ("tìm gậy carbon dưới 1đ5", "chuôi custom", "bao 2x3", "tìm đối bnvv") → nhóm theo nội dung.<br>
-      <b>Luôn giữ</b> bài nhắc món đang có trong kho (từ khoá Khớp hàng). Mọi bài bị bỏ đều nằm ở mục cuối trang, bấm <b>Lấy lại</b> được.</details>
+    <h3 style="margin-top:0">🗑 Bài đã tự bỏ <span class="mut" id="sk_hcnt"></span></h3>
+    <div class="mut">7 ngày gần nhất. Bấm <b>Lấy lại</b> nếu app bỏ nhầm (bài đó sẽ không bị bỏ lại nữa).</div>
+    <div class="chips" id="sk_hf" style="margin-top:var(--s2)"></div>
+    <div class="scroll-420"><table><tbody id="sk_hid"></tbody></table></div>
   </div>
 
   <div class="card">
@@ -1190,16 +1190,20 @@ tr.rsep:hover td{background:var(--warnbg)}
     <table style="margin-top:var(--s-10px)"><thead><tr><th style="width:34px"></th><th>Mẫu (khách tìm 30 ngày qua)</th><th style="width:100px">Số bài</th><th style="width:100px">Giá khách hỏi</th><th style="width:80px">&lt; 1m5</th><th>Ví dụ</th></tr></thead><tbody id="sk_body"></tbody></table>
   </div>
 
-  <div class="card sk-bar" style="position:sticky;bottom:10px;z-index:5;display:flex;gap:var(--s3);align-items:center">
-    <span id="sk_prev" class="mut" style="flex:1">Chưa đổi gì</span>
-    <button class="btn pri" onclick="ButtonUI.run(this, () => skSave())">Lưu & dọn bài</button>
-  </div>
+  <details class="card more-data"><summary>Khách đang hỏi gì? Đọc bài CẦN MUA 30 ngày qua</summary>
+    <div id="sk_over" class="mut">Đang đọc…</div>
+    <div id="sk_hist" style="display:flex;gap:var(--s-6px);align-items:flex-end;height:110px;margin-top:var(--s3)"></div>
+    <details class="help" style="margin-top:var(--s-10px)"><summary>App đọc nội dung thế nào?</summary>
+      <b>Hãng:</b> lấy mọi hãng được nhắc trong bài. Bài chỉ bị bỏ khi <b>không còn hãng nào em có bán</b> (hãng của các món em từng có trong kho Notion): "tìm ngọn revo hoặc fury" vẫn giữ.<br>
+      <b>Ngân sách:</b> đọc cả cách viết tắt: 1đ5 · 2đ · 1 củ rưỡi · 7 xị · 4 lít · 800k · "tài chính 4" · khoảng "1tr5-2tr" lấy số lớn · "vài trăm" ≈ 500k.<br>
+      <b>Loại / nhu cầu:</b> hơn nửa bài cần mua không ghi hãng ("tìm gậy carbon dưới 1đ5", "chuôi custom", "bao 2x3", "tìm đối bnvv") → nhóm theo nội dung.<br>
+      <b>Luôn giữ</b> bài nhắc món đang có trong kho (từ khoá Khớp hàng). Mọi bài bị bỏ đều nằm ở mục đầu trang, bấm <b>Lấy lại</b> được.</details>
+  </details>
 
-  <div class="card">
-    <h3 style="margin-top:0">🗑 4 · Bài đã tự bỏ <span class="mut" id="sk_hcnt"></span></h3>
-    <div class="mut">7 ngày gần nhất. Bấm <b>Lấy lại</b> nếu app bỏ nhầm (bài đó sẽ không bị bỏ lại nữa).</div>
-    <div class="chips" id="sk_hf" style="margin-top:var(--s2)"></div>
-    <table style="margin-top:var(--s-10px)"><tbody id="sk_hid"></tbody></table>
+  <div class="card sk-bar" id="sk_bar" hidden>
+    <span id="sk_prev" class="mut"></span>
+    <button class="btn" onclick="skUndo()">Bỏ thay đổi</button>
+    <button class="btn pri" onclick="ButtonUI.run(this, () => skSave())">Lưu & dọn bài</button>
   </div>
 </section>
 
@@ -1314,24 +1318,23 @@ tr.rsep:hover td{background:var(--warnbg)}
 
 <!-- NGƯỜI ĐĂNG -->
 <section id="who">
-  <div class="card">
-    <h2>Luật Dealer</h2>
+  <div class="two">
+    <div class="card"><h2>⛔ Black list</h2><div class="scroll-420"><table><tbody id="w_black"></tbody></table></div></div>
+    <div class="card"><h2>✅ White list</h2><div class="scroll-420"><table><tbody id="w_white"></tbody></table></div></div>
+  </div>
+  <div class="card"><h2>⊘ Dealer (<span id="w_dcnt"></span>)</h2>
+    <p class="mut">Đã vào Dealer là ở luôn, kể cả khi họ đăng ít lại. Chọn Bình thường để bỏ, nhưng ai còn đủ ngưỡng sẽ tự vào lại. Chọn White list thì không bao giờ là Dealer.</p>
+    <div class="scroll-420"><table><tbody id="w_dealer"></tbody></table></div></div>
+  <div class="card"><h2>Người đăng nhiều nhất</h2><p class="mut">Bấm tên để xem mọi bài của người đó.</p>
+    <div class="scroll-420"><table><thead><tr><th>Người đăng</th><th class="num">Bài khác nhau</th><th>Danh sách</th></tr></thead><tbody id="w_top"></tbody></table></div></div>
+  <details class="card more-data"><summary>Luật Dealer</summary>
     <div class="row">
       <label class="f">Dealer = người đăng từ<input type="number" id="w_dealerMin" min="2" required></label>
       <label class="f">bài KHÁC NHAU trong (ngày)<input type="number" id="w_dealerDays" min="1" required></label>
       <button class="btn pri" onclick="ButtonUI.run(this, () => saveDealer())">Lưu</button><span class="mut" id="w_msg"></span>
     </div>
     <p class="mut" style="margin:var(--s-10px) 0 0">Đếm số bài khác nhau (đã gộp trùng), không đếm số lần lướt thấy. Dealer bị ẩn ở Radar và không tính vào Thị trường. Người quen (anh Quyền, Thảo Nguyên…) thì cho vào <b>White list</b> để không bị coi là Dealer. Ai đăng giải đấu sẽ tự vào <b>Black list</b>.</p>
-  </div>
-  <div class="card"><h2>Người đăng nhiều nhất</h2>
-    <table><thead><tr><th>Người đăng</th><th class="num">Bài khác nhau</th><th>Trạng thái</th><th></th></tr></thead><tbody id="w_top"></tbody></table></div>
-  <div class="two">
-    <div class="card"><h2>⛔ Black list</h2><table><tbody id="w_black"></tbody></table></div>
-    <div class="card"><h2>✅ White list</h2><table><tbody id="w_white"></tbody></table></div>
-  </div>
-  <div class="card"><h2>⊘ Dealer (<span id="w_dcnt"></span>)</h2>
-    <p class="mut">Đã vào Dealer là ở luôn, kể cả khi họ đăng ít lại. Bỏ một người: bấm ↩ (về bình thường – nếu đủ ngưỡng sẽ vào lại) hoặc ✅ (White list – không bao giờ là Dealer).</p>
-    <div style="max-height:420px;overflow:auto"><table><tbody id="w_dealer"></tbody></table></div></div>
+  </details>
 </section>
 
 <!-- KHO GỐC -->
@@ -1344,7 +1347,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <label class="mut"><input type="checkbox" id="g_skip"> bài không liên quan</label>
     <label class="mut"><input type="checkbox" id="g_dealer"> Dealer / black list</label>
     <div class="chips"><button id="g_hcm" title="Chỉ hiện bài ở HCM và vùng giáp ranh">📍 HCM</button></div>
-    <button class="btn" onclick="exportCsv('g')">⬇ CSV</button>
+    <button class="btn" onclick="exportCsv()">⬇ CSV</button>
     <a class="btn" href="/api/export.json">⬇ Sao lưu JSON</a>
     <label class="btn" role="button" tabindex="0">⬆ Nhập JSON<input type="file" id="g_imp" accept=".json" hidden></label>
   </div>
@@ -1483,13 +1486,11 @@ const REGN = {HCM:'HCM', KHAC:'Tỉnh'};
 // v1.6: giờ ĐĂNG bài (từ dữ liệu Facebook). Không rõ thì ghi "thấy …" = lúc app tìm thấy, chữ mờ
 const postedAt = r => r.postedApprox ? `<span data-ago="${+r.postedApprox}" title="Đăng lúc ${new Date(r.postedApprox).toLocaleString('vi-VN')}${r.firstPosted ? ' · đăng lần đầu ' + new Date(r.firstPosted).toLocaleDateString('vi-VN') : ''}">${ago(r.postedApprox)}</span>`
   : `<span class="mut" data-ago="${+r.capturedAt}" data-pre="thấy " title="Facebook không cho biết giờ đăng – đây là lúc app tìm thấy bài">thấy ${ago(r.capturedAt)}</span>`;
-// v1.6: nút ⊘ đánh dấu / bỏ đánh dấu Dealer cho người đăng
-const dealerBtn = r => !r.akey || r.akey === 'name:' || r.akey.startsWith('anon:') ? '' :
-  `<button class="ic${r.dealer ? ' danger' : ''}" ${r.dealer ? 'data-confirm="Bỏ đánh dấu dealer cho người này?"' : ''} data-dealer="${r.dealer ? (r.dealerManual ? 'unset' : 'white') : 'set'}" data-k="${esc(r.akey)}" data-n="${esc(r.author || '')}" title="${r.dealer ? 'Đang là DEALER – bấm để bỏ (không phải dealer)' : 'Người này là dealer? Bấm để đánh dấu'}">⊘</button>`;
-async function toggleDealer(b) {
-  const m = b.dataset.dealer;
-  await api('/api/authors', 'POST', { akey: b.dataset.k, name: b.dataset.n, list: m === 'set' ? 'dealer' : m === 'white' ? 'white' : '', reason: m === 'set' ? 'Em đánh dấu dealer' : m === 'white' ? 'Em bỏ dealer' : '' });
-  loadRadar(); tick();
+// Đổi danh sách của một người. Trả về hàm đưa về danh sách cũ, dùng cho Hoàn tác.
+const AUTHOR_WHY = { dealer: 'Em đánh dấu dealer', black: 'Em thêm tay', white: 'Người quen' };
+async function setAuthor(akey, name, list, reason = AUTHOR_WHY[list] || '') {
+  const { old } = await api('/api/authors', 'POST', { akey, name, list, reason });
+  return () => api('/api/authors', 'POST', { akey, name, list: old.list || '', reason: old.reason || '' });
 }
 const ago = t => { const m = (Date.now() - t) / 60e3; return m < 1 ? 'vừa xong' : m < 60 ? Math.round(m) + ' phút' : m < 1440 ? Math.round(m / 60) + ' giờ' : Math.round(m / 1440) + ' ngày'; };
 // v3.7.2: lỗi hiện thành thanh báo đỏ ở dưới (không bật hộp thoại chặn màn hình); cùng 1 lỗi lặp lại trong 10 giây chỉ báo 1 lần.
@@ -1553,8 +1554,8 @@ function refreshRestMinutes() {
 const versionedPath = (path, v) => Number.isSafeInteger(v) ? path + (path.includes('?') ? '&' : '?') + 'v=' + v : path;
 // tabs
 let tab = 'radar', poSub = 'cal';
-const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], inbox: ['Khách', ''], web: ['Quản trị website', 'lccues.com'], post: ['Kênh Facebook', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''], tn: ['Kho tiềm năng', 'Bài em đã đánh dấu hợp'],
-  reg: ['Khu vực', 'Bài ở TP.HCM và nơi khác'], mkt: ['Thị trường', ''],
+const PAGES = { warehouse: ['Kho', ''], home: ['Trang chủ', ''], inbox: ['Khách', ''], web: ['Quản trị website', 'lccues.com'], post: ['Kênh Facebook', ''], tools: ['Tools', 'Hàng không bán · công cụ dọn bài'], ctl: ['Điều khiển', 'Theo dõi quét, đăng bài và đồng bộ kho'], radar: ['Radar', ''],
+  mkt: ['Thị trường', ''],
   grp: ['Chấm điểm nhóm', 'Nhóm nào cho nhiều khách CẦN MUA. Loại nhóm ở đây chỉ ngưng quét, chỗ đăng bài xếp riêng ở Kênh Facebook → Nhóm đăng bài'], who: ['Người đăng', 'Dealer, black list, white list'], raw: ['Kho gốc', 'Toàn bộ bài đã lấy'], set: ['Cài đặt', ''] };
 // Chỉ rút gọn huy hiệu. Danh sách, bộ lọc và thông báo vẫn dùng số gốc.
 function navBadge(el, value, label) {
@@ -1705,7 +1706,7 @@ const linkOf = r => originalPostLink(r.link) || (searchUrl(r)
   ? `<a href="${esc(searchUrl(r))}" target="_blank" rel="noopener" title="Chưa lấy được link – mở ô tìm kiếm của nhóm với vài chữ đầu bài">Tìm trong nhóm</a>` : '<span class="mut">Thiếu link</span>');
 const badge = r => `<span class="b ${esc(r.intent)}" data-id="${esc(r.id)}" title="${r.review ? 'Luật chưa chắc – bấm để sửa / xác nhận' : 'Bấm để sửa nhãn'}${r.source === 'ai' ? ' · AI: ' + esc(r.aiBy || '') : ''}">${r.review ? '⚠ ' : ''}${NAMES[r.intent] || r.intent}${r.source === 'em_sua' ? ' ✓' : r.source === 'ai' ? ' ✦' : ''}</span>${r.off ? `<div class="mut">${esc(OFFN[r.off] || r.off)}</div>` : ''}${r.sold ? '<div class="mut">đã bán</div>' : ''}`;
 const prodOf = r => `<b>${esc(r.product || '')}</b>${r.region ? `<span class="rg">${REGN[r.region] || r.region}</span>` : ''}`;
-const whoRaw = r => `${r.author ? esc(r.author) : '<span class="mut">(không rõ tên)</span>'}${r.anon ? '<span class="anon">ẩn danh</span>' : ''}${r.origin === 'canhan' ? '<span class="anon">👤 trang cá nhân</span>' : ''}${r.dealer ? '<span class="tag">Dealer</span>' : ''}${r.dealerLike ? '<span class="anon" title="Trùng tên với một Dealer nhưng khác tài khoản Facebook – có thể là acc khác của dealer, cũng có thể là người khác trùng tên. Nếu đúng là dealer thì bấm ⊘ / W.">trùng tên Dealer?</span>' : ''}${r.black ? '<span class="tag">BLACK</span>' : ''}<div class="mut">${esc(r.groupName || '')}${r.seen > 1 ? ' · thấy ' + r.seen + ' lần' : ''}</div>`;
+const whoRaw = r => `${r.author ? esc(r.author) : '<span class="mut">(không rõ tên)</span>'}${r.anon ? '<span class="anon">ẩn danh</span>' : ''}${r.origin === 'canhan' ? '<span class="anon">👤 trang cá nhân</span>' : ''}${r.dealer ? '<span class="tag">Dealer</span>' : ''}${r.dealerLike ? '<span class="anon" title="Trùng tên với một Dealer nhưng khác tài khoản Facebook – có thể là acc khác của dealer, cũng có thể là người khác trùng tên. Nếu đúng là dealer thì chọn dòng rồi bấm E.">trùng tên Dealer?</span>' : ''}${r.black ? '<span class="tag">BLACK</span>' : ''}<div class="mut">${esc(r.groupName || '')}${r.seen > 1 ? ' · thấy ' + r.seen + ' lần' : ''}</div>`;
 // v3.9: cột người đăng chỉ hiện 1 nhãn phụ (ưu tiên Dealer / Black list), còn lại gom thành "+N" – rê chuột hoặc chọn dòng là hiện hết
 const who = r => capTags(whoRaw(r));
 /*capTags*/function capTags(h) {
@@ -1723,19 +1724,16 @@ const who = r => capTags(whoRaw(r));
 const txt = r => `<div class="txt clip" title="Bấm để xem hết">${esc(r.text)}</div>`;
 document.addEventListener('click', e => {
   const t = e.target.closest('.txt'); if (t) t.classList.toggle('clip');
-  const b = e.target.closest('.b[data-id]'); $('.menu')?.remove();
-  if (b) {
-    const m = document.createElement('div'); m.className = 'menu';
-    const r = b.getBoundingClientRect(); m.style.left = (r.left + scrollX) + 'px'; m.style.top = (r.bottom + scrollY + 4) + 'px';
-    m.innerHTML = Object.entries(NAMES).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('') + '<button data-k="_p">✎ Sửa tên sản phẩm…</button>';
-    m.onclick = async ev => { const k = ev.target.dataset.k; if (!k) return;
-      if (k === '_p') { const p = prompt('Tên sản phẩm (vd: Ngọn Peri P20)'); if (p === null) return; await ButtonUI.run(ev.target, () => api('/api/posts/label', 'POST', { id: b.dataset.id, product: p })); }
-      else await ButtonUI.run(ev.target, () => api('/api/posts/label', 'POST', { id: b.dataset.id, intent: k }));
-      m.remove(); reloadTab(); };
-    document.body.appendChild(m); e.stopPropagation();
-  }
+  const b = e.target.closest('.b[data-id]');
+  if (!b) return $('.menu')?.remove();
+  popMenu(b, Object.entries(NAMES).map(([k, v]) => `<button data-k="${k}">${v}</button>`).join('') + '<button data-k="_p">✎ Sửa tên sản phẩm…</button>', async ({ dataset: { k } }) => {
+    const product = k === '_p' ? prompt('Tên sản phẩm (vd: Ngọn Peri P20)') : undefined;
+    if (product === null) return;
+    await api('/api/posts/label', 'POST', { id: b.dataset.id, ...(k === '_p' ? { product } : { intent: k }) });
+    reloadTab();
+  });
 });
-function reloadTab() { ({ radar: loadRadar, raw: () => loadRaw(true) })[tab]?.(); tick(); }
+function reloadTab() { ({ radar: () => radarKeep(), raw: () => loadRaw(true) })[tab]?.(); tick(); }
 async function setStatus(ids, status) {
   const matched = tab === 'radar' && status === 'xong'
     ? $$('#r_body tr[data-match].sel').map(tr => tr.dataset.id) : [];
@@ -1821,12 +1819,13 @@ for (const b of $$('#r_sort button')) {
     loadRadar();
   };
 }
-function rParams() {
+const R_PAGE = 30, R_MAX = 300; let rLimit = R_PAGE;   // xem tới đâu tải tới đó, mỗi lần thêm 30 bài
+function rParams(limit = rLimit) {
   return new URLSearchParams({
     sort:rSort, keywords:$('#r_kw').value, days:Number($('#r_days').value),
     intents:'MUA,BAN', pick:rInt, prioritizeMatches:1, region:rHcm ? 'HCM' : '',
     nohn:$('#r_nohn').checked ? '1' : '', link:1, status:'new',
-    dealer:$('#r_dealer').checked ? 1 : 0, limit:300
+    dealer:$('#r_dealer').checked ? 1 : 0, limit
   });
 }
 function radarQueryKey() { return rParams().toString(); }
@@ -1840,26 +1839,32 @@ function rSep() {
   const now = Date.now(); let first = null, n = 0;
   for (const tr of body.querySelectorAll('tr[data-id]:not([data-match])')) { const c = tr.querySelector('[data-t]'), t = c ? +c.dataset.t : 0; if (t > 0 && now - t > OLD_MS) { n++; if (!first) first = tr; } }
   if (!first) return;
-  const w = document.createElement('tbody'); w.innerHTML = `<tr class="rsep"><td colspan="2">⏳ Cũ hơn 24 giờ · ${n} bài bên dưới</td></tr>`;
+  const w = document.createElement('tbody'); w.innerHTML = `<tr class="rsep"><td colspan="2">⏳ Cũ hơn 24 giờ${rMoreLeft ? '' : ` · ${n} bài bên dưới`}</td></tr>`;
   body.insertBefore(w.firstElementChild, first);
 }
 setInterval(() => { $$('.tag.hot[data-ht]').forEach(e => { if (Date.now() - +e.dataset.ht >= HOT_MS) e.remove(); }); if (tab === 'radar') rSep(); }, 60e3);
-function stockLabels(row) {
-  return (row.matchItems||[]).map(it=>`<button type="button" class="btn btn-sm stock-hit" data-stock="${esc(it.id)}"
-    title="${({A:'Cùng hãng và mẫu',B:'Cùng hãng và loại',C:'Cùng loại và vừa ngân sách'})[it.level]} · Mở trong Chờ lên bài">
-    <b>Khớp ${esc(it.level)}</b> · ${esc(it.name)}${it.price>0?' · '+esc(formatPrice(it.price)):''}</button>`).join(' ');
+const matchLabel = it => `<b>Khớp ${esc(it.level)}</b> · ${esc(it.name)}${it.price > 0 ? ' · ' + esc(formatPrice(it.price)) : ''}`;
+// Mở hồ sơ món đè lên màn đang xem. Món ký gửi chưa có trong Kho thì mở ở Chờ lên bài.
+async function openItem(id) {
+  if (id.startsWith('kg:') && !warehouse.find(id)) {
+    await warehouse.reload();
+    if (!warehouse.find(id)) return pwOpenMatch(id);
+  }
+  return itemPanel.open(id);
 }
 function matchTools(row) {
   const first = row.matchItems?.[0];
   if (!first) return '';
-  const price = first.price > 0 ? ', giá ' + formatPrice(first.price) : '';
+  const price = first.price > 0 ? ', giá ' + formatPrice(first.price) : '', more = row.matchItems.length - 1;
   const draft = 'Em có ' + first.name + price + '. Anh cần em gửi ảnh và thông số tham khảo nhé?';
-  return `<div class="r-matches">${stockLabels(row)}
+  return `<div class="r-matches"><button type="button" class="btn btn-sm stock-hit" data-stock="${esc(first.id)}"
+      title="${({A:'Cùng hãng và mẫu',B:'Cùng hãng và loại',C:'Cùng loại và vừa ngân sách'})[first.level]} · Mở hồ sơ món">${matchLabel(first)}</button>
+    <button class="btn btn-sm" type="button" data-copy-match title="Chép câu trong ô nháp rồi mở bài gốc, em tự dán và gửi (phím C)">Chép câu & mở</button>
+    ${more ? `<small class="mut">+${more} món trong Thêm</small>` : ''}
     <details class="r-draft">
       <summary>Soạn bình luận</summary>
       <small class="mut" hidden>Thông tin món đã đổi. Kiểm tra lại bản nháp trước khi chép.</small>
-      <div><textarea rows="2" aria-label="Bình luận gợi ý">${esc(draft)}</textarea>
-        <button class="btn btn-sm" type="button" data-copy-match>Chép</button></div>
+      <textarea rows="2" aria-label="Bình luận gợi ý">${esc(draft)}</textarea>
     </details></div>`;
 }
 function rRowHtml(r) {
@@ -1875,11 +1880,23 @@ function rRowHtml(r) {
       ${question}${product || r.region ? `<div class="r-product">${prodOf({product,region:r.region})}</div>` : ''}
       ${matchTools(r)}
       <div class="r-meta"><div>${badge(r)}${r.sold && r.intent === 'BAN' ? ' <span class="tag">Đã bán</span>' : ''}</div><div data-t="${+(r.postedApprox || r.capturedAt || 0)}">${postedAt(r)}${hotTag(r)}</div><div class="r-author">${who(r)}</div></div>
-    </div><div class="source-actions">
-      <div class="source-links">${linkOf(r)}${r.intent==='MUA' && !r.dealer && !r.black ? '<button type="button" class="btn nd-remember" data-nd-post aria-haspopup="dialog">Ghi nhớ</button><button type="button" class="btn btn-sm" data-customer="radar" aria-haspopup="dialog">Hồ sơ</button>' : ''}</div>
-      <div class="source-review">${dealerBtn(r)} <button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn khách (xem lại ở Kho gốc → Đã nhắn)" data-act="xong">✓</button>
-      <button class="ic del" aria-label="Bỏ bài" title="Không hợp → thùng rác" data-act="xoa">🗑</button></div>
+    </div><div class="source-actions">${linkOf(r)}
+      <button class="ic ok" aria-label="Đã nhắn khách" title="Đã nhắn khách, xem lại ở Kho gốc → Đã nhắn (phím D)" data-act="xong">✓</button>
+      <button class="ic del" aria-label="Bỏ bài" title="Không hợp → thùng rác (phím R)" data-act="xoa">🗑</button>
+      <button type="button" class="btn btn-sm" data-r-menu aria-haspopup="menu">Thêm ${svgIco('chevron-down')}</button>
     </div></div></td></tr>`;
+}
+// Việc ít bấm của một bài. Dữ liệu lấy từ renderStamp mà syncRows đã lưu, nên không phải vẽ sẵn menu cho từng dòng.
+function radarMenu(button) {
+  const tr = button.closest('tr'), r = JSON.parse(tr.renderStamp), known = r.akey && r.akey !== 'name:' && !r.akey.startsWith('anon:');
+  rSelect(tr, false);
+  popMenu(button, (r.intent === 'MUA' && !r.dealer && !r.black
+    ? `<button data-m="need">Ghi nhớ khách</button><button data-customer="radar" data-source-id="${esc(r.id)}">Hồ sơ khách</button>` : '')
+    + (known ? `<button data-m="dealer">${r.dealer ? 'Bỏ Dealer' : 'Đánh dấu Dealer'} <kbd>E</kbd></button>` : '')
+    + '<button data-m="skip">Né bài kiểu này <kbd>K</kbd></button>'
+    + (r.matchItems || []).slice(1).map(it => `<button data-m="stock" data-id="${esc(it.id)}" data-keep-text>${matchLabel(it)}</button>`).join(''),
+    item => ({ need: () => needPanel.openPost(r.id), dealer: () => navDealer(tr, true), skip: () => kbOpen(tr),
+      stock: () => ButtonUI.run(button, () => openItem(item.dataset.id)) })[item.dataset.m]?.());
 }
 function rEmpty() {
   const filtered = rInt || rHcm || $('#r_kw').value.trim() || $('#r_nohn').checked || $('#r_days').value !== '3';
@@ -1905,16 +1922,20 @@ function resetRadarFilters() {
 function rCounts(d) {
   const bi = d.byIntent || {};
   $$('#r_int .n').forEach(e => { const k = e.dataset.n; e.textContent = k ? k.split(',').reduce((a, x) => a + (bi[x] || 0), 0) : (d.all ?? d.total); });
-  $('#r_cnt').innerHTML = `${d.total} bài chưa duyệt` + (rHcm ? ' ở HCM' : '') + (d.total > 300 ? ' · hiển thị 300 bài đầu' : '')
+  $('#r_all').title = $('#r_all').ariaLabel = `Chọn ${d.rows.length} bài đang hiện`;
+  $('#r_cnt').innerHTML = `${d.total} bài chưa duyệt` + (rHcm ? ' ở HCM' : '') + (d.total > d.rows.length ? ` · đang hiện ${d.rows.length}` : '')
     + radarOptions().map(label => ' · ' + label).join('')
     + ` <span class="rlive" title="Radar tự cập nhật 10 giây/lần khi đang mở tab này">● tự cập nhật · ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>`;
 }
-let rVersion, rVersionQuery = '', rVersionUntil = 0, rLoadId = 0, rLiveBusy = false, rGen = 0;
+let rVersion, rVersionQuery = '', rVersionUntil = 0, rLoadId = 0, rLiveBusy = false, rGen = 0, rMoreLeft = false, rGrowing = null;
 function renderRadar(data, query, live) {
   const body = $('#r_body');
   const current = live ? curRow() : null, currentId = current?.dataset.id;
   const previous = new Map($$('#r_body tr[data-id]').map(tr => [tr.dataset.id, tr]));
-  const pageFilled = data.total >= 300 && previous.size > 0;
+  // Lần vẽ trước còn bài chưa hiện: bài nằm dưới bài cũ cuối cùng là bài bù vào, không phải bài mới.
+  const pageFilled = rMoreLeft && previous.size > 0, lastOld = data.rows.findLastIndex(row => previous.has(String(row.id)));
+  const before = current ? rRows() : [], after = before.slice(before.indexOf(current) + 1).map(tr => tr.dataset.id);
+  rMoreLeft = data.total > data.rows.length;
   body.querySelector('.rsep')?.remove();
   body.querySelector('.empty')?.remove();
   if (!live) {
@@ -1936,7 +1957,7 @@ function renderRadar(data, query, live) {
     if (tr === old) continue;
     if (!old) {
       // Bài cũ bù vào cuối trang sau khi duyệt không làm nhảy thanh vàng.
-      if (live && !(pageFilled && tr === body.lastElementChild)) {
+      if (live && !(pageFilled && i > lastOld)) {
         tr.classList.add('fresh');
         hasNewRows = true;
       }
@@ -1961,16 +1982,44 @@ function renderRadar(data, query, live) {
   if (!live) body.querySelector('tr.cur')?.classList.remove('cur');
   if (!body.children.length) body.innerHTML = rEmpty();
   rSep();
-  if (hasNewRows || (current && !curRow())) rSelect(body.querySelector('tr[data-id]'));
+  const rows = rRows(), shown = new Map(rows.map(tr => [tr.dataset.id, tr]));
+  if (hasNewRows) rSelect(rows[0]);
+  else if (current && !curRow()) rSelect(shown.get(after.find(id => shown.has(id))) || rows.at(-1));   // dòng đang đọc vừa mất: sang bài kế
+  if (live && sel.r.size) {
+    for (const id of sel.r) if (!shown.has(id)) sel.r.delete(id);
+    for (const tr of rows) tr.classList.toggle('sel', tr.querySelector('.rsel').checked = sel.r.has(tr.dataset.id));
+    $('#r_all').checked = sel.r.size === rows.length;
+    updSel('r');
+  }
   rVersion = data.v;
   rVersionQuery = query;
+  $('#r_end').hidden = !rMoreLeft || rLimit >= R_MAX;
+  rEnd.unobserve($('#r_end')); rEnd.observe($('#r_end'));   // màn cao thì xem lại ngay, chưa đầy thì tải tiếp
 }
-async function loadRadar() {
+async function rFetch(live, focus) {
   const q = radarQueryKey(), id = ++rLoadId;
   const data = await api('/api/posts?' + q);
   if (id !== rLoadId || q !== radarQueryKey() || tab !== 'radar') return;
-  renderRadar(data, q, false);
+  renderRadar(data, q, live);
+  const row = focus && rRows().find(tr => tr.dataset.id === focus);
+  if (row) rSelect(row);
 }
+function loadRadar() { rLimit = R_PAGE; return rFetch(false); }   // đổi bộ lọc: về đầu danh sách
+function radarKeep(focus) { return rFetch(true, focus); }         // còn lại: giữ dòng đang đọc
+// Tăng limit chứ không dùng offset: mỗi bài duyệt xong danh sách ngắn lại, offset sẽ bỏ sót bài. Trả về true khi có thêm bài.
+function rGrow() {
+  return rGrowing ??= (async () => {
+    if (tab !== 'radar' || !rMoreLeft || rLimit >= R_MAX) return false;
+    const limit = Math.min(R_MAX, rLimit + R_PAGE), q = rParams(limit).toString(), id = rLoadId, g0 = rGen;
+    const data = await api('/api/posts?' + q, 'GET', null, true).catch(() => null);
+    if (!data || tab !== 'radar' || id !== rLoadId || g0 !== rGen || q !== rParams(limit).toString()) return false;
+    rLimit = limit;
+    renderRadar(data, q, true);
+    return true;
+  })().finally(() => rGrowing = null);
+}
+const rEnd = new IntersectionObserver(([x]) => { if (x.isIntersecting && !document.activeElement?.matches('#radar textarea') && !$('.menu')) rGrow(); }, { rootMargin: '1200px' });
+$('#r_end').onclick = e => ButtonUI.run(e.currentTarget, rGrow);
 // Giữ nguyên dòng đang soạn hoặc chọn hàng loạt. Đọc nội dung mở rộng vẫn nhận bài mới.
 function radarPaused() {
   return document.hidden || tab !== 'radar' || sel.r.size || $('.menu, dialog[open]') ||
@@ -1988,20 +2037,23 @@ async function radarLive() {
   } catch { } finally { rLiveBusy = false; }
 }
 setInterval(radarLive, 10000);
+window.addEventListener('needschanged', radarLive);
+const rSync = () => { rVersion = undefined; return radarLive(); };   // vừa đổi dữ liệu, tải lại cả khi máy chủ chưa đổi mốc
 document.addEventListener('visibilitychange', () => { if (!document.hidden) radarLive(); });
 // Phím tắt chung cho Radar và Kho gốc
-// ↑ ↓ di chuyển thanh vàng · T mở bài (cửa sổ xem bài) · E = Dealer · R = thùng rác (Kho gốc không có)
+// ↑ ↓ di chuyển thanh vàng · T mở bài (cửa sổ xem bài) · E = Dealer. Riêng Radar: R = thùng rác · D = đã nhắn · C = chép câu · K = né từ khoá
 const NAV = {
-  radar: { body: '#r_body', row: 'tr[data-id]', e: tr => navDealer(tr, true), r: tr => navStatus(tr, 'xoa', '🗑 Đã bỏ vào thùng rác', '/api/posts/status') },
-  raw: { body: '#g_body', row: 'tr[data-id]', e: tr => navDealer(tr, false), r: null }
+  radar: { body: '#r_body', row: 'tr[data-id]', e: tr => navDealer(tr, true), r: tr => navStatus(tr, 'xoa', '🗑 Đã bỏ vào thùng rác', '/api/posts/status'),
+    d: tr => navStatus(tr, 'xong', '✓ Đã nhắn', '/api/posts/status'), c: tr => rCopy(tr, !rOpened), k: tr => kbOpen(tr) },
+  raw: { body: '#g_body', row: 'tr[data-id]', e: tr => navDealer(tr, false) }
 };
 let rCur = null, rOpened = false, navTab = '';
 const navCfg = () => NAV[tab];
 const rRows = () => { const c = navCfg(); return c ? $$(c.body + ' ' + c.row) : []; };
-function rSelect(tr) {
+function rSelect(tr, scroll = true) {
   $$('tr.cur').forEach(x => x.classList.remove('cur'));
   rCur = tr || null; rOpened = false; navTab = tab;
-  if (tr) { tr.classList.add('cur'); tr.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  if (tr) { tr.classList.add('cur'); if (scroll) tr.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
 }
 const curRow = () => (rCur && navTab === tab && document.body.contains(rCur)) ? rCur : null;
 function rNext(from) { const all = rRows(); if (!all.length) return null; if (!from) return all[0]; const i = all.indexOf(from); return all[i + 1] || null; }
@@ -2012,10 +2064,34 @@ function rView(tr) { const l = tr && (tr.dataset.link || tr.dataset.su); rOpened
   fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: l, id: tr.dataset.id }) })
     .then(async r => { if (!r.ok) { const j = await r.json().catch(() => ({})); flash('Cửa sổ xem bài lỗi: ' + (j.error || r.status)); rClickLink(tr); } })
     .catch(() => rClickLink(tr)); }
-function rT() { const tr = curRow();
-  if (tr && !rOpened) rView(tr); else { const n = rNext(tr); if (!n) { flash('Hết dòng trong danh sách'); return; } rSelect(n); rView(n); } }
-function rMove(d) { const all = rRows(); if (!all.length) return; const tr = curRow(); const i = tr ? all.indexOf(tr) : -1;
+async function rT() { const tr = curRow();
+  if (tr && !rOpened) return rView(tr);
+  const n = rNext(tr);
+  if (n) { rSelect(n); rView(n); }
+  else if (await rGrow()) rT();
+  else flash('Hết dòng trong danh sách'); }
+async function rMove(d) { const all = rRows(); if (!all.length) return; const tr = curRow(); const i = tr ? all.indexOf(tr) : -1;
+  if (d > 0 && i === all.length - 1 && await rGrow()) return rMove(d);
   const n = all[Math.max(0, Math.min(all.length - 1, i < 0 ? 0 : i + d))]; rSelect(n); }
+// Chép câu trong ô nháp rồi mở bài như phím T. App chỉ chép và mở, em tự dán và gửi.
+async function rCopy(tr, open) {
+  const field = tr.querySelector('.r-draft textarea');
+  if (!field) return flash('Bài này chưa khớp món nào nên không có câu để chép', 2400);
+  try { await navigator.clipboard.writeText(field.value); }
+  catch { field.closest('details').open = true; field.select(); return flash('Bấm Ctrl+C để chép, rồi mở bài', 2400); }
+  if (open) rView(tr);
+  flash(open ? 'Đã chép câu, đang mở bài' : 'Đã chép câu');
+}
+// Gỡ các dòng khỏi bảng. Trả về ảnh chụp chỗ cũ để Hoàn tác, và bỏ các dòng đó khỏi phần đang tích.
+function rTake(rows) {
+  const snap = undoSnap(rows);
+  for (const tr of rows) {
+    tr.remove(); tr.classList.remove('sel');
+    if (sel.r.delete(tr.dataset.id)) tr.querySelector('.rsel').checked = false;
+  }
+  updSel('r');
+  return snap;
+}
 async function rAct(k) {
   const c = navCfg(); if (!c || !c[k]) return;
   const tr = curRow();
@@ -2024,30 +2100,35 @@ async function rAct(k) {
 }
 // E ở Radar / Kho gốc: đánh dấu (hoặc bỏ) Dealer cho người đăng
 function navDealer(tr, hideRows) {
-  const nxt = rNext(tr), k = tr.dataset.k;
-  if (!k || k === 'name:' || k.startsWith('anon:')) { flash('Bài ẩn danh – không đánh dấu Dealer được'); rSelect(nxt); return; }
-  const m = tr.dataset.dl;
-  api('/api/authors', 'POST', { akey: k, name: tr.dataset.n, list: m === 'set' ? 'dealer' : m === 'white' ? 'white' : '', reason: m === 'set' ? 'Em đánh dấu dealer' : 'Em bỏ dealer' });
-  if (m === 'set' && hideRows && !$('#r_dealer').checked) { // Radar: ẩn hết bài của người này
-    let n2 = nxt; while (n2 && n2.dataset.k === k) n2 = rNext(n2);
-    rRows().filter(x => x.dataset.k === k).forEach(x => x.remove()); flash('Đã đánh dấu Dealer: ' + (tr.dataset.n || k)); rSelect(n2); return;
+  const k = tr.dataset.k, name = tr.dataset.n || k, was = tr.dataset.dl, on = was === 'set';
+  let next = rNext(tr);
+  if (!k || k === 'name:' || k.startsWith('anon:')) { flash('Bài ẩn danh – không đánh dấu Dealer được'); rSelect(next); return; }
+  const mine = () => rRows().filter(x => x.dataset.k === k), mark = to => mine().forEach(x => x.dataset.dl = to);
+  const request = on ? setAuthor(k, tr.dataset.n, 'dealer') : setAuthor(k, tr.dataset.n, was === 'white' ? 'white' : '', 'Em bỏ dealer');
+  let msg = (on ? 'Đã đánh dấu Dealer: ' : 'Đã bỏ Dealer: ') + name, snap = [];
+  if (on && hideRows && !$('#r_dealer').checked) { // Radar: ẩn hết bài của người này
+    while (next && next.dataset.k === k) next = rNext(next);
+    snap = rTake(mine());
+    msg += ` · ẩn ${snap.length} bài`;
+  } else {
+    mark(on ? 'unset' : 'set');
+    if (was === 'white') msg += ' · vào White list';
   }
-  rRows().filter(x => x.dataset.k === k).forEach(x => x.dataset.dl = m === 'set' ? 'unset' : 'set');
-  flash((m === 'set' ? 'Đã đánh dấu Dealer: ' : 'Đã bỏ Dealer: ') + (tr.dataset.n || k)); rSelect(nxt);
+  undoOffer(msg, snap, async () => { await (await request)(); mark(was); }, tr.dataset.id);
+  request.then(rSync, rSync);
+  rSelect(next || rRows().at(-1));
 }
 function navStatus(tr, st, msg, url, id, mouse) {
   // v3.8: làm ngay + thanh Hoàn tác (phím Z). mouse = bấm nút bằng chuột → chỉ dời thanh vàng khi dòng đó đang được chọn
   const nxt = rNext(tr), wasCur = curRow() === tr, ids = [id || tr.dataset.id], prev = tr.dataset.st || '';
   const fromMatch=tab==='radar' && tr.hasAttribute('data-match');
   const request=api(url, 'POST', { ids, status: st, fromMatch });
-  const snap = undoSnap([tr]);
-  tr.remove();
-  undoOffer(msg, fromMatch ? [] : snap, async () => {
+  undoOffer(msg, rTake([tr]), async () => {
     await request;
     await api(url, 'POST', {ids, status:prev});
   });
-  request.then(radarLive, () => { rVersion = undefined; radarLive(); });
-  if (!mouse || wasCur) rSelect(nxt);
+  request.then(radarLive, rSync);
+  if (!mouse || wasCur) rSelect(nxt || rRows().at(-1));
 }
 function flash(t, ms = 1400, bad = false) { let el = $('#flash'); if (!el) { el = document.createElement('div'); el.id = 'flash'; el.style.cssText = 'position:fixed;inset:auto auto 18px 50%;margin:0;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s2) var(--s-14px);border-radius:var(--r-panel);font-size:var(--fs-sm);z-index:50;transition:opacity .3s'; document.body.appendChild(el); }
   el.textContent = t; el.setAttribute('role', bad ? 'alert' : 'status');
@@ -2059,8 +2140,10 @@ function flash(t, ms = 1400, bad = false) { let el = $('#flash'); if (!el) { el 
   el.style.opacity = 1; clearTimeout(el._t); el._t = setTimeout(() => { el.style.opacity = 0; if (el.popover) { el.hidePopover(); el.popover = null; } }, ms); }
 /* ===== v3.8: HOÀN TÁC – bấm Bỏ / Đã nhắn là làm ngay, dưới đáy hiện thanh "Hoàn tác" 6 giây (phím Z) ===== */
 let undoCur = null;
+// Ô tích không phải ô gõ chữ, nên vừa tích xong phím tắt vẫn chạy.
+const typingIn = el => el.isContentEditable || el.matches?.('input:not([type=checkbox]),textarea,select');
 const undoSnap = nodes => nodes.filter(n => n && n.parentNode).map(n => ({ n, p: n.parentNode, nx: n.nextSibling }));
-function undoOffer(msg, snap, fn) {
+function undoOffer(msg, snap, fn, focus = snap[0]?.n.dataset.id) {
   undoDrop(); rGen++;
   let b = $('#undoBar');
   if (!b) {
@@ -2069,7 +2152,7 @@ function undoOffer(msg, snap, fn) {
     document.body.appendChild(b); b.querySelector('.ub').onclick = () => undoRun(); b.querySelector('.ux').onclick = () => undoDrop();
   }
   b.querySelector('.ut').textContent = msg; b.classList.add('on'); document.body.classList.add('undo-on');
-  undoCur = { snap, fn, tab, t: setTimeout(undoDrop, 6000) };
+  undoCur = { snap, fn, focus, tab, t: setTimeout(undoDrop, 6000) };
 }
 function undoDrop() { if (undoCur) clearTimeout(undoCur.t); undoCur = null; const b = $('#undoBar'); if (b) b.classList.remove('on'); document.body.classList.remove('undo-on'); }
 async function undoRun() {
@@ -2087,14 +2170,13 @@ async function undoRun() {
       if (!s.p.isConnected || (s.nx && s.nx.parentNode !== s.p)) { ok = false; break; }
       s.p.insertBefore(s.n, s.nx); }
     if (ok) { $$('#r_body tr:not([data-id])').forEach(x => x.remove());
-      const c = navCfg(), first = u.snap.map(s => s.n).find(n => c && n.matches && n.matches(c.row)); if (first) rSelect(first); }
-    else if (tab === 'radar') loadRadar();
+      const c = navCfg(), first = u.snap.map(s => s.n).find(n => c && n.matches && n.matches(c.row)); if (first) rSelect(first); rSync(); }
+    else if (tab === 'radar') radarKeep(u.focus);
   }
   flash('↩ Đã hoàn tác'); tick();
 }
 document.addEventListener('keydown', e => {
-  if (!undoCur || e.altKey || e.shiftKey || e.repeat || String(e.key || '').toLowerCase() !== 'z') return;
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') || e.target.isContentEditable) return;
+  if (!undoCur || $('dialog[open]') || typingIn(e.target) || e.altKey || e.shiftKey || e.repeat || String(e.key || '').toLowerCase() !== 'z') return;
   e.preventDefault(); undoRun();
 });
 try { if (localStorage.getItem('lcr_commands_recent')!==null) localStorage.removeItem('lcr_commands_recent'); } catch {}
@@ -2111,31 +2193,21 @@ function densSet(on) {
 { let d = false; try { d = localStorage.getItem('lcr_dense') === '1'; } catch { } densSet(d); }
 $('#denseTable').onchange = e => { densSet(e.target.checked); try { localStorage.setItem('lcr_dense', e.target.checked ? '1' : '0'); } catch { } };
 document.addEventListener('keydown', e => {
-  if (e.defaultPrevented || e.isComposing || $('dialog[open]') || !NAV[tab] || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable) return;
-  const k = e.key.toLowerCase();
-  if (k === 't') { e.preventDefault(); rT(); }
-  else if (k === 'arrowdown' || k === 'arrowup') { e.preventDefault(); rMove(k === 'arrowdown' ? 1 : -1); }
-  else if (k === 'k' && tab === 'radar') { e.preventDefault(); const tr = curRow(); if (tr) kbOpen(tr); else rSelect(rNext(null)); }
-  else if (k === 'e' || k === 'r') { e.preventDefault(); rAct(k); }
+  if (e.defaultPrevented || e.isComposing || $('dialog[open]') || typingIn(e.target) || !NAV[tab] || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  const k = e.key.toLowerCase(), go = { t: rT, arrowdown: () => rMove(1), arrowup: () => rMove(-1) }[k] || NAV[tab][k] && /^[erdck]$/.test(k) && (() => rAct(k));
+  if (!go) return;
+  e.preventDefault(); $('.menu')?.remove(); go();
 });
 $('#r_body').addEventListener('click', e => {
   if (e.target.closest('[data-r-reset]')) return resetRadarFilters();
-  const copy = e.target.closest('[data-copy-match]');
-  if (copy) {
-    const field = copy.closest('.r-draft').querySelector('textarea');
-    const manual = () => {
-      field.select();
-      flash('Bấm Ctrl+C để chép bình luận');
-    };
-    if (!navigator.clipboard?.writeText) return manual();
-    return navigator.clipboard.writeText(field.value).then(() => flash('Đã chép bình luận'), manual);
-  }
+  const more = e.target.closest('[data-r-menu]');
+  if (more) { e.stopPropagation(); return radarMenu(more); }
+  const row = e.target.closest('tr[data-id]'), copy = e.target.closest('[data-copy-match]');
+  if (copy) { rSelect(row, false); return ButtonUI.run(copy, () => rCopy(row, true)); }
   const stock=e.target.closest('[data-stock]');
-  if (stock) return pwOpenMatch(stock.dataset.stock);
-  const row = e.target.closest('tr[data-id]'); if (row && !e.target.closest('button,a,input,textarea,summary,.b')) rSelect(row);
+  if (stock) return ButtonUI.run(stock, () => openItem(stock.dataset.stock));
+  if (row && !e.target.closest('button,a,input,textarea,summary,.b')) rSelect(row);
   const la = e.target.closest('a'); if (la && row) { rSelect(row); rOpened = true; }
-  const db_ = e.target.closest('button[data-dealer]'); if (db_) return ButtonUI.run(db_, () => toggleDealer(db_));
   const btn = e.target.closest('button[data-act]'); if (btn) { navStatus(btn.closest('tr'), btn.dataset.act, btn.dataset.act === 'xong' ? '✓ Đã nhắn – xem lại ở Kho gốc → Đã nhắn' : '🗑 Đã bỏ vào thùng rác', '/api/posts/status', null, true); tick(); }
 });
 $('#r_body').addEventListener('change', e => { if (e.target.classList.contains('rsel')) { const id = e.target.closest('tr').dataset.id; e.target.checked ? sel.r.add(id) : sel.r.delete(id); e.target.closest('tr').classList.toggle('sel', e.target.checked); updSel('r'); } });
@@ -2143,7 +2215,7 @@ $('#r_all').onchange = e => { $$('#r_body .rsel').forEach(c => { c.checked = e.t
 function updSel(k) { $('#' + k + '_bulk').classList.toggle('on', sel[k].size > 0); $('#' + k + '_selN').textContent = `Đã chọn ${sel[k].size} bài`; if (!sel[k].size) $('#r_all').checked = false; }
 function clearSel(k) { sel[k].clear(); $$('#r_body .rsel').forEach(c => { c.checked = false; c.closest('tr').classList.remove('sel'); }); updSel(k); }
 async function bulk(k, status) { const ids = [...sel[k]]; if (!ids.length) return; await setStatus(ids, status);
-  if (k === 'r') undoOffer((status === 'xoa' ? '🗑 Đã bỏ ' : status === 'xong' ? '✓ Đã nhắn ' : '✓ Đã xử lý ') + ids.length + ' bài', [], () => api('/api/posts/status', 'POST', { ids, status: '' })); }
+  if (k === 'r') undoOffer((status === 'xoa' ? '🗑 Đã bỏ ' : status === 'xong' ? '✓ Đã nhắn ' : '✓ Đã xử lý ') + ids.length + ' bài', [], () => api('/api/posts/status', 'POST', { ids, status: '' }), ids[0]); }
 
 // ===== KHO TIỀM NĂNG =====
 
@@ -2283,15 +2355,19 @@ async function grpRemoveBelow() {
 let skData = null, skF = 'all', skHF = ''; const skOn = new Map(); const skCat = new Set(); let skDirty = false, skPrevT = 0;
 let toolsRequest = 0;
 async function loadTools() {
-  const seq = ++toolsRequest, edit = skPrevT;
+  const seq = ++toolsRequest;
   const d = await api('/api/skip');
-  if (seq !== toolsRequest || tab !== 'tools' || edit !== skPrevT) return;
-  skData = d; skOn.clear(); skCat.clear(); skDirty = false;
-  for (const x of d.list) skOn.set(x.brand + '|' + (x.model || ''), x);
-  for (const c of d.cats || []) skCat.add(c);
-  $('#sk_bud').checked = d.budgetOn; $('#sk_max').value = String(d.budgetMax || 1500000);
-  for (const x of d.list) { const k = x.brand + '|' + (x.model || ''); if (!d.candidates.some(c => c.key === k)) d.candidates.unshift({ key: k, brand: x.brand, model: x.model || '', label: x.label || x.brand, n: 0, hcm: 0, priceTxt: '', ex: [], had: 0, on: true }); }
-  skOverview(d.stats); skCats(); skRender(); skKwDraw(); skHidden(d.hidden, d.today); $('#sk_prev').textContent = 'Chưa đổi gì';
+  if (seq !== toolsRequest || tab !== 'tools') return;
+  skData = d;
+  if (!skDirty) {   // đang sửa dở thì giữ phần em đã tích, chỉ lấy từ khoá và số liệu mới
+    skOn.clear(); skCat.clear();
+    for (const x of d.list) skOn.set(x.brand + '|' + (x.model || ''), x);
+    for (const c of d.cats || []) skCat.add(c);
+    $('#sk_bud').checked = d.budgetOn; $('#sk_max').value = String(d.budgetMax || 1500000);
+  }
+  for (const x of skOn.values()) { const k = x.brand + '|' + (x.model || ''); if (!d.candidates.some(c => c.key === k)) d.candidates.unshift({ key: k, brand: x.brand, model: x.model || '', label: x.label || x.brand, n: 0, hcm: 0, priceTxt: '', ex: [], had: 0, on: true }); }
+  skOverview(d.stats); skCats(); skRender(); skKwDraw(); skHidden(d.hidden, d.today);
+  if (skDirty) skChanged(); else $('#sk_bar').hidden = true;
 }
 function skOverview(st) {
   if (!st) return; const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
@@ -2326,7 +2402,7 @@ function skHidden(h, today) {
 }
 function skCfg() { return { list: [...skOn.values()], words: (skData && skData.words) || [], cats: [...skCat], budgetOn: $('#sk_bud').checked, budgetMax: Number($('#sk_max').value) }; }
 // xem trước: đổi gì là tính ngay "lưu sẽ ẩn thêm / trả lại bao nhiêu bài" (chưa ghi gì)
-function skChanged() { skDirty = true; skOverview(skData.stats); const my = ++skPrevT; $('#sk_prev').textContent = 'Đang tính…';
+function skChanged() { if (!skData) return; skDirty = true; $('#sk_bar').hidden = false; skOverview(skData.stats); const my = ++skPrevT; $('#sk_prev').textContent = 'Đang tính…';
   setTimeout(async () => { if (my !== skPrevT) return; const r = await api('/api/skip', 'POST', { ...skCfg(), dry: true }); if (my !== skPrevT) return;
     $('#sk_prev').innerHTML = `<b>Chưa lưu</b> · Lưu sẽ ẩn thêm <b>${r.hid}</b> bài${r.back ? `, trả lại <b>${r.back}</b> bài` : ''} (14 ngày)` + (r.by && Object.keys(r.by).length ? ' · ' + Object.entries(r.by).map(([k, n]) => `${k} ${n}`).join(' · ') : ''); }, 350); }
 $('#sk_body').addEventListener('change', e => { if (!e.target.classList.contains('skc')) return; const tr = e.target.closest('tr'); const k = tr.dataset.k; const c = skData.candidates.find(x => x.key === k);
@@ -2340,15 +2416,15 @@ $('#sk_bud').onchange = skChanged; $('#sk_max').onchange = skChanged;
 $('#sk_q').addEventListener('input', skRender);
 $$('#sk_f button').forEach(b => b.onclick = () => { skF = b.dataset.f; $$('#sk_f button').forEach(x => x.classList.toggle('on', x === b)); skRender(); });
 $('#sk_hid').addEventListener('click', async e => { const b = e.target.closest('button[data-back]'); if (!b) return; const tr = b.closest('tr'); await ButtonUI.run(b, () => api('/api/skip/restore', 'POST', { id: tr.dataset.id })); tr.remove(); flash('Đã lấy lại bài – hiện lại ở Radar'); tick(); });
+function skUndo() { skDirty = false; ++skPrevT; return loadTools(); }
 async function skSave() {
-  const r = await api('/api/skip', 'POST', skCfg());
+  const edit = skPrevT, r = await api('/api/skip', 'POST', skCfg());
+  if (edit === skPrevT) skDirty = false;   // sửa tiếp trong lúc lưu thì phần đó vẫn là chưa lưu
   flash(`Đã lưu · dọn ${r.hid} bài${r.back ? ' · trả lại ' + r.back + ' bài' : ''} (14 ngày)`); tick(); loadTools();
 }
-// K ở Radar: thêm mẫu của bài đang chọn vào Hàng không bán (Shift+K = cả hãng)
-// v2.6: K = hộp gõ từ khoá né. Gợi ý: hãng / mẫu app đọc được + vài chữ nổi bật trong bài
-let kbTr = null;
+// K ở Radar = hộp gõ từ khoá né. Gợi ý: hãng / mẫu app đọc được + vài chữ nổi bật trong bài
 function kbOpen(tr) {
-  kbTr = tr; const txt = String(tr.dataset.txt || tr.innerText).replace(/\s+/g, ' ').trim();
+  const txt = String(tr.dataset.txt || tr.innerText).replace(/\s+/g, ' ').trim();
   $('#kb_post').textContent = txt.slice(0, 160) + (txt.length > 160 ? '…' : '');
   const stop = new Set('cần tìm mua bán pass thanh lý giá ạ nha nhé ai có không ko k em anh mình bạn ae cho với và hoặc của các những này đó lướt mới cũ đẹp keng tt gdtt hcm ship ib inbox zalo trong ngoài còn rất hàng shop thấp cao tỉnh thành shipcod toàn quốc khách liên hệ chính hãng chất lượng tình trạng cây được muốn thêm nhiều mọi người bên dưới trên chỉ luôn rồi'.split(' '));
   const words = [...new Set(txt.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4 && !stop.has(w) && !/^\d+$/.test(w)))].slice(0, 8);
@@ -2356,16 +2432,16 @@ function kbOpen(tr) {
   $('#kb_sug').innerHTML = sug.map(w => `<button data-w="${esc(w)}">${esc(w)}</button>`).join('');
   $('#kbox').style.display = 'flex'; $('#kb_in').value = ''; setTimeout(() => $('#kb_in').focus(), 30);
 }
-function kbClose() { $('#kb_in').blur(); $('#kbox').style.display = 'none'; kbTr = null; }
+function kbClose() { $('#kb_in').blur(); $('#kbox').style.display = 'none'; }
 $('#kb_sug').onclick = e => { const b = e.target.closest('button[data-w]'); if (b) { $('#kb_in').value = b.dataset.w; $('#kb_in').focus(); } };
 $('#kbox').onclick = e => { if (e.target.id === 'kbox') kbClose(); };
 $('#kb_in').addEventListener('keydown', async e => {
   e.stopPropagation();
   if (e.key === 'Escape') return kbClose();
   if (e.key !== 'Enter') return; const kw = $('#kb_in').value.trim(); if (kw.length < 2) return flash('Gõ ít nhất 2 chữ');
-  const tr = kbTr; kbClose(); const r = await api('/api/skip/add-word', 'POST', { kw });
+  kbClose(); const r = await api('/api/skip/add-word', 'POST', { kw });
   if (!r.ok) return flash(r.error || 'Không lưu được');
-  const other = r.hid - ((r.by || {})['Né'] || 0); flash(`🚫 Né "${r.kw}" · ẩn ${(r.by || {})['Né'] || 0} bài (14 ngày)${other > 0 ? ` · luật cũ dọn thêm ${other}` : ''} – sửa ở tab Tools`); if (tr) { const n = rNext(tr); tr.remove(); if (n) rSelect(n); } loadRadar(); tick();
+  const other = r.hid - ((r.by || {})['Né'] || 0); flash(`🚫 Né "${r.kw}" · ẩn ${(r.by || {})['Né'] || 0} bài (14 ngày)${other > 0 ? ` · luật cũ dọn thêm ${other}` : ''} – sửa ở tab Tools`); radarKeep(); tick();
 });
 async function skKwAdd() { const kw = $('#sk_kwin').value.trim(); if (kw.length < 2) return; const r = await api('/api/skip/add-word', 'POST', { kw }); $('#sk_kwin').value = ''; flash(`Né "${kw}" · dọn ${r.hid || 0} bài`); loadTools(); tick(); }
 $('#sk_kwin').addEventListener('keydown', e => { if (e.key === 'Enter') skKwAdd(); });
@@ -2373,11 +2449,6 @@ function skKwDraw() { const w = (skData && skData.words) || [];
   $('#sk_kws').innerHTML = w.map((x, i) => `<button class="danger" data-confirm="Bỏ từ khoá này khỏi danh sách né?" data-i="${i}" title="Bấm để bỏ từ khoá này">${esc(x.kw)} ${svgIco('x')}</button>`).join('') || '<span class="mut">Chưa có từ khoá nào</span>'; }
 $('#sk_kws').onclick = async e => { const b = e.target.closest('button[data-i]'); if (!b) return; const w = [...skData.words]; const del = w.splice(Number(b.dataset.i), 1)[0];
   const r = await ButtonUI.run(b, () => api('/api/skip', 'POST', { words: w })); flash(`Bỏ né "${del.kw}" · trả lại ${r.back} bài`); loadTools(); tick(); };
-async function skAddFromPost(tr, brandOnly) {
-  const nxt = rNext(tr); const r = await api('/api/skip/add-post', 'POST', { id: tr.dataset.id, brandOnly });
-  if (!r.ok) { flash(r.error || 'Không thêm được'); return; }
-  flash(`🚫 Không bán: ${r.label} · dọn ${r.hid} bài`); loadRadar(); tick();
-}
 async function mhSync() { try { const r = await api('/api/items/sync', 'POST'); flash('Đã đồng bộ ' + r.n + ' món từ Notion'); } catch (e) { flash(e.message || 'Đồng bộ lỗi'); } }
 
 // ===== NGƯỜI ĐĂNG =====
@@ -2397,16 +2468,32 @@ async function loadWho() {
   for (const [key, input] of Object.entries(dealerFields)) {
     if (!dealerEdits.has(key)) input.value = a[key];
   }
-  const btns = x => `<button class="ic" data-l="black" data-k="${esc(x.akey)}" data-n="${esc(x.name)}" title="Black list">⛔</button> <button class="ic" data-l="white" data-k="${esc(x.akey)}" data-n="${esc(x.name)}" title="White list">✅</button>${x.list ? ` <button class="ic del" data-confirm="Bỏ người này khỏi danh sách?" data-l="" data-k="${esc(x.akey)}" title="Bỏ khỏi danh sách">↩</button>` : ''}`;
-  $('#w_top').innerHTML = a.top.map(x => `<tr><td>${esc(x.name)}<div class="mut">${esc(x.akey.startsWith('name:') ? 'chưa có mã' : 'mã ' + x.akey)}</div></td><td class="num">${x.n}</td>
-    <td>${x.list === 'black' ? '<span class="tag">BLACK</span>' : x.list === 'white' ? '<span class="b MUA">WHITE</span>' : x.list === 'dealer' ? `<span class="tag">DEALER${/^Tự động/.test(x.reason || '') ? '' : ' (em đánh)'}</span>` : x.n >= a.dealerMin ? '<span class="tag">Dealer</span>' : '<span class="mut">cá nhân</span>'}</td><td style="white-space:nowrap">${btns(x)}</td></tr>`).join('');
-  const li = arr => arr.map(x => `<tr><td>${esc(x.name || x.akey)}<div class="mut">${esc(x.reason || '')}</div></td><td style="white-space:nowrap"><button class="ic del" data-confirm="Bỏ người này khỏi danh sách?" data-l="" data-k="${esc(x.akey)}" title="Bỏ khỏi danh sách">↩</button></td></tr>`).join('') || '<tr><td class="mut">Trống</td></tr>';
-  $('#w_black').innerHTML = li(a.black); $('#w_white').innerHTML = li(a.white);
+  const pick = x => `<select data-k="${esc(x.akey)}" data-n="${esc(x.name || '')}" aria-label="Danh sách của ${esc(x.name || x.akey)}">${Object.entries(WHO_LISTS).map(([k, label]) => `<option value="${k}" ${k === x.list ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+  const name = x => x.name ? `<button type="button" class="who-name" data-who="${esc(x.name)}" title="Xem mọi bài của người này ở Kho gốc" data-keep-text>${esc(x.name)}</button>` : esc(x.akey);
+  $('#w_top').innerHTML = a.top.map(x => `<tr><td>${name(x)}<div class="mut">${esc(x.akey.startsWith('name:') ? 'chưa có mã' : 'mã ' + x.akey)}</div></td><td class="num">${x.n}</td><td>${pick(x)}</td></tr>`).join('');
+  for (const list of ['black', 'white', 'dealer']) $('#w_' + list).innerHTML = a[list].map(x => `<tr><td>${name(x)}<div class="mut">${esc([x.reason, list === 'dealer' && x.akey].filter(Boolean).join(' · '))}</div></td><td>${pick(x)}</td></tr>`).join('') || '<tr><td class="mut">Trống</td></tr>';
   $('#w_dcnt').textContent = a.dealer.length;
-  $('#w_dealer').innerHTML = a.dealer.map(x => `<tr><td>${esc(x.name || x.akey)}<div class="mut">${esc(x.reason || '')} · ${esc(x.akey)}</div></td><td style="white-space:nowrap"><button class="ic" data-l="white" data-k="${esc(x.akey)}" data-n="${esc(x.name || '')}" title="White list">✅</button> <button class="ic del" data-confirm="Bỏ người này khỏi danh sách?" data-l="" data-k="${esc(x.akey)}" title="Bỏ khỏi Dealer">↩</button></td></tr>`).join('') || '<tr><td class="mut">Trống</td></tr>';
+  return a;
 }
-$('#who').addEventListener('click', async e => { const b = e.target.closest('button[data-k]'); if (!b) return;
-  await ButtonUI.run(b, () => api('/api/authors', 'POST', { akey: b.dataset.k, list: b.dataset.l, name: b.dataset.n || '', reason: b.dataset.l === 'black' ? 'Em thêm tay' : b.dataset.l === 'white' ? 'Người quen' : '' })); loadWho(); tick(); });
+const WHO_LISTS = { '': 'Bình thường', dealer: 'Dealer', black: 'Black list', white: 'White list' };
+$('#who').addEventListener('change', async ({ target }) => {
+  const { k, n } = target.dataset, list = target.value;
+  if (!k) return;
+  target.disabled = true;
+  try {
+    const undo = await setAuthor(k, n, list), a = await loadWho();
+    undoOffer((n || k) + ' → ' + (!list && a?.dealer.some(x => x.akey === k) ? 'vẫn là Dealer vì đủ số bài. Muốn bỏ hẳn thì chọn White list' : WHO_LISTS[list]), [], async () => { await undo(); await loadWho(); });
+    tick();
+  } catch { loadWho(); }
+});
+$('#who').addEventListener('click', e => {
+  const b = e.target.closest('[data-who]');
+  if (!b) return;
+  // Mở hết các ô lọc, không thì bài của Dealer và Black list vẫn bị ẩn.
+  $('#g_q').value = b.dataset.who; $('#g_st').value = 'all'; $('#g_dealer').checked = $('#g_skip').checked = true;
+  gHcm = false; $('#g_hcm').classList.remove('on');
+  show('raw');
+});
 async function saveDealer() {
   for (const input of Object.values(dealerFields)) if (!input.reportValidity()) return;
   const changes = {};
@@ -2424,6 +2511,7 @@ async function saveDealer() {
 
 // ===== KHO GỐC =====
 let gOff = 0, gRequest = 0, gTimer;
+const SOURCES = { rule: 'Luật', ai: 'AI', em_sua: 'Em sửa' };
 let gHcm = false; try { gHcm = localStorage.getItem('lcr_ghcm') === '1'; } catch {}
 $('#g_hcm').classList.toggle('on', gHcm);
 $('#g_hcm').onclick = () => { gHcm = !gHcm; $('#g_hcm').classList.toggle('on', gHcm); try { localStorage.setItem('lcr_ghcm', gHcm ? '1' : '0'); } catch {} loadRaw(true); };
@@ -2464,14 +2552,23 @@ async function loadRaw(reset) {
     d.rows = d.rows.filter(row => !shown.has(row.id));
   }
   $('#g_cnt').textContent = `${d.total} bài`;
-  const h = d.rows.map(r => `<tr data-id="${esc(r.id)}" data-k="${esc(r.akey || '')}" data-n="${esc(r.author || '')}" data-dl="${r.dealer ? (r.dealerManual ? 'unset' : 'white') : 'set'}" data-link="${esc(r.link || '')}" data-su="${esc(r.link ? '' : searchUrl(r))}"><td class="mut">${new Date(r.capturedAt).toLocaleString('vi-VN')}</td><td>${badge(r)}</td><td class="num">${Math.round(r.confidence * 100)}%<div class="mut">${esc(r.source)}</div></td><td>${prodOf(r)}</td><td>${txt(r)}</td><td class="hide-sm">${who(r)}</td><td>${linkOf(r)}</td></tr>`).join('');
+  const h = d.rows.map(r => `<tr data-id="${esc(r.id)}" data-k="${esc(r.akey || '')}" data-n="${esc(r.author || '')}" data-dl="${r.dealer ? (r.dealerManual ? 'unset' : 'white') : 'set'}" data-link="${esc(r.link || '')}" data-su="${esc(r.link ? '' : searchUrl(r))}"><td class="mut">${new Date(r.capturedAt).toLocaleString('vi-VN')}</td><td>${badge(r)}</td><td class="num">${Math.round(r.confidence * 100)}%<div class="mut">${esc(SOURCES[r.source] || r.source)}</div></td><td>${prodOf(r)}</td><td>${txt(r)}</td><td class="hide-sm">${who(r)}</td><td>${linkOf(r)}${['xoa', 'xong'].includes(r.status) ? `<div class="mut">${r.status === 'xong' ? 'Đã nhắn' : esc(r.note || 'Em đã bỏ')}</div>
+    <button type="button" class="btn btn-sm" data-back="${+(r.postedApprox || r.capturedAt)}">Đưa lại Radar</button>` : ''}</td></tr>`).join('');
   if (!offset) body.replaceChildren();
   body.insertAdjacentHTML('beforeend', h);
   more.textContent = 'Xem thêm 200 bài';
   more.style.display = gOff < d.total ? '' : 'none';
 }
 $('#g_more').onclick = () => loadRaw(false);
-$('#g_body').addEventListener('click', e => { const row = e.target.closest('tr[data-id]'); if (!row) return; if (e.target.closest('a')) { rSelect(row); rOpened = true; } else if (!e.target.closest('button,input,.b')) rSelect(row); });
+$('#g_body').addEventListener('click', e => { const row = e.target.closest('tr[data-id]'); if (!row) return;
+  const back = e.target.closest('[data-back]');
+  if (back) return ButtonUI.run(back, async () => {
+    await api('/api/skip/restore', 'POST', { id: row.dataset.id });
+    if ($('#g_st').value === 'all') { back.previousElementSibling.remove(); back.remove(); } else row.remove();
+    flash(Date.now() - back.dataset.back > 3 * OLD_MS ? 'Đã bỏ dấu. Bài quá 3 ngày nên chỉ xem được ở Kho gốc.' : 'Đã đưa lại Radar', 3000);
+    tick();
+  });
+  if (e.target.closest('a')) { rSelect(row); rOpened = true; } else if (!e.target.closest('button,input,.b')) rSelect(row); });
 $('#g_q').addEventListener('input', () => {
   ++gRequest;
   $('#g_more').disabled = true;
@@ -2496,7 +2593,7 @@ $('#g_imp').onchange = async e => {
     input.disabled = false;
   }
 };
-function exportCsv(w) { location.href = '/api/export.csv?' + (w === 'r' ? rParams() : gParams()); }
+function exportCsv() { location.href = '/api/export.csv?' + gParams(); }
 
 // ===== AI: trạng thái từng bên + Thử key =====
 const PROVN = { gemini: 'Gemini', groq: 'Groq', openrouter: 'OpenRouter' }, PKEY = { gemini: 'geminiKey', groq: 'groqKey', openrouter: 'openrouterKey' }, PMOD = { gemini: 'geminiModel', groq: 'groqModel', openrouter: 'openrouterModel' };
@@ -3568,6 +3665,7 @@ document.addEventListener('keydown', e => {
   </div>
 </dialog>
 <script src="/item-match.js"></script>
+<script src="/menu.js"></script>
 <script src="/calendar-days.js"></script>
 <script src="/post-day.js"></script>
 <script src="/post-cal.js"></script>

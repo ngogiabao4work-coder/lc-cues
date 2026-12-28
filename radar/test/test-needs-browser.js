@@ -77,7 +77,8 @@ test('Không phục vụ thông tin liên hệ cho yêu cầu khác nguồn',asy
 });
 test('Ghi nhớ từ bài, tự điền, hẹn, xem thống kê và mở lại',async t=>{
   const p=await open(t);
-  await p.locator('[data-nd-post]').click();
+  await p.locator('#r_body [data-r-menu]').click();
+  await p.locator('.menu [data-m=need]').click();
   await p.locator('#ndForm').waitFor();
   assert.equal(await p.inputValue('#ndForm [name=min]'),'8.000.000');
   assert.equal(await p.inputValue('#ndForm [name=max]'),'10.000.000');
@@ -87,7 +88,7 @@ test('Ghi nhớ từ bài, tự điền, hẹn, xem thống kê và mở lại',
   await p.locator('#ndDialog').waitFor({state:'hidden'});
   await p.reload();
   await p.click('#ndOpen');
-  await p.selectOption('#ndFilter','pinned');
+  assert.equal(await p.inputValue('#ndFilter'),'pinned');
   await p.locator('.nd-star').waitFor();
   assert.match(await p.innerText('#ndResults'),/Màu xanh/);
   assert.match(await p.innerText('#ndResults'),/Nhắc/);

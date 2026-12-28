@@ -927,12 +927,17 @@ class DB {
 
   // ---- người đăng: black list / white list / Dealer ----
   authorList(list) { return new Set(this.db.prepare('SELECT akey FROM authors WHERE list = ?').all(list).map(r => r.akey)); }
+  // Dealer em tự đánh và chưa đủ ngưỡng: bỏ là về bình thường. Còn lại bỏ thì phải vào White list, không thì lượt tính sau lại là Dealer.
+  manualDealers() { return new Set(this.db.prepare("SELECT akey FROM authors WHERE list = 'dealer' AND COALESCE(reason, '') NOT LIKE 'Tự động%'").all().map(r => r.akey).filter(k => !this._dsAuto?.has(k))); }
+  // Trả về danh sách cũ của người này để Hoàn tác.
   setAuthor(akey, list, name = '', reason = '') {
     if (!akey) return;
     this._ds = this._dn = null;
-    if (!list) { this.db.prepare('DELETE FROM authors WHERE akey = ?').run(akey); return; }
+    const old = { ...this.db.prepare('SELECT list, reason FROM authors WHERE akey = ?').get(akey) };
+    if (!list) { this.db.prepare('DELETE FROM authors WHERE akey = ?').run(akey); return old; }
     this.db.prepare('INSERT INTO authors(akey, name, list, reason, addedAt) VALUES(?,?,?,?,?) ON CONFLICT(akey) DO UPDATE SET list = excluded.list, reason = excluded.reason, name = COALESCE(NULLIF(excluded.name, \'\'), authors.name)')
       .run(akey, name, list, reason, Date.now());
+    return old;
   }
   /* ===== v2.2: KHO HÀNG + KHỚP HÀNG ===== */
   upsertItems(list, { replace = false, notion = false } = {}) {
@@ -1292,6 +1297,7 @@ class DB {
     for (const [k, r] of this.dealerCounts(s, Number(s.dealerMin) || 0)) if (r.n >= s.dealerMin && !white.has(k) && k !== 'name:' && !k.startsWith('anon:')) {
       out.add(k); if (!listed.has(k)) add.push([k, r.name || '', `Tự động: ${r.n} bài / ${s.dealerDays} ngày`]);
     }
+    this._dsAuto = new Set(out);
     if (add.length) {
       const st = this.db.prepare('INSERT INTO authors(akey, name, list, reason, addedAt) VALUES(?,?,?,?,?) ON CONFLICT(akey) DO NOTHING');
       this.db.exec('BEGIN'); for (const [k, n, why] of add) st.run(k, n, 'dealer', why, Date.now()); this.db.exec('COMMIT');
@@ -1665,7 +1671,7 @@ class DB {
     }
     let rows = this.db.prepare(`SELECT ${cols} FROM posts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${order} DESC`).all(...args, ...orderArgs);   // v3.5: "Ưu tiên" = bài HCM được tính như đăng sớm hơn 12 giờ
     const dealers = this.dealerSet(s);
-    const black = this.authorList('black'), manual = this.authorList('dealer');
+    const black = this.authorList('black'), manual = this.manualDealers();
     // v1.8.1: người TRÙNG TÊN với một Dealer nhưng khác mã (có thể là acc khác của dealer, cũng có thể là người khác trùng tên) → chỉ gắn nhãn, không tự ẩn
     const dNames = this.dealerNames();
     for (const r of rows) { r.dealer = dealers.has(r.akey) ? 1 : 0; r.dealerManual = manual.has(r.akey) ? 1 : 0; r.black = black.has(r.akey) ? 1 : 0; r.review = this.isReview(r, s) ? 1 : 0;
@@ -1691,7 +1697,7 @@ class DB {
 
   _queryFast(o, where, args, order, s, orderArgs) {
     const { includeDealer = false, status = 'all', limit = 300, offset = 0, review = '', pick = [] } = o;
-    const dealers = this.dealerSet(s), black = this.authorList('black'), manual = this.authorList('dealer');
+    const dealers = this.dealerSet(s), black = this.authorList('black'), manual = this.manualDealers();
     const w = [...where], a = [...args];
     if ((o.stockOnly || (!includeDealer && status !== 'tiemnang' && status !== 'xong'))) {
       const hide = [...new Set([...dealers, ...black])].filter(k => k != null);

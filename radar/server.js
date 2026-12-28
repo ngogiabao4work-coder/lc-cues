@@ -958,7 +958,7 @@ const routes = {
     return { cats: C.CATS, counts: Object.fromEntries(rows.map(r => [r.brand + '|' + r.model, r.n])) };
   },
   'GET /api/authors': () => db.authorsOverview(),
-  'POST /api/authors': body => { db.setAuthor(body.akey, body.list || '', body.name || '', body.reason || ''); return { ok: true }; },
+  'POST /api/authors': body => ({ ok: true, old: db.setAuthor(body.akey, body.list || '', body.name || '', body.reason || '') }),
   'GET /api/settings': () => publicSettings(),
   'POST /api/settings': body => { saveSettings(body); return publicSettings(); },
   'GET /api/scan/preset': () => ({ preset: db.getSettings().scanPreset || '', yield: db.scanYield(), groups: db.db.prepare(`SELECT COUNT(*) n, SUM(active = 1 AND COALESCE(removed, '') = '') on_ FROM groups`).get() }),
@@ -984,11 +984,6 @@ const routes = {
     if (Array.isArray(b.words)) o.skipWords = b.words.map(w => ({ kw: String(w && w.kw || w || '').trim().slice(0, 60), t: (w && w.t) || Date.now() })).filter(w => w.kw.length >= 2);
     if (b.dry) return { ok: true, ...db.applySkip(14, { dry: true, over: o }) };   // v2.5: xem trước – chưa lưu
     db.saveSettings(o); const r = db.applySkip(14); _cntT = 0; return { ok: true, ...r }; },
-  'POST /api/skip/add-post': b => { const p = db.db.prepare('SELECT brand, model FROM posts WHERE id = ?').get(String(b.id || ''));
-    if (!p || !p.brand) return { ok: false, error: 'Bài này app chưa nhận ra hãng / mẫu' };
-    const list = db.getSettings().skipModels || []; const model = b.brandOnly ? '' : (p.model || '');
-    if (!list.some(x => x.brand === p.brand && (x.model || '') === model)) list.push({ brand: p.brand, model, label: model ? p.brand + ' ' + model : p.brand + ' (cả hãng)' });
-    db.saveSettings({ skipModels: list }); const r = db.applySkip(14); _cntT = 0; return { ok: true, label: model ? p.brand + ' ' + model : p.brand, ...r }; },
   // v2.6: Radar → K → gõ từ khoá né (vd "aramid") → thêm vào Tools và dọn bài 14 ngày
   'POST /api/skip/add-word': b => { const kw = String(b.kw || '').trim().slice(0, 60); if (kw.length < 2) return { ok: false, error: 'Từ khoá quá ngắn' };
     const words = db.getSettings().skipWords || []; if (!words.some(w => C.strip(w.kw) === C.strip(kw))) words.push({ kw, t: Date.now() });
