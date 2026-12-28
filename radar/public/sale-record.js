@@ -8,6 +8,7 @@
   const formatDate = date => date ? date.split('-').reverse().join('/') : '';
   const orderPath = '/api/sales/order-sync?id=';
   const required = ['buyer', 'price', 'date', 'facebookLink'];
+  const linkHint = at('facebook_hint').textContent;
   let active;
 
   function message(text = '', error = false) {
@@ -17,9 +18,9 @@
     el.dataset.error = error ? '1' : '0';
   }
 
-  function begin(trigger, saved) {
+  function begin(trigger, saved, contact = '') {
     if (dialog.open) return null;
-    active = { trigger, saved, key: crypto.randomUUID(), busy: false, timer: null, order: null };
+    active = { trigger, saved, contact, key: crypto.randomUUID(), busy: false, timer: null, order: null };
     form.reset();
     form.querySelectorAll('details').forEach(detail => { detail.open=false; });
     at('finance').hidden = true;
@@ -38,8 +39,16 @@
 
   function startForm(state, preview) {
     state.preview = preview;
+    // Link chat hoặc số Zalo của khách thì điền sẵn vào ô, vẫn sửa được vì chat nhóm cho ra link sai.
+    const known = preview.facebookLink ? '' : state.contact, phone = known.match(/^https:\/\/zalo\.me\/(0\d{9})$/)?.[1];
+    const profile = known && saleInput.facebookProfile(known)?.url;
+    if (phone) {
+      fields.channel.value = 'zalo';
+      fields.contact.value = phone;
+    }
+    at('facebook_hint').textContent = profile ? 'Lấy từ tab Khách, sai thì sửa lại.' : linkHint;
     for (const key of required) {
-      fields[key].value = preview[key] || '';
+      fields[key].value = preview[key] || key === 'facebookLink' && profile || '';
       showFieldError(key, fields[key].value ? fieldError(key) : '');
     }
     if (!fields.price.value) at('price_hint').textContent = 'Ví dụ 1m8 hoặc 950k';
@@ -53,7 +62,7 @@
     form.hidden = save.hidden = false;
     close.textContent = 'Hủy';
     message();
-    const missing = required.find(key => !fields[key].value || fields[key].getAttribute('aria-invalid') === 'true');
+    const missing = required.find(key => !(phone && key === 'facebookLink') && !fields[key].value || fields[key].getAttribute('aria-invalid') === 'true');
     fields[missing || 'price'].focus({ preventScroll:true });
     dialog.scrollTop = 0;
   }
@@ -164,8 +173,8 @@
     }, state.order.notionError || state.order.notionReady === false ? 5000 : 1600);
   }
 
-  async function load(trigger, url, saved, preview = false) {
-    const state = begin(trigger, saved);
+  async function load(trigger, url, saved, preview = false, contact) {
+    const state = begin(trigger, saved, contact);
     if (!state) return;
     try {
       const data = await api(url, 'GET', null, true);
@@ -321,10 +330,10 @@
     else if (state) document.querySelector('#nav button.on')?.focus({preventScroll:true});
   });
   window.saleRecord = {
-    open(itemId, { leadId, trigger, saved } = {}) {
+    open(itemId, { leadId, trigger, saved, contact } = {}) {
       const params = new URLSearchParams({ itemId });
       if (leadId) params.set('leadId', leadId);
-      return load(trigger, '/api/sales/record?' + params, saved, true);
+      return load(trigger, '/api/sales/record?' + params, saved, true, contact);
     },
     view(id, trigger) { return load(trigger, orderPath + id); },
     paintSteps, pending

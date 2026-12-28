@@ -44,8 +44,9 @@
 .ib-row[aria-current] { background: var(--card); box-shadow: inset 3px 0 var(--curEdge); }
 .ib-main { min-width: 0; display: grid; gap: 3px; }
 .ib-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-10px); }
-#inbox button.ib-name { padding: 0; min-height: 0; border: 0; background: none; color: var(--ink); font: 650 var(--fs-md)/1.4 var(--f); text-align: left; cursor: pointer; }
-#inbox button.ib-name:hover { text-decoration: underline; }
+#inbox button:is(.ib-name, .ib-itemName) { padding: 0; min-height: 0; border: 0; background: none; color: var(--ink); font: 650 var(--fs-md)/1.4 var(--f); text-align: left; cursor: pointer; }
+#inbox button.ib-itemName { font: inherit; }
+#inbox button:is(.ib-name, .ib-itemName):hover { text-decoration: underline; }
 b.ib-name { font-weight: 650; }
 .ib-wait { font-weight: 650; }
 .ib-due { font-weight: 700; color: var(--warn); }

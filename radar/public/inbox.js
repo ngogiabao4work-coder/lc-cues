@@ -99,7 +99,7 @@ window.inboxPanel = (() => {
   function itemMarkup(item) {
     if (!item) return '';
     const stock = item.stock === 'con' ? '<span class="ib-con">Còn</span>' : item.stock === 'het' ? '<span class="ib-het">Hết</span>' : '';
-    return `<span class="ib-item">${esc(item.name)} ${stock}${item.price ? ' <b>' + esc(saleInput.formatPrice(item.price)) + '</b>' : ''}</span>`;
+    return `<span class="ib-item"><button type="button" class="ib-itemName" data-act="open" title="Mở hồ sơ món">${esc(item.name)}</button> ${stock}${item.price ? ' <b>' + esc(saleInput.formatPrice(item.price)) + '</b>' : ''}</span>`;
   }
   function timeMarkup(p) {
     if (view === 'can') return p.due ? '<span class="ib-due">Đến giờ hẹn</span>'
@@ -481,14 +481,14 @@ window.inboxPanel = (() => {
     pop.querySelector('[data-at]').focus();
   }
 
-  async function sell(key, itemId, button) {
-    const result = await change({action:'sell', key, itemId}, '');
+  async function sell(p, itemId, button) {
+    const result = await change({action:'sell', key:p.key, itemId}, '');
     undoDrop();   // ghi bán không hoàn tác được, đừng để thanh của thao tác trước
-    await saleRecord.open(result.itemId, {leadId:result.leadId, trigger:button, saved:() => load()});
+    await saleRecord.open(result.itemId, {leadId:result.leadId, trigger:button, contact:p.url, saved:() => load()});
   }
   async function picker(p, anchor, mode) {
     popup(anchor, `<div class="ib-picker"><b>${mode === 'sell' ? 'Ghi bán món nào?' : 'Đổi món khách hỏi'}</b>
-      <input type="search" placeholder="Tìm trong kho" aria-label="Tìm món trong kho">
+      <input type="search" placeholder="Tìm mã hoặc tên" aria-label="Tìm món trong kho">
       <div class="ib-items" role="group" aria-label="Món trong kho"><small>Đang đọc kho…</small></div></div>`);
     const input = pop.querySelector('input'), box = pop.querySelector('.ib-items');
     input.focus();
@@ -496,10 +496,10 @@ window.inboxPanel = (() => {
     try { items = (await api('/api/post/state', 'GET', null, true)).items || []; }
     catch { if (box.isConnected) box.innerHTML = '<small>Chưa đọc được kho. Đóng rồi thử lại.</small>'; return; }
     if (!box.isConnected) return;
+    for (const i of items) i.code = i.stt ? String(i.stt).padStart(3, '0') : '';
     const draw = () => {
-      const q = strip(input.value.trim());
-      const found = items.filter(i => !q || strip(i.name).includes(q));
-      box.innerHTML = found.slice(0, 30).map(i => `<button type="button" data-item="${esc(i.id)}"><span>${esc(i.name)}</span><small>${esc([i.status, i.price ? saleInput.formatPrice(i.price) : ''].filter(Boolean).join(' · '))}</small></button>`).join('')
+      const found = items.filter(itemMatch(input.value));
+      box.innerHTML = found.slice(0, 30).map(i => `<button type="button" data-item="${esc(i.id)}"><span>${i.code ? `<b>#${esc(i.code)}</b> ` : ''}${esc(i.name)}</span><small>${esc([i.status, i.price ? saleInput.formatPrice(i.price) : ''].filter(Boolean).join(' · '))}</small></button>`).join('')
         || '<small>Không thấy món nào.</small>';
     };
     draw();
@@ -508,7 +508,7 @@ window.inboxPanel = (() => {
       const itemId = button.dataset.item;
       closePop();
       const trigger = node(p.key)?.querySelector('[data-act="sell"]') || anchor;
-      run(trigger, () => mode === 'sell' ? sell(p.key, itemId, trigger)
+      run(trigger, () => mode === 'sell' ? sell(p, itemId, trigger)
         : change({action:'item', key:p.key, itemId}, 'Đã đổi món của ' + p.name));
     };
     pop.oninput = draw;
@@ -549,6 +549,7 @@ window.inboxPanel = (() => {
   function act(button, p) {
     const what = button.dataset.act;
     if (what === 'toggle') return expand(p.key);
+    if (what === 'open') return itemPanel.open(p.item.id);
     if (what === 'copy') return run(button, () => copy(p));
     if (what === 'answered') return run(button, async () => {
       await change({action:'answered', key:p.key}, 'Đã đáp ' + p.name);
@@ -556,7 +557,7 @@ window.inboxPanel = (() => {
     if (what === 'skip') return run(button, () => change({action:'notbuyer', key:p.key}, 'Đã bỏ qua ' + p.name));
     if (what === 'snooze') return snooze(p, button);
     if (what === 'menu') return menu(p, button);
-    if (what === 'sell') return p.item ? run(button, () => sell(p.key, p.item.id, button)) : void picker(p, button, 'sell');
+    if (what === 'sell') return p.item ? run(button, () => sell(p, p.item.id, button)) : void picker(p, button, 'sell');
     const other = button.closest('[data-other]')?.dataset.other;
     if (what === 'merge') return run(button, () => change({action:'merge', a:p.key, b:other}, 'Đã gộp ' + p.name));
     if (what === 'different') return run(button, () => change({action:'different', a:p.key, b:other}, 'Đã ghi là hai người khác nhau'));

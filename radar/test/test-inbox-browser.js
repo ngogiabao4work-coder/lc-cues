@@ -17,6 +17,7 @@ test.before(async()=>{
   db.saveSettings({driveRoot:'',autoStart:false,driveAutoCreate:false,commentBg:false,postAuto:false,notionToken:'',aiKey:''});
   db.upsertItems([{id:'i1',name:'Cơ Peri P20 chuôi gỗ',status:'Còn hàng',price:2500000},
     {id:'i9',name:'Ngọn thử Mezz',status:'Còn hàng',price:1800000}]);
+  db.db.exec("UPDATE items SET stt=17 WHERE id='i9'");
   db.db.close();
   const socket=require('node:net').createServer().listen(0,'127.0.0.1');
   await once(socket,'listening');
@@ -36,7 +37,7 @@ test.after(async()=>{
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:5});
 });
 
-async function open(t,{width=1280,hash='#inbox',setup,clock}={}) {
+async function open(t,{width=1280,hash='#inbox',setup,clock,facebookLink='https://www.facebook.com/100'}={}) {
   const context=await browser.newContext({viewport:{width,height:800},locale:'vi-VN',permissions:['clipboard-read','clipboard-write']});
   const page=await context.newPage(), api=inboxFixture(), opens=[], claims=[], errors=[];
   setup?.(api);
@@ -51,7 +52,7 @@ async function open(t,{width=1280,hash='#inbox',setup,clock}={}) {
     if(url.pathname==='/api/open') { opens.push(r.request().postDataJSON().url); return r.fulfill({json:{ok:true}}); }
     if(url.pathname==='/api/post/cmt/manual') { claims.push(r.request().postDataJSON()); return r.fulfill({json:{ok:true}}); }
     if(url.pathname==='/api/sales/record') return r.fulfill({json:{itemId:url.searchParams.get('itemId'),leadId:7,itemName:'Cơ Peri P20 chuôi gỗ',
-      buyer:'Anh Mẫu Hẹn',price:'2500000',date:'2026-12-20',facebookLink:'https://www.facebook.com/100',deposit:0,qty:1,revision:1}});
+      buyer:'Anh Mẫu Hẹn',price:'2500000',date:'2026-12-20',facebookLink,deposit:0,qty:1,revision:1}});
     return r.continue();
   });
   if(clock) await page.clock.install();
@@ -217,6 +218,60 @@ test('Ghi bán mở đúng form có sẵn, chưa có món thì chọn món trư�
   await page.locator('#ib_pop [data-item="i1"]').click();
   await row('msg:4').locator('.ib-item',{hasText:'Món đã đổi'}).waitFor();
   assert.deepEqual(api.posts.at(-1),{action:'item',key:'msg:4',itemId:'i1'});
+});
+
+test('Ghi bán điền sẵn link Messenger, số Zalo, ô vẫn sửa được', async t=>{
+  const chat='mess:a:12345678901', item={id:'i1',name:'Cơ Peri P20 chuôi gỗ',price:2500000,stock:'con'};
+  const {page,row}=await open(t,{facebookLink:'',setup:api=>{
+    api.people.push(api.person(chat,'Khách Chat',{url:'https://www.facebook.com/messages/t/12345678901/',item,channels:['chat'],chat,
+      events:[api.event('msg:70','chat','a','Còn không ạ',60e3)]}));
+    api.people.push(api.person('mess:a:777777','Khách Mã Hoá',{url:'https://www.facebook.com/messages/e2ee/t/777777/',item,channels:['chat'],
+      events:[api.event('msg:71','chat','a','Còn không ạ',60e3)]}));
+    const zalo=api.people.find(p=>p.key===ZALO);
+    Object.assign(zalo,{item,url:'https://zalo.me/'+ZALO.slice(5)});
+  }});
+  const field=name=>page.locator(`#sr_form [name=${name}]`);
+  const sell=async key=>{
+    await row(key).locator('.ib-meta').click();
+    await row(key).locator('[data-act=sell]').click();
+    await page.locator('#sale_record[open] #sr_form').waitFor();
+  };
+  await sell(chat);
+  assert.equal(await field('facebookLink').inputValue(),'https://www.facebook.com/profile.php?id=12345678901');
+  assert.match(await page.locator('#sr_facebook_hint').innerText(),/sai thì sửa lại/);
+  await field('facebookLink').fill('facebook.com/nguoi.khac');
+  assert.equal(await field('facebookLink').getAttribute('aria-invalid'),'false','khách trong chat nhóm thì sửa sang link khác được');
+  await page.locator('#sr_close').click();
+  await sell('mess:a:777777');
+  assert.equal(await field('facebookLink').inputValue(),'','link mã hoá không ra trang cá nhân thì để trống');
+  assert.match(await page.locator('#sr_facebook_hint').innerText(),/nối đúng khách/);
+  await page.locator('#sr_close').click();
+  await sell(ZALO);
+  assert.equal(await field('channel').inputValue(),'zalo');
+  assert.equal(await field('contact').inputValue(),ZALO.slice(5));
+  assert.equal(await field('facebookLink').isVisible(),false);
+  assert.equal(await field('price').evaluate(el=>document.activeElement===el),true);
+});
+
+test('Tìm món theo mã, bấm tên món mở hồ sơ ngay tại tab Khách', async t=>{
+  const {page,row}=await open(t);
+  await row('msg:4').locator('[data-act=menu]').click();
+  await page.locator('#ib_pop [data-do=item]').click();
+  const found=page.locator('#ib_pop [data-item]');
+  await found.first().waitFor();
+  for(const words of ['#17','017','mezz ngon']) {
+    await page.locator('#ib_pop input').fill(words);
+    assert.deepEqual(await found.evaluateAll(a=>a.map(el=>el.dataset.item)),['i9'],words);
+  }
+  assert.match(await found.innerText(),/#017 Ngọn thử Mezz/);
+  await page.keyboard.press('Escape');
+  await row('fb:100').locator('.ib-itemName').click();
+  await page.locator('#wi[open] #wi_name',{hasText:'Cơ Peri P20'}).waitFor();
+  assert.equal(new URL(page.url()).hash,'#inbox');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>!document.querySelector('#wi').open);
+  assert.equal(await page.locator('#inbox.on').count(),1);
+  assert.equal(await current(page),'fb:100');
 });
 
 test('Tự làm mới giữ ô đang gõ, con trỏ, câu nháp và chỗ cuộn', async t=>{
