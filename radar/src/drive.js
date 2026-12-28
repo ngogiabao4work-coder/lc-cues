@@ -66,7 +66,7 @@ function photoNames(files) {
 
 /* Quét: trả về danh sách thư mục món { dir (đường dẫn tương đối, dùng làm khoá), name, cat, where, photos[], heic, videos, mtime } */
 function scan(root) {
-  if (!root) throw new Error('Chưa đặt thư mục ảnh gậy (Cài đặt → Đăng bài → Thư mục ảnh)');
+  if (!root) throw new Error('Chưa đặt thư mục ảnh gậy (Cài đặt → Thư mục ảnh gậy)');
   const top = listDir(root); if (!top) throw new Error('Không mở được thư mục ' + root + ' – Google Drive đã chạy và đồng bộ chưa?');
   if (!top.some(entry => entry.isDirectory() && Object.values(ROOTS).includes(entry.name))) {
     throw new Error('Thư mục đã chọn chưa có Kho hoặc Đã Bán');

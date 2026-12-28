@@ -124,11 +124,14 @@
       }
       boot = v.boot;
       leaving = false;
+      // Máy chủ cũ hơn trang thì mở lại app, trang cũ hơn máy chủ thì chỉ cần tải lại trang.
+      const gap = v.version.localeCompare(UI_VERSION, 'en', { numeric:true });
+      $('#verAlert').classList.toggle('on', gap < 0);
       const ver = document.getElementById('appVer');
       if (ver) {
-        const text = v.version === UI_VERSION ? 'Bản ' + v.version : 'Máy chủ ' + v.version + ' · giao diện ' + UI_VERSION + ' (tải lại trang)';
+        const text = !gap ? 'Bản ' + v.version : 'Máy chủ ' + v.version + ' · giao diện ' + UI_VERSION + (gap < 0 ? ' (mở lại app)' : ' (tải lại trang)');
         if (ver.textContent !== text) ver.textContent = text;
-        ver.classList.toggle('old', v.version !== UI_VERSION);
+        ver.classList.toggle('old', !!gap);
       }
       window.postRecovery?.render(v.recovery || [], recoveryRevision);
       if (v.exit) render(v.exit);
@@ -148,16 +151,25 @@
       if (!r.ok) return;
       updInfo = await r.json();
     } catch { return; }
-    const i = updInfo;
+    const i = updInfo, why = blocked(i);
     upd.disabled = !!i.running;
+    upd.classList.toggle('why', !!why);
     if (i.running) { upd.hidden = false; upd.textContent = 'Đang tải bản mới…'; return; }
     if (i.lastError) { upd.hidden = false; upd.textContent = 'Cập nhật lỗi · thử lại'; upd.title = i.lastError; return; }
-    upd.hidden = !(i.behind > 0) || !!i.dirty || !!i.error;
-    upd.textContent = 'Cập nhật lên ' + i.latest;
-    upd.title = i.behind + ' thay đổi mới trên GitHub';
+    upd.hidden = !why && !(i.behind > 0);
+    upd.textContent = !why ? 'Cập nhật lên ' + i.latest : (i.error ? 'Chưa kiểm tra được bản mới' : 'Chưa lên được bản ' + i.latest) + ' · xem lý do';
+    upd.title = why ? '' : i.behind + ' thay đổi mới trên GitHub';
   }
+  // Có lý do thì nút chỉ để xem, không cập nhật.
+  const blocked = i => i.running || i.lastError ? '' : i.error || (i.behind > 0 && i.dirty ? 'Tệp của app trên máy đã bị sửa, Radar không ghi đè.' : '');
   if (upd) upd.onclick = ButtonUI.action(async () => {
     if (!updInfo || updInfo.running) return;
+    if (blocked(updInfo)) {
+      await checkUpdate(true);   // hỏi lại ngay, lỡ mạng vừa có lại
+      const why = blocked(updInfo);
+      if (why) alert(why + '\n\nRadar đang chạy bản ' + updInfo.current + '.');
+      return;
+    }
     if (!confirm('Cập nhật LC Radar lên ' + updInfo.latest + '?\n\nRadar tải bản mới rồi tự khởi động lại khi rảnh. Các phiên đăng được giữ và chạy tiếp.')) return;
     try {
       const r = await api('/api/app/update', 'POST', { control: 'appUpdate' }, true);

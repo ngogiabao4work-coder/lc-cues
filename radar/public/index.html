@@ -224,6 +224,8 @@ label.f input,label.f select,label.f textarea{color:var(--ink);font-weight:400}
 #set .set-block .set-fields + button { margin-top:12px }
 #set .set-actions { justify-content:flex-end; margin-top:8px }
 #setMsg { font-size:var(--fs-sm) }
+#s_driveRoot { flex:1 1 280px; min-width:0 }
+#driveRoot p { margin:8px 0 0; overflow-wrap:anywhere }
 #set .set-fold .tx { overflow-x:auto }
 @media(max-width:700px) {
   #set .set-fields { grid-template-columns:1fr }
@@ -502,7 +504,7 @@ tr.empty:hover td{background:none}
 .tag.hot{background:var(--fresh-bg);color:var(--fresh-ink)}
 tr.rsep td{padding:var(--s-6px) var(--s3);background:var(--warnbg);color:var(--warn);font-size:var(--fs-sm);font-weight:650;letter-spacing:.2px}
 tr.rsep:hover td{background:var(--warnbg)}
-.appver{display:block;margin-top:6px;font-size:11px;opacity:.65;text-align:center}.appver.old{opacity:1;color:var(--warn,#b45309);font-weight:600}.appupd{display:block;width:100%;margin-top:6px;font-size:12px}
+.appver{display:block;margin-top:6px;font-size:11px;opacity:.65;text-align:center}.appver.old{opacity:1;color:var(--warn,#b45309);font-weight:600}.appupd{display:block;width:100%;margin-top:6px;font-size:12px}.appupd.why{border:0;background:none;box-shadow:none;color:inherit;opacity:.8;font-weight:400;white-space:normal;text-decoration:underline}
 </style>
 <link rel="stylesheet" href="/post-cal.css">
 <link rel="stylesheet" href="/post-day.css">
@@ -1359,7 +1361,7 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div class="set-fields">
       <label class="f">Tài khoản loại khỏi thống kê, cách nhau bằng dấu phẩy<input id="s_ownAuthors"></label>
       <label class="f">Ẩn cửa sổ trình duyệt<select id="s_hideWindow"><option value="false">Không (khuyên dùng)</option><option value="true">Có (dễ bị Facebook nghi hơn)</option></select></label>
-      <label class="f">Thư mục Drive riêng tư trên máy<input type="text" id="s_driveBackupDir" placeholder="G:\My Drive\LC-Radar-backup"></label>
+      <label class="f">Thư mục chứa bản sao lưu (Drive riêng tư)<input type="text" id="s_driveBackupDir" placeholder="G:\My Drive\LC-Radar-backup"></label>
       <label class="f">Sao lưu hằng tuần lên Drive<select id="s_driveBackupOn"><option value="false">Tắt</option><option value="true">Bật</option></select></label>
     </div>
     <label class="row"><input type="checkbox" id="denseTable"> Bảng gọn, xem được nhiều dòng hơn</label>
@@ -1428,6 +1430,15 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button class="btn pri" data-task="settings" onclick="ButtonUI.run(this, () => saveSet())">Lưu cài đặt</button>
     </div>
   </div>
+  <form class="card" id="driveRoot">
+    <h2>Thư mục ảnh gậy</h2>
+    <div class="row">
+      <input type="text" id="s_driveRoot" aria-label="Đường dẫn thư mục ảnh gậy" required maxlength="500" spellcheck="false" autocomplete="off">
+      <button class="btn">Đổi thư mục</button>
+    </div>
+    <p class="mut" id="driveRootNote" role="status"></p>
+    <p class="mut">Thư mục có Kho và Đã Bán, dùng cho Kho và Đăng bài. Web có ô riêng ở <a href="#web">Quản trị web</a> → Thư mục ảnh, nên để giống nhau.</p>
+  </form>
   <details class="card set-fold" id="setGroups">
     <summary>Danh sách nhóm <span id="gCnt"></span></summary>
     <p class="mut">Chế độ "Từng nhóm" quét nhóm lâu chưa quét nhất trước. Bỏ tích để không quét nhóm đó. Tích lại nhóm đã loại là quét lại.</p>
@@ -1651,7 +1662,6 @@ async function tick() {
   }
   if (!s) return;
   const sc = s.scanner;
-  $('#verAlert').classList.toggle('on', s.version !== UI_VERSION);
   window.pwSaleStatus?.(s);
   window.stockPanel?.saleStatus?.(s.driveSold);
   const bk = s.settings?.driveBackupState;
@@ -2544,7 +2554,7 @@ async function loadSet() {
   const request = ++settingRequest;
   const s = await api('/api/settings');
   if (request === settingRequest) showSettings(s);
-  const tasks = [];
+  const tasks = [driveRoot.show(s.driveRoot)];
   if ($('#setProducts').open) tasks.push(loadDict());
   if ($('#setGroups').open) tasks.push(loadScanGroups());
   if ($('#setAdvanced').open) tasks.push(loadAcc());
@@ -3674,6 +3684,7 @@ document.addEventListener('keydown', e => {
   </form>
 </dialog>
 <script src="/post-recovery.js"></script>
+<script src="/drive-root.js"></script>
 <script src="/lag.js"></script>
 <script src="/app-exit.js"></script>
 <script src="/needs.js"></script>
