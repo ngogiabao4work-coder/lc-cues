@@ -376,6 +376,25 @@ test('Thẻ Đăng bài đổi kỳ, acc nghỉ và bài sai chữ có trong C�
   assert.equal(new URL(p.url()).hash,'#post/cal');
 });
 
+test('Acc đang nghỉ không ghi Bình thường, acc quét bị cảnh báo có trong Cần xử lý',async t=>{
+  const p=await open(t), card=acc=>p.locator('.hm-limit[data-acc='+acc+']');
+  const data=await (await p.request.get(base+'/api/home?period=today')).json(), until=Date.now()+86400000;
+  const [a,b,c]=data.limits;
+  Object.assign(a,{level:'ok',blocked:0,posts:12,expected:9,up:9,pausedUntil:until,byFacebook:false,why:'app tự cho nghỉ'});
+  Object.assign(b,{level:'few',blocked:null,pausedUntil:until,byFacebook:true});
+  Object.assign(c,{level:'heavy',blocked:80,posts:12,expected:9,up:2,pausedUntil:until,byFacebook:true});
+  data.tasks.scanStopped=1;
+  await p.route('**/api/home?*',route=>route.fulfill({json:data}));
+  await refresh(p);
+  await card('A').getByText('Đang nghỉ').waitFor();
+  assert.match(await card('A').innerText(),/0% bài bị chặn, đo trước lúc nghỉ/);
+  assert.match(await card('B').innerText(),/Facebook đang hạn chế/);
+  assert.match(await card('C').innerText(),/Bị chặn nhiều/);
+  assert.doesNotMatch(await p.locator('.hm-limits').innerText(),/Bình thường|Chưa đủ số/);
+  await p.locator('.hm-task',{hasText:'Acc quét dừng vì cảnh báo'}).click();
+  await p.locator('#ctl.on').waitFor();
+});
+
 test('Trang cũ Hiệu quả mở lại Lịch đăng, không tải báo cáo đã bỏ',async t=>{
   const p=await open(t);
   let count=0;

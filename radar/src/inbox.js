@@ -177,7 +177,7 @@ function createInbox({ db, poster, sales, webWaiting, feed, clock = Date.now }) 
     const seen = Math.max(soldAt, p.nextAt > now ? p.snoozedAt : 0);
     p.open = p.events.filter(e => isOpen(e) && arrived(e) > seen);
     p.due = p.nextAt > 0 && p.nextAt <= now;
-    const invited = p.events.filter(e => e.source === 'comment' && e.state === 'answered' && e.doneAt > now - 2 * DAY && !(checks.get(e.acc) > e.doneAt) &&
+    const invited = p.events.filter(e => e.source === 'comment' && e.state === 'answered' && e.doneAt > soldAt && e.doneAt > now - 2 * DAY && !(checks.get(e.acc) > e.doneAt) &&
       !p.events.some(m => (m.source === 'chat' || m.source === 'cho') && m.at > e.doneAt));
     const live = p.events.filter(e => e.state !== 'closed');
     const latest = Math.max(0, ...live.map(e => e.doneAt || e.at));

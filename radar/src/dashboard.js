@@ -82,7 +82,7 @@ function operations({db,poster,inventory,scanner,saleCheck,webRequests}, today, 
   const stock = sql.prepare(`SELECT COUNT(*) available, COALESCE(SUM(i.cost*i.qty) FILTER (WHERE i.cost>0),0) capital,
     COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit')) held,
     COUNT(*) FILTER (WHERE COALESCE(i.cost,0)<=0) missingCost,
-    COUNT(*) FILTER (WHERE COALESCE(i.price,0)<=0) missingPrice,
+    COUNT(*) FILTER (WHERE COALESCE(i.price,0)<=0 AND NOT (COALESCE(i.qty,1)<2 AND EXISTS (SELECT 1 FROM sales_lead l WHERE l.itemId=i.id AND l.stage='deposit'))) missingPrice,
     COALESCE(SUM(i.price*i.qty) FILTER (WHERE i.price>0),0) listed,
     COUNT(*) FILTER (WHERE e.entered IS NULL) undated,
     COUNT(*) FILTER (WHERE e.entered<?) older30,
@@ -120,7 +120,7 @@ function operations({db,poster,inventory,scanner,saleCheck,webRequests}, today, 
   const tasks = {pending:pendingCount(sql), review:saleCheck.count(), backlog:notion.backlog || 0,
     publications:poster.store.reviewPublications(1)[0]?.total || 0,
     paused:posting.accounts.filter(a => a.pausedUntil).length, fix:countToFix(poster.store, now), refused:postRefused.total(poster.store),
-    blind:(scanner.status.accounts || []).filter(a => a.blind).length,
+    scanStopped:(scanner.status.accounts || []).filter(a => a.alert).length, blind:(scanner.status.accounts || []).filter(a => a.blind && !a.alert).length,
     webHeld:publish.problems?.length || 0, webRequests:webRequests?.() || 0};
   return {stock,kg,posting,up,systems,tasks,limits:accLimits.report(poster.store, now)};
 }

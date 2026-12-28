@@ -361,6 +361,19 @@ test('ghi bán: hồ sơ từ bình luận và từ tin dán, bấm hai lần kh
   assert.ok(postOutcomes.routes(db.db)['GET /api/post/order-options'](null, new URL('http://x/?id=' + order.id)).some(p => p.id === postId));
 });
 
+test('đáp xong mới ghi bán thì khách về Xong, không nằm lại Đã mời ib', t => {
+  const { x, clock, comment, post, row } = fixture(t);
+  comment();
+  post({ action: 'answered', key: 'fb:1001' });
+  assert.ok(row('ib', 'fb:1001'));
+  clock.now += MIN;
+  const { leadId } = post({ action: 'sell', key: 'fb:1001', itemId: 'peri' });
+  assert.ok(row('ib', 'fb:1001'), 'mới mở form ghi bán thì chưa đổi mục');
+  x.prepare("UPDATE sales_lead SET stage='won', updatedAt=? WHERE id=?").run(clock.now, leadId);
+  assert.equal(row('ib', 'fb:1001'), undefined);
+  assert.ok(row('xong', 'fb:1001'));
+});
+
 test('qua HTTP thật', async t => {
   const data = fs.mkdtempSync(path.join(dir, 'http-'));
   const env = { ...process.env, LCR_DATA_DIR: data, LCR_DB: '', LCR_TEST: '1', LCR_NO_OPEN: '1', LCR_HEADLESS: '1', LC_SHOWROOM_URL: '', LC_SHOWROOM_ADMIN_TOKEN: '' };
