@@ -90,6 +90,9 @@ test('Dừng tài khoản đang chờ cho phép chạy lại ngay, bộ hẹn c�
   assert.equal(pool.status.accounts[1].running, true);
   await assert.rejects(pool.openLogin('a1'), {http:409});
   await assert.rejects(pool.closeBrowser('a1'), {http:409});
+  assert.equal(pool.status.accounts[0].stopping, false);
+  pool.stop('a1');
+  assert.deepEqual([pool.status.accounts[0].stopping, pool.status.accounts[1].stopping], [true, false]);
   finish();
   await new Promise(resolve => setImmediate(resolve));
   pool.start();

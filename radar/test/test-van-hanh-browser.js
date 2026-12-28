@@ -139,3 +139,72 @@ test('không kiểm tra được bản mới thì chân menu nói ra, bấm đ�
   assert.equal(asked.length, 2);
   assert.deepEqual([...new Set(sent)], ['GET']);
 });
+
+test('trạng thái quét nói một kiểu ở chân menu, ô Quét và dòng acc', async t => {
+  const at = Date.now() + 9e5;
+  let accs = {};
+  const page = await open(t, 'ctl', { status:data => {
+    const s = data.scanner;
+    for (const a of s.accounts) Object.assign(a, { enabled:['a1', 'a2'].includes(a.id) }, accs[a.id]);
+    s.running = s.accounts.some(a => a.running);
+    s.alert = s.accounts.filter(a => a.alert).map(a => a.name + ': ' + a.alert).join(' | ');
+    s.nextRoundAt = s.accounts.find(a => a.nextRoundAt)?.nextRoundAt || null;
+    if (accs.a1?.session) s.session = accs.a1.session;
+  } });
+  const view = async next => {
+    accs = next;
+    await page.evaluate(() => tick());
+    return page.evaluate(() => {
+      const text = s => document.querySelector(s).textContent;
+      return { pill:text('#pill'), box:text('#ctl_scanState [data-state]'), detail:text('#ctl_scanState [data-detail]'),
+        a1:text('#as_a1'), a2:text('#as_a2'), a3:text('#as_a3'), session:!document.querySelector('#ctl_session').hidden, stop:!document.querySelector('#qStop').disabled };
+    });
+  };
+  const run = { running:true, source:'Nhóm mẫu', sourceIdx:3, sourcesTotal:24, session:{ read:9, new:2, gql:4 } };
+  let v = await view({});
+  assert.deepEqual([v.pill, v.box, v.a1, v.a3, v.session, v.stop], ['Đang nghỉ', 'Đang nghỉ', 'Đang nghỉ', 'Tắt quét chung', false, false]);
+  v = await view({ a1:run });
+  assert.deepEqual([v.pill, v.box, v.a1, v.session, v.stop], ['Đang quét 3/24', 'Đang quét', 'Đang quét · Nhóm mẫu · 3/24 · 2 bài mới', true, true]);
+  v = await view({ a1:{ ...run, phase:'Chrome bị sập, mở lại sau 3 phút' } });
+  assert.equal(v.a1, 'Đang quét · Chrome bị sập, mở lại sau 3 phút · 3/24 · 2 bài mới');
+  v = await view({ a1:{ ...run, stopping:true } });
+  assert.deepEqual([v.pill, v.box, v.a1, v.stop], ['Đang dừng…', 'Đang dừng…', 'Đang dừng…', false]);
+  assert.ok(await page.locator('[data-id=a1] [data-a=stop]').isDisabled());
+  v = await view({ a1:{ ...run, nextRoundAt:at } });
+  assert.deepEqual([v.pill, v.box], ['Chờ vòng sau', 'Chờ vòng sau']);
+  assert.match(v.a1, /^Chờ vòng sau · \d\d:\d\d.* · 2 bài mới$/);
+  v = await view({ a1:run, a2:{ alert:'Cần xác minh' } });
+  assert.deepEqual([v.pill, v.box, v.detail, v.a2],
+    ['Đang quét 3/24 · 1 acc bị dừng', 'Đang quét', '1/2 tài khoản đang chạy · 1 tài khoản dừng vì cảnh báo', 'Đã dừng vì cảnh báo · Cần xác minh']);
+  assert.ok(await page.locator('#alert').getByText(/Cần xác minh/).isVisible());
+  v = await view({ a2:{ alert:'Cần xác minh', browserOpen:true } });
+  assert.deepEqual([v.pill, v.box, v.detail], ['Đã dừng vì cảnh báo', 'Đã dừng vì cảnh báo', '2 tài khoản đã bật']);
+  v = await view({ a2:{ phase:'Đã dừng vì cảnh báo', browserOpen:true } });   // đã bấm "Đã xem"
+  assert.deepEqual([v.pill, v.box, v.a2], ['Đã dừng vì cảnh báo', 'Đã dừng vì cảnh báo', 'Đã dừng vì cảnh báo · trình duyệt còn mở']);
+  assert.ok(await page.locator('#alert').isHidden());
+  v = await view({ a3:{ browserOpen:true, phase:'trình duyệt đang mở, đăng nhập Facebook xong thì bấm Quét' } });
+  assert.equal(v.a3, 'Tắt quét chung · trình duyệt đang mở, đăng nhập Facebook xong thì bấm Quét');
+  v = await view({ a1:{ session:{ read:30, new:0, gql:0 } } });
+  assert.ok(v.session);
+  assert.ok(await page.getByText(/chưa đọc được gói dữ liệu Facebook/).isVisible());
+});
+
+test('Điều khiển lúc nghỉ gọn, Nhật ký và Bài đã đọc nằm trong Khi có trục trặc', async t => {
+  for (const width of [1280, 390]) {
+    const page = await open(t, 'ctl', { width });
+    await page.locator('#ctl_scanState').getByText('Đang nghỉ').waitFor();
+    assert.equal(await page.locator('#log:visible, #tot:visible, #sp_stat:visible, #ctl_session:visible').count(), 0);
+    await page.locator('#ctl_trouble > summary').click();
+    await page.locator('#log').getByText(/Mở app/).first().waitFor();
+    assert.match(await page.locator('#tot').innerText(), /bài có link/);
+    await page.locator('#sp_stat').getByText(/^Hôm nay: đọc/).waitFor();
+    await fits(page);
+  }
+});
+
+test('/api/status chỉ gửi nhật ký khi xem Điều khiển, không gửi bản sao caption cũ', async () => {
+  const plain = await get('/api/status'), control = await get('/api/status?view=control');
+  assert.equal(plain.logs, undefined);
+  assert.ok(control.logs.length);
+  for (const data of [plain, control, await get('/api/settings')]) assert.doesNotMatch(JSON.stringify(data), /captionCleanBackup|CAPTION_CU/);
+});

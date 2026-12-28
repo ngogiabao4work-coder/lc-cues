@@ -309,7 +309,7 @@ process.on('unhandledRejection', e => { try { fs.appendFileSync(path.join(DATA_D
 
 const MASK = '••••••••';
 const KEYS = ['geminiKey', 'groqKey', 'openrouterKey', 'notionToken'];
-const publicSettings = () => { const s = db.getSettings(); const o = { ...s, accounts: cleanAccounts(s.accounts) }; KEYS.forEach(k => { o[k] = s[k] ? MASK : ''; }); return o; };
+const publicSettings = () => { const { captionCleanBackup, ...s } = db.getSettings(); const o = { ...s, accounts: cleanAccounts(s.accounts) }; KEYS.forEach(k => { o[k] = s[k] ? MASK : ''; }); return o; };
 const VERSION = require('./package.json').version; // giao diện so với số này để báo khi em quên mở lại app
 const C = require('./src/core');
 
@@ -915,8 +915,9 @@ const routes = {
     }
     poster.markReplan(); return { ok: true, made, missLists: [...missLists] }; },
   'GET /api/status': (_, u) => {
-    const status = { version: VERSION, scanner: scanner.status, counts: countsCached(), ai, settings: publicSettings(), logs: db.logs(40), lag: timing.status(), slowJobs: timing.slowJobs(), saleCheckCount: saleCheck.count(), saleCheckRunning: checkingSales, saleCheckWarn: saleCheck.warn, driveSold:inventory.driveSold.summary() };
+    const status = { version: VERSION, scanner: scanner.status, counts: countsCached(), ai, settings: publicSettings(), lag: timing.status(), slowJobs: timing.slowJobs(), saleCheckCount: saleCheck.count(), saleCheckRunning: checkingSales, saleCheckWarn: saleCheck.warn, driveSold:inventory.driveSold.summary() };
     if (u.searchParams.get('view') === 'control') {
+      status.logs = db.logs(40);
       status.posting = poster.activity();
       status.inventory = inventory.status();
     }

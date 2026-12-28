@@ -157,6 +157,7 @@ nav .grp{font-size:var(--fs-sm);font-weight:500;color:var(--sideMut);padding:var
 .sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s1) 0;border-top:1px solid var(--sideLine)}
 .pill{font-size:var(--fs-sm);padding:var(--s-6px) var(--s2);border-radius:var(--r-sm);color:var(--sideInk);display:flex;align-items:center;gap:var(--s2)}
 .pill::before{content:"";width:8px;height:8px;border-radius:var(--r-circle);background:var(--sideMut);flex:none}
+.pill.halt::before{background:var(--ball1)}
 .pill.run::before{background:var(--scan-running);box-shadow:0 0 0 4px rgba(var(--scan-running-rgb), .25);animation:pulse 1.8s ease-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 7px rgba(var(--scan-running-rgb), 0)}}
 .qa{display:flex;gap:var(--s-6px)}.qa button{flex:1}
@@ -620,8 +621,8 @@ tr.rsep:hover td{background:var(--warnbg)}
     <div id="accBody"></div>
     <p class="warnline">Quét nhiều tài khoản cùng lúc dễ bị Facebook chú ý. Tài khoản gặp yêu cầu xác minh sẽ tự dừng.</p>
     <details id="ctl_scores">
-      <summary>Chấm điểm tài khoản</summary>
-      <select aria-label="Kỳ chấm điểm" id="sc_days" style="margin-left:var(--s-6px)"><option value="1">hôm nay</option><option value="3" selected>3 ngày</option><option value="7">7 ngày</option></select>
+      <summary>Hiệu quả tài khoản quét</summary>
+      <select aria-label="Kỳ xem hiệu quả" id="sc_days" style="margin-left:var(--s-6px)"><option value="1">hôm nay</option><option value="3" selected>3 ngày</option><option value="7">7 ngày</option></select>
       <div style="overflow:auto"><table><thead><tr><th>Tài khoản</th><th>Nguồn</th><th class="num">Giờ quét</th><th class="num">Đọc</th><th class="num">Bài mới</th><th class="num">MUA mới</th><th class="num">% bài mới</th><th class="num">% rác</th><th class="num">Giá trị / giờ</th><th>Điểm</th><th>Nhận xét</th></tr></thead><tbody id="scBody"></tbody></table></div>
       <p class="mut" style="margin:var(--s-6px) 0 var(--s-14px)">Tự đo khi quét (bắt đầu đếm từ bản 1.8). <b>Bài mới</b> = bài liên quan acc này tìm thấy <b>trước</b> các acc khác. <b>Giá trị</b> = bài mới + 2 × MUA mới, chia cho giờ quét; acc tốt nhất = 10 điểm. <span id="cleanInfo"></span></p>
     </details>
@@ -651,13 +652,9 @@ tr.rsep:hover td{background:var(--warnbg)}
         <span class="warnline">Tải lại liên tục dễ bị Facebook để ý hơn quét nhóm – chỉ bật khi em đang rảnh; gặp checkpoint app tự dừng hẳn.</span></p>
     </details>
   </div>
-  <div class="card">
+  <div class="card" id="ctl_session" hidden>
     <h2>Phiên này</h2>
-    <div class="mut" id="phase"></div>
-    <div class="mut" id="sp_stat" style="font-size:var(--fs-sm);margin:var(--s1) 0 var(--s-14px)"></div>
     <div class="grid" id="sess"></div>
-    <h3>Toàn bộ kho</h3>
-    <div class="grid" id="tot"></div>
   </div>
   <details class="card" id="ctl_trouble">
     <summary>Khi có trục trặc</summary>
@@ -675,8 +672,12 @@ tr.rsep:hover td{background:var(--warnbg)}
       <button class="btn" type="button" id="exitRefresh">Làm mới</button>
       <div class="log" id="exitLog" role="status"></div>
     </details>
+    <h3>Bài đã đọc</h3>
+    <p class="mut" id="sp_stat"></p>
+    <div class="grid" id="tot"></div>
+    <h3>Nhật ký</h3>
+    <div class="log" id="log"></div>
   </details>
-  <div class="card"><h2>Nhật ký</h2><div class="log" id="log"></div></div>
 </section>
 
 <section id="inbox"></section>
@@ -1593,15 +1594,12 @@ function ctlState(id, label, detail = '', tone = '') {
   }
 }
 function renderControlStatus({ scanner, posting, inventory }) {
-  const running = scanner.accounts.filter(a => a.running);
-  const scanning = running.length;
-  const enabled = scanner.accounts.filter(a => a.enabled).length;
-  const resting = scanning > 0 && running.every(a => a.nextRoundAt > Date.now());
-  const scanLabel = scanning ? (resting ? 'Chờ vòng sau' : 'Đang quét') : scanner.alert ? 'Đã dừng vì cảnh báo' : 'Đang nghỉ';
-  const scanDetail = [scanning ? scanning + '/' + enabled + ' tài khoản đang chạy' : enabled + ' tài khoản đã bật',
-    scanner.nextRoundAt ? 'Vòng sau ' + ctlDateTime.format(scanner.nextRoundAt) : '', scanner.alert].filter(Boolean).join(' · ');
-  ctlState('#ctl_scanState', scanLabel, scanDetail,
-    scanner.alert ? 'warning' : scanning ? 'active' : '');
+  const running = scanner.accounts.filter(a => a.running).length, label = scanLabel(scanner.accounts), halted = scanHalted(scanner.accounts);
+  const enabled = scanner.accounts.filter(a => a.enabled || a.running).length;
+  const detail = [running ? running + '/' + enabled + ' tài khoản đang chạy' : enabled + ' tài khoản đã bật',
+    running && scanner.nextRoundAt ? 'Vòng sau ' + ctlDateTime.format(scanner.nextRoundAt) : '',
+    running && halted ? halted + ' tài khoản dừng vì cảnh báo' : ''].filter(Boolean).join(' · ');
+  ctlState('#ctl_scanState', label, detail, halted ? 'warning' : running ? 'active' : '');
 
   if (!posting) ctlState('#ctl_postState', 'Chưa có trạng thái');
   else {
@@ -1672,17 +1670,18 @@ async function tick() {
   $('#ctl_slow').textContent = 'Việc nền chậm trong 30 phút · ' + ((s.slowJobs || [])
     .map(r => r.name + ' ×' + r.count + ' (cao nhất ' + r.max + ' ms)').join(' · ') || 'chưa ghi nhận');
   scanControls.render(s.settings, sc);
-  $('#pill').textContent = sc.running ? (sc.multi ? `Đang quét ${sc.accounts.filter(a => a.running).length} tài khoản` : sc.sourcesTotal ? `Đang quét ${sc.sourceIdx}/${sc.sourcesTotal}` : `Trang cá nhân · lượt ${sc.sourceIdx}`) : sc.browserOpen ? 'Trình duyệt đang mở' : 'Đang nghỉ';
-  $('#pill').classList.toggle('run', sc.running);
-  $('#phase').textContent = sc.phase + (sc.nextRoundAt ? ` – vòng sau lúc ${new Date(sc.nextRoundAt).toLocaleTimeString('vi-VN')}` : '');
   $('#alert').classList.toggle('on', !!sc.alert); $('#alertTxt').textContent = sc.alert ? sc.alert + (sc.alertChrome ? '.' : ' – tài khoản đó đã dừng hẳn (các tài khoản khác vẫn chạy). Em mở trình duyệt của nó xem Facebook báo gì, xử lý xong mới quét lại.') : '';
   const ss = sc.session;
-  if (tab === 'ctl') setH('#sess', stat(ss.read, 'bài đã đọc') + stat(ss.new, 'bài mới') + stat(ss.dup, 'gộp trùng') + stat(ss.known, 'đã có từ trước') + stat((ss.off || 0) + (ss.skip || 0) + (ss.black || 0), 'không liên quan (bỏ)')
-    + (ss.read > 20 && !ss.gql ? '<div class="stat" style="grid-column:1/-1"><div class="l warnline">⚠ chưa đọc được gói dữ liệu Facebook nào – mở Khi có trục trặc → Chụp mẫu trang rồi gửi chị</div></div>' : ''));
+  if (tab === 'ctl') {
+    const unread = ss.read > 20 && !ss.gql;
+    $('#ctl_session').hidden = !sc.running && !unread;
+    setH('#sess', stat(ss.read, 'bài đã đọc') + stat(ss.new, 'bài mới') + stat(ss.dup, 'gộp trùng') + stat(ss.known, 'đã có từ trước') + stat((ss.off || 0) + (ss.skip || 0) + (ss.black || 0), 'không liên quan (bỏ)')
+      + (unread ? '<div class="stat" style="grid-column:1/-1"><div class="l warnline">⚠ chưa đọc được gói dữ liệu Facebook nào – mở Khi có trục trặc → Chụp mẫu trang rồi gửi chị</div></div>' : ''));
+  }
   const c = s.counts;
   if (tab === 'ctl') setH('#tot', stat(c.uniq || 0, 'bài (không tính trùng)') + stat(c.withLink || 0, 'bài có link') + stat(c.today || 0, 'lấy trong 24 giờ') + stat(c.dealers || 0, 'Dealer') + stat(c.black || 0, 'black list'));
   navBadge($('#rdCnt'), c.rdNew, 'bài Cần mua ở HCM chưa duyệt trong 3 ngày, không tính Dealer');
-  if (tab === 'ctl') setH('#log', s.logs.map(l => `<div class="${l.level === 'alert' ? 'alert-l' : l.level}">${new Date(l.t).toLocaleString('vi-VN')} · ${esc(l.msg)}</div>`).join(''));
+  if (tab === 'ctl' && s.logs) setH('#log', s.logs.map(l => `<div class="${l.level === 'alert' ? 'alert-l' : l.level}">${new Date(l.t).toLocaleString('vi-VN')} · ${esc(l.msg)}</div>`).join(''));
   if (tab === 'set') $('#aiState').textContent = s.ai.active && s.ai.active.length ? `Thứ tự dùng: ${s.ai.active.join(' → ')} · AI đã đọc ${s.ai.done} bài` : 'Chưa có key nào → chỉ dùng luật từ khoá.';
   if (tab === 'set') drawProv(s.ai, s.settings);
 }

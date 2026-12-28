@@ -252,7 +252,7 @@ class Scanner {
   async openForLogin() {
     await this.launch();
     await this.page.goto('https://www.facebook.com/', { waitUntil: 'domcontentloaded' }).catch(() => { });
-    this.status.phase = 'Trình duyệt đã mở – em đăng nhập Facebook cho tài khoản này rồi bấm "Bắt đầu quét"';
+    this.status.phase = 'trình duyệt đang mở, đăng nhập Facebook xong thì bấm Quét';
   }
   /* v1.8: Facebook giữ RAM rất lâu trong 1 tab → cứ browserRefreshMinutes phút thì mở tab mới, đóng tab cũ (giữ đăng nhập) */
   async freshPage(s) {
@@ -365,7 +365,7 @@ class Scanner {
 
   /* Chụp mẫu HTML trang đang mở (6 bài đầu) để chị sửa bộ đọc khi Facebook đổi giao diện */
   async snapshot() {
-    if (!this.page) throw new Error('Trình duyệt chưa mở. Bấm "Mở trình duyệt", vào 1 nhóm rồi chụp lại.');
+    if (!this.page) throw new Error('Trình duyệt chưa mở. Bấm "Đăng nhập" ở một tài khoản quét, vào 1 nhóm rồi chụp lại.');
     const r = await this.page.evaluate(MSG => {
       const feed = document.querySelector('[role="feed"]');
       // v1.6: chỉ lấy khung có nội dung bài, tối đa 15 bài
