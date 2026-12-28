@@ -406,14 +406,9 @@ const routes = {
   'POST /api/post/fb-avatar': b=>fbPreview.avatar(b.acc,b.data??null),
   ...web.routes,
   'POST /api/web/inbox': inbox.handle,
-  'GET /api/prices': () => {
-    const driveView = drive.state();
-    const photos = new Map(driveView.rows.map(r=>[r.id,r]));
-    return web.prices.list().map(row => {
-      const f = photos.get(row.id);
-      if (f?.photos?.[0]) row.cover = '/drive-thumb?w=160&dir='+encodeURIComponent(f.dir)+'&f='+encodeURIComponent(f.photos[0]);
-      return row;
-    });
+  'GET /api/prices': async () => {
+    const covers = await require('./src/warehouse').smallCovers(db);
+    return web.prices.list().map(row => ({...row,cover:covers.get(row.id) || row.cover}));
   },
   'GET /api/prices/item': (_,u) => web.prices.detail(u.searchParams.get('id') || ''),
   'POST /api/prices': b => {

@@ -453,7 +453,13 @@ window.warehouse = (() => {
   // Đổi tab luôn qua show('warehouse',sub): navigation giữ địa chỉ và che vốn khi rời Bảng giá.
   // Không có sub thì về lưới, giữ nguyên bộ lọc đang dùng.
   function open(sub) {
-    mode = sub || 'catalog';
+    const next = sub || 'catalog';
+    if (next==='prices' && mode!=='prices') pricePanel.filter({query,category});
+    if (next!=='prices' && mode==='prices') {
+      ({query,category} = pricePanel.filter());
+      $('#wh_query').value = query;
+    }
+    mode = next;
     if (mode==='prices') window.pricePanel.open();
     if (mode==='issues') countFolders();
     draw();
@@ -462,6 +468,7 @@ window.warehouse = (() => {
   // Nơi khác dẫn tới danh sách món còn thiếu, ví dụ Tổng quan web.
   function openChecks() {
     clearFilter();
+    pricePanel.filter({query,category});
     show('warehouse','issues');
   }
   function clearFilter() {
@@ -531,6 +538,7 @@ window.warehouse = (() => {
       case 'waiting': {
         const viewing = mode==='catalog' && state==='waiting';
         clearFilter();
+        pricePanel.filter({query,category});
         if (!viewing) state = 'waiting';
         if (mode!=='catalog') return show('warehouse');
         break;

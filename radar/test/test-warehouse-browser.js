@@ -38,8 +38,9 @@ after(async () => {
 });
 
 const DAY = 86400e3;
+const KINDS = { 'Chuôi': 'chuoi', 'Ngọn': 'ngon', 'Bao': 'bao', 'Cơ nguyên cây': 'nguyen bo', 'Phá': 'pha' };
 const item = (code, name, type, price, web, posts, more = {}) => ({ id: 'm' + code, kg: false, code, name, price, priceUp: null, priceWeb: null, displayPrice: price && Math.ceil(price * 1.03 / 50000) * 50000,
-  sold: false, specs: { type, brand: '' }, updatedAt: 1, prefs: { hidden: web.state === 'hidden', gridCover: '' }, photos: ['1.jpg', '2.jpg', '3.jpg'], dir: 'Kho/' + type + '/' + code, clips: [], missing: [], category: '', at: 0,
+  sold: false, specs: { type, brand: '' }, updatedAt: 1, prefs: { hidden: web.state === 'hidden', gridCover: '' }, photos: ['1.jpg', '2.jpg', '3.jpg'], dir: 'Kho/' + type + '/' + code, clips: [], missing: [], category: KINDS[type], at: 0,
   web: { live: null, next: null, why: '', ...web }, posts: { active: 0, jobs: [], groups: 0, lastAt: 0, ...posts }, ...more });
 const on = (n = 1) => ({ active: n, jobs: Array.from({ length: n }, (_, i) => ({ id: i + 1, title: 'Bài ' + i, kind: '', acc: 'a1', active: true })), groups: 12, lastAt: Date.now() - DAY });
 const live = price => ({ state: 'live', live: price, next: price });
@@ -74,7 +75,7 @@ async function open(t, state = {}, options = {}) {
     return r.fulfill({ contentType: 'image/jpeg', headers: { 'Cache-Control': 'no-store' }, body: pictures[Number(url.searchParams.get('dir').at(-1).charCodeAt()) % pictures.length] });
   });
   await page.route('**/api/stock/import', r => r.fulfill({ json: { rows: [{ kind: 'new', canCreate: true }, { kind: 'blocked', canCreate: false }, { kind: 'ignored', canCreate: false }], sold: { rows: [] } } }));
-  await page.route('**/api/prices', r => r.fulfill({ json: [] }));
+  await page.route('**/api/prices', r => r.fulfill({ json: mock.prices || [] }));
   await page.route('**/api/warehouse', async r => {
     mock.reads++;
     const data = structuredClone(mock.data), status = mock.status || 200;
@@ -183,7 +184,7 @@ test('tìm không dấu theo mã, tên, hãng, loại; sắp xếp; bộ lọc v
   await page.evaluate(() => show('warehouse'));
   assert.equal(await page.evaluate(() => scrollY), top);
   assert.match(await more(page).innerText(), /Ngọn/);
-  assert.equal(await page.inputValue('#wh_type'), 'Ngọn');
+  assert.equal(await page.inputValue('#wh_type'), 'ngon');
   assert.equal(await page.inputValue('#wh_sort'), 'high');
   assert.equal(await page.evaluate(() => oldImage.isConnected), true);
   await page.reload();
@@ -458,6 +459,78 @@ test('Cần kiểm tra, Đồng bộ và Bài đơn', async t => {
   assert.equal(await page.evaluate(() => composed), 'm012');
 });
 
+test('số Cần kiểm tra chỉ đếm việc chặn bán, thiếu thông số nằm ở mục riêng; bài đang tắt có ghi trên thẻ', async t => {
+  const data = DATA(), off = { jobs: [{ id: 9, title: 'Bài cũ', kind: '', acc: 'a1', active: false }] };
+  data.rows[0].missing = ['Hãng', 'Ren'];
+  data.rows[1].missing = ['Loại', 'Hãng'];
+  data.rows[2].missing = ['Đầu tẩy'];
+  data.rows[3].posts = { ...data.rows[3].posts, ...off };
+  const { page } = await open(t, { data });
+  assert.equal(await page.locator('#wh_todo').textContent(), ' · 2');
+  assert.equal(await card(page, 'm031').locator('.wh-line').innerText(), 'Bài đang tắt');
+  await page.selectOption('#wh_state', 'nopost');
+  assert.ok((await codes(page)).includes('m031'), 'lọc và thẻ nói cùng một điều');
+  await page.locator('[data-wh=issues]').click();
+  assert.deepEqual(await page.locator('#wh_checks button').allInnerTexts(),
+    ['Tất cả · 2', 'Thiếu ảnh · 1', 'Thiếu giá · 1', 'Chưa phân loại · 1', 'Thiếu thông số · 3']);
+  assert.equal(await card(page, 'm012').locator('.wh-line').innerText(), 'Cần bổ sung Loại');
+  await page.locator('[data-key=specs]').click();
+  assert.deepEqual((await codes(page)).sort(), ['m012', 'm013', 'm045']);
+  assert.equal(await card(page, 'm012').locator('.wh-line').innerText(), 'Cần bổ sung Hãng');
+});
+
+test('lưới và Bảng giá giữ chung từ khoá, loại; Bảng giá tìm và gọi loại như Kho', async t => {
+  const row = (code, name, category, more) => ({ id: 'm' + code, name, code, category, type: '', brand: '', kg: false, posting: true, dang: 3000000, up: null, web: null, at: 0, legacy: null, cover: '', ...more });
+  const prices = [row('012', 'Ngọn Mẫu Một', 'ngon', { brand: 'Acme Nhật' }), row('013', 'Ngọn Mẫu Hai', 'ngon', { posting: false }), row('045', 'Chuôi Mẫu Đen', 'chuoi')];
+  const { page } = await open(t, { prices });
+  const listed = () => page.locator('#pr_table [data-pr-row]').evaluateAll(list => list.map(el => el.dataset.prRow));
+  await more(page).click();
+  await page.selectOption('#wh_type', 'Ngọn');
+  await page.fill('#wh_query', '#12');
+  await page.locator('[data-wh=prices]').click();
+  await page.locator('#pr_table [data-pr-row]').first().waitFor();
+  assert.deepEqual([await page.inputValue('#pr_find'), await page.inputValue('#pr_type'), await listed()], ['#12', 'ngon', ['m012']]);
+  assert.equal(await oneLine(page.locator('#pr_table .pr-product small').first()), '012 · Ngọn');
+  for (const text of ['012', 'nhat acme', '12 ngon']) {
+    await page.fill('#pr_find', text);
+    assert.deepEqual(await listed(), ['m012'], text);
+  }
+  await page.selectOption('#pr_type', 'chuoi');
+  await page.fill('#pr_find', 'den mau');
+  await page.locator('[data-wh=catalog]').click();
+  assert.deepEqual([await page.inputValue('#wh_query'), await page.inputValue('#wh_type'), await codes(page)], ['den mau', 'chuoi', ['m045']]);
+  // Món chỉ có ở tab Chưa đăng thì mở đúng tab đó.
+  await page.fill('#wh_query', '');
+  await more(page).click();
+  await page.selectOption('#wh_type', '');
+  await page.fill('#wh_query', '013');
+  await page.locator('[data-wh=prices]').click();
+  await page.locator('[data-pr-row=m013]').waitFor();
+  // Từ Trang chủ vào món thiếu giá, hay từ web vào Cần kiểm tra, thì bỏ từ khoá cũ.
+  await page.evaluate(() => { show('home'); pricePanel.fromHome(); });
+  assert.deepEqual([await page.inputValue('#pr_find'), await page.inputValue('#pr_filter')], ['', 'missing']);
+  await page.fill('#pr_find', 'abc');
+  await page.evaluate(() => warehouse.openChecks());
+  assert.equal(await page.inputValue('#wh_query'), '');
+  assert.deepEqual(await codes(page), ['m050']);
+});
+
+test('nơi khác gọi warehouse.deploy: hỏi như cũ, báo lỗi tại chỗ', async t => {
+  let bad = true;
+  const { page, mock } = await open(t, { reply: { deploy: () => bad ? { status: 400, json: { error: 'Mất mạng' } } : { json: { message: 'Đã đăng lên lccues.com' } } } });
+  await page.evaluate(() => { show('home'); const b = document.createElement('button'); b.id = 'thu'; document.body.append(b); });
+  const deploy = () => page.evaluate(() => window.warehouse.deploy(document.querySelector('#thu')));
+  mock.accept = false;
+  assert.equal(await deploy(), false);
+  assert.equal(mock.calls.length, 0);
+  mock.accept = true;
+  assert.equal(await deploy(), false);
+  assert.match(await page.locator('#flash').innerText(), /Chưa đăng được\. Mất mạng/);
+  bad = false;
+  assert.equal(await deploy(), true);
+  assert.match(mock.asked.at(-1), /^Đăng bản mới lên lccues\.com\?/);
+});
+
 test('Cần kiểm tra chỉ có loại đang có món, về lưới vẫn giữ loại đang lọc', async t => {
   const data = DATA();
   Object.assign(data.rows[0], { photos: [], missing: ['Ảnh'] });
@@ -466,7 +539,7 @@ test('Cần kiểm tra chỉ có loại đang có món, về lưới vẫn giữ
   await more(page).click();
   await page.selectOption('#wh_type', 'Bao');
   await page.locator('[data-wh=issues]').click();
-  assert.deepEqual(await kinds(), ['Mọi loại', 'Chuôi', 'Ngọn']);
+  assert.deepEqual(await kinds(), ['Mọi loại', 'Ngọn', 'Chuôi']);
   assert.deepEqual(await codes(page), ['m045', 'm050']);
   await page.locator('[data-wh=check][data-key=price]').click();
   assert.deepEqual(await kinds(), []);
