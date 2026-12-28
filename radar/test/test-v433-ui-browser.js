@@ -664,7 +664,7 @@ test('màn hẹp cuộn menu riêng, không đè tiêu đề và giữ tab đã 
   }
 });
 
-test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng bàn phím và giữ thẻ khi tải lại', async t => {
+test('Thanh Kênh Facebook ưu tiên lịch và khách hỏi, mở Nâng cao bằng bàn phím và giữ thẻ khi tải lại', async t => {
   const page = await navigationPage(t);
   await page.goto(base + '/#post/cal');
   await page.waitForFunction(() => !!PO);
@@ -699,7 +699,7 @@ test('Thanh Đăng bài ưu tiên lịch và khách hỏi, mở Nâng cao bằng
   }
   assert.equal(await page.locator('#po_tab_insights, #po_tab_kg').count(), 0);
   await more.click();
-  await advanced.getByRole('tab',{name:'Lịch sử gửi'}).click();
+  await advanced.getByRole('tab',{name:'Đối soát'}).click();
   await page.reload();
   await expectPage(page,'post/rep');
   assert.equal(await advanced.locator('button:visible').count(),1);
@@ -801,7 +801,7 @@ test('Radar xoá lịch sử lệnh cũ, giữ phím mặc định của trình 
 });
 
 for (const [width,theme] of [[1366,'light'],[640,'dark']]) {
-  test('Đăng bài gọn · tìm, sửa, lọc, mở công cụ và giữ cài đặt ở '+width+'px', async t => {
+  test('Kênh Facebook gọn · tìm, sửa, lọc, mở công cụ và giữ cài đặt ở '+width+'px', async t => {
     const page = await navigationPage(t, {viewport:{width,height:850}, colorScheme:theme});
     await page.route(base + '/api/post/preview', r => r.continue());
     await page.route(base + '/api/post/fb-preview', r => r.continue());
@@ -877,17 +877,17 @@ for (const [width,theme] of [[1366,'light'],[640,'dark']]) {
     await page.locator('#po_lists [title="Đổi tên"]').waitFor();
     await fits();
     await go('cfg');
-    assert.equal(await page.locator('.po-settings input:visible').count(),3,'chỉ hiện giờ bắt đầu, giờ kết thúc và mức tối đa');
-    await page.locator('#po_cfgMore > summary').click();
+    await page.locator('#pl_levels button').first().waitFor();
+    assert.equal(await page.locator('#pl_levels button').count(),3);
+    assert.equal(await page.locator('.po-settings details[open]').count(),0,'phần ít dùng thì đóng sẵn');
+    assert.equal(await page.locator('#po_saveBar').isVisible(),false);
     await page.locator('#po_first > summary').click();
     await page.locator('#pb_firstT').fill('Mẫu chưa lưu');
-    await page.locator('#po_safe > summary').click();
+    assert.equal(await page.locator('#po_saveBar').isVisible(),true);
     await fits();
     await go('rep');
     assert.equal(requests.includes('/api/post/mycomments'),false);
     await Promise.all([page.waitForRequest('**/api/post/mycomments?*'),page.locator('#po_activity summary').click()]);
-    await page.locator('#po_history > summary').click();
-    await page.locator('#po_runs tr').first().waitFor();
     await go('cfg');
     await page.locator('#po_first > summary').click();
     assert.equal(await page.locator('#pb_firstT').inputValue(),'Mẫu chưa lưu');

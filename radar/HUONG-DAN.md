@@ -1,5 +1,15 @@
 # LC Radar – Hướng dẫn
 
+## v5.77.0 – Kênh Facebook: bảo vệ acc, cài đặt gọn lại
+
+- **Đăng bài đổi tên thành Kênh Facebook.** Phím Alt+2 và đường dẫn cũ vẫn dùng được.
+- **Thanh đầu trang:** bật tắt bình luận đầu và up, chọn số lần up mỗi ngày, kéo tỷ lệ giữa hai bên. Chỉnh là lưu ngay. Trước đây ô tỷ lệ up gần như không có tác dụng, giờ mỗi bên dùng đúng phần của mình.
+- **Cài đặt đăng bài làm lại:** chọn một trong ba mức **An toàn** (30 nhóm mỗi ngày cho một acc), **Vừa** (60), **Nhiều** (120, dễ bị giới hạn). Muốn chỉnh riêng thì sửa ở dưới, thanh **Lưu cài đặt** chỉ hiện khi có thay đổi. Cập nhật xong app giữ nguyên số em đang dùng, chưa tự đổi mức. Facebook không công bố giới hạn nên ba mức này là ước lượng.
+- **Hết nghỉ thì chạy nhẹ 3 ngày:** tối đa 10, 15 rồi 25 nhóm, chưa up và chưa bình luận đầu. Trả lời khách vẫn chạy. Bấm Bỏ tạm nghỉ sớm cũng phải qua 3 ngày này. Tắt được trong Bảo vệ tài khoản.
+- **Không gửi dồn:** hai câu bình luận đầu hoặc up của cùng một acc cách nhau ít nhất 5 phút.
+- **Cảnh báo dễ đọc hơn:** thẻ tài khoản ghi rõ Facebook báo gì, thay cho đoạn chữ lẫn nút bấm.
+- **Bỏ Lịch sử gửi.** Trong Nâng cao còn **Đối soát**, gồm lượt gửi chưa rõ, bài cần sửa chữ, bài quá 1 tháng và bình luận của em.
+
 ## v5.76.0 – Tin Messenger của cả 3 acc tự vào tab Khách
 
 - **Một danh sách cho mọi tin:** tin nhắn thường và tin nhắn chờ của từng acc tự hiện trong tab Khách, cạnh bình luận dưới bài. Khoảng 10 giây đọc một lần.

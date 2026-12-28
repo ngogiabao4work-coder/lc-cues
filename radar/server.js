@@ -107,6 +107,7 @@ const upBlock = require('./src/up-block');
 const accHealth = require('./src/acc-health');
 const groupPool = require('./src/group-pool');
 const postProbe = require('./src/post-probe');
+const postLevels = require('./src/post-levels');
 const postRefused = require('./src/post-refused');
 const postExpire = require('./src/post-expire');
 const jobPhotos = require('./src/job-photos');
@@ -643,7 +644,7 @@ const routes = {
   },
   'POST /api/post/settings': b => { const k = ['postAuto', 'postSpeed', 'postRampStart', 'postRampMax', 'postGroupGapHours', 'postRepostMin', 'postRepostMax', 'postAutoGroupsMax', 'postWindow', 'postSkipDead', 'postBanned', 'postAccounts',
       'postUpOn', 'postUpTexts', 'postUpPerDay', 'postUpDays', 'postUpPricePct', 'postUpWindow', 'postUpShare', 'postUpPriceTexts', 'postReplyOn', 'postReplyTexts', 'postNotify', 'postLateMinutes',
-      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour', 'postProbe']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
+      'postPace', 'postExtraSafe', 'postBusyOn', 'postBusyN', 'postShuffle', 'postPresence', 'postImgVary', 'postFirstOn', 'postFirstTexts', 'postFirstDelay', 'postPeakFocus', 'postUpDelay', 'postUpCount', 'postUpGap', 'postWinMode', 'driveRoot', 'postWaitDays', 'postDeadGroups', 'postGroupDayMax', 'postReviewPerHour', 'postProbe', 'postEase']; const o = {}; for (const x of k) if (b[x] !== undefined) o[x] = b[x];
     const clamp = (key, a, z) => { if (o[key] !== undefined) o[key] = Math.max(a, Math.min(z, Number(o[key]) || a)); };
     clamp('postSpeed', 5, 120); clamp('postRampStart', 3, 150); clamp('postRampMax', 5, 200); clamp('postGroupGapHours', 1, 72); clamp('postGroupDayMax', 1, 10); clamp('postUpPerDay', 0, 8); clamp('postUpDays', 1, 5); clamp('postUpPricePct', 0, 100); clamp('postUpShare', 0.1, 1); clamp('postReviewPerHour', 1, autoReview.MAX_PER_HOUR); clamp('postRepostMin', 6, 336); clamp('postRepostMax', 6, 336); clamp('postAutoGroupsMax', 3, 300);
     if (typeof o.driveRoot === 'string') o.driveRoot = o.driveRoot.trim().replace(/[\\/]+$/, ''); clamp('postBusyN', 5, 200); clamp('postWaitDays', 1, 60); clamp('postDeadGroups', 10, 500); if (o.postPresence !== undefined) o.postPresence = Math.max(0, Math.min(3, Number(o.postPresence) || 0));
@@ -661,6 +662,13 @@ const routes = {
     if (loadChanged(before, poster.store.settings())) db.saveSettings({ postUpChangedAt: Date.now() });
     if ('driveRoot' in o) inventory.refreshDrive(false);
     if ('postAuto' in o) db.log('info', 'Đăng bài: ' + (o.postAuto ? 'BẬT tự chạy' : 'TẮT tự chạy')); poster.markReplan(); return { ok: true }; },
+  'POST /api/post/level': b => {
+    const before = poster.store.settings(), next = postLevels.settingsFor(b.level, before);
+    db.saveSettings(next);
+    if (loadChanged(before, poster.store.settings())) db.saveSettings({ postUpChangedAt: Date.now() });
+    db.log('info', 'Đăng bài: chuyển sang mức ' + postLevels.LEVELS.find(l => l.id === b.level).name);
+    return { ok: true, report: poster.replan(undefined, { fresh: true }) };
+  },
   'POST /api/post/job': async b => {
     const st=poster.store, J=require('./src/job-prices'), old=b.id?st.job(b.id):null;
     if(b.id&&!old)throw Object.assign(Error('Không còn bài'),{http:404});

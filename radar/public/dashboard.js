@@ -182,7 +182,7 @@ window.homePanel = (() => {
       ${p.accounts.length>1 ? `<div class="hm-account hm-all"><b>Cả ${p.accounts.length} acc</b>${count(t.live,t.sent,'lên')}${count(t.buyers,undefined,'khách hỏi')}</div>` : ''}
       ${legend(outcomes,t)}
       <p class="hm-caption">Tự đối soát: ${esc(p.autoReview)}</p>
-      <div class="hm-foot">${link('create','Tạo bài')}${link('rep','Lịch sử gửi')}</div>`;
+      <div class="hm-foot">${link('create','Tạo bài')}</div>`;
   }
   const upKinds = [['done','Đã up'],['unsure','Chưa xác nhận'],['skipped','Bỏ lượt']];
   const upReasons = [['full','Hết lượt trong ngày'],['hot','Bài đang tự nổi'],['busy','Acc bận'],['noBox','Không có ô bình luận']];
@@ -419,13 +419,11 @@ window.homePanel = (() => {
       case 'upPerDay': return ButtonUI.run(el,async()=>{
         const n = Number(el.dataset.n);
         try { await api('/api/post/settings','POST',{postUpPerDay:n}); } catch { return; }
-        $('#pu_pd').value = n;   // Cài đặt đăng bài đang mở dở cũng theo số mới, lưu sau không ghi lại số cũ
         modal.close();
         flash('Đã đổi còn '+n+' lần up mỗi ngày');
         return refresh();
       });
-      case 'rep': return window.poGoHistory(data.posting.period);
-      case 'fix': return window.poGoHistory(30,'fix');
+      case 'fix': return window.poGoFix();
       case 'refused': return postRefused.open();
       case 'paused':
         show('post','cal');

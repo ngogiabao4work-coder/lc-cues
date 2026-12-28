@@ -320,13 +320,12 @@ test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo
   await action(p,'create');
   await p.locator('#pe_title').waitFor();
   assert.equal(await p.locator('#pe_title').inputValue(),'Bài nháp');
-  for(const dest of ['cal','wait','review','rep']) {
+  for(const dest of ['cal','wait','review']) {
     await back();
     if (dest==='cal' || dest==='wait') {
       await p.locator('#nav [data-t=post]').click();
       await p.locator('#po_sub [data-p="'+dest+'"]').click();
     } else {
-      if (dest==='rep') await action(p,'posting');
       await action(p,dest);
     }
     const tab=dest==='review'?'rep':dest;
@@ -347,7 +346,7 @@ test('Mở tạo bài giữ nguyên nháp, khách hỏi, giá, lịch, báo cáo
   await p.locator('#r_body .empty').waitFor();
 });
 
-test('Thẻ Đăng bài đổi kỳ, Chi tiết mở Lịch sử gửi đúng kỳ, acc nghỉ và bài sai chữ có trong Cần xử lý',async t=>{
+test('Thẻ Đăng bài đổi kỳ, acc nghỉ và bài sai chữ có trong Cần xử lý',async t=>{
   const p=await open(t,640);
   const card=p.locator('.hm-posting');
   await p.selectOption('#hmWindow','7');
@@ -355,11 +354,7 @@ test('Thẻ Đăng bài đổi kỳ, Chi tiết mở Lịch sử gửi đúng k�
   await action(p,'posting');
   assert.equal((await numbers(p)).at(-1),'29 / 33 lên · 0 khách hỏi');
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await action(p,'rep');
-  await p.locator('#po_rdays [data-d="7"][aria-pressed=true]').waitFor();
-  await p.getByText('33 lượt',{exact:true}).waitFor();
-  assert.equal(await p.locator('#po_reportCharts, #po_linkBar, .po-report-stat').count(),0);
-  await p.locator('#nav [data-t=home]').click();
+  await p.keyboard.press('Escape');
   assert.equal(await p.inputValue('#hmWindow'),'7');
   const data=await (await p.request.get(base+'/api/home?period=today&posting=7')).json();
   const until=new Date(); until.setDate(until.getDate()+1); until.setHours(9,40,0,0);
@@ -372,8 +367,9 @@ test('Thẻ Đăng bài đổi kỳ, Chi tiết mở Lịch sử gửi đúng k�
   await card.getByText(/^Đang nghỉ tới 09:40 \d+\/\d+$/).waitFor();
   await p.keyboard.press('Escape');
   await action(p,'fix');
-  await p.getByText('0 lượt · Cần sửa chữ',{exact:true}).waitFor();
-  assert.equal(await p.locator('#po_rdays [data-d="30"]').getAttribute('aria-pressed'),'true');
+  await p.getByText('Không còn bài nào cần sửa chữ.',{exact:true}).waitFor();
+  assert.equal(new URL(p.url()).hash,'#post/rep');
+  assert.equal(await p.locator('#po_fix').isVisible(),false);
   await p.locator('#nav [data-t=home]').click();
   await action(p,'paused');
   await p.locator('#po_accs').waitFor();
@@ -440,7 +436,11 @@ test('Tỷ lệ up tự gợi ý giảm, hỏi lại rồi chỉ lưu đúng m�
   const after=await settings();
   assert.ok(after.upChangedAt>=now);
   assert.deepEqual({...after,upPerDay:5,upChangedAt:0},before);
-  assert.equal(await p.locator('#pu_pd').inputValue(),'3');
+  await p.keyboard.press('Escape');
+  await p.locator('#nav [data-t=post]').click();
+  await p.locator('#po_mix [data-mix=perDay]').waitFor();
+  assert.equal(await p.locator('#po_mix [data-mix=perDay]').inputValue(),'3');
+  await p.locator('#nav [data-t=home]').click();
   // Lưu lại đúng giá trị cũ thì không tính là đổi. Long tự đổi trong Cài đặt đăng bài thì có tính.
   const post=body=>fetch(base+'/api/post/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   await post({postUpPerDay:3,postUpDays:3,postUpShare:0.6,postUpChangedAt:1});

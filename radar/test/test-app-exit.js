@@ -88,7 +88,7 @@ test('nguồn giao diện cần dấu hiệu cùng origin và đường dẫn m�
   const headers = {origin:'http://localhost','sec-fetch-site':'same-origin','user-agent':'Chrome/111 secret',cookie:'secret'};
   const payload = {control:'qQuit',page:'post',view:'aa11bb22',input:'key',secret:'secret'};
   const ui = sourceOf('/api/app/exit',headers,payload);
-  assert.match(ui,/Giao diện · Đăng bài · cửa sổ aa11bb22 · bàn phím · Chrome/);
+  assert.match(ui,/Giao diện · Kênh Facebook · cửa sổ aa11bb22 · bàn phím · Chrome/);
   assert.doesNotMatch(ui,/secret/);
   assert.match(sourceOf('/api/quit',headers,payload),/Yêu cầu cục bộ/);
   assert.match(sourceOf('/api/app/exit',{'user-agent':'PowerShell'},payload),/không có Origin · PowerShell/);
