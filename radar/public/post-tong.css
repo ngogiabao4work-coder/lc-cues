@@ -1,4 +1,4 @@
-/* Đăng bài → Bài tổng. Hộp thoại: đầu và chân đứng yên, hai cột cuộn riêng. Màn hẹp xếp dọc. */
+/* Kênh Facebook → Bài tổng. Hộp thoại: đầu và chân đứng yên, hai cột cuộn riêng. Màn hẹp xếp dọc. */
 .pt-row{display:flex;align-items:center;gap:var(--s3);padding:var(--s3);margin-top:var(--s2);border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 .pt-row img,.pt-noimg{flex:none;width:56px;height:70px;object-fit:cover;border-radius:var(--r-chip);background:var(--card2)}
 .pt-row-main{flex:1;min-width:0;overflow-wrap:anywhere}

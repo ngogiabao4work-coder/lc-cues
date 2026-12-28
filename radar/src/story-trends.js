@@ -37,7 +37,7 @@ function createReader({get = fetch, now = Date.now} = {}) {
     try {
       const response = await get(SOURCE, {
         headers: {
-          'User-Agent':'LC-Radar/5.77 (+https://github.com/ngogiabao4work-coder/lc-cues; chart metadata)',
+          'User-Agent':'LC-Radar/' + require('../package.json').version + ' (+https://github.com/ngogiabao4work-coder/lc-cues; chart metadata)',
           Accept:'text/html',
         },
         redirect:'error', signal:AbortSignal.timeout(8000),

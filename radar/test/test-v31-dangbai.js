@@ -134,6 +134,9 @@ const srv = http.createServer((req, res) => {
 });
 async function waitFor(fn, ms, what) { const t = Date.now(); while (Date.now() - t < ms) { if (await fn()) return true; await new Promise(r => setTimeout(r, 300)); } throw new Error('Hết giờ chờ: ' + what); }
 
+/* Hai câu tự gửi (bình luận đầu, up) phải cách nhau vài phút: lùi giờ câu trước để test không phải chờ. */
+const passOwnGap = x => x.prepare("UPDATE pact SET t = t - 600000 WHERE kind IN ('first','up')").run();
+
 async function testPublicationLayouts(engine, st) {
   const db = engine.db, x = st.x, runner = engine.runner('ba');
   db.saveSettings({ postAuto: true, postPausedUntil: {}, postWindow: ['00:00', '23:59'], postFirstOn: true, postUpOn: true,
@@ -154,6 +157,9 @@ async function testPublicationLayouts(engine, st) {
     await runner.maintenance(true);
     x.prepare('UPDATE ppost SET nextUpAt = 1 WHERE id = ?').run(rowId);
     await runner.maintenance();
+    assert.equal(FB.comments.slice(before).filter(c => c.id === id && c.text === 'Em cập nhật món thử').length, 0, 'up phải chờ cách bình luận đầu');
+    passOwnGap(x);
+    await runner.maintenance();
     const posted = FB.comments.slice(before).filter(c => c.id === id);
     outcomes.push({ layout, posted: posted.map(c => c.text), error: x.prepare('SELECT upNote FROM ppost WHERE id = ?').get(rowId).upNote });
     if (layout === 'unknown') {
@@ -162,6 +168,7 @@ async function testPublicationLayouts(engine, st) {
       await runner.maintenance();
     }
     x.prepare('UPDATE ppost SET firstAt = 0, nextCheckAt = ?, nextUpAt = ?, upsMax = 0 WHERE id = ?').run(Date.now()+H, Date.now()+H, rowId);
+    passOwnGap(x);
   }
   const shotDir = path.join(process.env.LCR_DATA_DIR, 'post-shots');
   const files = fs.existsSync(shotDir) ? fs.readdirSync(shotDir).filter(name => /^ba-layout-unknown-.*-root\.(json|png)$/.test(name)) : [];
@@ -328,12 +335,12 @@ async function runLayoutSuite(port) {
   const g1p = x.prepare(`SELECT * FROM ppost WHERE gid = 'g1'`).get();
   ok(g1p.firstAt > Date.now() + 10 * 60e3 && g1p.firstAt < Date.now() + 61 * 60e3, 'bài đăng thẳng: hẹn bình luận đầu 15–60 phút sau');
   ok(x.prepare(`SELECT firstAt FROM ppost WHERE status = 'cho_duyet'`).get().firstAt === 0, 'bài chờ duyệt: không hẹn bình luận đầu');
-  x.prepare('UPDATE ppost SET firstAt = 1 WHERE id = ?').run(g1p.id);
+  x.prepare('UPDATE ppost SET firstAt = 1 WHERE id = ?').run(g1p.id); passOwnGap(x);
   r.enqueue({ kind: 'maint', id: 0 }); await waitFor(() => !r.busy && !r.queue.length, 120e3, 'bình luận đầu');
   const fc = FB.comments.filter(c => c.id === fbId && c.replyTo == null);
   ok(fc.length === 1 && fc[0].text === 'Giá 1m8 có fix, ib em nha' && x.prepare('SELECT firstDone FROM ppost WHERE id = ?').get(g1p.id).firstDone === 1, 'bình luận đầu: điền giá kiểu Long (1m8), bỏ câu có chữ cấm: "' + (fc[0] && fc[0].text) + '"');
   db.saveSettings({ postFirstTexts: ['{Cây vẫn còn|Món này còn hàng} nha'] });
-  x.prepare("UPDATE ppost SET firstAt = 1 WHERE gid = 'g2'").run();
+  x.prepare("UPDATE ppost SET firstAt = 1 WHERE gid = 'g2'").run(); passOwnGap(x);
   r.enqueue({ kind: 'maint', id: 0, firstOnly: true });
   await waitFor(() => !r.busy && !r.queue.length, 120e3, 'bình luận bổ sung');
   const followups = FB.comments.filter(c => c.id === g2id && c.replyTo == null);

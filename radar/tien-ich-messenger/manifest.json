@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LC Radar – Tin nhắn",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimum_chrome_version": "120",
   "description": "Đọc danh sách chat đang hiện trên trang Messenger rồi đưa về LC Radar trong máy. Không bấm, không gửi gì trên Facebook.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA2d8B+C5NejLHgcHJqIg6gfIpkmnbFxybb9NSWboY4hEkO3lEjT45vtUplhJWF9iDgFB2t9apRlQe7JplUKhRuxgYNNRYhQeffYbJ7WkYHMHGTWXe8U0vDUxCclmL4EaCAhTI3ymuiFmEmmsnG75VuxzvaLBTZDHNtE/VRLxfjYY9+A7naqgLZtxztbR6c3NvnPwu4zOh97RwfzZkkjkXXGOtELAkPVkTXyFS5m9MU/sM0UXlOkam5N5lLnt1fDAOezNAIGoaSB2Cxv+ySvuCJebn5d3K8cPNK2lg3Nck+kb2Ts9C5CdbKufzRn6Pzp9zv13BKuWIsGvK58steiBkSwIDAQAB",

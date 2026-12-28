@@ -1,10 +1,10 @@
-/* v3.4 – Đăng bài: tab con + LỊCH ĐĂNG tuần (lấy cách bày của web lc-cues, nối thẳng với máy đăng) */
+/* v3.4 – Kênh Facebook: tab con + LỊCH ĐĂNG tuần (lấy cách bày của web lc-cues, nối thẳng với máy đăng) */
 :root{
   --t-ngon:#08776E; --t-bao:#9C660E; --pc-hh:56px; --pc-now:#D3312B;
 }
 :root[data-theme="dark"]{--t-ngon:#62D6C3; --t-bao:#F4C163; --pc-now:#FF6B5E}
 
-/* tab con của Đăng bài */
+/* tab con của Kênh Facebook */
 .posub{display:flex;gap:var(--s-2px);border-bottom:1px solid var(--line);margin:var(--s1) 0 var(--s-14px);overflow-x:auto;scrollbar-width:none}
 .posub button{display:inline-flex;align-items:center;gap:var(--s-7px);border:0;border-bottom:2.5px solid transparent;background:none;color:var(--mut);padding:var(--s-10px) var(--s-14px);font:inherit;font-size:var(--fs-md);font-weight:600;cursor:pointer;white-space:nowrap}
 .posub button:hover{color:var(--ink)}
@@ -137,7 +137,6 @@ nav button.pc-live::after{content:"";width:8px;height:8px;border-radius:var(--r-
 @media (prefers-reduced-motion:reduce){nav button.pc-live::after{animation:none}}
 
 /* v3.6 – Cài đặt Bảo vệ acc / Bình luận đầu */
-.pb{margin-bottom:var(--s3)}
 .pb-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s4);align-items:center;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
 .pb-row:last-of-type{border-bottom:0}
 
@@ -150,7 +149,6 @@ nav button.pc-live::after{content:"";width:8px;height:8px;border-radius:var(--r-
 .pb-sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:var(--r-circle);background:var(--white);box-shadow:0 1px 3px rgba(var(--black-rgb), .25);transition:transform .15s}
 .pb-sw input:checked+i{background:var(--side)}.pb-sw input:checked+i::after{transform:translateX(18px)}
 .pb-sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}
-.pb-est{background:var(--card2);border-radius:calc(var(--r-sm) + var(--r-step));padding:var(--s-10px) var(--s3);font-size:var(--fs-sm);margin-top:var(--s-6px)}
 .pc-warnbox{background:color-mix(in srgb,var(--ball1) 13%,var(--card));border:1px solid color-mix(in srgb,var(--ball1) 55%,transparent);border-radius:calc(var(--r-sm) + var(--r-step));padding:var(--s-9px) var(--s3);font-size:var(--fs-sm)}
 .pc-warnbox ul{margin:var(--s1) 0 0;padding-left:var(--s-18px)}
 

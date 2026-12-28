@@ -130,7 +130,7 @@ const navigation = (() => {
     link.focus({preventScroll: true});
   });
 
-  $('#po_sub').setAttribute('aria-label', 'Đăng bài');
+  $('#po_sub').setAttribute('aria-label', 'Kênh Facebook');
   moreTabs.addEventListener('click', e => {
     const open = moreTabs.getAttribute('aria-expanded') === 'false';
     expandPostTabs(open);

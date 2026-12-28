@@ -1,6 +1,6 @@
 'use strict';
 
-// Nhật ký bình luận của em ở Đăng bài. Danh sách khách hỏi nằm ở tab Khách (inbox.js).
+// Nhật ký bình luận của em ở Kênh Facebook. Danh sách khách hỏi nằm ở tab Khách (inbox.js).
 const poMy = (() => {
   let activityRequest = 0;
 

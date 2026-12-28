@@ -1,6 +1,6 @@
 'use strict';
 
-// Giao diện Đăng bài. Dùng dữ liệu đã đọc, không tạo lịch hay gửi yêu cầu đăng.
+// Giao diện Kênh Facebook. Dùng dữ liệu đã đọc, không tạo lịch hay gửi yêu cầu đăng.
 const postLayout = (() => {
   const normalize = value => String(value || '').normalize('NFD')
     .replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd').trim();
@@ -45,6 +45,7 @@ const postLayout = (() => {
     if (paused) parts.push(paused + ' tạm nghỉ');
     el.textContent = parts.join(' · ');
     if (controls.open) accHealth.draw();
+    postMix.draw();
   }
   // Chỉ dựng phần đang xem. Giữ tìm kiếm và bộ lọc khi dữ liệu nền thay đổi.
   function show(pane) {
@@ -55,7 +56,6 @@ const postLayout = (() => {
       postJobs.draw();
     }
     if (pane === 'lists') window.postGroups?.draw();
-    if (pane === 'rep' && $('#po_history').open) poRuns();
   }
   function edit(open) {
     const library = $('#po_library');
@@ -114,7 +114,6 @@ const postLayout = (() => {
   $('#pw_find').addEventListener('input', filterWaiting);
   controls.addEventListener('toggle', () => { if (controls.open) accHealth.draw(); });
   $('#po_activity').addEventListener('toggle', e => { if (e.target.open) poMy(); });
-  $('#po_history').addEventListener('toggle', e => { if (e.target.open && PO) poRuns(); });
   // Popover gốc hỗ trợ Escape, bấm ngoài để đóng và không bị bảng cắt.
   let activeMenu;
   function positionMenu() {

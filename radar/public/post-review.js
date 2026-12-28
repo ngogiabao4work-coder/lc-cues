@@ -1,112 +1,45 @@
 'use strict';
 
+// Kênh Facebook → Đối soát: lượt gửi chưa rõ kết quả và bài cần sửa chữ.
 (() => {
   const el = id => document.getElementById(id);
-  const review = el('po_review'), filter = el('po_repStatus'), output = el('po_rep');
-  const reportData = el('po_reportData'), reportNotice = el('po_reportNotice');
-  let period = 'today', offset = 0, reportSeq = 0, reviewSeq = 0, reviewId = 0;
-  let refreshAt = 0, reportKey = '', reviewKey = '', displayedPeriod = '';
+  const review = el('po_review'), fixes = el('po_fixList');
+  let fixSeq = 0, reviewSeq = 0, reviewId = 0, fixError = false;
+  let refreshAt = 0, reviewKey = '', fixKey = '';
 
-  const number = new Intl.NumberFormat('vi-VN');
   const clock = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Bangkok' });
   const stamp = t => clock.format(t);
-  const displayPost = row => row.status === 'ok' && !row.link ? 'khong_ro' : row.status;
   const reason = s => String(s || '').replace(/\s*· ảnh: \S+/g, '');
   const openLink = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   const groupLink = gid => `https://www.facebook.com/groups/${encodeURIComponent(gid)}/`;
 
-  function renderReport(r) {
-    const firstDay = r.dayKeys[0].split('-').reverse().join('/');
-    const lastDay = r.dayKeys.at(-1).split('-').reverse().join('/');
-    el('po_reportPeriod').textContent = firstDay === lastDay ? firstDay : firstDay + ' – ' + lastDay;
-    el('po_reportMatching').textContent = number.format(r.matched) + ' lượt' +
-      (r.filter ? ' · ' + filter.selectedOptions[0].textContent.trim() : '');
-    const attempts = r.attempts.map(row => {
-      const status = displayPost(row);
-      const source = { facebook: 'mã Facebook', radar: 'Radar', manual: 'dán tay' }[row.confirmationSource];
-      const detail = row.reason || (status === 'cho_duyet' ? 'Lượt gửi đã được ghi nhận là chờ duyệt.' : '');
-      return `<tr role="row" data-attempt-id="${row.id}"><td role="cell">${stamp(row.postedAt)}<div class="po-report-meta">${esc(row.accName)}</div></td>
-        <td role="cell"><b>${esc(row.title || 'Bài đăng')}</b><div class="po-report-meta">${esc(row.groupName || row.gid || 'Chưa rõ nhóm')}</div></td>
-        <td role="cell">${poTag(...(POST_ST[status] || POST_ST.khong_ro))}
-          ${row.publishedAt ? `<div class="po-report-meta">Giờ lên${row.confirmationSource === 'radar' ? ' (ước lượng)' : ''} ${stamp(row.publishedAt)}</div>` : ''}
-          ${row.confirmedAt ? `<div class="po-report-meta">App xác nhận ${stamp(row.confirmedAt)}${source ? ' · ' + source : ''}</div>` : ''}</td>
-        <td role="cell">${detail ? esc(reason(detail)) : ''}
-          ${row.reviewNote ? `<div class="po-report-meta">${esc(row.reviewNote)}</div>` : ''}
-          ${row.reviewedAt && !row.confirmedAt ? `<div class="po-report-meta">Kiểm tra ${stamp(row.reviewedAt)}</div>` : ''}
-          ${row.fixText ? `<button class="btn" type="button" data-copy-text="${esc(row.fixText)}" style="margin:var(--s1) 0">Chép caption gốc</button>` : ''}
-          ${row.link ? `<div>${openLink(row.link, 'Mở bài Facebook')}</div>` :
-            ['cho_duyet', 'khong_ro'].includes(status) ? `<button class="btn" type="button" data-open-review="${row.id}" style="margin-top:var(--s1)">Đối soát</button>` : ''}</td></tr>`;
-    }).join('');
-    output.innerHTML = attempts ? `<div class="po-report-table"><table role="table" aria-labelledby="po_reportListTitle"><thead role="rowgroup"><tr role="row"><th scope="col">Giờ gửi</th><th scope="col">Món và nhóm</th>
-      <th scope="col">Kết quả</th><th scope="col">Chi tiết và link bài</th></tr></thead><tbody role="rowgroup">${attempts}</tbody></table></div>` :
-      `<p class="mut">${r.filter === 'review' ? 'Kỳ này không có lượt cần đối soát.' : 'Kỳ này chưa có lượt gửi thuộc trạng thái đã chọn.'}</p>`;
-    if (r.more || r.offset) output.insertAdjacentHTML('beforeend', `<div class="row po-report-actions"><button type="button" class="btn" data-offset="${Math.max(0,r.offset - r.limit)}" ${r.offset ? '' : 'disabled'}>Trang trước</button>
-      <span class="mut">${r.offset + 1}–${r.offset + r.attempts.length} / ${number.format(r.matched)}</span><button type="button" class="btn" data-offset="${r.offset + r.limit}" ${r.more ? '' : 'disabled'}>Trang sau</button></div>`);
-    const whyRows = (r.uncertainWhy || []).map(w => `<li>${esc(w.accName)}: ${esc(reason(w.why))} · <b>${w.n}</b></li>`).join('');
-    const stopped = (r.beforeSend || []).map(row => `<li>${esc(reason(row.msg))} · <b>${row.n}</b></li>`).join('');
-    el('po_reportWhy').innerHTML = (whyRows ? `<details class="po-report-section"><summary>Vì sao có lượt chưa rõ</summary><ul>${whyRows}</ul></details>` : '') +
-      (stopped ? `<details class="po-report-section"><summary>Lượt dừng trước khi gửi</summary><ul>${stopped}</ul></details>` : '');
-  }
-
-  function showReportNotice(text) {
-    reportNotice.textContent = text;
-    reportNotice.hidden = !text;
-  }
-
-  function loadReportList() {
-    reportKey = '';
-    el('po_reportMatching').textContent = 'Đang tải lượt gửi…';
-    output.replaceChildren();
-    poReport();
-  }
-
-  async function poReport(nextPeriod) {
-    if (nextPeriod !== undefined) {
-      period = String(nextPeriod);
-      offset = 0;
-    }
-    const request = ++reportSeq;
-    for (const b of el('po_rdays').querySelectorAll('button')) {
-      const selected = b.dataset.d === period;
-      b.classList.toggle('on', selected);
-      b.setAttribute('aria-pressed', String(selected));
-    }
-    if (period !== displayedPeriod) {
-      reportData.hidden = true;
-      el('po_reportPeriod').textContent = '';
-      showReportNotice('Đang tải lịch sử gửi…');
-    }
+  // Radar tự thấy bài đã lên nhưng sai chữ. Em sửa trên Facebook, Radar chỉ đưa sẵn caption gốc và link.
+  async function poFix() {
+    const request = ++fixSeq;
     try {
-      const query = new URLSearchParams({ compact: 1, days: period, offset, status: filter.value });
-      const data = await api('/api/post/report?' + query, 'GET', null, true);
-      if (request !== reportSeq) return;
-      if (!data || !Array.isArray(data.attempts) || data.period !== period) {
-        showReportNotice('Mở lại LC Radar để nạp lịch sử gửi.');
-        return;
-      }
-      offset = data.offset;
-      const { since, until, ...content } = data;
-      const key = JSON.stringify(content);
-      if (reportKey !== key) { renderReport(content); reportKey = key; }
-      displayedPeriod = period;
-      reportData.hidden = false;
-      showReportNotice('');
-    } catch {
-      if (request !== reportSeq) return;
-      reportData.hidden = true;
-      displayedPeriod = reportKey = '';
-      showReportNotice('Chưa tải được lịch sử gửi. Chọn lại khoảng ngày để thử lại.');
-    }
+      const data = await api('/api/post/report?compact=1&days=30&status=fix', 'GET', null, true);
+      if (request !== fixSeq) return;
+      fixError = false;
+      const key = JSON.stringify([data.matched, data.attempts]);
+      if (key === fixKey) return;
+      fixKey = key;
+      el('po_fix').hidden = !data.matched;
+      el('po_fixTitle').textContent = `Bài cần sửa chữ (${data.matched})`;
+      fixes.innerHTML = data.attempts.map(row => `<div class="po-review-row" data-fix="${row.id}"><b>${esc(row.title || 'Bài đăng')}</b> · ${esc(row.groupName || row.gid || 'Chưa rõ nhóm')} · ${esc(row.accName)} · ${stamp(row.postedAt)}
+          <p class="po-report-meta">${esc(reason(row.reviewNote))}</p>
+          <div class="row po-report-actions">${row.fixText ? `<button class="btn" type="button" data-copy-text="${esc(row.fixText)}">Chép caption gốc</button>` : ''}${row.link ? openLink(row.link, 'Mở bài Facebook') : ''}</div></div>`).join('') +
+        (data.more ? `<p class="mut">Đang hiện ${data.attempts.length} bài mới nhất.</p>` : '');
+    } catch { if (request === fixSeq) { fixKey = ''; fixError = true; } }   // lần tự đọc sau thử lại
   }
 
-  function revealReportTarget(target, focus = target) {
+  function reveal(target, focus = target) {
     target.scrollIntoView({ block: 'start', behavior: 'instant' });
     focus.focus({ preventScroll: true });
   }
 
   let opened = Promise.resolve(), goSeq = 0;
-  function poReportOpen() { opened = Promise.all([poReport(), poReview()]); }
-  // Đợi cả hai bảng vẽ xong mới cuộn, vì bảng Lịch sử gửi ở trên dài ra sẽ đẩy chỗ cần xem đi.
+  function poReviewOpen() { opened = Promise.all([poReview(), poFix()]); }
+  // Đợi vẽ xong mới cuộn tới đúng chỗ.
   async function poGoReview(id = 0) {
     const mine = ++goSeq, wanted = reviewId = Number(id) || 0;
     poSubGo('rep');
@@ -115,19 +48,19 @@
     const node = wanted && el('po-review-' + wanted);
     if (node) {
       node.open = true;
-      return revealReportTarget(node, node.querySelector('summary'));
+      return reveal(node, node.querySelector('summary'));
     }
-    revealReportTarget(el('po_reviewPanel'), el('po_reviewTitle'));
+    reveal(el('po_reviewPanel'), el('po_reviewTitle'));
     if (wanted) flash('Lượt gửi này đã rời danh sách đối soát.');
   }
 
-  /* Trang chủ mở thẳng danh sách theo kỳ và trạng thái đang xem */
-  function poGoHistory(nextPeriod, status = '') {
-    period = String(nextPeriod);
-    offset = 0;
-    filter.value = status;
-    show('post', 'rep');
-    revealReportTarget(el('po_reportListTitle'));
+  async function poGoFix() {
+    const mine = ++goSeq;
+    poSubGo('rep');
+    await opened;
+    if (mine !== goSeq || tab !== 'post' || poSub !== 'rep') return;
+    if (el('po_fix').hidden) return flash(fixError ? 'Chưa tải được danh sách bài cần sửa. Thử lại sau ít giây.' : 'Không còn bài nào cần sửa chữ.');
+    reveal(el('po_fix'), el('po_fixTitle'));
   }
 
   async function poReview() {
@@ -205,27 +138,16 @@
     } catch (err) { flash(err.message); }
   }));
   el('po_reviewSkip').addEventListener('click', ButtonUI.action(async () => {
-    if (!confirm('Chuyển MỌI lượt đang chờ đối soát thành "Không tìm thấy"?\nNhóm sẽ được mở khoá để gửi lại. Các lượt này vẫn xem được trong Lịch sử gửi.')) return;
+    if (!confirm('Chuyển MỌI lượt đang chờ đối soát thành "Không tìm thấy"?\nNhóm sẽ được mở khoá để gửi lại. Bài đã lên trên Facebook thì vẫn còn đó.')) return;
     try {
       const r = await api('/api/post/review/skip', 'POST', { confirm: true }, true);
       flash(`Đã bỏ qua ${r.n} lượt`);
-      await Promise.all([poReview(), poReport(), loadPost()]);
+      await Promise.all([poReview(), loadPost()]);
     } catch (err) { flash(err.message); }
   }));
-  output.addEventListener('click', e => {
-    const button = e.target.closest('button');
-    if (!button) return;
-    if (button.dataset.copyText) return navigator.clipboard.writeText(button.dataset.copyText).then(() => flash('Đã chép caption gốc'), () => flash('Trình duyệt không cho chép. Mở lại app rồi thử lần nữa.'));
-    if (button.dataset.openReview) return poGoReview(button.dataset.openReview);
-    if (button.hasAttribute('data-offset')) {
-      offset = Number(button.dataset.offset);
-      loadReportList();
-      revealReportTarget(el('po_reportListTitle'));
-    }
-  });
-  filter.addEventListener('change', () => {
-    offset = 0;
-    loadReportList();
+  fixes.addEventListener('click', e => {
+    const button = e.target.closest('[data-copy-text]');
+    if (button) navigator.clipboard.writeText(button.dataset.copyText).then(() => flash('Đã chép caption gốc'), () => flash('Trình duyệt không cho chép. Mở lại app rồi thử lần nữa.'));
   });
   review.addEventListener('click', async e => {
     const button = e.target.closest('button[data-check]');
@@ -250,7 +172,7 @@
     try {
       await api('/api/post/review', 'POST', { id: Number(form.dataset.reviewId), status, link: form.elements.link.value.trim() }, true);
       flash('Đã lưu kết quả đối soát');
-      await Promise.all([poReview(), poReport(), loadPost()]);
+      await Promise.all([poReview(), loadPost()]);
     } catch (err) {
       message.textContent = err.message;
       for (const b of buttons) b.disabled = false;
@@ -261,7 +183,7 @@
     if (Date.now() < refreshAt) return;
     refreshAt = Date.now() + (bulkRunning ? 4000 : 15000);
     poReview();
-    poReport();
+    poFix();
   }, 5000);
-  Object.assign(window, { poReport, poReportOpen, poReview, poGoReview, poGoHistory });
+  Object.assign(window, { poReview, poReviewOpen, poGoReview, poGoFix });
 })();

@@ -1,4 +1,4 @@
-/* Đăng bài → Tài khoản: mỗi acc một khung. */
+/* Kênh Facebook → Tài khoản: mỗi acc một khung. */
 .ah-grid { margin-top: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; }
 .ah-card { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
 .ah-card :is(p, ul) { margin: 0; padding: 0; list-style: none; font-size: var(--fs-md); line-height: 1.5; }

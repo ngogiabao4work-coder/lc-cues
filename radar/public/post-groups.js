@@ -1,6 +1,6 @@
 'use strict';
 
-// Đăng bài → Nhóm đăng bài: Radar biết bao nhiêu nhóm, nhóm nào dùng để đăng, chia theo hãng.
+// Kênh Facebook → Nhóm đăng bài: Radar biết bao nhiêu nhóm, nhóm nào dùng để đăng, chia theo hãng.
 window.postGroups = (() => {
   const root = $('#po_lists').closest('.popane'), PAGE = 60;
   const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();

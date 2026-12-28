@@ -650,7 +650,7 @@ test('Khách cọc trong lúc đang gõ thông số: giữ chữ, bỏ xong thì
 const where = () => page.evaluate(()=>[location.hash,document.querySelector('#wi').open,!!history.state?.itemPanel,tab]);
 const settled = () => page.waitForTimeout(120);
 const goBack = async () => { await page.evaluate(()=>history.back()); await settled(); };
-// Lịch sử rõ ràng: Đăng bài → Kho → hồ sơ.
+// Lịch sử rõ ràng: Kênh Facebook → Kho → hồ sơ.
 async function trail(n=1) {
   await page.evaluate(()=>itemPanel.close());
   await settled();

@@ -40,7 +40,7 @@ test('Story · đọc đúng giá viết tắt và chặn xuất khi giá chưa 
   assert.deepEqual(errors, []);
 });
 
-test('Story · mở từ Đăng bài, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
+test('Story · mở từ Kênh Facebook, kéo giá, lưu mẫu, đổi món, tải JPEG và mở lại nháp', async t => {
   const {context, base, errors} = await editorFixture(t);
   const radar = await context.newPage();
   await radar.goto(base + '/#post/cal');

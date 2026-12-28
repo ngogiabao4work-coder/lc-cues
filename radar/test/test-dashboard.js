@@ -137,7 +137,7 @@ test('Thẻ Đăng bài: mỗi acc một dòng, ba kết quả cộng đủ số
   const week = home('posting=7',vn).posting;
   assert.equal(week.total.sent,13);
   assert.deepEqual([week.accounts.at(-1).removed,week.accounts.at(-1).sent,week.accounts.at(-1).target],[true,1,0]);
-  // Cùng kỳ thì khớp với Lịch sử gửi.
+  // Cùng kỳ thì khớp với danh sách lượt gửi.
   for (const period of ['today','yesterday','7','30']) {
     const list = publicationReport(store,params('compact=1&days='+period),vn).total, sum = home('posting='+period,vn).posting.total;
     assert.deepEqual([sum.sent,sum.live,sum.waiting],[list.attempts,list.posts,list.pending+list.uncertain]);

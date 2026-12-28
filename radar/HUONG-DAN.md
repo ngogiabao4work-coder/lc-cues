@@ -1,11 +1,33 @@
 # LC Radar – Hướng dẫn
 
-## v5.77.0 – Soạn Story từ Kho và tìm nhạc thịnh hành
+## v5.79.0 – Soạn Story từ Kho và tìm nhạc thịnh hành
 
-- Vào **Kho → mở sản phẩm → Soạn Story**, hoặc **Đăng bài → Story → Chọn từ Kho**. Màn hình nhỏ chọn **Tệp** trước. Tìm theo tên hoặc mã, ví dụ #011.
+- Vào **Kho → mở sản phẩm → Soạn Story**, hoặc **Kênh Facebook → Story → Chọn từ Kho**. Màn hình nhỏ chọn **Tệp** trước. Tìm theo tên hoặc mã, ví dụ #011.
 - Mỗi món có một nháp trên trình duyệt. Chọn tối đa 4 góc ảnh công khai, chỉnh bố cục, chữ và logo. Tên, mã và giá đăng theo Kho. Với 3 ảnh trở lên có thể dùng **Ghép chi tiết**.
 - Khi ảnh, giá hoặc trạng thái bán thay đổi, chọn lại món từ Kho và kiểm tra trước khi tải. Nếu thiếu món, mở **Vì sao có món chưa hiện?** hoặc đồng bộ lại Kho và Drive.
 - Trong **Nhạc**, bảng TikTok toàn cầu có thứ hạng, ngày và nguồn Tokchart. Bấm kính lúp để tìm theo tên bài và nghệ sĩ trên TikTok. Để ghép nhạc vào tin, chọn tệp âm thanh trên máy.
+
+## v5.78.0 – Sửa tab Khách sau đợt thử phá
+
+- **Không sót khách:** khách mới mà em đã đọc trước trên điện thoại vẫn vào danh sách. Câu khách nhắn lúc em lỡ bấm Bỏ qua sẽ hiện lại khi Hoàn tác hoặc Hiện lại. Câu vừa tới mà chưa kịp hiện thì không bị nút Đã đáp, Hẹn, Cất đánh dấu theo.
+- **Không ghi nhầm:** em gửi ảnh, nhãn dán hay thu hồi tin thì không còn bị tính là khách nhắn. Khách gọi nhỡ thì không bị tính là em đã đáp. Đến giờ hẹn, em trả lời trong Messenger là xong hẹn. Chat cũ đã xong để yên nhiều tuần cũng không bật lại Cần đáp.
+- **Đang gõ mà khách rời mục** thì dòng đó đứng yên tới khi em gõ xong. Trước đây chữ gõ tiếp thành phím tắt trên khách khác.
+- **Câu soạn sẵn** chỉ dùng cho đúng câu khách đang hỏi. Khách nhắc đúng mã của một món trong Kho (mã từ 3 ký tự, như EC7) thì Radar tự gắn món đó. Chưa rõ món thì để trống, không gợi câu hỏi thừa.
+- **Một người một dòng:** khách có chat ở hai nick thì mở đúng chat của câu đang chờ. Tin em từng dán tay kèm link của chat đó tự vào chung. Vừa bình luận vừa nhắn tin cùng tên thì có gợi ý gộp ngay. Khách đã nhắn riêng thì không còn nằm ở Đã mời ib.
+- **Mở chat** không tải lại trang khi em đang ở đúng chat đó, và không chiếm tab Tin chờ.
+- **Tô vàng đúng lúc:** nick đã nối mà trình duyệt chưa mở, hai trình duyệt chọn trùng một nick, tiện ích bản cũ, hoặc có danh sách mà Radar không đọc được.
+- **Nối Messenger** có hướng dẫn từng bước và nút chép đường dẫn thư mục.
+- **Giới hạn còn lại:** khách gửi lại y nguyên câu cũ trong vòng 1 phút thì Radar không phân biệt được. Khách vừa bình luận vừa nhắn tin mà đã gộp thì câu dưới bài vẫn chờ em bấm Đã đáp. Vẫn mới thử với trang Messenger giả.
+
+## v5.77.0 – Kênh Facebook: bảo vệ acc, cài đặt gọn lại
+
+- **Đăng bài đổi tên thành Kênh Facebook.** Phím Alt+2 và đường dẫn cũ vẫn dùng được.
+- **Thanh đầu trang:** bật tắt bình luận đầu và up, chọn số lần up mỗi ngày, kéo tỷ lệ giữa hai bên. Chỉnh là lưu ngay. Trước đây ô tỷ lệ up gần như không có tác dụng, giờ mỗi bên dùng đúng phần của mình.
+- **Cài đặt đăng bài làm lại:** chọn một trong ba mức **An toàn** (30 nhóm mỗi ngày cho một acc), **Vừa** (60), **Nhiều** (120, dễ bị giới hạn). Muốn chỉnh riêng thì sửa ở dưới, thanh **Lưu cài đặt** chỉ hiện khi có thay đổi. Cập nhật xong app giữ nguyên số em đang dùng, chưa tự đổi mức. Facebook không công bố giới hạn nên ba mức này là ước lượng.
+- **Hết nghỉ thì chạy nhẹ 3 ngày:** tối đa 10, 15 rồi 25 nhóm, chưa up và chưa bình luận đầu. Trả lời khách vẫn chạy. Bấm Bỏ tạm nghỉ sớm cũng phải qua 3 ngày này. Tắt được trong Bảo vệ tài khoản.
+- **Không gửi dồn:** hai câu bình luận đầu hoặc up của cùng một acc cách nhau ít nhất 5 phút.
+- **Cảnh báo dễ đọc hơn:** thẻ tài khoản ghi rõ Facebook báo gì, thay cho đoạn chữ lẫn nút bấm.
+- **Bỏ Lịch sử gửi.** Trong Nâng cao còn **Đối soát**, gồm lượt gửi chưa rõ, bài cần sửa chữ, bài quá 1 tháng và bình luận của em.
 
 ## v5.76.1 – Sửa lỗi khi soạn Story
 

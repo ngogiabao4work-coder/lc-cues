@@ -102,3 +102,18 @@ test('up không xác nhận được lặp lại thì nghỉ lâu dần, ngày g
   for (const bad of ['', '2026-02-31', '2020-01-01', '2099-01-01', null]) assert.throws(() => health.restrictUntil(bad), e => e.http === 400);
   assert.equal(new Date(health.restrictUntil(new Date(now).toLocaleDateString('sv'), new Date(new Date(now).setHours(8)).getTime())).getHours(), 23);
 });
+
+test('chữ Facebook đọc lẫn nút bấm được đổi thành câu dễ hiểu, lời em tự ghi thì giữ nguyên', t => {
+  const f = fixture(t), last = () => health.report(f.st, now).accounts[0].events[0].text;
+  f.db.saveSettings({ postAccounts: [{ id: 'ba', name: 'Ba' }] });
+  for (const [text, want] of [
+    ['Thêm nhómChỉnh sửa Để bảo vệ cộng đồng khỏi spam, chúng tôi giới hạn tần suất bạn đăng bài', /^Facebook giới hạn tần suất/],
+    ['Xác nhận danh tính của bạnTiếp tục', /^Facebook đòi xác minh danh tính/],
+    ['Câu lạ chưa gặp', /^Câu lạ chưa gặp$/]
+  ]) {
+    health.record(f.x, 'ba', { kind: 'facebook', until: now + H, text }, now);
+    assert.match(last(), want);
+  }
+  health.record(f.x, 'ba', { kind: 'manual', until: now + H, text: 'Em báo bị hạn chế' }, now);
+  assert.equal(last(), 'Em báo bị hạn chế');
+});

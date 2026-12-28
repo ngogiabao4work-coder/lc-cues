@@ -117,6 +117,7 @@ b.ib-name { font-weight: 650; }
   .ib-bar select { flex: 1 1 130px; }
 }
 
-.ib-connect { max-width: 420px; padding: var(--s2); display: grid; gap: var(--s2); }
+.ib-pop:has(.ib-connect) { width: min(480px, calc(100vw - 16px)); max-height: min(80dvh, 640px); }
+.ib-connect { padding: var(--s2); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); overflow-wrap: anywhere; }
 .ib-connect p, .ib-connect ol { margin: 0; }
 .ib-connect ol { padding-left: 20px; display: grid; gap: var(--s1); }
