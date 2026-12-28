@@ -3,7 +3,7 @@
 ## v5.77.0 – Sửa tab Khách sau đợt thử phá
 
 - **Không sót khách:** khách mới mà em đã đọc trước trên điện thoại vẫn vào danh sách. Câu khách nhắn lúc em lỡ bấm Bỏ qua sẽ hiện lại khi Hoàn tác hoặc Hiện lại. Câu vừa tới mà chưa kịp hiện thì không bị nút Đã đáp, Hẹn, Cất đánh dấu theo.
-- **Không ghi nhầm:** em gửi ảnh, nhãn dán hay thu hồi tin thì không còn bị tính là khách nhắn. Khách gọi nhỡ thì không bị tính là em đã đáp. Đến giờ hẹn, em trả lời trong Messenger là xong hẹn.
+- **Không ghi nhầm:** em gửi ảnh, nhãn dán hay thu hồi tin thì không còn bị tính là khách nhắn. Khách gọi nhỡ thì không bị tính là em đã đáp. Đến giờ hẹn, em trả lời trong Messenger là xong hẹn. Chat cũ đã xong để yên nhiều tuần cũng không bật lại Cần đáp.
 - **Đang gõ mà khách rời mục** thì dòng đó đứng yên tới khi em gõ xong. Trước đây chữ gõ tiếp thành phím tắt trên khách khác.
 - **Câu soạn sẵn** chỉ dùng cho đúng câu khách đang hỏi. Khách nhắc đúng mã của một món trong Kho (mã từ 3 ký tự, như EC7) thì Radar tự gắn món đó. Chưa rõ món thì để trống, không gợi câu hỏi thừa.
 - **Một người một dòng:** khách có chat ở hai nick thì mở đúng chat của câu đang chờ. Tin em từng dán tay kèm link của chat đó tự vào chung. Vừa bình luận vừa nhắn tin cùng tên thì có gợi ý gộp ngay. Khách đã nhắn riêng thì không còn nằm ở Đã mời ib.

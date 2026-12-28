@@ -45,7 +45,8 @@ function createFeed({ db, poster, dataDir, clock = Date.now, hold = HOLD }) {
   function save(acc, box, r, now, since) {
     const old = chat(acc, r.tid), at = now - r.ago, key = chatKey(acc, r.tid);
     // Facebook chỉ ghi "3 giờ", nên giờ tính ra có thể muộn hơn thật tối đa một đơn vị. Trừ đi rồi mà vẫn sau lần trước thì chắc chắn là tin khác.
-    const later = old && r.known && at - (r.ago < HOUR ? 60e3 : r.ago < DAY ? HOUR : DAY) > old.at;
+    const unit = r.ago < HOUR ? 60e3 : r.ago < DAY ? HOUR : r.ago < 7 * DAY ? DAY : r.ago < 28 * DAY ? 7 * DAY : Infinity;
+    const later = old && r.known && at - unit > old.at;
     // Đã nhận vào Tin nhắn thì dòng còn sót bên Tin chờ là bản cũ.
     if (old?.box === 'chat' && box === 'cho' && !later) return 0;
     const same = old && sameText(old.text, r.text), again = same && (later || old.box === box && r.unread > old.unread);

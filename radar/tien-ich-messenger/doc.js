@@ -1,7 +1,7 @@
 /* Đọc danh sách chat đang hiện trên trang Messenger. Chỉ đọc: không bấm, không cuộn, không gửi, không tải thêm gì.
    Chrome chạy tệp này trong trang mỗi lượt và lấy giá trị cuối cùng làm kết quả. */
 (() => {
-  const CLOCK = /^(?:·\s*)?(?:(vừa xong|bây giờ|vài giây|now|just now|\d+\s*(?:giây|s|secs?))|(\d+|an?)\s*(phút|giờ|ngày|tuần|tháng|năm|minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|years?|yrs?|m|h|d|w|y)|(hôm qua|yesterday)|(?:thứ|th|t)\s?[2-7]|cn|chủ nhật|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|\d{1,2}\s(?:thg|tháng)\s\d{1,2}(?:,?\s\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s\d{1,2}(?:,?\s\d{4})?|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}:\d{2}(?:\s?[ap]m)?)(?:\s+(?:trước|ago))?$/i;
+  const CLOCK = /^(?:·\s*)?(?:(vừa xong|bây giờ|vài giây|now|just now|\d+\s*(?:giây|s|secs?))|(\d+|an?)\s*(phút|giờ|ngày|tuần|tháng|năm|minutes?|mins?|hours?|hrs?|days?|weeks?|wks?|months?|years?|yrs?|m|h|d|w|y)|hôm qua|yesterday|(?:thứ|th|t)\s?[2-7]|cn|chủ nhật|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|\d{1,2}\s(?:thg|tháng)\s\d{1,2}(?:,?\s\d{4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s\d{1,2}(?:,?\s\d{4})?|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{1,2}:\d{2}(?:\s?[ap]m)?)(?:\s+(?:trước|ago))?$/i;
   const UNIT = [[/^(?:phút|m|mins?|minutes?)$/i, 60e3], [/^(?:giờ|h|hrs?|hours?)$/i, 3600e3], [/^(?:ngày|d|days?)$/i, 864e5],
     [/^(?:tuần|w|wks?|weeks?)$/i, 7 * 864e5], [/^(?:tháng|months?)$/i, 30 * 864e5], [/^(?:năm|y|yrs?|years?)$/i, 365 * 864e5]];
   const NOISE = /^(?:·|đang hoạt động|active now|online|đã xem|seen|đã gửi|sent|đã tắt thông báo|muted|chưa đọc|unread)$/i;
@@ -34,7 +34,7 @@
     }
     return out.map(l => ({ el: l.el, text: l.text.replace(/\s+/g, ' ').trim().replace(/\s*·$/, '') })).filter(l => l.text && l.text !== '·');
   }
-  const ago = c => !c ? null : c[1] ? 0 : c[4] ? 864e5 : c[2] ? (Number(c[2]) || 1) * UNIT.find(([re]) => re.test(c[3]))[1] : null;
+  const ago = c => !c ? null : c[1] ? 0 : c[2] ? (Number(c[2]) || 1) * UNIT.find(([re]) => re.test(c[3]))[1] : null;
 
   const rows = [], seen = new Set();
   let missed = 0;

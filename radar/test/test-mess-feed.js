@@ -132,6 +132,16 @@ test('khách gửi lại y câu cũ vẫn là tin mới, đọc lại nhiều l�
   assert.equal(send([chat(1,'Alo',{ago:60e3})]),1);assert.equal(get().tabs.can,1);
 });
 
+test('chat đã xong để yên 60 ngày, giờ ghi kiểu phút, giờ, ngày, tuần, tháng đều không bật lại',t=>{
+  const {send,get,inbox,clock}=fixture(t),start=clock.now;
+  const ago=ms=>{const day=Math.floor(ms/DAY);return ms<HOUR?Math.floor(ms/60e3)*60e3:ms<DAY?Math.floor(ms/HOUR)*HOUR:day<7?day*DAY:day<31?Math.floor(day/7)*7*DAY:Math.floor(day/31)*30*DAY;};
+  send([chat(1,'Alo')]);inbox.post({action:'answered',key:key(1)});
+  for(let age=0;age<60*DAY;age+=age<HOUR?7*60e3:age<DAY?HOUR/2:5*HOUR){
+    clock.now=start+age;assert.equal(send([chat(1,'Alo',{unread:false,ago:ago(age)})]),0,'sau '+age/DAY+' ngày');
+  }
+  assert.equal(get().tabs.can,0);
+});
+
 test('dòng cũ còn sót bên Tin chờ và câu bị cắt khác nhau không kéo khách về Cần đáp',t=>{
   const {feed,get,clock}=fixture(t),long='Mình muốn mua cây Peri P3 màu nâu còn mới, ship về Dĩ An được không shop ơi';
   feed.take('a1',[{view:'cho',state:'ok',rows:[chat(1,long)]}]);
