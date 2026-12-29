@@ -1,6 +1,6 @@
 # LC Radar · Yêu cầu và kế hoạch
 
-Cập nhật: 29/12/2026, bản mới nhất 5.82.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
+Cập nhật: 29/12/2026, bản mới nhất 5.83.0. Đây là danh sách việc chung cho Long, Claude và ChatGPT.
 Làm xong việc nào thì chuyển việc đó xuống mục 5, ghi số bản. Repo công khai: không ghi tên khách, giá thu, tên nhóm hay số liệu thật vào đây.
 
 ## 1. Việc còn lại
@@ -145,7 +145,7 @@ Long ghi thêm vào đây, mỗi ý một dòng. Đủ vài ý thì làm chung m
 ### Web và giao diện, làm cùng ChatGPT
 | Phần | Bản |
 |---|---|
-| Radar xanh nỉ. Website đổi Mắt rồng, Nét chữ ký, Vân gỗ lúc 0 giờ Việt Nam. Xem từng bản trong Quản trị web → Giao diện. | 5.83.0, chờ Long xem thử |
+| Radar xanh nỉ. Website đổi Mắt rồng, Nét chữ ký, Vân gỗ lúc 0 giờ Việt Nam. Xem từng bản trong Quản trị web → Giao diện. | 5.83.0 |
 | Ảnh nền trình chiếu trang chủ web | 5.46.0, 5.46.1 |
 | Xem kho và chọn cơ trên điện thoại | 5.47.0 |
 | Chuyển giao diện Mới hoặc Cũ | 5.48.0 |
