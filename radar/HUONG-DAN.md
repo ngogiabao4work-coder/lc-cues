@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.83.1 – Bố cục thống nhất cho khách
+
+Đã gỡ bộ chọn giao diện khỏi chân trang và trình đơn điện thoại. Mọi khách dùng bố cục do Long chọn trong **Quản trị web → Giao diện**, kể cả khi trình duyệt từng lưu lựa chọn khác. Tranh và màu nhấn vẫn đổi theo ngày.
+
 ## v5.83.0 – Xanh nỉ trên Radar, ba bộ tranh cho website
 
 - Radar dùng xanh nỉ, logo LC, nét khảm đồng và chữ ký Long ở cả chế độ sáng và tối.

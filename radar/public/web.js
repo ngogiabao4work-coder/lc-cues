@@ -123,12 +123,11 @@ window.webPanel = (() => {
     return siteForm('Giao diện và bố cục',`
       <p class="mut">Cửa hàng đổi nhận diện lúc 0 giờ Việt Nam theo vòng A → B → D. Mục “Thử nhận diện” chỉ đổi hình trong khung xem trước.</p>
       <fieldset class="w-appearance">
-        <legend>Giao diện mặc định</legend>
+        <legend>Bố cục cho tất cả khách</legend>
         <label><input type="radio" name="appearance" value="olive" ${s.layout.appearance==='olive'?'checked':''}>Ô liu</label>
         <label><input type="radio" name="appearance" value="modern" ${!['classic','olive'].includes(s.layout.appearance)?'checked':''}>Mới</label>
         <label><input type="radio" name="appearance" value="classic" ${s.layout.appearance==='classic'?'checked':''}>Cũ</label>
         <p class="mut">Cả ba bố cục dùng logo và màu nhấn theo ngày. Ô liu có nền cát cố định. Bảng màu bên dưới áp dụng cho Mới và Cũ.</p>
-        <p class="mut">Áp dụng cho khách lần đầu ghé web và khách chọn “Theo cửa hàng”.</p>
       </fieldset>
       <div class="wfields">
       ${select('font','Phông chữ',[['archivo','Archivo'],['barlow','Barlow'],['montserrat','Montserrat'],['plus-jakarta-sans','Plus Jakarta Sans'],['be-vietnam-pro','Be Vietnam Pro']],s.font)}
