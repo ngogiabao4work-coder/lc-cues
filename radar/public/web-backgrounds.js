@@ -10,6 +10,7 @@ window.backgroundEditor = (root, initial, post, safe, preview) => {
   let selected = 0, uploading = false, products, dragged;
   root.innerHTML = `
     <div class="wbar"><h3>Ảnh nền trang chủ</h3><small class="bg-count"></small></div>
+    <label class="wc bg-custom"><input type="checkbox">Dùng ảnh trình chiếu thay cho tranh theo ngày</label>
     <div class="wa">${button('file','Thêm từ máy')}${button('stock','Chọn từ kho web')}
       <input type="file" hidden accept="image/png,image/jpeg,image/webp" multiple></div>
     <div class="bg-stock" hidden></div>
@@ -27,12 +28,14 @@ window.backgroundEditor = (root, initial, post, safe, preview) => {
   }
   function redraw() {
     q('.bg-count').textContent = slides.length+' / 12';
+    q('.bg-custom').hidden = !slides.length;
+    q('.bg-custom input').checked = config.useSlides === true;
     q('.bg-strip').innerHTML = slides.map((slide,i)=>`
       <button type="button" draggable="true" data-index="${i}" aria-label="Ảnh nền ${i+1}" aria-pressed="${i===selected}">
         <img draggable="false" src="${photo(slide)}" alt=""><span>${i+1}</span></button>`).join('');
     const slide = slides[selected];
     if (!slide) {
-      q('.bg-editor').innerHTML = '<p class="mut">Trang chủ đang dùng ảnh cây nổi bật.</p>';
+      q('.bg-editor').innerHTML = '<p class="mut">Trang chủ dùng tranh theo ngày. Ảnh cây nổi bật nằm cạnh tên cây. Thêm ảnh ở đây để thay tranh bằng ảnh trình chiếu riêng.</p>';
       return;
     }
     const range = (key,label,min,max) => `<label>${label} <output>${slide[key]}%</output>
@@ -80,6 +83,7 @@ window.backgroundEditor = (root, initial, post, safe, preview) => {
         const {id} = await post('background',{data:await readPhoto(file)});
         pending.push({...defaults,id,title:product?.name || '',unitKey:product?.unitKey});
       }
+      if (!slides.length) config.useSlides = true;
       slides.push(...pending);
       selected = slides.length - pending.length;
       q('.bg-stock').hidden = true;
@@ -148,6 +152,7 @@ window.backgroundEditor = (root, initial, post, safe, preview) => {
     const el = e.target, field = el.dataset.field;
     if (!field) {
       if (el.type === 'number') config.seconds = el.valueAsNumber;
+      else if (el === q('.bg-custom input')) config.useSlides = el.checked;
       else if (el !== root) e.stopPropagation();
       return;
     }

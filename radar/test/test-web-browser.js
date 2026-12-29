@@ -128,6 +128,13 @@ async function check(url,api) {
     assert.equal(scans,prevScans+1,'Mở Thư mục ảnh chỉ quét Drive một lần');
     await snap('web-media');
     await tab(2);
+    const preview = page.frameLocator('#web iframe');
+    const liveIdentity = await preview.locator('html[data-identity]').getAttribute('data-identity');
+    for (const id of ['a','b','d','']) {
+      await web.locator('#identity-preview').selectOption(id);
+      await preview.locator('html[data-identity="'+(id || liveIdentity)+'"]').waitFor();
+    }
+    await snap('web-identity');
     await web.locator('[name=appearance][value=olive]').check();
     await btn('saveOnly').click();
     await page.waitForFunction(()=>!document.querySelector('#web [aria-busy=true]'));
@@ -154,6 +161,10 @@ async function check(url,api) {
     await heroFrame.locator('#hero-name').getByText('Ảnh nền thử').waitFor();
     // Khung xem trước đổi tên trước, ảnh mới hiện sau một nhịp.
     await heroFrame.locator('#hero-art img.show[style*="scale(1.3)"]').waitFor({timeout:10000});
+    await bg.locator('.bg-custom input').uncheck();
+    await heroFrame.locator('#hero-art.illustrated').waitFor();
+    await bg.locator('.bg-custom input').check();
+    await heroFrame.locator('#hero-art:not(.illustrated) img.show[style*="scale(1.3)"]').waitFor();
     assert.equal((await view()).config.site.backgrounds.slides.length,0);
     await bg.locator('[data-bg=remove]').click();
     await bg.locator('[data-bg=remove]').click();

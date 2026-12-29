@@ -15,9 +15,9 @@ function number(value, min, max, fallback) {
   return value;
 }
 
-function normalize({seconds, slides = []} = {}) {
+function normalize({seconds, slides = [], useSlides} = {}) {
   if (!Array.isArray(slides) || slides.length > 12) throw Error('Chọn tối đa 12 ảnh nền');
-  return {seconds:number(seconds,3,120,8), slides:slides.map(s => {
+  return {useSlides:useSlides === true && slides.length > 0, seconds:number(seconds,3,120,8), slides:slides.map(s => {
     imagePath('',s?.id);
     const slide = {
       id:s.id, title:typeof s.title === 'string' ? s.title.trim().slice(0,80) : '',

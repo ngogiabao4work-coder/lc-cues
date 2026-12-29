@@ -164,6 +164,8 @@ async function build({dataDir, config, rows, comparisons = [], privateNumbers = 
   const root = await fs.realpath(config.driveRoot);
   const cache = path.join(dataDir,'web-cache'), target = path.join(dataDir,'web-dist');
   const site = siteConfig(config.site), catalog = {products:[],sold:[]};
+  // Giữ bộ ảnh đã cài trong Radar, chỉ xuất ảnh khi chọn trình chiếu.
+  if (!site.backgrounds.useSlides) site.backgrounds.slides = [];
   if (!site.policy.show) site.policy = {show:false};
   if (config.analyticsOn && /^G-[A-Z0-9]{4,24}$/.test(config.analyticsId)) site.analyticsId = config.analyticsId;
   await fs.mkdir(dataDir, {recursive:true});

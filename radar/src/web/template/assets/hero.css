@@ -6,7 +6,7 @@
 .top .services{display:flex;align-items:center;gap:clamp(14px,1.65vw,26px);margin-right:15px;font-size:15px}
 .top .services button:hover{text-decoration:underline;text-underline-offset:6px}
 .top .brand img{transition:filter .35s}
-body:has(#home:not([hidden])) .top{margin-bottom:calc(-1 * var(--nav))}
+body:has(#home:not([hidden]) .hero:not([hidden]) #hero-art:not(.illustrated,.fallback)) .top{margin-bottom:calc(-1 * var(--nav))}
 .top.clear{background:linear-gradient(#050806a6,transparent);color:#fffaf0;backdrop-filter:none;-webkit-backdrop-filter:none}
 .top.clear .brand img{filter:brightness(0) invert(96%) sepia(10%)}
 .top.clear .contact{border:1px solid #fff9;background:transparent;color:inherit}

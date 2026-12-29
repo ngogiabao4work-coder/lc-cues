@@ -104,6 +104,13 @@ window.webPanel = (() => {
   }
   function preview() {
     return `<div class="card wpreview"><div class="wbar"><h2>Xem trước</h2>${state.snapshot?'<a href="/web-preview/" target="_blank" rel="noopener">Mở toàn trang ↗</a>':''}</div>
+      ${state.snapshot && [2,6].includes(page) ? `<label class="wbar">Thử nhận diện
+        <select id="identity-preview">
+          <option value="">Theo ngày</option>
+          <option value="a">A · Mắt rồng</option>
+          <option value="b">B · Nét chữ ký</option>
+          <option value="d">D · Vân gỗ</option>
+        </select></label>` : ''}
       ${state.snapshot?'<small>'+stamp(state.snapshot.at)+'</small><iframe title="Xem trước lccues.com" src="/web-preview/"></iframe>':'<p class="mut">Lưu và xem trước để dựng web trên máy.</p>'}</div>`;
   }
   function siteForm(title,body,side=preview()) {
@@ -114,12 +121,13 @@ window.webPanel = (() => {
   function style() {
     const s=state.config.site;
     return siteForm('Giao diện và bố cục',`
+      <p class="mut">Cửa hàng đổi nhận diện lúc 0 giờ Việt Nam theo vòng A → B → D. Mục “Thử nhận diện” chỉ đổi hình trong khung xem trước.</p>
       <fieldset class="w-appearance">
         <legend>Giao diện mặc định</legend>
         <label><input type="radio" name="appearance" value="olive" ${s.layout.appearance==='olive'?'checked':''}>Ô liu</label>
         <label><input type="radio" name="appearance" value="modern" ${!['classic','olive'].includes(s.layout.appearance)?'checked':''}>Mới</label>
         <label><input type="radio" name="appearance" value="classic" ${s.layout.appearance==='classic'?'checked':''}>Cũ</label>
-        <p class="mut">Ô liu dùng tiêu đề Spectral và màu cát cố định. Bảng màu bên dưới áp dụng cho Mới và Cũ.</p>
+        <p class="mut">Cả ba bố cục dùng logo và màu nhấn theo ngày. Ô liu có nền cát cố định. Bảng màu bên dưới áp dụng cho Mới và Cũ.</p>
         <p class="mut">Áp dụng cho khách lần đầu ghé web và khách chọn “Theo cửa hàng”.</p>
       </fieldset>
       <div class="wfields">
@@ -206,7 +214,8 @@ window.webPanel = (() => {
       if (!form.isConnected || !frame.contentWindow) return;
       let patch;
       try { patch=stylePatch(form); } catch { return; }
-      frame.contentWindow.postMessage({type:'lc-preview',site:patch.site,slide:heroEditor?.index()},location.origin);
+      const identity = q('#identity-preview')?.value;
+      frame.contentWindow.postMessage({type:'lc-preview',site:patch.site,slide:heroEditor?.index(),identity},location.origin);
     },140);
   }
   window.addEventListener('message',e=>{
@@ -571,6 +580,7 @@ window.webPanel = (() => {
   });
   root.addEventListener('change',e=>{
     const el=e.target;
+    if (el.id==='identity-preview') return previewDraft();
     if (el.name==='id' && page===3) {
       const line=el.closest('.wbillLine');
       const name=line.querySelector('[name=manualName]');

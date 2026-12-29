@@ -56,11 +56,18 @@ window.createHero = function ({$,state,featured,itemLink,icon,esc,imageUrl}) {
   function render() {
     clearTimeout(timer);
     if (home.hidden) return;
-    const custom = state.site.backgrounds?.slides;
-    const slides = custom?.length ? custom : featured(state.products,state.site.showcase,state.held).map(product => {
+    const backgrounds = state.site.backgrounds;
+    const custom = backgrounds?.useSlides && backgrounds.slides;
+    const illustrated = !custom?.length;
+    if (art.classList.contains('illustrated') !== illustrated) {
+      art.classList.toggle('illustrated', illustrated);
+      art.replaceChildren();
+      controls.querySelector('#hero-name')?.replaceChildren();
+    }
+    const slides = !illustrated ? custom : featured(state.products,state.site.showcase,state.held).map(product => {
       const photos = product.photos;
       const photo = state.site.showcase?.codes?.includes(product.code) ? photos[0] : photos[1] || photos[0];
-      return {product,src:imageUrl(photo.src || photo.thumb),y:65};
+      return {product,src:imageUrl(photo.thumb || photo.src),y:65};
     });
     setup(slides.length);
     art.classList.toggle('fallback', !count);
