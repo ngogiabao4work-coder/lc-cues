@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#141414">
+<meta name="theme-color" content="#103C30">
 <title>LC Radar</title>
-<link rel="icon" href="/favicon.ico">
+<link rel="icon" type="image/webp" href="/lc-icon.webp">
 <script>
 // Áp dụng trước khi vẽ trang, kể cả khi mở lại từ dấu trang.
 const appTheme = (() => {
@@ -1499,7 +1499,7 @@ tr.rsep:hover td{background:var(--warnbg)}
 <script src="/caption-condition.js"></script>
 <script src="/post-review.js"></script>
 <script>
-const UI_VERSION = '5.82.0';
+const UI_VERSION = '5.83.0';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const strip = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();

@@ -689,7 +689,7 @@ test('Ảnh nền chỉ xuất tệp được chọn theo thứ tự, giữ ản
   const {upload,imagePath} = require('../src/web/backgrounds');
   const photo = await upload(dataDir,'data:image/png;base64,'+(await png()).toString('base64'));
   const other = await upload(dataDir,'data:image/webp;base64,'+(await sharp(await png()).negate().webp().toBuffer()).toString('base64'));
-  const backgrounds = {seconds:6,slides:[{...other,title:'Ảnh hai',zoom:120,privateDir:'không xuất'},{...photo,y:42,sold:true}]};
+  const backgrounds = {useSlides:true,seconds:6,slides:[{...other,title:'Ảnh hai',zoom:120,privateDir:'không xuất'},{...photo,y:42,sold:true}]};
   settings.save({site:{backgrounds}});
   const {dir} = await generate();
   const site = JSON.parse(await fs.readFile(path.join(dir,'site.json'),'utf8'));
@@ -698,10 +698,17 @@ test('Ảnh nền chỉ xuất tệp được chọn theo thứ tự, giữ ản
   assert.equal(site.backgrounds.seconds,6);
   assert.equal(site.backgrounds.slides[1].y,42);
   assert.equal((await sharp(await fs.readFile(path.join(dir,'img','hero-'+photo.id+'.webp'))).metadata()).width,60);
-  settings.save({site:{backgrounds:{slides:[photo]}}});
+  settings.save({site:{backgrounds:{useSlides:true,slides:[photo]}}});
   await generate();
   await assert.rejects(fs.access(path.join(dir,'img','hero-'+other.id+'.webp')));
   await fs.access(imagePath(dataDir,other.id));
+  // Cấu hình từ trước khi có tranh theo ngày vẫn giữ ảnh cũ để bật lại.
+  settings.save({site:{backgrounds:{slides:[photo]}}});
+  await generate();
+  assert.equal(settings.config().site.backgrounds.slides[0].id,photo.id);
+  assert.deepEqual(JSON.parse(await fs.readFile(path.join(dir,'site.json'),'utf8')).backgrounds.slides,[]);
+  await assert.rejects(fs.access(path.join(dir,'img','hero-'+photo.id+'.webp')));
+  await fs.access(imagePath(dataDir,photo.id));
   assert.throws(()=>siteConfig({backgrounds:{slides:[{id:'../x'}]}}));
   assert.throws(()=>siteConfig({backgrounds:{seconds:2}}));
   await assert.rejects(upload(dataDir,'data:image/png;base64,AAAA'));

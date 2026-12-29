@@ -5,6 +5,44 @@ const fs = require('node:fs'), path = require('node:path');
 const dir = path.join(__dirname, '../src/web/template');
 const read = file => fs.readFileSync(path.join(dir, file), 'utf8');
 
+test('Nhận diện A, B, D đổi lúc 0 giờ Việt Nam, xoay đều qua tháng và năm nhuận', () => {
+  const root = {dataset:{}};
+  const listeners = {};
+  const listen = (name, callback) => { listeners[name] = callback; };
+  let now = Date.parse('2026-12-29T23:59:59.999+07:00');
+  let wake, delay;
+  require('node:vm').runInNewContext(read('assets/identity.js'), {
+    Date:{UTC:Date.UTC, now:() => now}, location:{pathname:'/'},
+    document:{documentElement:root, addEventListener:listen}, window:{addEventListener:listen},
+    setTimeout(callback, ms) { wake = callback; delay = ms; }, clearTimeout() {}
+  });
+  assert.equal(root.dataset.identity, 'a');
+  assert.equal(delay, 1);
+  now++;
+  wake();
+  assert.equal(root.dataset.identity, 'b');
+  assert.equal(delay, 86400000);
+  now = Date.parse('2027-01-01T00:00:00+07:00');
+  listeners.visibilitychange();
+  assert.equal(root.dataset.identity, 'a');
+  const counts = {};
+  for (let i = 0; i < 365 + 366; i++) {
+    const month = new Date(now + 7 * 3600000).toISOString().slice(0,7);
+    const id = root.dataset.identity;
+    assert.equal(id, 'abd'[i % 3]);
+    counts[month] ??= {a:0,b:0,d:0};
+    counts[month][id]++;
+    now += delay;
+    wake();
+  }
+  assert.equal(Object.keys(counts).length,24);
+  for (const month of Object.values(counts)) {
+    const totals = Object.values(month);
+    assert.ok(Math.min(...totals) >= 9 && Math.max(...totals) <= 11);
+    assert.ok(Math.max(...totals) - Math.min(...totals) <= 1);
+  }
+});
+
 test('Web chỉ kèm khung, đọc hai JSON cùng thư mục và đủ bộ phông ngoại tuyến', () => {
   assert.deepEqual(fs.readdirSync(dir).sort(), ['404.html','assets','favicon.ico','index.html','lc-showroom.php','site.json']);
   const html = read('index.html');

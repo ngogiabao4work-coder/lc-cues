@@ -827,6 +827,7 @@
     if (location.pathname.startsWith('/web-preview/') && window.parent !== window) {
       addEventListener('message', e => {
         if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'lc-preview') return;
+        window.previewIdentity(e.data.identity);
         state.slide = e.data.slide || 0;
         applySite(e.data.site);
       });

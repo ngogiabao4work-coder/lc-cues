@@ -1,24 +1,24 @@
-/* Ô liu & cát — dùng chung bộ chữ với cửa hàng, kể cả khi chưa dựng web. */
+/* LC Cues · Mắt rồng. Radar luôn dùng xanh nỉ, độc lập với lịch cửa hàng. */
 @import url('/fonts/spectral.css');
 
 :root {
   --display: 'Spectral', Georgia, serif;
   --bg:#f8f2e4; --card:#fffdf6; --card2:#f3eddf;
-  --ink:#242b20; --mut:#666656; --line:#e2d9c6; --line2:#cfc6af;
-  --acc:#354a32; --acc2:#435d3e; --accHi:#233922; --accbg:#e4eada;
-  --side:#243622; --sideHi:#364c32; --sideOn:#42583d;
-  --sideInk:#faf3e3; --sideMut:#c1c9b6; --sideLine:#485842;
+  --ink:#201c18; --mut:#60645e; --line:#e2d9c6; --line2:#cfc6af;
+  --acc:#103c30; --acc2:#205947; --accHi:#082d22; --accbg:#e0ede5;
+  --side:#103c30; --sideHi:#1b5041; --sideOn:#28604d;
+  --sideInk:#f6eedc; --sideMut:#c0d4c9; --sideLine:#41685a; --brass:#c59e60;
   --hoi:var(--acc); --hoibg:var(--accbg); --khac:var(--mut); --khacbg:var(--card2);
-  --badge-ink:#20301d; --scan-start-hover:#f4e5cc; --photo-badge-bg:#182318e6;
+  --badge-ink:#082d22; --scan-start-hover:#f4e5cc; --photo-badge-bg:#082d22e6;
   --shadow-ink-rgb:65,52,24; --copper:#885632;
   --command-backdrop:rgba(24,33,21,.42); --calendar-backdrop:rgba(24,33,21,.45);
 }
 :root[data-theme="dark"] {
-  --bg:#151c15; --card:#1e281e; --card2:#273227;
-  --ink:#f5eedf; --mut:#b9bdaa; --line:#374334; --line2:#51604c;
-  --acc:#d7e6bc; --acc2:#c2d8af; --accHi:#eff6dd; --accbg:#354730;
-  --side:#10170f; --sideHi:#273524; --sideOn:#33442f; --sideLine:#354632;
-  --primary-ink-dark:#172115; --copper:#eab885;
+  --bg:#0e1c18; --card:#182a24; --card2:#21352d;
+  --ink:#f6eedc; --mut:#b9c8be; --line:#364d43; --line2:#526f62;
+  --acc:#bde6d4; --acc2:#a7d8c1; --accHi:#e0f8ed; --accbg:#294e40;
+  --side:#082d22; --sideHi:#174336; --sideOn:#235141; --sideLine:#31574b;
+  --primary-ink-dark:#082d22; --copper:#eab885;
 }
 
 .top h1, main h2, #homeRoot h2 {
@@ -35,7 +35,7 @@ main h2, #homeRoot h2 { font-size:21px; line-height:1.25 }
 #nav button { border-radius:8px }
 #nav button.on, #nav:not(.more-open):has(.navmore .on) #navMoreBtn {
   background:var(--sideInk);
-  box-shadow:none;
+  box-shadow:inset 3px 0 var(--brass);
 }
 #nav .cnt { background:#f1d6aa; box-shadow:none }
 #nav button.on .cnt { color:var(--sideInk); background:var(--side) }
@@ -52,13 +52,22 @@ main h2, #homeRoot h2 { font-size:21px; line-height:1.25 }
 }
 #web .wtabs button[aria-pressed=true], #po_sub button.on { color:var(--acc); border-color:var(--acc) }
 @media (min-width:901px) {
-  .logo { border-bottom:1px solid var(--sideLine); margin-bottom:6px }
+  .logo { background:url(/lc-kham.webp) center bottom / 100% auto no-repeat; margin-bottom:6px }
+  .sidefoot .appver:not(.old) {
+    text-align:left;
+    line-height:24px;
+    padding-right:66px;
+    background:url(/lc-long.webp) right center / 60px auto no-repeat;
+    opacity:1;
+    color:var(--sideMut);
+  }
   #nav { gap:3px }
   #nav button { min-height:39px }
 }
 @media (max-width:900px) {
   aside .logo > div { display:none }
   aside .logo { gap:8px }
+  aside .logo .lg { content:url(/lc-mini.webp); height:25px }
 }
 @media (max-width:700px) {
   .top { gap:8px; flex-wrap:wrap }

@@ -1,0 +1,204 @@
+/* A · Mắt rồng */
+:root {
+  --brand:#103c30;
+  --cream:#f6eedc;
+  --foil:#dab779;
+  --cover:#053120;
+  --cover-ink:var(--cream);
+  --cover-accent:var(--foil);
+  --trade-bg:#fef5e4;
+  --trade-ink:var(--brand);
+  --wordmark:url(img/logo-41-dark.webp);
+  --cover-art:url(img/hero-a.webp);
+  --trade-art:url(img/trade-a.webp);
+  --first-style:normal;
+  --second-style:italic;
+}
+
+/* B · Nét chữ ký */
+:root[data-identity=b] {
+  --brand:#731c28;
+  --cream:#faeedb;
+  --foil:#f0b184;
+  --cover:#6c0415;
+  --trade-bg:#fdf8e3;
+  --wordmark:url(img/logo-43.webp);
+  --cover-art:url(img/hero-b.webp);
+  --trade-art:url(img/trade-b.webp);
+  --first-style:italic;
+}
+
+/* D · Vân gỗ */
+:root[data-identity=d] {
+  --brand:#302d2a;
+  --cream:#f7f2e9;
+  --foil:#dfbc96;
+  --cover:#f9f0e7;
+  --cover-ink:var(--brand);
+  --cover-accent:#795637;
+  --trade-bg:#2e2723;
+  --trade-ink:var(--cream);
+  --wordmark:url(img/logo-43.webp);
+  --cover-art:url(img/hero-d.webp);
+  --trade-art:url(img/trade-d.webp);
+  --second-style:normal;
+}
+
+html[data-identity] body {
+  --accent:var(--brand);
+  --olive:var(--brand);
+}
+html[data-identity] body .top {
+  background:var(--bg);
+  color:var(--brand);
+  box-shadow:0 1px color-mix(in srgb,var(--brand) 14%,transparent);
+}
+html[data-identity] .top.clear :is(.icon,.contact,.services button) { filter:none; }
+html[data-identity] .top .icon:hover { background:color-mix(in srgb,var(--brand) 10%,transparent); }
+@supports (mask-image:url("")) {
+  html[data-identity] .top .brand, footer .brand {
+    background:var(--brand);
+    mask:var(--wordmark) center / contain no-repeat;
+  }
+  html[data-identity] .top .brand img, footer .brand img { opacity:0; }
+  footer .brand { mask-image:url(img/mark-51-dark.webp); }
+}
+html[data-identity] .pill.dark,
+html[data-identity] .top .contact,
+html[data-identity] .appearance button[aria-pressed=true],
+html[data-identity] #compare-bar,
+html[data-identity]:not([data-appearance=olive]) .tab[aria-pressed=true] {
+  background:var(--brand);
+  color:var(--cream);
+  border-color:var(--brand);
+}
+html[data-identity] .pill:hover { filter:brightness(1.08); }
+html[data-identity] .hero .advisor-link { text-shadow:none; }
+html[data-identity] :focus-visible { outline-color:var(--brand); }
+html[data-identity] .hero :focus-visible { outline-color:var(--cover-ink); }
+html[data-identity] #trade :focus-visible { outline-color:var(--trade-ink); }
+html[data-identity] #compare-bar :focus-visible { outline-color:var(--cream); }
+html[data-identity] :is(#hang-h,#i-price,#i-name,.card-body strong,.need-line button) { color:var(--brand); }
+html[data-identity] :is(#hang-h,#buy-h,#i-name) {
+  font-family:Spectral,Georgia,serif;
+  font-weight:500;
+  letter-spacing:-.035em;
+}
+
+/* Khách vẫn xem được ảnh và tên cây nổi bật bên dưới lời chào.
+   Ảnh nền tự chọn trong Radar dùng toàn khung, giữ căn chỉnh của từng ảnh. */
+html[data-identity] #hero-h {
+  font:var(--first-style) 500 clamp(40px,5.2vw,84px)/1.08 Spectral,Georgia,serif;
+  letter-spacing:-.045em;
+  overflow-wrap:anywhere;
+}
+html[data-identity] #hero-h em {
+  font:inherit;
+  font-style:var(--second-style);
+  color:var(--foil);
+  letter-spacing:inherit;
+  margin-top:.08em;
+}
+#hero-art:is(.illustrated,.fallback) { background:var(--cover); }
+#hero-art:is(.illustrated,.fallback)::after {
+  background:var(--cover-art) right center / auto 100% no-repeat;
+  mask-image:linear-gradient(90deg,transparent 44%,black 54%);
+  z-index:-1;
+}
+.hero:has(#hero-art:is(.illustrated,.fallback)) {
+  color:var(--cover-ink);
+  --thumbnail:46px;
+  --gutter:clamp(16px,1.6vw,28px);
+}
+#hero-art:is(.illustrated,.fallback) + .hero-content {
+  min-height:clamp(385px,36vw,680px);
+  padding:44px 0 94px;
+  align-items:center;
+}
+#hero-art:is(.illustrated,.fallback) + .hero-content:has(#picked:empty) { padding-bottom:44px; }
+#hero-art:is(.illustrated,.fallback) + .hero-content .hero-copy {
+  width:49%;
+  text-shadow:none;
+}
+#hero-art:is(.illustrated,.fallback) + .hero-content #hero-h::before {
+  content:"";
+  display:block;
+  width:clamp(86px,8.6vw,146px);
+  aspect-ratio:2.72;
+  margin-bottom:clamp(18px,1.7vw,32px);
+  mask:url(img/long.webp) center / contain no-repeat;
+  background:var(--cover-accent);
+}
+#hero-art:is(.illustrated,.fallback) + .hero-content #hero-h em,
+#hero-art:is(.illustrated,.fallback) + .hero-content .advisor-link:hover { color:var(--cover-accent); }
+#hero-art:is(.illustrated,.fallback) + .hero-content #hero-sub { color:inherit; }
+#hero-art:is(.illustrated,.fallback) + .hero-content .cream {
+  background:var(--cover-ink);
+  color:var(--cover);
+}
+#hero-art.illustrated img {
+  inset:auto auto var(--gutter) calc((100% - var(--content)) / 2);
+  width:var(--thumbnail);
+  height:var(--thumbnail);
+  border:1px solid color-mix(in srgb,var(--cover-ink) 40%,transparent);
+  border-radius:10px;
+  mask:none;
+}
+#hero-art:is(.illustrated,.fallback) + .hero-content #picked {
+  inset:auto auto var(--gutter) 0;
+  width:min(46%,510px);
+  max-width:none;
+  min-height:var(--thumbnail);
+  border:none;
+  padding:0 0 0 calc(var(--thumbnail) + 12px);
+  justify-content:space-between;
+}
+#hero-art.illustrated + .hero-content #hero-name,
+#hero-art.illustrated + .hero-content #hero-name a { text-shadow:none; }
+#hero-art:is(.illustrated,.fallback) + .hero-content .hero-controls .icon {
+  color:inherit;
+  background:none;
+  border:1px solid color-mix(in srgb,currentColor 32%,transparent);
+}
+#hero-art.illustrated + .hero-content .hero-controls .icon:hover {
+  background:color-mix(in srgb,currentColor 12%,transparent);
+}
+html[data-identity] #trade {
+  color:var(--trade-ink);
+  background:var(--trade-bg) var(--trade-art) right center / auto 100% no-repeat;
+  border:1px solid color-mix(in srgb,var(--trade-ink) 16%,transparent);
+}
+#trade .cream { background:var(--trade-ink); color:var(--trade-bg); }
+#trade .trade-copy { background:linear-gradient(90deg,var(--trade-bg) 83%,transparent); }
+
+@media (min-width:741px) and (max-width:1020px) {
+  #hero-art:is(.illustrated,.fallback)::after {
+    background-size:auto 100%;
+    mask-image:linear-gradient(90deg,transparent 48%,black 58%);
+  }
+  #hero-art:is(.illustrated,.fallback) + .hero-content #picked { width:51%; }
+}
+@media (max-width:740px) {
+  html[data-identity] #hero-h { font-size:clamp(32px,9.7vw,52px); }
+  #hero-art:is(.illustrated,.fallback)::after {
+    background-position:right top;
+    background-size:auto min(63vw,310px);
+    mask-image:linear-gradient(black min(30vw,150px),transparent min(56vw,276px));
+  }
+  #hero-art:is(.illustrated,.fallback) + .hero-content {
+    min-height:0;
+    padding:min(46vw,232px) 0 86px;
+  }
+  #hero-art:is(.illustrated,.fallback) + .hero-content:has(#picked:empty) { padding-bottom:32px; }
+  #hero-art:is(.illustrated,.fallback) + .hero-content .hero-copy { width:100%; }
+  #hero-art:is(.illustrated,.fallback) + .hero-content #hero-h::before { width:74px; margin-bottom:16px; }
+  #hero-art:is(.illustrated,.fallback) + .hero-content #picked { width:100%; }
+  #hero-art.illustrated + .hero-content .hero-controls { gap:4px; }
+  #hero-art.illustrated + .hero-content .hero-controls .icon { width:38px; min-height:38px; }
+  html[data-identity] #trade { background-size:100% auto; background-position:right bottom; }
+  #trade .trade-copy {
+    max-width:none;
+    background:linear-gradient(var(--trade-bg) calc(100% - 34vw),transparent calc(100% - 23vw));
+    padding:26px 20px 35vw;
+  }
+}

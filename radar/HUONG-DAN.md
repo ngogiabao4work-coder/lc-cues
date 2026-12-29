@@ -1,5 +1,12 @@
 # LC Radar – Hướng dẫn
 
+## v5.83.0 – Xanh nỉ trên Radar, ba bộ tranh cho website
+
+- Radar dùng xanh nỉ, logo LC, nét khảm đồng và chữ ký Long ở cả chế độ sáng và tối.
+- Website đổi lúc 0 giờ Việt Nam theo vòng A · Mắt rồng → B · Nét chữ ký → D · Vân gỗ. Lịch chạy liên tục qua tháng mới, kể cả khi khách đang mở trang.
+- Vào **Quản trị web → Giao diện → Thử nhận diện** để xem từng bản. Chọn **Theo ngày** để về lịch tự động. Nếu bản xem trước còn cũ, bấm **Lưu và xem trước** để dựng lại trên máy.
+- Mặc định trang chủ dùng tranh, ảnh cây nổi bật hiện cạnh tên cây. Ảnh trình chiếu cũ vẫn lưu trong **Quản trị web → Trang chủ**. Bật **Dùng ảnh trình chiếu thay cho tranh theo ngày** để hiện lại bộ ảnh đó.
+
 ## v5.82.0 – Radar gọn hơn, việc nào ở một chỗ
 
 **Đổi chỗ (đường dẫn cũ vẫn mở đúng)**
