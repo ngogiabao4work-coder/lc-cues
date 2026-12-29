@@ -66,9 +66,9 @@ function watchContext(sc, ctx) {
 }
 
 const WHY = { treo: 'Trang Facebook bị treo', sap: 'Chrome bị sập' };
-const CLOSED = 'Cửa sổ Chrome đã bị đóng nên app dừng quét. Em bấm Bắt đầu quét khi muốn chạy tiếp';
-const UNSURE = 'Chrome đã bị đóng hoặc bị sập nên app dừng quét. Em bấm Bắt đầu quét khi muốn chạy tiếp';
+const CLOSED = 'Cửa sổ Chrome đã bị đóng nên app dừng quét. Em bấm Quét khi muốn chạy tiếp';
+const UNSURE = 'Chrome đã bị đóng hoặc bị sập nên app dừng quét. Em bấm Quét khi muốn chạy tiếp';
 const STOP = { dong: CLOSED, ngo: UNSURE };
-const GAVE_UP = `Chrome bị sập hoặc treo quá ${MAX_REOPEN} lần trong 1 giờ nên app dừng quét. Em đóng bớt chương trình hoặc khởi động lại máy, rồi bấm Bắt đầu quét`;
+const GAVE_UP = `Chrome bị sập hoặc treo quá ${MAX_REOPEN} lần trong 1 giờ nên app dừng quét. Em đóng bớt chương trình hoặc khởi động lại máy, rồi bấm Quét`;
 
 module.exports = { MAX_REOPEN, WINDOW_MS, REST_SEC, nextReopen, limit, watchPage, watchContext, loopWatch, WHY, STOP, CLOSED, UNSURE, GAVE_UP };

@@ -1,5 +1,18 @@
 'use strict';
 
+// Một cách nói trạng thái quét cho mọi chỗ. Nhận một acc hoặc cả danh sách scanner.accounts.
+const SCAN_HALTED = 'Đã dừng vì cảnh báo', SCAN_STOPPING = 'Đang dừng…';
+function scanLabel(accs) {
+  const list = [].concat(accs), on = list.filter(a => a.running && !a.alert);
+  // Bấm "Đã xem" chỉ xoá lời cảnh báo, acc vẫn đang dừng cho tới khi quét lại hoặc tắt acc.
+  if (!on.length) return list.some(a => a.alert || a.enabled && a.phase === SCAN_HALTED) ? SCAN_HALTED : 'Đang nghỉ';
+  if (on.every(a => a.stopping)) return SCAN_STOPPING;
+  if (on.every(a => a.waiting)) return 'Đang chờ quét';
+  if (on.every(a => a.nextRoundAt > Date.now())) return 'Chờ vòng sau';
+  return 'Đang quét';
+}
+const scanHalted = accs => accs.filter(a => scanLabel(a) === SCAN_HALTED).length;
+
 function setupScanControls() {
   const SPD = {1:'rất chậm',2:'chậm (khuyên)',3:'vừa',4:'nhanh',5:'rất nhanh'};
   const CTL = ['mode','speed','maxPostsPerSource','maxMinutesPerSource','groupsPerRound','restMinMinutes','restMaxMinutes','repeatEveryMinutes','daysBack','homeMinutes'];
@@ -105,9 +118,12 @@ function setupScanControls() {
       const row = el.closest('.ctl-account');
       const name = row.querySelector('summary b');
       if (name.textContent !== a.name) name.textContent = a.name;
-      const status = a.alert ? a.alert : a.waiting ? 'Đang chờ quét'
-        : a.running ? ['Đang quét', a.source, a.sourcesTotal ? a.sourceIdx + '/' + a.sourcesTotal : '', (a.session?.new || 0) + ' bài mới', a.blind].filter(Boolean).join(' · ')
-        : a.browserOpen ? 'Trình duyệt đang mở' : a.enabled ? 'Nghỉ' : 'Tắt quét chung';
+      const label = scanLabel(a), found = (a.session?.new || 0) + ' bài mới';
+      const detail = label === SCAN_HALTED ? [a.alert || a.browserOpen && 'trình duyệt còn mở']
+        : label === 'Đang quét' ? [/^Nghỉ |mở lại/.test(a.phase) ? a.phase : a.source, a.sourcesTotal ? a.sourceIdx + '/' + a.sourcesTotal : '', found, a.blind]
+        : label === 'Chờ vòng sau' ? [ctlDateTime.format(a.nextRoundAt), found, a.blind]
+        : [!a.running && a.browserOpen && a.phase];
+      const status = [label === 'Đang nghỉ' && !a.enabled ? 'Tắt quét chung' : label, ...detail].filter(Boolean).join(' · ');
       if (el.textContent !== status) el.textContent = status;
       el.classList.toggle('down', !!a.alert || !!a.blind);
       el.classList.toggle('up', !a.alert && !a.blind && a.running);
@@ -116,7 +132,8 @@ function setupScanControls() {
       const start = row.querySelector('[data-a=start]'), stop = row.querySelector('[data-a=stop]');
       const focused = document.activeElement === start || document.activeElement === stop;
       start.disabled = start.hidden = !!a.running;
-      stop.disabled = stop.hidden = !a.running;
+      stop.hidden = !a.running;
+      stop.disabled = !a.running || a.stopping;
       start.setAttribute('aria-label', 'Quét ' + a.name);
       stop.setAttribute('aria-label', 'Dừng quét ' + a.name);
       if (focused) (a.running ? stop : start).focus({preventScroll:true});
@@ -181,8 +198,14 @@ function setupScanControls() {
       if ($('#ctl_scores').open) loadScores();
       drawAccStatus(scanner.accounts);
     }
+    const label = scanLabel(scanner.accounts), on = scanner.accounts.filter(a => a.running), halted = scanHalted(scanner.accounts);
+    const place = label !== 'Đang quét' ? '' : on.length > 1 ? on.length + ' tài khoản'
+      : on[0].sourcesTotal ? on[0].sourceIdx + '/' + on[0].sourcesTotal : on[0].sourceIdx ? 'lượt ' + on[0].sourceIdx : '';
+    $('#pill').textContent = [label, place].join(' ').trim() + (halted && label !== SCAN_HALTED ? ' · ' + halted + ' acc bị dừng' : '');
+    $('#pill').classList.toggle('run', on.length > 0);
+    $('#pill').classList.toggle('halt', halted > 0);
     $('#qStart').disabled = scanner.accounts.every(a => a.running || !a.enabled);
-    $('#qStop').disabled = !scanner.running;
+    $('#qStop').disabled = !scanner.running || label === SCAN_STOPPING;
   }
   return {render};
 }

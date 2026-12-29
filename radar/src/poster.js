@@ -64,7 +64,6 @@ const SHOT_DIR = path.join(DATA_DIR, 'post-shots');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rint = (a, b) => Math.floor(rnd(a, b + 1));
-const pick = a => a[Math.floor(Math.random() * a.length)];
 const pad = n => String(n).padStart(2, '0');
 const dayKey = d => { d = new Date(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const gidOf = url => { const m = String(url || '').match(/groups\/([^/?#\s]+)/); return m ? m[1] : ''; };
@@ -190,7 +189,6 @@ const OLD13_UP = JSON.stringify(['{up|Up}', 'up {nè|nha|ạ}', '{còn|Còn} {nh
 // v4.3.18: 20 mẫu bình luận đầu + 20 mẫu up kiểu người thật (viết tắt e/ae/mn/ib/cod/gdtt như bình luận Radar đọc được)
 const FIRST_DEFAULT = ['{giá} nha {ae|mn}, ib e', 'giá {giá} {có fix|fix nhẹ} cho ae thiện chí', '{giá} {ạ|nha}, {ib|inbox} e {coi kỹ|hỏi thêm} nhé', 'e để {giá}, ae cần ib e nha', '{giá} thôi ae, ib e {nha|nhé}', 'cây {còn|vẫn còn} nha, {giá} {fix|có fix}', '{ai|ae nào} cần ib e, {giá} {thương lượng|tl} nhẹ', '{giá} {ship cod|có cod} toàn quốc nha ae', '{hcm|sg} - bd {gdtt|coi trực tiếp} đc nha, {giá}', 'tình trạng như trên bài nha, {giá}', '{ib|inbox} e {nha|nhé}, {giá} {có bớt|bớt chút} cho ae {thiện chí|lấy liền}', '{giá} {nhé|nha}, ae lấy liền e bớt', '{giá}, {ae|ai} quan tâm {ib|nhắn} e {nha|ạ}', '{giá} {chốt|fix} nhẹ, {gdtt|coi trực tiếp} hcm - bd', '{giá} {ạ|nè}, ae ở xa e ship cod', '{giá} nha, ib e trao đổi thêm', '{giá} {nha|nhé} ae, {inbox|ib} e {liền|nha}', 'còn nha ae, {ib|inbox} e {báo giá|gửi giá}', 'giá ib {ạ|nha}, {ae|ai} cần nhắn e', '{còn hàng|cây còn} nha {ae|mn}, ib e {nhé|nha}']
 const PACE = { nhanh: 15, vua: 25, cham: 40 };   // phút cho 5 nhóm (trung bình) – "tuy" = dùng ô Tốc độ
-const PRESENCE_TXT = ['Tắt', 'Ít', 'Vừa', 'Nhiều'];
 // mẫu của bản ≤ 5.49 có câu "em inbox rồi ạ" trong khi app không nhắn tin → khách ngồi chờ
 const OLD_REPLY = JSON.stringify(['ib em nha', 'Ib em nhé', 'em ib rồi nha', 'check ib nha', 'em inbox rồi ạ', 'ib e nha', 'Em nhắn rồi nha', 'ib mình nha', 'em ib ạ']);
 const REPLY_DEFAULT = ['ib em nha', 'Ib em nhé', '{ib|inbox} em {nha|nhé} bạn', 'ib e nha', 'ib mình nha', 'bạn ib em {nha|nhé}', 'ib em {gửi thêm ảnh|coi thêm} nha', '{nhắn|ib} em {nha|nhé}'];
@@ -577,7 +575,7 @@ class PostStore {
         const o = m.get(r.gid) || { ban: 0, mua: 0, cm: 0 }; m.set(r.gid, { ...o, mine: r.n, mineBuy: r.b || 0 });
       }
     } catch { }
-    for (const [g, o] of m) {
+    for (const o of m.values()) {
       const rate = (o.cm + 0.5) / (o.ban + 15) * 100;               // khách hỏi / 100 bài bán (làm mượt)
       const own = o.mine ? (o.mineBuy + 0.3) / (o.mine + 3) * 100 : null;
       o.sale = Math.round((rate * 2 + Math.min(o.mua, 400) / 25 + (own != null ? own : 0)) * 10) / 10;
@@ -3140,15 +3138,6 @@ async function openOwnPost(page, gid, id, text) {
     return (await feedArticles(page, 3)).some(a => captionHit(a, text)) ? 'live' : 'unknown';
   } catch (e) { if (e.blocked) throw e; return 'error'; }
 }
-async function findPostLink(page, gid, text, { reload = true, exclude = [] } = {}) {   // giữ cho mã cũ / test
-  if (reload) {
-    await page.goto(`https://www.facebook.com/groups/${gid}/?sorting_setting=CHRONOLOGICAL`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await page.waitForTimeout(rnd(4000, 7000));
-  }
-  const ex = exclude.map(l => String(l).replace(/\/$/, '').split('/').at(-1));
-  const f = await scanFeed(page, gid, text, { exclude: ex, hover: true });
-  return f.ids.length === 1 ? postLink(gid, f.ids[0]) : '';
-}
 /* bình luận vào bài đang mở; có `author` thì bấm "Phản hồi" dưới bình luận của người đó */
 async function commentOnPost(page, text, target = null, beforeSend = () => true, reserve = () => true, publication = '', note = {}) {   // note: nhận lý do chưa gửi { why, code }
   const no = (why, code = '') => { note.why = why; note.code = code; return false; };
@@ -3808,7 +3797,7 @@ class PostEngine {
           const lo = !r && at.getTime() + s.lateMin * 60e3 < now;   // đã qua giờ mà không có lượt nào (máy tắt / app không chạy)
           const n = r && r.total ? r.total : groupsN(j), start = r && r.startedAt ? r.startedAt : at.getTime();
           ev.push({ type: 'lich', ...summarize([{ jobId: j.id }]), key: 'l' + j.id + '|' + slot, jobId: j.id, title: j.title, acc: r ? r.acc : (st.accFor(j, s) || j.acc), mainAcc: j.acc, slot, time: t,
-            start, plannedAt: at.getTime(), end: r && r.endedAt ? r.endedAt : start + estMin(n, s) * 60e3, n, lists: j.groupMode === 'auto' ? ['App tự chọn'] : LS.filter(l => j.lists.includes(l.id)).map(l => l.name),
+            start, plannedAt: at.getTime(), end: r && r.endedAt ? r.endedAt : start + estMin(n, s) * 60e3, n, lists: j.groupMode === 'auto' ? ['Tự chọn'] : LS.filter(l => j.lists.includes(l.id)).map(l => l.name),
             run: runInfo(r) || (lo ? { status: 'lo', total: 0, ok: 0, pending: 0, fail: 0, msg: 'Không có lượt nào lúc này (máy tắt / app không mở / tự chạy đang tắt)' } : null), active: !!j.active, sold: j.status === 'daban' });
         }
       }
@@ -3864,7 +3853,7 @@ class PostEngine {
       const cap = j.captions[j.acc] || '';
       if (!cap.trim()) out.push({ acc: j.acc, kind: 'cap', text: `"${j.title}" chưa có caption cho acc chính – app sẽ không đăng món này bằng acc đó`, jobs: [j.id] });
       else { const bad = capIssues(cap, s.banned); if (bad.length) out.push({ acc: j.acc, kind: 'cap', text: `"${j.title}": ${bad.join('; ')}`, jobs: [j.id] }); }
-      if (j.groupMode === 'list' && !j.lists.length) out.push({ acc: j.acc, kind: 'list', text: `"${j.title}" chưa chọn list nhóm nào`, jobs: [j.id] });
+      if (j.groupMode === 'list' && !j.lists.length) out.push({ acc: j.acc, kind: 'list', text: `"${j.title}" chưa chọn danh sách nhóm nào`, jobs: [j.id] });
       if (j.timeMode === 'manual' && (!j.times.length || !j.days.length)) out.push({ acc: j.acc, kind: 'gio', text: `"${j.title}" chọn "em chọn giờ" nhưng chưa có giờ / ngày`, jobs: [j.id] });
       // v5.1.0: giá Kho Notion
       try {
@@ -4095,4 +4084,4 @@ class PostEngine {
   }
 }
 
-module.exports = { AccountRunner, gapPlan, varyImages, FIRST_DEFAULT, PRESENCE_TXT, dayKey, PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, bannedIn, chooseComment, firstDelay, postToGroup, commentOnPost, findPostLink, gidOf, checkWarn, isGone, MEDIA_DIR, SHOT_DIR };
+module.exports = { AccountRunner, gapPlan, varyImages, FIRST_DEFAULT, dayKey, PostEngine, PostStore, readXlsx, spin, spinCount, capIssues, bannedIn, chooseComment, firstDelay, postToGroup, commentOnPost, gidOf, checkWarn, isGone, MEDIA_DIR, SHOT_DIR };

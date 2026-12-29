@@ -110,7 +110,7 @@ window.itemPanel = (() => {
   function head() {
     const i = ids.indexOf(row.id), n = ids.length;
     put(q('.wi-head'),`<div class="wi-title"><h2 id="wi_name" tabindex="-1" title="${esc(row.name)}">${esc(row.name)}</h2>
-        <small>${[row.kg?'Ký gửi':row.trade?'Nhận đổi':'',row.code?'#'+row.code:'',row.kg?'':row.specs.type,row.specs.brand,row.held?'Đang giữ cọc':'',row.qty?'Còn '+row.qty+' cây':''].filter(Boolean).map(esc).join(' · ')}</small></div>
+        <small>${[row.kg?'Ký gửi':row.trade?'Nhận đổi':'',row.code?'#'+row.code:'',row.kg?'':pricePanel.category(row),row.specs.brand,row.held?'Đang giữ cọc':'',row.qty?'Còn '+row.qty+' cây':''].filter(Boolean).map(esc).join(' · ')}</small></div>
       ${i>=0 && n>1?`<div class="wi-step">${btn('step',svgIco('chevron-left'),`data-id="-1" aria-label="Món trước" ${i?'':'disabled'}`)}
         <span>${i+1} / ${n}</span>${btn('step',svgIco('chevron-right'),`data-id="1" aria-label="Món sau" ${i<n-1?'':'disabled'}`)}</div>`:''}
       ${btn('close',svgIco('x'),'aria-label="Đóng hồ sơ"')}`);
@@ -178,7 +178,13 @@ window.itemPanel = (() => {
       row.kg ? btn('kg','Ghi bán, trả chủ ở Ký gửi') :
       '<button type="button" class="btn pri" data-wi="sell">Ghi bán</button>'+(onWeb() ?
         btn('copy','Chép link',visible()?'':'disabled title="Món đang ẩn hoặc thiếu ảnh, mã nên chưa có trang cho khách"')+
-        btn('toggle',row.prefs.hidden?'Hiện trên web':'Ẩn trên web') : ''));
+        btn('toggle',row.prefs.hidden?'Hiện trên web':'Ẩn trên web')+
+        (warehouse.waiting(row) && !priceUnsaved() ? btn('deploy','Đăng web','title="Đăng bản mới của cả Kho lên lccues.com"') : '') : ''));
+  }
+  // Khung giá cập nhật nút Lưu sau sự kiện này, nên chờ một nhịp rồi mới xét nút Đăng web.
+  function priceTouch() {
+    priceTouched = true;
+    setTimeout(()=>{ if (row && !dirty) foot(); });
   }
   function touch() {
     if (dirty) return;
@@ -428,7 +434,9 @@ window.itemPanel = (() => {
     input.focus({preventScroll:true});
   }
   function follow() {
-    const top = q('.wi-body').getBoundingClientRect().top+90, parts = qa('[data-part]');
+    const box = q('.wi-body');
+    if (!box) return;   // cuộn xong thì hồ sơ đã chuyển sang món khác
+    const top = box.getBoundingClientRect().top+90, parts = qa('[data-part]');
     // Phần gần cuối không cuộn lên đỉnh được, nên vừa bấm phần nào thì sáng phần đó.
     const now = jumped || (parts.filter(el=>el.getBoundingClientRect().top<=top).at(-1) || parts[0]).id.slice(3);
     for (const b of qa('.wi-nav button')) {
@@ -440,7 +448,6 @@ window.itemPanel = (() => {
     if (!dlg.open) await gone;
     if (dlg.open && row?.id===id) return go(section);
     if (dlg.open && row && !ask()) return;
-    if (tab!=='warehouse') show('warehouse');
     const mine = ++token;
     dirty = priceTouched = false;
     if (!dlg.open) {
@@ -494,7 +501,7 @@ window.itemPanel = (() => {
   }
 
   /* ---------- nút Back ---------- */
-  // Hồ sơ mở thì đứng trên một mục lịch sử riêng, cùng địa chỉ với Kho phía sau.
+  // Hồ sơ mở thì đứng trên một mục lịch sử riêng, cùng địa chỉ với màn phía sau. Mở từ màn nào thì đóng về màn đó.
   let home = '', dropping = false, gone = Promise.resolve();
   const onEntry = () => !!history.state?.itemPanel;
   function push() {
@@ -526,7 +533,7 @@ window.itemPanel = (() => {
     if (back && onEntry()) return;
     if (!closeChild() && leave()) return;
     if (back) return history.forward();
-    // Đã sang địa chỉ khác mà chọn ở lại: trả về Kho, không cho trang phía sau đổi theo.
+    // Đã sang địa chỉ khác mà chọn ở lại: trả về chỗ cũ, không cho trang phía sau đổi theo.
     e.stopImmediatePropagation();
     history.pushState(null,'',home);
     push();
@@ -612,6 +619,11 @@ window.itemPanel = (() => {
         }
         return finish(mine,name,hidden?'Đã ẩn. Web gỡ món này ở lần đăng tiếp theo.':'Đã hiện lại. Món lên web ở lần đăng tiếp theo.');
       }
+      case 'deploy': {
+        const mine = token;
+        if (await warehouse.deploy() && mine===token) await refresh();
+        return;
+      }
       case 'preview': {
         await api('/api/web/build','POST',{},true);
         const a = document.createElement('a');
@@ -651,7 +663,7 @@ window.itemPanel = (() => {
     catch (e) { tell(mine,name,e.message || 'Chưa làm được. Thử lại sau.',true); }
   });
   dlg.addEventListener('click',e=>{
-    if (e.target.closest('[data-pr-auto]')) priceTouched = true;
+    if (e.target.closest('[data-pr-auto]')) priceTouch();
     const b = e.target.closest('[data-wi]');
     if (b) run(b,()=>act(b));
     else placeMark(e);
@@ -669,7 +681,7 @@ window.itemPanel = (() => {
     run(e.submitter,()=>save(e.target));
   });
   dlg.addEventListener('input',e=>{
-    if (e.target.closest('[data-pr-key]')) priceTouched = true;
+    if (e.target.closest('[data-pr-key]')) priceTouch();
     if (!e.target.closest('#wi_form')) return;
     touch();
     if (e.target.name==='markText') draft.prefs.profile.marks[Number(e.target.dataset.index)].label = e.target.value;

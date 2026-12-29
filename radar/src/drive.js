@@ -66,7 +66,7 @@ function photoNames(files) {
 
 /* Quét: trả về danh sách thư mục món { dir (đường dẫn tương đối, dùng làm khoá), name, cat, where, photos[], heic, videos, mtime } */
 function scan(root) {
-  if (!root) throw new Error('Chưa đặt thư mục ảnh gậy (Cài đặt → Đăng bài → Thư mục ảnh)');
+  if (!root) throw new Error('Chưa đặt thư mục ảnh gậy (Cài đặt → Thư mục ảnh gậy)');
   const top = listDir(root); if (!top) throw new Error('Không mở được thư mục ' + root + ' – Google Drive đã chạy và đồng bộ chưa?');
   if (!top.some(entry => entry.isDirectory() && Object.values(ROOTS).includes(entry.name))) {
     throw new Error('Thư mục đã chọn chưa có Kho hoặc Đã Bán');
@@ -171,7 +171,7 @@ function report(items, folders, links) {
     const l = links.get(it.id) || { dir: '' }; const f = l.dir ? byDir.get(l.dir) : null; if (f) usedDirs.add(f.dir);
     const nSold = it.status === 'Đã bán';
     const sold = nSold || (f && f.where === 'ban');
-    rows.push({ id: it.id, name: String(it.name || '').trim(), status: it.status, price: it.price, cost: it.cost, url: it.url,
+    rows.push({ id: it.id, stt: it.stt, name: String(it.name || '').trim(), status: it.status, price: it.price, cost: it.cost, url: it.url,
       dir: f ? f.dir : '', where: f ? f.where : '', photos: f ? f.photos : [], heic: f ? f.heic : 0, videos: f ? f.videos : 0,
       score: l.score || 0, manual: !!l.manual, shared: !!l.shared, sold });
     const nm = String(it.name || '').trim();
@@ -484,7 +484,7 @@ class DriveLink {
       if (similar(it, folders, used)) continue;   // đã có thư mục tên giống, chờ em xem ảnh rồi nối
       try {
         const res = this.createFor(it.id);
-        if (res.needCat) { put.run(it.id, it.name, 'need_cat', '', now, 'Không đoán được loại từ tên'); this.db.log('warn', `📁 Món mới "${it.name}": không đoán được loại → vào Chờ lên bài bấm "Tạo thư mục" chọn loại`); }
+        if (res.needCat) { put.run(it.id, it.name, 'need_cat', '', now, 'Không đoán được loại từ tên'); this.db.log('warn', `📁 Món mới "${it.name}": không đoán được loại → vào Kho → Cần kiểm tra → Thư mục ảnh bấm "Tạo thư mục" chọn loại`); }
         else { put.run(it.id, it.name, 'created', res.dir, now, ''); if (res.created) made++; }
       } catch (e) { put.run(it.id, it.name, 'error', '', now, String(e.message).slice(0, 200)); this.db.log('warn', `📁 Tạo thư mục cho "${it.name}" lỗi: ${e.message}`); }
     }
@@ -553,7 +553,7 @@ class DriveLink {
       if (it.status === 'Đã bán' || done.has(it.id) || none.has(it.id)) continue;
       if (notes.some(x => x.kind === 'twin' && x.text.includes(`"${it.name}" còn hàng`))) continue;
       const key = catOf(it.name);
-      if (!key) { notes.push({ kind: 'nocat', text: `"${it.name}" chưa có thư mục và không đoán được loại – vào Chờ lên bài bấm Tạo thư mục để chọn loại` }); continue; }
+      if (!key) { notes.push({ kind: 'nocat', text: `"${it.name}" chưa có thư mục và không đoán được loại – vào Kho → Cần kiểm tra → Thư mục ảnh bấm Tạo thư mục để chọn loại` }); continue; }
       ops.push({ op: 'mkdir', to: free(`${ROOTS.kho}/${catName.get(ROOTS.kho + '|' + key)}/${safeName((it.stt ? pad3(it.stt) + ' ' : '') + it.name)}`), itemId: it.id, why: 'món còn hàng chưa có thư mục' });
     }
     // 4) ký gửi SGC: K01, K02… theo ngày tạo thư mục; ảnh để thẳng trong thư mục loại → gom vào thư mục con

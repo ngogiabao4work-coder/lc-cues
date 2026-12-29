@@ -80,8 +80,13 @@ test('Radar · chỉ Tổng, Mua, Bán. Khớp trước, HCM, 1 ngày, Đã nh�
   await waitCount(1);
   assert.equal(await contacted(),0);
   await page.locator('#r_body [data-stock=item]').click();
-  await page.locator('#pw_list [data-match-stock=item]:focus').waitFor();
-  assert.equal(new URL(page.url()).hash,'#post/wait');
+  // Hồ sơ món mở đè lên Radar, phím tắt của Radar không chạy ở phía sau.
+  await page.locator('#wi[open] .wi-body').waitFor();
+  await page.keyboard.press('r');
+  await page.keyboard.press('Escape');
+  await page.locator('#wi[open]').waitFor({state:'detached'});
+  assert.equal(new URL(page.url()).hash,'#radar');
+  assert.equal(await rows.count(),1);
 });
 
 test('Radar · thu bộ lọc vẫn thấy điều kiện đang áp dụng và dùng được bàn phím',async t=>{
@@ -207,6 +212,7 @@ test('Người đăng giữ ngưỡng đang nhập khi làm mới và chặn lư
   const min=page.locator('#w_dealerMin'), days=page.locator('#w_dealerDays');
   await page.waitForFunction(()=>document.querySelector('#w_dealerDays').value);
   const before=await min.inputValue();
+  await page.locator('#who details > summary').click();
   await min.fill('32');
   await page.evaluate(()=>loadWho());
   assert.equal(await min.inputValue(),'32');
@@ -227,7 +233,7 @@ test('Người đăng giữ ngưỡng đang nhập khi làm mới và chặn lư
 
 test('Cài đặt giữ nháp, chỉ ghi phần đã sửa và giữ thay đổi từ cửa sổ khác',async t=>{
   const page=await open(t,'set');
-  const clean=page.locator('#s_cleanDays'), match=page.locator('#s_matchDays');
+  const clean=page.locator('#s_cleanDays'), junk=page.locator('#s_junkDays');
   const save=page.getByRole('button',{name:'Lưu cài đặt',exact:true});
   const url=base+'/api/settings';
   const write=data=>page.request.post(url,{headers:{origin:base},data});
@@ -238,23 +244,23 @@ test('Cài đặt giữ nháp, chỉ ghi phần đã sửa và giữ thay đổi
   await clean.fill('21');
   await page.evaluate(()=>loadSet());
   assert.equal(await clean.inputValue(),'21');
-  assert.ok((await write({matchDays:11})).ok());
+  assert.ok((await write({junkDays:11})).ok());
   const response=page.waitForResponse(r=>r.url()===url&&r.request().method()==='POST');
   await save.click();
   const saved=await response;
   assert.deepEqual(saved.request().postDataJSON(),{cleanDays:'21'});
-  assert.equal((await saved.json()).matchDays,11);
-  await page.waitForFunction(()=>document.querySelector('#s_matchDays').value==='11');
-  await match.fill('');
+  assert.equal((await saved.json()).junkDays,11);
+  await page.waitForFunction(()=>document.querySelector('#s_junkDays').value==='11');
+  await junk.fill('');
   await advanced.click();
-  assert.equal(await match.isVisible(),false);
+  assert.equal(await junk.isVisible(),false);
   await save.click();
-  assert.equal(await match.evaluate(el=>el===document.activeElement&&!el.validity.valid),true);
-  for(const invalid of [{matchDays:''},{commentDays:15},{commentPerHour:0},{junkDays:null},{ownAuthors:true}]) {
+  assert.equal(await junk.evaluate(el=>el===document.activeElement&&!el.validity.valid),true);
+  for(const invalid of [{junkDays:''},{commentDays:15},{commentPerHour:0},{junkDays:null},{ownAuthors:true}]) {
     assert.equal((await write({cleanDays:0,...invalid})).status(),400);
   }
   await page.reload();
-  await page.waitForFunction(()=>document.querySelector('#s_matchDays').value==='11');
+  await page.waitForFunction(()=>document.querySelector('#s_junkDays').value==='11');
   assert.equal(await clean.inputValue(),'21');
 });
 
@@ -326,7 +332,7 @@ test('Cài đặt chỉ tải từng phần khi mở và nút Lưu trong nhóm c
   });
   await page.locator('#navMoreBtn').click();
   await page.locator('#nav [data-t=set]').click();
-  await page.waitForFunction(()=>document.querySelector('#s_matchDays').value);
+  await page.waitForFunction(()=>document.querySelector('#s_junkDays').value);
   assert.deepEqual(seen,[]);
   const own=page.locator('#s_ownAuthors');
   await own.fill('Tên mẫu chưa lưu');
@@ -340,6 +346,8 @@ test('Cài đặt chỉ tải từng phần khi mở và nút Lưu trong nhóm c
   assert.deepEqual((await saved).postDataJSON(),{dupThreshold:'0.3'});
   await page.locator('#setMsg').filter({hasText:'Còn thay đổi chưa lưu'}).waitFor();
   assert.equal(await own.inputValue(),'Tên mẫu chưa lưu');
+  await page.locator('#nav [data-t=grp]').click();
+  assert.equal(seen.includes('/api/groups'),false);
   await page.locator('#setGroups > summary').click();
   await page.locator('#gSug:not(:empty)').waitFor();
   assert.ok(seen.includes('/api/groups') && seen.includes('/api/groups/suggest'));

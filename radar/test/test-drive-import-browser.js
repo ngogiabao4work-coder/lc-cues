@@ -86,10 +86,14 @@ async function open(t, width) {
   await page.goto(base + '/#home');
   await page.click('#navMoreBtn');
   await page.click('#nav [data-t=ctl]');
-  await page.locator('#ctl.on #driveControls #stockImportBtn').waitFor();
+  await page.locator('#ctl.on').getByRole('button',{name:'Thư mục ảnh ở Kho'}).waitFor();
   assert.equal(await page.locator('#nav [data-t=stock]').count(), 0);
   assert.equal(requests.length, 0);
-  await page.click('#stockImportBtn');
+  // Kho → Thêm → Thêm món từ thư mục ảnh.
+  await page.click('#nav [data-t=warehouse]');
+  await page.click('#wh_more summary');
+  await page.click('#wh_more [data-wh=folders]');
+  await page.waitForURL('**/#warehouse/folders');
   await page.locator('#stockImportList article').first().waitFor();
   assert.equal(await page.locator('#stockImportList img').count(), 0);
   assert.match(await page.innerText('#stockImportList'), /#009 · Bao <img src=x>/);

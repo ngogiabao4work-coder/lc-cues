@@ -87,9 +87,9 @@ class ScannerPool {
   start(id) {
     const accs = this.sync();
     const list = id ? accs.filter(a => a.id === id) : accs.filter(a => a.enabled);
-    if (!list.length) throw new Error('Chưa bật tài khoản nào – tích "Bật" ở ít nhất 1 tài khoản');
+    if (!list.length) throw new Error('Chưa bật tài khoản nào – tích "Bật khi quét chung" ở ít nhất 1 tài khoản');
     if (list.some(a => this.map.get(a.id).browserBusy)) {
-      throw Object.assign(Error('Đang mở hoặc đóng trình duyệt. Chờ xong rồi bấm Bắt đầu.'), {http:409});
+      throw Object.assign(Error('Đang mở hoặc đóng trình duyệt. Chờ xong rồi bấm Quét.'), {http:409});
     }
     list.forEach((a, i) => {
       const sc = this.map.get(a.id);
@@ -149,7 +149,7 @@ class ScannerPool {
       session, startedAt: (() => { const t = scs.map(s => s.status.startedAt).filter(Boolean); return t.length ? Math.min(...t) : null; })(),
       alert: alerts.join(' | '), alertChrome: scs.every(s => !s.status.alert || s.status.alertChrome), nextRoundAt: next.length ? Math.min(...next) : null, multi: run.length > 1,
       accounts: scs.map(s => ({ id: s.acc.id, name: s.acc.name, enabled: s.acc.enabled, mode: s.cfg().mode, speed: s.cfg().speed,
-        running: s.status.running, waiting: !!s.startTimer, browserOpen: s.status.browserOpen, phase: s.status.phase, source: s.status.source, nextRoundAt: s.status.nextRoundAt,
+        running: s.status.running, stopping: s.status.running && s.stopFlag, waiting: !!s.startTimer, browserOpen: s.status.browserOpen, phase: s.status.phase, source: s.status.source, nextRoundAt: s.status.nextRoundAt,
         sourceIdx: s.status.sourceIdx, sourcesTotal: s.status.sourcesTotal, alert: s.status.alert, blind: s.status.blind || '', session: s.status.session }))
     };
   }

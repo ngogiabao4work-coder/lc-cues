@@ -32,8 +32,8 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Xem giờ đăng, dời phiên | **Kênh Facebook → Lịch đăng** |
 | Tạo bài cho món mới hoặc ký gửi mới | **Kênh Facebook → Chờ lên bài** |
 | Điền giá còn thiếu, sửa giá đã có | **Chờ lên bài → Thiếu giá** hoặc **Thêm → Sửa giá** |
-| Xem chi tiết ký gửi, bật hoặc tạm dừng đăng, bỏ món | **Chờ lên bài → Ký gửi**. Bấm tên để xem chi tiết, bấm **Thêm** để thao tác. |
-| Sắp xếp thư mục Drive | **Kênh Facebook → Nâng cao → Sắp xếp thư mục** |
+| Xem chi tiết ký gửi, bật hoặc tạm dừng đăng, bỏ món | **Kho → Ký gửi**. Bấm tên để xem chi tiết, bấm **Thêm** để thao tác. |
+| Sắp xếp thư mục Drive | **Kho → Cần kiểm tra → Thư mục ảnh** |
 | Sửa bài, xem nhóm và lịch | **Bài đăng → bấm tên món** |
 | Bật tắt, xem hiệu quả | **Bài đăng → công tắc và cột Hiệu quả** |
 | Tạo caption ngẫu nhiên | **Bài đăng → Tạo bài → Random caption** |
@@ -48,8 +48,8 @@ Kho Notion (tên, giá, trạng thái) ─┐
 | Quét hoặc dừng riêng | **Thêm → Điều khiển → Tài khoản quét**, bấm nút cạnh tên |
 | Đăng nhập, đổi tên, chọn tài khoản quét chung | **Thêm → Điều khiển → bấm tên tài khoản** |
 | Đổi thông số quét chung | **Thêm → Điều khiển → Tuỳ chỉnh → Nguồn, tốc độ và giới hạn quét** |
-| Xem điểm từng tài khoản | **Thêm → Điều khiển → Chấm điểm tài khoản** |
-| Đồng bộ Kho hoặc nối thư mục mới với Kho | **Thêm → Điều khiển → Đồng bộ kho** hoặc **Drive → Notion** |
+| Xem điểm từng tài khoản | **Thêm → Điều khiển → Hiệu quả tài khoản quét** |
+| Đồng bộ Kho hoặc nối thư mục mới với Kho | **Thêm → Điều khiển → Đồng bộ kho** hoặc **Kho → Cần kiểm tra → Thư mục ảnh** |
 | Kiểm tra độ trễ, báo lag, chụp mẫu trang, xem nhật ký bật/tắt | **Thêm → Điều khiển → Khi có trục trặc** |
 
 ## 3. Một ngày dùng Radar
@@ -62,7 +62,7 @@ Kho Notion (tên, giá, trạng thái) ─┐
 
 **Khi có hàng mới**
 1. Thêm món vào Kho Notion, bỏ ảnh vào Drive.
-2. Vào **Kho**, bấm dấu cộng ở món rồi chọn Bài đơn hoặc Tạo bài tổng. Ký gửi thì vào **Chờ lên bài**. Xem lại ảnh, giá và caption.
+2. Vào **Kho**, bấm dấu cộng ở món rồi chọn Bài đơn hoặc Tạo bài tổng. Ký gửi thì vào **Kho → Ký gửi**. Xem lại ảnh, giá và caption.
 3. Bật bài. Bài chưa có ảnh thì Radar tự gắn ảnh trong thư mục của món, rồi tự xếp giờ.
 
 **Khi bán được**

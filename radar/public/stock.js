@@ -71,7 +71,7 @@ window.stockPanel = (() => {
         </div>
         <div class="stockActions">
           ${row.kind === 'waiting' ? '' : '<button type="button" class="btn" data-action="ignore">Bỏ qua</button>'}
-          ${review ? '<button type="button" class="btn pri" data-action="approve" disabled>Ghi đã bán</button>' : ''}
+          ${review ? '<button type="button" class="btn pri" data-action="approve" disabled>Ghi trạng thái Đã bán</button>' : ''}
           ${row.kind === 'error' ? '<button type="button" class="btn pri" data-action="retry">Thử lại</button>' : ''}
         </div>
       </article>`;
@@ -82,7 +82,7 @@ window.stockPanel = (() => {
       const count = article.querySelectorAll('input:checked').length;
       const button = article.querySelector('[data-action=approve]');
       button.disabled = count === 0;
-      button.textContent = count ? `Ghi đã bán (${count})` : 'Ghi đã bán';
+      button.textContent = count ? `Ghi trạng thái Đã bán (${count})` : 'Ghi trạng thái Đã bán';
     };
 
     return sold => {
@@ -116,6 +116,7 @@ window.stockPanel = (() => {
     };
   }
 
+  const visible = () => tab === 'warehouse' && !$('#wh_folders').hidden;
   function mountDriveImport() {
     $('#driveControls').insertAdjacentHTML('beforeend', `
       <div id="stockImport" role="region" aria-label="Đồng bộ Drive với Notion" hidden>
@@ -170,6 +171,7 @@ window.stockPanel = (() => {
     }
 
     function drawImport(data) {
+      window.dispatchEvent(new CustomEvent('foldersread',{detail:data}));
       const reviews = drawSold(data.sold) + data.rows.filter(row => row.kind === 'review').length;
       trigger.textContent = 'Drive → Notion' + (reviews ? ` · ${reviews} cần duyệt` : '');
       const active = [], ignored = [];
@@ -223,7 +225,7 @@ window.stockPanel = (() => {
         }
         if (data.busy && !panel.hidden) {
           timer = setTimeout(() => {
-            if (!document.hidden && tab === 'ctl') void load();
+            if (!document.hidden && visible()) void load();
           }, 4000);
         }
       } catch (error) {
@@ -234,16 +236,17 @@ window.stockPanel = (() => {
         focusAfter = refresh;
       } finally {
         loading = refresh.disabled = false;
-        if (!panel.hidden && tab === 'ctl') focusAfter?.focus();
+        if (!panel.hidden && visible()) focusAfter?.focus();
       }
     }
 
-    trigger.onclick = () => {
-      panel.hidden = !panel.hidden;
-      trigger.setAttribute('aria-expanded', String(!panel.hidden));
-      if (!panel.hidden) void load();
+    function toggle(open) {
+      panel.hidden = !open;
+      trigger.setAttribute('aria-expanded', String(open));
+      if (open) void load();
       else clearTimeout(timer);
-    };
+    }
+    trigger.onclick = () => toggle(panel.hidden);
     refresh.onclick = () => load({action:'refresh'});
     auto.onchange = () => {
       const enabled = auto.checked;
@@ -251,9 +254,9 @@ window.stockPanel = (() => {
       if (enabled && !confirm('Tự tạo món mới từ các thư mục Kho có ảnh trên Drive? Radar để trống giá và chờ em duyệt nếu nghi trùng. Món có thể lên lccues.com theo cài đặt Web.')) return;
       void load({action:'toggle',enabled});
     };
-    return () => load();
+    return {refreshImport:() => load(), open:() => toggle(true)};
   }
-  const refreshImport = mountDriveImport();
+  const {refreshImport,open} = mountDriveImport();
 
   let lastSaleRevision;
   function saleStatus(summary) {
@@ -263,7 +266,7 @@ window.stockPanel = (() => {
     badge.textContent = String(summary.attention);
     const changed = lastSaleRevision !== undefined;
     lastSaleRevision = summary.revision;
-    if (changed && tab === 'ctl' && !document.hidden) void refreshImport();
+    if (changed && visible() && !document.hidden) void refreshImport();
   }
-  return {refreshImport,saleStatus};
+  return {open,saleStatus};
 })();

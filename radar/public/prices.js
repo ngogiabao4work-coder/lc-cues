@@ -11,7 +11,8 @@ window.pricePanel = (() => {
   const keys = row => offWeb(row) ? ['dang','up'] : ['dang','up','web'];
   const time = n => n ? new Date(n).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'2-digit'}) : '';
   const snapshot = r => ({dang:r.dang,up:r.up,web:r.web});
-  const normalize = v => v.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replaceAll('đ','d');
+  // Một bộ tên loại cho lưới Kho, Bảng giá và hồ sơ món.
+  const category = r => categories.get(r.category) || 'Khác';
   const status = $('#pr_status'), table = $('#pr_table'), all = $('#pr_saveAll'), bar = $('#pr_drafts');
   const rows = new Map(), edits = new Map(), saving = new Set(), panels = new Map();
   const tabs = [$('#pr_active'),$('#pr_idle')];
@@ -213,11 +214,11 @@ window.pricePanel = (() => {
       <input type="text" autocomplete="off" enterkeyhint="done" maxlength="18" spellcheck="false" aria-label="${labels[k]}${inline?'':' · '+esc(r.name)}" data-pr-key="${k}"></label>`).join('');
     const item = inline ? '' : `<div class="pr-product">${r.cover?`<img alt="" loading="lazy" src="${esc(r.cover)}">`:'<span class="pr-blank" aria-hidden="true"></span>'}
       <div><button class="pr-name" data-price-id="${esc(r.id)}" type="button">${esc(r.name)}</button>
-      <small>${esc(r.code)} · ${esc(r.type)}</small>
+      <small>${esc(r.code)} · ${r.kg?'Ký gửi':category(r)}</small>
       <small data-pr-margin></small>
       <button type="button" data-nd-item="${esc(r.id)}" hidden aria-haspopup="dialog"></button></div></div>`;
     return `<div class="pr-row ${inline?'pr-inline':''}" data-pr-row="${esc(r.id)}">
-      ${heading ? `<h3 class="pr-category">${esc(categories.get(r.category))}<small>${heading} món</small></h3>` : ''}
+      ${heading ? `<h3 class="pr-category">${category(r)}<small>${heading} món</small></h3>` : ''}
       ${item}${fields}${offWeb(r) && !inline?'<span class="mut pr-na">—</span>':''}
       ${inline?'':`<time class="mut" data-pr-time>${time(r.at)}</time>`}
       <div class="pr-submit"><button type="button" class="btn pri" data-pr-save>Lưu</button></div>
@@ -265,12 +266,21 @@ window.pricePanel = (() => {
       node.querySelector('button').onclick = ()=>mount(node,id,onLoad);
     }
   }
-  function fromHome(missing) {
-    if (missing) {
-      $('#pr_find').value = '';
-      $('#pr_type').value = '';
-      priceFilter.value = 'missing';
-    } else if (priceFilter.value==='missing') priceFilter.value = '';
+  // Lưới Kho và Bảng giá giữ chung từ khoá và loại khi Long đổi qua lại.
+  function filter(next) {
+    const find = $('#pr_find'), type = $('#pr_type');
+    if (next && (find.value!==next.query || type.value!==next.category)) {
+      find.value = next.query;
+      if (next.category && ![...type.options].some(o=>o.value===next.category)) type.add(new Option(category(next),next.category));
+      type.value = next.category;
+      if (rows.size) draw({pickTab:true});
+    }
+    return {query:find.value,category:type.value};
+  }
+  function fromHome() {
+    warehouse.clearFilter();
+    filter({query:'',category:''});
+    priceFilter.value = 'missing';
     if (rows.size) draw({pickTab:true});
     show('warehouse','prices');
     window.scrollTo({top:0,behavior:'instant'});
@@ -285,9 +295,9 @@ window.pricePanel = (() => {
     }
   }
   function draw({pickTab=false} = {}) {
-    const search = normalize($('#pr_find').value.trim()), type = $('#pr_type').value;
+    const search = $('#pr_find').value.trim(), type = $('#pr_type').value, match = itemMatch(search);
     const matches = [...rows.values()].filter(r=>(!type || r.category===type) &&
-      normalize(r.code+' '+r.name).includes(search) && matchesPrice(r));
+      match({...r,type:r.type+' '+category(r)}) && matchesPrice(r));
     if (pickTab && matches.length && !matches.some(r=>r.posting===posting)) posting = !posting;
     for (const [i,button] of tabs.entries()) {
       const selected = posting===(i===0);
@@ -317,7 +327,7 @@ window.pricePanel = (() => {
       if (!table.querySelector('.pr-head')) table.innerHTML = `<div class="pr-row pr-head" aria-hidden="true"><span>Món</span><span>Giá đăng</span>
         <span>Giá up</span><span>Giá web</span><span>Đổi gần nhất</span></div><div style="display:contents"></div>`;
       syncRows(table.lastElementChild,shown,r=>r.id,
-        r=>JSON.stringify([r.name,!!r.cover,r.code,r.type,r.kg,r.category,headings.get(r.id)]),
+        r=>JSON.stringify([r.name,!!r.cover,r.code,r.kg,r.category,headings.get(r.id)]),
         r=>form(r,false,headings.get(r.id)),'prRow');
       for (const node of table.lastElementChild.children) {
         const id=node.dataset.prRow, r=rows.get(id);
@@ -426,7 +436,7 @@ window.pricePanel = (() => {
         status.textContent = row.name + ' · ' + (result.message || 'Đã lưu giá');
         draw({pickTab:true});
       }
-      if (typeof tab!=='undefined' && tab==='post' && poSub==='wait') { pwLoad(); window.pwKgReload?.(); }
+      if (typeof tab!=='undefined' && tab==='post' && poSub==='wait') pwLoad();
       return true;
     } catch (err) {
       s.failure=true;
@@ -516,5 +526,7 @@ window.pricePanel = (() => {
       resume();
     }
   };
-  return {open:()=>open(),mount,mask,fromHome,unsaved};
+  // Cho hộp có nút Lưu chung: không có giá đang gõ thì coi như đã lưu.
+  const commit = async id => !edits.has(id) || !dirty(edits.get(id)) || save(id);
+  return {open:()=>open(),mount,save:commit,mask,fromHome,filter,category,categories,unsaved};
 })();

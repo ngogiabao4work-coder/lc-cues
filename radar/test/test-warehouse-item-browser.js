@@ -312,7 +312,7 @@ test('Ký gửi và cây nhận đổi không có phần web', async () => {
   assert.equal(await page.locator('#wi_web,#wi_form,#wi [data-pr-key=web],#wi [data-wi=toggle]').count(),0);
   await shot('ky-gui-1280');
   await wi('[data-wi=kg]').click();
-  await page.waitForFunction(()=>location.hash==='#post/wait/kg');
+  await page.waitForFunction(()=>location.hash==='#warehouse/kg');
   await page.evaluate(()=>show('warehouse'));
   await open('trade:7');
   await wi('[data-pr-key=dang]').waitFor();
@@ -352,6 +352,50 @@ test('Điện thoại: kín màn hình, không tràn, nhảy nhanh, cả nền t
   await wi('.wi-body').evaluate(el=>{ el.scrollTop=0; });
   await shot('ho-so-1280-toi');
   await page.evaluate(()=>appTheme.set('light'));
+});
+
+test('Món lệch web có nút Đăng web trong hồ sơ, đang gõ dở thì chưa hiện', async () => {
+  let web = {state:'changed',live:3000000,next:3500000,why:'Giá 3.000.000 → 3.500.000'}, sent = 0;
+  const mock = async route => {
+    const data = await (await route.fetch()).json();
+    data.rows.find(r=>r.id===id(1)).web = web;
+    await route.fulfill({json:data});
+  };
+  const publish = route => { sent++; web = {state:'live',live:3500000,next:3500000,why:''}; return route.fulfill({json:{message:'Đã đăng lên lccues.com'}}); };
+  await page.route('**/api/warehouse',mock);
+  await page.route('**/api/web/deploy',publish);
+  const button = page.locator('#wi .wi-foot [data-wi=deploy]');
+  try {
+    await fresh(1);
+    await button.waitFor();
+    await shot('dang-web');
+    const price = wi('[data-pr-key=dang]'), old = await price.inputValue();
+    await price.fill('9m9');
+    await button.waitFor({state:'detached'});
+    await price.fill(old);
+    await button.waitFor();
+    await wi('[data-wi=go][data-id=thongso]').click();
+    const joint = await wi('[name=joint]').inputValue();
+    await wi('[name=joint]').fill(joint+' x');
+    await button.waitFor({state:'detached'});
+    await wi('[data-wi=drop]').click();
+    await button.waitFor();
+    answer = false;
+    await button.click();
+    assert.match(asked.at(-1),/^Đăng bản mới lên lccues\.com\?/);
+    assert.equal(sent,0);
+    answer = true;
+    await button.click();
+    await button.waitFor({state:'detached'});
+    assert.equal(sent,1);
+    assert.ok(await isOpen(),'đăng xong vẫn ở lại hồ sơ');
+    assert.equal(await wi('.wi-tag').innerText(),'Trên web');
+  } finally {
+    answer = true;
+    await page.unroute('**/api/warehouse',mock);
+    await page.unroute('**/api/web/deploy',publish);
+    await fresh(1);
+  }
 });
 
 test('Mở bài và ghi bán đi đúng luồng sẵn có', async () => {
@@ -680,6 +724,22 @@ test('Back đóng hồ sơ và ở lại Kho, Back nữa mới rời Kho', async
   assert.deepEqual(await where(),['#post/cal',false,false,'post']);
 });
 
+test('Mở hồ sơ từ màn khác thì ở nguyên màn đó, đóng hay Back đều về đúng chỗ', async () => {
+  await page.evaluate(()=>{ if (document.querySelector('#wi').open) itemPanel.close(); });
+  await page.evaluate(()=>show('radar'));
+  await page.waitForFunction(()=>location.hash==='#radar');
+  for (const leave of [()=>page.keyboard.press('Escape'),goBack]) {
+    await open(1);
+    await wi('#wi_name').waitFor();
+    assert.deepEqual(await where(),['#radar',true,true,'radar']);
+    await leave();
+    await page.waitForFunction(()=>!document.querySelector('#wi').open && !history.state?.itemPanel);
+    assert.deepEqual(await where(),['#radar',false,false,'radar']);
+  }
+  await page.evaluate(()=>show('warehouse'));
+  await page.locator('#warehouse [data-item]').first().waitFor();
+});
+
 test('Đang sửa dở thì Back hỏi: ở lại giữ nguyên mọi thứ, đồng ý mới đóng', async () => {
   await trail();
   await wi('.wi-nav [data-id=thongso]').click();
@@ -762,7 +822,7 @@ test('Back đóng hộp con trước, hồ sơ sau', async () => {
 
 test('Mở bài và Ký gửi tới đúng trang, Back về Kho rồi về trang trước', async () => {
   const kgId = 'kg:'+kg;
-  for (const [n,button,hash] of [[1,`[data-wi=edit][data-id="${single}"]`,'#post/jobs'],[0,'[data-wi=kg]','#post/wait/kg']]) {
+  for (const [n,button,hash] of [[1,`[data-wi=edit][data-id="${single}"]`,'#post/jobs'],[0,'[data-wi=kg]','#warehouse/kg']]) {
     await trail();
     if (!n) {
       await open(kgId);
@@ -771,7 +831,7 @@ test('Mở bài và Ký gửi tới đúng trang, Back về Kho rồi về trang
     await wi(button).click();
     await page.waitForFunction(h=>location.hash===h,hash);
     await settled();
-    assert.deepEqual(await where(),[hash,false,false,'post']);
+    assert.deepEqual(await where(),[hash,false,false,n ? 'post' : 'warehouse']);
     await goBack();
     assert.deepEqual(await where(),['#warehouse',false,false,'warehouse']);
     await goBack();

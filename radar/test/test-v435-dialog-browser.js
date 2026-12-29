@@ -200,7 +200,34 @@ test('Đăng bài khóa tồn và chuyển ảnh, mở lại đơn rồi thử r
   assert.equal(sent.length, 2);
   assert.equal(await sale.locator('#sr_lead').count(),0);
   const result = sale.locator('#sr_steps');
-  assert.deepEqual(await result.locator('[data-tone]').evaluateAll(rows => rows.map(row => row.dataset.tone)), ['done', 'done', 'done']);
+  assert.deepEqual(await result.locator('[data-tone]').evaluateAll(rows => rows.map(row => row.dataset.tone)), ['done', 'done', 'done', '']);
+  // Web lấy từ số Kho đang so: chưa rõ, còn hiện (đăng lại được ngay tại đây), rồi đã gỡ.
+  const web = result.locator('[data-step=web]'), close = sale.getByRole('button', { name:'Đóng', exact:true });
+  await web.getByText('Chưa kiểm tra được').waitFor();
+  let state = { publishedAt:1, gone:[{ code:'321', name:'x' }], checking:false, busy:false, auto:false, error:'' }, code = '321';
+  await page.route('**/api/warehouse', r => r.fulfill({ json:{ rows:[], web:state } }));
+  await page.route('**/api/sales/order-sync?*', async r => { const res = await r.fetch(); await r.fulfill({ json:{ ...await res.json(), code } }); });
+  const reopen = async () => { await close.click(); await page.evaluate(id => saleRecord.view(id), sent[1].id); };
+  await reopen();
+  await web.getByText('Còn hiện, chờ đăng lại').waitFor();
+  await page.evaluate(() => { window.deployed = 0; warehouse.deploy = async b => { if (b.matches('[data-sr-deploy]')) deployed++; }; });
+  state = { ...state, gone:[] };
+  await web.getByRole('button', { name:'Đăng web' }).click();
+  await web.getByText('Đã gỡ', { exact:true }).waitFor();
+  assert.equal(await page.evaluate(() => deployed), 1);
+  assert.equal(await web.locator('button').count(), 0);
+  code = '';
+  await reopen();
+  await web.getByText('Món chưa có mã').waitFor();
+  code = '321'; state = { ...state, error:'Không đọc được thư mục ảnh.' };
+  await reopen();
+  await web.getByText('Không đọc được thư mục ảnh.').waitFor();
+  assert.match(await web.innerText(), /Chưa kiểm tra được/);
+  state = { ...state, error:'', gone:[{ code:'321', name:'x' }] };
+  await reopen();
+  await page.evaluate(() => { delete warehouse.deploy; });
+  await web.getByRole('button', { name:'Đăng web' }).click();
+  await page.locator('#warehouse.on').waitFor();
   const x = new DatabaseSync(dbFile, { readOnly: true });
   try {
     const row = x.prepare('SELECT orderId,notionCustomerId,saleDate,saleNote FROM item_sold_local WHERE itemId=?').get(ITEM);

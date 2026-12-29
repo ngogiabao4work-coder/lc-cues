@@ -92,10 +92,14 @@ test('Trạng thái gộp khi chạy ổn, có lỗi hiện cách sửa trên đ
   data.systems.drive.error=true;
   data.systems.notion.busy=true;
   await refresh(page);
-  await sources.locator('.hm-error').waitFor();
-  assert.match(await sources.locator('.hm-error').innerText(),/Drive lỗi · kiểm tra kết nối và đồng bộ lại/);
-  assert.match(await sources.innerText(),/Notion đang đồng bộ/);
-  await sources.locator('.hm-error').click();
+  const drive=page.locator('.hm-task',{hasText:'Drive lỗi, kiểm tra kết nối và đồng bộ lại'});
+  await drive.waitFor();
+  assert.equal(await drive.locator('b').count(),0);
+  assert.equal((await sources.innerText()).trim(),'Notion đang đồng bộ');
+  data.systems.notion.busy=false;
+  await refresh(page);
+  await sources.waitFor({state:'detached'});   // đang có lỗi thì không nói mọi thứ đang chạy
+  await drive.click();
   await page.locator('#ctl.on').waitFor();
   // Web đăng hỏng, có cây bị giữ lại và khách gửi yêu cầu từ website.
   data.systems.drive.error=false;
@@ -107,7 +111,8 @@ test('Trạng thái gộp khi chạy ổn, có lỗi hiện cách sửa trên đ
   });
   await page.locator('#nav [data-t=home]').click();
   await refresh(page);
-  await sources.locator('.hm-error').filter({hasText:'Web chưa cập nhật được từ'}).waitFor();
+  await page.locator('.hm-task[data-home=web]',{hasText:'Web chưa cập nhật được từ'}).waitFor();
+  assert.ok(await page.locator('#hmContent .hm-task').count()<=5);
   await page.locator('.hm-task',{hasText:'Cây chưa lên được web'}).click();
   await page.locator('#web.on #wHeld',{hasText:'Cây <b>mẫu</b>'}).waitFor();
   assert.match(await page.locator('#web').innerText(),/Hostinger chưa xác nhận/);
@@ -127,10 +132,11 @@ test('Trang chủ tập trung vào việc cần xử lý và tiến độ đăng
   assert.equal(new URL(p.url()).hash,'#home');
   assert.deepEqual(await p.locator('.hm-grid article h2').allTextContents(),['Cần xử lý','Hiệu quả','Mức hạn chế của Facebook']);
   assert.equal(await p.isVisible('#hmPeriod'),false);
-  assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"], #hmContent [data-home="owed"]').count(),0);
+  assert.equal(await p.locator('#hmContent [data-home="pending"], #hmContent [data-home="older"], #hmContent [data-home="insights"]').count(),0);
   assert.equal(await p.locator('#sale_finance, #po_tab_insights, #nav [data-t=stock]').count(),0);
   assert.deepEqual(await p.locator('.hm-taskList .hm-task').evaluateAll(rows=>rows.map(row=>
-    [row.dataset.home,row.querySelector('b').textContent])),[['review','4'],['missingPrice','2']]);
+    [row.dataset.home,row.querySelector('b').textContent])),[['review','4'],['owed','1'],['missingPrice','2']]);
+  assert.match(await p.locator('.hm-task[data-home=owed]').innerText(),/Ký gửi chưa trả chủ · 3\.200\.000/);
   assert.equal(await p.locator('.hm-posting [data-home=review]').count(),0);
   assert.deepEqual(await p.locator('.hm-metric strong').allTextContents(),['29 / 32','50%','0','2']);
   assert.equal(await p.locator('.hm-account').count(),0);
@@ -191,6 +197,10 @@ test('Lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt',asyn
   await p.locator('.hm-detail').waitFor();
   assert.equal(await p.locator('.hm-detail img').count(),0);
   assert.match(await p.locator('.hm-detail').innerText(),/<img/);
+  await p.locator('.hm-detail [data-home=order]',{hasText:'<img'}).click();
+  await p.locator('#sale_record[open] #sr_title:text-is("Đã ghi đơn #1")').waitFor();
+  await p.locator('#sr_close').click();
+  assert.equal(await p.locator('.hm-detail').isVisible(),true,'đóng đơn thì về danh sách');
   await p.keyboard.press('Alt+1');
   assert.equal(new URL(p.url()).hash,'#home');
   await p.keyboard.press('Escape');
@@ -210,6 +220,34 @@ test('Lọc kỳ, đổi biểu đồ, chi tiết an toàn và phím tắt',asyn
   await p.locator('#home.on').waitFor();
 });
 
+test('Đơn COD chờ thu mở được từng đơn, thu xong thì hết nhắc; ký gửi mở bên Kho',async t=>{
+  const p=await open(t);
+  const {DatabaseSync}=require('node:sqlite');
+  const sql=new DatabaseSync(path.join(dir,'radar.db'));
+  t.after(()=>{ sql.exec("DELETE FROM sales_payment WHERE ref='o:2'"); sql.close(); });
+  assert.equal(await p.locator('.hm-task[data-home=pending]').count(),0,'không có đơn thì không hiện');
+  sql.exec("INSERT INTO sales_payment(ref,channel,contact,method,ship,delivery,receivedAt) VALUES('o:2','zalo','','cod',0,'shipping',0)");
+  await refresh(p);
+  const task=p.locator('.hm-tasks .hm-task[data-home=pending]');
+  await task.waitFor();
+  assert.equal(await task.locator('b').textContent(),'1');
+  await task.click();
+  const row=p.locator('#hmDialog [data-home=order]');
+  await row.waitFor();
+  assert.match(await row.innerText(),/Gậy mẫu 2[\s\S]*3\.400\.000[\s\S]*Đã cọc 100\.000/);
+  await row.click();
+  await p.locator('#sale_record[open] #sr_title:text-is("Đã ghi đơn #2")').waitFor();
+  sql.exec("UPDATE sales_payment SET receivedAt=1 WHERE ref='o:2'");
+  await p.locator('#sr_close').click();
+  await p.keyboard.press('Escape');
+  await refresh(p);
+  await task.waitFor({state:'detached'});
+  await p.evaluate(()=>{ window.went=[]; const go=show; window.show=(...a)=>{ went.push(a.join('/')); return go(...a); }; });
+  await action(p,'owed');
+  assert.deepEqual(await p.evaluate(()=>went),['warehouse/kg']);
+  await p.locator('#warehouse.on').waitFor();
+});
+
 test('Giới hạn năm việc, mở danh sách đầy đủ bằng bàn phím trên màn hình hẹp',async t=>{
   const p=await open(t,640);
   await p.route('**/api/needs/summary',r=>r.fulfill({json:{due:1,care:2,new:3,drop:4}}));
@@ -218,7 +256,7 @@ test('Giới hạn năm việc, mở danh sách đầy đủ bằng bàn phím t
   await all.waitFor();
   assert.equal(await p.locator('#hmContent .hm-task').count(),5);
   await all.press('Enter');
-  assert.equal(await p.locator('#hmDialog .hm-task').count(),6);
+  assert.equal(await p.locator('#hmDialog .hm-task').count(),7);
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await p.keyboard.press('Escape');
   assert.ok(await all.evaluate(el=>document.activeElement===el));
@@ -374,6 +412,51 @@ test('Thẻ Đăng bài đổi kỳ, acc nghỉ và bài sai chữ có trong C�
   await action(p,'paused');
   await p.locator('#po_accs').waitFor();
   assert.equal(new URL(p.url()).hash,'#post/cal');
+});
+
+test('Acc đang nghỉ không ghi Bình thường, acc quét bị cảnh báo có trong Cần xử lý',async t=>{
+  const p=await open(t), card=acc=>p.locator('.hm-limit[data-acc='+acc+']');
+  const data=await (await p.request.get(base+'/api/home?period=today')).json(), until=Date.now()+86400000;
+  const [a,b,c]=data.limits;
+  Object.assign(a,{level:'ok',blocked:0,posts:12,expected:9,up:9,pausedUntil:until,byFacebook:false,why:'app tự cho nghỉ'});
+  Object.assign(b,{level:'few',blocked:null,pausedUntil:until,byFacebook:true});
+  Object.assign(c,{level:'heavy',blocked:80,posts:12,expected:9,up:2,pausedUntil:until,byFacebook:true});
+  data.tasks.scanStopped=1;
+  await p.route('**/api/home?*',route=>route.fulfill({json:data}));
+  await refresh(p);
+  await card('A').getByText('Đang nghỉ').waitFor();
+  assert.match(await card('A').innerText(),/0% bài bị chặn, đo trước lúc nghỉ/);
+  assert.match(await card('B').innerText(),/Facebook đang hạn chế/);
+  assert.match(await card('C').innerText(),/Bị chặn nhiều/);
+  assert.doesNotMatch(await p.locator('.hm-limits').innerText(),/Bình thường|Chưa đủ số/);
+  await p.locator('.hm-task',{hasText:'Acc quét dừng vì cảnh báo'}).click();
+  await p.locator('#ctl.on').waitFor();
+});
+
+test('Trang chủ không tải dữ liệu Đăng bài, vẫn mở được hồ sơ món, Giá và Ghi bán',async t=>{
+  const p=await open(t), calls=[];
+  p.on('request',r=>calls.push(new URL(r.url()).pathname));
+  await p.clock.install();
+  await p.reload();
+  await p.locator('.hm-tasks').waitFor();
+  const count=path=>calls.filter(x=>x===path).length;
+  for (let i=0;i<40 && !count('/api/post/badges');i++) { await p.clock.runFor(1000); await p.waitForTimeout(50); }
+  const first=count('/api/post/badges');
+  assert.ok(first>=1);
+  await p.waitForTimeout(200);
+  await p.clock.runFor(24000);
+  await p.waitForTimeout(200);
+  assert.ok(count('/api/post/badges')>first,'giữ nhịp 20 giây để báo khách mới');
+  assert.equal(count('/api/post/state'),0);
+  assert.equal(await p.evaluate(()=>PO),null);
+  await action(p,'missingPrice');
+  await p.locator('#warehouse.on #pr_table [data-pr-row]').first().waitFor();
+  await p.evaluate(()=>show('home'));
+  await p.evaluate(()=>{ itemPanel.open('k5'); });
+  await p.locator('#wi[open] #wi_name',{hasText:'Cơ mẫu 5'}).waitFor();
+  assert.equal(await p.evaluate(()=>tab),'home');
+  await p.evaluate(()=>{ saleRecord.open('k5'); });
+  await p.locator('#sale_record[open] #sr_form').waitFor();
 });
 
 test('Trang cũ Hiệu quả mở lại Lịch đăng, không tải báo cáo đã bỏ',async t=>{

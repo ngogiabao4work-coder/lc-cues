@@ -16,7 +16,7 @@ const now = new Date(2026,11,19,10,0).getTime();
 const params = s => new URLSearchParams(s);
 test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 
-function fixture(t,withData=true) {
+function fixture(t,withData=true,scans=[]) {
   const db = new DB(':memory:');
   t.after(()=>db.db.close());
   const poster={store:new PostStore(db), runners:{}, activity:()=>({active:2,queued:1})};
@@ -27,7 +27,7 @@ function fixture(t,withData=true) {
     INSERT INTO web_settings VALUES('published','{"at":123,"hash":"PRIVATE_HASH"}')`);
   if(withData) seed(db,now);
   const inventory = {status:()=>({drive:{configured:true,error:'PRIVATE_PATH'},notion:{configured:true,customerUrl:'PRIVATE_URL',backlog:3}})};
-  const read = createDashboard({db,poster,inventory,scanner:{status:{running:true}},saleCheck:{count:()=>4},newBuyerCount:()=>3,webRequests:()=>2});
+  const read = createDashboard({db,poster,inventory,scanner:{status:{running:true,accounts:scans}},saleCheck:{count:()=>4},newBuyerCount:()=>3,webRequests:()=>2});
   return {sql:db.db, store:poster.store, home:(p='',at=now)=>read(params(p),at)};
 }
 
@@ -67,6 +67,17 @@ test('Loại thư mục Đã Bán, giữ vốn món cọc và tách số có th�
   assert.equal(stock.held,1);
   assert.equal(stock.capital,44000000);
   assert.equal(stock.missingPrice,1);
+  // Món giữ cọc chưa có giá: Kho không nhắc giá nữa nên Trang chủ cũng không đếm. Dòng còn cây khác thì vẫn nhắc.
+  sql.exec("UPDATE items SET price=NULL WHERE id='k3'");
+  assert.equal(home().stock.missingPrice,1);
+  sql.exec("UPDATE items SET qty=2 WHERE id='k3'");
+  assert.equal(home().stock.missingPrice,2);
+});
+test('Đếm riêng acc quét dừng vì cảnh báo và acc không đọc được bài',t=>{
+  const {home} = fixture(t,true,[{alert:'PRIVATE_ALERT',blind:'x'},{alert:'',blind:'3 nhóm'},{alert:''}]);
+  const {tasks} = home();
+  assert.deepEqual([tasks.scanStopped,tasks.blind],[1,1]);
+  assert.doesNotMatch(JSON.stringify(home()),/PRIVATE_ALERT/);
 });
 test('Giữ đơn cũ, loại khoản thiếu vốn khỏi lãi, ghi nhận lỗ và liệt kê đúng chi tiết',t=>{
   const {sql,home} = fixture(t);
@@ -77,6 +88,7 @@ test('Giữ đơn cũ, loại khoản thiếu vốn khỏi lãi, ghi nhận lỗ
   assert.equal(d.current.missing,1);
   assert.equal(d.current.amount,9400000);
   assert.equal(home('detail=1').rows.length,3);
+  assert.deepEqual(home('detail=1').rows.map(r=>r.id).sort(),[0,1,8],'có mã đơn để mở lại, bản ghi cũ không có đơn thì 0');
   assert.equal(home('detail=1&page=1').rows.length,0);
   sql.exec("UPDATE items SET cost=NULL WHERE id='8'");
   assert.equal(home().current.gross,-200000);

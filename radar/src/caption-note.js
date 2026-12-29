@@ -47,7 +47,7 @@ function parseCaptionNote(text, itemId) {
 }
 
 async function readCaptionNote(root, item) {
-  if (!root) throw noteError('Chưa chọn thư mục ảnh Drive trong Cài đặt đăng bài.');
+  if (!root) throw noteError('Chưa chọn thư mục ảnh Drive ở Cài đặt → Thư mục ảnh gậy.');
   if (!/^[a-zA-Z0-9_-]{1,80}$/.test(item.id)) throw noteError('Mã món không hợp lệ.', 400);
   const file = path.join(root, CAPTION_DIR, item.id + '.md');
   let contents;

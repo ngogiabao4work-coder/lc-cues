@@ -1,5 +1,4 @@
-#post #pw_root.pw-kgmode :is(#pw_chips,#pw_saleWarn,#pw_warn,#pw_list,#pw_meta,#pw_saleScan){display:none!important}
-.pw-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.pw-source{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-block:8px 12px}
 #pw_root .pw-card.hid{opacity:1}
 .kg-panel,:is(.kg-dialog,.pm-dialog) form{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .kg-line,.kg-filters,.kg-buttons{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
@@ -10,7 +9,9 @@
 .kg-filters :is(input,select){min-width:0;width:auto;max-width:100%;min-height:37px;border-radius:10px}
 .kg-filters{min-width:0;max-width:100%}
 .kg-filters input{flex:1 1 160px}
-#post #pw_kg .kg-product{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;align-items:center;gap:16px;background:transparent;border:0;border-top:1px solid var(--po-hair);padding:14px 0;border-radius:0}
+#wh_kg{--po-hair:color-mix(in srgb,var(--ink) 12%,var(--card))}
+#wh_kg .po-empty{padding-block:24px;color:var(--mut);text-align:center}
+#wh_kg .kg-product{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;align-items:center;gap:16px;border-top:1px solid var(--po-hair);padding:14px 0}
 .kg-product img,.kg-nophoto{display:block;width:56px;height:68px;object-fit:cover;border-radius:9px}
 .kg-nophoto{background:var(--bg);display:grid;place-content:center;font-size:12px;text-align:center;color:var(--mut)}
 .kg-main{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -20,6 +21,11 @@
 .kg-buttons{position:relative}
 .kg-money{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kg-buttons{gap:6px;justify-content:flex-end;justify-self:end}
+.kg-owed{padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card2)}
+.kg-owed h3{margin:0 0 6px;font-size:var(--fs-md)}
+.kg-owed h3 small{display:inline;margin-left:4px;font-weight:500}
+.kg-owed .kg-line{padding-block:8px;border-top:1px solid var(--line)}
+.kg-owed .kg-line>span:first-child{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
 .kg-foot{border-top:1px solid var(--po-hair);padding-top:12px}
 :is(.kg-dialog,.pm-dialog) :is(h3,p){margin:0;overflow-wrap:anywhere}
 .kg-folder{background:var(--bg);padding:12px;border-radius:10px;font-weight:600}
@@ -29,7 +35,10 @@
 :is(.kg-dialog,.pm-dialog) :is(input,textarea){width:100%;min-width:0}
 :is(.kg-dialog,.pm-dialog) [role=alert]{color:var(--ban);margin:0}
 :is(.kg-dialog,.pm-dialog) [role=alert]:empty{display:none}
+.kg-dialog .pr-section{margin-block:0}
+.kg-dialog .pr-submit{display:none} /* nút Lưu của hộp lưu cả giá */
+#kg_sell:not([hidden]){display:grid;gap:6px}
 @media(max-width:1100px){
- #post #pw_kg .kg-product{grid-template-columns:56px minmax(0,1fr) auto;gap:10px}
+ #wh_kg .kg-product{grid-template-columns:56px minmax(0,1fr) auto;gap:10px}
  .kg-product .kg-buttons{grid-column:2/-1}
 }

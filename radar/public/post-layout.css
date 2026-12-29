@@ -140,14 +140,10 @@
 }
 #post .po-find input:focus { border-color: var(--acc); }
 #post .po-empty { padding-block: 24px; color: var(--mut); text-align: center; }
-#post .po-tools { font-size: var(--fs-md); }
-#post .po-tools > summary { min-height: var(--btn-md); padding: 0 4px; }
-#post .po-tools[open] { flex-basis: 100%; }
-#post .po-tools[open] > .row { margin-top: 4px; }
 #post #pw_root > .card { background: transparent; border: 0; padding: 0; }
-#post #pw_root.pw-kgmode :is(.po-find, #pw_empty) { display: none; }
+#post #pw_rest { margin-top: 12px; }
 #post #pw_meta { display: block; margin: 8px 0; overflow-wrap: anywhere; }
-#post :is(#pw_chips,#pw_side) { width: fit-content; }
+#post #pw_chips { width: fit-content; }
 #post #pw_chips { border: 0; padding: 0; background: transparent; gap: 4px; }
 #post #pw_chips button { border: 0; padding-inline: 12px; white-space: normal; }
 #post #pw_chips button.on { background: var(--card); box-shadow: var(--po-lift); }
@@ -207,13 +203,13 @@
 #post #po_jobs input:checked { background: var(--mua); }
 #post #po_jobs input:checked::after { transform: translateX(13px); }
 #post #po_jobs input:disabled { opacity: .55; cursor: default; }
-#post .po-menu {
+:is(#post,#warehouse) .po-menu {
   position: fixed; inset: auto; padding: 6px; margin: 0; width: 200px; border-radius: 14px;
   background: var(--card); border: 1px solid var(--po-hair); box-shadow: 0 8px 28px rgba(var(--shadow-ink-rgb),.16);
 }
-#post .po-menu:popover-open { display: grid; gap: 2px; }
-#post .po-menu .btn { justify-content: flex-start; border: none; padding-inline: 12px; }
-#post .po-menu .btn:not(:hover) { background: transparent; }
+:is(#post,#warehouse) .po-menu:popover-open { display: grid; gap: 2px; }
+:is(#post,#warehouse) .po-menu .btn { justify-content: flex-start; border: none; padding-inline: 12px; }
+:is(#post,#warehouse) .po-menu .btn:not(:hover) { background: transparent; }
 #post .pe-editor-head { padding-bottom: 16px; border-bottom: 1px solid var(--po-hair); }
 #post #po_edT { font-size: 21px; letter-spacing: -.02em; }
 #post .pe-basics { gap: 16px; margin-top: 16px; }
@@ -297,7 +293,6 @@
   #post .pc-summary-head { display: flex; }
   #post .pc-stats { flex-basis: 100%; order: 2; }
   #post .pc-stat:first-child { border: 0; padding-left: 0; }
-  #post #pc_add { margin-left: auto; }
 }
 @media (max-width: 900px) {
   #post .po-settings .po-section-head { top: calc(var(--nav-height) + 59px); }

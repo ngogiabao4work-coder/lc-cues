@@ -178,8 +178,8 @@ test('Trên màn hình hẹp, đổi món bỏ kết quả cũ, hiện thư mụ
 
 test('Một bài ký gửi mở đúng thư mục SGC đã lưu', async t => {
   const page = await open(t, 640);
-  await page.locator('#pw_side [data-s="kg"]').click();
-  const card = page.locator('#pw_kg .pw-card').filter({ has: page.locator('[data-kged="' + consignId + '"]') });
+  await page.evaluate(() => show('warehouse','kg'));
+  const card = page.locator('#wh_kg .kg-product').filter({ has: page.locator('[data-kged="' + consignId + '"]') });
   assert.match(await card.innerText(), /Thiếu giá/);
   assert.match(await card.innerText(), /Chưa có caption/);
   await card.getByRole('button', { name: 'Sửa bài' }).click();
@@ -204,7 +204,7 @@ for (const width of [1280, 640]) {
     await visible.waitFor();
     assert.equal(await visible.locator('[data-remove]').isVisible(),false);
     await visible.locator('.pw-more').click();
-    await visible.getByRole('button',{name:'Ẩn',exact:true}).click();
+    await visible.getByRole('button',{name:'Để sau',exact:true}).click();
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=later]').click();
     await visible.locator('.pw-more').click();
@@ -212,7 +212,7 @@ for (const width of [1280, 640]) {
     await visible.waitFor({state:'detached'});
     await page.locator('#pw_chips [data-k=can]').click();
     assert.match(await visible.innerText(), width === 640 ? /2m5/ : /2m3/);
-    assert.match(await visible.locator('.pw-primary').innerText(), /Sửa caption nháp|Tạo bài/);
+    assert.match(await visible.locator('.pw-primary').innerText(), /^Soạn bài$/);
     if (width === 640) {
       const photo = visible.locator('.pw-ph img');
       await photo.scrollIntoViewIfNeeded();
@@ -315,11 +315,11 @@ for (const width of [1280, 640]) {
     }
   });
 }
-test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món, nhập giá, soạn bài và bán',async t=>{
+test('Ký gửi trong Kho → kiểm tra thư mục, hủy bỏ món, nhập giá, soạn bài và bán',async t=>{
   const page=await open(t);
   assert.equal(await page.locator('#po_sub [data-p=kg]').count(),0);
-  await page.locator('#pw_side [data-s=kg]').click();
-  const panel=page.locator('#pw_kg');
+  await page.evaluate(()=>show('warehouse','kg'));
+  const panel=page.locator('#wh_kg');
   const row=panel.locator('.kg-product').filter({hasText:'Mẫu mới'});
   assert.equal(await row.locator('.kg-main button').innerText(),'Mẫu mới');
   if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT});
@@ -362,11 +362,84 @@ test('Ký gửi trong Chờ lên bài → kiểm tra thư mục, hủy bỏ món
   assert.equal(j.price,2500000);
   assert.equal(j.images.length,1);
   assert.ok(!j.active);
-  await page.locator('#po_sub [data-p=wait]').click();
+  // Dẫn từ nơi khác tới đúng thẻ, kể cả khi đang xem mục khác.
+  await page.evaluate(()=>show('warehouse','kg'));
+  await panel.locator('[data-id=posted]').click();
+  await page.evaluate(id=>{ show('home'); pwOpenMatch('kg:'+id); },j.id);
+  await panel.locator(`[data-match-stock="kg:${j.id}"]:focus`).waitFor();
+  assert.equal(await page.evaluate(()=>location.hash),'#warehouse/kg');
   await row.locator('.kg-main button').click();
-  page.on('dialog',d=>d.type()==='prompt'?d.accept('2tr4'):d.accept());
-  await dlg.locator('[data-kg=sell]').click();
+  // Đã có bài: không còn ô giá riêng, dùng đúng khung giá của Kho.
+  const dang=dlg.locator('[data-pr-key=dang]'), up=dlg.locator('[data-pr-key=up]');
+  await dang.waitFor();
+  assert.equal(await dlg.locator('[name=price]').count(),0);
+  assert.equal(await dang.inputValue(),'2m5');
+  assert.equal(await dlg.locator('#kg_margin').innerText(),'Lãi dự kiến 500.000 đ');
+  await up.fill('2tr4');
+  await up.press('Enter');
+  await dlg.getByText('Đã lưu giá ký gửi').waitFor();
+  assert.ok(await dlg.isVisible(),'Enter ở ô giá chỉ lưu giá');
+  await dang.fill('2tr3');
+  assert.match(await dlg.locator('[data-pr-kept]').innerText(),/Giá up vẫn 2\.400\.000/);
+  assert.equal(await dlg.locator('#kg_margin').innerText(),'Lãi dự kiến 300.000 đ');
+  if(process.env.LCR_KG_SHOT)await dlg.screenshot({path:process.env.LCR_KG_SHOT.replace('.png','-gia.png')});
+  await dlg.locator('[name=due]').fill('1tr9');
+  await dlg.locator('[type=submit]').click();
   await dlg.waitFor({state:'hidden'});
+  assert.match(await page.locator('#flash').innerText(),/Giá up vẫn 2\.400\.000/);
+  const priced=async()=>{ const p=await (await fetch(base+'/api/prices/item?id=kg:'+j.id)).json(); return [p.dang,p.up]; };
+  assert.deepEqual(await priced(),[2300000,2400000]);
+  await row.getByText('2.300.000').waitFor();
+  await row.locator('.kg-main button').click();
+  await dang.fill('sai giá');
+  await dlg.locator('[type=submit]').click();
+  await dlg.getByText('Giá chưa lưu được').waitFor();
+  await dang.fill('2tr3');
+  await up.fill('');
+  await dlg.locator('[type=submit]').click();
+  await dlg.waitFor({state:'hidden'});
+  assert.deepEqual(await priced(),[2300000,null]);
+
+  // Ghi bán ngay trong hộp: giá gợi ý là giá đăng, gõ sai thì sửa lại tại chỗ.
+  await row.locator('.kg-main button').click();
+  await dang.waitFor();
+  await dlg.locator('[data-kg=sell]').click();
+  const final=dlg.locator('[name=final]'), questions=[];
+  let refuse=false;
+  assert.equal(await final.inputValue(),'2300000');
+  await dlg.locator('[data-kg=back]').click();
+  assert.equal(await final.isVisible(),false);
+  await dang.fill('2tr2');
+  await dlg.locator('[data-kg=sell]').click();
+  assert.equal(await final.inputValue(),'2200000','giá đang gõ cũng là giá gợi ý');
+  await final.fill('hai triệu');
+  page.on('dialog',d=>{ questions.push(d.type()+': '+d.message()); return refuse ? d.dismiss() : d.accept(); });
+  await final.press('Enter');
+  await dlg.getByText('Giá bán thực tế không hợp lệ').waitFor();
+  assert.deepEqual(questions,[]);
+  assert.equal(await final.getAttribute('aria-invalid'),'true');
+  await final.fill('2tr1');
+  assert.equal(await dlg.locator('#kg_sellHint').innerText(),'Trả chủ 1.900.000 đ · Lãi 200.000 đ');
+  if(process.env.LCR_KG_SHOT)await dlg.screenshot({path:process.env.LCR_KG_SHOT.replace('.png','-ban.png')});
+  await dlg.locator('[type=submit]').click();
+  await dlg.waitFor({state:'hidden'});
+  assert.equal(questions.length,1);
+  // Bán xong thì còn nợ chủ tới khi ghi Đã trả chủ, ghi trả luôn hỏi trước.
+  const owed=panel.locator('.kg-owed');
+  await owed.waitFor();
+  assert.match(await owed.innerText(),/Chờ trả chủ 1 món · 1\.900\.000 đ[\s\S]*Mẫu mới/);
+  if(process.env.LCR_KG_SHOT)await page.screenshot({path:process.env.LCR_KG_SHOT.replace('.png','-no.png')});
+  refuse=true;
+  await owed.getByRole('button',{name:'Đã trả chủ'}).click();
+  assert.match(questions.at(-1),/confirm: Đã trả 1\.900\.000 đ cho .+Mẫu mới[\s\S]*không hoàn tác/);
+  assert.equal(await owed.count(),1);
+  refuse=false;
+  await owed.getByRole('button',{name:'Đã trả chủ'}).click();
+  await owed.waitFor({state:'detached'});
+  assert.equal(questions.length,3);
+  assert.match(questions[0],/^confirm: Ghi bán KG\d+ với giá 2\.100\.000 đ và ngừng đăng\? Cần trả chủ 1\.900\.000 đ\./);
+  const sold=(await (await fetch(base+'/api/consign')).json()).rows.find(r=>r.name==='Mẫu mới');
+  assert.deepEqual([sold.state,sold.final,sold.due,sold.price],['sold',2100000,1900000,2200000]);
   await row.waitFor({state:'detached'});
   assert.equal((await jobs()).find(i=>i.id===j.id).status,'daban');
   await page.setViewportSize({width:640,height:820});
@@ -490,6 +563,8 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
   await page.locator('#po_sub [data-p=jobs]').click();
   await page.locator('#po_new').click();
   await page.locator('#pe_item').selectOption('mobile');
+  await page.locator('#pe_draft_hint').getByText(/3 caption theo thông tin kho/).waitFor();
+  const drafted = await page.locator('#pe_cap').inputValue();
   const pending = Promise.withResolvers(), release = Promise.withResolvers();
   await page.route('**/api/post/preview', async route => {
     if (route.request().postDataJSON().caption !== '{giá mx}') return route.continue();
@@ -516,7 +591,7 @@ test('Random bỏ kết quả giá về muộn và sao chép đúng chế độ 
     await page.locator('#rc_copy').click();
     assert.equal(await page.evaluate(() => window.testCopy), await preview.innerText());
   }
-  assert.equal(await page.locator('#pe_cap').inputValue(), '');
+  assert.equal(await page.locator('#pe_cap').inputValue(), drafted, 'xem Random không đụng tới caption đang soạn');
 });
 
 test('tải trùng chỉ đọc một lần, giữ ô giá và con trỏ, báo lag không gửi bản nháp',async t=>{

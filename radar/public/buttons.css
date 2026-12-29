@@ -160,7 +160,6 @@ button.ic.ok:hover:enabled { background: var(--muabg); border-color: var(--mua);
   .top .hbtn { padding-inline: var(--s-7px); }
   .bulk .btn, .bulk button { flex: 1 0 auto; }
   .bulk #r_selN { width: 100%; }
-  .source-review button.ic { min-width: 44px; min-height: 44px; }
 }
 
 
