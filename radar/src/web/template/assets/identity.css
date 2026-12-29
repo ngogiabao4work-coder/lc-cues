@@ -65,7 +65,6 @@ html[data-identity] .top .icon:hover { background:color-mix(in srgb,var(--brand)
 }
 html[data-identity] .pill.dark,
 html[data-identity] .top .contact,
-html[data-identity] .appearance button[aria-pressed=true],
 html[data-identity] #compare-bar,
 html[data-identity]:not([data-appearance=olive]) .tab[aria-pressed=true] {
   background:var(--brand);

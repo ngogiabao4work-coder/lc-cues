@@ -166,11 +166,8 @@
     }
   }
 
-  let appearance = preview ? '' : load('appearance', [])[0];
-  if (!['modern','classic','olive'].includes(appearance)) appearance = '';
-
   function applyAppearance() {
-    const mode = appearance || state.site.layout?.appearance || 'modern';
+    const mode = state.site.layout?.appearance || 'modern';
     const classic = mode === 'classic';
     document.documentElement.dataset.appearance = mode;
     $('#modern-css').media = classic ? 'not all' : 'all';
@@ -178,40 +175,10 @@
     $('.hero .pill').firstChild.textContent = labels[mode];
     $('.hero .advisor-link').lastChild.textContent = classic ? 'Tìm cơ phù hợp' : 'Tư vấn';
     window.LC.syncProductLayout();
-    syncAppearanceButtons(mode);
   }
-
-  function syncAppearanceButtons(mode) {
-    for (const button of $$('[data-act=appearance]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-      if (!button.dataset.mode) button.hidden = !appearance;
-    }
-  }
-
-  function appearancePicker() {
-    return `<div class="appearance" role="group" aria-label="Giao diện">
-      <span>Giao diện</span>
-      <button data-act="appearance" data-mode="olive">Ô liu</button>
-      <button data-act="appearance" data-mode="modern">Mới</button>
-      <button data-act="appearance" data-mode="classic">Cũ</button>
-      <button data-act="appearance" data-mode="" hidden>Theo cửa hàng</button>
-    </div>`;
-  }
-
-  function chooseAppearance(button) {
-    appearance = button.dataset.mode;
-    const saved = preview || save('appearance', appearance ? [appearance] : []);
-    applyAppearance();
-    if (!state.current) grid();
-    if (panel.open) close();
-    if (!saved) toast('Trình duyệt chỉ cho phép đổi giao diện ở trang này.');
-  }
-
-  $('footer .wrap').insertAdjacentHTML('beforeend', appearancePicker());
 
   function applySite(site) {
     state.site = site;
-    if (preview) appearance = '';
     applyAppearance();
     const root = document.documentElement.style;
     const fonts = {'be-vietnam-pro':'Be Vietnam Pro',archivo:'Archivo',barlow:'Barlow','plus-jakarta-sans':'Plus Jakarta Sans',montserrat:'Montserrat'};
@@ -492,7 +459,7 @@
     };
   }
   function menu() {
-    open('LC Cues',`${appearancePicker()}<nav class="menu-list">
+    open('LC Cues',`<nav class="menu-list">
       <a href="#hang">Kho cơ ${icon('right')}</a>
       <button data-act="advisor">Tư vấn chọn cơ ${icon('spark')}</button>
       <button data-act="hunt">Nhờ tìm cơ ${icon('right')}</button>
@@ -502,7 +469,6 @@
       <button data-act="track">Tra cứu yêu cầu ${icon('right')}</button>
       <button data-act="contact">Liên hệ ${icon('chat')}</button>
     </nav>`);
-    syncAppearanceButtons(document.documentElement.dataset.appearance);
   }
   function contact() {
     const ct = state.site.contact || {};
@@ -513,7 +479,7 @@
   }
 
   const commands = {
-    appearance:chooseAppearance,close,menu,bag,advisor,contact,filters,search,saved:favorites,browse:atStock,
+    close,menu,bag,advisor,contact,filters,search,saved:favorites,browse:atStock,
     nextProduct(){
       const visible = [...document.querySelectorAll('#grid .card')].map(card => card.dataset.product);
       const code = state.current?.code;

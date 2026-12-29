@@ -52,6 +52,15 @@ test('Web khách → hỏi về cây, tra cứu, phản hồi Radar, hủy và l
     return p.inputValue('#ticket');
   };
   const coverRequests = [];
+  // Khách từng chọn một bố cục khác vẫn nhận bố cục hiện tại của cửa hàng.
+  await p.addInitScript(()=>localStorage.setItem('lc.shop.appearance','["classic"]'));
+  const site = JSON.parse(await fs.readFile(path.join(dir,'site.json'),'utf8'));
+  const setLayout = async appearance => {
+    site.layout.appearance = appearance;
+    await fs.writeFile(path.join(dir,'site.json'),JSON.stringify(site));
+    await p.reload();
+    await p.waitForFunction(()=>window.LC?.state.online && document.querySelector('#i-name'));
+  };
   p.on('request', request => {
     if (request.url().endsWith('/og-cover.jpg')) coverRequests.push(request.url());
   });
@@ -59,8 +68,14 @@ test('Web khách → hỏi về cây, tra cứu, phản hồi Radar, hủy và l
   await p.waitForFunction(()=>window.LC?.state.online && document.querySelector('#i-name'));
   assert.equal(await p.locator('#hero-art img').count(),0);
   assert.equal(coverRequests.length,0);
+  assert.equal(await p.locator('html').getAttribute('data-appearance'),'modern');
+  assert.equal(await p.locator('footer .appearance, footer [data-mode]').count(),0);
+  assert.equal(await p.locator('footer nav a').count(),2);
   await p.locator('.mobile-menu').click();
-  await p.locator('dialog [data-mode=olive]').click();
+  await p.waitForSelector('dialog .menu-list');
+  assert.equal(await p.locator('dialog .appearance, dialog [data-mode]').count(),0);
+  await close();
+  await setLayout('olive');
   await p.waitForSelector('html[data-appearance=olive] .spec summary');
   const compactProduct = async () => {
     assert.equal(await p.locator('#price-log, #reserve, [data-act=visit], [data-act=hold], .other-options, .item-info .services').count(),0);
@@ -71,8 +86,7 @@ test('Web khách → hỏi về cây, tra cứu, phản hồi Radar, hủy và l
   assert(await p.locator('#i-zalo').isHidden());
   await p.locator('.spec summary').click();
   await p.waitForSelector('.spec #i-spec');
-  await p.locator('.mobile-menu').click();
-  await p.locator('dialog [data-mode=classic]').click();
+  await setLayout('classic');
   await p.waitForSelector('html[data-appearance=classic] #i-zalo');
   await compactProduct();
   await p.evaluate(()=>{
@@ -85,8 +99,7 @@ test('Web khách → hỏi về cây, tra cứu, phản hồi Radar, hủy và l
   await click('#panel [data-act=track]');
   assert.equal(await p.locator('[data-retry]').count(),0);
   await close();
-  await p.locator('.mobile-menu').click();
-  await p.locator('dialog [data-mode=""]').click();
+  await setLayout('modern');
   await p.waitForSelector('html[data-appearance=modern] #i-zalo');
   await compactProduct();
   assert.equal(p.url(),url+'/p/001/');
@@ -138,7 +151,8 @@ test('Web khách → hỏi về cây, tra cứu, phản hồi Radar, hủy và l
   await plain.close();
   await click('.mobile-menu');
   assert.equal(await p.locator('#panel [data-act=visit]').count(),0);
-  await click('dialog [data-mode=olive]');
+  await close();
+  await setLayout('olive');
   await click('.ask [data-act=inquiry]');
   await p.fill('[name=message]','Hỏi về cây này');
   const token = await send();
@@ -170,8 +184,7 @@ test('Web khách → hỏi về cây, tra cứu, phản hồi Radar, hủy và l
   await send();
   await close();
   await click('#item .product-nav .favorite');
-  await click('.mobile-menu');
-  await click('dialog [data-mode=""]');
+  await setLayout('modern');
   await click('.mobile-menu');
   await click('#panel [data-act=consign]');
   await p.fill('[name=model]','Cây ký gửi');
