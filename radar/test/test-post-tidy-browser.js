@@ -64,7 +64,8 @@ async function open(t, hash = '#post/jobs', width = 1280) {
   t.after(async () => { await page.close(); assert.deepEqual(errors, []); });
   await page.route('**/*', r => new URL(r.request().url()).origin === base ? r.continue() : r.abort());
   await page.goto(base + '/' + hash);
-  await page.waitForFunction(() => PO);
+  // Trang chủ không tải dữ liệu đăng bài, nên từ đó bấm sang là lúc PO còn trống.
+  await page.waitForFunction(home => home ? document.querySelector('#home.on') : PO, hash === '#home');
   return page;
 }
 const jobs = async () => (await (await fetch(base + '/api/post/state')).json()).jobs;
@@ -159,6 +160,7 @@ test('cập nhật xong không tự tải lại khi còn chữ chưa lưu', asyn
   const settle = async () => { await check(); await wait(300); boot++; await check(); await wait(500); return page.evaluate(() => window.kept === 1); };
   // Cài đặt đã gõ, con trỏ đã rời ô.
   await page.evaluate(() => { window.kept = 1; show('post', 'cfg'); });
+  await page.waitForFunction(() => PO);
   await page.evaluate(() => poCfgShow($('#pc_ban')));
   await page.locator('#pc_ban').fill('từ cấm mới');
   await page.locator('#pc_ban').blur();

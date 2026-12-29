@@ -36,13 +36,13 @@ test('Hồ sơ trên Radar và web điện thoại · nhập, định vị, xoay
     window.esc = String;
     window.strip = String;
     window.flash = text => {window.notice = text;};
-    window.pricePanel = {mount(){},mask(){}};
+    window.pricePanel = {mount(){},mask(){},category:()=>'Chuôi'};
     window.ButtonUI = {busy(){},run:(button,task)=>task()};
     window.$ = s => document.querySelector(s);
     window.svgIco = () => '';
     window.PO = {jobs:[]};
     window.tab = 'warehouse';
-    window.warehouse = {reload:async()=>{},find:()=>window.submitted?{...row}:row,rows:()=>[row]};
+    window.warehouse = {waiting:()=>false,reload:async()=>{},find:()=>window.submitted?{...row}:row,rows:()=>[row]};
   });
   await page.addScriptTag({path:path.join(admin,'web.js')});
   await page.addScriptTag({path:path.join(admin,'warehouse-item.js')});
