@@ -1,0 +1,22 @@
+﻿Hệ nhận diện số LC Cues
+
+Thiết kế theo bảng mẫu LC Cues đính kèm. Giữ tên LC Cues ở vị trí chính. Long là chữ ký cá nhân, dùng để kết lời nhắn hoặc ghép cùng dấu LC. Số 43 và 51 trong tên tệp chỉ là mã logo.
+
+Hình ảnh
+Dùng minh họa phẳng 2D, đường nét mảnh như tranh khắc. Chọn một cụm hình chính, chẳng hạn rồng ôm bi, mây cuộn hoặc lớp núi đi theo vân gỗ. Đặt cụm hình sát mép, chừa khoảng trống liền mạch ở giữa hoặc về phía đối diện để đặt chữ. Chỉ dùng họa tiết khảm hình thoi và vài nét đồng mảnh để ngăn cách. Loại trừ ảnh chụp, mô hình vật phẩm, hình cây cơ và hiệu ứng 3D.
+
+Màu
+Xanh nỉ #103C30 và kem giấy #F6EEDC là cặp chính. Đảo màu chữ và nền để giữ tương phản. Đỏ rượu #731C28 dành cho chữ ký, câu nhấn hoặc một mảng nền riêng. Đồng #C59E60 dùng cho viền, nét khảm, chi tiết trên nền tối. Nội dung dài trên nền sáng dùng mực đậm #222621.
+
+Chữ
+Dùng Spectral 500 cho tiêu đề, Spectral Italic 400 để nhấn một dòng. Dùng Be Vietnam Pro 400 cho nội dung và 700 cho nhãn ngắn. Giữ dấu tiếng Việt. Chỉ dùng một tiêu đề chính, tối đa hai dòng. Nếu cần câu nhận diện, dùng “Một cây gậy. Một chất riêng.” Viết lời nhắn giản dị, xưng Long.
+
+Logo và watermark
+Dùng nguyên tệp trong suốt, đúng tỉ lệ. Nếu chưa có tệp gốc thì chừa vị trí để ghép sau. Mỗi ảnh chỉ cần một dấu ở góc thoáng, đối diện họa tiết. Dùng màu kem trên nền tối và xanh nỉ trên nền sáng. Tính chiều rộng và lề theo cạnh ngắn của ảnh.
+• LC mini (51) cho avatar nhỏ hoặc góc ảnh. Rộng 15%, lề 5%, độ đậm 80%.
+• LC Cues (43) khi cần đọc đủ tên. Rộng 20%, lề 5–7%, độ đậm 90%.
+• LC ghép chữ ký Long cho ảnh ngang. Rộng 36%, lề 5–7%, độ đậm 95%.
+Nếu chạm khung, đổi góc hoặc tăng lề để giữ trọn dấu. Chữ ký Long là bản minh họa dùng trong bộ mẫu.
+
+Định dạng
+Ảnh bìa hoặc nền máy tính 1920 × 1080. Bài dọc 1080 × 1350. Bài vuông 1440 × 1440. Story hoặc nền điện thoại 1080 × 1920. Với ảnh nền trống, xuất riêng phần minh họa sạch.

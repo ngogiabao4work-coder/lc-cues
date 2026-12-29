@@ -1,5 +1,7 @@
 # Logo LC Cues
 
+[Xem bảng A, B, D và bản phối](nhan-dien-so/) để so sánh bốn hướng nhận diện số và tải logo, nền, watermark, phông chữ cùng bộ HTML ngoại tuyến.
+
 Ba mẫu giữ lại ngày 14/12/2026 là **41, 43 và 51**. Đây là các bản đang cân nhắc, chưa chọn logo chính thức.
 
 | [41 · Mắt rồng](selected/LC-Cues-41.svg) | [43 · Nét chữ ký](selected/LC-Cues-43.svg) | [51 · Sừng lướt](selected/LC-Cues-51.svg) |

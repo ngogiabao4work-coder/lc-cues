@@ -1,5 +1,9 @@
 # LC Radar – Hướng dẫn
 
+## v5.0.10 – Bộ nhận diện số LC Cues
+
+- Mở [bảng so sánh](../branding/nhan-dien-so/) để chọn A, B, D hoặc bản phối. Tải tệp HTML của từng hướng, mở bằng trình duyệt rồi bấm **Tải cả bộ** để lấy logo chính, LC mini, chữ ký Long và các nền có sẵn watermark.
+
 ## v5.0.9 – Lưu các mẫu logo LC Cues
 
 - Mở [kho logo](../branding/README.md) để xem các vòng thiết kế. Mở `branding/selected/LC-Cues-41-43-51.html` trong bản clone để so sánh ba mẫu 41, 43 và 51. Logo trên web vẫn giữ nguyên.

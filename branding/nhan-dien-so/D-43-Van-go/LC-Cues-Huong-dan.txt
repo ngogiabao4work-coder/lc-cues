@@ -1,0 +1,26 @@
+﻿Hệ nhận diện số LC Cues · D · Vân gỗ
+
+Dùng bảng mẫu D đính kèm. LC Cues là tên chính. Long là nét ký cá nhân. Mã 43 chỉ logo chính, mã 51 chỉ logo mini.
+
+Minh họa
+Nền giấy mộc, chữ màu than chì. Các vòng tuổi lệch tâm chuyển dần thành lớp núi mờ, cây tùng và mặt nước khắc nét nâu gỗ. Gom nét dày về một bên, đặt tiêu đề lệch trái ở vùng trống. Giữ phong cách 2D khắc nét. Dùng nền minh họa phẳng, tránh ảnh chụp, vật phẩm và hình cây cơ.
+
+Bảng màu
+Than chì #302D2A · Màu chủ đạo
+Giấy mộc #F7F2E9 · Nền sáng
+Nâu gỗ #836346 · Nét vân
+Gỗ sồi #C9B79F · Đường viền
+Mực trầm #201D19 · Chữ nội dung
+
+Chữ
+Spectral 500 đứng cho tiêu đề, dùng Spectral Italic 400 cho một từ khóa ngắn. Dùng Be Vietnam Pro 400 cho nội dung và 700 cho nhãn. Gõ đúng dấu tiếng Việt. Câu nhận diện là “Một cây gậy. Một chất riêng.”
+
+Logo và watermark
+Dùng nguyên tệp trong suốt, đúng tỉ lệ. Nếu chưa có tệp gốc thì chừa vị trí để ghép sau. Mỗi ảnh chỉ cần một dấu ở góc thoáng, đối diện họa tiết. Dùng màu giấy mộc trên nền tối và than chì trên nền sáng. Tính chiều rộng và lề theo cạnh ngắn của ảnh.
+• LC mini (51) cho avatar nhỏ hoặc góc ảnh. Rộng 15%, lề 5%, độ đậm 80%.
+• LC Cues (43) khi cần đọc đủ tên. Rộng 20%, lề 5–7%, độ đậm 90%.
+• LC ghép chữ ký Long cho ảnh ngang. Rộng 36%, lề 5–7%, độ đậm 95%.
+Nếu chạm khung, đổi góc hoặc tăng lề để giữ trọn dấu. Chữ ký Long là bản minh họa dùng trong bộ mẫu.
+
+Định dạng
+Ảnh bìa hoặc nền máy tính 1920 × 1080. Bài dọc 1080 × 1350. Bài vuông 1440 × 1440. Story hoặc nền điện thoại 1080 × 1920. Với ảnh nền trống, xuất riêng phần minh họa sạch.

@@ -1,0 +1,26 @@
+﻿Hệ nhận diện số LC Cues · A · Mắt rồng
+
+Dùng bảng mẫu A đính kèm. LC Cues là tên chính. Long là nét ký cá nhân. Mã 41 chỉ logo chính, mã 51 chỉ logo mini.
+
+Minh họa
+Xanh nỉ và đồng cổ, rồng khắc nét ôm một cạnh khung. Hướng mắt rồng về khoảng trống bên cạnh. Đường viền kép mảnh kết thúc bằng hình thoi hoặc viên bi. Chỉ dùng một cụm rồng trên mỗi nền. Giữ phong cách 2D khắc nét. Dùng nền minh họa phẳng, tránh ảnh chụp, vật phẩm và hình cây cơ.
+
+Bảng màu
+Xanh nỉ #103C30 · Màu chủ đạo
+Kem ngà #F6EEDC · Nền sáng
+Lục thẫm #082D22 · Tạo chiều sâu
+Đồng cổ #C59E60 · Đường khảm
+Mực nâu #201C18 · Chữ nội dung
+
+Chữ
+Spectral 500 cho dòng chính, Spectral Italic 400 cho dòng thứ hai. Dùng Be Vietnam Pro 400 cho nội dung và 700 cho nhãn. Gõ đúng dấu tiếng Việt. Câu nhận diện là “Một cây gậy. Một chất riêng.”
+
+Logo và watermark
+Dùng nguyên tệp trong suốt, đúng tỉ lệ. Nếu chưa có tệp gốc thì chừa vị trí để ghép sau. Mỗi ảnh chỉ cần một dấu ở góc thoáng, đối diện họa tiết. Dùng màu kem ngà trên nền tối và xanh nỉ trên nền sáng. Tính chiều rộng và lề theo cạnh ngắn của ảnh.
+• LC mini (51) cho avatar nhỏ hoặc góc ảnh. Rộng 15%, lề 5%, độ đậm 80%.
+• LC Cues (41) khi cần đọc đủ tên. Rộng 20%, lề 5–7%, độ đậm 90%.
+• LC ghép chữ ký Long cho ảnh ngang. Rộng 36%, lề 5–7%, độ đậm 95%.
+Nếu chạm khung, đổi góc hoặc tăng lề để giữ trọn dấu. Chữ ký Long là bản minh họa dùng trong bộ mẫu.
+
+Định dạng
+Ảnh bìa hoặc nền máy tính 1920 × 1080. Bài dọc 1080 × 1350. Bài vuông 1440 × 1440. Story hoặc nền điện thoại 1080 × 1920. Với ảnh nền trống, xuất riêng phần minh họa sạch.
